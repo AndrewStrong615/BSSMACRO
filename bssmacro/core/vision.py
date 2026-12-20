@@ -78,8 +78,9 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     that best matches a meter color.
     """
     h, w = frame.shape[:2]
-    x = min(w - 1, w // 2 + offset[0])
-    rows = frame[:min(h, max(search_rows, offset[1] + 1)), max(0, x - 1):x + 2]
+    dx, dy = int(round(float(offset[0]))), int(round(float(offset[1])))
+    x = min(w - 1, w // 2 + dx)
+    rows = frame[:min(h, max(int(search_rows), dy + 1)), max(0, x - 1):x + 2]
     if rows.size == 0:
         return None
     pixels = rows.reshape(-1, 3).astype(np.float32)

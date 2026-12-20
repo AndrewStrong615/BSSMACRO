@@ -299,6 +299,12 @@ def _coerce(tp: Any, value: Any, where: str) -> Any:
         (inner,) = get_args(tp)
         return [_coerce(inner, v, f"{where}[]") for v in (value or [])]
     if origin is tuple:
+        # Cast each item to its declared type, so a value saved as 62.0 by
+        # the settings window loads back as the int 62.
+        args = [a for a in get_args(tp) if a is not Ellipsis]
+        if args and len(args) == len(value):
+            return tuple(int(round(float(v))) if a is int else a(v)
+                         for a, v in zip(args, value))
         return tuple(value)
     if origin is dict:
         return dict(value or {})
