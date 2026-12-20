@@ -1,0 +1,70 @@
+# Ported from Natro Macro's path "gtq-riley.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_riley_bee
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [d]
+  tiles: 2
+- go: [w, d]
+  tiles: 1.8
+- go: [d]
+  tiles: 32
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- go: [d]
+  tiles: 2
+- go: [d, w]
+  tiles: 6
+- go: [d]
+  tiles: 3
+- {turn: 2}
+- {sleep: 100}
+- down: [w]
+- down: [space]
+- {sleep: 300}
+- up: [w]
+- up: [space]
+- go: [w]
+  tiles: 2
+- {sleep: 1000}
+- down: [space, d]
+- {sleep: 100}
+- up: [space]
+- {sleep: 100}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- {sleep: 100}
+- {press: space}
+- up: [d]
+- {sleep: 100}
+- up: [space]
+- {sleep: 1000}
+- go: [d]
+  tiles: 20
+- go: [w]
+  tiles: 2
+- go: [w, d]
+  tiles: 12
+- go: [w]
+  tiles: 10
+- go: [s]
+  tiles: 6
+- {turn: 2}
+- {sleep: 100}
+- go: [w]
+  tiles: 5
+- {sleep: 100}
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- go: [w]
+  tiles: 6
+- {sleep: 300}

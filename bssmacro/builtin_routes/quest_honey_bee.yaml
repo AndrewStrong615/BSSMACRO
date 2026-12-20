@@ -1,0 +1,50 @@
+# Ported from Natro Macro's path "gtq-honey.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_honey_bee
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31.5
+- go: [a]
+  tiles: 9
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 58.5
+- go: [w]
+  tiles: 49.5
+- go: [s, a]
+  tiles: 2.25
+- go: [a]
+  tiles: 36
+- {turn: -2}
+- down: [w]
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- {sleep: 500}
+- {turn: 2}
+- {sleep: 1000}
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- {tiles: 6}
+- up: [w]
+- go: [d]
+  tiles: 6
+- go: [w]
+  tiles: 7
+- go: [a]
+  tiles: 6
+- go: [d]
+  tiles: 3
+- go: [w]
+  tiles: 32
+- go: [s]
+  tiles: 8.5

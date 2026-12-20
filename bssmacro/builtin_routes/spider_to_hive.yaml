@@ -1,0 +1,29 @@
+# Ported from Natro Macro's path "wf-spider.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: spider_to_hive
+units: tiles
+start: field
+steps:
+- go: [w]
+  tiles: 22.5
+- go: [a]
+  tiles: 27
+- {turn: -4}
+- go: [w]
+  tiles: 64
+- go: [w, d]
+  tiles: 5.5
+- go: [w]
+  tiles: 36
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

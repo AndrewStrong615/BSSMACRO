@@ -1,0 +1,34 @@
+# Ported from Natro Macro's path "wf-rose.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: rose_to_hive
+units: tiles
+start: field
+steps:
+- go: [w]
+  tiles: 12
+- go: [a]
+  tiles: 20
+- go: [d]
+  tiles: 8
+- {turn: -2}
+- go: [a]
+  tiles: 35
+- go: [w]
+  tiles: 41
+- go: [a]
+  tiles: 9
+- go: [w]
+  tiles: 28
+- go: [a]
+  tiles: 8
+- go: [w, a]
+  tiles: 6
+- go: [w]
+  tiles: 6
+- go: [s]
+  tiles: 1.5
+- go: [d]
+  tiles: 35
+- go: [s]
+  tiles: 2.7

@@ -1,0 +1,59 @@
+# Ported from Natro Macro's path "wf-bamboo.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: bamboo_to_hive
+units: tiles
+start: field
+steps:
+- go: [a]
+  tiles: 15
+- go: [w]
+  tiles: 25
+- go: [d]
+  tiles: 7
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 15
+- go: [w]
+  tiles: 3
+- go: [d]
+  tiles: 17
+- go: [a]
+  tiles: 8
+- go: [d]
+  tiles: 8
+- go: [w]
+  tiles: 45
+- go: [d]
+  tiles: 10
+- go: [s]
+  tiles: 4
+- go: [a]
+  tiles: 3
+- {turn: 2}
+- {sleep: 200}
+- down: [e]
+- {sleep: 50}
+- up: [e]
+- {sleep: 1500}
+- go: [d]
+  tiles: 5
+- go: [a]
+  tiles: 2
+- go: [s, a]
+  tiles: 5
+- go: [a]
+  tiles: 22
+- go: [d]
+  tiles: 3
+- go: [s]
+  tiles: 8
+- go: [a]
+  tiles: 10
+- go: [d]
+  tiles: 10
+- go: [w]
+  tiles: 5
+- go: [s]
+  tiles: 4

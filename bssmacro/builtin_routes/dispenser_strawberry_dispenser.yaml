@@ -1,0 +1,86 @@
+# Ported from Natro Macro's path "gtc-strawberrydis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_strawberry dispenser
+units: tiles
+start: hive
+steps:
+- if: (hive_bees > 25)
+  then:
+  - {ramp: true}
+  - down: [space, d]
+  - {sleep: 100}
+  - up: [space]
+  - {tiles: 2}
+  - down: [w]
+  - {tiles: 1.8}
+  - up: [w]
+  - {tiles: 30}
+  - up: [d]
+  - down: [space]
+  - {sleep: 300}
+  - up: [space]
+  - go: [d]
+    tiles: 6
+  - {sleep: 500}
+  - {turn: 2}
+  - down: [space]
+  - {sleep: 100}
+  - up: [space]
+  - go: [w]
+    tiles: 3
+  - {sleep: 1000}
+  - down: [space, d]
+  - {sleep: 100}
+  - up: [space]
+  - {sleep: 300}
+  - {press: space}
+  - up: [d]
+  - {sleep: 1000}
+  - go: [s, d]
+    tiles: 7.5
+  else:
+  - {ramp: true}
+  - go: [s, a]
+    tiles: 67.5
+  - {turn: 4}
+  - go: [w]
+    tiles: 31.5
+  - go: [a]
+    tiles: 9
+  - go: [s]
+    tiles: 9
+  - go: [a]
+    tiles: 58.5
+  - go: [w]
+    tiles: 49.5
+  - go: [a]
+    tiles: 20.25
+  - {turn: 4}
+  - go: [w]
+    tiles: 60.75
+  - {turn: 2}
+  - go: [s]
+    tiles: 9
+  - go: [s, d]
+    tiles: 15.75
+  - go: [a]
+    tiles: 30
+  - go: [w]
+    tiles: 36
+  - go: [a]
+    tiles: 28
+  - go: [d]
+    tiles: 5
+  - go: [s]
+    tiles: 3.5
+  - go: [a]
+    tiles: 23.5
+  - go: [s]
+    tiles: 3
+  - go: [d]
+    tiles: 10
+  - go: [a]
+    tiles: 3
+  - go: [s]
+    tiles: 8

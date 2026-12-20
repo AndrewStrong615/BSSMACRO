@@ -94,6 +94,27 @@ def is_disconnected(frame: np.ndarray) -> bool:
     return bool(grey and flat > 0.7)
 
 
+# ------------------------------------------------------------------ hive
+def hive_score(frame: np.ndarray) -> float:
+    """How much of the bottom quarter looks like your hive (0..1).
+
+    Right after a reset the player stands on the hive pad. If the camera
+    faces the hive, the honeycomb fills the bottom of the screen. With a
+    captured ``hive`` template we use its match score; otherwise we count
+    honey-gold pixels.
+    """
+    h = frame.shape[0]
+    bottom = frame[int(h * 0.75):]
+    if has_template("hive") and cv2 is not None:
+        tpl = _load_template("hive")
+        if bottom.shape[0] >= tpl.shape[0] and bottom.shape[1] >= tpl.shape[1]:
+            res = cv2.matchTemplate(bottom, tpl, cv2.TM_CCOEFF_NORMED)
+            return float(max(0.0, res.max()))
+    hsv = to_hsv(bottom[::4, ::4])
+    gold = (hsv[..., 0] >= 28) & (hsv[..., 0] <= 55) & (hsv[..., 1] > 0.5) & (hsv[..., 2] > 0.55)
+    return float(gold.mean())
+
+
 # ------------------------------------------------------------- daylight
 def brightness(frame: np.ndarray) -> float:
     """Median value (0..1) of the scene, ignoring the top UI bar."""

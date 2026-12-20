@@ -1,0 +1,20 @@
+# Ported from Natro Macro's path "gtf-strawberry.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_strawberry
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31
+- go: [w, a]
+  tiles: 7
+- go: [a]
+  tiles: 33.25
+- go: [w, a]
+  tiles: 6.75
+- {turn: -2}

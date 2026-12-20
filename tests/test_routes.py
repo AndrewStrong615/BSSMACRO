@@ -1,0 +1,272 @@
+"""Built-in routes: they load, play cleanly for every hive slot, take the
+times the tile math says, and the Natro converter reads AHK correctly."""
+
+import importlib.util
+import logging
+from pathlib import Path
+
+import pytest
+
+from bssmacro import constants
+from bssmacro.config import Config, FieldSlot
+from bssmacro.core.input import FakeInput
+from bssmacro.core.movement import Mover
+from bssmacro.core.routes import BUILTIN_ROUTE_DIR, RouteBook, safe_eval
+from bssmacro.tasks.gather import GatherTask
+
+from .conftest import blank_frame, draw_backpack
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("port", ROOT / "tools" / "port_natro_paths.py")
+port = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(port)
+
+BOOK = RouteBook(directory=Path("/nonexistent"), builtin_dir=BUILTIN_ROUTE_DIR)
+ALL_ROUTES = BOOK.builtin_names()
+STEP_KEYS = {"ramp", "go", "tiles", "down", "up", "sleep", "if", "press", "turn",
+             "walk", "hold", "wait", "timeline"}
+
+
+class TimedInput(FakeInput):
+    def __init__(self, clock):
+        super().__init__()
+        self.clock = clock
+
+    def _raw_key(self, key, down):
+        self.events.append(("key", key, down, self.clock.t))
+
+
+def held_durations(events):
+    """[(keys held together, seconds)] from timed key events."""
+    out, held, last = [], set(), None
+    for e in events:
+        if e[0] != "key":
+            continue
+        _, key, down, t = e
+        if held and last is not None and t > last:
+            out.append((frozenset(held), t - last))
+        (held.add if down else held.discard)(key)
+        last = t
+    return out
+
+
+def walk_steps(steps):
+    for s in steps:
+        yield s
+        if "if" in s:
+            yield from walk_steps(s.get("then", []))
+            yield from walk_steps(s.get("else", []))
+
+
+# ---------------------------------------------------------------- coverage
+def test_every_field_has_a_builtin_route_both_ways():
+    for field in constants.FIELDS:
+        assert BOOK.has(f"hive_to_{field}"), field
+        assert BOOK.has(f"{field}_to_hive"), field
+
+
+def test_default_preset_needs_no_recording():
+    from bssmacro.__main__ import required_routes
+
+    cfg = Config()
+    cfg.collect.dispensers = {k: True for k in cfg.collect.dispensers}
+    cfg.collect.dispensers["royal jelly dispenser"] = False   # cannon only
+    cfg.collect.field_boosters = {k: True for k in cfg.collect.field_boosters}
+    for giver in ("polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear",
+                  "honey_bee"):
+        setattr(cfg.quests, giver, True)
+    missing = [n for n in required_routes(cfg) if not BOOK.has(n)]
+    assert missing == []
+
+
+@pytest.mark.parametrize("name", ALL_ROUTES)
+def test_builtin_route_is_well_formed(name):
+    route = BOOK.get(name)
+    assert route.units == "tiles" and route.builtin
+    assert route.steps
+    for step in walk_steps(route.steps):
+        assert set(step) & STEP_KEYS, step
+        for k in ("go", "down", "up"):
+            for key in step.get(k, []):
+                assert key in {"w", "a", "s", "d", "space", "e", "shift"}, (name, step)
+
+
+@pytest.mark.parametrize("name", ALL_ROUTES)
+@pytest.mark.parametrize("slot", [1, 3, 6])
+@pytest.mark.parametrize("bees", [10, 30, 50])
+def test_builtin_route_plays_cleanly(name, slot, bees, control, clock, caplog):
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=28)
+    route = BOOK.get(name)
+    t0 = clock.t
+    with caplog.at_level(logging.WARNING):
+        route.play(mover, 28, hive_slot=slot, hive_bees=bees)
+    assert "unknown step" not in caplog.text
+    assert not inp.held                       # never leaves a key stuck down
+    assert 0.3 < clock.t - t0 < 180           # plausible travel time
+
+
+# ------------------------------------------------------------ tile timing
+def test_pine_tree_route_timing_matches_tile_math(control, clock):
+    inp = TimedInput(clock)
+    mover = Mover(inp, control, walkspeed=28)
+    BOOK.get("hive_to_pine tree").play(mover, 28, hive_slot=6)
+    holds = [(sorted(k), round(t, 2)) for k, t in held_durations(inp.events)
+             if k & {"w", "a", "s", "d"}]
+    per_tile = 4 / 28
+    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4), (["a", "s"], 67.5), (["w"], 31),
+                (["a"], 7.8), (["s"], 10), (["d"], 5), (["w"], 1.5), (["a"], 60),
+                (["d"], 3.75), (["w"], 38), (["a", "w"], 33)]
+    assert len(holds) == len(expected)
+    for (keys, secs), (ekeys, tiles) in zip(holds, expected):
+        assert keys == ekeys
+        assert secs == pytest.approx(tiles * per_tile, abs=0.06)
+
+
+def test_ramp_depends_on_hive_slot(control, clock):
+    times = {}
+    for slot in (1, 6):
+        inp = TimedInput(clock)
+        mover = Mover(inp, control, walkspeed=28)
+        BOOK.get("hive_to_sunflower").play(mover, 28, hive_slot=slot)
+        right = [t for k, t in held_durations(inp.events) if k == {"d"}]
+        times[slot] = right[0]
+    assert times[6] - times[1] == pytest.approx(9.2 * 5 * 4 / 28, abs=0.06)
+
+
+def test_faster_walkspeed_shortens_routes(control, clock):
+    durations = []
+    for speed in (20, 40):
+        mover = Mover(FakeInput(), control, walkspeed=speed)
+        t0 = clock.t
+        BOOK.get("hive_to_rose").play(mover, speed, hive_slot=6)
+        durations.append(clock.t - t0)
+    assert durations[0] > durations[1] * 1.6
+
+
+def test_hive_slot_switch_in_return_route(control, clock):
+    route = BOOK.get("pine tree_to_hive")
+    lens = {}
+    for slot in (3, 5):
+        mover = Mover(FakeInput(), control, walkspeed=28)
+        t0 = clock.t
+        route.play(mover, 28, hive_slot=slot)
+        lens[slot] = clock.t - t0
+    # Slot 3 stops at the hive; others walk 35 more tiles to the ramp side.
+    assert lens[5] - lens[3] == pytest.approx((1.5 + 35) * 4 / 28, abs=0.15)
+
+
+# -------------------------------------------------------------- safe eval
+def test_safe_eval():
+    assert safe_eval("9.2*(7-hive_slot) + 10", {"hive_slot": 6}) == pytest.approx(19.2)
+    assert safe_eval("hive_slot == 3 or hive_bees < 12", {"hive_slot": 1, "hive_bees": 5})
+    assert safe_eval(4.5, {}) == 4.5
+    for bad in ("__import__('os')", "open('x')", "(1).__class__", "unknown + 1"):
+        with pytest.raises(Exception):
+            safe_eval(bad, {"hive_slot": 1})
+
+
+# ---------------------------------------------------------- face the hive
+@pytest.mark.parametrize("start_facing_hive", [True, False])
+def test_reset_ends_facing_away_from_hive(make_game, start_facing_hive):
+    turns = {"n": 0 if start_facing_hive else 4}
+
+    def frame():
+        f = draw_backpack(blank_frame(value=70), 0)
+        if turns["n"] % 8 == 0:                      # looking at the hive
+            f[int(f.shape[0] * 0.75):] = (235, 175, 40)  # honeycomb gold
+        return f
+
+    game = make_game(frame_fn=frame)
+    orig = game.inp._raw_key
+
+    def track(key, down):
+        if down and key == ".":
+            turns["n"] += 1
+        orig(key, down)
+    game.inp._raw_key = track
+    game.reset_character()
+    assert turns["n"] % 8 == 4                       # facing away
+    assert game.inp.pressed_keys()[:3] == ["esc", "r", "enter"]
+
+
+# ------------------------------------------------- end-to-end, every field
+@pytest.mark.parametrize("field", sorted(constants.FIELDS))
+def test_gather_trip_on_builtin_route(make_game, field):
+    level = {"pct": 0}
+
+    def frame():
+        level["pct"] = min(100, level["pct"] + 4)
+        return draw_backpack(blank_frame(), level["pct"])
+
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name=field, pattern="snake", max_backpack=90)]
+    cfg.convert.balloon_wait = 0
+    cfg.convert.convert_timeout = 3
+    game = make_game(cfg, frame, builtin_routes=True)
+    GatherTask().run(game)
+    assert game.stats.counters["gather trips"] == 1
+    assert game.stats.counters.get("missing routes", 0) == 0
+    assert not game.inp.held
+
+
+# --------------------------------------------------------------- converter
+def test_converter_picks_walk_branch_and_parses_send():
+    ahk = '''
+    if (MoveMethod = "Cannon") {
+        nm_gotoramp()
+        nm_gotocannon()
+    } else {
+        nm_gotoramp()
+        nm_Walk(67.5, BackKey, LeftKey) ; comment
+        send "{" RotRight " 4}"
+        Send "{space down}{" RightKey " down}"
+        HyperSleep(300)
+        Walk(2)
+        send "{" RightKey " up}{space 2}"
+    }
+    nm_Walk(9.2*(7-HiveSlot) + 10, LeftKey)
+    '''
+    assert port.convert(ahk) == [
+        {"ramp": True},
+        {"go": ["s", "a"], "tiles": 67.5},
+        {"turn": 4},
+        {"down": ["space", "d"]},
+        {"sleep": 300},
+        {"tiles": 2},
+        {"up": ["d"]},
+        {"press": "space", "times": 2},
+        {"go": ["a"], "tiles": "9.2*(7-hive_slot) + 10"},
+    ]
+
+
+def test_converter_switch_loop_and_conditions():
+    ahk = '''
+    If ((HiveBees < 25) || (MoveMethod = "Walk")) {
+        loop 2
+            send("{" RotLeft "}"), Sleep(50)
+        switch HiveSlot
+        {
+        case 3:
+        nm_Walk(2.7, BackKey)
+        default:
+        nm_Walk(35, RightKey)
+        }
+    }
+    else {
+        SendInput "{" SC_Space " down}"
+    }
+    if (HiveBees > 25) {
+        nm_Walk(1, FwdKey)
+    }
+    '''
+    steps = port.convert(ahk)
+    assert steps[:4] == [{"turn": -1}, {"sleep": 50}, {"turn": -1}, {"sleep": 50}]
+    assert steps[4] == {"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}],
+                        "else": [{"go": ["d"], "tiles": 35}]}
+    assert steps[5]["if"] == "(hive_bees > 25)"
+
+
+def test_converter_rejects_cannon_only_paths():
+    with pytest.raises(port.PortError):
+        port.convert("nm_gotoramp()\nnm_gotocannon()\n")

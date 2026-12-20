@@ -1,0 +1,27 @@
+# Ported from Natro Macro's path "gtf-pineapple.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_pineapple
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 30
+- go: [w, d]
+  tiles: 20
+- {turn: 2}
+- go: [w]
+  tiles: 43.5
+- go: [d]
+  tiles: 18
+- go: [w]
+  tiles: 6
+- {turn: -2}
+- go: [w]
+  tiles: 65.5
+- go: [d]
+  tiles: 1.5

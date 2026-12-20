@@ -30,7 +30,7 @@ class FieldSlot:
 
     name: str = "pine tree"
     pattern: str = "snake"          # any name in patterns.PATTERNS, or "ai"
-    size: float = 1.0               # pattern scale multiplier
+    size: float = 0.6               # pattern scale (1.0 = edge of the safe area)
     width: int = 3                  # lanes / repeats for patterns that use it
     rotation: int = 0               # 0, 90, 180 or 270 degrees
     invert: bool = False            # mirror the pattern left/right
@@ -154,7 +154,7 @@ class ReconnectSettings:
     enabled: bool = True
     private_server_link: str = ""
     fallback_public: bool = True
-    hive_slot: int = 6              # 1..6, slot 6 is closest to the red cannon
+    hive_slot: int = 6              # 1..6, counted from the ramp (1 is closest)
     claim_method: str = "walk"      # "walk" or "any"
     check_seconds: int = 15
     scheduled_restart_hours: float = 0.0
@@ -178,7 +178,9 @@ class HotkeySettings:
 
 @dataclass
 class CharacterSettings:
-    walkspeed: float = 28.0         # your real speed, studs/s (gear + haste)
+    walkspeed: float = 28.0         # your speed without buffs, studs/s
+    hive_bees: int = 35             # some routes go through bee-gated zones
+    reset_wait: float = 8.0         # seconds to respawn after a reset
     has_parachute: bool = True
     has_glider: bool = False
     shift_lock: bool = False

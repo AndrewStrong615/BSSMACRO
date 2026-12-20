@@ -1,0 +1,26 @@
+# Ported from Natro Macro's path "wf-coconut.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: coconut_to_hive
+units: tiles
+start: field
+steps:
+- go: [d]
+  tiles: 20.25
+- down: [s]
+- {tiles: 22.5}
+- down: [space]
+- {sleep: 50}
+- up: [space]
+- {tiles: 31.5}
+- up: [s]
+- go: [a]
+  tiles: 33.75
+- go: [w]
+  tiles: 13.5
+- go: [s]
+  tiles: 1.5
+- go: [d]
+  tiles: 10
+- go: [s]
+  tiles: 2.7

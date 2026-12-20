@@ -128,7 +128,7 @@ class GatherTask(Task):
 
     # ------------------------------------------------------------ pattern
     def _pattern_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
-        size = constants.FIELDS[slot.name]["size"]
+        size = constants.field_extent(slot.name)
         points = build_pattern(slot.pattern, size, size=slot.size, width=slot.width,
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
@@ -149,7 +149,7 @@ class GatherTask(Task):
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
         ai = game.cfg.ai
         detector = create_detector(ai.model_path, ai.hive_color)
-        size = constants.FIELDS[slot.name]["size"]
+        size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         game.mover.look_down()
         frame_gap = 1.0 / max(1, ai.max_fps)

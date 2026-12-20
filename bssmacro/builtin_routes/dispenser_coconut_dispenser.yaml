@@ -1,0 +1,56 @@
+# Ported from Natro Macro's path "gtc-coconutdis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_coconut dispenser
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- down: [space, d]
+- {sleep: 100}
+- up: [space]
+- {tiles: 2}
+- down: [w]
+- {tiles: 1.8}
+- up: [w]
+- {tiles: 30}
+- up: [d]
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- go: [d]
+  tiles: 4
+- go: [w]
+  tiles: 5
+- go: [d]
+  tiles: 3
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- go: [w]
+  tiles: 6
+- go: [a, w]
+  tiles: 2
+- go: [w]
+  tiles: 8
+- down: [w, d]
+- {tiles: 11}
+- down: [space]
+- up: [d]
+- {sleep: 200}
+- up: [space]
+- {sleep: 1100}
+- down: [space]
+- {sleep: 200}
+- up: [space]
+- go: [w]
+  tiles: 4
+- {turn: -1}
+- go: [w]
+  tiles: 30
+- {sleep: 100}
+- {turn: 1}
+- go: [a]
+  tiles: 15.7
+- go: [w]
+  tiles: 8

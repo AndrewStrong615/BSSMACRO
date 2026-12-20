@@ -1,0 +1,44 @@
+# Ported from Natro Macro's path "wf-pumpkin.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: pumpkin_to_hive
+units: tiles
+start: field
+steps:
+- go: [d]
+  tiles: 9
+- {turn: -4}
+- go: [s]
+  tiles: 9
+- down: [s]
+- down: [a]
+- {sleep: 2000}
+- down: [space]
+- {sleep: 200}
+- up: [space]
+- {sleep: 2000}
+- up: [s]
+- up: [a]
+- go: [w]
+  tiles: 36
+- go: [w, d]
+  tiles: 4.5
+- go: [w, a]
+  tiles: 4.5
+- go: [w]
+  tiles: 27
+- go: [w, a]
+  tiles: 3
+- go: [w]
+  tiles: 85.5
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

@@ -1,0 +1,48 @@
+# Ported from Natro Macro's path "gtc-antpass.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_ant pass dispenser
+units: tiles
+start: hive
+steps:
+- go: [w]
+  tiles: 3
+- go: [a]
+  tiles: 52
+- go: [w]
+  tiles: 3
+- down: [w, space]
+- {sleep: 300}
+- up: [space]
+- go: [d]
+  tiles: 5
+- down: [space]
+- {sleep: 300}
+- up: [space, w]
+- {sleep: 500}
+- go: [w]
+  tiles: 2
+- go: [d]
+  tiles: 15
+- go: [w, d]
+  tiles: 6
+- go: [w]
+  tiles: 7
+- go: [s, a]
+  tiles: 5
+- go: [w]
+  tiles: 23
+- go: [a]
+  tiles: 12
+- go: [a, w]
+  tiles: 8
+- go: [w]
+  tiles: 10
+- go: [d]
+  tiles: 5
+- go: [w, d]
+  tiles: 25
+- go: [a]
+  tiles: 25
+- go: [s]
+  tiles: 17

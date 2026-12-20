@@ -227,7 +227,7 @@ def test_required_routes_lists_everything():
     assert "hive_to_pine tree" in names
     assert "dispenser_wealth clock" in names
     assert "hive_to_strawberry" in names
-    assert "claim_hive_6" in names
+    assert "claim_hive" in names
     assert len(names) == len(set(names))
 
 

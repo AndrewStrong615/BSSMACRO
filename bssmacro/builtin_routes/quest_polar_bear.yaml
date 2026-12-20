@@ -1,0 +1,37 @@
+# Ported from Natro Macro's path "gtq-polar.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_polar_bear
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31.5
+- go: [a]
+  tiles: 9
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 58.5
+- go: [w]
+  tiles: 49.5
+- go: [a]
+  tiles: 3.375
+- go: [w]
+  tiles: 36
+- go: [d]
+  tiles: 60
+- go: [s]
+  tiles: 60
+- go: [a]
+  tiles: 9
+- go: [w]
+  tiles: 9
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 2

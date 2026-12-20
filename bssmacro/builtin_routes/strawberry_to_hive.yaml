@@ -1,0 +1,31 @@
+# Ported from Natro Macro's path "wf-strawberry.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: strawberry_to_hive
+units: tiles
+start: field
+steps:
+- {turn: -2}
+- go: [s]
+  tiles: 12
+- go: [s, a]
+  tiles: 15
+- go: [a]
+  tiles: 18
+- go: [w]
+  tiles: 15
+- go: [a]
+  tiles: 6
+- go: [w]
+  tiles: 95
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

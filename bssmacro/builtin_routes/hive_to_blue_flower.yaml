@@ -1,0 +1,13 @@
+# Ported from Natro Macro's path "gtf-blueflower.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_blue flower
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 86.875
+- go: [a]
+  tiles: 28
+- {turn: -2}

@@ -1,0 +1,23 @@
+# Ported from Natro Macro's path "gtq-brown.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_brown_bear
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 44.75
+- go: [a]
+  tiles: 42.5
+- go: [s]
+  tiles: 8.5
+- go: [a]
+  tiles: 22.5
+- {turn: -2}
+- go: [w]
+  tiles: 40
+- go: [s]
+  tiles: 1.2
+- go: [d]
+  tiles: 15

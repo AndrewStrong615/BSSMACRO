@@ -45,9 +45,11 @@ class Game:
     stats: Stats = field(default_factory=Stats)
     webhook: Webhook = field(default_factory=Webhook)
     mover: Mover = None  # type: ignore[assignment]
-    reset_wait: float = 8.0
+    reset_wait: float | None = None
 
     def __post_init__(self):
+        if self.reset_wait is None:
+            self.reset_wait = self.cfg.character.reset_wait
         if self.mover is None:
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
         self.at_hive = False
@@ -82,7 +84,11 @@ class Game:
 
     # ---------------------------------------------------------- movement
     def reset_character(self) -> None:
-        """Respawn at the hive with Esc, R, Enter, then set the camera."""
+        """Respawn at the hive with Esc, R, Enter, then set the camera.
+
+        Every built-in route starts here: on the hive pad, camera facing
+        away from the hive, zoomed out.
+        """
         self.status("Resetting to hive")
         self.inp.release_all()
         self.inp.press("esc")
@@ -91,15 +97,29 @@ class Game:
         self.control.sleep(0.3)
         self.inp.press("enter")
         self.control.sleep(self.reset_wait)
+        self.face_away_from_hive()
         self.standard_camera()
         self.mover.reset_origin()
         self.at_hive = True
         self.current_field = None
         self.stats.add("resets")
 
+    def face_away_from_hive(self) -> None:
+        """You respawn facing toward or away from your hive. Look both ways
+        and keep the view with less hive in it."""
+        here = vision.hive_score(self.grab())
+        self.mover.turn(4)
+        self.control.sleep(0.3)
+        turned = vision.hive_score(self.grab())
+        if turned > here:
+            self.mover.turn(4)
+            self.control.sleep(0.2)
+        log.debug("Hive score %.3f vs %.3f after turning", here, turned)
+
     def standard_camera(self) -> None:
-        """Zoom all the way out so routes and patterns see the same view."""
-        self.mover.zoom_out(1.2)
+        """Zoom out the same amount every time."""
+        for _ in range(5):
+            self.inp.press("o")
 
     def travel(self, route_name: str, from_reset: bool = True) -> bool:
         """Play a route. Returns False (and logs why) if it is missing."""
@@ -113,7 +133,8 @@ class Game:
             self.reset_character()
         self.status(f"Travelling: {route_name}")
         route.play(self.mover, self.cfg.character.walkspeed,
-                   hive_slot=self.cfg.reconnect.hive_slot)
+                   hive_slot=self.cfg.reconnect.hive_slot,
+                   hive_bees=self.cfg.character.hive_bees)
         self.at_hive = False
         self.mover.reset_origin()
         return True
@@ -242,7 +263,8 @@ class Game:
             route = self.routes.get(name)
             if route:
                 self.status(f"Claiming hive {slot}")
-                route.play(self.mover, self.cfg.character.walkspeed)
+                route.play(self.mover, self.cfg.character.walkspeed,
+                           hive_slot=slot, hive_bees=self.cfg.character.hive_bees)
                 self.inp.press("e")
                 self.control.sleep(1)
                 self.reset_character()
