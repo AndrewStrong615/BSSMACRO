@@ -197,6 +197,8 @@ class App:
         ttk.Button(bar, text=f"Pause ({hk.pause.upper()})", command=self.pause).pack(side="left", padx=4)
         ttk.Button(bar, text=f"Stop ({hk.stop.upper()})", command=self.stop).pack(side="left")
         ttk.Button(bar, text="Save", command=self.save).pack(side="right")
+        ttk.Button(bar, text="Check for updates",
+                   command=self.check_updates).pack(side="right", padx=4)
         self.status = tk.StringVar(value="Idle")
         ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
 
@@ -264,6 +266,42 @@ class App:
         except ValueError as exc:
             messagebox.showerror("Cannot start", str(exc))
 
+    def check_updates(self) -> None:
+        import threading
+
+        from .. import updater
+
+        self.status.set("Checking for updates...")
+
+        def work():
+            try:
+                info = updater.check()
+                if not info.available:
+                    self.root.after(0, self.status.set, "BSSMacro is up to date")
+                    return
+                self.root.after(0, self._offer_update, info)
+            except Exception as exc:
+                self.root.after(0, self.status.set, f"Update check failed: {exc}")
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _offer_update(self, info) -> None:
+        if not messagebox.askyesno("Update available",
+                                   f"A new version is ready:\n\n{info.message}\n\n"
+                                   "Install it and restart? Your settings are kept."):
+            self.status.set("Update skipped")
+            return
+        self.stop()
+        self.save()
+        from .. import updater
+
+        try:
+            updater.update()
+        except Exception as exc:
+            messagebox.showerror("Update failed", str(exc))
+            return
+        restart_app()
+
     def pause(self) -> None:
         if self.engine:
             self.engine.pause()
@@ -283,6 +321,18 @@ class App:
             self.log_text.see("end")
             self.log_text.configure(state="disabled")
         self.root.after(300, self.after_log)
+
+
+def restart_app() -> None:
+    """Start a fresh copy of the app (with new dependencies) and exit."""
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[2]
+    # "launch" installs any new requirements, then opens the window.
+    subprocess.Popen([sys.executable, "-m", "bssmacro", "launch"], cwd=root)
+    os._exit(0)
 
 
 def run_gui(preset: Path) -> None:

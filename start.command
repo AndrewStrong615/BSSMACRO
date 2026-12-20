@@ -5,4 +5,5 @@ if [ ! -d .venv ]; then
   .venv/bin/pip install --upgrade pip
   .venv/bin/pip install -r requirements.txt
 fi
-.venv/bin/python -m bssmacro gui
+# Updates BSSMacro from GitHub (keeping your settings), then opens it.
+.venv/bin/python -m bssmacro launch
