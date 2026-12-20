@@ -73,14 +73,39 @@ class Game:
         return self.screen.grab()
 
     # -------------------------------------------------------- reading UI
-    def backpack(self) -> int:
-        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_bar)
+    def backpack(self) -> int | None:
+        """Backpack fill 0-100, or None if the pollen meter can't be read."""
+        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_offset)
 
     def disconnected(self) -> bool:
         return vision.is_disconnected(self.grab())
 
     def night(self) -> bool:
         return vision.is_night(self.grab())
+
+    # ------------------------------------------------------------- focus
+    def focus_roblox(self) -> bool:
+        """Make sure key presses go to Roblox and not another window.
+
+        Finds the window, brings it to the front and clicks once inside it
+        (near the top left, away from buttons, the spot Natro uses) so the
+        game has keyboard focus.
+        """
+        if self.screen.is_foreground():
+            return True
+        if not self.screen.locate():
+            log.error("Roblox window not found. Open Bee Swarm Simulator first.")
+            return False
+        ok = self.screen.activate()
+        self.control.sleep(0.3)
+        r = self.screen.rect
+        self.inp.click(r.left + min(350, r.width // 4), r.top + min(100, r.height // 8))
+        self.control.sleep(0.2)
+        if not ok and not self.screen.is_foreground():
+            log.error("Could not bring Roblox to the front. Click on the Roblox "
+                      "window, then press %s.", self.cfg.hotkeys.start.upper())
+            return False
+        return True
 
     # ---------------------------------------------------------- movement
     def reset_character(self) -> None:
@@ -91,6 +116,7 @@ class Game:
         """
         self.status("Resetting to hive")
         self.inp.release_all()
+        self.focus_roblox()
         self.inp.press("esc")
         self.control.sleep(0.4)
         self.inp.press("r")
@@ -186,18 +212,31 @@ class Game:
         self.status("Converting honey")
         self.inp.press("e")
         start = self.control.now()
-        last_change = start
         last = self.backpack()
+        last_change = start
+        retried = False
+        if last is None:
+            log.warning("Can't read the backpack meter; converting for a fixed 30 s. "
+                        "Run `python -m bssmacro calibrate` to check it.")
         while self.control.now() - start < c.convert_timeout:
             self.control.sleep(1.0)
-            now_pct = self.backpack()
-            if now_pct <= 0:
+            pct = self.backpack()
+            if pct is None:
+                if self.control.now() - start >= 30:
+                    break
+                continue
+            if pct <= 0:
                 break
-            if now_pct != last:
-                last, last_change = now_pct, self.control.now()
+            if pct != last:
+                last, last_change = pct, self.control.now()
             elif self.control.now() - last_change > 12:
-                # Conversion stalled: the prompt may not have opened. Retry.
+                if retried:
+                    # Not going down even after a second E: either we are not
+                    # at the hive or the reading is wrong. Don't stand here.
+                    log.warning("Backpack stuck at %s%% while converting; moving on", pct)
+                    break
                 self.inp.press("e")
+                retried = True
                 last_change = self.control.now()
         if c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")

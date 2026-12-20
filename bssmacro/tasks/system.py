@@ -53,7 +53,7 @@ class ReconnectTask(Task):
         game.state.mark("restart")
 
 
-def convert_due(game: "Game", backpack: int, minutes_since: float) -> bool:
+def convert_due(game: "Game", backpack: int | None, minutes_since: float) -> bool:
     """Revolution-style convert rules (also used inside gather trips).
 
     * Always convert at or above ``max_backpack``.
@@ -61,6 +61,9 @@ def convert_due(game: "Game", backpack: int, minutes_since: float) -> bool:
     * After ``max_minutes``, convert if the backpack is above ``min_backpack``.
     """
     c = game.cfg.convert
+    if backpack is None:
+        # Can't read the meter: fall back to time only.
+        return c.max_minutes > 0 and minutes_since >= c.max_minutes
     if backpack >= c.max_backpack:
         return True
     if minutes_since < c.min_minutes:
@@ -77,8 +80,9 @@ class ConvertTask(Task):
     priority = 5
 
     def due(self, game: "Game") -> bool:
-        minutes = (game.control.now() - game.last_convert) / 60
-        return convert_due(game, game.backpack(), minutes)
+        # Only for a bag that is really full; trips handle the normal rules.
+        pct = game.backpack()
+        return pct is not None and pct >= game.cfg.convert.max_backpack
 
     def run(self, game: "Game") -> None:
         game.reset_character()

@@ -151,10 +151,26 @@ def test_recorder_ignores_autorepeat_and_closes_keys():
 
 
 # ------------------------------------------------------------------ vision
-@pytest.mark.parametrize("pct", [0, 10, 37, 50, 80, 100])
+@pytest.mark.parametrize("pct", range(0, 101, 5))
 def test_backpack_percent(pct):
     frame = draw_backpack(blank_frame(), pct)
-    assert abs(vision.backpack_percent(frame) - pct) <= 2
+    assert vision.backpack_percent(frame) == pct
+
+
+def test_backpack_found_lower_when_ui_is_pushed_down():
+    frame = draw_backpack(blank_frame(), 40, offset=(62, 42))
+    assert vision.backpack_percent(frame) == 40
+
+
+def test_backpack_unreadable_returns_none():
+    assert vision.backpack_percent(blank_frame(value=120)) is None
+    assert vision.backpack_percent(blank_frame(value=0)) is None
+
+
+def test_backpack_tolerates_slight_color_noise():
+    frame = draw_backpack(blank_frame(), 70)
+    noisy = np.clip(frame.astype(int) + 6, 0, 255).astype(np.uint8)
+    assert vision.backpack_percent(noisy) == 70
 
 
 def test_disconnect_detection():

@@ -33,6 +33,9 @@ CHOICES: dict[str, list[str]] = {
     "rotation": ["0", "90", "180", "270"],
 }
 
+# Settings shown in the toolbar instead of the tabs.
+TOOLBAR_FIELDS = {"always_on_top"}
+
 TABS = [("Gather", "gather"), ("AI Gather", "ai"), ("Convert", "convert"),
         ("Hotbar", "hotbar"), ("Collect", "collect"), ("Planters", "planters"),
         ("Quests", "quests"), ("Vic Hop", "vichop"), ("Reconnect", "reconnect"),
@@ -57,6 +60,8 @@ class Form:
         hints = get_type_hints(type(obj))
         row = 0
         for f in dataclasses.fields(obj):
+            if f.name in TOOLBAR_FIELDS:
+                continue
             tp, value = hints[f.name], getattr(obj, f.name)
             origin = get_origin(tp)
             if origin is list and dataclasses.is_dataclass(get_args(tp)[0]):
@@ -199,8 +204,13 @@ class App:
         ttk.Button(bar, text="Save", command=self.save).pack(side="right")
         ttk.Button(bar, text="Check for updates",
                    command=self.check_updates).pack(side="right", padx=4)
+        self.ontop = tk.BooleanVar(value=self.cfg.capture.always_on_top)
+        ttk.Checkbutton(bar, text="Always on top", variable=self.ontop,
+                        command=self.apply_topmost).pack(side="right", padx=4)
         self.status = tk.StringVar(value="Idle")
         ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
+        self._full_geometry: str | None = None
+        self.apply_topmost()
 
         self.nb = ttk.Notebook(root)
         self.nb.pack(fill="both", expand=True)
@@ -259,12 +269,39 @@ class App:
         self.cfg.save(self.preset)
         if self.engine is None or not self.engine.running:
             self.engine = Engine(self.cfg)
-            self.engine.on_status = lambda s: self.root.after(0, self.status.set, s)
+        self.engine.on_status = self._on_engine_status
         try:
             self.engine.start()
             self.status.set("Running")
+            self.compact(True)
         except ValueError as exc:
             messagebox.showerror("Cannot start", str(exc))
+
+    def _on_engine_status(self, text: str) -> None:
+        self.root.after(0, self.status.set, text)
+        if text == "Stopped":
+            self.root.after(0, self.compact, False)
+
+    def apply_topmost(self) -> None:
+        """Keep the window above Roblox. It still doesn't take keyboard focus
+        from the game, so the macro keeps working."""
+        on = bool(self.ontop.get())
+        self.cfg.capture.always_on_top = on
+        self.root.attributes("-topmost", on)
+
+    def compact(self, on: bool) -> None:
+        """While running, shrink to a small bar at the left edge so it stays
+        visible without covering the parts of the screen the macro reads
+        (the pollen meter at the top center and the hive at the bottom)."""
+        if on and self._full_geometry is None:
+            self._full_geometry = self.root.geometry()
+            self.nb.pack_forget()
+            y = int(self.root.winfo_screenheight() * 0.42)
+            self.root.geometry(f"640x48+8+{y}")
+        elif not on and self._full_geometry is not None:
+            self.root.geometry(self._full_geometry)
+            self._full_geometry = None
+            self.nb.pack(fill="both", expand=True)
 
     def check_updates(self) -> None:
         import threading
@@ -310,6 +347,7 @@ class App:
         if self.engine:
             self.engine.stop()
             self.status.set("Stopped")
+        self.compact(False)
 
     def after_log(self) -> None:
         lines = []

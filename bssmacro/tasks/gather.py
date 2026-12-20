@@ -58,17 +58,23 @@ class GatherTrip:
         frame = g.grab()
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
             raise LeaveField("disconnected")
-        pct = vision.backpack_percent(frame, g.cfg.capture.backpack_bar)
-        self.backpack = pct
-        if pct != self._last_pct:
-            self._last_pct, self._last_change = pct, now
-        if pct >= self.slot.max_backpack:
-            raise LeaveField(f"backpack {pct}%")
+        pct = vision.backpack_percent(frame, g.cfg.capture.backpack_offset)
         minutes = (now - g.last_convert) / 60
-        if convert_due(g, pct, minutes):
-            raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
-        if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 99:
-            raise LeaveField("backpack stopped changing (lost?)")
+        if pct is None:
+            # Meter not visible (menu open, effect on screen): rely on time.
+            self._last_change = now
+            if convert_due(g, None, minutes):
+                raise LeaveField(f"convert rule ({minutes:.0f} min)")
+        else:
+            self.backpack = pct
+            if pct != self._last_pct:
+                self._last_pct, self._last_change = pct, now
+            if pct >= self.slot.max_backpack:
+                raise LeaveField(f"backpack {pct}%")
+            if convert_due(g, pct, minutes):
+                raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
+            if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
+                raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
 

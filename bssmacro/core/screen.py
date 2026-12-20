@@ -58,13 +58,32 @@ def _find_window_win32(title: str) -> tuple[Rect, int] | None:
     return Rect(pt.x, pt.y, rect.right - rect.left, rect.bottom - rect.top), hwnd
 
 
-def _activate_win32(hwnd: int) -> None:
+def _activate_win32(hwnd: int) -> bool:
+    """Bring Roblox to the front so it receives our key presses.
+
+    Windows refuses SetForegroundWindow from a background app (for example
+    right after you click Start in the macro window). Tapping Alt first is
+    the standard way around that. Returns True if Roblox is in front.
+    """
     import ctypes
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
+    if user32.GetForegroundWindow() == hwnd:
+        return True
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    VK_MENU, KEYUP = 0x12, 0x0002
+    user32.keybd_event(VK_MENU, 0, 0, 0)
+    user32.keybd_event(VK_MENU, 0, KEYUP, 0)
+    user32.BringWindowToTop(hwnd)
     user32.SetForegroundWindow(hwnd)
+    return user32.GetForegroundWindow() == hwnd
+
+
+def _is_foreground_win32(hwnd: int) -> bool:
+    import ctypes
+
+    return ctypes.WinDLL("user32").GetForegroundWindow() == hwnd
 
 
 # ------------------------------------------------------------------ mac
@@ -120,11 +139,20 @@ class Screen:
         self.rect = self._monitor_rect()
         return True
 
-    def activate(self) -> None:
-        if sys.platform == "win32" and self._hwnd:
-            _activate_win32(self._hwnd)
-        elif sys.platform == "darwin":
+    def activate(self) -> bool:
+        """Bring Roblox to the front. Returns False if that failed."""
+        if sys.platform == "win32":
+            if not self._hwnd and not self.locate():
+                return False
+            return _activate_win32(self._hwnd)
+        if sys.platform == "darwin":
             _activate_mac(self.title)
+        return True
+
+    def is_foreground(self) -> bool:
+        if sys.platform == "win32":
+            return bool(self._hwnd) and _is_foreground_win32(self._hwnd)
+        return True
 
     def _monitor_rect(self) -> Rect:
         try:
@@ -170,8 +198,11 @@ class FakeScreen(Screen):
     def locate(self) -> bool:
         return True
 
-    def activate(self) -> None:
-        pass
+    def activate(self) -> bool:
+        return True
+
+    def is_foreground(self) -> bool:
+        return True
 
     def grab(self, rect: Rect | None = None) -> np.ndarray:
         frame = self.frame_fn()
