@@ -19,13 +19,35 @@ A route is a YAML file in ``data/routes`` with a list of steps::
 Holds and timelines are time-scaled by ``recorded_walkspeed / walkspeed``, so
 a route recorded at one speed still lands in the same spot at another.
 
-Routes are personal: map layout, hive slot and gear all change them. Record
-your own with ``python -m bssmacro record <route name>``.
+Built-in routes (``bssmacro/builtin_routes``) use tile steps instead. One
+tile is 4 studs, the size of a flower, and timing comes from your walk
+speed. They start right after a reset, with the camera facing away from
+the hive::
+
+    units: tiles
+    steps:
+      - ramp: true              # walk from your hive slot to the ramp
+      - go: [s, a]              # hold these keys...
+        tiles: 67.5             # ...for as long as walking 67.5 tiles takes
+      - down: [w]               # press and keep holding
+      - tiles: 6                # keep holding for 6 tiles
+      - up: [w]
+      - sleep: 300              # milliseconds, never scaled
+      - press: space
+        times: 2
+      - if: hive_slot == 3      # also hive_bees; then / else are step lists
+        then: [...]
+
+Your own routes in ``data/routes`` (recorded or written) override built-in
+routes with the same name. Record one with
+``python -m bssmacro record <route name>``.
 """
 
 from __future__ import annotations
 
+import ast
 import logging
+import operator
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,6 +60,57 @@ from .movement import Mover
 
 log = logging.getLogger(__name__)
 
+BUILTIN_ROUTE_DIR = Path(__file__).resolve().parent.parent / "builtin_routes"
+STUDS_PER_TILE = 4.0
+# Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
+RAMP_FORWARD_TILES = 5.0
+HIVE_SPACING_TILES = 9.2
+
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.USub: operator.neg, ast.UAdd: operator.pos,
+        ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt,
+        ast.GtE: operator.ge, ast.Eq: operator.eq, ast.NotEq: operator.ne}
+
+
+def safe_eval(expr: Any, names: dict[str, float]) -> Any:
+    """Evaluate a number or a small arithmetic / comparison expression.
+
+    Only numbers, +-*/, comparisons, and/or/not and the given names are
+    allowed, so a route file cannot run code.
+    """
+    if isinstance(expr, (int, float, bool)):
+        return expr
+
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, bool)):
+            return node.value
+        if isinstance(node, ast.Name):
+            if node.id in names:
+                return names[node.id]
+            raise ValueError(f"unknown name {node.id!r}")
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](ev(node.left), ev(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](ev(node.operand))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            return not ev(node.operand)
+        if isinstance(node, ast.BoolOp):
+            vals = [ev(v) for v in node.values]
+            return all(vals) if isinstance(node.op, ast.And) else any(vals)
+        if isinstance(node, ast.Compare):
+            left = ev(node.left)
+            for op, comp in zip(node.ops, node.comparators):
+                right = ev(comp)
+                if type(op) not in _OPS or not _OPS[type(op)](left, right):
+                    return False
+                left = right
+            return True
+        raise ValueError(f"unsupported expression {ast.dump(node)}")
+
+    return ev(ast.parse(str(expr), mode="eval"))
+
 RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
@@ -49,13 +122,17 @@ class Route:
     recorded_walkspeed: float = 28.0
     hive_slot: int | None = None
     notes: str = ""
+    units: str = "studs"      # "tiles" for built-in routes
+    start: str = "hive"       # "hive" (after a reset) or "field"
+    builtin: bool = False
 
     # ---------------------------------------------------------------- io
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Route":
         return cls(name=data["name"], steps=list(data.get("steps") or []),
                    recorded_walkspeed=float(data.get("recorded_walkspeed", 28)),
-                   hive_slot=data.get("hive_slot"), notes=data.get("notes", ""))
+                   hive_slot=data.get("hive_slot"), notes=data.get("notes", ""),
+                   units=data.get("units", "studs"), start=data.get("start", "hive"))
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {"name": self.name,
@@ -64,6 +141,10 @@ class Route:
             d["hive_slot"] = self.hive_slot
         if self.notes:
             d["notes"] = self.notes
+        if self.units != "studs":
+            d["units"] = self.units
+        if self.start != "hive":
+            d["start"] = self.start
         d["steps"] = self.steps
         return d
 
@@ -75,23 +156,55 @@ class Route:
 
     # ----------------------------------------------------------- playing
     def play(self, mover: Mover, walkspeed: float, hive_slot: int | None = None,
-             hive_spacing: float = 9.0) -> None:
-        scale = self.recorded_walkspeed / walkspeed if walkspeed > 0 else 1.0
-        inp, control = mover.inp, mover.control
+             hive_spacing: float = 9.0, hive_bees: int = 35) -> None:
+        if walkspeed <= 0:
+            raise ValueError("walkspeed must be positive")
+        scale = self.recorded_walkspeed / walkspeed
+        names = {"hive_slot": hive_slot or 6, "hive_bees": hive_bees}
 
-        # Shift sideways if this route was recorded from a different hive.
-        if hive_slot and self.hive_slot and hive_slot != self.hive_slot:
+        # Shift sideways if a stud route was recorded from a different hive.
+        # Tile routes handle the hive slot with their ramp step instead.
+        if self.units != "tiles" and hive_slot and self.hive_slot \
+                and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
+        try:
+            self._run_steps(self.steps, mover, walkspeed, scale, names)
+        finally:
+            mover.inp.release_all()
 
-        for step in self.steps:
+    def _tile_seconds(self, tiles: Any, walkspeed: float, names: dict) -> float:
+        return float(safe_eval(tiles, names)) * STUDS_PER_TILE / walkspeed
+
+    def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
+                   names: dict) -> None:
+        inp, control = mover.inp, mover.control
+        for step in steps:
             control.check()
-            if "walk" in step:
+            if "ramp" in step:
+                slot = names["hive_slot"]
+                mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
+                mover.hold(["d"], (HIVE_SPACING_TILES * slot - 4) * STUDS_PER_TILE / walkspeed)
+            elif "go" in step:
+                keys = step["go"]
+                keys = [keys] if isinstance(keys, str) else list(keys)
+                mover.hold(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names))
+            elif "tiles" in step:
+                control.sleep(self._tile_seconds(step["tiles"], walkspeed, names))
+            elif "down" in step:
+                inp.keys_down(_as_list(step["down"]))
+            elif "up" in step:
+                inp.keys_up(_as_list(step["up"]))
+            elif "sleep" in step:
+                control.sleep(float(step["sleep"]) / 1000.0)
+            elif "if" in step:
+                branch = step.get("then", []) if safe_eval(step["if"], names) \
+                    else step.get("else", [])
+                self._run_steps(branch, mover, walkspeed, scale, names)
+            elif "walk" in step:
                 dx, dz = step["walk"]
                 mover.walk(float(dx), float(dz))
             elif "hold" in step:
-                keys = step["hold"]
-                keys = [keys] if isinstance(keys, str) else list(keys)
-                mover.hold(keys, float(step.get("seconds", 0.1)) * scale)
+                mover.hold(_as_list(step["hold"]), float(step.get("seconds", 0.1)) * scale)
             elif "press" in step:
                 for _ in range(int(step.get("times", 1))):
                     inp.press(str(step["press"]))
@@ -123,35 +236,61 @@ class Route:
             inp.release_all()
 
 
+def _as_list(keys: Any) -> list[str]:
+    return [keys] if isinstance(keys, str) else [str(k) for k in keys]
+
+
 def route_filename(name: str) -> str:
     return name.strip().lower().replace(" ", "_")
 
 
 class RouteBook:
-    """Loads routes lazily from a directory and reports which are missing."""
+    """Loads routes lazily. Your own routes override the built-in ones."""
 
-    def __init__(self, directory: Path = ROUTE_DIR):
+    def __init__(self, directory: Path = ROUTE_DIR,
+                 builtin_dir: Path | None = BUILTIN_ROUTE_DIR):
         self.directory = Path(directory)
+        self.builtin_dir = Path(builtin_dir) if builtin_dir else None
         self._cache: dict[str, Route] = {}
+
+    def _path(self, key: str) -> tuple[Path, bool] | None:
+        own = self.directory / f"{key}.yaml"
+        if own.exists():
+            return own, False
+        if self.builtin_dir:
+            builtin = self.builtin_dir / f"{key}.yaml"
+            if builtin.exists():
+                return builtin, True
+        return None
 
     def get(self, name: str) -> Route | None:
         key = route_filename(name)
         if key in self._cache:
             return self._cache[key]
-        path = self.directory / f"{key}.yaml"
-        if not path.exists():
+        found = self._path(key)
+        if found is None:
             return None
+        path, builtin = found
         route = Route.from_dict(yaml.safe_load(path.read_text()))
+        route.builtin = builtin
         self._cache[key] = route
         return route
 
     def has(self, name: str) -> bool:
         return self.get(name) is not None
 
-    def names(self) -> list[str]:
+    def own_names(self) -> list[str]:
         if not self.directory.exists():
             return []
         return sorted(p.stem for p in self.directory.glob("*.yaml"))
+
+    def builtin_names(self) -> list[str]:
+        if not self.builtin_dir or not self.builtin_dir.exists():
+            return []
+        return sorted(p.stem for p in self.builtin_dir.glob("*.yaml"))
+
+    def names(self) -> list[str]:
+        return sorted(set(self.own_names()) | set(self.builtin_names()))
 
     def reload(self) -> None:
         self._cache.clear()

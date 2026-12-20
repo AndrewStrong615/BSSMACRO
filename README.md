@@ -7,13 +7,18 @@ field boosters, bug runs, planters, quest visits, Vic Hop, reconnecting and
 Discord reports. See [docs/RESEARCH.md](docs/RESEARCH.md) for the full
 feature comparison.
 
+Routes to every field, back to the hive, and to dispensers, boosters and
+quest givers are built in (ported from Natro Macro's tested paths), so the
+default preset runs without recording anything.
+
 It only looks at the screen and presses keys. It never injects into Roblox,
 reads memory or edits files, which is the kind of macro the game's developer
 has said is allowed.
 
-> **Status: v0.1, untested in the live game.** The logic is covered by unit
-> tests, but timings and screen positions need tuning on a real PC. Expect to
-> record your routes and run `calibrate` before the first long session.
+> **Status: v0.2, not yet run in the live game.** The logic and every route
+> are covered by automated tests, but screen reading (backpack bar, hive
+> check) and timing still need a check on a real PC. Run `calibrate` and
+> watch the first trip.
 
 ## Install
 
@@ -33,22 +38,38 @@ python -m venv .venv
 ## First-time setup
 
 1. **Game settings.** Run Roblox windowed or full screen at 1280x720 or
-   larger, Shift Lock off unless you enable it in the preset.
-2. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
+   larger, with Shift Lock off.
+2. **Character settings** (Character tab):
+   * `walkspeed`: your movement speed **without** haste or other buffs
+     (28 is a common value). Every route is timed from it, so it matters.
+   * `hive_bees`: how many bees you have. A few routes take shortcuts
+     through bee-gated zones.
+3. **Hive slot** (Reconnect tab): 1 to 6, counted from the ramp side
+   (slot 1 is next to the ramp, the same numbering Natro uses).
+4. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
    saves `data/calibration.png` and prints what it reads (backpack %,
    brightness, disconnect check). If the backpack reading is off, adjust
    `capture.backpack_bar` (left, right, y as window fractions).
-3. **Set your walk speed** under Character. Routes and patterns are timed
-   from it, so it matters.
-4. **Record routes.** Run `python -m bssmacro routes` to see which routes
-   your preset needs. For each one: reset at your hive, then run
-   `python -m bssmacro record "hive_to_pine tree"`, click into Roblox, walk
-   to the middle of the field by hand, and press **F4**. The recording is
-   replayed at your current walk speed. Examples of hand-written routes are
-   in `data/routes/examples/`.
-5. **Optional templates** in `data/templates/` improve detection. See the
-   README there.
-6. Press **F1** to start, **F2** to pause, **F3** to stop.
+5. Press **F1** to start, **F2** to pause, **F3** to stop.
+
+### How routes work
+
+Each trip starts with a reset (Esc, R, Enter). The macro then turns the
+camera to face away from the hive, zooms out, walks to the ramp from your
+hive slot, and follows the route. Routes are in tiles (one flower, 4 studs)
+and timed from your walk speed.
+
+If a route misses on your setup, you can fix it two ways:
+
+* Edit the numbers in `bssmacro/builtin_routes/<route>.yaml`, or
+* Record your own: reset at your hive, run
+  `python -m bssmacro record "hive_to_pine tree"`, click into Roblox, walk
+  there by hand and press **F4**. Your recording in `data/routes/` replaces
+  the built-in one.
+
+`python -m bssmacro routes` lists what is built in and anything your preset
+still needs. Optional templates in `data/templates/` make detection more
+reliable (see the README there).
 
 ## Commands
 
@@ -82,6 +103,7 @@ bssmacro/
     movement.py    walks in studs using your walk speed, camera control
     patterns.py    gather patterns, clamped to each field
     routes.py      route format, playback and recorder
+  builtin_routes/  52 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
   gui/app.py       tkinter settings window generated from config.py
 ```
@@ -98,6 +120,12 @@ GUI automatically.
 **AI gather with a real model:** set `ai.model_path` to a YOLO-style ONNX
 file and put class names (one per line, e.g. `blue boost`) in a `.txt` file
 with the same name. Without a model, a circle-and-color detector is used.
+
+## License and credits
+
+GPL-3.0. The built-in routes are converted from
+[Natro Macro](https://github.com/NatroTeam/NatroMacro)'s paths with
+`tools/port_natro_paths.py`. See [NOTICE.md](NOTICE.md).
 
 ## Development
 

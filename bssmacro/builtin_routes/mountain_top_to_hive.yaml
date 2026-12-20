@@ -1,0 +1,86 @@
+# Ported from Natro Macro's path "wf-mountaintop.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: mountain top_to_hive
+units: tiles
+start: field
+steps:
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 1
+- go: [w, d]
+  tiles: 36
+- go: [w]
+  tiles: 100
+- go: [d]
+  tiles: 32
+- go: [w]
+  tiles: 37
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

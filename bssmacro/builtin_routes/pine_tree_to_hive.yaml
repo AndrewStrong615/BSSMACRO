@@ -1,0 +1,43 @@
+# Ported from Natro Macro's path "wf-pinetree.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: pine tree_to_hive
+units: tiles
+start: field
+steps:
+- go: [w]
+  tiles: 31
+- go: [d]
+  tiles: 75
+- {turn: -4}
+- {sleep: 50}
+- go: [w]
+  tiles: 20
+- go: [w, a]
+  tiles: 3
+- go: [w]
+  tiles: 18
+- go: [w, d]
+  tiles: 6
+- go: [d]
+  tiles: 10
+- go: [a]
+  tiles: 2
+- down: [w]
+- {tiles: 6}
+- down: [space]
+- {sleep: 200}
+- up: [space]
+- {tiles: 108}
+- up: [w]
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

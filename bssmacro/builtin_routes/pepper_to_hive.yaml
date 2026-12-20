@@ -1,0 +1,25 @@
+# Ported from Natro Macro's path "wf-pepper.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: pepper_to_hive
+units: tiles
+start: field
+steps:
+- go: [d]
+  tiles: 42
+- {turn: -4}
+- go: [w]
+  tiles: 45
+- go: [a]
+  tiles: 50
+- go: [w]
+  tiles: 49
+- {turn: 2}
+- go: [w]
+  tiles: 13.5
+- go: [s]
+  tiles: 1.5
+- go: [d]
+  tiles: 10
+- go: [s]
+  tiles: 2.7

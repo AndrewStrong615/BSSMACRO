@@ -1,8 +1,9 @@
 # What Revolution Macro does, and how BSSMacro covers it
 
 Researched December 2026 from Revolution's public website, docs and release
-notes. No Revolution code was read or copied: BSSMacro is written from
-scratch, and only the *feature list* was used as a checklist.
+notes. No Revolution code was read or copied, and only its *feature list*
+was used as a checklist. The built-in routes come from Natro Macro's
+open-source (GPL-3.0) paths; everything else is original.
 
 Sources:
 [revolutionmacro.com/docs](https://revolutionmacro.com/docs/),
@@ -45,7 +46,7 @@ screen and send normal keyboard and mouse input.
 | **Settings** | F1 start, F2 pause, F3 stop; themes; always-on-top; window capture vs legacy capture; drift detection; shift lock; presets. |
 | **Platforms** | Windows 10/11 and macOS. Free, with Pro tiers at $5, $10 and $25 a month. |
 
-## BSSMacro coverage (v0.1)
+## BSSMacro coverage (v0.2)
 
 | Revolution feature | BSSMacro | Notes |
 |---|---|---|
@@ -67,7 +68,7 @@ screen and send normal keyboard and mouse input.
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |
 | Discord | Done | Webhook events with screenshots, hourly report, pings on critical events. No two-way bot yet. |
 | GUI and presets | Done | tkinter window generated from the settings, YAML presets. |
-| Routes | Done, different | Revolution ships tuned paths. BSSMacro has a **route recorder**: you walk each route once and it replays it, scaled to your walk speed. |
+| Routes | Done | 52 built-in walking routes ported from Natro Macro (GPL-3.0): hive to all 17 fields, all 17 fields back to the hive, 8 dispensers, 3 field boosters, 6 quest givers, and hive claiming. Cannon shortcuts and the Royal Jelly dispenser (cannon only) are not included. A route recorder handles anything else. |
 | Mondo Chick / Mondo Hop | Not yet | |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
 | Memory Match, sticker stack, wind shrine, Auto Jelly | Not yet | |

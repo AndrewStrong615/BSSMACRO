@@ -1,0 +1,37 @@
+# Ported from Natro Macro's path "gtb-red.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: booster_red field booster
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31.5
+- go: [a]
+  tiles: 9
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 58.5
+- go: [w]
+  tiles: 49.5
+- go: [a]
+  tiles: 20.25
+- {turn: 4}
+- go: [w]
+  tiles: 60.75
+- {turn: 2}
+- go: [s]
+  tiles: 9
+- go: [s, d]
+  tiles: 15.75
+- go: [a]
+  tiles: 29.7
+- go: [w]
+  tiles: 11.25
+- go: [a]
+  tiles: 13.5

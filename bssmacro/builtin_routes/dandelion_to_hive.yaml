@@ -1,0 +1,20 @@
+# Ported from Natro Macro's path "wf-dandelion.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dandelion_to_hive
+units: tiles
+start: field
+steps:
+- {turn: 2}
+- go: [w]
+  tiles: 13.5
+- go: [d]
+  tiles: 42
+- go: [w]
+  tiles: 28
+- go: [s]
+  tiles: 1.5
+- go: [d]
+  tiles: 35
+- go: [s]
+  tiles: 2.7

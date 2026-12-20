@@ -122,7 +122,7 @@ class BugRunTask(Task):
 
 def fight(game: "Game", field_name: str, seconds: float) -> None:
     """Keep moving in small circles and jumping so mobs miss while bees attack."""
-    size = constants.FIELDS[field_name]["size"]
+    size = constants.field_extent(field_name)
     circle = build_pattern("orbit", size, width=1)
     end = game.control.now() + seconds
     while game.control.now() < end:
@@ -135,7 +135,7 @@ def fight(game: "Game", field_name: str, seconds: float) -> None:
 
 def collect_loot(game: "Game", field_name: str) -> None:
     """Sweep the field once so dropped tokens get picked up."""
-    size = constants.FIELDS[field_name]["size"]
+    size = constants.field_extent(field_name)
     for x, z in build_pattern("snake", size, width=2, size=0.8)[:12]:
         game.mover.walk_to(x, z)
     game.mover.walk_to(0, 0)

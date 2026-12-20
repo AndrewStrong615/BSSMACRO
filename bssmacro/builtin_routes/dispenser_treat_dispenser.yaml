@@ -1,0 +1,34 @@
+# Ported from Natro Macro's path "gtc-treatdis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_treat dispenser
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 30
+- go: [w, d]
+  tiles: 20
+- {turn: 2}
+- go: [w]
+  tiles: 43.5
+- go: [d]
+  tiles: 16
+- down: [w]
+- {sleep: 200}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- {sleep: 800}
+- up: [w]
+- {turn: -2}
+- go: [w]
+  tiles: 29.25
+- go: [w, a]
+  tiles: 17
+- go: [w]
+  tiles: 3

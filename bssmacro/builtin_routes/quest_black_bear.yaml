@@ -1,0 +1,16 @@
+# Ported from Natro Macro's path "gtq-black.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_black_bear
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s]
+  tiles: 10
+- go: [d]
+  tiles: 13.5
+- go: [w]
+  tiles: 6
+- go: [s]
+  tiles: 6

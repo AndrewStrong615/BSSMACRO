@@ -1,0 +1,436 @@
+"""Convert Natro Macro's AutoHotkey walk paths into BSSMacro route files.
+
+Natro Macro (https://github.com/NatroTeam/NatroMacro, GPL-3.0) ships paths
+that thousands of players have tested. This script translates the small
+subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
+
+    nm_gotoramp()               -> {ramp: true}
+    nm_Walk(n, K1[, K2])        -> {go: [k1, k2], tiles: n}
+    Walk(n)                     -> {tiles: n}      (keys already held)
+    send "{K down}{K up}{K 2}"  -> down / up / press / turn steps
+    Sleep n, HyperSleep(n)      -> {sleep: n}      (milliseconds)
+    if (...) {...} else {...}   -> resolved for walking, or {if: expr, ...}
+    switch HiveSlot {case ..}   -> {if: "hive_slot == n", ...}
+    loop n ...                  -> repeated inline
+
+Cannon branches are dropped in favour of the walking branch, because firing
+the cannon needs screen detection that BSSMacro does not do yet.
+
+Usage:  python tools/port_natro_paths.py <natro paths dir> <output dir>
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+KEYS = {
+    "fwdkey": "w", "backkey": "s", "leftkey": "a", "rightkey": "d",
+    "rotleft": ",", "rotright": ".", "rotup": "pageup", "rotdown": "pagedown",
+    "zoomin": "i", "zoomout": "o", "sc_e": "e", "sc_space": "space",
+    "sc_lshift": "shift", "sc_r": "r", "sc_esc": "esc", "sc_enter": "enter",
+    "sc_1": "1", "space": "space", "e": "e", "lshift": "shift",
+}
+
+FIELD_NAMES = {
+    "bamboo": "bamboo", "blueflower": "blue flower", "cactus": "cactus",
+    "clover": "clover", "coconut": "coconut", "dandelion": "dandelion",
+    "mountaintop": "mountain top", "mushroom": "mushroom", "pepper": "pepper",
+    "pinetree": "pine tree", "pineapple": "pineapple", "pumpkin": "pumpkin",
+    "rose": "rose", "spider": "spider", "strawberry": "strawberry",
+    "stump": "stump", "sunflower": "sunflower",
+}
+COLLECT_NAMES = {
+    "clock": "dispenser_wealth clock", "gluedis": "dispenser_glue dispenser",
+    "honeydis": "dispenser_honey dispenser", "treatdis": "dispenser_treat dispenser",
+    "blueberrydis": "dispenser_blueberry dispenser",
+    "strawberrydis": "dispenser_strawberry dispenser",
+    "coconutdis": "dispenser_coconut dispenser",
+    "royaljellydis": "dispenser_royal jelly dispenser",
+    "antpass": "dispenser_ant pass dispenser",
+}
+BOOSTER_NAMES = {"blue": "booster_blue field booster", "red": "booster_red field booster",
+                 "mountain": "booster_mountain top booster"}
+QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
+               "brown": "quest_brown_bear", "bucko": "quest_bucko_bee",
+               "riley": "quest_riley_bee", "honey": "quest_honey_bee"}
+
+
+class PortError(Exception):
+    pass
+
+
+# --------------------------------------------------------------- lexing
+def strip_comments(text: str) -> str:
+    out = []
+    for line in text.replace("\r", "").lstrip("\ufeff").split("\n"):
+        in_q = False
+        for i, ch in enumerate(line):
+            if ch == '"':
+                in_q = not in_q
+            elif ch == ";" and not in_q:
+                line = line[:i]
+                break
+        out.append(line)
+    return "\n".join(out)
+
+
+def split_structure(text: str) -> list[str]:
+    """One statement or structural brace per line."""
+    lines: list[str] = []
+    for raw in text.split("\n"):
+        buf, in_q = "", False
+        for ch in raw:
+            if ch == '"':
+                in_q = not in_q
+            if ch in "{}" and not in_q:
+                if buf.strip():
+                    lines.append(buf.strip())
+                lines.append(ch)
+                buf = ""
+            else:
+                buf += ch
+        if buf.strip():
+            lines.append(buf.strip())
+    return lines
+
+
+def split_commas(stmt: str) -> list[str]:
+    parts, buf, depth, in_q = [], "", 0, False
+    for ch in stmt:
+        if ch == '"':
+            in_q = not in_q
+        elif not in_q and ch == "(":
+            depth += 1
+        elif not in_q and ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0 and not in_q:
+            parts.append(buf.strip())
+            buf = ""
+        else:
+            buf += ch
+    if buf.strip():
+        parts.append(buf.strip())
+    return parts
+
+
+# ----------------------------------------------------------- conditions
+def translate_cond(cond: str):
+    """Return True/False if the condition is decided for walking, else an
+    expression string over hive_slot / hive_bees."""
+    c = cond
+    c = re.sub(r'MoveMethod\s*=\s*"(\w+)"',
+               lambda m: "True" if m.group(1).lower() == "walk" else "False", c, flags=re.I)
+    c = re.sub(r"\bHiveBees\b", "hive_bees", c, flags=re.I)
+    c = re.sub(r"\bHiveSlot\b", "hive_slot", c, flags=re.I)
+    c = c.replace("||", " or ").replace("&&", " and ")
+    c = re.sub(r"(?<![<>!=])=(?!=)", "==", c)
+    c = " ".join(c.split())
+    # Decided if it gives the same answer for every hive slot and bee count.
+    results = {bool(eval(c, {"__builtins__": {}}, {"hive_slot": slot, "hive_bees": bees}))
+               for slot in range(1, 7) for bees in range(0, 61)}
+    if len(results) == 1:
+        return results.pop()
+    return c
+
+
+def translate_expr(expr: str):
+    e = re.sub(r"\bHiveSlot\b", "hive_slot", expr, flags=re.I)
+    e = re.sub(r"\bHiveBees\b", "hive_bees", e, flags=re.I)
+    e = " ".join(e.split())
+    try:
+        v = float(eval(e, {"__builtins__": {}}, {}))
+        return int(v) if v.is_integer() else v
+    except NameError:
+        return e
+
+
+def key_of(name: str) -> str:
+    k = KEYS.get(name.strip().lower())
+    if k is None:
+        raise PortError(f"unknown key variable {name!r}")
+    return k
+
+
+# ----------------------------------------------------------- send parse
+def eval_send_string(arg: str) -> str:
+    """Join AHK string concatenation: "{" RotRight " 2}" -> "{. 2}"."""
+    out, i = "", 0
+    while i < len(arg):
+        ch = arg[i]
+        if ch == '"':
+            j = arg.index('"', i + 1)
+            out += arg[i + 1:j]
+            i = j + 1
+        elif ch.isspace():
+            i += 1
+        else:
+            m = re.match(r"\w+", arg[i:])
+            if not m:
+                raise PortError(f"cannot read send argument {arg!r}")
+            out += key_of(m.group(0))
+            i += len(m.group(0))
+    return out
+
+
+def send_steps(text: str) -> list[dict]:
+    steps: list[dict] = []
+    for token in re.findall(r"\{([^}]*)\}", text):
+        parts = token.split()
+        key = parts[0].lower()
+        key = KEYS.get(key, key)
+        arg = parts[1].lower() if len(parts) > 1 else "1"
+        if key in (",", "."):
+            n = int(arg) if arg.isdigit() else 1
+            steps.append({"turn": n if key == "." else -n})
+        elif arg == "down":
+            steps.append({"down": [key]})
+        elif arg == "up":
+            steps.append({"up": [key]})
+        elif arg.isdigit():
+            steps.append({"press": key, "times": int(arg)} if int(arg) > 1 else {"press": key})
+        else:
+            raise PortError(f"unknown send token {{{token}}}")
+    return merge_keys(steps)
+
+
+def merge_keys(steps: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for s in steps:
+        if out and len(s) == 1 and ("down" in s or "up" in s):
+            k = next(iter(s))
+            if k in out[-1] and len(out[-1]) == 1:
+                out[-1][k] = out[-1][k] + s[k]
+                continue
+        out.append(s)
+    return out
+
+
+# ----------------------------------------------------------- statements
+def statement(stmt: str) -> list[dict]:
+    steps: list[dict] = []
+    for part in split_commas(stmt):
+        p = part.strip()
+        low = p.lower()
+        if not p:
+            continue
+        if re.fullmatch(r"nm_gotoramp\(\)", low):
+            steps.append({"ramp": True})
+        elif low.startswith("nm_gotocannon"):
+            raise PortError("cannon in walking branch")
+        elif low.startswith("nm_walk("):
+            args = split_commas(p[p.index("(") + 1:p.rindex(")")])
+            keys = [key_of(a) for a in args[1:]]
+            steps.append({"go": keys, "tiles": translate_expr(args[0])})
+        elif low.startswith("walk("):
+            steps.append({"tiles": translate_expr(p[5:p.rindex(")")])})
+        elif m := re.fullmatch(r"(?:hyper)?sleep\s*\(?\s*([\d.]+)\s*\)?", low):
+            steps.append({"sleep": float(m.group(1)) if "." in m.group(1) else int(m.group(1))})
+        elif m := re.fullmatch(r"(sendinput|sendevent|send)\s*\(?(.*?)\)?", p, flags=re.I | re.S):
+            arg = m.group(2).strip()
+            if arg.startswith("(") and arg.endswith(")"):
+                arg = arg[1:-1]
+            steps += send_steps(eval_send_string(arg))
+        elif low.startswith(("setkeydelay", "nm_setshiftlock")):
+            continue
+        else:
+            raise PortError(f"unsupported statement {p!r}")
+    return steps
+
+
+# ---------------------------------------------------------------- parse
+class Parser:
+    def __init__(self, lines: list[str]):
+        self.lines = lines
+        self.i = 0
+
+    def peek(self) -> str | None:
+        return self.lines[self.i] if self.i < len(self.lines) else None
+
+    def take(self) -> str:
+        line = self.lines[self.i]
+        self.i += 1
+        return line
+
+    def branch(self):
+        """Parse a branch, keeping a PortError for later: a branch with
+        cannon code is fine as long as the walking route never takes it."""
+        try:
+            return self.block_or_statement()
+        except PortError as exc:
+            self.skip_branch()
+            return exc
+
+    def skip_branch(self) -> None:
+        # Resynchronise after an error inside a braced block.
+        depth = 0
+        while self.peek() is not None:
+            line = self.take()
+            if line == "{":
+                depth += 1
+            elif line == "}":
+                if depth == 0:
+                    return
+                depth -= 1
+
+    def block_or_statement(self) -> list[dict]:
+        if self.peek() == "{":
+            self.take()
+            body = self.parse(until_brace=True)
+            return body
+        return self.one()
+
+    def parse(self, until_brace: bool = False) -> list[dict]:
+        steps: list[dict] = []
+        while self.peek() is not None:
+            if self.peek() == "}":
+                if until_brace:
+                    self.take()
+                    return steps
+                raise PortError("unexpected }")
+            steps += self.one()
+        if until_brace:
+            raise PortError("missing }")
+        return steps
+
+    def one(self) -> list[dict]:
+        line = self.take()
+        low = line.lower()
+        if re.match(r"if\b", low):
+            cond = line[2:].strip()
+            then = self.branch()
+            other: list[dict] | PortError = []
+            if self.peek() and self.peek().lower().startswith("else"):
+                rest = self.take()[4:].strip()
+                if rest:
+                    self.lines.insert(self.i, rest)
+                other = self.branch()
+            decided = translate_cond(cond)
+            if decided is True:
+                other = []
+            elif decided is False:
+                then = []
+            for b in (then, other):
+                if isinstance(b, PortError):
+                    raise b
+            if decided is True:
+                return then
+            if decided is False:
+                return other
+            step: dict = {"if": decided, "then": then}
+            if other:
+                step["else"] = other
+            return [step]
+        if re.match(r"switch\b", low):
+            var = line[6:].strip()
+            if self.take() != "{":
+                raise PortError("switch without {")
+            return [self.switch(var)]
+        if m := re.match(r"loop\s+(\d+)\s*(.*)", low):
+            n, rest = int(m.group(1)), line[m.end(1):].strip()
+            if rest:
+                self.lines.insert(self.i, rest)
+            body = self.block_or_statement()
+            return [copy.deepcopy(step) for _ in range(n) for step in body]
+        return statement(line)
+
+    def switch(self, var: str) -> dict:
+        cases: list[tuple[str | None, list[dict]]] = []
+        current: list[dict] | None = None
+        while True:
+            line = self.peek()
+            if line is None:
+                raise PortError("unterminated switch")
+            if line == "}":
+                self.take()
+                break
+            if m := re.match(r"case\s+(.+?):\s*(.*)", line, flags=re.I):
+                self.take()
+                current = []
+                cases.append((m.group(1), current))
+                if m.group(2):
+                    self.lines.insert(self.i, m.group(2))
+                continue
+            if m := re.match(r"default:\s*(.*)", line, flags=re.I):
+                self.take()
+                current = []
+                cases.append((None, current))
+                if m.group(1):
+                    self.lines.insert(self.i, m.group(1))
+                continue
+            if current is None:
+                raise PortError("statement before case")
+            current += self.one()
+        name = translate_expr(var)
+        default = next((body for v, body in cases if v is None), [])
+        result: list[dict] = default
+        for value, body in reversed([c for c in cases if c[0] is not None]):
+            conds = " or ".join(f"{name} == {v.strip()}" for v in value.split(","))
+            result = [{"if": conds, "then": body, **({"else": result} if result else {})}]
+        return result[0] if result else {"sleep": 0}
+
+
+def convert(text: str) -> list[dict]:
+    lines = split_structure(strip_comments(text))
+    return Parser(lines).parse()
+
+
+def route_name(prefix: str, key: str) -> str | None:
+    if prefix == "gtf":
+        return f"hive_to_{FIELD_NAMES[key]}" if key in FIELD_NAMES else None
+    if prefix == "wf":
+        return f"{FIELD_NAMES[key]}_to_hive" if key in FIELD_NAMES else None
+    if prefix == "gtc":
+        return COLLECT_NAMES.get(key)
+    if prefix == "gtb":
+        return BOOSTER_NAMES.get(key)
+    if prefix == "gtq":
+        return QUEST_NAMES.get(key)
+    return None
+
+
+class NoAliasDumper(yaml.SafeDumper):
+    def ignore_aliases(self, data):
+        return True
+
+
+HEADER = """\
+# Ported from Natro Macro's path "{src}"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+"""
+
+
+def main(src_dir: str, out_dir: str) -> int:
+    src, out = Path(src_dir), Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    ok, failed = 0, []
+    for path in sorted(src.glob("*.ahk")):
+        prefix, _, key = path.stem.partition("-")
+        name = route_name(prefix, key)
+        if not name:
+            continue
+        try:
+            steps = convert(path.read_text(encoding="utf-8-sig"))
+        except PortError as exc:
+            failed.append(f"{path.name}: {exc}")
+            continue
+        start = "field" if prefix == "wf" else "hive"
+        doc = {"name": name, "units": "tiles", "start": start, "steps": steps}
+        target = out / (name.replace(" ", "_") + ".yaml")
+        target.write_text(HEADER.format(src=path.name)
+                          + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
+                                      default_flow_style=None, width=100))
+        ok += 1
+    print(f"Converted {ok} paths")
+    for f in failed:
+        print("  skipped", f)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:3]))

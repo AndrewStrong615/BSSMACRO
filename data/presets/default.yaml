@@ -2,7 +2,7 @@ gather:
   fields:
   - name: pine tree
     pattern: snake
-    size: 1.0
+    size: 0.6
     width: 3
     rotation: 0
     invert: false
@@ -167,6 +167,8 @@ hotkeys:
   stop: f3
 character:
   walkspeed: 28.0
+  hive_bees: 35
+  reset_wait: 8.0
   has_parachute: true
   has_glider: false
   shift_lock: false

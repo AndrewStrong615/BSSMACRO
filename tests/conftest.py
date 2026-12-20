@@ -6,7 +6,7 @@ import pytest
 from bssmacro.config import Config
 from bssmacro.core.control import Control
 from bssmacro.core.input import FakeInput
-from bssmacro.core.routes import RouteBook
+from bssmacro.core.routes import BUILTIN_ROUTE_DIR, RouteBook
 from bssmacro.core.screen import FakeScreen
 from bssmacro.game import Game
 from bssmacro.state import State
@@ -50,13 +50,15 @@ def control(clock):
 
 @pytest.fixture
 def make_game(tmp_path, clock, control):
-    def factory(cfg: Config | None = None, frame_fn=None, routes_dir=None) -> Game:
+    def factory(cfg: Config | None = None, frame_fn=None, routes_dir=None,
+                builtin_routes: bool = False) -> Game:
         cfg = cfg or Config()
         frame_fn = frame_fn or (lambda: draw_backpack(blank_frame(), 0))
         state = State(tmp_path / "state.json", clock=clock.now)
         game = Game(cfg=cfg, inp=FakeInput(), screen=FakeScreen(frame_fn),
                     control=control, state=state,
-                    routes=RouteBook(routes_dir or tmp_path / "routes"))
+                    routes=RouteBook(routes_dir or tmp_path / "routes",
+                                     None if not builtin_routes else BUILTIN_ROUTE_DIR))
         game.reset_wait = 0.1
         return game
     return factory

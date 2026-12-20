@@ -76,16 +76,16 @@ def cmd_routes(args) -> int:
 
     cfg = Config.load(args.preset)
     book = RouteBook()
-    have = set(book.names())
-    print("Recorded routes:", ", ".join(sorted(have)) or "(none)")
-    missing = [n for n in required_routes(cfg) if n.replace(" ", "_") not in have]
+    print(f"Built-in routes: {len(book.builtin_names())}")
+    print("Your own routes (override built-in):", ", ".join(book.own_names()) or "(none)")
+    missing = [n for n in required_routes(cfg) if not book.has(n)]
     if missing:
-        print("\nYour preset needs these routes. Record each with "
-              "`python -m bssmacro record \"<name>\"`:")
+        print("\nYour preset needs these routes, which have no built-in version. "
+              "Record each with `python -m bssmacro record \"<name>\"`:")
         for name in missing:
             print("  -", name)
     else:
-        print("\nEvery route your preset needs is recorded.")
+        print("\nEvery route your preset needs is available.")
     return 0
 
 
@@ -112,7 +112,7 @@ def required_routes(cfg: Config) -> list[str]:
     if cfg.vichop.enabled:
         names += [f"hive_to_{f}" for f in cfg.vichop.fields]
     if cfg.reconnect.enabled:
-        names.append(f"claim_hive_{cfg.reconnect.hive_slot}")
+        names.append("claim_hive")
     return list(dict.fromkeys(names))
 
 

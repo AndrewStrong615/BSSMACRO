@@ -1,0 +1,44 @@
+# Ported from Natro Macro's path "gtq-bucko.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_bucko_bee
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 88.875
+- go: [a]
+  tiles: 27
+- {sleep: 50}
+- {turn: -2}
+- {sleep: 50}
+- go: [w]
+  tiles: 50
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 6
+- go: [d]
+  tiles: 5
+- go: [d, s]
+  tiles: 9
+- go: [d]
+  tiles: 4
+- go: [a]
+  tiles: 2
+- go: [s]
+  tiles: 28
+- go: [w]
+  tiles: 1.75
+- go: [a]
+  tiles: 9.5
+- go: [w]
+  tiles: 6.5
+- {sleep: 100}
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- go: [w]
+  tiles: 5

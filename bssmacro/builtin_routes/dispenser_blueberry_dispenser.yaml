@@ -1,0 +1,21 @@
+# Ported from Natro Macro's path "gtc-blueberrydis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_blueberry dispenser
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 88.875
+- go: [a]
+  tiles: 27
+- {sleep: 50}
+- {turn: -2}
+- {sleep: 50}
+- go: [w]
+  tiles: 30
+- go: [w, d]
+  tiles: 11.5
+- go: [d]
+  tiles: 2

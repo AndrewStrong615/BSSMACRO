@@ -7,9 +7,8 @@ PLACE_ID = 1537690962  # Bee Swarm Simulator
 # Base walk speed in studs per second before haste, gear and buffs.
 BASE_WALKSPEED = 16.0
 
-# Every field the macro knows about. ``size`` is an approximate usable
-# (width, depth) in studs, used to clamp patterns and AI gathering so the
-# player does not walk off the field. ``color`` is the dominant pollen color.
+# Every field the macro knows about. ``size`` is the approximate size in
+# flowers (1 flower = 4 studs). ``color`` is the dominant pollen color.
 FIELDS: dict[str, dict] = {
     "sunflower":    {"size": (34, 20), "color": "white", "zone": 0},
     "dandelion":    {"size": (36, 18), "color": "white", "zone": 0},
@@ -90,3 +89,18 @@ PLANTER_GROWTH_HOURS: dict[str, float] = {
 SPRINKLER_COUNTS: dict[str, int] = {
     "none": 0, "basic": 1, "silver": 2, "golden": 3, "diamond": 4, "supreme": 1,
 }
+
+
+STUDS_PER_FLOWER = 4.0
+
+
+def field_extent(name: str) -> tuple[float, float]:
+    """Safe gathering area in studs, centered where the route stops.
+
+    Routes leave the camera at different angles per field, so we cannot be
+    sure which way the long side runs. Using the short side both ways keeps
+    patterns and AI gathering inside the field in any orientation.
+    """
+    w, d = FIELDS[name]["size"]
+    side = min(w, d) * STUDS_PER_FLOWER
+    return side, side

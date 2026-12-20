@@ -1,0 +1,75 @@
+# Ported from Natro Macro's path "wf-stump.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: stump_to_hive
+units: tiles
+start: field
+steps:
+- go: [d]
+  tiles: 40.5
+- {turn: 2}
+- go: [d]
+  tiles: 22.5
+- go: [s]
+  tiles: 22.5
+- go: [d]
+  tiles: 13
+- go: [w]
+  tiles: 40.5
+- go: [s]
+  tiles: 5.5
+- go: [d]
+  tiles: 10
+- if: (hive_bees < 12)
+  then:
+  - go: [w]
+    tiles: 12
+  - go: [d]
+    tiles: 8
+  - {turn: 2}
+  - down: [w]
+  - down: [space]
+  - {sleep: 200}
+  - up: [space]
+  - up: [w]
+  - go: [w]
+    tiles: 30
+  - go: [s]
+    tiles: 3
+  - {turn: -2}
+  - go: [w]
+    tiles: 30
+  - go: [s]
+    tiles: 4.5
+  - go: [d]
+    tiles: 40.5
+  - go: [w]
+    tiles: 40.5
+  - go: [d]
+    tiles: 34.5
+  - go: [w]
+    tiles: 27
+  else:
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [d]
+    tiles: 4
+  - {sleep: 1100}
+  - down: [e]
+  - {sleep: 100}
+  - up: [e]
+  - {sleep: 3000}
+  - go: [w]
+    tiles: 34
+- if: hive_slot == 3
+  then:
+  - go: [s]
+    tiles: 2.7
+  else:
+  - go: [s]
+    tiles: 1.5
+  - go: [d]
+    tiles: 35
+  - go: [s]
+    tiles: 2.7

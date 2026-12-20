@@ -82,7 +82,7 @@ def test_walk_to_tracks_position(control):
 @pytest.mark.parametrize("name", sorted(PATTERNS))
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 def test_patterns_stay_in_field(name, rotation):
-    size = constants.FIELDS["pine tree"]["size"]
+    size = constants.field_extent("pine tree")
     pts = build_pattern(name, size, size=1.5, width=4, rotation=rotation,
                         shift=(5, -5))
     assert pts
@@ -113,7 +113,7 @@ def test_route_save_load_and_scaled_play(tmp_path, control, clock):
         {"timeline": [[0.0, "a", "down"], [1.0, "a", "up"]]},
     ])
     route.save(tmp_path)
-    book = RouteBook(tmp_path)
+    book = RouteBook(tmp_path, builtin_dir=None)
     assert book.names() == ["hive_to_rose"]
     loaded = book.get("hive_to_rose")
     inp = FakeInput()
