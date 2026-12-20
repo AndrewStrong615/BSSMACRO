@@ -17,7 +17,7 @@ gather:
   sprinkler: supreme
   sprinkler_slot: 1
   use_dipper: true
-  stuck_timeout: 60
+  stuck_timeout: 180
   disable_gathering: false
   fast_pine_return: false
 ai:
@@ -169,6 +169,7 @@ character:
   walkspeed: 28.0
   hive_bees: 35
   reset_wait: 8.0
+  reset_turn_offset: 0
   has_parachute: true
   has_glider: false
   shift_lock: false
@@ -176,8 +177,8 @@ character:
 capture:
   backend: auto
   window_title: Roblox
-  backpack_bar:
-  - 0.468
-  - 0.57
-  - 0.012
+  backpack_offset:
+  - 62
+  - 6
+  always_on_top: true
   debug_screenshots: false
