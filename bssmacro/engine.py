@@ -92,9 +92,12 @@ class Engine:
         last_report = time.time()
         game.notify("Macro started", game.stats.summary(), "good")
         try:
-            game.screen.locate()
-            game.screen.activate()
-            game.control.sleep(1.0)
+            while not game.focus_roblox():
+                game.notify("Waiting for Roblox", "Open Bee Swarm Simulator and click "
+                            "on its window.", "warn")
+                self._emit("Waiting for Roblox window")
+                game.control.sleep(5.0)
+            game.control.sleep(0.5)
             game.reset_character()
             while True:
                 game.control.check()

@@ -236,3 +236,28 @@ def test_cli_init_and_check(tmp_path, capsys):
     assert main(["--preset", str(preset), "init"]) == 0
     assert main(["--preset", str(preset), "check"]) == 0
     assert "looks good" in capsys.readouterr().out
+
+
+def test_reset_brings_roblox_to_front_first(make_game):
+    game = make_game()
+    state = {"front": False, "activated": 0}
+    game.screen.is_foreground = lambda: state["front"]
+
+    def activate():
+        state["activated"] += 1
+        state["front"] = True
+        return True
+    game.screen.activate = activate
+    game.reset_character()
+    assert state["activated"] == 1
+    kinds = [e[0] for e in game.inp.events]
+    # A click into the window comes before the first key press.
+    assert kinds.index("mouse") < kinds.index("key")
+    assert game.inp.pressed_keys()[:3] == ["esc", "r", "enter"]
+
+
+def test_focus_reports_missing_roblox(make_game):
+    game = make_game()
+    game.screen.is_foreground = lambda: False
+    game.screen.locate = lambda: False
+    assert game.focus_roblox() is False

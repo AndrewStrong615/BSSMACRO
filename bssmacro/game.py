@@ -82,6 +82,30 @@ class Game:
     def night(self) -> bool:
         return vision.is_night(self.grab())
 
+    # ------------------------------------------------------------- focus
+    def focus_roblox(self) -> bool:
+        """Make sure key presses go to Roblox and not another window.
+
+        Finds the window, brings it to the front and clicks once inside it
+        (near the top left, away from buttons, the spot Natro uses) so the
+        game has keyboard focus.
+        """
+        if self.screen.is_foreground():
+            return True
+        if not self.screen.locate():
+            log.error("Roblox window not found. Open Bee Swarm Simulator first.")
+            return False
+        ok = self.screen.activate()
+        self.control.sleep(0.3)
+        r = self.screen.rect
+        self.inp.click(r.left + min(350, r.width // 4), r.top + min(100, r.height // 8))
+        self.control.sleep(0.2)
+        if not ok and not self.screen.is_foreground():
+            log.error("Could not bring Roblox to the front. Click on the Roblox "
+                      "window, then press %s.", self.cfg.hotkeys.start.upper())
+            return False
+        return True
+
     # ---------------------------------------------------------- movement
     def reset_character(self) -> None:
         """Respawn at the hive with Esc, R, Enter, then set the camera.
@@ -91,6 +115,7 @@ class Game:
         """
         self.status("Resetting to hive")
         self.inp.release_all()
+        self.focus_roblox()
         self.inp.press("esc")
         self.control.sleep(0.4)
         self.inp.press("r")
