@@ -69,11 +69,15 @@ version simply starts. By hand: `python -m bssmacro update`.
 ### How routes work
 
 Each trip starts with a reset (Esc, R, Enter). The macro then turns the
-camera to face away from the hive, zooms out, walks to the ramp from your
+camera to face the hive, zooms out, walks to the ramp from your
 hive slot, and follows the route. Routes are in tiles (one flower, 4 studs)
 and timed from your walk speed.
 
-If a route misses on your setup, you can fix it two ways:
+If every route runs backwards or sideways, the camera check after the reset
+picked the wrong direction: set `reset_turn_offset` (Character tab) to 4
+to flip it, or 2 / -2 for a quarter turn.
+
+If a single route misses on your setup, you can fix it two ways:
 
 * Edit the numbers in `bssmacro/builtin_routes/<route>.yaml`, or
 * Record your own: reset at your hive, run

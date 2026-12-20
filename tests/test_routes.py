@@ -168,7 +168,7 @@ def test_safe_eval():
 
 # ---------------------------------------------------------- face the hive
 @pytest.mark.parametrize("start_facing_hive", [True, False])
-def test_reset_ends_facing_away_from_hive(make_game, start_facing_hive):
+def test_reset_ends_facing_the_hive(make_game, start_facing_hive):
     turns = {"n": 0 if start_facing_hive else 4}
 
     def frame():
@@ -186,7 +186,7 @@ def test_reset_ends_facing_away_from_hive(make_game, start_facing_hive):
         orig(key, down)
     game.inp._raw_key = track
     game.reset_character()
-    assert turns["n"] % 8 == 4                       # facing away
+    assert turns["n"] % 8 == 0                       # facing the hive
     assert game.inp.pressed_keys()[:3] == ["esc", "r", "enter"]
 
 
@@ -270,3 +270,20 @@ def test_converter_switch_loop_and_conditions():
 def test_converter_rejects_cannon_only_paths():
     with pytest.raises(port.PortError):
         port.convert("nm_gotoramp()\nnm_gotocannon()\n")
+
+
+def test_reset_turn_offset_flips_the_camera(make_game):
+    cfg = Config()
+    cfg.character.reset_turn_offset = 4
+    game = make_game(cfg)
+    game.reset_character()
+    # 4 turns to compare both ways (+4 back if needed) plus the 4 offset turns.
+    assert game.inp.pressed_keys().count(".") in (8, 12)
+
+
+def test_natro_orientation_forward_is_toward_hives():
+    """Natro's return paths end by walking forward into the hives and right
+    to the ramp in the standard orientation, which is why we face the hive."""
+    steps = BOOK.get("sunflower_to_hive").steps
+    assert steps[0] == {"turn": -2}                  # undo the field turn
+    assert steps[-2]["go"] == ["d"]                  # right to the ramp

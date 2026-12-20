@@ -181,6 +181,8 @@ class CharacterSettings:
     walkspeed: float = 28.0         # your speed without buffs, studs/s
     hive_bees: int = 35             # some routes go through bee-gated zones
     reset_wait: float = 8.0         # seconds to respawn after a reset
+    reset_turn_offset: int = 0      # extra 45-degree turns after facing the hive
+                                    # (set 4 if routes run backwards)
     has_parachute: bool = True
     has_glider: bool = False
     shift_lock: bool = False

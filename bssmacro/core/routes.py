@@ -21,8 +21,8 @@ a route recorded at one speed still lands in the same spot at another.
 
 Built-in routes (``bssmacro/builtin_routes``) use tile steps instead. One
 tile is 4 studs, the size of a flower, and timing comes from your walk
-speed. They start right after a reset, with the camera facing away from
-the hive::
+speed. They start right after a reset, with the camera facing the hive
+(W walks toward the hives, D toward the ramp)::
 
     units: tiles
     steps:
