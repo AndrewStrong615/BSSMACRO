@@ -162,6 +162,18 @@ def test_backpack_found_lower_when_ui_is_pushed_down():
     assert vision.backpack_percent(frame) == 40
 
 
+def test_backpack_accepts_float_offset():
+    # The settings window used to save (62.0, 6.0); that crashed every read.
+    frame = draw_backpack(blank_frame(), 35)
+    assert vision.backpack_percent(frame, (62.0, 6.0)) == 35
+
+
+def test_preset_tuple_floats_load_as_ints():
+    cfg = Config.from_dict({"capture": {"backpack_offset": [62.0, 6.0]}})
+    assert cfg.capture.backpack_offset == (62, 6)
+    assert all(isinstance(v, int) for v in cfg.capture.backpack_offset)
+
+
 def test_backpack_unreadable_returns_none():
     assert vision.backpack_percent(blank_frame(value=120)) is None
     assert vision.backpack_percent(blank_frame(value=0)) is None

@@ -84,8 +84,11 @@ class Form:
                     row=row, column=0, columnspan=2, sticky="w")
                 self.getters.append(lambda o=obj, n=f.name, v=var: setattr(o, n, v.get()))
             elif origin is tuple:
+                types = [type(v) for v in value]
                 self._entry(parent, row, obj, f.name, ", ".join(map(str, value)),
-                            lambda s: tuple(float(v) for v in s.split(",")))
+                            lambda s, types=types: tuple(
+                                int(round(float(v))) if t is int else float(v)
+                                for t, v in zip(types, s.split(","))))
             else:
                 conv = {int: int, float: float}.get(tp, str)
                 self._entry(parent, row, obj, f.name, str(value), conv,
