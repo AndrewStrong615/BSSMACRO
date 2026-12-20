@@ -59,9 +59,12 @@ version simply starts. By hand: `python -m bssmacro update`.
    (slot 1 is next to the ramp, the same numbering Natro uses).
 4. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
    saves `data/calibration.png` and prints what it reads (backpack %,
-   brightness, disconnect check). If the backpack reading is off, adjust
-   `capture.backpack_bar` (left, right, y as window fractions).
-5. Press **F1** to start, **F2** to pause, **F3** to stop.
+   brightness, disconnect check). The backpack is read from the color of
+   the pollen meter at the top of the screen (green when empty, red when
+   full). If it says "meter not found", adjust `capture.backpack_offset`.
+5. Press **F1** to start, **F2** to pause, **F3** to stop. With **Always on
+   top** ticked, the window shrinks to a small bar at the left edge while
+   running, so you can see it without it covering what the macro reads.
 
 ### How routes work
 

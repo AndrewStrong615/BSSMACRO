@@ -144,7 +144,9 @@ def cmd_calibrate(args) -> int:
     Image.fromarray(frame).save(out)
     print(f"Window: {screen.rect}")
     print(f"Screenshot saved to {out}")
-    print(f"Backpack: {vision.backpack_percent(frame, cfg.capture.backpack_bar)}%")
+    pct = vision.backpack_percent(frame, cfg.capture.backpack_offset)
+    print("Backpack: " + (f"{pct}%" if pct is not None else
+                          "meter not found (check capture.backpack_offset)"))
     print(f"Brightness: {vision.brightness(frame):.2f} "
           f"(night below 0.33: {vision.is_night(frame)})")
     print(f"Disconnected dialog: {vision.is_disconnected(frame)}")

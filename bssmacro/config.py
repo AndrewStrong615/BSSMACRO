@@ -50,7 +50,7 @@ class GatherSettings:
     sprinkler: str = "supreme"
     sprinkler_slot: int = 1
     use_dipper: bool = True         # hold left click while gathering
-    stuck_timeout: int = 60         # leave if the backpack stops changing
+    stuck_timeout: int = 180        # leave if the backpack stops changing
     disable_gathering: bool = False
     fast_pine_return: bool = False
 
@@ -191,7 +191,8 @@ class CharacterSettings:
 class CaptureSettings:
     backend: str = "auto"           # auto, mss, pil
     window_title: str = "Roblox"
-    backpack_bar: tuple[float, float, float] = (0.468, 0.570, 0.012)
+    backpack_offset: tuple[int, int] = (62, 6)   # meter pixel: right of center, down
+    always_on_top: bool = True      # keep the macro window above Roblox
     debug_screenshots: bool = False
 
 

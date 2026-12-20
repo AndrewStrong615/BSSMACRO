@@ -29,6 +29,8 @@ def save_route(game, name, steps=None):
     (50, 10, False),   # nothing due yet
     (50, 31, True),    # max minutes passed and above min backpack
     (10, 31, False),   # max minutes passed but bag nearly empty
+    (None, 10, False), # meter unreadable: time only
+    (None, 31, True),
 ])
 def test_convert_rules(make_game, pct, minutes, expected):
     assert convert_due(make_game(), pct, minutes) is expected
@@ -261,3 +263,22 @@ def test_focus_reports_missing_roblox(make_game):
     game.screen.is_foreground = lambda: False
     game.screen.locate = lambda: False
     assert game.focus_roblox() is False
+
+
+def test_convert_task_ignores_unreadable_meter(make_game):
+    from bssmacro.tasks.system import ConvertTask
+
+    game = make_game(frame_fn=lambda: blank_frame(value=120))
+    assert game.backpack() is None
+    assert ConvertTask().due(game) is False
+
+
+def test_convert_gives_up_when_backpack_is_stuck(make_game, clock):
+    cfg = Config()
+    cfg.convert.balloon_wait = 0
+    game = make_game(cfg, frame_fn=lambda: draw_backpack(blank_frame(), 85))
+    game.at_hive = True
+    t0 = clock.t
+    game.convert()
+    assert clock.t - t0 < 40                 # not the full 300 s timeout
+    assert game.inp.pressed_keys().count("e") == 2

@@ -73,8 +73,9 @@ class Game:
         return self.screen.grab()
 
     # -------------------------------------------------------- reading UI
-    def backpack(self) -> int:
-        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_bar)
+    def backpack(self) -> int | None:
+        """Backpack fill 0-100, or None if the pollen meter can't be read."""
+        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_offset)
 
     def disconnected(self) -> bool:
         return vision.is_disconnected(self.grab())
@@ -211,18 +212,31 @@ class Game:
         self.status("Converting honey")
         self.inp.press("e")
         start = self.control.now()
-        last_change = start
         last = self.backpack()
+        last_change = start
+        retried = False
+        if last is None:
+            log.warning("Can't read the backpack meter; converting for a fixed 30 s. "
+                        "Run `python -m bssmacro calibrate` to check it.")
         while self.control.now() - start < c.convert_timeout:
             self.control.sleep(1.0)
-            now_pct = self.backpack()
-            if now_pct <= 0:
+            pct = self.backpack()
+            if pct is None:
+                if self.control.now() - start >= 30:
+                    break
+                continue
+            if pct <= 0:
                 break
-            if now_pct != last:
-                last, last_change = now_pct, self.control.now()
+            if pct != last:
+                last, last_change = pct, self.control.now()
             elif self.control.now() - last_change > 12:
-                # Conversion stalled: the prompt may not have opened. Retry.
+                if retried:
+                    # Not going down even after a second E: either we are not
+                    # at the hive or the reading is wrong. Don't stand here.
+                    log.warning("Backpack stuck at %s%% while converting; moving on", pct)
+                    break
                 self.inp.press("e")
+                retried = True
                 last_change = self.control.now()
         if c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")

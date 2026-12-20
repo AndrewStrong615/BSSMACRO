@@ -44,37 +44,50 @@ def to_hsv(rgb: np.ndarray) -> np.ndarray:
 
 
 # -------------------------------------------------------------- backpack
-def backpack_percent(frame: np.ndarray,
-                     bar: tuple[float, float, float] = (0.468, 0.570, 0.012)) -> int:
-    """Estimate how full the backpack is from the pollen bar.
+# The pollen meter at the top of the screen changes color as the backpack
+# fills: green when empty, through yellow and orange, to red when full.
+# Reference colors per 5% step, from Natro Macro's backpack reader
+# (submacros/background.ahk, GPL-3.0).
+BACKPACK_COLORS: list[tuple[int, tuple[int, int, int]]] = [
+    (0, (0x41, 0xFF, 0x86)), (5, (0x41, 0xFE, 0x83)), (10, (0x43, 0xFC, 0x85)),
+    (15, (0x45, 0xF8, 0x83)), (20, (0x47, 0xF4, 0x81)), (25, (0x4D, 0xEE, 0x7E)),
+    (30, (0x52, 0xE8, 0x7B)), (35, (0x55, 0xE0, 0x78)), (40, (0x5E, 0xD6, 0x74)),
+    (45, (0x62, 0xCC, 0x70)), (50, (0x6C, 0xC1, 0x6A)), (55, (0x72, 0xB5, 0x65)),
+    (60, (0x7B, 0xA7, 0x5F)), (65, (0x88, 0x98, 0x58)), (70, (0x90, 0x88, 0x51)),
+    (75, (0xA0, 0x76, 0x4A)), (80, (0xAD, 0x64, 0x42)), (85, (0xB6, 0x52, 0x3B)),
+    (90, (0xD3, 0x3E, 0x32)), (95, (0xE0, 0x2C, 0x2C)), (100, (0xF7, 0x1A, 0x20)),
+]
+_BP_PCTS = np.array([p for p, _ in BACKPACK_COLORS])
+_BP_RGB = np.array([c for _, c in BACKPACK_COLORS], dtype=np.float32)
 
-    ``bar`` is (left, right, y) as window fractions. The filled part of the
-    bar is colorful (green through red) and the empty part is dark grey, so
-    we count saturated, bright pixels from the left edge.
+
+def backpack_color_percent(rgb) -> tuple[int, float]:
+    """Nearest reference step for one color: (percent, color distance)."""
+    d = np.linalg.norm(_BP_RGB - np.asarray(rgb, dtype=np.float32), axis=1)
+    i = int(np.argmin(d))
+    return int(_BP_PCTS[i]), float(d[i])
+
+
+def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
+                     search_rows: int = 60, max_distance: float = 30.0) -> int | None:
+    """Read how full the backpack is (0-100), or None if the meter isn't seen.
+
+    The meter is read at ``offset`` pixels right of the window's center and
+    down from its top (Natro's spot). Roblox's top bar can push the UI down,
+    so we scan the first ``search_rows`` rows at that x and keep the pixel
+    that best matches a meter color.
     """
     h, w = frame.shape[:2]
-    x0, x1 = int(bar[0] * w), int(bar[1] * w)
-    y = min(h - 1, max(0, int(bar[2] * h)))
-    if x1 <= x0:
-        return 0
-    rows = frame[max(0, y - 1):y + 2, x0:x1]
-    hsv = to_hsv(rows).mean(axis=0)
-    filled = (hsv[:, 1] > 0.35) & (hsv[:, 2] > 0.35)
-    if not filled.any():
-        return 0
-    # Ignore specks: take the last filled column that has a filled run
-    # leading up to it from the left.
-    run_end = 0
-    gap = 0
-    for i, f in enumerate(filled):
-        if f:
-            run_end = i + 1
-            gap = 0
-        else:
-            gap += 1
-            if gap > max(3, len(filled) // 40):
-                break
-    return int(round(100 * run_end / len(filled)))
+    x = min(w - 1, w // 2 + offset[0])
+    rows = frame[:min(h, max(search_rows, offset[1] + 1)), max(0, x - 1):x + 2]
+    if rows.size == 0:
+        return None
+    pixels = rows.reshape(-1, 3).astype(np.float32)
+    d = np.linalg.norm(pixels[:, None, :] - _BP_RGB[None, :, :], axis=2)
+    best = np.unravel_index(int(np.argmin(d)), d.shape)
+    if d[best] > max_distance:
+        return None
+    return int(_BP_PCTS[best[1]])
 
 
 # ------------------------------------------------------------ disconnect

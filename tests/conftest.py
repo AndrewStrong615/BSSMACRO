@@ -29,12 +29,15 @@ def blank_frame(w=1280, h=720, value=120) -> np.ndarray:
     return np.full((h, w, 3), value, dtype=np.uint8)
 
 
-def draw_backpack(frame: np.ndarray, pct: int, bar=(0.468, 0.570, 0.012)) -> np.ndarray:
+def draw_backpack(frame: np.ndarray, pct: int, offset=(62, 6)) -> np.ndarray:
+    """Paint the pollen meter color for ``pct`` where the game shows it."""
+    from bssmacro.core.vision import BACKPACK_COLORS
+
     h, w = frame.shape[:2]
-    x0, x1, y = int(bar[0] * w), int(bar[1] * w), int(bar[2] * h)
-    frame[y - 3:y + 4, x0:x1] = (40, 40, 40)            # empty bar
-    fill = x0 + int((x1 - x0) * pct / 100)
-    frame[y - 3:y + 4, x0:fill] = (60, 200, 60)         # green fill
+    step = min(100, max(0, int(round(pct / 5.0)) * 5))
+    color = dict(BACKPACK_COLORS)[step]
+    x, y = w // 2 + offset[0], offset[1]
+    frame[max(0, y - 3):y + 4, x - 20:x + 20] = color
     return frame
 
 
