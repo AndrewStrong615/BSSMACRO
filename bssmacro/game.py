@@ -112,7 +112,8 @@ class Game:
         """Respawn at the hive with Esc, R, Enter, then set the camera.
 
         Every built-in route starts here: on the hive pad, camera facing
-        away from the hive, zoomed out.
+        the hive (so W walks toward the hives and D toward the ramp), zoomed
+        out. That is the orientation Natro's paths are written for.
         """
         self.status("Resetting to hive")
         self.inp.release_all()
@@ -123,24 +124,27 @@ class Game:
         self.control.sleep(0.3)
         self.inp.press("enter")
         self.control.sleep(self.reset_wait)
-        self.face_away_from_hive()
+        self.face_hive()
+        if self.cfg.character.reset_turn_offset:
+            self.mover.turn(self.cfg.character.reset_turn_offset)
         self.standard_camera()
         self.mover.reset_origin()
         self.at_hive = True
         self.current_field = None
         self.stats.add("resets")
 
-    def face_away_from_hive(self) -> None:
+    def face_hive(self) -> None:
         """You respawn facing toward or away from your hive. Look both ways
-        and keep the view with less hive in it."""
+        and keep the view with more hive in it."""
         here = vision.hive_score(self.grab())
         self.mover.turn(4)
         self.control.sleep(0.3)
         turned = vision.hive_score(self.grab())
-        if turned > here:
+        if turned < here:
             self.mover.turn(4)
             self.control.sleep(0.2)
-        log.debug("Hive score %.3f vs %.3f after turning", here, turned)
+        log.info("Facing the hive (hive score %.2f before turning, %.2f after)",
+                 here, turned)
 
     def standard_camera(self) -> None:
         """Zoom out the same amount every time."""
