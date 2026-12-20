@@ -1,0 +1,130 @@
+"""The macro engine: owns the worker thread and the start/pause/stop flow."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Callable
+
+from .config import Config
+from .core.control import Control, StopRequested
+from .core.input import create_input
+from .core.routes import RouteBook
+from .core.screen import Screen
+from .game import Game
+from .scheduler import Scheduler
+from .state import State
+from .webhook import Webhook
+
+log = logging.getLogger(__name__)
+
+
+class Engine:
+    MAX_ERRORS_IN_A_ROW = 5
+
+    def __init__(self, cfg: Config, dry_run: bool = False,
+                 game_factory: Callable[[Config, Control], Game] | None = None):
+        self.cfg = cfg
+        self.dry_run = dry_run
+        self.control = Control()
+        self._factory = game_factory or self._make_game
+        self.game: Game | None = None
+        self.thread: threading.Thread | None = None
+        self.on_status: Callable[[str], None] | None = None
+
+    def _make_game(self, cfg: Config, control: Control) -> Game:
+        inp = create_input(cfg.character.key_delay, dry_run=self.dry_run)
+        screen = Screen(cfg.capture.window_title, cfg.capture.backend)
+        webhook = Webhook(cfg.discord.webhook_url, cfg.discord.ping_user_id,
+                          cfg.discord.send_screenshots)
+        return Game(cfg=cfg, inp=inp, screen=screen, control=control,
+                    state=State(), routes=RouteBook(), webhook=webhook)
+
+    # ----------------------------------------------------------- control
+    @property
+    def running(self) -> bool:
+        return self.thread is not None and self.thread.is_alive()
+
+    def start(self) -> None:
+        if self.running:
+            if self.control.paused:
+                self.control.resume()
+            return
+        problems = self.cfg.validate()
+        if problems:
+            raise ValueError("Fix these settings first:\n- " + "\n- ".join(problems))
+        self.control.reset()
+        self.game = self._factory(self.cfg, self.control)
+        self.control.on_pause = self._on_pause
+        self.thread = threading.Thread(target=self._run, name="bssmacro", daemon=True)
+        self.thread.start()
+
+    def pause(self) -> None:
+        if self.running:
+            self.control.toggle_pause()
+
+    def stop(self, wait: float = 5.0) -> None:
+        self.control.stop()
+        if self.thread:
+            self.thread.join(wait)
+        if self.game:
+            self.game.inp.release_all()
+
+    def _on_pause(self, paused: bool) -> None:
+        if self.game and paused:
+            self.game.inp.release_all()
+        self._emit("Paused" if paused else "Resumed")
+
+    def _emit(self, text: str) -> None:
+        if self.on_status:
+            try:
+                self.on_status(text)
+            except Exception:
+                pass
+
+    # --------------------------------------------------------------- run
+    def _run(self) -> None:
+        game = self.game
+        assert game is not None
+        sched = Scheduler(game)
+        errors = 0
+        last_report = time.time()
+        game.notify("Macro started", game.stats.summary(), "good")
+        try:
+            game.screen.locate()
+            game.screen.activate()
+            game.control.sleep(1.0)
+            game.reset_character()
+            while True:
+                game.control.check()
+                try:
+                    task = sched.step()
+                    if task is not None:
+                        self._emit(game.stats.current_task)
+                    errors = 0
+                except StopRequested:
+                    raise
+                except Exception as exc:
+                    errors += 1
+                    log.exception("Task failed")
+                    game.notify("Task error", f"{type(exc).__name__}: {exc}", "bad",
+                                screenshot=True)
+                    if errors >= self.MAX_ERRORS_IN_A_ROW:
+                        game.notify("Macro stopped",
+                                    f"{errors} errors in a row.", "bad",
+                                    ping=self.cfg.discord.critical_pings)
+                        break
+                    game.inp.release_all()
+                    game.reset_character()
+                if self.cfg.discord.hourly_report and time.time() - last_report >= 3600:
+                    last_report = time.time()
+                    game.notify("Hourly report", game.stats.summary() + "\n\nThis hour:\n"
+                                + game.stats.hourly(), "info", screenshot=True)
+        except StopRequested:
+            log.info("Stopped by user")
+        finally:
+            game.inp.release_all()
+            game.state.save()
+            game.notify("Macro stopped", game.stats.summary(), "warn")
+            self._emit("Stopped")

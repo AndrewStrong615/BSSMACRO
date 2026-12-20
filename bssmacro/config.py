@@ -1,0 +1,304 @@
+"""Settings, loaded from and saved to YAML presets.
+
+Every option has a default, so an empty preset is valid. Unknown keys in a
+preset are ignored with a warning, so old presets keep loading.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, get_args, get_origin, get_type_hints
+
+import yaml
+
+log = logging.getLogger(__name__)
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+PRESET_DIR = DATA_DIR / "presets"
+ROUTE_DIR = DATA_DIR / "routes"
+TEMPLATE_DIR = DATA_DIR / "templates"
+STATE_FILE = DATA_DIR / "state.json"
+
+
+@dataclass
+class FieldSlot:
+    """One field in the gather rotation, with its own pattern card."""
+
+    name: str = "pine tree"
+    pattern: str = "snake"          # any name in patterns.PATTERNS, or "ai"
+    size: float = 1.0               # pattern scale multiplier
+    width: int = 3                  # lanes / repeats for patterns that use it
+    rotation: int = 0               # 0, 90, 180 or 270 degrees
+    invert: bool = False            # mirror the pattern left/right
+    shift_x: float = 0.0            # start offset from field center, studs
+    shift_z: float = 0.0
+    gather_minutes: float = 15.0    # leave the field after this long
+    max_backpack: int = 95          # leave the field at this backpack %
+    return_method: str = "reset"    # "reset" or "walk"
+    turn_camera: int = 0            # camera turns ("," / ".") after arriving
+    drift_check: bool = True        # walk back to the sprinkler now and then
+
+
+@dataclass
+class GatherSettings:
+    fields: list[FieldSlot] = field(default_factory=lambda: [FieldSlot()])
+    rotate_fields: bool = True      # move to the next field after each trip
+    sprinkler: str = "supreme"
+    sprinkler_slot: int = 1
+    use_dipper: bool = True         # hold left click while gathering
+    stuck_timeout: int = 60         # leave if the backpack stops changing
+    disable_gathering: bool = False
+    fast_pine_return: bool = False
+
+
+@dataclass
+class AIGatherSettings:
+    hive_color: str = "blue"        # blue, red, mixed
+    max_fps: int = 10
+    model_path: str = ""            # optional ONNX token model
+    eco_mode: bool = False
+    show_overlay: bool = False
+    studs_per_pixel: float = 0.06   # calibrate with `bssmacro calibrate`
+    recenter_seconds: int = 45      # walk back to the field center this often
+    token_priority: dict[str, int] = field(default_factory=lambda: {
+        "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
+        "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
+        "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "generic": 10,
+    })
+
+
+@dataclass
+class ConvertSettings:
+    convert_balloon: bool = True
+    min_minutes: float = 0.0
+    max_minutes: float = 30.0
+    min_backpack: int = 30
+    max_backpack: int = 80
+    convert_timeout: int = 300      # give up waiting for honey after this
+    balloon_wait: int = 20          # extra seconds to let the balloon convert
+
+
+@dataclass
+class HotbarSlot:
+    slot: int = 2
+    enabled: bool = False
+    every_seconds: int = 600
+    only_while_gathering: bool = True
+    name: str = ""
+
+
+@dataclass
+class CollectSettings:
+    dispensers: dict[str, bool] = field(default_factory=lambda: {
+        "wealth clock": True, "glue dispenser": True, "honey dispenser": False,
+        "treat dispenser": False, "blueberry dispenser": False,
+        "strawberry dispenser": False, "coconut dispenser": False,
+        "royal jelly dispenser": False, "ant pass dispenser": False,
+    })
+    bug_runs: dict[str, bool] = field(default_factory=lambda: {
+        "ladybug": False, "rhino beetle": False, "spider": False,
+        "mantis": False, "scorpion": False, "werewolf": False,
+    })
+    bug_kill_seconds: int = 20
+    collect_loot: bool = True
+    field_boosters: dict[str, bool] = field(default_factory=lambda: {
+        "blue field booster": False, "red field booster": False,
+        "mountain top booster": False,
+    })
+
+
+@dataclass
+class PlanterSlot:
+    planter: str = "paper"
+    fields: list[str] = field(default_factory=lambda: ["sunflower"])
+    hotbar_slot: int = 0            # 0 = not on the hotbar, use the menu
+    harvest_full: bool = True       # wait for full growth before harvesting
+    enabled: bool = False
+
+
+@dataclass
+class PlanterSettings:
+    enabled: bool = False
+    planters: list[PlanterSlot] = field(default_factory=lambda: [
+        PlanterSlot(), PlanterSlot(), PlanterSlot()])
+    auto_loot: bool = True
+
+
+@dataclass
+class QuestSettings:
+    polar_bear: bool = False
+    bucko_bee: bool = False
+    riley_bee: bool = False
+    black_bear: bool = False
+    brown_bear: bool = False
+    honey_bee: bool = False
+    visit_minutes: int = 20
+
+
+@dataclass
+class VicHopSettings:
+    enabled: bool = False
+    fields: list[str] = field(default_factory=lambda: [
+        "pepper", "mountain top", "rose", "cactus", "spider", "clover"])
+    max_servers: int = 30
+    fight_seconds: int = 90
+    server_wait_seconds: int = 25
+
+
+@dataclass
+class ReconnectSettings:
+    enabled: bool = True
+    private_server_link: str = ""
+    fallback_public: bool = True
+    hive_slot: int = 6              # 1..6, slot 6 is closest to the red cannon
+    claim_method: str = "walk"      # "walk" or "any"
+    check_seconds: int = 15
+    scheduled_restart_hours: float = 0.0
+
+
+@dataclass
+class DiscordSettings:
+    webhook_url: str = ""
+    hourly_report: bool = True
+    ping_user_id: str = ""
+    send_screenshots: bool = True
+    critical_pings: bool = True
+
+
+@dataclass
+class HotkeySettings:
+    start: str = "f1"
+    pause: str = "f2"
+    stop: str = "f3"
+
+
+@dataclass
+class CharacterSettings:
+    walkspeed: float = 28.0         # your real speed, studs/s (gear + haste)
+    has_parachute: bool = True
+    has_glider: bool = False
+    shift_lock: bool = False
+    key_delay: float = 0.03
+
+
+@dataclass
+class CaptureSettings:
+    backend: str = "auto"           # auto, mss, pil
+    window_title: str = "Roblox"
+    backpack_bar: tuple[float, float, float] = (0.468, 0.570, 0.012)
+    debug_screenshots: bool = False
+
+
+@dataclass
+class Config:
+    gather: GatherSettings = field(default_factory=GatherSettings)
+    ai: AIGatherSettings = field(default_factory=AIGatherSettings)
+    convert: ConvertSettings = field(default_factory=ConvertSettings)
+    hotbar: list[HotbarSlot] = field(default_factory=lambda: [
+        HotbarSlot(slot=i) for i in range(2, 8)])
+    collect: CollectSettings = field(default_factory=CollectSettings)
+    planters: PlanterSettings = field(default_factory=PlanterSettings)
+    quests: QuestSettings = field(default_factory=QuestSettings)
+    vichop: VicHopSettings = field(default_factory=VicHopSettings)
+    reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
+    discord: DiscordSettings = field(default_factory=DiscordSettings)
+    hotkeys: HotkeySettings = field(default_factory=HotkeySettings)
+    character: CharacterSettings = field(default_factory=CharacterSettings)
+    capture: CaptureSettings = field(default_factory=CaptureSettings)
+
+    # ----------------------------------------------------------------- io
+    def to_dict(self) -> dict[str, Any]:
+        return _to_plain(dataclasses.asdict(self))
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> "Config":
+        return _build(cls, data or {}, "config")
+
+    def save(self, path: str | Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False))
+
+    @classmethod
+    def load(cls, path: str | Path) -> "Config":
+        path = Path(path)
+        if not path.exists():
+            log.info("No preset at %s, using defaults", path)
+            return cls()
+        return cls.from_dict(yaml.safe_load(path.read_text()))
+
+    def validate(self) -> list[str]:
+        """Return human-readable problems; empty means the config is usable."""
+        from . import constants
+        from .core.patterns import PATTERNS
+
+        problems = []
+        if not self.gather.fields and not self.gather.disable_gathering:
+            problems.append("Add at least one gather field or disable gathering.")
+        for slot in self.gather.fields:
+            if slot.name not in constants.FIELDS:
+                problems.append(f"Unknown field '{slot.name}'.")
+            if slot.pattern != "ai" and slot.pattern not in PATTERNS:
+                problems.append(f"Unknown pattern '{slot.pattern}' for {slot.name}.")
+            if slot.rotation not in (0, 90, 180, 270):
+                problems.append(f"Rotation for {slot.name} must be 0, 90, 180 or 270.")
+            if slot.return_method not in ("reset", "walk"):
+                problems.append(f"Return method for {slot.name} must be reset or walk.")
+        if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:
+            problems.append(f"Unknown sprinkler '{self.gather.sprinkler}'.")
+        if not 1 <= self.reconnect.hive_slot <= 6:
+            problems.append("Hive slot must be 1 to 6.")
+        if self.character.walkspeed <= 0:
+            problems.append("Walk speed must be above 0.")
+        for p in self.planters.planters:
+            if p.enabled and p.planter not in constants.PLANTER_GROWTH_HOURS:
+                problems.append(f"Unknown planter '{p.planter}'.")
+        return problems
+
+
+def _to_plain(value: Any) -> Any:
+    if isinstance(value, tuple):
+        return [_to_plain(v) for v in value]
+    if isinstance(value, list):
+        return [_to_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _to_plain(v) for k, v in value.items()}
+    return value
+
+
+def _build(cls: type, data: dict[str, Any], where: str):
+    hints = get_type_hints(cls)
+    known = {f.name for f in dataclasses.fields(cls)}
+    obj = cls()
+    for key, value in data.items():
+        if key not in known:
+            log.warning("Ignoring unknown setting %s.%s", where, key)
+            continue
+        coerced = _coerce(hints[key], value, f"{where}.{key}")
+        current = getattr(obj, key)
+        if isinstance(current, dict) and isinstance(coerced, dict):
+            # Merge so a preset that names a few keys keeps the other defaults.
+            current.update(coerced)
+        else:
+            setattr(obj, key, coerced)
+    return obj
+
+
+def _coerce(tp: Any, value: Any, where: str) -> Any:
+    origin = get_origin(tp)
+    if dataclasses.is_dataclass(tp):
+        return _build(tp, value or {}, where)
+    if origin is list:
+        (inner,) = get_args(tp)
+        return [_coerce(inner, v, f"{where}[]") for v in (value or [])]
+    if origin is tuple:
+        return tuple(value)
+    if origin is dict:
+        return dict(value or {})
+    if tp is float and isinstance(value, int):
+        return float(value)
+    return value

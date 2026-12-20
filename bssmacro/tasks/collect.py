@@ -1,0 +1,141 @@
+"""Dispensers, field boosters and bug runs."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+from .. import constants
+from ..core.patterns import build_pattern
+from .base import Task
+
+if TYPE_CHECKING:
+    from ..game import Game
+
+log = logging.getLogger(__name__)
+
+
+class TimedRouteTask(Task):
+    """Travel a route, press E, and wait out a cooldown."""
+
+    priority = 30
+    kind = "dispenser"
+    cooldowns: dict[str, int] = {}
+
+    def __init__(self, item: str):
+        self.item = item
+        self.name = item
+        self._missing_logged = False
+
+    @property
+    def key(self) -> str:
+        return f"{self.kind}:{self.item}"
+
+    @property
+    def route(self) -> str:
+        return f"{self.kind}_{self.item}"
+
+    def settings(self, game: "Game") -> dict[str, bool]:
+        raise NotImplementedError
+
+    def enabled(self, game: "Game") -> bool:
+        if not self.settings(game).get(self.item, False):
+            return False
+        if not game.routes.has(self.route):
+            if not self._missing_logged:
+                log.warning("%s is on but has no route '%s'", self.item, self.route)
+                self._missing_logged = True
+            return False
+        return True
+
+    def due(self, game: "Game") -> bool:
+        return game.state.ready(self.key, self.cooldowns[self.item])
+
+    def run(self, game: "Game") -> None:
+        if not game.travel(self.route):
+            return
+        game.status(f"Collecting {self.item}")
+        for _ in range(3):
+            game.inp.press("e")
+            game.control.sleep(0.6)
+        game.control.sleep(1.5)
+        game.state.mark(self.key)
+        game.stats.add(f"{self.kind} {self.item}")
+        game.reset_character()
+
+
+class DispenserTask(TimedRouteTask):
+    kind = "dispenser"
+    priority = 30
+    cooldowns = constants.DISPENSER_COOLDOWNS
+
+    @property
+    def route(self) -> str:
+        return f"dispenser_{self.item}"
+
+    def settings(self, game: "Game") -> dict[str, bool]:
+        return game.cfg.collect.dispensers
+
+
+class BoosterTask(TimedRouteTask):
+    kind = "booster"
+    priority = 20
+    interrupts_gather = True
+    cooldowns = constants.FIELD_BOOSTERS
+
+    def settings(self, game: "Game") -> dict[str, bool]:
+        return game.cfg.collect.field_boosters
+
+
+class BugRunTask(Task):
+    """Visit each field a mob lives in, let the bees fight, grab the loot."""
+
+    priority = 40
+
+    def __init__(self, mob: str):
+        self.mob = mob
+        self.name = f"bug run: {mob}"
+
+    def enabled(self, game: "Game") -> bool:
+        if not game.cfg.collect.bug_runs.get(self.mob, False):
+            return False
+        return any(game.routes.has(f"hive_to_{f}") for f in constants.BUG_FIELDS[self.mob])
+
+    def due(self, game: "Game") -> bool:
+        return game.state.ready(f"mob:{self.mob}", constants.MOB_COOLDOWNS[self.mob])
+
+    def run(self, game: "Game") -> None:
+        c = game.cfg.collect
+        for field_name in constants.BUG_FIELDS[self.mob]:
+            if not game.routes.has(f"hive_to_{field_name}"):
+                continue
+            if not game.go_to_field(field_name):
+                continue
+            game.status(f"Killing {self.mob} in {field_name}")
+            fight(game, field_name, c.bug_kill_seconds)
+            if c.collect_loot:
+                collect_loot(game, field_name)
+            game.stats.add(f"killed {self.mob}")
+        game.state.mark(f"mob:{self.mob}")
+        game.reset_character()
+
+
+def fight(game: "Game", field_name: str, seconds: float) -> None:
+    """Keep moving in small circles and jumping so mobs miss while bees attack."""
+    size = constants.FIELDS[field_name]["size"]
+    circle = build_pattern("orbit", size, width=1)
+    end = game.control.now() + seconds
+    while game.control.now() < end:
+        for x, z in circle:
+            game.mover.walk_to(x, z)
+            if game.control.now() >= end:
+                break
+        game.mover.jump()
+
+
+def collect_loot(game: "Game", field_name: str) -> None:
+    """Sweep the field once so dropped tokens get picked up."""
+    size = constants.FIELDS[field_name]["size"]
+    for x, z in build_pattern("snake", size, width=2, size=0.8)[:12]:
+        game.mover.walk_to(x, z)
+    game.mover.walk_to(0, 0)

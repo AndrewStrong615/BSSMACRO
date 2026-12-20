@@ -1,0 +1,206 @@
+"""Command line entry point: ``python -m bssmacro <command>``."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import time
+from pathlib import Path
+
+from . import __version__
+from .config import DATA_DIR, PRESET_DIR, TEMPLATE_DIR, Config
+
+DEFAULT_PRESET = PRESET_DIR / "default.yaml"
+
+
+def setup_logging(verbose: bool) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S",
+        handlers=[logging.StreamHandler(),
+                  logging.FileHandler(DATA_DIR / "macro.log", encoding="utf-8")])
+
+
+def cmd_run(args) -> int:
+    from .engine import Engine
+    from .hotkeys import start_hotkeys
+
+    cfg = Config.load(args.preset)
+    engine = Engine(cfg, dry_run=args.dry_run)
+    hk = cfg.hotkeys
+
+    def safe_start():
+        try:
+            engine.start()
+        except ValueError as exc:
+            print(exc)
+
+    start_hotkeys(hk.start, hk.pause, hk.stop, safe_start, engine.pause, engine.stop)
+    print(f"BSSMacro {__version__}. {hk.start.upper()} start, "
+          f"{hk.pause.upper()} pause, {hk.stop.upper()} stop. Ctrl+C quits.")
+    if args.now:
+        safe_start()
+    try:
+        while True:
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        engine.stop()
+    return 0
+
+
+def cmd_gui(args) -> int:
+    from .gui.app import run_gui
+
+    run_gui(Path(args.preset))
+    return 0
+
+
+def cmd_record(args) -> int:
+    from .core.routes import RouteRecorder
+
+    cfg = Config.load(args.preset)
+    print("Click into Roblox. Recording starts in 3 seconds...")
+    time.sleep(3)
+    rec = RouteRecorder(args.name, cfg.character.walkspeed, cfg.reconnect.hive_slot,
+                        stop_key=args.stop_key)
+    route = rec.run()
+    path = route.save()
+    print(f"Saved {len(rec.events)} key events to {path}")
+    return 0
+
+
+def cmd_routes(args) -> int:
+    from .core.routes import RouteBook
+
+    cfg = Config.load(args.preset)
+    book = RouteBook()
+    have = set(book.names())
+    print("Recorded routes:", ", ".join(sorted(have)) or "(none)")
+    missing = [n for n in required_routes(cfg) if n.replace(" ", "_") not in have]
+    if missing:
+        print("\nYour preset needs these routes. Record each with "
+              "`python -m bssmacro record \"<name>\"`:")
+        for name in missing:
+            print("  -", name)
+    else:
+        print("\nEvery route your preset needs is recorded.")
+    return 0
+
+
+def required_routes(cfg: Config) -> list[str]:
+    names: list[str] = []
+    for slot in cfg.gather.fields:
+        names.append(f"hive_to_{slot.name}")
+        if slot.return_method == "walk":
+            names.append(f"{slot.name}_to_hive")
+    names += [f"dispenser_{d}" for d, on in cfg.collect.dispensers.items() if on]
+    names += [f"booster_{b}" for b, on in cfg.collect.field_boosters.items() if on]
+    from . import constants
+
+    for mob, on in cfg.collect.bug_runs.items():
+        if on:
+            names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]
+    if cfg.planters.enabled:
+        for p in cfg.planters.planters:
+            if p.enabled:
+                names += [f"hive_to_{f}" for f in p.fields]
+    from .tasks.quests import GIVERS
+
+    names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
+    if cfg.vichop.enabled:
+        names += [f"hive_to_{f}" for f in cfg.vichop.fields]
+    if cfg.reconnect.enabled:
+        names.append(f"claim_hive_{cfg.reconnect.hive_slot}")
+    return list(dict.fromkeys(names))
+
+
+def cmd_calibrate(args) -> int:
+    from PIL import Image
+
+    from .core import vision
+    from .core.screen import Screen
+
+    cfg = Config.load(args.preset)
+    screen = Screen(cfg.capture.window_title, cfg.capture.backend)
+    if not screen.locate():
+        print("Roblox window not found. Open the game first.")
+        return 1
+    screen.activate()
+    time.sleep(0.5)
+    frame = screen.grab()
+    if args.template:
+        name, *box = args.template
+        x0, y0, x1, y1 = (float(v) for v in box)
+        h, w = frame.shape[:2]
+        crop = frame[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+        TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
+        out = TEMPLATE_DIR / f"{name}.png"
+        Image.fromarray(crop).save(out)
+        print(f"Saved template {out} ({crop.shape[1]}x{crop.shape[0]})")
+        return 0
+    out = DATA_DIR / "calibration.png"
+    Image.fromarray(frame).save(out)
+    print(f"Window: {screen.rect}")
+    print(f"Screenshot saved to {out}")
+    print(f"Backpack: {vision.backpack_percent(frame, cfg.capture.backpack_bar)}%")
+    print(f"Brightness: {vision.brightness(frame):.2f} "
+          f"(night below 0.33: {vision.is_night(frame)})")
+    print(f"Disconnected dialog: {vision.is_disconnected(frame)}")
+    return 0
+
+
+def cmd_check(args) -> int:
+    cfg = Config.load(args.preset)
+    problems = cfg.validate()
+    if problems:
+        print("Problems:\n- " + "\n- ".join(problems))
+        return 1
+    print("Preset looks good.")
+    return 0
+
+
+def cmd_init(args) -> int:
+    path = Path(args.preset)
+    if path.exists() and not args.force:
+        print(f"{path} already exists (use --force to overwrite)")
+        return 1
+    Config().save(path)
+    print(f"Wrote default settings to {path}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="bssmacro",
+                                     description="Bee Swarm Simulator macro")
+    parser.add_argument("--preset", default=str(DEFAULT_PRESET))
+    parser.add_argument("-v", "--verbose", action="store_true")
+    sub = parser.add_subparsers(dest="cmd")
+
+    sub.add_parser("gui", help="open the settings window (default)")
+    run = sub.add_parser("run", help="run headless with hotkeys")
+    run.add_argument("--dry-run", action="store_true",
+                     help="log what would be pressed without pressing it")
+    run.add_argument("--now", action="store_true", help="start immediately")
+    rec = sub.add_parser("record", help="record a route by walking it")
+    rec.add_argument("name")
+    rec.add_argument("--stop-key", default="f4")
+    sub.add_parser("routes", help="list recorded and missing routes")
+    cal = sub.add_parser("calibrate", help="screenshot and detector readout")
+    cal.add_argument("--template", nargs=5, metavar=("NAME", "X0", "Y0", "X1", "Y1"),
+                     help="crop a template from the window (fractions 0..1)")
+    sub.add_parser("check", help="validate the preset")
+    init = sub.add_parser("init", help="write a preset with every default")
+    init.add_argument("--force", action="store_true")
+
+    args = parser.parse_args(argv)
+    setup_logging(args.verbose)
+    handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
+                "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
+                "gui": cmd_gui, None: cmd_gui}
+    return handlers[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

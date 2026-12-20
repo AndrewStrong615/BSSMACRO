@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+data/state.json
+data/state.tmp
+data/macro.log
+data/calibration.png

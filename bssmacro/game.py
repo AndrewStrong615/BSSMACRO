@@ -1,0 +1,281 @@
+"""The game context: shared helpers every task uses.
+
+``Game`` bundles settings, input, screen, timers and routes, and offers the
+building blocks the tasks are made of: reset to the hive, travel a route,
+read the backpack, convert honey, place sprinklers and reconnect.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import random
+import re
+import subprocess
+import sys
+import urllib.request
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from . import constants
+from .config import Config
+from .core import vision
+from .core.control import Control
+from .core.input import InputBackend
+from .core.movement import Mover
+from .core.routes import RouteBook
+from .core.screen import Screen
+from .state import State
+from .stats import Stats
+from .webhook import Webhook
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Game:
+    cfg: Config
+    inp: InputBackend
+    screen: Screen
+    control: Control
+    state: State
+    routes: RouteBook
+    stats: Stats = field(default_factory=Stats)
+    webhook: Webhook = field(default_factory=Webhook)
+    mover: Mover = None  # type: ignore[assignment]
+    reset_wait: float = 8.0
+
+    def __post_init__(self):
+        if self.mover is None:
+            self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
+        self.at_hive = False
+        self.current_field: str | None = None
+        self.last_convert = self.control.now()
+        # Set by the scheduler: returns True when a higher-priority task
+        # wants to cut the current gather trip short.
+        self.interrupt_check = lambda: False
+
+    # ------------------------------------------------------------ status
+    def status(self, text: str) -> None:
+        self.stats.current_task = text
+        log.info(text)
+
+    def notify(self, title: str, text: str = "", level: str = "info",
+               screenshot: bool = False, ping: bool = False) -> None:
+        image = self.grab() if screenshot else None
+        self.webhook.send(title, text, level, image, ping)
+
+    def grab(self) -> np.ndarray:
+        return self.screen.grab()
+
+    # -------------------------------------------------------- reading UI
+    def backpack(self) -> int:
+        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_bar)
+
+    def disconnected(self) -> bool:
+        return vision.is_disconnected(self.grab())
+
+    def night(self) -> bool:
+        return vision.is_night(self.grab())
+
+    # ---------------------------------------------------------- movement
+    def reset_character(self) -> None:
+        """Respawn at the hive with Esc, R, Enter, then set the camera."""
+        self.status("Resetting to hive")
+        self.inp.release_all()
+        self.inp.press("esc")
+        self.control.sleep(0.4)
+        self.inp.press("r")
+        self.control.sleep(0.3)
+        self.inp.press("enter")
+        self.control.sleep(self.reset_wait)
+        self.standard_camera()
+        self.mover.reset_origin()
+        self.at_hive = True
+        self.current_field = None
+        self.stats.add("resets")
+
+    def standard_camera(self) -> None:
+        """Zoom all the way out so routes and patterns see the same view."""
+        self.mover.zoom_out(1.2)
+
+    def travel(self, route_name: str, from_reset: bool = True) -> bool:
+        """Play a route. Returns False (and logs why) if it is missing."""
+        route = self.routes.get(route_name)
+        if route is None:
+            log.warning("No route named '%s'. Record it with: "
+                        "python -m bssmacro record \"%s\"", route_name, route_name)
+            self.stats.add("missing routes")
+            return False
+        if from_reset:
+            self.reset_character()
+        self.status(f"Travelling: {route_name}")
+        route.play(self.mover, self.cfg.character.walkspeed,
+                   hive_slot=self.cfg.reconnect.hive_slot)
+        self.at_hive = False
+        self.mover.reset_origin()
+        return True
+
+    def go_to_field(self, field_name: str) -> bool:
+        if self.travel(f"hive_to_{field_name}"):
+            self.current_field = field_name
+            return True
+        return False
+
+    def return_to_hive(self, method: str = "reset") -> None:
+        if method == "walk" and self.current_field:
+            if self.travel(f"{self.current_field}_to_hive", from_reset=False):
+                self.at_hive = True
+                self.current_field = None
+                return
+        self.reset_character()
+
+    # --------------------------------------------------------- gathering
+    def place_sprinklers(self) -> None:
+        """Place every sprinkler you own around the field center."""
+        g = self.cfg.gather
+        count = constants.SPRINKLER_COUNTS.get(g.sprinkler, 0)
+        if count == 0:
+            return
+        key = str(g.sprinkler_slot)
+        if count == 1:
+            self.inp.press(key)
+            self.control.sleep(0.4)
+            return
+        # Several sprinklers: a small square around the center, jumping to
+        # place each one so they do not stack on the same spot.
+        spacing = 6.0
+        offsets = [(-1, -1), (1, -1), (1, 1), (-1, 1)][:count]
+        for ox, oz in offsets:
+            self.mover.walk_to(ox * spacing / 2, oz * spacing / 2)
+            self.mover.jump()
+            self.control.sleep(0.15)
+            self.inp.press(key)
+            self.control.sleep(0.4)
+        self.mover.walk_to(0, 0)
+
+    # -------------------------------------------------------- converting
+    def convert(self) -> None:
+        """Make honey at the hive until the backpack is empty."""
+        c = self.cfg.convert
+        if not self.at_hive:
+            self.reset_character()
+        self.status("Converting honey")
+        self.inp.press("e")
+        start = self.control.now()
+        last_change = start
+        last = self.backpack()
+        while self.control.now() - start < c.convert_timeout:
+            self.control.sleep(1.0)
+            now_pct = self.backpack()
+            if now_pct <= 0:
+                break
+            if now_pct != last:
+                last, last_change = now_pct, self.control.now()
+            elif self.control.now() - last_change > 12:
+                # Conversion stalled: the prompt may not have opened. Retry.
+                self.inp.press("e")
+                last_change = self.control.now()
+        if c.convert_balloon and c.balloon_wait > 0:
+            self.status("Waiting for balloon")
+            self.control.sleep(c.balloon_wait)
+        self.last_convert = self.control.now()
+        self.stats.add("conversions")
+
+    # -------------------------------------------------------- reconnect
+    def launch_url(self, url: str) -> None:
+        log.info("Launching %s", url)
+        if sys.platform == "win32":
+            os.startfile(url)  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.run(["open", url], check=False)
+        else:
+            subprocess.run(["xdg-open", url], check=False)
+
+    def close_roblox(self) -> None:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/IM", "RobloxPlayerBeta.exe", "/F"],
+                           check=False, capture_output=True)
+        elif sys.platform == "darwin":
+            subprocess.run(["pkill", "-x", "RobloxPlayer"], check=False)
+
+    def join_url(self, instance_id: str | None = None) -> str:
+        r = self.cfg.reconnect
+        code = private_link_code(r.private_server_link)
+        if instance_id:
+            return (f"roblox://experiences/start?placeId={constants.PLACE_ID}"
+                    f"&gameInstanceId={instance_id}")
+        if code:
+            return f"roblox://placeID={constants.PLACE_ID}&linkCode={code}"
+        return f"roblox://placeID={constants.PLACE_ID}"
+
+    def rejoin(self, instance_id: str | None = None, load_seconds: float = 35) -> bool:
+        """Close Roblox, join again, wait for the game, and claim a hive."""
+        self.status("Reconnecting")
+        self.notify("Reconnecting", "Rejoining Bee Swarm Simulator.", "warn")
+        self.inp.release_all()
+        self.close_roblox()
+        self.control.sleep(3)
+        self.launch_url(self.join_url(instance_id))
+        deadline = self.control.now() + 90
+        while self.control.now() < deadline:
+            self.control.sleep(2)
+            if self.screen.locate():
+                break
+        else:
+            log.warning("Roblox did not open")
+            return False
+        self.screen.activate()
+        self.control.sleep(load_seconds)
+        if self.disconnected():
+            return False
+        self.claim_hive()
+        self.stats.add("reconnects")
+        return True
+
+    def claim_hive(self) -> None:
+        """Walk to the hive slot and press E. Needs a recorded route."""
+        slot = self.cfg.reconnect.hive_slot
+        for name in (f"claim_hive_{slot}", "claim_hive"):
+            route = self.routes.get(name)
+            if route:
+                self.status(f"Claiming hive {slot}")
+                route.play(self.mover, self.cfg.character.walkspeed)
+                self.inp.press("e")
+                self.control.sleep(1)
+                self.reset_character()
+                return
+        log.warning("No claim_hive route recorded; assuming a hive is already "
+                    "claimed. Record one with: python -m bssmacro record claim_hive_%d",
+                    slot)
+        self.reset_character()
+
+
+def private_link_code(link: str) -> str | None:
+    m = re.search(r"privateServerLinkCode=([\w-]+)", link or "")
+    return m.group(1) if m else None
+
+
+def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
+                         timeout: float = 10) -> tuple[list[dict], str]:
+    """One page of public servers from the Roblox games API."""
+    url = (f"https://games.roblox.com/v1/games/{place_id}/servers/Public"
+           f"?sortOrder=Desc&excludeFullGames=true&limit=100")
+    if cursor:
+        url += f"&cursor={cursor}"
+    req = urllib.request.Request(url, headers={"User-Agent": "BSSMacro"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read())
+    return data.get("data", []), data.get("nextPageCursor") or ""
+
+
+def choose_server(servers: list[dict], visited: set[str],
+                  rng: random.Random | None = None) -> str | None:
+    """Pick a random server that has room and that we have not visited."""
+    rng = rng or random
+    options = [s["id"] for s in servers
+               if s.get("id") not in visited
+               and s.get("playing", 0) < s.get("maxPlayers", 6)]
+    return rng.choice(options) if options else None

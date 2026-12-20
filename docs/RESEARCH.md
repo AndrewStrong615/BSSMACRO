@@ -1,0 +1,74 @@
+# What Revolution Macro does, and how BSSMacro covers it
+
+Researched December 2026 from Revolution's public website, docs and release
+notes. No Revolution code was read or copied: BSSMacro is written from
+scratch, and only the *feature list* was used as a checklist.
+
+Sources:
+[revolutionmacro.com/docs](https://revolutionmacro.com/docs/),
+[game progression guide](https://revolutionmacro.com/docs/getting-started/game-progression/),
+[gather settings](https://revolutionmacro.com/docs/gathering/gather-settings/),
+[AI Gather setup](https://revolutionmacro.com/docs/gathering/set-up-ai-gather/),
+[what Revolution does](https://revolutionmacro.com/docs/getting-started/what-revolution-does/),
+[Pro tiers](https://revolutionmacro.com/pro),
+[release notes](https://github.com/nosyliam/revolution-macro/releases),
+[robloxmacros.com overview](https://robloxmacros.com/bee-swarm-simulator-macro/revolution-macro/),
+[SourceForge listing](https://sourceforge.net/projects/revolution-macro/),
+[Dot Esports on macro rules](https://dotesports.com/roblox/news/how-to-macro-in-bee-swarm-simulator).
+
+## Is macroing allowed?
+
+Yes, within limits. Onett (the developer) has said several times that
+gathering and farming with a macro is fine; exploits that unlock items or
+change the game get you banned. Revolution and BSSMacro both only read the
+screen and send normal keyboard and mouse input.
+
+## Revolution's features
+
+| Area | What Revolution does |
+|---|---|
+| **AI Gather** | A neural network watches the screen and walks token to token instead of a fixed pattern. Token priority list (e.g. Blue Boost 100, Bear Morph 99). Blue, red and mixed hive models, Eco mode, Loot mode, Ultra mode (Pro, red), max model FPS, overlay. Needs 1366x768+ and a GPU helps. |
+| **Fields and patterns** | Field rotation in a set order. Per-field pattern card: pattern, size, position, rotation, tilt, max backpack. Named community patterns (e.g. Kettle, CornerXSnake). Lua scripting for custom patterns. |
+| **Gather settings** | Sprinkler type (None..Supreme) and spacing, use dipper (hold click), inactive-honey timeout, full-bag timeout, disable gathering, fast Pine Tree return through the cannon. |
+| **Conversion** | Convert at max backpack % (80), after max minutes (30) if above min backpack %, min minutes, balloon blessing rules. |
+| **Hotbar** | Per-slot timers to use items while gathering. |
+| **Collect** | Wealth Clock, Glue, Honey and other dispensers; sticker stack; HQ boosters; wind shrine. |
+| **Bug runs** | Kill field mobs on cooldown and collect loot with AI. Kill-all and min time between kills. |
+| **Bosses** | Mondo Chick (AI battle) and Mondo Hop across servers. |
+| **Field boosts** | Auto Field Boost keeps boosts going, aiming for 4x. |
+| **Planters** | Planter Studio: manual or automatic schedules, per-planter field, auto loot, paper/ticket planters, loot schedules (Pro). |
+| **Quests** | Polar Bear, Bucko, Riley and others, with gather interrupt; mainline quests (Pro). Memory Match. |
+| **Vic Hop** | Hop night servers, find and kill Vicious Bees for Stingers, avoid full or recently visited servers. Vermono hop. |
+| **Multi-account** | Relay links several accounts; RBC alt automation, Tad Sync, alts gather/TABS, RDP support, Auto Jelly tool. |
+| **Reconnect** | Private server rejoin with public fallback, hive slot preference and claim method, fewer needless Roblox restarts. |
+| **Status** | Console, Discord webhooks and a Discord bot (remote commands, planter commands), hourly reports, session stats; Pro adds live view, dashboard and graphs. |
+| **Settings** | F1 start, F2 pause, F3 stop; themes; always-on-top; window capture vs legacy capture; drift detection; shift lock; presets. |
+| **Platforms** | Windows 10/11 and macOS. Free, with Pro tiers at $5, $10 and $25 a month. |
+
+## BSSMacro coverage (v0.1)
+
+| Revolution feature | BSSMacro | Notes |
+|---|---|---|
+| Input-only, screen reading | Done | Scan-code `SendInput` on Windows, `pynput` on macOS. |
+| Start/pause/stop on F1/F2/F3 | Done | Configurable. Pause releases held keys. |
+| Field rotation and pattern cards | Done | Pattern, size, width, rotation, mirror, offset, time and backpack limits, return by reset or walk. 10 original patterns, easy to add more. |
+| Sprinklers, dipper | Done | Multi-sprinkler placement for silver/golden/diamond. |
+| Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, balloon wait. |
+| Stuck detection | Done | Leaves if the backpack stops changing. |
+| AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
+| Drift detection | Partial | Dead reckoning, plus sprinkler template matching if you capture a template. |
+| Hotbar timers | Done | In-field and anytime slots. |
+| Dispensers | Done | Nine dispensers on cooldown timers that survive restarts. |
+| Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
+| Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
+| Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |
+| Quests | Partial | Visits quest givers on a timer to turn in and accept. Does not read quest text yet. |
+| Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |
+| Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |
+| Discord | Done | Webhook events with screenshots, hourly report, pings on critical events. No two-way bot yet. |
+| GUI and presets | Done | tkinter window generated from the settings, YAML presets. |
+| Routes | Done, different | Revolution ships tuned paths. BSSMacro has a **route recorder**: you walk each route once and it replays it, scaled to your walk speed. |
+| Mondo Chick / Mondo Hop | Not yet | |
+| Multi-account relay, alts, Tad Sync, RBC | Not yet | |
+| Memory Match, sticker stack, wind shrine, Auto Jelly | Not yet | |
+| Live view, dashboards, themes | Not yet | |

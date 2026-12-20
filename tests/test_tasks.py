@@ -1,0 +1,238 @@
+import time
+
+import pytest
+
+from bssmacro.__main__ import main, required_routes
+from bssmacro.config import Config, FieldSlot
+from bssmacro.core.control import Control
+from bssmacro.core.routes import Route
+from bssmacro.engine import Engine
+from bssmacro.game import choose_server, private_link_code
+from bssmacro.scheduler import Scheduler
+from bssmacro.tasks.base import Task
+from bssmacro.tasks.collect import DispenserTask
+from bssmacro.tasks.gather import GatherTask
+from bssmacro.tasks.planters import PlanterTask
+from bssmacro.tasks.system import convert_due
+from bssmacro.webhook import Webhook
+
+from .conftest import blank_frame, draw_backpack
+
+
+def save_route(game, name, steps=None):
+    Route(name=name, steps=steps or [{"walk": [0, 5]}]).save(game.routes.directory)
+
+
+# ---------------------------------------------------------------- convert
+@pytest.mark.parametrize("pct,minutes,expected", [
+    (85, 1, True),     # over max backpack
+    (50, 10, False),   # nothing due yet
+    (50, 31, True),    # max minutes passed and above min backpack
+    (10, 31, False),   # max minutes passed but bag nearly empty
+])
+def test_convert_rules(make_game, pct, minutes, expected):
+    assert convert_due(make_game(), pct, minutes) is expected
+
+
+def test_convert_min_minutes_blocks_time_rule(make_game):
+    game = make_game()
+    game.cfg.convert.min_minutes = 40
+    assert not convert_due(game, 50, 35)
+    assert convert_due(game, 90, 1)  # a full bag still converts
+
+
+# ----------------------------------------------------------------- gather
+def test_gather_leaves_on_full_backpack_and_converts(make_game, clock):
+    level = {"pct": 20}
+
+    def frame():
+        level["pct"] = min(100, level["pct"] + 3)
+        return draw_backpack(blank_frame(), level["pct"])
+
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="snake", max_backpack=90,
+                                   gather_minutes=30)]
+    cfg.convert.max_backpack = 95
+    cfg.convert.balloon_wait = 0
+    cfg.convert.convert_timeout = 5
+    game = make_game(cfg, frame)
+    save_route(game, "hive_to_pine tree")
+    GatherTask().run(game)
+    assert game.stats.counters["gather trips"] == 1
+    assert game.stats.counters["conversions"] == 1
+    assert game.stats.field_seconds["pine tree"] > 0
+    assert not game.inp.held and not game.inp.mouse_held
+    assert ("mouse", True) in game.inp.events  # dipper held while gathering
+
+
+def test_gather_leaves_on_time_limit(make_game):
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="rose", pattern="orbit", gather_minutes=0.5,
+                                   max_backpack=100)]
+    cfg.convert.max_backpack = 100
+    cfg.convert.max_minutes = 0
+    cfg.convert.balloon_wait = 0
+    cfg.convert.convert_timeout = 2
+    cfg.gather.stuck_timeout = 10_000
+    game = make_game(cfg)
+    save_route(game, "hive_to_rose")
+    start = game.control.now()
+    GatherTask().run(game)
+    assert game.control.now() - start >= 29.9
+
+
+def test_gather_without_route_does_not_spin(make_game, clock):
+    game = make_game()
+    t0 = clock.t
+    GatherTask().run(game)
+    assert clock.t - t0 >= 4.99
+    assert game.stats.counters["missing routes"] == 1
+
+
+def test_field_rotation(make_game):
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="rose"), FieldSlot(name="pepper")]
+    task = GatherTask()
+    game = make_game(cfg)
+    assert [task.next_slot(game).name for _ in range(3)] == ["rose", "pepper", "rose"]
+
+
+# -------------------------------------------------------------- scheduler
+class Probe(Task):
+    def __init__(self, name, priority, due=True, interrupts=False):
+        self.name, self.priority, self._due = name, priority, due
+        self.interrupts_gather = interrupts
+        self.runs = 0
+
+    def due(self, game):
+        return self._due
+
+    def run(self, game):
+        self.runs += 1
+
+
+def test_scheduler_runs_highest_priority_due(make_game):
+    game = make_game()
+    low, high, idle = Probe("low", 90), Probe("high", 10), Probe("idle", 1, due=False)
+    sched = Scheduler(game, [low, high, idle])
+    assert sched.step() is high
+    high._due = False
+    assert sched.step() is low
+
+
+def test_scheduler_gather_interrupt(make_game):
+    game = make_game()
+    boost = Probe("boost", 20, due=False, interrupts=True)
+    Scheduler(game, [boost])
+    assert game.interrupt_check() is False
+    boost._due = True
+    assert game.interrupt_check() is True
+
+
+def test_dispenser_task_cooldown(make_game, clock):
+    game = make_game()
+    task = DispenserTask("wealth clock")
+    assert not task.enabled(game)            # no route yet
+    save_route(game, "dispenser_wealth clock")
+    game.routes.reload()
+    assert task.enabled(game) and task.due(game)
+    task.run(game)
+    assert not task.due(game)
+    clock.t += 3601
+    assert task.due(game)
+
+
+def test_planter_cycle(make_game, clock):
+    cfg = Config()
+    cfg.planters.enabled = True
+    slot = cfg.planters.planters[0]
+    slot.enabled, slot.hotbar_slot, slot.planter = True, 5, "paper"
+    slot.fields = ["sunflower", "dandelion"]
+    game = make_game(cfg)
+    for f in slot.fields:
+        save_route(game, f"hive_to_{f}")
+    task = PlanterTask(0)
+    assert task.enabled(game) and task.due(game)
+    task.run(game)                                  # place in sunflower
+    assert task.placed_field(game) == "sunflower" and not task.due(game)
+    clock.t += 3601
+    assert task.due(game)
+    task.run(game)                                  # harvest, then dandelion
+    assert task.placed_field(game) == "dandelion"
+    assert game.stats.counters["planters harvested"] == 1
+
+
+# ----------------------------------------------------------------- engine
+def test_engine_starts_and_stops_cleanly(make_game):
+    cfg = Config()
+    cfg.reconnect.enabled = False
+    games = []
+
+    def factory(c, control):
+        g = make_game(c)
+        # Real-time control so the thread runs; tiny waits keep it fast.
+        g.control = control
+        g.mover.control = control
+        g.reset_wait = 0.01
+        games.append(g)
+        return g
+
+    engine = Engine(cfg, game_factory=factory)
+    engine.control = Control()
+    engine.start()
+    time.sleep(0.5)
+    assert engine.running
+    engine.pause()
+    assert engine.control.paused
+    engine.pause()
+    engine.stop()
+    assert not engine.running
+    assert not games[0].inp.held
+
+
+def test_engine_refuses_bad_config():
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="nowhere")]
+    with pytest.raises(ValueError):
+        Engine(cfg, dry_run=True).start()
+
+
+# ------------------------------------------------------------------- misc
+def test_private_link_code():
+    link = "https://www.roblox.com/games/1537690962?privateServerLinkCode=abc-123"
+    assert private_link_code(link) == "abc-123"
+    assert private_link_code("") is None
+
+
+def test_choose_server_skips_full_and_visited():
+    servers = [{"id": "a", "playing": 6, "maxPlayers": 6},
+               {"id": "b", "playing": 2, "maxPlayers": 6},
+               {"id": "c", "playing": 1, "maxPlayers": 6}]
+    assert choose_server(servers, {"c"}) == "b"
+    assert choose_server(servers, {"b", "c"}) is None
+
+
+def test_webhook_payload():
+    hook = Webhook("https://discord.com/api/webhooks/x", ping_user_id="42")
+    p = hook.build_payload("Hi", "body", "good", has_image=True, ping=True)
+    assert p["content"] == "<@42>"
+    assert p["embeds"][0]["image"]["url"] == "attachment://screen.png"
+    assert not Webhook("").enabled
+
+
+def test_required_routes_lists_everything():
+    cfg = Config()
+    cfg.collect.bug_runs["ladybug"] = True
+    names = required_routes(cfg)
+    assert "hive_to_pine tree" in names
+    assert "dispenser_wealth clock" in names
+    assert "hive_to_strawberry" in names
+    assert "claim_hive_6" in names
+    assert len(names) == len(set(names))
+
+
+def test_cli_init_and_check(tmp_path, capsys):
+    preset = tmp_path / "p.yaml"
+    assert main(["--preset", str(preset), "init"]) == 0
+    assert main(["--preset", str(preset), "check"]) == 0
+    assert "looks good" in capsys.readouterr().out

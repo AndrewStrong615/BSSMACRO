@@ -1,0 +1,223 @@
+import math
+
+import numpy as np
+import pytest
+
+from bssmacro import constants
+from bssmacro.config import Config, FieldSlot
+from bssmacro.core import vision
+from bssmacro.core.control import Control, StopRequested
+from bssmacro.core.input import FakeInput
+from bssmacro.core.movement import Mover
+from bssmacro.core.patterns import PATTERNS, build_pattern, pattern_length
+from bssmacro.core.routes import Route, RouteBook, RouteRecorder
+from bssmacro.core.tokens import CircleTokenDetector, Token, pick_target
+from bssmacro.state import State
+
+from .conftest import blank_frame, draw_backpack
+
+
+# ------------------------------------------------------------------ config
+def test_config_roundtrip(tmp_path):
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="rose", pattern="spiral", width=4)]
+    cfg.collect.dispensers["honey dispenser"] = True
+    path = tmp_path / "p.yaml"
+    cfg.save(path)
+    loaded = Config.load(path)
+    assert loaded.to_dict() == cfg.to_dict()
+    assert loaded.gather.fields[0].name == "rose"
+
+
+def test_partial_preset_keeps_defaults():
+    cfg = Config.from_dict({"collect": {"dispensers": {"honey dispenser": True}},
+                            "character": {"walkspeed": 30}, "bogus": 1})
+    assert cfg.collect.dispensers["honey dispenser"] is True
+    assert cfg.collect.dispensers["wealth clock"] is True   # default kept
+    assert cfg.character.walkspeed == 30.0
+    assert isinstance(cfg.character.walkspeed, float)
+
+
+def test_validate_catches_bad_values():
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="moon", pattern="nope", rotation=45)]
+    cfg.reconnect.hive_slot = 9
+    problems = " ".join(cfg.validate())
+    assert "moon" in problems and "nope" in problems
+    assert "Rotation" in problems and "Hive slot" in problems
+    assert Config().validate() == []
+
+
+# ----------------------------------------------------------------- control
+def test_control_stop_raises(clock):
+    c = Control(clock=clock.now, sleeper=clock.sleep)
+    c.sleep(1)
+    assert clock.t == pytest.approx(1001)
+    c.stop()
+    with pytest.raises(StopRequested):
+        c.sleep(1)
+
+
+# ---------------------------------------------------------------- movement
+def test_walk_diagonal_then_straight(control, clock):
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=20)
+    t0 = clock.t
+    mover.walk(10, 4)
+    # 4 studs diagonal (4*sqrt2 / 20 s) then 6 studs right (6 / 20 s).
+    assert clock.t - t0 == pytest.approx(4 * math.sqrt(2) / 20 + 6 / 20, abs=0.06)
+    assert inp.pressed_keys() == ["w", "d", "d"]
+    assert mover.offset == (10, 4)
+    assert not inp.held
+
+
+def test_walk_to_tracks_position(control):
+    mover = Mover(FakeInput(), control, walkspeed=30)
+    mover.walk_to(5, -5)
+    mover.walk_to(-3, 2)
+    assert mover.offset == pytest.approx((-3, 2))
+
+
+# ---------------------------------------------------------------- patterns
+@pytest.mark.parametrize("name", sorted(PATTERNS))
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_patterns_stay_in_field(name, rotation):
+    size = constants.FIELDS["pine tree"]["size"]
+    pts = build_pattern(name, size, size=1.5, width=4, rotation=rotation,
+                        shift=(5, -5))
+    assert pts
+    hw, hd = size[0] / 2 - 2, size[1] / 2 - 2
+    for x, z in pts:
+        assert abs(x) <= hw + 1e-9 and abs(z) <= hd + 1e-9
+
+
+def test_pattern_invert_mirrors():
+    size = (30, 30)
+    a = build_pattern("zigzag", size, width=2)
+    b = build_pattern("zigzag", size, width=2, invert=True)
+    assert [(-x, z) for x, z in a] == pytest.approx(b)
+
+
+def test_pattern_size_scales_length():
+    size = (40, 40)
+    small = pattern_length(build_pattern("snake", size, size=0.5))
+    big = pattern_length(build_pattern("snake", size, size=1.0))
+    assert big > small * 1.8
+
+
+# ------------------------------------------------------------------ routes
+def test_route_save_load_and_scaled_play(tmp_path, control, clock):
+    route = Route(name="hive_to_rose", recorded_walkspeed=20, hive_slot=6, steps=[
+        {"walk": [0, 10]}, {"hold": ["w", "space"], "seconds": 1.0},
+        {"press": "e", "times": 2}, {"turn": -2}, {"wait": 0.5},
+        {"timeline": [[0.0, "a", "down"], [1.0, "a", "up"]]},
+    ])
+    route.save(tmp_path)
+    book = RouteBook(tmp_path)
+    assert book.names() == ["hive_to_rose"]
+    loaded = book.get("hive_to_rose")
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=40)
+    t0 = clock.t
+    loaded.play(mover, walkspeed=40)
+    # Hold and timeline are halved at double speed; the wait is not.
+    elapsed = clock.t - t0
+    expected = 10 / 40 + 0.5 + 0.5 + 0.5 + 0.5
+    assert elapsed == pytest.approx(expected, abs=0.4)
+    keys = inp.pressed_keys()
+    assert keys.count("e") == 2 and keys.count(",") == 2 and "a" in keys
+    assert not inp.held
+
+
+def test_route_shifts_for_other_hive(tmp_path, control):
+    route = Route(name="r", hive_slot=6, steps=[])
+    mover = Mover(FakeInput(), control, walkspeed=28)
+    route.play(mover, 28, hive_slot=4, hive_spacing=9)
+    assert mover.offset == (-18, 0)
+
+
+def test_recorder_ignores_autorepeat_and_closes_keys():
+    rec = RouteRecorder("x", 28, 6)
+    rec.on_event("w", True, now=10.0)
+    rec.on_event("w", True, now=10.2)     # auto-repeat
+    rec.on_event("q", True, now=10.3)     # not a movement key
+    rec.on_event("d", True, now=11.0)
+    rec.on_event("w", False, now=12.0)
+    route = rec.to_route()
+    events = route.steps[0]["timeline"]
+    assert events[0] == [0.0, "w", "down"]
+    assert [e[1:] for e in events] == [["w", "down"], ["d", "down"], ["w", "up"],
+                                       ["d", "up"]]
+
+
+# ------------------------------------------------------------------ vision
+@pytest.mark.parametrize("pct", [0, 10, 37, 50, 80, 100])
+def test_backpack_percent(pct):
+    frame = draw_backpack(blank_frame(), pct)
+    assert abs(vision.backpack_percent(frame) - pct) <= 2
+
+
+def test_disconnect_detection():
+    frame = blank_frame(value=150)
+    assert not vision.is_disconnected(frame)
+    h, w = frame.shape[:2]
+    frame[int(h * 0.3):int(h * 0.7), int(w * 0.3):int(w * 0.7)] = (57, 59, 61)
+    assert vision.is_disconnected(frame)
+
+
+def test_night_detection():
+    assert vision.is_night(blank_frame(value=40))
+    assert not vision.is_night(blank_frame(value=180))
+
+
+def test_hsv_matches_colorsys():
+    import colorsys
+
+    px = np.array([[[200, 30, 90], [10, 120, 250], [255, 255, 255]]], dtype=np.uint8)
+    hsv = vision.to_hsv(px)[0]
+    for (r, g, b), (h, s, v) in zip(px[0], hsv):
+        eh, es, ev = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        assert h == pytest.approx(eh * 360, abs=0.5)
+        assert s == pytest.approx(es, abs=1e-3) and v == pytest.approx(ev, abs=1e-3)
+
+
+# ------------------------------------------------------------------ tokens
+def test_pick_target_prefers_priority_and_respects_bounds():
+    prios = {"blue boost": 100, "honey": 40, "generic": 10}
+    frame = (1000, 1000)  # player anchor at (500, 550)
+    tokens = [Token(560, 550, 10, "honey"),          # 6 studs right
+              Token(500, 400, 10, "blue boost"),     # 15 studs ahead
+              Token(900, 550, 10, "blue boost")]     # 40 studs right: off field
+    t = pick_target(tokens, frame, prios, 0.1, position=(0, 0), bounds=(15, 15))
+    assert t.token.kind == "blue boost" and t.token.x == 500
+    assert t.dz == pytest.approx(15) and t.dx == pytest.approx(0)
+    # Standing near the front edge, the ahead token is out of bounds.
+    t2 = pick_target(tokens, frame, prios, 0.1, position=(0, 5), bounds=(15, 15))
+    assert t2.token.kind == "honey"
+
+
+def test_circle_detector_finds_tokens():
+    cv2 = pytest.importorskip("cv2")
+    frame = blank_frame(value=90)
+    cv2.circle(frame, (500, 400), 18, (30, 90, 230), -1)
+    cv2.circle(frame, (500, 400), 18, (255, 255, 255), 3)
+    cv2.circle(frame, (800, 450), 18, (230, 40, 40), -1)
+    cv2.circle(frame, (800, 450), 18, (255, 255, 255), 3)
+    found = CircleTokenDetector().detect(frame)
+    kinds = {(round(t.x / 50), round(t.y / 50)): t.kind for t in found}
+    assert kinds.get((10, 8)) == "blue boost"
+    assert kinds.get((16, 9)) == "red boost"
+
+
+# ------------------------------------------------------------------- state
+def test_state_persists(tmp_path, clock):
+    s = State(tmp_path / "s.json", clock=clock.now)
+    s.mark("dispenser:wealth clock")
+    s.data["x"] = 1
+    s.save()
+    clock.t += 100
+    s2 = State(tmp_path / "s.json", clock=clock.now)
+    assert s2.since("dispenser:wealth clock") == pytest.approx(100)
+    assert not s2.ready("dispenser:wealth clock", 3600)
+    assert s2.ready("never", 10)
+    assert s2.data["x"] == 1

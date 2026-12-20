@@ -1,0 +1,181 @@
+gather:
+  fields:
+  - name: pine tree
+    pattern: snake
+    size: 1.0
+    width: 3
+    rotation: 0
+    invert: false
+    shift_x: 0.0
+    shift_z: 0.0
+    gather_minutes: 15.0
+    max_backpack: 95
+    return_method: reset
+    turn_camera: 0
+    drift_check: true
+  rotate_fields: true
+  sprinkler: supreme
+  sprinkler_slot: 1
+  use_dipper: true
+  stuck_timeout: 60
+  disable_gathering: false
+  fast_pine_return: false
+ai:
+  hive_color: blue
+  max_fps: 10
+  model_path: ''
+  eco_mode: false
+  show_overlay: false
+  studs_per_pixel: 0.06
+  recenter_seconds: 45
+  token_priority:
+    blue boost: 100
+    red boost: 100
+    focus: 95
+    haste: 90
+    bear morph: 99
+    precise mark: 98
+    inspire: 85
+    baby love: 80
+    token link: 75
+    melody: 70
+    bomb: 60
+    honey: 40
+    generic: 10
+convert:
+  convert_balloon: true
+  min_minutes: 0.0
+  max_minutes: 30.0
+  min_backpack: 30
+  max_backpack: 80
+  convert_timeout: 300
+  balloon_wait: 20
+hotbar:
+- slot: 2
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 3
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 4
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 5
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 6
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 7
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+collect:
+  dispensers:
+    wealth clock: true
+    glue dispenser: true
+    honey dispenser: false
+    treat dispenser: false
+    blueberry dispenser: false
+    strawberry dispenser: false
+    coconut dispenser: false
+    royal jelly dispenser: false
+    ant pass dispenser: false
+  bug_runs:
+    ladybug: false
+    rhino beetle: false
+    spider: false
+    mantis: false
+    scorpion: false
+    werewolf: false
+  bug_kill_seconds: 20
+  collect_loot: true
+  field_boosters:
+    blue field booster: false
+    red field booster: false
+    mountain top booster: false
+planters:
+  enabled: false
+  planters:
+  - planter: paper
+    fields:
+    - sunflower
+    hotbar_slot: 0
+    harvest_full: true
+    enabled: false
+  - planter: paper
+    fields:
+    - sunflower
+    hotbar_slot: 0
+    harvest_full: true
+    enabled: false
+  - planter: paper
+    fields:
+    - sunflower
+    hotbar_slot: 0
+    harvest_full: true
+    enabled: false
+  auto_loot: true
+quests:
+  polar_bear: false
+  bucko_bee: false
+  riley_bee: false
+  black_bear: false
+  brown_bear: false
+  honey_bee: false
+  visit_minutes: 20
+vichop:
+  enabled: false
+  fields:
+  - pepper
+  - mountain top
+  - rose
+  - cactus
+  - spider
+  - clover
+  max_servers: 30
+  fight_seconds: 90
+  server_wait_seconds: 25
+reconnect:
+  enabled: true
+  private_server_link: ''
+  fallback_public: true
+  hive_slot: 6
+  claim_method: walk
+  check_seconds: 15
+  scheduled_restart_hours: 0.0
+discord:
+  webhook_url: ''
+  hourly_report: true
+  ping_user_id: ''
+  send_screenshots: true
+  critical_pings: true
+hotkeys:
+  start: f1
+  pause: f2
+  stop: f3
+character:
+  walkspeed: 28.0
+  has_parachute: true
+  has_glider: false
+  shift_lock: false
+  key_delay: 0.03
+capture:
+  backend: auto
+  window_title: Roblox
+  backpack_bar:
+  - 0.468
+  - 0.57
+  - 0.012
+  debug_screenshots: false

@@ -1,0 +1,241 @@
+"""Keyboard and mouse output.
+
+Roblox reads hardware scan codes, so on Windows we call ``SendInput`` with
+``KEYEVENTF_SCANCODE`` directly through ctypes. On macOS (and Linux, for
+development) we fall back to ``pynput``. ``FakeInput`` records every event so
+tests can assert on exactly what the macro would press.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+import time
+from typing import Iterable
+
+log = logging.getLogger(__name__)
+
+# Set 1 scan codes for the keys the macro uses.
+SCANCODES: dict[str, int] = {
+    "esc": 0x01, "1": 0x02, "2": 0x03, "3": 0x04, "4": 0x05, "5": 0x06,
+    "6": 0x07, "7": 0x08, "8": 0x09, "9": 0x0A, "0": 0x0B, "tab": 0x0F,
+    "q": 0x10, "w": 0x11, "e": 0x12, "r": 0x13, "t": 0x14, "y": 0x15,
+    "u": 0x16, "i": 0x17, "o": 0x18, "p": 0x19, "enter": 0x1C,
+    "ctrl": 0x1D, "a": 0x1E, "s": 0x1F, "d": 0x20, "f": 0x21, "g": 0x22,
+    "h": 0x23, "j": 0x24, "k": 0x25, "l": 0x26, "shift": 0x2A, "z": 0x2C,
+    "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30, "n": 0x31, "m": 0x32,
+    ",": 0x33, ".": 0x34, "/": 0x35, "space": 0x39, "f1": 0x3B, "f2": 0x3C,
+    "f3": 0x3D, "pageup": 0xE049, "pagedown": 0xE051, "left": 0xE04B,
+    "right": 0xE04D, "up": 0xE048, "down": 0xE050,
+}
+
+
+class InputBackend:
+    """Common interface. Subclasses implement the ``_raw_*`` methods."""
+
+    def __init__(self, key_delay: float = 0.03):
+        self.key_delay = key_delay
+        self.held: set[str] = set()
+        self.mouse_held = False
+
+    # -------------------------------------------------------- keyboard
+    def key_down(self, key: str) -> None:
+        key = key.lower()
+        if key not in self.held:
+            self._raw_key(key, True)
+            self.held.add(key)
+
+    def key_up(self, key: str) -> None:
+        key = key.lower()
+        if key in self.held:
+            self._raw_key(key, False)
+            self.held.discard(key)
+
+    def press(self, key: str, hold: float | None = None) -> None:
+        self.key_down(key)
+        time.sleep(hold if hold is not None else self.key_delay)
+        self.key_up(key)
+        time.sleep(self.key_delay)
+
+    def keys_down(self, keys: Iterable[str]) -> None:
+        for k in keys:
+            self.key_down(k)
+
+    def keys_up(self, keys: Iterable[str]) -> None:
+        for k in keys:
+            self.key_up(k)
+
+    def release_all(self) -> None:
+        for key in list(self.held):
+            self.key_up(key)
+        if self.mouse_held:
+            self.mouse_up()
+
+    # ----------------------------------------------------------- mouse
+    def move_mouse(self, x: int, y: int) -> None:
+        self._raw_move(int(x), int(y))
+
+    def click(self, x: int | None = None, y: int | None = None) -> None:
+        if x is not None and y is not None:
+            self.move_mouse(x, y)
+            time.sleep(self.key_delay)
+        self._raw_mouse(True)
+        time.sleep(self.key_delay)
+        self._raw_mouse(False)
+
+    def mouse_down(self) -> None:
+        if not self.mouse_held:
+            self._raw_mouse(True)
+            self.mouse_held = True
+
+    def mouse_up(self) -> None:
+        if self.mouse_held:
+            self._raw_mouse(False)
+            self.mouse_held = False
+
+    def scroll(self, clicks: int) -> None:
+        self._raw_scroll(clicks)
+
+    # -------------------------------------------------------- raw hooks
+    def _raw_key(self, key: str, down: bool) -> None:
+        raise NotImplementedError
+
+    def _raw_move(self, x: int, y: int) -> None:
+        raise NotImplementedError
+
+    def _raw_mouse(self, down: bool) -> None:
+        raise NotImplementedError
+
+    def _raw_scroll(self, clicks: int) -> None:
+        raise NotImplementedError
+
+
+class WindowsInput(InputBackend):
+    """SendInput with scan codes, which Roblox accepts as real key presses."""
+
+    def __init__(self, key_delay: float = 0.03):
+        super().__init__(key_delay)
+        import ctypes
+        from ctypes import wintypes
+
+        self._ctypes = ctypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._user32 = user32
+
+        ULONG_PTR = ctypes.c_size_t
+
+        class KEYBDINPUT(ctypes.Structure):
+            _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD),
+                        ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                        ("dwExtraInfo", ULONG_PTR)]
+
+        class MOUSEINPUT(ctypes.Structure):
+            _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG),
+                        ("mouseData", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+                        ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR)]
+
+        class _U(ctypes.Union):
+            _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT),
+                        ("pad", ctypes.c_byte * 32)]
+
+        class INPUT(ctypes.Structure):
+            _fields_ = [("type", wintypes.DWORD), ("u", _U)]
+
+        self._KEYBDINPUT, self._MOUSEINPUT, self._INPUT = KEYBDINPUT, MOUSEINPUT, INPUT
+
+    def _send(self, inp) -> None:
+        self._user32.SendInput(1, self._ctypes.byref(inp), self._ctypes.sizeof(inp))
+
+    def _raw_key(self, key: str, down: bool) -> None:
+        code = SCANCODES.get(key)
+        if code is None:
+            log.warning("No scan code for key %r", key)
+            return
+        flags = 0x0008  # KEYEVENTF_SCANCODE
+        if code > 0xFF:
+            flags |= 0x0001  # KEYEVENTF_EXTENDEDKEY
+            code &= 0xFF
+        if not down:
+            flags |= 0x0002  # KEYEVENTF_KEYUP
+        inp = self._INPUT(type=1)
+        inp.u.ki = self._KEYBDINPUT(0, code, flags, 0, 0)
+        self._send(inp)
+
+    def _raw_move(self, x: int, y: int) -> None:
+        self._user32.SetCursorPos(x, y)
+
+    def _raw_mouse(self, down: bool) -> None:
+        inp = self._INPUT(type=0)
+        inp.u.mi = self._MOUSEINPUT(0, 0, 0, 0x0002 if down else 0x0004, 0, 0)
+        self._send(inp)
+
+    def _raw_scroll(self, clicks: int) -> None:
+        inp = self._INPUT(type=0)
+        inp.u.mi = self._MOUSEINPUT(0, 0, clicks * 120 & 0xFFFFFFFF, 0x0800, 0, 0)
+        self._send(inp)
+
+
+class PynputInput(InputBackend):
+    """Cross-platform fallback used on macOS."""
+
+    def __init__(self, key_delay: float = 0.03):
+        super().__init__(key_delay)
+        from pynput import keyboard, mouse
+
+        self._kb = keyboard.Controller()
+        self._mouse = mouse.Controller()
+        self._Key = keyboard.Key
+        self._Button = mouse.Button
+        self._special = {
+            "esc": keyboard.Key.esc, "enter": keyboard.Key.enter,
+            "space": keyboard.Key.space, "shift": keyboard.Key.shift,
+            "ctrl": keyboard.Key.ctrl, "tab": keyboard.Key.tab,
+            "pageup": keyboard.Key.page_up, "pagedown": keyboard.Key.page_down,
+            "left": keyboard.Key.left, "right": keyboard.Key.right,
+            "up": keyboard.Key.up, "down": keyboard.Key.down,
+            "f1": keyboard.Key.f1, "f2": keyboard.Key.f2, "f3": keyboard.Key.f3,
+        }
+
+    def _raw_key(self, key: str, down: bool) -> None:
+        k = self._special.get(key, key)
+        (self._kb.press if down else self._kb.release)(k)
+
+    def _raw_move(self, x: int, y: int) -> None:
+        self._mouse.position = (x, y)
+
+    def _raw_mouse(self, down: bool) -> None:
+        (self._mouse.press if down else self._mouse.release)(self._Button.left)
+
+    def _raw_scroll(self, clicks: int) -> None:
+        self._mouse.scroll(0, clicks)
+
+
+class FakeInput(InputBackend):
+    """Records events instead of sending them. Used by tests and dry runs."""
+
+    def __init__(self, key_delay: float = 0.0):
+        super().__init__(key_delay)
+        self.events: list[tuple] = []
+
+    def _raw_key(self, key: str, down: bool) -> None:
+        self.events.append(("key", key, down))
+
+    def _raw_move(self, x: int, y: int) -> None:
+        self.events.append(("move", x, y))
+
+    def _raw_mouse(self, down: bool) -> None:
+        self.events.append(("mouse", down))
+
+    def _raw_scroll(self, clicks: int) -> None:
+        self.events.append(("scroll", clicks))
+
+    def pressed_keys(self) -> list[str]:
+        return [e[1] for e in self.events if e[0] == "key" and e[2]]
+
+
+def create_input(key_delay: float = 0.03, dry_run: bool = False) -> InputBackend:
+    if dry_run:
+        return FakeInput(key_delay)
+    if sys.platform == "win32":
+        return WindowsInput(key_delay)
+    return PynputInput(key_delay)
