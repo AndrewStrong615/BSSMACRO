@@ -6,4 +6,5 @@ if not exist .venv (
   .venv\Scripts\python -m pip install --upgrade pip
   .venv\Scripts\python -m pip install -r requirements.txt
 )
-.venv\Scripts\python -m bssmacro gui
+rem Updates BSSMacro from GitHub (keeping your settings), then opens it.
+.venv\Scripts\python -m bssmacro launch

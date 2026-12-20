@@ -35,6 +35,17 @@ python -m venv .venv
 .venv\Scripts\python -m bssmacro                  # opens the settings window
 ```
 
+## Updating
+
+You only download BSSMacro once. Every time you open it with `start.bat`
+(or `start.command`), it checks GitHub, installs the newest version and any
+new requirements, then opens. The **Check for updates** button in the window
+does the same while it is open.
+
+Updates keep your settings (`data/presets/`), your own routes
+(`data/routes/`), templates and timers. If you are offline, the current
+version simply starts. By hand: `python -m bssmacro update`.
+
 ## First-time setup
 
 1. **Game settings.** Run Roblox windowed or full screen at 1280x720 or

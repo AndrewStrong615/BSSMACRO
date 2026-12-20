@@ -161,6 +161,45 @@ def cmd_check(args) -> int:
     return 0
 
 
+def cmd_update(args) -> int:
+    from . import updater
+
+    try:
+        if args.check_only:
+            info = updater.check()
+            print("Update available: " + info.message if info.available
+                  else "BSSMacro is up to date.")
+            return 0
+        info = updater.update(force=args.force)
+        print(f"Updated to {info.latest[:7]}: {info.message}" if info.available or args.force
+              else "BSSMacro is up to date.")
+    except Exception as exc:  # offline or GitHub down: keep the current version
+        print(f"Could not check for updates ({exc}). Starting the current version.")
+    return 0
+
+
+def cmd_launch(args) -> int:
+    """Update if needed, install new requirements, then open the window in a
+    fresh process so the new code is what runs."""
+    import subprocess
+
+    from . import updater
+
+    try:
+        info = updater.update()
+        if info.available:
+            print(f"Updated to {info.latest[:7]}: {info.message}")
+    except Exception as exc:
+        print(f"Could not check for updates ({exc}). Starting the current version.")
+    if updater.requirements_changed():
+        print("Installing new requirements...")
+        result = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r",
+                                 str(updater.ROOT / "requirements.txt")], check=False)
+        if result.returncode == 0:
+            updater.mark_requirements_installed()
+    return subprocess.call([sys.executable, "-m", "bssmacro", "--preset", args.preset, "gui"])
+
+
 def cmd_init(args) -> int:
     path = Path(args.preset)
     if path.exists() and not args.force:
@@ -191,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     cal.add_argument("--template", nargs=5, metavar=("NAME", "X0", "Y0", "X1", "Y1"),
                      help="crop a template from the window (fractions 0..1)")
     sub.add_parser("check", help="validate the preset")
+    sub.add_parser("launch", help="update, then open the window (used by start.bat)")
+    upd = sub.add_parser("update", help="download and install the latest version")
+    upd.add_argument("--check-only", action="store_true")
+    upd.add_argument("--force", action="store_true", help="reinstall even if current")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
 
@@ -198,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
-                "gui": cmd_gui, None: cmd_gui}
+                "update": cmd_update, "launch": cmd_launch, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 
 
