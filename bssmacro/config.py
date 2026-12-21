@@ -38,7 +38,7 @@ class FieldSlot:
     shift_z: float = 0.0
     gather_minutes: float = 15.0    # leave the field after this long
     max_backpack: int = 95          # leave the field at this backpack %
-    return_method: str = "reset"    # "reset" or "walk"
+    return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
     drift_check: bool = True        # walk back to the sprinkler now and then
 

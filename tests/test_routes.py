@@ -420,3 +420,42 @@ def test_ensure_hive_gives_up_without_a_free_hive(make_game):
     assert not game.ensure_hive()
     assert "e" not in game.inp.pressed_keys()
     assert not game.inp.held
+
+
+def test_make_honey_prompt_detection():
+    from bssmacro.core import vision
+    make = vision.draw_hive_prompt(draw_backpack(blank_frame(), 50), claim=False, make=True)
+    claim = vision.draw_hive_prompt(draw_backpack(blank_frame(), 50), claim=True)
+    other = vision.draw_hive_prompt(draw_backpack(blank_frame(), 50), claim=False)
+    assert vision.make_honey_prompt_visible(make)
+    assert not vision.claim_prompt_visible(make)
+    assert not vision.make_honey_prompt_visible(claim)
+    assert not vision.make_honey_prompt_visible(other)
+    assert not vision.make_honey_prompt_visible(blank_frame())
+
+
+def test_walk_home_finds_own_hive_along_the_row(make_game):
+    from bssmacro.core import vision
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 50)
+        return vision.draw_hive_prompt(f, claim=False, make=True) if n >= 30 else f
+    game = _hive_game(make_game, frames)
+    game.current_field = "sunflower"
+    resets = []
+    game.reset_character = lambda *a, **k: resets.append(1)
+    game.return_to_hive("walk")
+    assert not resets
+    assert game.at_hive and game.current_field is None
+    assert not game.inp.held
+
+
+def test_walk_home_resets_when_the_hive_is_not_found(make_game):
+    game = _hive_game(make_game, lambda n: draw_backpack(blank_frame(), 50))
+    game.current_field = "sunflower"
+    resets = []
+    game.reset_character = lambda *a, **k: resets.append(1)
+    game.return_to_hive("walk")
+    assert resets == [1]
+    assert game.current_field is None
+    assert not game.inp.held
