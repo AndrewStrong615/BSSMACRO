@@ -98,11 +98,19 @@ def read_stacks(frame: np.ndarray, x: int, top: int, tile: int) -> int:
     region = frame[y0:y1, x0:x1]
     if region.size == 0:
         return 1
-    white = (region.min(axis=2) >= 225).astype(np.uint8)
+    # White digits in a black outline. The tile also fills white from the
+    # bottom as the buff's timer (live, Dec 21), so a strict white mask joined
+    # the digits to that fill and "x10" read as 1. Take near-white pixels and
+    # drop anything touching the region's edge: the outline keeps the digits
+    # apart from the fill.
+    white = (region.astype(np.int16).mean(axis=2) >= 200).astype(np.uint8)
     n, lab, stats, _ = cv2.connectedComponentsWithStats(white)
+    rh, rw = white.shape
     digits = []
     for i in range(1, n):
         gx, gy, gw, gh, area = stats[i]
+        if gx == 0 or gy == 0 or gx + gw >= rw or gy + gh >= rh:
+            continue  # the timer fill or the sky round the tile
         if not (
             9 * scale <= gh <= 14 * scale
             and 2 * scale <= gw <= 10 * scale

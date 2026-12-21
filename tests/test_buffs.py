@@ -151,3 +151,29 @@ def test_hold_lets_go_sooner_under_haste():
     m = Mover(inp, clock, 30.0, speed=lambda: 1.2)
     m.hold(["w"], 1.2)
     assert inp.log[1][1] - inp.log[0][1] == pytest.approx(1.0, abs=0.02)
+
+
+def test_stack_count_over_the_timer_fill_reads_ten():
+    """The haste tile fills white from the bottom as its timer (live, Dec 21);
+    the digits sit on that fill in a black outline and "x10" read as 1."""
+    from bssmacro.core.buffs import TILE, read_stacks
+
+    tile = np.full((TILE, TILE, 3), 150, np.uint8)
+    tile[20:, :] = 240                       # timer fill
+    ring = [
+        "...###..", ".######.", ".##...##", ".#.....#", "##.....#", "##.....#",
+        "##.....#", "##.....#", ".#.....#", ".##...##", ".######.", "...###..",
+    ]
+    one = [".##", "###"] + [".##"] * 10
+
+    def stamp(rows, x, y):
+        tile[y - 1:y + len(rows) + 1, x - 1:x + len(rows[0]) + 1] = 20   # outline
+        for r, line in enumerate(rows):
+            for c, ch in enumerate(line):
+                if ch == "#":
+                    tile[y + r, x + c] = 250
+    stamp(one, 24, 24)
+    stamp(ring, 29, 24)
+    frame = np.zeros((1529, 2560, 3), np.uint8)
+    frame[57:57 + TILE, 100:100 + TILE] = tile
+    assert read_stacks(frame, 100, 57, TILE) == 10
