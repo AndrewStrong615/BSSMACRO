@@ -94,7 +94,11 @@ class AIGatherSettings:
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
         "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "treat": 35, "generic": 10,
+        "target practice": 95, "coconut": 90, "bubble": 50, "flame": 40,
     })
+    # Raise what top players of your hive colour go for (tokens.HIVE_PRIORITY),
+    # on top of the list above.
+    color_priorities: bool = True   # adjust token priorities for your hive colour
 
 
 @dataclass

@@ -110,6 +110,7 @@ reliable (see the README there).
 | `python -m bssmacro init` | Write a preset with every default |
 | `python -m bssmacro training` | What the macro has learned: screenshots, labels, honey speed per setup |
 | `python -m bssmacro label` | Box tokens in recorded screenshots |
+| `python -m bssmacro synth-tokens` | Make labelled frames from token icons pasted on screenshots |
 | `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
 
 Use `--preset path.yaml` with any command to pick a preset (default
@@ -190,7 +191,10 @@ its own runs, in two ways.
    `python -m bssmacro label` and box the tokens (it suggests boxes; you fix
    them). With 40 or more labelled screenshots, run
    `python -m pip install ultralytics` once and then
-   `python -m bssmacro train-tokens`. It writes `data/models/tokens.onnx`
+   `python -m bssmacro train-tokens`. To skip most of the hand labelling,
+   put token icons (PNG, from the wiki) in `data/training/icons/<class>/`,
+   run `python -m bssmacro synth-tokens` to paste them onto your screenshots
+   as spinning tokens, and train with `--synthetic`. It writes `data/models/tokens.onnx`
    and points AI gather at it. Label more and train again to improve it; the
    labeller then suggests boxes with the newer model.
 

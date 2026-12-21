@@ -408,3 +408,60 @@ def test_ai_trip_is_logged_with_its_style(make_game, monkeypatch):
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
     assert trip.pattern == "ai:hop"
+
+
+# --------------------------------------------------------- synthetic frames
+def test_colour_priorities():
+    from bssmacro.core.tokens import priorities_for
+    cfg = Config()
+    cfg.ai.hive_color = "red"
+    assert priorities_for(cfg.ai)["precise mark"] == 100
+    cfg.ai.hive_color = "blue"
+    assert priorities_for(cfg.ai)["bubble"] == 80
+    cfg.ai.color_priorities = False
+    assert priorities_for(cfg.ai)["bubble"] == cfg.ai.token_priority["bubble"]
+    assert set(cfg.ai.token_priority) >= set(CLASSES) - {"other"}
+
+
+def test_synth_makes_labelled_frames_and_trains_with_them(tmp_path, monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    from bssmacro.training import synth
+    icons = tmp_path / "icons"
+    for name, colour in (("blue boost", (255, 80, 40)), ("red_boost", (40, 40, 230))):
+        (icons / name).mkdir(parents=True)
+        icon = np.zeros((64, 64, 4), np.uint8)
+        cv2.circle(icon, (32, 32), 30, (*colour, 255), -1)
+        cv2.imwrite(str(icons / name / "a.png"), icon)
+    (icons / "not a class").mkdir()
+    bgs = tmp_path / "bg"
+    bgs.mkdir()
+    for i in range(3):
+        cv2.imwrite(str(bgs / f"{i}.jpg"), np.full((765, 1280, 3), 60 + i, np.uint8))
+    out_f, out_l = tmp_path / "sf", tmp_path / "sl"
+    n = synth.generate(synth.find_backgrounds(bgs), 25, icon_dir=icons,
+                       frame_dir=out_f, label_dir=out_l)
+    assert n == 25
+    lines = [ln.split() for f in out_l.iterdir() for ln in f.read_text().splitlines()]
+    assert lines and {int(p[0]) for p in lines} <= {0, 1}
+    for p in lines:
+        cx, cy, w, h = map(float, p[1:])
+        assert 0 < w < 0.1 and 0 < h < 0.1 and 0.1 < cy < 0.9
+    # Without real labels the synthetic frames are split for validation too;
+    # with real ones they only go to training.
+    real_f, real_l = tmp_path / "rf", tmp_path / "rl"
+    data = ds.build(tmp_path / "d1", frame_dir=real_f, label_dir=real_l, extra=((out_f, out_l),))
+    assert any((data.parent / "images" / "val").iterdir())
+    _fake_frames(real_f, ["rose_1000000.jpg", "rose_9000000.jpg"])
+    for f in real_f.iterdir():
+        ds.write_labels(f, [ds.Box(0, 1, 1, 9, 9)], (100, 100), real_l)
+    data = ds.build(tmp_path / "d2", 0.5, frame_dir=real_f, label_dir=real_l, extra=((out_f, out_l),))
+    val = [p.name for p in (data.parent / "images" / "val").iterdir()]
+    assert val and not any(v.startswith("synth_") for v in val)
+    assert len(list((data.parent / "images" / "train").iterdir())) == 26
+
+
+def test_synth_without_icons_explains(tmp_path):
+    pytest.importorskip("cv2")
+    from bssmacro.training import synth
+    with pytest.raises(RuntimeError, match="icons"):
+        synth.generate([tmp_path / "x.jpg"], 1, icon_dir=tmp_path / "none")
