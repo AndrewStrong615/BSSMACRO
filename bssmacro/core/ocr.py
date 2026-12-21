@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 _SCRIPT = r"""
 param([string]$Path)
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]
@@ -60,7 +61,8 @@ def read_text(image: np.ndarray, scale: int = 3, timeout: float = 20.0) -> str:
             out = subprocess.run(
                 ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
                  "-File", str(script), "-Path", str(png)],
-                capture_output=True, text=True, timeout=timeout, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, check=False,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 env=os.environ.copy(),
             )
