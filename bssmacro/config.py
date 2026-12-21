@@ -113,6 +113,8 @@ class CollectSettings:
         "blue field booster": False, "red field booster": False,
         "mountain top booster": False,
     })
+    extras: dict[str, bool] = field(default_factory=lambda: {"honeystorm": False})
+    honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
 
 
 @dataclass

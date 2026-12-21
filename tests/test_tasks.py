@@ -144,6 +144,25 @@ def test_dispenser_task_cooldown(make_game, clock):
     assert task.due(game)
 
 
+def test_honeystorm_summons_sweeps_and_waits_four_hours(make_game, clock):
+    from bssmacro.tasks.collect import ExtraTask
+
+    cfg = Config()
+    cfg.collect.extras["honeystorm"] = True
+    cfg.collect.honeystorm_seconds = 10
+    game = make_game(cfg, builtin_routes=True)
+    task = ExtraTask("honeystorm")
+    assert task.enabled(game) and task.due(game)
+    t0 = clock.t
+    task.run(game)
+    assert "e" in game.inp.pressed_keys()
+    assert clock.t - t0 >= 10                       # swept for the set time
+    assert game.stats.counters["collect honeystorm"] == 1
+    assert not task.due(game)
+    clock.t += 4 * 3600 + 1
+    assert task.due(game)
+
+
 def test_planter_cycle(make_game, clock):
     cfg = Config()
     cfg.planters.enabled = True

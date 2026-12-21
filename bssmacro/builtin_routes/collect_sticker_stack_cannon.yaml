@@ -1,0 +1,38 @@
+# Ported from Natro Macro's path "gtc-stickerstack.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_sticker stack_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d]
+- {sleep: 1200}
+- {press: space, times: 2}
+- up: [d]
+- {sleep: 6000}
+- go: [d]
+  tiles: 22
+- go: [a]
+  tiles: 7
+- go: [s]
+  tiles: 11
+- down: [space]
+- go: [s]
+  tiles: 1.5
+- up: [space]
+- go: [s]
+  tiles: 1.5
+- down: [space]
+- go: [s]
+  tiles: 1.5
+- up: [space]
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 9
+- {sleep: 2000}

@@ -105,6 +105,9 @@ collect:
     blue field booster: false
     red field booster: false
     mountain top booster: false
+  extras:
+    honeystorm: false
+  honeystorm_seconds: 30
 planters:
   enabled: false
   planters:

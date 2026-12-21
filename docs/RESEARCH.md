@@ -59,7 +59,7 @@ screen and send normal keyboard and mouse input.
 | AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
 | Drift detection | Partial | Dead reckoning, plus sprinkler template matching if you capture a template. |
 | Hotbar timers | Done | In-field and anytime slots. |
-| Dispensers | Done | Nine dispensers on cooldown timers that survive restarts. |
+| Dispensers | Done | Nine dispensers and the Honeystorm (summon, then sweep up the honey tokens) on cooldown timers that survive restarts. Routes for the Sticker Stack, Blender and Memory Match (normal, mega, extreme) are ported; their in-game menus are not automated yet. |
 | Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
 | Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
 | Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |

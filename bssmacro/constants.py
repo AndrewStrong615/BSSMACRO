@@ -79,6 +79,11 @@ FIELD_BOOSTERS: dict[str, int] = {
     "mountain top booster": 45 * 60,
 }
 
+# Other collectables with their own routes ("collect_<name>").
+EXTRA_COOLDOWNS: dict[str, int] = {
+    "honeystorm": 4 * 60 * 60,
+}
+
 PLANTER_GROWTH_HOURS: dict[str, float] = {
     "paper": 1.0, "ticket": 2.0, "plastic": 2.0, "candy": 4.0,
     "red clay": 6.0, "blue clay": 6.0, "tacky": 8.0, "pesticide": 10.0,

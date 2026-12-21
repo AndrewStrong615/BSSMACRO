@@ -87,6 +87,36 @@ class BoosterTask(TimedRouteTask):
         return game.cfg.collect.field_boosters
 
 
+class ExtraTask(TimedRouteTask):
+    """Other collectables. Honeystorm: summon it, then sweep up the honey."""
+
+    kind = "collect"
+    priority = 35
+    cooldowns = constants.EXTRA_COOLDOWNS
+
+    def settings(self, game: "Game") -> dict[str, bool]:
+        return game.cfg.collect.extras
+
+    def run(self, game: "Game") -> None:
+        if self.item != "honeystorm":
+            return super().run(game)
+        if not game.travel(self.route):
+            return
+        game.status("Summoning the honeystorm")
+        game.inp.press("e")
+        game.control.sleep(1.0)
+        game.state.mark(self.key)
+        # Tokens fall around the dispenser: sweep a small snake around it.
+        points = build_pattern("snake", (40.0, 40.0), width=2, size=0.9)
+        end = game.control.now() + game.cfg.collect.honeystorm_seconds
+        game.mover.reset_origin()
+        while game.control.now() < end:
+            game.mover.follow(points)
+        game.mover.walk_to(0.0, 0.0)
+        game.stats.add("collect honeystorm")
+        game.reset_character()
+
+
 class BugRunTask(Task):
     """Visit each field a mob lives in, let the bees fight, grab the loot."""
 

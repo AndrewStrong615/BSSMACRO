@@ -1,0 +1,51 @@
+# Ported from Natro Macro's path "gtc-megamm.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: memory_mega
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31
+- go: [a]
+  tiles: 7.8
+- go: [s]
+  tiles: 10
+- go: [d]
+  tiles: 5
+- go: [w]
+  tiles: 1.5
+- go: [a]
+  tiles: 60
+- go: [d]
+  tiles: 3.75
+- go: [w]
+  tiles: 38
+- {turn: -4}
+- go: [d]
+  tiles: 14
+- go: [w, a]
+  tiles: 15
+- go: [s]
+  tiles: 1
+- {sleep: 200}
+- go: [d]
+  tiles: 25
+- {sleep: 200}
+- {turn: 2}
+- {sleep: 200}
+- go: [w]
+  tiles: 15
+- go: [w, d]
+  tiles: 1
+- go: [w]
+  tiles: 7
+- go: [s]
+  tiles: 4
+- go: [a]
+  tiles: 3
+- {sleep: 1000}

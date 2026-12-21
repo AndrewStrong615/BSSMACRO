@@ -1,0 +1,46 @@
+# Ported from Natro Macro's path "gtc-blender.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_blender_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 925}
+- {press: space, times: 2}
+- {sleep: 2850}
+- up: [s]
+- {sleep: 1450}
+- {press: space}
+- up: [d]
+- {sleep: 600}
+- go: [w, a]
+  tiles: 10
+- go: [a, w]
+  tiles: 10
+- go: [s]
+  tiles: 1
+- {sleep: 200}
+- go: [d]
+  tiles: 25
+- {sleep: 200}
+- {turn: 2}
+- {sleep: 200}
+- go: [w]
+  tiles: 15
+- go: [w, d]
+  tiles: 1
+- go: [w]
+  tiles: 7
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 26
+- go: [w, a]
+  tiles: 1
+- {sleep: 300}
