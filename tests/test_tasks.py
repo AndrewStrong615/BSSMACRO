@@ -757,3 +757,44 @@ def test_different_flowers_spots_another_field():
     assert vision.different_flowers(clover, (0.03, 4.2, 3.4))     # blue flower field below
     blue = (0.0, 3.0, 5.0)
     assert vision.different_flowers(blue, (3.5, 3.0, 5.0))        # red appearing
+
+
+def test_view_still_tells_a_wall_from_walking():
+    import numpy as np
+
+    from bssmacro.core import vision
+
+    rng = np.random.default_rng(1)
+    ground = (rng.random((600, 900, 3)) * 255).astype(np.uint8)
+    a = vision.ground_patch(ground)
+    noisy = ground.copy()
+    noisy[300:330, 400:440] = 255                    # a bee flying over
+    assert vision.view_still(a, vision.ground_patch(noisy))
+    walked = np.roll(ground, 60, axis=1)
+    assert not vision.view_still(a, vision.ground_patch(walked))
+    assert not vision.view_still(None, a)
+
+
+def test_field_guard_backs_off_a_wall(make_game):
+    import numpy as np
+
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _Blocked
+
+    rng = np.random.default_rng(2)
+    still = _counter_text(draw_backpack(blank_frame(), 20))
+    h, w = still.shape[:2]
+    still[int(h * 0.45):int(h * 0.85), int(w * 0.2):int(w * 0.8)] = (
+        rng.random((int(h * 0.85) - int(h * 0.45), int(w * 0.8) - int(w * 0.2), 3)) * 255)
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = still.copy()
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_Blocked):
+        game.mover.walk(0.0, 200.0)

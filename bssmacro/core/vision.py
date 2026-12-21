@@ -737,3 +737,29 @@ def different_flowers(base, now) -> bool:
         if base[c] < 0.3 and now[c] > max(1.5, base[c] * 5):
             return True
     return False
+
+
+def ground_patch(frame: np.ndarray) -> np.ndarray:
+    """A small grey copy of the ground round the player, to compare looks."""
+    h, w = frame.shape[:2]
+    reg = frame[int(h * 0.45):int(h * 0.85), int(w * 0.2):int(w * 0.8), :3]
+    step = max(1, reg.shape[1] // 160)
+    return reg[::step, ::step].mean(axis=2).astype(np.float32)
+
+
+def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
+    """Whether the ground hasn't slid between two looks (phase correlation
+    peaks at no shift). Walking moves it many pixels in a third of a second;
+    pressed against a wall it stays put while bees and sparkles move over it.
+    On today's film, walking looks never peaked above 0.05 at no shift and
+    standing still gave 0.18-0.88."""
+    if a is None or a.shape != b.shape:
+        return False
+    fa = np.fft.fft2(a - a.mean())
+    fb = np.fft.fft2(b - b.mean())
+    r = fa * np.conj(fb)
+    r /= np.abs(r) + 1e-6
+    corr = np.fft.ifft2(r).real
+    near = np.concatenate([corr[:3, :3].ravel(), corr[:3, -2:].ravel(),
+                           corr[-2:, :3].ravel(), corr[-2:, -2:].ravel()])
+    return bool(near.max() >= peak)

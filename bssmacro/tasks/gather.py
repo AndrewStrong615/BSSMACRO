@@ -485,6 +485,10 @@ class FieldBox:
                  self.field, self.x0, self.x1, self.z0, self.z1)
 
 
+class _Blocked(_OffField):
+    """Walking into a wall: keys held but the ground isn't moving."""
+
+
 class FieldGuard:
     """Notice leaving the field while walking.
 
@@ -512,6 +516,9 @@ class FieldGuard:
         self.base: tuple[float, float, float] | None = None
         self.recent: list[tuple[float, float, float]] = []
         self.wrong_looks = 0
+        self.patch = None
+        self.still_looks = 0
+        self.blocked = 0
 
     BASE_LOOKS = 8     # looks right after arrival that say what our field looks like
 
@@ -521,6 +528,8 @@ class FieldGuard:
         self.off_looks = 0
         self.recent.clear()
         self.wrong_looks = 0
+        self.patch = None
+        self.still_looks = 0
 
     @staticmethod
     def _median(looks):
@@ -571,6 +580,13 @@ class FieldGuard:
             return
         self.last_look = now
         frame = g.grab()
+        patch = vision.ground_patch(frame)
+        moving_keys = any(k in "wasd" for k in g.mover.held)
+        if moving_keys and vision.view_still(self.patch, patch):
+            self.still_looks += 1
+        else:
+            self.still_looks = 0
+        self.patch = patch if moving_keys else None
         wrong = self.wrong_field(frame)
         if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
             self.off_looks += 1
@@ -587,6 +603,10 @@ class FieldGuard:
         self.counter = counter
         if not g.mover.held:
             return
+        if self.still_looks >= 2:
+            self.blocked += 1
+            self.still_looks = 0
+            raise _Blocked(g.mover.held, 2 * self.EVERY, "blocked by a wall")
         if self.off_looks >= 2:
             self.trips += 1
             raise _OffField(g.mover.held, now - self.last_on)
@@ -603,6 +623,20 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
     """Walk back the way we left: the opposite of the keys held, for as long
     as the counter has been still (plus a margin), then line up again."""
     back = sorted({_OPPOSITE[k] for k in off.keys if k in _OPPOSITE})
+    if isinstance(off, _Blocked):
+        log.info("Blocked walking %s (the ground stopped moving); backing off the wall.",
+                 "+".join(off.keys))
+        game.stats.add("wall bumps")
+        guard_fn, game.mover.guard = game.mover.guard, None
+        try:
+            if box is not None:
+                box.walked_off(*game.mover.offset, off.keys)
+            if back:
+                game.mover.hold(back, 1.5 / max(1.0, game.mover.walkspeed) * 4)   # ~1.5 tiles back
+        finally:
+            game.mover.guard = guard_fn
+            guard.rearm()
+        return False
     log.info("Off the field (%s, %.1f s, walking %s); stepping back.",
              off.why, off.seconds, "+".join(off.keys))
     game.stats.add("off-field returns")
