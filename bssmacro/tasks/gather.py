@@ -11,7 +11,7 @@ from .. import constants
 from ..config import FieldSlot
 from ..core import vision
 from ..core.patterns import PATTERNS, build_pattern
-from ..core.tokens import create_detector, pick_target
+from ..core.tokens import CircleTokenDetector, create_detector, pick_target
 from .base import Task
 from .system import convert_due, use_due_gather_buffs
 
@@ -179,14 +179,33 @@ class GatherTask(Task):
         points = build_pattern(base, size, size=slot.size, width=slot.width,
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
-        game.mover.look_down()
+        tilt = max(0, int(ai.camera_tilt))
+        game.mover.look_down(tilt)
+        try:
+            self._ai_loop(game, slot, trip, ai, detector, bounds, points)
+        finally:
+            # Level the camera again: routes home and the next reset expect it.
+            try:
+                game.mover.look_level(tilt)
+            except Exception:  # stopped mid-way: the next reset re-frames the view
+                pass
+
+    def _ai_loop(self, game, slot, trip, ai, detector, bounds, points) -> None:
         scan_gap = 1.0 / max(1, ai.max_fps)
         last = {"scan": float("-inf"), "center": game.control.now()}
+        detours: list[float] = []
+        hunting = not isinstance(detector, CircleTokenDetector) or ai.circle_detours
+        if not hunting:
+            log.info("AI gather: no token model set, so gathering with the %s "
+                     "pattern only (set ai.model_path for token detours)", ai.base_pattern)
 
         def scan() -> None:
             trip.check()
             now = game.control.now()
-            if now - last["scan"] < scan_gap:
+            if not hunting or now - last["scan"] < scan_gap:
+                return
+            detours[:] = [t for t in detours if now - t < 60]
+            if len(detours) >= ai.max_detours_per_minute:
                 return
             last["scan"] = now
             frame = game.grab()
@@ -208,6 +227,7 @@ class GatherTask(Task):
                 log.debug("AI: %s token %.1f studs away", t.token.kind,
                           (t.dx ** 2 + t.dz ** 2) ** 0.5)
                 game.stats.add(f"tokens: {t.token.kind}")
+                detours.append(game.control.now())
                 game.mover.walk(t.dx, t.dz)
                 trip.check()
                 i = _nearest(points, game.mover.offset)

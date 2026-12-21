@@ -28,6 +28,13 @@ ai:
   show_overlay: false
   studs_per_pixel: 0.06
   recenter_seconds: 45
+  base_pattern: snake
+  max_detour: 14.0
+  min_priority: 30
+  full_bag_detour: 4.0
+  circle_detours: false
+  max_detours_per_minute: 4
+  camera_tilt: 2
   token_priority:
     blue boost: 100
     red boost: 100
