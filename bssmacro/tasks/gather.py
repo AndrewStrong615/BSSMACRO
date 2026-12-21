@@ -109,6 +109,9 @@ class GatherTask(Task):
         self.index = 0
         self.recorder: FrameRecorder | None = None
         self.tuner: PatternTuner | None = None
+        self.guard: FieldGuard | None = None
+        self.box: FieldBox | None = None
+        self.fixed_at = float("-inf")
 
     def enabled(self, game: "Game") -> bool:
         g = game.cfg.gather
@@ -167,6 +170,12 @@ class GatherTask(Task):
             trip.recorder = self.recorder
         if game.cfg.gather.use_dipper:
             game.inp.mouse_down()
+        self.guard = None
+        self.box = FieldBox(game, slot.name) if slot.name in constants.FIELDS else None
+        self.fixed_at = game.control.now()     # we've just arrived where the route ends
+        if game.cfg.gather.field_guard_seconds > 0:
+            self.guard = FieldGuard(game, trip, game.cfg.gather.field_guard_seconds)
+            game.mover.guard = self.guard
         reason = "stopped"
         try:
             if slot.pattern == "ai":
@@ -176,6 +185,7 @@ class GatherTask(Task):
         except LeaveField as leave:
             reason = leave.reason
         finally:
+            game.mover.guard = None
             game.inp.mouse_up()
             game.inp.release_all()
             try:
@@ -192,6 +202,13 @@ class GatherTask(Task):
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
+        if reason == OFF_FIELD_REASON:
+            # We aren't where the walk home starts; a reset is the only sure
+            # way back (it costs the bag, as a failed walk home would).
+            self._log_trip(game, slot, trip, reason, 0.0)
+            game.current_field = None
+            game.reset_character()
+            return
         try:
             game.return_to_hive(slot.return_method)
             game.convert()
@@ -241,22 +258,49 @@ class GatherTask(Task):
         chunks = [points[i:i + step] for i in range(0, len(points), step)]
         while True:
             for n, chunk in enumerate(chunks):
-                game.mover.follow(chunk, during=trip.check)
-                if slot.drift_check and n < len(chunks) - 1 and correct_drift(game):
+                try:
+                    game.mover.follow(self._safe(chunk), during=trip.check)
+                except _OffField as off:
+                    self._step_back(game, off)
+                    continue
+                if slot.drift_check and n < len(chunks) - 1 and self._fix(game):
                     log.info("Back on the saturator (loop %d, part %d).", loops + 1, n + 1)
-                    game.mover.walk_to(*chunk[-1])
+                    game.mover.walk_to(*self._safe(chunk[-1:])[0])
             loops += 1
             if slot.drift_check:
                 # Sprinklers stay put while we're in the field. Re-placing
                 # them where dead reckoning *thinks* the centre is (as this
                 # used to every 3 loops) dragged them along with our drift
                 # and walked the pattern off the field (seen live).
-                if correct_drift(game):
+                if self._fix(game):
                     log.info("Back on the saturator after loop %d.", loops)
                 else:
                     log.info("Saturator not lined up after loop %d (not seen, or not "
                              "the saturator); using dead reckoning.", loops)
-                game.mover.walk_to(0, 0)
+                game.mover.walk_to(*self._centre())
+
+    def _step_back(self, game: "Game", off: "_OffField") -> None:
+        box = self.box if self._trusted(game) else None
+        if step_back_onto_field(game, off, self.guard, box):
+            self.fixed_at = game.control.now()
+
+    TRUST_SECONDS = 20.0   # how long dead reckoning stays good enough to learn the box
+
+    def _fix(self, game: "Game") -> bool:
+        """correct_drift, remembering when we last knew where we were."""
+        ok = correct_drift(game)
+        if ok:
+            self.fixed_at = game.control.now()
+        return ok
+
+    def _trusted(self, game: "Game") -> bool:
+        return game.control.now() - self.fixed_at <= self.TRUST_SECONDS
+
+    def _safe(self, points):
+        return self.box.clamp_all(points) if self.box is not None else list(points)
+
+    def _centre(self) -> tuple[float, float]:
+        return self.box.centre if self.box is not None else (0.0, 0.0)
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
@@ -304,13 +348,17 @@ class GatherTask(Task):
                                  ai.token_priority, ai.studs_per_pixel,
                                  game.mover.offset, bounds, max_studs=reach,
                                  min_priority=ai.min_priority)
+            if target and self.box is not None:
+                x, z = game.mover.offset
+                if not self.box.contains(x + target.dx, z + target.dz):
+                    target = None     # outside the safe area: not worth leaving the field
             if target:
                 raise _Detour(target)
 
-        i = 0
-        while True:
+        def step(i: int) -> int:
+            """One pass round the pattern, or up to a detour; the next point."""
             try:
-                game.mover.follow(points[i:] + points[:i], during=scan)
+                game.mover.follow(self._safe(points[i:] + points[:i]), during=scan)
                 i = 0
             except _Detour as d:
                 t = d.target
@@ -325,14 +373,25 @@ class GatherTask(Task):
                 # than they look (live: 28 detours ended in the pumpkin
                 # patch). So after each one, find the saturator again; if it
                 # isn't lined up, head back toward the centre before going on.
-                if not correct_drift(game):
+                self.fixed_at = float("-inf")       # a detour by dead reckoning
+                if not self._fix(game):
                     x, z = game.mover.offset
-                    game.mover.walk_to(x * 0.3, z * 0.3)
+                    cx, cz = self._centre()
+                    game.mover.walk_to(cx + (x - cx) * 0.3, cz + (z - cz) * 0.3)
                 i = _nearest(points, game.mover.offset)
             if game.control.now() - last["center"] >= ai.recenter_seconds:
-                correct_drift(game)
-                game.mover.walk_to(0, 0)
+                self._fix(game)
+                game.mover.walk_to(*self._centre())
                 last["center"] = game.control.now()
+                i = _nearest(points, game.mover.offset)
+            return i
+
+        i = 0
+        while True:
+            try:
+                i = step(i)
+            except _OffField as off:
+                self._step_back(game, off)
                 i = _nearest(points, game.mover.offset)
 
 
@@ -349,6 +408,212 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     if (slot.drift_check or slot.pattern == "ai") and correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
     game.mover.walk_to(0, 0)
+
+
+OFF_FIELD_REASON = "walked off the field"
+
+
+class _OffField(Exception):
+    """Raised by FieldGuard from inside a walk: we've left the flowers."""
+
+    def __init__(self, keys: tuple[str, ...], seconds: float, why: str = "grass round us"):
+        super().__init__("off the field")
+        self.keys = keys
+        self.seconds = seconds
+        self.why = why
+
+
+_OPPOSITE = {"w": "s", "s": "w", "a": "d", "d": "a"}
+
+
+class FieldBox:
+    """Where it's safe to walk, in studs from where the route into the field
+    stopped (the saturator), learned per field.
+
+    It starts as the field's short side less a margin, centred on the
+    arrival spot. Routes don't stop in the middle of every field, though
+    (clover's stops near its left edge), so whenever we walk off we pull
+    that side of the box in to just short of where we were, and keep it for
+    the next trips (state ``fieldbox``).
+    """
+
+    MARGIN = 6.0      # studs kept from each edge of the starting box
+    PULL = 5.0        # studs inside the spot where we walked off
+    MIN_SIDE = 14.0   # never shrink below this
+
+    def __init__(self, game: "Game", field: str):
+        self.game, self.field = game, field
+        side = constants.field_extent(field)[0] / 2 - self.MARGIN
+        self.x0, self.x1, self.z0, self.z1 = -side, side, -side, side
+        saved = game.state.data.get("fieldbox", {}).get(field)
+        if saved and len(saved) == 4:
+            self.x0, self.x1 = max(self.x0, saved[0]), min(self.x1, saved[1])
+            self.z0, self.z1 = max(self.z0, saved[2]), min(self.z1, saved[3])
+
+    @property
+    def centre(self) -> tuple[float, float]:
+        return (self.x0 + self.x1) / 2, (self.z0 + self.z1) / 2
+
+    def contains(self, x: float, z: float) -> bool:
+        return self.x0 <= x <= self.x1 and self.z0 <= z <= self.z1
+
+    def clamp(self, x: float, z: float) -> tuple[float, float]:
+        return min(self.x1, max(self.x0, x)), min(self.z1, max(self.z0, z))
+
+    def clamp_all(self, points):
+        return [self.clamp(x, z) for x, z in points]
+
+    def walked_off(self, x: float, z: float, keys) -> None:
+        """We left the field at about (x, z) holding ``keys``: pull that side in."""
+        if "a" in keys:
+            self.x0 = min(max(self.x0, x + self.PULL), self.x1 - self.MIN_SIDE)
+        if "d" in keys:
+            self.x1 = max(min(self.x1, x - self.PULL), self.x0 + self.MIN_SIDE)
+        if "s" in keys:
+            self.z0 = min(max(self.z0, z + self.PULL), self.z1 - self.MIN_SIDE)
+        if "w" in keys:
+            self.z1 = max(min(self.z1, z - self.PULL), self.z0 + self.MIN_SIDE)
+        # The arrival spot is on the field by definition: keep it inside.
+        self.x0, self.x1 = min(self.x0, -2.0), max(self.x1, 2.0)
+        self.z0, self.z1 = min(self.z0, -2.0), max(self.z1, 2.0)
+        boxes = self.game.state.data.setdefault("fieldbox", {})
+        boxes[self.field] = [round(v, 1) for v in (self.x0, self.x1, self.z0, self.z1)]
+        self.game.state.save()
+        log.info("Safe area for %s is now x %.0f..%.0f, z %.0f..%.0f studs.",
+                 self.field, self.x0, self.x1, self.z0, self.z1)
+
+
+class FieldGuard:
+    """Notice leaving the field while walking.
+
+    Live (clover, Dec 21) a pattern leg after a token detour walked us out
+    onto the grass by the honeystorm dispenser, and dead reckoning can't see
+    that. The screen can: round the player a field is flower tiles, outside
+    it's flat grass or dirt path (:func:`vision.off_field_score`). Two looks
+    in a row off the field stop the walk; the trip then steps back the way it
+    came and shrinks its safe box on that side. The pollen counter standing
+    still for ``seconds`` is a second sign (bees near the edge keep it moving,
+    so it's the slower one).
+    """
+
+    EVERY = 0.35
+
+    def __init__(self, game: "Game", trip: "GatherTrip", seconds: float):
+        self.game, self.trip, self.seconds = game, trip, seconds
+        now = game.control.now()
+        self.last_gain = self.last_on = now
+        self.last_look = float("-inf")
+        self.counter = None
+        self.off_looks = 0
+        self.trips = 0
+        self.base_looks: list[tuple[float, float, float]] = []
+        self.base: tuple[float, float, float] | None = None
+        self.recent: list[tuple[float, float, float]] = []
+        self.wrong_looks = 0
+
+    BASE_LOOKS = 8     # looks right after arrival that say what our field looks like
+
+    def rearm(self) -> None:
+        self.last_gain = self.last_on = self.game.control.now()
+        self.counter = None
+        self.off_looks = 0
+        self.recent.clear()
+        self.wrong_looks = 0
+
+    @staticmethod
+    def _median(looks):
+        return tuple(sorted(v[i] for v in looks)[len(looks) // 2] for i in range(3))
+
+    def wrong_field(self, frame) -> bool:
+        """Track the flower mix; True once it has stopped matching ours."""
+        sig = vision.flower_signature(frame)
+        if self.base is None:
+            self.base_looks.append(sig)
+            if len(self.base_looks) >= self.BASE_LOOKS:
+                self.base = self._median(self.base_looks)
+            return False
+        self.recent = (self.recent + [sig])[-5:]
+        if len(self.recent) < 5:
+            return False
+        if vision.different_flowers(self.base, self._median(self.recent)):
+            self.wrong_looks += 1
+        else:
+            self.wrong_looks = 0
+        return self.wrong_looks >= 2
+
+    def still_off(self, looks: int = 4) -> bool:
+        """After stepping back: are we still off our field?"""
+        g = self.game
+        off = 0
+        for _ in range(looks):
+            frame = g.grab()
+            sig = vision.flower_signature(frame)
+            wrong = self.base is not None and vision.different_flowers(self.base, sig)
+            if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE or wrong:
+                off += 1
+            g.control.sleep(0.3)
+        return off >= looks - 1
+
+    def __call__(self) -> None:
+        g = self.game
+        now = g.control.now()
+        if now - self.last_look < self.EVERY:
+            return
+        self.last_look = now
+        frame = g.grab()
+        wrong = self.wrong_field(frame)
+        if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
+            self.off_looks += 1
+        else:
+            self.off_looks = 0
+            if not wrong:
+                self.last_on = now
+        counter = vision.pollen_counter(frame)
+        from ..game import FIELD_CHECK_MIN_TEXT
+        unreadable = (counter == 1).sum() < FIELD_CHECK_MIN_TEXT
+        if unreadable or self.trip.backpack >= 97 or \
+                vision.counter_changed(self.counter, counter, unknown=True):
+            self.last_gain = now
+        self.counter = counter
+        if not g.mover.held:
+            return
+        if self.off_looks >= 2:
+            self.trips += 1
+            raise _OffField(g.mover.held, now - self.last_on)
+        if wrong:
+            self.trips += 1
+            raise _OffField(g.mover.held, now - self.last_on, "different flowers")
+        if now - self.last_gain >= self.seconds:
+            self.trips += 1
+            raise _OffField(g.mover.held, now - self.last_gain, "pollen counter still")
+
+
+def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
+                         box: FieldBox | None = None) -> bool:
+    """Walk back the way we left: the opposite of the keys held, for as long
+    as the counter has been still (plus a margin), then line up again."""
+    back = sorted({_OPPOSITE[k] for k in off.keys if k in _OPPOSITE})
+    log.info("Off the field (%s, %.1f s, walking %s); stepping back.",
+             off.why, off.seconds, "+".join(off.keys))
+    game.stats.add("off-field returns")
+    guard_fn, game.mover.guard = game.mover.guard, None
+    lined_up = False
+    try:
+        if box is not None:
+            box.walked_off(*game.mover.offset, off.keys)
+        if back:
+            game.mover.hold(back, min(4.0, off.seconds + 0.6))
+        lined_up = correct_drift(game)
+        if not lined_up and box is not None:
+            game.mover.walk_to(*box.centre)
+        if guard.still_off():
+            # Dropped down a ledge into another field, say: walking back up
+            # won't work. Start again from the hive.
+            raise LeaveField(OFF_FIELD_REASON)
+    finally:
+        game.mover.guard = guard_fn
+        guard.rearm()
+    return lined_up
 
 
 class _Detour(Exception):

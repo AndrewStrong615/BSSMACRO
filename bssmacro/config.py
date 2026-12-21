@@ -52,6 +52,10 @@ class GatherSettings:
     use_dipper: bool = True         # hold left click while gathering
     drift_tilt: int = 1             # camera steps down while gathering with drift_check
     stuck_timeout: int = 180        # leave if the backpack stops changing
+    # Leave-the-field guard: if the pollen counter stops moving this many
+    # seconds while walking (collector held), step back the way we came.
+    # 0 turns it off.
+    field_guard_seconds: float = 2.0
     disable_gathering: bool = False
     fast_pine_return: bool = False
 

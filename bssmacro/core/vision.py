@@ -682,3 +682,58 @@ def draw_quest_book(frame: np.ndarray, rows: list[str]) -> np.ndarray:
         out[y:y + step - step // 4, int(w * 0.006):int(w * 0.158)] = colour
         y += step
     return out
+
+
+# ------------------------------------------------------------ off field
+OFF_FIELD_SCORE = 0.15
+
+
+def off_field_score(frame: np.ndarray) -> float:
+    """How much of the ground round the player is plain grass or dirt path.
+
+    Fields are flower tiles; round them is flat grass (~80,140,55) and dirt
+    paths (~100,82,72). On a field this reads ~0; walked off it, 0.2-0.6
+    (live, clover, Dec 21). The player stands about the middle of the gather
+    view, a little below centre.
+    """
+    h, w = frame.shape[:2]
+    reg = frame[int(h * 0.50):int(h * 0.80), int(w * 0.35):int(w * 0.65), :3].astype(np.int16)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
+    return float(grass.mean() + path.mean())
+
+
+def draw_off_field(frame: np.ndarray) -> np.ndarray:
+    """Test helper: plain grass round the player."""
+    out = frame.copy()
+    h, w = out.shape[:2]
+    out[int(h * 0.50):int(h * 0.80), int(w * 0.35):int(w * 0.65)] = (80, 140, 55)
+    return out
+
+
+def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
+    """Percent of red, blue and white flower pixels on the ground round the
+    player. Each field has its own mix (clover: all three; blue flower: blue
+    and white, no red), so a big change means we've walked into another
+    field (live, Dec 21: off clover's edge and down into blue flower, which
+    the grass check can't see)."""
+    h, w = frame.shape[:2]
+    reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.int16)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    red = ((r > 170) & (g < 90) & (b < 90)).mean()
+    blue = ((b > 170) & (r < 110) & (g < 150)).mean()
+    white = ((r > 215) & (g > 215) & (b > 215)).mean()
+    return float(red * 100), float(blue * 100), float(white * 100)
+
+
+def different_flowers(base, now) -> bool:
+    """Whether ``now`` (a recent median signature) isn't the field ``base``
+    was taken on: a colour that was plain there is (nearly) gone, or one that
+    was missing is now plain. White is left out: sunlight and tokens move it."""
+    for c in (0, 1):
+        if base[c] >= 1.0 and now[c] < min(0.3, base[c] * 0.25):
+            return True
+        if base[c] < 0.3 and now[c] > max(1.5, base[c] * 5):
+            return True
+    return False

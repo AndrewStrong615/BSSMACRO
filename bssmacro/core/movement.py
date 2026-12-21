@@ -29,6 +29,10 @@ class Mover:
         self.speed = speed
         self.x = 0.0
         self.z = 0.0
+        # Optional: called every ~0.1 s while walking; may raise to stop the
+        # walk (the gather trip's off-field guard). ``held`` is what's down.
+        self.guard = None
+        self.held: tuple[str, ...] = ()
 
     # ------------------------------------------------------------ origin
     def reset_origin(self) -> None:
@@ -130,25 +134,31 @@ class Mover:
         finally:
             if held:
                 self.inp.keys_up(sorted(held))
+            self.held = ()
 
     def _walk_keys(self, keys: list[str], secs: float) -> None:
         """Like :meth:`hold`, but for walking: scaled by the current speed."""
         if secs <= 0 or not keys:
             return
         self.inp.keys_down(keys)
+        self.held = tuple(sorted(keys))
         try:
             self._walk_for(secs, self.control.now())
         finally:
             self.inp.keys_up(keys)
+            self.held = ()
 
     def _walk_for(self, secs: float, start: float) -> None:
         """Keep walking (keys already held) until ``secs`` seconds' worth of
         distance at walkspeed is covered, counting from ``start``."""
         if self.speed is None:
-            remaining = secs - (self.control.now() - start)
-            if remaining > 0:
-                self.control.sleep(remaining)
-            return
+            while True:
+                remaining = secs - (self.control.now() - start)
+                if remaining <= 1e-3:
+                    return
+                if self.guard is not None:
+                    self.guard()
+                self.control.sleep(remaining if self.guard is None else min(0.1, remaining))
         factor = max(0.25, min(4.0, float(self.speed())))
         last = start
         while True:
@@ -157,6 +167,8 @@ class Mover:
             last = now
             if secs <= 1e-3:
                 return
+            if self.guard is not None:
+                self.guard()
             factor = max(0.25, min(4.0, float(self.speed())))
             self.control.sleep(min(0.1, secs / factor))
 
@@ -169,6 +181,7 @@ class Mover:
             self.inp.keys_up(up)
         held.clear()
         held.update(new)
+        self.held = tuple(sorted(new))
 
     def jump(self) -> None:
         self.inp.press("space")

@@ -658,3 +658,101 @@ def test_questbook_clears_the_field_when_nothing_needs_pollen(make_game, tmp_pat
     game.quest_field = "rose"
     QuestBookTask().run(game)
     assert game.quest_field is None
+
+
+def _guarded_game(make_game, moving):
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        if moving:
+            h, w = f.shape[:2]
+            x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+            f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    trip.backpack = 20
+    guard = FieldGuard(game, trip, 2.0)
+    game.mover.guard = guard
+    return game, guard
+
+
+def test_field_guard_stops_a_walk_when_the_counter_stops(make_game):
+    from bssmacro.tasks.gather import _OffField
+
+    game, _ = _guarded_game(make_game, moving=False)
+    start = game.control.now()
+    with pytest.raises(_OffField) as off:
+        game.mover.walk(0.0, 200.0)       # several seconds of walking
+    assert off.value.keys and off.value.seconds >= 2.0
+    assert game.control.now() - start < 4.0
+
+
+def test_field_guard_lets_a_walk_on_flowers_finish(make_game):
+    game, guard = _guarded_game(make_game, moving=True)
+    game.mover.walk(0.0, 200.0)
+    assert guard.trips == 0
+
+
+def test_step_back_walks_the_opposite_way(make_game, monkeypatch):
+    from bssmacro.tasks import gather
+
+    game, guard = _guarded_game(make_game, moving=False)
+    game.inp.held.clear()
+    game.mover.guard = None
+    monkeypatch.setattr(gather, "correct_drift", lambda g: False)
+    held = []
+    hold = game.mover.hold
+    game.mover.hold = lambda keys, secs: (held.append((tuple(keys), secs)), hold(keys, secs))
+    gather.step_back_onto_field(game, gather._OffField(("a", "w"), 2.5), guard)
+    assert held[0][0] == ("d", "s") and held[0][1] >= 2.5
+
+
+def test_field_guard_sees_grass_round_the_player(make_game):
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _OffField
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255     # pollen still ticking
+        return vision.draw_off_field(f) if count["n"] > 3 else f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_OffField):
+        game.mover.walk(-200.0, 0.0)
+
+
+def test_field_box_pulls_in_the_side_we_walked_off(make_game):
+    from bssmacro.tasks.gather import FieldBox
+
+    game = make_game()
+    box = FieldBox(game, "clover")
+    right = box.x1
+    box.walked_off(-20.0, 3.0, ("a",))
+    assert box.x0 == pytest.approx(-15.0) and box.x1 == right
+    assert box.clamp(-40.0, 0.0) == (-15.0, 0.0)
+    assert not box.contains(-18.0, 0.0)
+    again = FieldBox(game, "clover")            # remembered for the next trip
+    assert again.x0 == pytest.approx(-15.0)
+    box.walked_off(-15.0, 0.0, ("a",))          # never smaller than MIN_SIDE
+    assert box.x1 - box.x0 >= FieldBox.MIN_SIDE
+
+
+def test_different_flowers_spots_another_field():
+    from bssmacro.core import vision
+
+    clover = (1.4, 2.5, 8.0)
+    assert not vision.different_flowers(clover, (1.0, 2.0, 15.0))
+    assert vision.different_flowers(clover, (0.03, 4.2, 3.4))     # blue flower field below
+    blue = (0.0, 3.0, 5.0)
+    assert vision.different_flowers(blue, (3.5, 3.0, 5.0))        # red appearing
