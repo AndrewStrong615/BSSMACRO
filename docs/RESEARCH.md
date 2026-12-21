@@ -69,7 +69,7 @@ screen and send normal keyboard and mouse input.
 | Discord | Done | Webhook events with screenshots, hourly report, pings on critical events, and a two-way bot (`!status`, `!ss`, `!pause`, `!stop`, `!start`, `!field`, `!logs`). |
 | GUI and presets | Done | tkinter window generated from the settings, YAML presets. |
 | Routes | Done | 52 built-in walking routes ported from Natro Macro (GPL-3.0): hive to all 17 fields, all 17 fields back to the hive, 8 dispensers, 3 field boosters, 6 quest givers, and hive claiming. Cannon shortcuts and the Royal Jelly dispenser (cannon only) are not included. A route recorder handles anything else. |
-| Mondo Chick / Mondo Hop | Not yet | |
+| Mondo Chick / Mondo Hop | Partial | Mondo Chick: goes to Mountain Top in the first minutes of each hour, fights while dodging, collects loot (interrupts gathering). No Mondo Hop. |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
 | Memory Match, sticker stack, wind shrine, Auto Jelly | Not yet | |
 | Live view, dashboards, themes | Partial | Live view web page (status, counts, field time, log, live screen, pause/stop), phone access over Wi-Fi with a key. No graphs or themes yet. |

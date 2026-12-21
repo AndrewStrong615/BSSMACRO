@@ -30,6 +30,7 @@ CHOICES: dict[str, list[str]] = {
     "hive_color": ["blue", "red", "mixed"],
     "return_method": ["reset", "walk"],
     "move_method": ["cannon", "walk"],
+    "mondo": ["off", "kill"],
     "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
     "rotation": ["0", "90", "180", "270"],
