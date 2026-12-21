@@ -459,3 +459,30 @@ def test_walk_home_resets_when_the_hive_is_not_found(make_game):
     assert resets == [1]
     assert game.current_field is None
     assert not game.inp.held
+
+
+def test_ensure_hive_finds_own_hive_on_a_second_look(make_game):
+    from bssmacro.core import vision
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 0)
+        return f if n == 1 else vision.draw_hive_prompt(f, claim=False, make=True)
+    game = _hive_game(make_game, frames)
+    slot = game.cfg.reconnect.hive_slot
+    assert game.ensure_hive()
+    assert game.inp.pressed_keys().count("e") == 0
+    assert game.cfg.reconnect.hive_slot == slot
+
+
+def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
+    from bssmacro.core import vision
+
+    def frames(n):           # missed at the start, seen once walking the row
+        f = draw_backpack(blank_frame(), 0)
+        return vision.draw_hive_prompt(f, claim=False, make=True) if n > 20 else f
+    game = _hive_game(make_game, frames)
+    slot = game.cfg.reconnect.hive_slot
+    assert game.ensure_hive()
+    assert "e" not in game.inp.pressed_keys()
+    assert game.cfg.reconnect.hive_slot == slot
+    assert (game.debug_dir / "hive_check.png").exists()
