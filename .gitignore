@@ -8,3 +8,6 @@ data/macro.log
 data/calibration.png
 data/installed.json
 data/requirements.sha256
+data/pro_footage/*/*.mp4
+data/pro_footage/*/*/frames/
+data/pro_footage/search*.txt
