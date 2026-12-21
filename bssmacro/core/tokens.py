@@ -162,7 +162,8 @@ def pick_target(tokens: list[Token], frame_size: tuple[int, int],
                 priorities: dict[str, int], studs_per_pixel: float,
                 position: tuple[float, float], bounds: tuple[float, float],
                 anchor: tuple[float, float] = (0.5, 0.55),
-                min_studs: float = 1.5) -> Target | None:
+                min_studs: float = 1.5, max_studs: float = float("inf"),
+                min_priority: int = 0) -> Target | None:
     """Choose the best token to walk to, or None if nothing is worth it.
 
     The player stands at ``anchor`` (window fractions) in a top-down view.
@@ -177,12 +178,14 @@ def pick_target(tokens: list[Token], frame_size: tuple[int, int],
         dx = (t.x - px) * studs_per_pixel
         dz = (py - t.y) * studs_per_pixel
         dist = math.hypot(dx, dz)
-        if dist < min_studs:
+        if dist < min_studs or dist > max_studs:
             continue
         nx, nz = position[0] + dx, position[1] + dz
         if abs(nx) > bounds[0] or abs(nz) > bounds[1]:
             continue
         prio = priorities.get(t.kind, priorities.get("generic", 10))
+        if prio < min_priority:
+            continue
         score = prio * t.confidence / (1.0 + dist / 8.0)
         if best is None or score > best.score:
             best = Target(t, dx, dz, score)

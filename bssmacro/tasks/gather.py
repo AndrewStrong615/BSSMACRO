@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from .. import constants
 from ..config import FieldSlot
 from ..core import vision
-from ..core.patterns import build_pattern
+from ..core.patterns import PATTERNS, build_pattern
 from ..core.tokens import create_detector, pick_target
 from .base import Task
 from .system import convert_due, use_due_gather_buffs
@@ -157,36 +157,72 @@ class GatherTask(Task):
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
+        """Gather pollen first, and leave the pattern only for tokens worth it.
+
+        Honey comes from pollen, so the bees keep working a pattern round the
+        sprinkler (``ai.base_pattern``) the whole time. While walking, the
+        screen is scanned for tokens; one that is valuable enough
+        (``min_priority``), close enough (``max_detour`` studs) and inside the
+        field interrupts the pattern. After grabbing it we rejoin the pattern
+        at its nearest point. With a nearly full bag only tokens right next
+        to us are taken, since the trip is about to end anyway.
+        """
         ai = game.cfg.ai
         detector = create_detector(ai.model_path, ai.hive_color)
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
+        base = ai.base_pattern if ai.base_pattern in PATTERNS else "snake"
+        points = build_pattern(base, size, size=slot.size, width=slot.width,
+                               rotation=slot.rotation, invert=slot.invert,
+                               shift=(slot.shift_x, slot.shift_z))
         game.mover.look_down()
-        frame_gap = 1.0 / max(1, ai.max_fps)
-        last_center = game.control.now()
-        idle = 0
-        while True:
+        scan_gap = 1.0 / max(1, ai.max_fps)
+        last = {"scan": float("-inf"), "center": game.control.now()}
+
+        def scan() -> None:
             trip.check()
+            now = game.control.now()
+            if now - last["scan"] < scan_gap:
+                return
+            last["scan"] = now
             frame = game.grab()
-            tokens = detector.detect(frame)
-            target = pick_target(tokens, (frame.shape[1], frame.shape[0]),
+            reach = ai.full_bag_detour if trip.backpack >= 90 else ai.max_detour
+            target = pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
                                  ai.token_priority, ai.studs_per_pixel,
-                                 game.mover.offset, bounds)
+                                 game.mover.offset, bounds, max_studs=reach,
+                                 min_priority=ai.min_priority)
             if target:
-                idle = 0
-                # Walk part of the way, then look again: tokens move and expire.
-                step = min(1.0, 8.0 / max(0.1, (target.dx ** 2 + target.dz ** 2) ** 0.5))
-                game.mover.walk(target.dx * step, target.dz * step)
-            else:
-                idle += 1
-                if idle >= 3:
-                    game.mover.walk_to(0, 0)
-                    idle = 0
-                game.control.sleep(frame_gap)
-            if game.control.now() - last_center >= ai.recenter_seconds:
+                raise _Detour(target)
+
+        i = 0
+        while True:
+            try:
+                game.mover.follow(points[i:] + points[:i], during=scan)
+                i = 0
+            except _Detour as d:
+                t = d.target
+                log.debug("AI: %s token %.1f studs away", t.token.kind,
+                          (t.dx ** 2 + t.dz ** 2) ** 0.5)
+                game.stats.add(f"tokens: {t.token.kind}")
+                game.mover.walk(t.dx, t.dz)
+                trip.check()
+                i = _nearest(points, game.mover.offset)
+            if game.control.now() - last["center"] >= ai.recenter_seconds:
                 correct_drift(game)
                 game.mover.walk_to(0, 0)
-                last_center = game.control.now()
+                last["center"] = game.control.now()
+                i = _nearest(points, game.mover.offset)
+
+
+class _Detour(Exception):
+    def __init__(self, target):
+        super().__init__(target.token.kind)
+        self.target = target
+
+
+def _nearest(points, pos) -> int:
+    return min(range(len(points)),
+               key=lambda k: (points[k][0] - pos[0]) ** 2 + (points[k][1] - pos[1]) ** 2)
 
 
 def correct_drift(game: "Game") -> None:

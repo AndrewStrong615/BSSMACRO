@@ -24,6 +24,7 @@ from ..hotkeys import start_hotkeys
 CHOICES: dict[str, list[str]] = {
     "name": sorted(constants.FIELDS),
     "pattern": ["ai"] + sorted(PATTERNS),
+    "base_pattern": sorted(PATTERNS),
     "sprinkler": list(constants.SPRINKLER_COUNTS),
     "planter": sorted(constants.PLANTER_GROWTH_HOURS),
     "hive_color": ["blue", "red", "mixed"],

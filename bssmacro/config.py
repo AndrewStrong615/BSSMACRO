@@ -64,6 +64,10 @@ class AIGatherSettings:
     show_overlay: bool = False
     studs_per_pixel: float = 0.06   # calibrate with `bssmacro calibrate`
     recenter_seconds: int = 45      # walk back to the field center this often
+    base_pattern: str = "snake"     # gathers pollen between token detours
+    max_detour: float = 14.0        # studs: farther tokens aren't worth leaving the pattern
+    min_priority: int = 30          # ignore tokens worth less than this
+    full_bag_detour: float = 4.0    # with a nearly full bag, only grab tokens this close
     token_priority: dict[str, int] = field(default_factory=lambda: {
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
@@ -260,6 +264,8 @@ class Config:
             problems.append("Hive slot must be 1 to 6.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
+        if self.ai.base_pattern not in PATTERNS:
+            problems.append(f"Unknown AI base pattern '{self.ai.base_pattern}'.")
         if self.character.move_method not in ("cannon", "walk"):
             problems.append("Move method must be cannon or walk.")
         for p in self.planters.planters:

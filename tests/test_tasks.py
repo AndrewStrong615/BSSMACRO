@@ -338,3 +338,30 @@ def test_go_to_field_trusts_the_route_without_a_counter(make_game):
     save_route(game, "hive_to_rose")
     assert game.go_to_field("rose")
     assert game.current_field == "rose"
+
+
+def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkeypatch):
+    from bssmacro.core.tokens import Token
+    from bssmacro.tasks import gather
+    from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
+
+    class Fake:
+        calls = 0
+
+        def detect(self, frame):
+            Fake.calls += 1
+            h, w = frame.shape[:2]
+            # A blue boost 6 studs ahead every 5th look, junk otherwise.
+            if Fake.calls % 5 == 0:
+                return [Token(w // 2, int(h * 0.55 - 6 / 0.06), 10, "blue boost")]
+            return [Token(w // 2 + 40, h // 2, 10, "generic")]
+    monkeypatch.setattr(gather, "create_detector", lambda *a: Fake())
+    cfg = Config()
+    game = make_game(cfg)
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert game.stats.counters["tokens: blue boost"] >= 1
+    assert "tokens: generic" not in game.stats.counters       # below min_priority
+    assert not game.inp.held
