@@ -800,3 +800,38 @@ def test_field_guard_backs_off_a_wall(make_game):
     game.mover.guard = FieldGuard(game, trip, 30.0)
     with pytest.raises(_Blocked):
         game.mover.walk(0.0, 200.0)
+
+
+def test_edge_ahead_sees_grass_only_the_way_we_walk():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    h, w = f.shape[:2]
+    f[:, int(w * 0.62):] = (80, 140, 55)          # grass a little to the right
+    assert vision.edge_ahead(f, ("d",)) >= 0.25
+    assert vision.edge_ahead(f, ("a",)) < 0.05
+    assert vision.edge_ahead(f, ("w",)) < 0.05
+    assert vision.edge_ahead(f, ()) == 0.0
+
+
+def test_field_guard_turns_before_the_edge(make_game):
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _EdgeAhead
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        f[int(h * 0.1):int(h * 0.9), int(w * 0.62):] = (80, 140, 55)
+        f[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60)] = (200, 60, 60)
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_EdgeAhead):
+        game.mover.walk(200.0, 0.0)
+    assert vision.off_field_score(frame()) < vision.OFF_FIELD_SCORE
