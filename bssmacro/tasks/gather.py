@@ -40,6 +40,7 @@ class GatherTrip:
         self._last_check = float("-inf")
         self._last_pct = -1
         self._last_change = self.start
+        self._last_counter = None
         self.backpack = 0
 
     def elapsed(self) -> float:
@@ -69,6 +70,10 @@ class GatherTrip:
             self.backpack = pct
             if pct != self._last_pct:
                 self._last_pct, self._last_change = pct, now
+            counter = vision.pollen_counter(frame)
+            if vision.counter_changed(self._last_counter, counter):  # digits move
+                self._last_change = now
+            self._last_counter = counter
             if pct >= self.slot.max_backpack:
                 raise LeaveField(f"backpack {pct}%")
             if convert_due(g, pct, minutes):
