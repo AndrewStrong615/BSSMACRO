@@ -14,6 +14,7 @@ class Stats:
     field_seconds: Counter = field(default_factory=Counter)
     last_hour_counters: Counter = field(default_factory=Counter)
     current_task: str = "idle"
+    backpack: int | None = None     # last backpack % read, for the GUI
 
     def add(self, key: str, n: int = 1) -> None:
         self.counters[key] += n
