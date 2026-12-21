@@ -16,11 +16,12 @@ import subprocess
 import sys
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
 from . import constants
-from .config import Config
+from .config import DATA_DIR, Config
 from .core import vision
 from .core.control import Control
 from .core.input import InputBackend
@@ -57,6 +58,7 @@ class Game:
     webhook: Webhook = field(default_factory=Webhook)
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
+    debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
 
     def __post_init__(self):
         if self.reset_wait is None:
@@ -471,26 +473,51 @@ class Game:
                 return
         self.ensure_hive()
 
-    def owns_hive_here(self) -> bool:
+    def owns_hive_here(self, looks: int = 3) -> bool:
         """After a reset: step onto the pad and see if it is our hive.
 
         Your own hive shows a blue prompt ("Make Honey", or "To Make Honey,
         Collect Pollen..." with an empty bag). Without a hive you respawn on
-        the spawn pad, where no prompt shows.
+        the spawn pad, where no prompt shows. Look a few times, a little
+        further onto the pad each time, before deciding there is no hive
+        (one look missed andrew's hive at dusk).
         """
         speed = self.cfg.character.walkspeed
         self.mover.hold(["w"], 1.5 * 4.0 / speed)
-        self.control.sleep(0.6)
-        frame = self.grab()
-        return vision.prompt_box_visible(frame) and not vision.claim_prompt_visible(frame)
+        frame = None
+        for look in range(looks):
+            self.control.sleep(0.6)
+            frame = self.grab()
+            if vision.make_honey_prompt_visible(frame) or (
+                    vision.prompt_box_visible(frame)
+                    and not vision.claim_prompt_visible(frame)):
+                return True
+            if look < looks - 1:
+                self.mover.hold(["w"], 0.5 * 4.0 / speed)
+        self._save_debug_frame(frame, "hive_check")
+        return False
+
+    def _save_debug_frame(self, frame, name: str) -> None:
+        """Keep the frame behind a surprising decision, for diagnosis."""
+        if frame is None or not isinstance(frame, np.ndarray):
+            return
+        try:
+            from PIL import Image
+            self.debug_dir.mkdir(parents=True, exist_ok=True)
+            path = self.debug_dir / f"{name}.png"
+            Image.fromarray(frame).save(path)
+            log.info("Saved %s for diagnosis.", path)
+        except Exception as exc:  # never let a debug save stop the macro
+            log.debug("Couldn't save %s: %s", name, exc)
 
     def ensure_hive(self) -> bool:
         """Make sure the player has a hive; claim the first free one if not.
 
         Walks to the ramp end of the hive row (hive 1) and checks each hive's
-        pad for the "Claim Hive" prompt, from hive 1 to hive 6. On a claim the
-        hive slot setting is updated for this run (save the preset to keep
-        it). Returns False if no free hive was found.
+        pad: "Claim Hive" is claimed; our own "Make Honey" means we already
+        have that hive. On a claim the hive slot setting is updated for this
+        run (save the preset to keep it). Returns False if no free hive was
+        found, in which case the configured hive slot is kept.
         """
         self.reset_character()
         if self.owns_hive_here():
@@ -515,9 +542,14 @@ class Game:
         end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
         while walked <= end:
             frame = self.grab()
+            slot = min(HIVE_COUNT, max(1, round(
+                (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
+            if vision.make_honey_prompt_visible(frame):
+                log.info("Found your own hive (about hive %d); keeping hive slot %d.",
+                         slot, self.cfg.reconnect.hive_slot)
+                self.reset_character()
+                return True
             if vision.claim_prompt_visible(frame):
-                slot = min(HIVE_COUNT, max(1, round(
-                    (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
                 self.inp.press("e")
                 self.control.sleep(2.0)
                 if vision.claim_prompt_visible(self.grab()):
@@ -532,8 +564,8 @@ class Game:
                     return True
             self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
             walked += HIVE_SCAN_STEP_TILES
-        log.warning("Couldn't find a free hive to claim.")
-        self.notify("No free hive", "Couldn't find a hive to claim on this server.", "warn")
+        log.info("No free hive to claim; assuming you already have hive %d.",
+                 self.cfg.reconnect.hive_slot)
         self.reset_character()
         return False
 

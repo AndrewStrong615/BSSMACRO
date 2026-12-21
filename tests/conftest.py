@@ -59,7 +59,7 @@ def make_game(tmp_path, clock, control):
         frame_fn = frame_fn or (lambda: draw_backpack(blank_frame(), 0))
         state = State(tmp_path / "state.json", clock=clock.now)
         game = Game(cfg=cfg, inp=FakeInput(), screen=FakeScreen(frame_fn),
-                    control=control, state=state,
+                    control=control, state=state, debug_dir=tmp_path / "debug",
                     routes=RouteBook(routes_dir or tmp_path / "routes",
                                      None if not builtin_routes else BUILTIN_ROUTE_DIR))
         game.reset_wait = 0.1
