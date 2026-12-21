@@ -50,6 +50,8 @@ class GatherTrip:
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
+        self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
+        self.skipped: Counter = Counter()   # in reach but not taken, by reason
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
 
@@ -193,6 +195,11 @@ class GatherTask(Task):
                 pass
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
+        gd = self.guard
+        log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
+                 "wall stops %d, edge turnarounds %d", slot.name, dict(trip.tokens),
+                 dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
+                 gd.blocked if gd else 0, gd.ahead if gd else 0)
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
@@ -305,7 +312,9 @@ class GatherTask(Task):
                 return None
             frame = game.grab()
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
-            return pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
+            found = detector.detect(frame)
+            trip.seen.update(t.kind for t in found)
+            return pick_target(found, (frame.shape[1], frame.shape[0]),
                                priorities_for(ai), ai.studs_per_pixel, game.mover.offset,
                                bounds, max_studs=reach, min_priority=ai.min_priority,
                                view_turn=turn)
@@ -323,7 +332,9 @@ class GatherTask(Task):
         t = now()
         grabs[:] = [g for g in grabs if t - g < 60]
         target = None
-        if len(grabs) < ai.hop_max_per_minute:
+        if len(grabs) >= ai.hop_max_per_minute:
+            trip.skipped["rate limit"] += 1
+        else:
             target = scan()
             if target is None and hunting and ai.look_every > 0 and ai.look_steps \
                     and t - last["look"] >= ai.look_every:
@@ -339,6 +350,7 @@ class GatherTask(Task):
         if target and self.box is not None:
             x, z = game.mover.offset
             if not self.box.contains(x + target.dx, z + target.dz):
+                trip.skipped["outside safe area"] += 1
                 target = None     # outside the safe area
         cover = getattr(self, "coverage", None)
         if cover is not None:
@@ -469,6 +481,10 @@ class _Blocked(_OffField):
     """Walking into a wall: keys held but the ground isn't moving."""
 
 
+class _EdgeAhead(_OffField):
+    """The ground just ahead is grass or path: turn before we get there."""
+
+
 class FieldGuard:
     """Notice leaving the field while walking.
 
@@ -482,7 +498,8 @@ class FieldGuard:
     so it's the slower one).
     """
 
-    EVERY = 0.35
+    EVERY = 0.25
+    EDGE_AHEAD = 0.25   # grass/path share ahead that turns us round
 
     def __init__(self, game: "Game", trip: "GatherTrip", seconds: float):
         self.game, self.trip, self.seconds = game, trip, seconds
@@ -499,6 +516,7 @@ class FieldGuard:
         self.patch = None
         self.still_looks = 0
         self.blocked = 0
+        self.ahead = 0
 
     BASE_LOOKS = 8     # looks right after arrival that say what our field looks like
 
@@ -576,6 +594,10 @@ class FieldGuard:
         self.counter = counter
         if not g.mover.held:
             return
+        if moving_keys and vision.edge_ahead(frame, g.mover.held) >= self.EDGE_AHEAD \
+                and vision.off_field_score(frame) < vision.OFF_FIELD_SCORE:
+            self.ahead += 1
+            raise _EdgeAhead(g.mover.held, 0.0, "edge ahead")
         if self.still_looks >= 2:
             self.blocked += 1
             self.still_looks = 0
@@ -593,6 +615,18 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
     """Walk back the way we left: the opposite of the keys held, for as long
     as the counter has been still (plus a margin), then line up again."""
     back = sorted({_OPPOSITE[k] for k in off.keys if k in _OPPOSITE})
+    if isinstance(off, _EdgeAhead):
+        # Not off yet: just stop this leg and keep the safe area off that side.
+        log.debug("Edge ahead walking %s; turning back.", "+".join(off.keys))
+        game.stats.add("edge turnarounds")
+        if box is not None:
+            pull, box.PULL = box.PULL, 0.0
+            try:
+                box.walked_off(*game.mover.offset, off.keys)
+            finally:
+                box.PULL = pull
+        guard.rearm()
+        return False
     if isinstance(off, _Blocked):
         log.info("Blocked walking %s (the ground stopped moving); backing off the wall.",
                  "+".join(off.keys))
