@@ -764,3 +764,43 @@ def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
     near = np.concatenate([corr[:3, :3].ravel(), corr[:3, -2:].ravel(),
                            corr[-2:, :3].ravel(), corr[-2:, -2:].ravel()])
     return bool(near.max() >= peak)
+
+
+# Where the player stands in the gather view, and how the walk keys map to
+# screen directions with the camera facing forward (W is up the screen).
+PLAYER_AT = (0.50, 0.53)
+KEY_DIRS = {"w": (0.0, -1.0), "s": (0.0, 1.0), "a": (-1.0, 0.0), "d": (1.0, 0.0)}
+
+
+def _plain_fraction(reg: np.ndarray) -> float:
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
+    return float(grass.mean() + path.mean())
+
+
+def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17) -> float:
+    """How much of the ground just ahead of the player, the way ``keys``
+    walk, is grass or path: from ``near`` to ``far`` of the screen width out
+    (up and down the screen are foreshortened, so those reach 0.7 as far).
+    andrew wants the macro to turn before it leaves the field, not after."""
+    dx = sum(KEY_DIRS[k][0] for k in keys if k in KEY_DIRS)
+    dy = sum(KEY_DIRS[k][1] for k in keys if k in KEY_DIRS)
+    if dx == 0 and dy == 0:
+        return 0.0
+    n = (dx * dx + dy * dy) ** 0.5
+    dx, dy = dx / n, dy / n * 0.7
+    h, w = frame.shape[:2]
+    px, py = PLAYER_AT[0] * w, PLAYER_AT[1] * h
+    half = 0.04 * w
+    xs, ys = [], []
+    for t in (near, (near + far) / 2, far):
+        xs.append(px + dx * t * w)
+        ys.append(py + dy * t * w)
+    x0 = int(max(0, min(xs) - half * (abs(dy) > 0.1 or 0.5)))
+    x1 = int(min(w, max(xs) + half * (abs(dy) > 0.1 or 0.5)))
+    y0 = int(max(0, min(ys) - half * (abs(dx) > 0.1 or 0.5)))
+    y1 = int(min(h, max(ys) + half * (abs(dx) > 0.1 or 0.5)))
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return 0.0
+    return _plain_fraction(frame[y0:y1, x0:x1, :3].astype(np.int16))

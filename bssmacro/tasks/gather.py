@@ -588,6 +588,10 @@ class _Blocked(_OffField):
     """Walking into a wall: keys held but the ground isn't moving."""
 
 
+class _EdgeAhead(_OffField):
+    """The ground just ahead is grass or path: turn before we get there."""
+
+
 class FieldGuard:
     """Notice leaving the field while walking.
 
@@ -601,7 +605,8 @@ class FieldGuard:
     so it's the slower one).
     """
 
-    EVERY = 0.35
+    EVERY = 0.25
+    EDGE_AHEAD = 0.25   # grass/path share ahead that turns us round
 
     def __init__(self, game: "Game", trip: "GatherTrip", seconds: float):
         self.game, self.trip, self.seconds = game, trip, seconds
@@ -618,6 +623,7 @@ class FieldGuard:
         self.patch = None
         self.still_looks = 0
         self.blocked = 0
+        self.ahead = 0
 
     BASE_LOOKS = 8     # looks right after arrival that say what our field looks like
 
@@ -695,6 +701,10 @@ class FieldGuard:
         self.counter = counter
         if not g.mover.held:
             return
+        if moving_keys and vision.edge_ahead(frame, g.mover.held) >= self.EDGE_AHEAD \
+                and vision.off_field_score(frame) < vision.OFF_FIELD_SCORE:
+            self.ahead += 1
+            raise _EdgeAhead(g.mover.held, 0.0, "edge ahead")
         if self.still_looks >= 2:
             self.blocked += 1
             self.still_looks = 0
@@ -712,6 +722,18 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
     """Walk back the way we left: the opposite of the keys held, for as long
     as the counter has been still (plus a margin), then line up again."""
     back = sorted({_OPPOSITE[k] for k in off.keys if k in _OPPOSITE})
+    if isinstance(off, _EdgeAhead):
+        # Not off yet: just stop this leg and keep the safe area off that side.
+        log.debug("Edge ahead walking %s; turning back.", "+".join(off.keys))
+        game.stats.add("edge turnarounds")
+        if box is not None:
+            pull, box.PULL = box.PULL, 0.0
+            try:
+                box.walked_off(*game.mover.offset, off.keys)
+            finally:
+                box.PULL = pull
+        guard.rearm()
+        return False
     if isinstance(off, _Blocked):
         log.info("Blocked walking %s (the ground stopped moving); backing off the wall.",
                  "+".join(off.keys))
