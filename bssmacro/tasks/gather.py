@@ -198,7 +198,7 @@ class GatherTask(Task):
         to us are taken, since the trip is about to end anyway.
         """
         ai = game.cfg.ai
-        detector = create_detector(ai.model_path, ai.hive_color)
+        detector = create_detector(ai.model_path, ai.hive_color, ai.coin_detours)
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         base = ai.base_pattern if ai.base_pattern in PATTERNS else "snake"
@@ -214,7 +214,7 @@ class GatherTask(Task):
         hunting = not isinstance(detector, CircleTokenDetector) or ai.circle_detours
         if not hunting:
             log.info("AI gather: no token model set, so gathering with the %s "
-                     "pattern only (set ai.model_path for token detours)", ai.base_pattern)
+                     "pattern only (turn on ai.coin_detours or set ai.model_path for token detours)", ai.base_pattern)
 
         def scan() -> None:
             trip.check()

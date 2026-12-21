@@ -6,6 +6,8 @@ Two detectors are available:
   Ultralytics, output shaped ``[1, 4 + classes, N]``) through OpenCV's DNN
   module. Put class names, one per line, in a ``.txt`` file next to the
   model. This is the accurate option if you train or obtain a model.
+* ``CoinTokenDetector`` needs no model either: it finds honey and treat
+  tokens by their colours (checked live). It's the default.
 * ``CircleTokenDetector`` needs no model. Tokens are round, so it finds
   circles with a Hough transform and guesses the token type from its color.
   It is rougher, but works out of the box.
@@ -140,13 +142,89 @@ class OnnxTokenDetector(TokenDetector):
         return tokens
 
 
-def create_detector(model_path: str, hive_color: str) -> TokenDetector:
+class CoinTokenDetector(TokenDetector):
+    """Finds honey and treat tokens by their colours.
+
+    Tokens are coins that spin, so a picture of one only matches it at one
+    angle: matching pictures cropped from andrew's game (data/templates/
+    tokens/) found 2,743 "tokens" in 192 frames, nearly all of them flowers,
+    walls and light. The colours hold at every angle, though:
+
+    * honey: a gold coin (hue 22-32) with an orange-brown drop on it
+      (hue 14-22, darker); stars and leaves are gold without the drop.
+    * treat: a brown biscuit (hue 16-28, saturated, darker) inside a cyan
+      rim (hue 84-100).
+
+    Sizes are for a 1529 px tall window from the AI gather camera (a token
+    is about 50-130 px across there) and are scaled for others. On 104
+    gather frames from pine tree it found 300+ tokens with about two false
+    ones. Near the hive (gold honeycomb) it does see false ones, but it only
+    runs on a field.
+    """
+
+    REF_HEIGHT = 1529
+
+    def __init__(self, scale: float = 0.5,
+                 region: tuple[float, float, float, float] = (0.03, 0.12, 0.97, 0.9)):
+        if cv2 is None:
+            raise RuntimeError("OpenCV is required for the coin token detector")
+        self.scale = scale
+        self.region = region
+
+    def detect(self, frame: np.ndarray) -> list[Token]:
+        h, w = frame.shape[:2]
+        x0, y0 = int(self.region[0] * w), int(self.region[1] * h)
+        x1, y1 = int(self.region[2] * w), int(self.region[3] * h)
+        small = cv2.resize(frame[y0:y1, x0:x1], None, fx=self.scale, fy=self.scale,
+                           interpolation=cv2.INTER_AREA)
+        hsv = cv2.cvtColor(small, cv2.COLOR_RGB2HSV)
+        hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+        area_k = (self.scale * h / self.REF_HEIGHT) ** 2
+        kernel = np.ones((3, 3), np.uint8)
+        found: list[tuple[str, float, float, float, float]] = []
+
+        def blobs(mask, lo, hi):
+            m = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_CLOSE, kernel)
+            n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
+            for i in range(1, n):
+                x, y, bw, bh, area = stats[i]
+                if lo * area_k <= area <= hi * area_k and 0.25 <= bw / bh <= 4:
+                    yield i, lab, int(x), int(y), int(bw), int(bh), int(area)
+
+        gold = (hue >= 22) & (hue <= 32) & (sat >= 165) & (val >= 150)
+        drop = (hue >= 14) & (hue < 22) & (sat >= 150) & (val >= 80) & (val <= 205)
+        for i, lab, x, y, bw, bh, area in blobs(gold | drop, 500, 9000):
+            sub = lab[y:y + bh, x:x + bw] == i
+            g = (gold[y:y + bh, x:x + bw] & sub).sum() / area
+            d = (drop[y:y + bh, x:x + bw] & sub).sum() / area
+            if 0.08 <= d <= 0.55 and g >= 0.35 and area / (bw * bh) >= 0.45:
+                found.append(("honey", x + bw / 2, y + bh / 2, max(bw, bh) / 2, min(1.0, g + d)))
+
+        cyan = (hue >= 84) & (hue <= 100) & (sat >= 100) & (sat <= 180) & (val >= 150)
+        biscuit = (hue >= 16) & (hue <= 28) & (sat >= 165) & (val >= 80) & (val <= 180)
+        for _i, _lab, x, y, bw, bh, area in blobs(biscuit, 400, 9000):
+            p = max(3, int(0.25 * max(bw, bh)))
+            ring = cyan[max(0, y - p):y + bh + p, max(0, x - p):x + bw + p].sum() / area
+            cx, cy, r = x + bw / 2, y + bh / 2, max(bw, bh) / 2
+            near_honey = any(k == "honey" and abs(cx - hx) < r + hr and abs(cy - hy) < r + hr
+                             for k, hx, hy, hr, _ in found)
+            if ring >= 0.15 and area / (bw * bh) >= 0.4 and not near_honey:
+                found.append(("treat", cx, cy, r, min(1.0, ring)))
+
+        return [Token(int(x0 + cx / self.scale), int(y0 + cy / self.scale),
+                      int(r / self.scale), kind, conf)
+                for kind, cx, cy, r, conf in found]
+
+
+def create_detector(model_path: str, hive_color: str, use_coins: bool = True) -> TokenDetector:
     if model_path:
         try:
             return OnnxTokenDetector(model_path)
         except Exception as exc:
             log.warning("Could not load token model %s (%s); using circle detector",
                         model_path, exc)
+    if use_coins:
+        return CoinTokenDetector()
     return CircleTokenDetector(hive_color)
 
 
