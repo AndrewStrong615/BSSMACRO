@@ -282,8 +282,9 @@ class GatherTask(Task):
                 game.mover.walk_to(*self._centre())
 
     def _step_back(self, game: "Game", off: "_OffField") -> None:
-        box = self.box if self._trusted(game) else None
-        if step_back_onto_field(game, off, self.guard, box):
+        if self.box is not None:
+            self.box.remember = self._trusted(game)
+        if step_back_onto_field(game, off, self.guard, self.box):
             self.fixed_at = game.control.now()
 
     TRUST_SECONDS = 20.0   # how long dead reckoning stays good enough to learn the box
@@ -445,6 +446,7 @@ class FieldBox:
 
     def __init__(self, game: "Game", field: str):
         self.game, self.field = game, field
+        self.remember = True
         side = constants.field_extent(field)[0] / 2 - self.MARGIN
         self.x0, self.x1, self.z0, self.z1 = -side, side, -side, side
         saved = game.state.data.get("fieldbox", {}).get(field)
@@ -478,6 +480,12 @@ class FieldBox:
         # The arrival spot is on the field by definition: keep it inside.
         self.x0, self.x1 = min(self.x0, -2.0), max(self.x1, 2.0)
         self.z0, self.z1 = min(self.z0, -2.0), max(self.z1, 2.0)
+        if not self.remember:
+            # Our position is only dead reckoning: good for this trip, not
+            # worth keeping (cannon landings vary by several studs).
+            log.info("Safe area for %s this trip: x %.0f..%.0f, z %.0f..%.0f studs.",
+                     self.field, self.x0, self.x1, self.z0, self.z1)
+            return
         boxes = self.game.state.data.setdefault("fieldbox", {})
         boxes[self.field] = [round(v, 1) for v in (self.x0, self.x1, self.z0, self.z1)]
         self.game.state.save()
@@ -554,21 +562,14 @@ class FieldGuard:
 
     def looks_on_field(self) -> bool:
         """One look: our flowers round the player, no grass or path."""
-        frame = self.game.grab()
-        if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
-            return False
-        return self.base is None or not vision.different_flowers(
-            self.base, vision.flower_signature(frame))
+        return vision.off_field_score(self.game.grab()) < vision.OFF_FIELD_SCORE
 
     def still_off(self, looks: int = 4) -> bool:
         """After stepping back: are we still off our field?"""
         g = self.game
         off = 0
         for _ in range(looks):
-            frame = g.grab()
-            sig = vision.flower_signature(frame)
-            wrong = self.base is not None and vision.different_flowers(self.base, sig)
-            if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE or wrong:
+            if vision.off_field_score(g.grab()) >= vision.OFF_FIELD_SCORE:
                 off += 1
             g.control.sleep(0.3)
         return off >= looks - 1
@@ -587,7 +588,7 @@ class FieldGuard:
         else:
             self.still_looks = 0
         self.patch = patch if moving_keys else None
-        wrong = self.wrong_field(frame)
+        wrong = False   # the flower mix varies too much across mixed fields to stop on (17 fields, Dec 21)
         if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
             self.off_looks += 1
         else:
@@ -610,9 +611,6 @@ class FieldGuard:
         if self.off_looks >= 2:
             self.trips += 1
             raise _OffField(g.mover.held, now - self.last_on)
-        if wrong:
-            self.trips += 1
-            raise _OffField(g.mover.held, now - self.last_on, "different flowers")
         if now - self.last_gain >= self.seconds:
             self.trips += 1
             raise _OffField(g.mover.held, now - self.last_gain, "pollen counter still")
@@ -664,9 +662,12 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
         if not lined_up and box is not None:
             game.mover.walk_to(*box.centre)
         if guard.still_off():
-            # Dropped down a ledge into another field, say: walking back up
-            # won't work. Start again from the hive.
-            raise LeaveField(OFF_FIELD_REASON)
+            # One more go: back to where the route left us, which is on the field.
+            game.mover.walk_to(0.0, 0.0)
+            if guard.still_off():
+                # Dropped down a ledge, say: walking back won't work. Start
+                # again from the hive.
+                raise LeaveField(OFF_FIELD_REASON)
     finally:
         game.mover.guard = guard_fn
         guard.rearm()

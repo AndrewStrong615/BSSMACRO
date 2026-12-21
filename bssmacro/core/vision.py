@@ -694,10 +694,11 @@ def off_field_score(frame: np.ndarray) -> float:
     Fields are flower tiles; round them is flat grass (~80,140,55) and dirt
     paths (~100,82,72). On a field this reads ~0; walked off it, 0.2-0.6
     (live, clover, Dec 21). The player stands about the middle of the gather
-    view, a little below centre.
+    view, a little below centre; a wider box (down to 0.8 h) also took in
+    the grass behind us while we were still on the field (pumpkin, Dec 21).
     """
     h, w = frame.shape[:2]
-    reg = frame[int(h * 0.50):int(h * 0.80), int(w * 0.35):int(w * 0.65), :3].astype(np.int16)
+    reg = frame[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60), :3].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
     path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
@@ -708,7 +709,7 @@ def draw_off_field(frame: np.ndarray) -> np.ndarray:
     """Test helper: plain grass round the player."""
     out = frame.copy()
     h, w = out.shape[:2]
-    out[int(h * 0.50):int(h * 0.80), int(w * 0.35):int(w * 0.65)] = (80, 140, 55)
+    out[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60)] = (80, 140, 55)
     return out
 
 
