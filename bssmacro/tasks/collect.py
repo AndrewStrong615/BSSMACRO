@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING
 
 from .. import constants
+from ..core import vision
 from ..core.patterns import build_pattern
 from .base import Task
 
@@ -86,6 +87,41 @@ class BoosterTask(TimedRouteTask):
 
     def settings(self, game: "Game") -> dict[str, bool]:
         return game.cfg.collect.field_boosters
+
+    def run(self, game: "Game") -> None:
+        if not game.travel(self.route):
+            return
+        game.status(f"Using the {self.item}")
+        for _ in range(3):
+            game.inp.press("e")
+            game.control.sleep(0.6)
+        boosted = self._read_boost(game) if game.cfg.collect.gather_boosted_field else None
+        game.state.mark(self.key)
+        game.stats.add(f"{self.kind} {self.item}")
+        if boosted:
+            game.boosted_field = boosted
+            game.boost_until = game.control.now() + game.cfg.collect.boost_minutes * 60
+            log.info("The %s boosted %s: gathering there for %d min.", self.item, boosted,
+                     game.cfg.collect.boost_minutes)
+        game.reset_character()
+
+    @staticmethod
+    def _read_boost(game: "Game", seconds: float = 10.0) -> str | None:
+        """Read 'Activated "<Field> Boost" x N' off the announcement corner.
+
+        It appears a couple of seconds after pressing E and stays a few
+        seconds (live, Dec 21: 'Activated "Pumpkin Patch Boost" x 2' from the
+        mountain top booster). A read takes ~2.5 s, so a few tries fit.
+        """
+        end = game.control.now() + seconds
+        while game.control.now() < end:
+            text = game.read_text(vision.announcement_region(game.grab()))
+            field = vision.boosted_field(text)
+            if field:
+                return field
+            game.control.sleep(0.5)
+        log.info("Couldn't read which field the booster boosted.")
+        return None
 
 
 class ExtraTask(TimedRouteTask):

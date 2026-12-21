@@ -182,6 +182,14 @@ class WindowsInput(InputBackend):
 
     def _raw_move(self, x: int, y: int) -> None:
         self._user32.SetCursorPos(x, y)
+        # SetCursorPos alone doesn't reach Roblox: its menus only notice a
+        # cursor that a mouse event moved, so clicks on them did nothing
+        # (live, Dec 21: the quest book wouldn't open). Nudge it one pixel
+        # and back with real move events, as Natro does.
+        for dx in (1, -1):
+            inp = self._INPUT(type=0)
+            inp.u.mi = self._MOUSEINPUT(dx, 0, 0, 0x0001, 0, 0)
+            self._send(inp)
 
     def _raw_mouse(self, down: bool) -> None:
         inp = self._INPUT(type=0)

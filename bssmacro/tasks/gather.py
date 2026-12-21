@@ -104,6 +104,13 @@ class GatherTask(Task):
         if game.field_override:
             same = [s for s in fields if s.name == game.field_override]
             return same[0] if same else replace(fields[0], name=game.field_override)
+        if game.boosted_field and game.control.now() < game.boost_until \
+                and game.routes.has(f"hive_to_{game.boosted_field}"):
+            same = [s for s in fields if s.name == game.boosted_field]
+            return same[0] if same else replace(fields[0], name=game.boosted_field)
+        if game.quest_field and game.routes.has(f"hive_to_{game.quest_field}"):
+            same = [s for s in fields if s.name == game.quest_field]
+            return same[0] if same else replace(fields[0], name=game.quest_field)
         slot = fields[self.index % len(fields)]
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)
