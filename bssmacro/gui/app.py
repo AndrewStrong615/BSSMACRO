@@ -103,7 +103,8 @@ class Form:
         if choices:
             widget = ttk.Combobox(parent, textvariable=var, values=choices, width=28)
         else:
-            widget = ttk.Entry(parent, textvariable=var, width=30)
+            widget = ttk.Entry(parent, textvariable=var, width=30,
+                               show="*" if "token" in name else "")
         widget.grid(row=row, column=1, sticky="w")
 
         def get(o=obj, n=name, v=var, c=conv):
@@ -221,6 +222,9 @@ class App:
         self.nb.pack(fill="both", expand=True)
         self.build_tabs()
         self.after_log()
+        # Made up front so the Discord bot (if set up) can !start the macro.
+        self.engine = Engine(self.cfg)
+        self.engine.on_status = self._on_engine_status
         start_hotkeys(hk.start, hk.pause, hk.stop,
                       lambda: root.after(0, self.start),
                       lambda: root.after(0, self.pause),

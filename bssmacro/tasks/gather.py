@@ -4,6 +4,7 @@ gather until it is time to leave, then go home and convert."""
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .. import constants
@@ -100,6 +101,9 @@ class GatherTask(Task):
 
     def next_slot(self, game: "Game") -> FieldSlot:
         fields = game.cfg.gather.fields
+        if game.field_override:
+            same = [s for s in fields if s.name == game.field_override]
+            return same[0] if same else replace(fields[0], name=game.field_override)
         slot = fields[self.index % len(fields)]
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)

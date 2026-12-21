@@ -171,6 +171,10 @@ class DiscordSettings:
     ping_user_id: str = ""
     send_screenshots: bool = True
     critical_pings: bool = True
+    # Two-way bot (see bssmacro/discord_bot.py): control the macro from Discord.
+    bot_token: str = ""
+    bot_channel_id: str = ""
+    bot_allowed_users: list[str] = field(default_factory=list)  # plus ping_user_id
 
 
 @dataclass
