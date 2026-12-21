@@ -160,8 +160,18 @@ class GatherTask(Task):
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
         loops = 0
+        # With drift correction on, check four times a loop: a whole snake
+        # loop (~40 s on pine tree) drifted far enough, live, that the
+        # saturator was out of view by the end of it.
+        parts = 4 if slot.drift_check and len(points) >= 8 else 1
+        step = -(-len(points) // parts)
+        chunks = [points[i:i + step] for i in range(0, len(points), step)]
         while True:
-            game.mover.follow(points, during=trip.check)
+            for n, chunk in enumerate(chunks):
+                game.mover.follow(chunk, during=trip.check)
+                if slot.drift_check and n < len(chunks) - 1 and correct_drift(game):
+                    log.info("Back on the saturator (loop %d, part %d).", loops + 1, n + 1)
+                    game.mover.walk_to(*chunk[-1])
             loops += 1
             if slot.drift_check:
                 # Sprinklers stay put while we're in the field. Re-placing
@@ -261,7 +271,7 @@ def _nearest(points, pos) -> int:
 PLAYER_ANCHOR = (0.48, 0.53)
 
 
-def correct_drift(game: "Game", timeout: float = 1.5, box: float = 0.04) -> bool:
+def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.04) -> bool:
     """Walk back until the saturator is under the player again.
 
     Like Natro Macro's field drift compensation: hold the key toward the
@@ -269,8 +279,8 @@ def correct_drift(game: "Game", timeout: float = 1.5, box: float = 0.04) -> bool
     letting go of each key once that axis is lined up. On success the dead
     reckoning is reset to the field centre. Returns True if we re-centred.
 
-    At most ``timeout`` seconds are walked, so a false match can't take us
-    far; if the saturator isn't seen, nothing moves. And the target must come
+    At most ``timeout`` seconds are walked, and only while the target keeps
+    getting closer (below), so a false match can't take us far; if the saturator isn't seen, nothing moves. And the target must come
     closer as we walk: live on pine tree, something neon blue that moves
     with the player (a bee or effect) stayed put on screen while we held the
     keys and walked us into the pumpkin patch. If 0.35 s of walking doesn't
@@ -289,7 +299,7 @@ def correct_drift(game: "Game", timeout: float = 1.5, box: float = 0.04) -> bool
         while game.control.now() - start < timeout:
             frame = game.grab()
             h, w = frame.shape[:2]
-            hit = vision.find_saturator(frame)
+            hit = vision.find_saturator(frame, near=anchor)
             if hit is None:
                 # Hidden behind the tree, a bee or an effect: wait a little.
                 if lost_since is None:
@@ -332,7 +342,7 @@ def correct_drift(game: "Game", timeout: float = 1.5, box: float = 0.04) -> bool
             game.inp.keys_up(sorted(held - want))
             held = want
             game.control.sleep(0.03)
-        log.debug("Drift: gave up after %.0f s (first seen %s, last %.3f, %.3f)",
+        log.debug("Drift: gave up after %.1f s (first seen %s, last %.3f, %.3f)",
                   timeout, first, fx, fy)
         return False
     finally:

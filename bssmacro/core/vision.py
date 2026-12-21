@@ -509,7 +509,8 @@ SATURATOR_RGB = (1, 216, 255)
 
 
 def find_saturator(frame: np.ndarray, tolerance: int = 50,
-                   min_fraction: float = 0.0004) -> tuple[int, int] | None:
+                   min_fraction: float = 0.0004,
+                   near: tuple[float, float] | None = None) -> tuple[int, int] | None:
     """Centre of the biggest neon-blue saturator blob, or None.
 
     Checked live on pine tree at the normal gather camera: the saturator's
@@ -528,8 +529,15 @@ def find_saturator(frame: np.ndarray, tolerance: int = 50,
     n, _, stats, centroids = cv2.connectedComponentsWithStats(mask)
     if n <= 1:
         return None
-    best = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    if stats[best, cv2.CC_STAT_AREA] < min_fraction * h * w:
+    big = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= min_fraction * h * w]
+    if not big:
         return None
+    if near is None:
+        best = max(big, key=lambda i: stats[i, cv2.CC_STAT_AREA])
+    else:
+        # Like Natro, take the one closest to the player: other players'
+        # saturators in nearby fields glow the same colour.
+        px, py = near[0] * w, near[1] * h - top
+        best = min(big, key=lambda i: (centroids[i][0] - px) ** 2 + (centroids[i][1] - py) ** 2)
     cx, cy = centroids[best]
     return int(cx), int(cy) + top
