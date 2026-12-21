@@ -119,6 +119,8 @@ class GatherTask(Task):
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         game.place_sprinklers()
+        if slot.drift_check or slot.pattern == "ai":
+            remember_saturator(game)
         trip = GatherTrip(game, slot)
         if game.cfg.gather.use_dipper:
             game.inp.mouse_down()
@@ -156,7 +158,8 @@ class GatherTask(Task):
                 # them where dead reckoning *thinks* the centre is (as this
                 # used to every 3 loops) dragged them along with our drift
                 # and walked the pattern off the field (seen live).
-                correct_drift(game)
+                if correct_drift(game):
+                    log.info("Back on the saturator after loop %d.", loops)
                 game.mover.walk_to(0, 0)
 
     # ----------------------------------------------------------------- ai
@@ -249,17 +252,93 @@ def _nearest(points, pos) -> int:
                key=lambda k: (points[k][0] - pos[0]) ** 2 + (points[k][1] - pos[1]) ** 2)
 
 
-def correct_drift(game: "Game") -> None:
-    """If a sprinkler template is captured, use it to fix the position guess."""
-    if not vision.has_template("sprinkler"):
+def remember_saturator(game: "Game") -> None:
+    """Note where the saturator shows on screen while we stand on it.
+
+    Called right after placing sprinklers at the field centre. Drift
+    correction later walks until the saturator is back at this spot, so it
+    works whatever the window size or camera distance, with no setup.
+    """
+    game.saturator_anchor = None
+    if game.cfg.gather.sprinkler != "supreme":
         return
+    game.control.sleep(0.6)  # the saturator takes a moment to appear
+    frame = game.grab()
+    hit = vision.find_saturator(frame)
+    if hit:
+        h, w = frame.shape[:2]
+        game.saturator_anchor = (hit[0] / w, hit[1] / h)
+        log.info("Saturator seen at %.0f%%, %.0f%% of the window",
+                 game.saturator_anchor[0] * 100, game.saturator_anchor[1] * 100)
+    else:
+        log.info("Couldn't see the saturator after placing it; drift correction is off "
+                 "for this trip.")
+
+
+def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.035) -> bool:
+    """Walk back until the saturator is where it was when we placed it.
+
+    Like Natro Macro's field drift compensation: hold the key toward the
+    saturator (screen left = A, up = W) and look again every few frames,
+    letting go of each key once that axis is lined up. On success the dead
+    reckoning is reset to the field centre. Returns True if we re-centred.
+    """
+    anchor = getattr(game, "saturator_anchor", None)
+    if anchor is None:
+        return _correct_drift_template(game)
+    held: set[str] = set()
+    lost_since = None
+    start = game.control.now()
+    try:
+        while game.control.now() - start < timeout:
+            frame = game.grab()
+            h, w = frame.shape[:2]
+            hit = vision.find_saturator(frame)
+            if hit is None:
+                # Hidden behind the tree, a bee or an effect: wait a little.
+                if lost_since is None:
+                    lost_since = game.control.now()
+                    game.inp.keys_up(sorted(held))
+                    held.clear()
+                if game.control.now() - lost_since > 0.6:
+                    return False
+                game.control.sleep(0.05)
+                continue
+            lost_since = None
+            fx, fy = hit[0] / w - anchor[0], hit[1] / h - anchor[1]
+            want = set()
+            if fx < -box:
+                want.add("a")
+            elif fx > box:
+                want.add("d")
+            if fy < -box:
+                want.add("w")
+            elif fy > box:
+                want.add("s")
+            if not want:
+                game.mover.x = game.mover.z = 0.0
+                return True
+            game.inp.keys_down(sorted(want - held))
+            game.inp.keys_up(sorted(held - want))
+            held = want
+            game.control.sleep(0.03)
+        return False
+    finally:
+        game.inp.keys_up(sorted(held))
+
+
+def _correct_drift_template(game: "Game") -> bool:
+    """Older fallback: a captured sprinkler template fixes the position guess."""
+    if not vision.has_template("sprinkler"):
+        return False
     frame = game.grab()
     hit = vision.find_template(frame, "sprinkler", threshold=0.7)
     if not hit:
-        return
+        return False
     h, w = frame.shape[:2]
     spp = game.cfg.ai.studs_per_pixel
     # The sprinkler marks the field center, so our offset is minus its offset.
     sx = (hit[0] - w * 0.5) * spp
     sz = (h * 0.55 - hit[1]) * spp
     game.mover.x, game.mover.z = -sx, -sz
+    return True

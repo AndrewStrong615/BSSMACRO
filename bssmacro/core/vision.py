@@ -500,3 +500,36 @@ def template_visible(frame: np.ndarray, name: str, threshold: float = 0.85,
 
 def has_template(name: str) -> bool:
     return _load_template(name) is not None
+
+
+# The Supreme Saturator's neon light, as Natro Macro's field drift
+# compensation looks for it (nm_image_assets/fdc/saturator.png: solid
+# (1, 216, 255), matched with a variation of 50).
+SATURATOR_RGB = (1, 216, 255)
+
+
+def find_saturator(frame: np.ndarray, tolerance: int = 50,
+                   min_fraction: float = 0.0004) -> tuple[int, int] | None:
+    """Centre of the biggest neon-blue saturator blob, or None.
+
+    Checked live on pine tree at the normal gather camera: the saturator's
+    glowing body is the largest solid patch of this colour on screen (about
+    0.3-1% of the window nearby, 0.03-0.15% across the field); bubbles and
+    ring effects only leave small specks, which ``min_fraction`` drops. The
+    top UI bar and the hotbar are ignored.
+    """
+    if cv2 is None:
+        return None
+    h, w = frame.shape[:2]
+    top, bottom = int(h * 0.08), int(h * 0.9)
+    region = frame[top:bottom].astype(np.int16)
+    mask = (np.abs(region - np.array(SATURATOR_RGB, dtype=np.int16)).max(axis=2)
+            <= tolerance).astype(np.uint8)
+    n, _, stats, centroids = cv2.connectedComponentsWithStats(mask)
+    if n <= 1:
+        return None
+    best = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    if stats[best, cv2.CC_STAT_AREA] < min_fraction * h * w:
+        return None
+    cx, cy = centroids[best]
+    return int(cx), int(cy) + top

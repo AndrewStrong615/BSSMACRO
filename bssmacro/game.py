@@ -71,6 +71,9 @@ class Game:
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
         self.at_hive = False
         self.current_field: str | None = None
+        # Where the saturator shows on screen while we stand on it (window
+        # fractions), noted after placing it; used by drift correction.
+        self.saturator_anchor: tuple[float, float] | None = None
         # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
         # for the rest of the session instead of wasting a minute each time.
         self.cannon_misses = 0

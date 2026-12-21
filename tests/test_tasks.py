@@ -460,3 +460,48 @@ def test_ai_gather_levels_the_camera_again(make_game):
         pass
     keys = game.inp.pressed_keys()
     assert keys.count("pagedown") == 2 and keys.count("pageup") == 2
+
+
+def _saturator_frame(x, y, w=1280, h=720):
+    import numpy as np
+
+    from bssmacro.core.vision import SATURATOR_RGB
+
+    f = np.full((h, w, 3), 90, dtype=np.uint8)
+    f[y - 15:y + 15, x - 15:x + 15] = SATURATOR_RGB
+    return f
+
+
+def test_find_saturator_picks_the_big_blob():
+    import numpy as np
+
+    from bssmacro.core import vision
+
+    f = _saturator_frame(800, 400)
+    f[300:302, 200:202] = vision.SATURATOR_RGB  # a speck from a bubble
+    assert vision.find_saturator(f) == (799, 399) or vision.find_saturator(f) == (800, 400)
+    assert vision.find_saturator(np.full((720, 1280, 3), 90, np.uint8)) is None
+
+
+def test_correct_drift_walks_toward_the_saturator(make_game, clock):
+    from bssmacro.tasks.gather import correct_drift
+
+    # The saturator starts up and to the left of where we placed it and
+    # comes back to the anchor as we walk W + A.
+    pos = {"x": 500, "y": 300}
+
+    def frame():
+        held = game.inp.held
+        if "a" in held:
+            pos["x"] += 20
+        if "w" in held:
+            pos["y"] += 20
+        return _saturator_frame(min(pos["x"], 640), min(pos["y"], 400))
+
+    game = make_game(frame_fn=frame)
+    game.saturator_anchor = (640 / 1280, 400 / 720)
+    game.mover.x, game.mover.z = 7.0, -3.0
+    assert correct_drift(game)
+    assert game.mover.offset == (0.0, 0.0)
+    assert {"a", "w"} <= set(game.inp.pressed_keys())
+    assert not game.inp.held
