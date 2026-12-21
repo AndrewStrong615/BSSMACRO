@@ -29,6 +29,7 @@ NAV = [
         ("home", "Home", None, ""),
         ("gather", "Gather", None, ""),
         ("ai", "AI gather", "ai", "Used by fields whose pattern is AI gather."),
+        ("training", "Training", "training", "Teach the AI from its own runs."),
         ("convert", "Convert", "convert", "When to go home and make honey."),
         ("hotbar", "Hotbar", "hotbar", "Items to use on a timer."),
     ]),

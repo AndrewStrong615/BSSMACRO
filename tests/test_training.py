@@ -1,0 +1,288 @@
+"""Learning from runs: trip log, pattern tuner, frame recorder, labels, token model."""
+
+import json
+import random
+
+import numpy as np
+import pytest
+
+import bssmacro.training as training
+from bssmacro.config import Config, FieldSlot, TrainingSettings
+from bssmacro.core.tokens import OnnxTokenDetector, Token
+from bssmacro.tasks.gather import GatherTask
+from bssmacro.training import CLASSES
+from bssmacro.training import dataset as ds
+from bssmacro.training.labeler import LabelSession
+from bssmacro.training.recorder import FrameRecorder
+from bssmacro.training.triplog import TripLog, TripRecord
+from bssmacro.training.tuner import PatternTuner, parse_sizes, token_report
+
+from .conftest import blank_frame, draw_backpack
+from .test_tasks import save_route
+
+
+def rec(size=0.6, rate=10.0, field="pine tree", pattern="snake", reason="backpack 95%", **kw):
+    minutes = 5.0
+    return TripRecord(field=field, pattern=pattern, size=size, width=3, seconds=minutes * 60,
+                      start_pct=0, end_pct=int(rate * minutes), reason=reason, **kw)
+
+
+# ---------------------------------------------------------------- trip log
+def test_trip_rate_and_fairness():
+    assert rec(rate=10).rate == pytest.approx(10.0)
+    assert rec().fair()
+    assert not rec(reason="disconnected").fair()
+    assert not rec(reason="backpack stopped changing (lost?)").fair()
+    assert not rec(boosted=True).fair()
+    short = TripRecord("rose", "snake", 0.6, 3, 10, 0, 5, "time limit")
+    assert short.rate is None and not short.fair()
+
+
+def test_trip_log_round_trip(tmp_path):
+    log = TripLog(tmp_path / "t.jsonl")
+    log.append(rec(tokens={"honey": 2}))
+    log.append(rec(size=0.7))
+    (tmp_path / "t.jsonl").open("a").write("not json\n")
+    got = log.read()
+    assert [r.size for r in got] == [0.6, 0.7]
+    assert got[0].tokens == {"honey": 2}
+
+
+# ------------------------------------------------------------------- tuner
+def test_parse_sizes():
+    assert parse_sizes("0.5, 0.6;0.6, x, 2") == [0.5, 0.6]
+
+
+def test_tuner_tries_every_size_then_keeps_the_best(tmp_path):
+    s = TrainingSettings(tune_sizes="0.5, 0.7", min_trials=2, explore=0.0)
+    log = TripLog(tmp_path / "t.jsonl")
+    tuner = PatternTuner(s, log, rng=random.Random(1))
+    slot = FieldSlot(name="pine tree", size=0.7)
+    first = tuner.choose(slot)
+    assert first.size == 0.7          # its own size goes first
+    for size, rate in [(0.7, 8), (0.7, 9), (0.5, 12)]:
+        tuner.observe(rec(size=size, rate=rate))
+    assert tuner.choose(slot).size == 0.5   # 0.5 still needs a second trip
+    tuner.observe(rec(size=0.5, rate=11))
+    assert tuner.choose(slot).size == 0.5   # best mean
+    tuner.observe(rec(size=0.5, rate=11, field="rose"))   # other fields don't count
+    assert "0.5" in tuner.report()
+
+
+def test_tuner_explores_and_skips_unfair_trips(tmp_path):
+    log = TripLog(tmp_path / "t.jsonl")
+    for size, rate in [(0.5, 5), (0.5, 5), (0.7, 9), (0.7, 9)]:
+        log.append(rec(size=size, rate=rate))
+    log.append(rec(size=0.5, rate=99, boosted=True))
+    s = TrainingSettings(tune_sizes="0.5, 0.7", min_trials=2, explore=1.0)
+    tuner = PatternTuner(s, log, rng=random.Random(0))
+    picks = {tuner.choose(FieldSlot(name="pine tree")).size for _ in range(30)}
+    assert picks == {0.5, 0.7}
+    s.explore = 0.0
+    assert tuner.choose(FieldSlot(name="pine tree")).size == 0.7
+
+
+def test_tuner_patterns_only_for_pattern_fields(tmp_path):
+    s = TrainingSettings(tune_sizes="0.6", tune_patterns="snake, bogus, lines")
+    tuner = PatternTuner(s, TripLog(tmp_path / "t.jsonl"), valid_patterns={"snake", "lines"})
+    assert tuner.arms(FieldSlot(pattern="snake")) == [("snake", 0.6), ("lines", 0.6)]
+    assert tuner.arms(FieldSlot(pattern="ai")) == [("ai", 0.6)]
+
+
+def test_token_report():
+    assert "honey 1.5" in token_report([rec(tokens={"honey": 2}), rec(tokens={"honey": 1})])
+
+
+# ------------------------------------------------------- gather integration
+def _gather_cfg(**training_kw):
+    cfg = Config()
+    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="snake", max_backpack=90,
+                                   gather_minutes=30)]
+    cfg.convert.max_backpack = 95
+    cfg.convert.balloon_wait = 0
+    cfg.convert.convert_timeout = 5
+    for k, v in training_kw.items():
+        setattr(cfg.training, k, v)
+    return cfg
+
+
+def _filling_frame():
+    level = {"pct": 10.0}
+
+    def frame():
+        level["pct"] = min(100.0, level["pct"] + 0.2)
+        return draw_backpack(blank_frame(), int(level["pct"]))
+    return frame
+
+
+def test_gather_logs_each_trip(make_game):
+    game = make_game(_gather_cfg(), _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    GatherTask().run(game)
+    (trip,) = TripLog(training.TRIP_LOG).read()
+    assert trip.field == "pine tree" and trip.pattern == "snake"
+    assert trip.reason.startswith("backpack")
+    assert trip.start_pct is not None and trip.end_pct >= 90
+    assert trip.rate and trip.rate > 0
+
+
+def test_gather_auto_tune_changes_the_size(make_game):
+    game = make_game(_gather_cfg(auto_tune=True, tune_sizes="0.5, 0.8", log_trips=False),
+                     _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    task = GatherTask()
+    task.run(game)
+    assert task.tuner is not None
+    assert not training.TRIP_LOG.exists()                # logging was off
+    assert sum(len(v) for v in task.tuner.rates["pine tree"].values()) == 1
+
+
+def test_gather_records_frames(make_game, monkeypatch):
+    pytest.importorskip("cv2")
+    game = make_game(_gather_cfg(record_frames=True, record_every=1.0), _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    task = GatherTask()
+    task.run(game)
+    files = list(training.FRAME_DIR.glob("pine-tree_*.jpg"))
+    assert files and task.recorder.saved == len(files)
+
+
+def test_recorder_respects_interval_and_cap(tmp_path):
+    pytest.importorskip("cv2")
+    t = {"v": 1000.0}
+    r = FrameRecorder(every=2, scale=0.5, max_frames=2, folder=tmp_path, clock=lambda: t["v"])
+    frame = blank_frame(200, 100)
+    assert r.offer(frame, "rose", 0.0)
+    t["v"] += 1
+    assert r.offer(frame, "rose", 1.0) is None       # too soon
+    t["v"] += 1
+    assert r.offer(frame, "rose", 2.0)
+    t["v"] += 1
+    assert r.offer(frame, "rose", 9.0) is None       # cap reached
+    assert len(list(tmp_path.glob("*.jpg"))) == 2
+
+
+# ------------------------------------------------------------------ labels
+def test_box_yolo_round_trip():
+    b = ds.Box(2, 10, 20, 50, 40)
+    line = b.to_yolo(200, 100)
+    back = ds.Box.from_yolo(line, 200, 100)
+    assert back.cls == 2 and back.name == "focus"
+    assert (back.x0, back.y0, back.x1, back.y1) == pytest.approx((10, 20, 50, 40))
+    assert ds.Box.from_yolo("garbage", 1, 1) is None
+    assert ds.class_index("Blue Boost") == 0 and ds.class_index("rage") == CLASSES.index("other")
+
+
+def _fake_frames(folder, names):
+    folder.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        (folder / n).write_bytes(b"jpg")
+
+
+def test_build_dataset_keeps_runs_together(tmp_path):
+    frames, labels = tmp_path / "f", tmp_path / "l"
+    names = [f"rose_{1_000_000 + i * 1000}.jpg" for i in range(5)] + \
+            [f"pine-tree_{9_000_000 + i * 1000}.jpg" for i in range(5)] + ["rose_5000000.jpg"]
+    _fake_frames(frames, names)
+    for n in names[:-1]:
+        ds.write_labels(frames / n, [ds.Box(0, 1, 1, 9, 9)], (100, 100), labels)
+    data = ds.build(tmp_path / "out", 0.4, frame_dir=frames, label_dir=labels)
+    text = data.read_text()
+    assert "0: blue boost" in text and "train: images/train" in text
+    train = {p.name for p in (tmp_path / "out/images/train").iterdir()}
+    val = {p.name for p in (tmp_path / "out/images/val").iterdir()}
+    assert len(train) + len(val) == 10 and "rose_5000000.jpg" not in train | val
+    # The rose run and the pine run each land wholly on one side.
+    for prefix in ("rose_", "pine-tree_"):
+        sides = {("t" if n in train else "v") for n in names[:-1] if n.startswith(prefix)}
+        assert len(sides) == 1
+    assert ds.counts(frames, labels)["blue boost"] == 10
+
+
+def test_build_without_labels_explains(tmp_path):
+    with pytest.raises(ValueError):
+        ds.build(tmp_path / "o", frame_dir=tmp_path / "f", label_dir=tmp_path / "l")
+
+
+class FakeDetector:
+    def detect(self, frame):
+        return [Token(50, 40, 10, "honey"), Token(10, 10, 5, "weird")]
+
+
+def test_label_session_suggests_saves_and_edits(tmp_path):
+    frames, labels = tmp_path / "f", tmp_path / "l"
+    _fake_frames(frames, ["rose_1.jpg", "rose_2.jpg"])
+    s = LabelSession(frames, labels, FakeDetector(), loader=lambda p: blank_frame(100, 80))
+    assert s.open(s.first_unlabelled())
+    assert [b.name for b in s.boxes] == ["honey", "other"] and s.suggested == {0, 1}
+    i = s.hit(50, 40)
+    s.set_class(i, CLASSES.index("blue boost"))
+    s.remove(s.hit(10, 10))
+    s.add(2, 80, 70, 60, 60)
+    s.save()
+    assert s.done() == 1 and s.first_unlabelled() == 1
+    s.open(0)                                   # saved labels win over suggestions
+    assert [b.name for b in s.boxes] == ["blue boost", "focus"] and not s.suggested
+
+
+# ------------------------------------------------------------- token model
+class FakeNet:
+    def __init__(self, rows):
+        self.rows = np.array(rows, dtype=np.float32).T[None]   # [1, 4+C, N]
+
+    def setInput(self, blob):
+        self.blob = blob
+
+    def forward(self):
+        return self.rows
+
+
+def test_onnx_detector_undoes_the_letterbox(tmp_path):
+    pytest.importorskip("cv2")
+    det = OnnxTokenDetector.__new__(OnnxTokenDetector)
+    det.classes, det.input_size, det.conf, det.nms = ["blue boost", "other"], 640, 0.3, 0.45
+    # A 1280x640 frame letterboxes to 640x320 with 160 px of padding on top
+    # and bottom. A token at (320, 320) in the model is at (640, 320) on screen.
+    det.net = FakeNet([[320, 320, 20, 20, 0.9, 0.1], [100, 300, 20, 20, 0.1, 0.8]]
+                      + [[0, 0, 5, 5, 0.1, 0.1]] * 20)
+    toks = det.detect(np.zeros((640, 1280, 3), np.uint8))
+    by = {t.kind: t for t in toks}
+    assert set(by) == {"blue boost", "generic"}
+    assert (by["blue boost"].x, by["blue boost"].y) == pytest.approx((640, 320), abs=2)
+    assert det.net.blob.shape == (1, 3, 640, 640)
+
+
+def test_onnx_detector_reads_sidecar(tmp_path, monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    from bssmacro.training.train import write_sidecars
+    model = tmp_path / "tokens.onnx"
+    model.write_bytes(b"")
+    write_sidecars(model, 960)
+    assert json.loads(model.with_suffix(".json").read_text())["imgsz"] == 960
+    monkeypatch.setattr(cv2.dnn, "readNetFromONNX", lambda p: FakeNet([[0, 0, 1, 1] + [0] * 14]))
+    det = OnnxTokenDetector(str(model))
+    assert det.input_size == 960 and det.classes == CLASSES
+
+
+def test_training_command_runs(tmp_path, capsys):
+    from bssmacro.__main__ import main
+    preset = tmp_path / "p.yaml"
+    Config().save(preset)
+    TripLog(training.TRIP_LOG).append(rec(tokens={"blue boost": 1}))
+    assert main(["--preset", str(preset), "training"]) == 0
+    out = capsys.readouterr().out
+    assert "Gather trips logged: 1" in out and "blue boost" in out
+
+
+def test_rate_counts_the_whole_cycle():
+    r = rec(rate=10)                         # 50% in 5 min of gathering
+    r.cycle_seconds = 600                    # plus 5 min of walking and converting
+    assert r.fill_rate == pytest.approx(10.0) and r.rate == pytest.approx(5.0)
+
+
+def test_logged_trip_has_cycle_time(make_game):
+    game = make_game(_gather_cfg(), _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    GatherTask().run(game)
+    (trip,) = TripLog(training.TRIP_LOG).read()
+    assert trip.cycle_seconds > trip.seconds

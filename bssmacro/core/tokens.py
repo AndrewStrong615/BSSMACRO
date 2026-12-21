@@ -1,6 +1,6 @@
 """Token detection and target picking for AI gathering.
 
-Two detectors are available:
+Three detectors are available:
 
 * ``OnnxTokenDetector`` runs a YOLO-style ONNX model (the kind exported by
   Ultralytics, output shaped ``[1, 4 + classes, N]``) through OpenCV's DNN
@@ -18,6 +18,7 @@ returns where to walk, already clamped to the field.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from dataclasses import dataclass
@@ -98,29 +99,56 @@ class CircleTokenDetector(TokenDetector):
 
 
 class OnnxTokenDetector(TokenDetector):
-    """YOLO-style ONNX model via OpenCV DNN (no extra dependencies)."""
+    """YOLO-style ONNX model via OpenCV DNN (no extra dependencies).
 
-    def __init__(self, model_path: str, input_size: int = 640,
+    ``python -m bssmacro train-tokens`` writes such a model with two files
+    beside it: ``.json`` (class names and the input size it was trained at)
+    and ``.txt`` (class names, one per line, for models from elsewhere).
+    Frames are letterboxed (scaled to fit, padded grey) like Ultralytics
+    does in training, so tokens keep their shape.
+    """
+
+    def __init__(self, model_path: str, input_size: int | None = None,
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
             raise RuntimeError("OpenCV is required for the ONNX token model")
         self.net = cv2.dnn.readNetFromONNX(model_path)
+        self.classes: list[str] = []
+        size = 640
+        meta = Path(model_path).with_suffix(".json")
         names = Path(model_path).with_suffix(".txt")
-        self.classes = names.read_text().split("\n") if names.exists() else []
-        self.classes = [c.strip() for c in self.classes if c.strip()]
-        self.input_size = input_size
+        if meta.exists():
+            try:
+                info = json.loads(meta.read_text())
+                self.classes = [str(c) for c in info.get("classes", [])]
+                size = int(info.get("imgsz", size))
+            except (ValueError, TypeError):
+                log.warning("Could not read %s", meta)
+        if not self.classes and names.exists():
+            self.classes = [c.strip() for c in names.read_text().split("\n") if c.strip()]
+        self.input_size = int(input_size or size)
         self.conf = conf_threshold
         self.nms = nms_threshold
 
-    def detect(self, frame: np.ndarray) -> list[Token]:
+    def letterbox(self, frame: np.ndarray) -> tuple[np.ndarray, float, int, int]:
         h, w = frame.shape[:2]
-        blob = cv2.dnn.blobFromImage(frame, 1 / 255.0,
-                                     (self.input_size, self.input_size), swapRB=False)
+        s = self.input_size
+        r = min(s / w, s / h)
+        nw, nh = max(1, round(w * r)), max(1, round(h * r))
+        px, py = (s - nw) // 2, (s - nh) // 2
+        out = np.full((s, s, 3), 114, dtype=np.uint8)
+        out[py:py + nh, px:px + nw] = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_AREA)
+        return out, r, px, py
+
+    def detect(self, frame: np.ndarray) -> list[Token]:
+        img, r, px, py = self.letterbox(frame)
+        # Frames are RGB already, which is what Ultralytics trains on.
+        blob = cv2.dnn.blobFromImage(img, 1 / 255.0, (self.input_size, self.input_size),
+                                     swapRB=False)
         self.net.setInput(blob)
         out = self.net.forward()
         preds = out[0].T if out.shape[1] < out.shape[2] else out[0]
         boxes, scores, ids = [], [], []
-        sx, sy = w / self.input_size, h / self.input_size
         for row in preds:
             cls_scores = row[4:]
             cid = int(np.argmax(cls_scores))
@@ -128,8 +156,8 @@ class OnnxTokenDetector(TokenDetector):
             if score < self.conf:
                 continue
             cx, cy, bw, bh = row[:4]
-            boxes.append([int((cx - bw / 2) * sx), int((cy - bh / 2) * sy),
-                          int(bw * sx), int(bh * sy)])
+            boxes.append([int((cx - bw / 2 - px) / r), int((cy - bh / 2 - py) / r),
+                          int(bw / r), int(bh / r)])
             scores.append(score)
             ids.append(cid)
         keep = cv2.dnn.NMSBoxes(boxes, scores, self.conf, self.nms) if boxes else []
@@ -137,8 +165,9 @@ class OnnxTokenDetector(TokenDetector):
         for i in np.array(keep).flatten():
             x, y, bw, bh = boxes[i]
             name = self.classes[ids[i]] if ids[i] < len(self.classes) else "generic"
+            name = name.lower()
             tokens.append(Token(x + bw // 2, y + bh // 2, max(bw, bh) // 2,
-                                name.lower(), scores[i]))
+                                "generic" if name == "other" else name, scores[i]))
         return tokens
 
 
@@ -217,11 +246,13 @@ class CoinTokenDetector(TokenDetector):
 
 
 def create_detector(model_path: str, hive_color: str, use_coins: bool = True) -> TokenDetector:
-    if model_path:
+    if model_path and not Path(model_path).exists():
+        log.warning("Token model %s not found; using the colour detectors", model_path)
+    elif model_path:
         try:
             return OnnxTokenDetector(model_path)
         except Exception as exc:
-            log.warning("Could not load token model %s (%s); using circle detector",
+            log.warning("Could not load token model %s (%s); using the colour detectors",
                         model_path, exc)
     if use_coins:
         return CoinTokenDetector()

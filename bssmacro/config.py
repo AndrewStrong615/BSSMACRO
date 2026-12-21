@@ -87,6 +87,22 @@ class AIGatherSettings:
 
 
 @dataclass
+class TrainingSettings:
+    """Teaching the macro from its own runs (see bssmacro/training)."""
+
+    record_frames: bool = False     # save gather screenshots to label for the token model
+    record_every: float = 4.0       # seconds between saved screenshots
+    record_scale: float = 0.5       # shrink saved screenshots (0.5 = half size)
+    max_frames: int = 3000          # stop saving once this many are on disk
+    log_trips: bool = True          # write every gather trip to data/training/trips.jsonl
+    auto_tune: bool = False         # learn the pattern size that makes honey fastest per field
+    tune_sizes: str = "0.5, 0.6, 0.7, 0.8"  # pattern sizes to try
+    tune_patterns: str = ""         # patterns to try too (empty = keep each field's own)
+    explore: float = 0.2            # how often to try a setup that isn't the best yet
+    min_trials: int = 2             # trips each setup gets before it is judged
+
+
+@dataclass
 class ConvertSettings:
     convert_balloon: bool = True
     min_minutes: float = 0.0
@@ -244,6 +260,7 @@ class CaptureSettings:
 class Config:
     gather: GatherSettings = field(default_factory=GatherSettings)
     ai: AIGatherSettings = field(default_factory=AIGatherSettings)
+    training: TrainingSettings = field(default_factory=TrainingSettings)
     convert: ConvertSettings = field(default_factory=ConvertSettings)
     hotbar: list[HotbarSlot] = field(default_factory=lambda: [
         HotbarSlot(slot=i) for i in range(2, 8)])

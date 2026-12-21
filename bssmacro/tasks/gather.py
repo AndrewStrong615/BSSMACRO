@@ -4,6 +4,7 @@ gather until it is time to leave, then go home and convert."""
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,10 @@ from ..config import FieldSlot
 from ..core import vision
 from ..core.patterns import PATTERNS, build_pattern
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target
+from .. import training
+from ..training.recorder import FrameRecorder
+from ..training.triplog import TripLog, TripRecord
+from ..training.tuner import PatternTuner
 from .base import Task
 from .system import convert_due, use_due_gather_buffs
 
@@ -43,6 +48,10 @@ class GatherTrip:
         self._last_change = self.start
         self._last_counter = None
         self.backpack = 0
+        self.first_pct: int | None = None   # first backpack reading (for the trip log)
+        self.tokens: Counter = Counter()    # tokens detoured for, by kind
+        self.haste: list[int] = []          # haste stacks seen at each check
+        self.recorder: FrameRecorder | None = None
 
     def elapsed(self) -> float:
         return self.game.control.now() - self.start
@@ -60,6 +69,11 @@ class GatherTrip:
         frame = g.grab()
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
             raise LeaveField("disconnected")
+        if self.recorder is not None:
+            self.recorder.offer(frame, self.slot.name, now)
+        buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
+        if buffs is not None:
+            self.haste.append(int(getattr(buffs, "haste", 0)))
         pct = vision.backpack_percent(frame, g.cfg.capture.backpack_offset)
         minutes = (now - g.last_convert) / 60
         if pct is None:
@@ -69,6 +83,8 @@ class GatherTrip:
                 raise LeaveField(f"convert rule ({minutes:.0f} min)")
         else:
             self.backpack = pct
+            if self.first_pct is None:
+                self.first_pct = pct
             if pct != self._last_pct:
                 self._last_pct, self._last_change = pct, now
             counter = vision.pollen_counter(frame)
@@ -91,6 +107,8 @@ class GatherTask(Task):
 
     def __init__(self):
         self.index = 0
+        self.recorder: FrameRecorder | None = None
+        self.tuner: PatternTuner | None = None
 
     def enabled(self, game: "Game") -> bool:
         g = game.cfg.gather
@@ -117,7 +135,14 @@ class GatherTask(Task):
         return slot
 
     def run(self, game: "Game") -> None:
+        cycle_start = game.control.now()
         slot = self.next_slot(game)
+        tcfg = game.cfg.training
+        if tcfg.auto_tune:
+            if self.tuner is None:
+                self.tuner = PatternTuner(tcfg, TripLog(training.TRIP_LOG),
+                                          valid_patterns=PATTERNS)
+            slot = self.tuner.choose(slot)
         if not game.go_to_field(slot.name):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
@@ -135,6 +160,11 @@ class GatherTask(Task):
             tilt = max(0, int(game.cfg.gather.drift_tilt)) if slot.drift_check else 0
         game.mover.look_down(tilt)
         trip = GatherTrip(game, slot)
+        if tcfg.record_frames:
+            if self.recorder is None:
+                self.recorder = FrameRecorder(tcfg.record_every, tcfg.record_scale,
+                                              tcfg.max_frames, training.FRAME_DIR)
+            trip.recorder = self.recorder
         if game.cfg.gather.use_dipper:
             game.inp.mouse_down()
         reason = "stopped"
@@ -160,9 +190,41 @@ class GatherTask(Task):
         log.info("Leaving %s: %s", slot.name, reason)
         game.stats.add("gather trips")
         if reason == "disconnected":
+            self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
-        game.return_to_hive(slot.return_method)
-        game.convert()
+        try:
+            game.return_to_hive(slot.return_method)
+            game.convert()
+        except BaseException:
+            self._log_trip(game, slot, trip, "stopped", 0.0)
+            raise
+        self._log_trip(game, slot, trip, reason, game.control.now() - cycle_start)
+
+    def _log_trip(self, game: "Game", slot: FieldSlot, trip: GatherTrip, reason: str,
+                  cycle_seconds: float) -> None:
+        tcfg = game.cfg.training
+        if not (tcfg.log_trips or tcfg.auto_tune):
+            return
+        try:
+            boosted = (game.boosted_field == slot.name
+                       and game.control.now() < game.boost_until)
+            rec = TripRecord(
+                field=slot.name, pattern=slot.pattern, size=slot.size, width=slot.width,
+                seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,
+                end_pct=trip.backpack if trip.first_pct is not None else None,
+                reason=reason, tokens=dict(trip.tokens), boosted=boosted,
+                haste=round(sum(trip.haste) / len(trip.haste), 2) if trip.haste else 0.0,
+                cycle_seconds=round(cycle_seconds, 1))
+            if tcfg.log_trips:
+                TripLog(training.TRIP_LOG).append(rec)
+            if self.tuner is not None:
+                self.tuner.observe(rec)
+            if rec.rate is not None:
+                log.info("Trip: %s %s@%g made %.1f%% of a bag of honey per minute "
+                         "(%.1f%%/min in the field)", slot.name, slot.pattern, slot.size,
+                         rec.rate, rec.fill_rate)
+        except Exception as exc:  # noqa: BLE001 - bookkeeping must never stop gathering
+            log.warning("Could not log the trip: %s", exc)
 
     # ------------------------------------------------------------ pattern
     def _pattern_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
@@ -255,6 +317,7 @@ class GatherTask(Task):
                 log.debug("AI: %s token %.1f studs away", t.token.kind,
                           (t.dx ** 2 + t.dz ** 2) ** 0.5)
                 game.stats.add(f"tokens: {t.token.kind}")
+                trip.tokens[t.token.kind] += 1
                 detours.append(game.control.now())
                 game.mover.walk(t.dx, t.dz)
                 trip.check()
