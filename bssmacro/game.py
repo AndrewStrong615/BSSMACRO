@@ -71,9 +71,6 @@ class Game:
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
         self.at_hive = False
         self.current_field: str | None = None
-        # Where the saturator shows on screen while we stand on it (window
-        # fractions), noted after placing it; used by drift correction.
-        self.saturator_anchor: tuple[float, float] | None = None
         # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
         # for the rest of the session instead of wasting a minute each time.
         self.cannon_misses = 0
@@ -147,6 +144,7 @@ class Game:
         self.control.sleep(0.3)
         self.inp.press("enter")
         self.control.sleep(self.reset_wait)
+        self.set_camera_pitch()
         self.face_hive()
         if self.cfg.character.reset_turn_offset:
             self.mover.turn(self.cfg.character.reset_turn_offset)
@@ -168,6 +166,24 @@ class Game:
             self.control.sleep(0.2)
         log.info("Facing the hive (hive score %.2f before turning, %.2f after)",
                  here, turned)
+
+    def set_camera_pitch(self) -> None:
+        """Put the camera at the same height every reset, whatever it was.
+
+        Roblox keeps the camera pitch through a respawn, so anything that
+        tilted it (a person, a stopped trip) would change every later screen
+        check. Like Natro Macro, go to the bottom limit, then step back up a
+        fixed number of times. Checked live at the hive: from the bottom,
+        PageUp steps 3-8 show the hive wall well (hive score 0.36-0.47).
+        """
+        pitch = self.cfg.character.camera_pitch
+        if pitch < 0:
+            return
+        for _ in range(10):
+            self.inp.press("pagedown")
+        for _ in range(pitch):
+            self.inp.press("pageup")
+        self.control.sleep(0.2)
 
     def standard_camera(self) -> None:
         """Zoom out the same amount every time."""

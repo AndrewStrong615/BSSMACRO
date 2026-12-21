@@ -119,8 +119,14 @@ class GatherTask(Task):
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         game.place_sprinklers()
-        if slot.drift_check or slot.pattern == "ai":
-            remember_saturator(game)
+        # A slightly higher camera keeps the saturator in view round the
+        # player (drift correction) and shows tokens (AI). Levelled again
+        # below so the route home plays with the usual view.
+        if slot.pattern == "ai":
+            tilt = max(0, int(game.cfg.ai.camera_tilt))
+        else:
+            tilt = max(0, int(game.cfg.gather.drift_tilt)) if slot.drift_check else 0
+        game.mover.look_down(tilt)
         trip = GatherTrip(game, slot)
         if game.cfg.gather.use_dipper:
             game.inp.mouse_down()
@@ -135,6 +141,10 @@ class GatherTask(Task):
         finally:
             game.inp.mouse_up()
             game.inp.release_all()
+            try:
+                game.mover.look_level(tilt)
+            except Exception:  # stopped mid-way: the next reset re-frames the view
+                pass
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         game.stats.add("gather trips")
@@ -160,6 +170,9 @@ class GatherTask(Task):
                 # and walked the pattern off the field (seen live).
                 if correct_drift(game):
                     log.info("Back on the saturator after loop %d.", loops)
+                else:
+                    log.info("Saturator not lined up after loop %d (not seen, or not "
+                             "the saturator); using dead reckoning.", loops)
                 game.mover.walk_to(0, 0)
 
     # ----------------------------------------------------------------- ai
@@ -182,16 +195,7 @@ class GatherTask(Task):
         points = build_pattern(base, size, size=slot.size, width=slot.width,
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
-        tilt = max(0, int(ai.camera_tilt))
-        game.mover.look_down(tilt)
-        try:
-            self._ai_loop(game, slot, trip, ai, detector, bounds, points)
-        finally:
-            # Level the camera again: routes home and the next reset expect it.
-            try:
-                game.mover.look_level(tilt)
-            except Exception:  # stopped mid-way: the next reset re-frames the view
-                pass
+        self._ai_loop(game, slot, trip, ai, detector, bounds, points)
 
     def _ai_loop(self, game, slot, trip, ai, detector, bounds, points) -> None:
         scan_gap = 1.0 / max(1, ai.max_fps)
@@ -252,43 +256,35 @@ def _nearest(points, pos) -> int:
                key=lambda k: (points[k][0] - pos[0]) ** 2 + (points[k][1] - pos[1]) ** 2)
 
 
-def remember_saturator(game: "Game") -> None:
-    """Note where the saturator shows on screen while we stand on it.
-
-    Called right after placing sprinklers at the field centre. Drift
-    correction later walks until the saturator is back at this spot, so it
-    works whatever the window size or camera distance, with no setup.
-    """
-    game.saturator_anchor = None
-    if game.cfg.gather.sprinkler != "supreme":
-        return
-    game.control.sleep(0.6)  # the saturator takes a moment to appear
-    frame = game.grab()
-    hit = vision.find_saturator(frame)
-    if hit:
-        h, w = frame.shape[:2]
-        game.saturator_anchor = (hit[0] / w, hit[1] / h)
-        log.info("Saturator seen at %.0f%%, %.0f%% of the window",
-                 game.saturator_anchor[0] * 100, game.saturator_anchor[1] * 100)
-    else:
-        log.info("Couldn't see the saturator after placing it; drift correction is off "
-                 "for this trip.")
+# Where the player stands on screen at the gather camera (window fractions),
+# measured live on pine tree: the saturator sits under the player's feet.
+PLAYER_ANCHOR = (0.48, 0.53)
 
 
-def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.035) -> bool:
-    """Walk back until the saturator is where it was when we placed it.
+def correct_drift(game: "Game", timeout: float = 1.5, box: float = 0.04) -> bool:
+    """Walk back until the saturator is under the player again.
 
     Like Natro Macro's field drift compensation: hold the key toward the
     saturator (screen left = A, up = W) and look again every few frames,
     letting go of each key once that axis is lined up. On success the dead
     reckoning is reset to the field centre. Returns True if we re-centred.
+
+    At most ``timeout`` seconds are walked, so a false match can't take us
+    far; if the saturator isn't seen, nothing moves. And the target must come
+    closer as we walk: live on pine tree, something neon blue that moves
+    with the player (a bee or effect) stayed put on screen while we held the
+    keys and walked us into the pumpkin patch. If 0.35 s of walking doesn't
+    bring it at least a little closer, we stop at once.
     """
-    anchor = getattr(game, "saturator_anchor", None)
-    if anchor is None:
+    if game.cfg.gather.sprinkler != "supreme":
         return _correct_drift_template(game)
+    anchor = PLAYER_ANCHOR
     held: set[str] = set()
     lost_since = None
+    first = None
+    fx = fy = float("nan")
     start = game.control.now()
+    check_at, check_dist = None, None
     try:
         while game.control.now() - start < timeout:
             frame = game.grab()
@@ -300,12 +296,25 @@ def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.035) -> boo
                     lost_since = game.control.now()
                     game.inp.keys_up(sorted(held))
                     held.clear()
-                if game.control.now() - lost_since > 0.6:
+                if game.control.now() - lost_since > 1.0:
+                    log.debug("Drift: saturator out of sight (first seen: %s)", first)
                     return False
                 game.control.sleep(0.05)
                 continue
             lost_since = None
             fx, fy = hit[0] / w - anchor[0], hit[1] / h - anchor[1]
+            if first is None:
+                first = (round(fx, 3), round(fy, 3))
+            dist = (fx * fx + fy * fy) ** 0.5
+            now = game.control.now()
+            if check_at is None:
+                check_at, check_dist = now + 0.35, dist
+            elif now >= check_at:
+                if dist > check_dist - 0.01:
+                    log.debug("Drift: target isn't getting closer (%s -> %.3f, %.3f); "
+                              "not the saturator, stopping", first, fx, fy)
+                    return False
+                check_at, check_dist = now + 0.35, dist
             want = set()
             if fx < -box:
                 want.add("a")
@@ -316,12 +325,15 @@ def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.035) -> boo
             elif fy > box:
                 want.add("s")
             if not want:
+                log.debug("Drift: lined up (first seen at %s)", first)
                 game.mover.x = game.mover.z = 0.0
                 return True
             game.inp.keys_down(sorted(want - held))
             game.inp.keys_up(sorted(held - want))
             held = want
             game.control.sleep(0.03)
+        log.debug("Drift: gave up after %.0f s (first seen %s, last %.3f, %.3f)",
+                  timeout, first, fx, fy)
         return False
     finally:
         game.inp.keys_up(sorted(held))
