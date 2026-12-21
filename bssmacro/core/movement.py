@@ -19,10 +19,14 @@ SQRT2 = math.sqrt(2.0)
 
 
 class Mover:
-    def __init__(self, inp: InputBackend, control: Control, walkspeed: float):
+    def __init__(self, inp: InputBackend, control: Control, walkspeed: float, speed=None):
         self.inp = inp
         self.control = control
         self.walkspeed = walkspeed
+        # Optional: returns the current speed as a multiple of walkspeed
+        # (haste etc., see buffs.SpeedReader). Walks then cover the planned
+        # distance at whatever speed we really have.
+        self.speed = speed
         self.x = 0.0
         self.z = 0.0
 
@@ -59,12 +63,12 @@ class Mover:
         ax, az = abs(dx), abs(dz)
         diag = min(ax, az)
         if diag > 0.01:
-            self.hold([zkey, xkey], diag * SQRT2 / self.walkspeed)
+            self._walk_keys([zkey, xkey], diag * SQRT2 / self.walkspeed)
         rest_x, rest_z = ax - diag, az - diag
         if rest_x > 0.01:
-            self.hold([xkey], rest_x / self.walkspeed)
+            self._walk_keys([xkey], rest_x / self.walkspeed)
         if rest_z > 0.01:
-            self.hold([zkey], rest_z / self.walkspeed)
+            self._walk_keys([zkey], rest_z / self.walkspeed)
         self.x += dx
         self.z += dz
 
@@ -112,13 +116,40 @@ class Mover:
                     if first and during is not None:
                         during()
                     first = False
-                    remaining = secs - (self.control.now() - start)
-                    if remaining > 0:
-                        self.control.sleep(remaining)
+                    self._walk_for(secs, start)
                 self.x, self.z = x, z
         finally:
             if held:
                 self.inp.keys_up(sorted(held))
+
+    def _walk_keys(self, keys: list[str], secs: float) -> None:
+        """Like :meth:`hold`, but for walking: scaled by the current speed."""
+        if secs <= 0 or not keys:
+            return
+        self.inp.keys_down(keys)
+        try:
+            self._walk_for(secs, self.control.now())
+        finally:
+            self.inp.keys_up(keys)
+
+    def _walk_for(self, secs: float, start: float) -> None:
+        """Keep walking (keys already held) until ``secs`` seconds' worth of
+        distance at walkspeed is covered, counting from ``start``."""
+        if self.speed is None:
+            remaining = secs - (self.control.now() - start)
+            if remaining > 0:
+                self.control.sleep(remaining)
+            return
+        factor = max(0.25, min(4.0, float(self.speed())))
+        last = start
+        while True:
+            now = self.control.now()
+            secs -= (now - last) * factor
+            last = now
+            if secs <= 1e-3:
+                return
+            factor = max(0.25, min(4.0, float(self.speed())))
+            self.control.sleep(min(0.1, secs / factor))
 
     def _switch_keys(self, held: set[str], keys) -> None:
         new = set(keys)

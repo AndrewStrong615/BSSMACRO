@@ -209,8 +209,9 @@ class CharacterSettings:
     hive_bees: int = 35             # some routes go through bee-gated zones
     reset_wait: float = 8.0         # seconds to respawn after a reset
     reset_turn_offset: int = 0      # extra 45-degree turns after facing the hive
-    camera_pitch: int = 6           # PageUp steps from the lowest camera after a reset (-1: leave it)
                                     # (set 4 if routes run backwards)
+    camera_pitch: int = 6           # PageUp steps from the lowest camera after a reset (-1: leave it)
+    haste_compensation: bool = True  # read haste stacks from the buff bar and walk patterns shorter
     move_method: str = "cannon"     # cannon or walk, for far fields that have both
     has_parachute: bool = True
     has_glider: bool = False
