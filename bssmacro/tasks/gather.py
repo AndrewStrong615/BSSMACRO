@@ -179,7 +179,18 @@ class GatherTask(Task):
         points = build_pattern(base, size, size=slot.size, width=slot.width,
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
-        game.mover.look_down()
+        tilt = max(0, int(ai.camera_tilt))
+        game.mover.look_down(tilt)
+        try:
+            self._ai_loop(game, slot, trip, ai, detector, bounds, points)
+        finally:
+            # Level the camera again: routes home and the next reset expect it.
+            try:
+                game.mover.look_level(tilt)
+            except Exception:  # stopped mid-way: the next reset re-frames the view
+                pass
+
+    def _ai_loop(self, game, slot, trip, ai, detector, bounds, points) -> None:
         scan_gap = 1.0 / max(1, ai.max_fps)
         last = {"scan": float("-inf"), "center": game.control.now()}
 

@@ -68,6 +68,8 @@ class AIGatherSettings:
     max_detour: float = 14.0        # studs: farther tokens aren't worth leaving the pattern
     min_priority: int = 30          # ignore tokens worth less than this
     full_bag_detour: float = 4.0    # with a nearly full bag, only grab tokens this close
+    camera_tilt: int = 2            # PageDown presses for the token view (4 put the
+                                    # camera inside the pine tree and saturator, live)
     token_priority: dict[str, int] = field(default_factory=lambda: {
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,

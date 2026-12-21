@@ -407,3 +407,19 @@ def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkey
     assert game.stats.counters["tokens: blue boost"] >= 1
     assert "tokens: generic" not in game.stats.counters       # below min_priority
     assert not game.inp.held
+
+
+def test_ai_gather_levels_the_camera_again(make_game):
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
+
+    game = make_game()
+    game.cfg.ai.camera_tilt = 2
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.01)
+    trip = GatherTrip(game, slot)
+    try:
+        GatherTask()._ai_gather(game, slot, trip)
+    except LeaveField:
+        pass
+    keys = game.inp.pressed_keys()
+    assert keys.count("pagedown") == 2 and keys.count("pageup") == 2
