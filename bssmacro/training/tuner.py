@@ -58,22 +58,25 @@ class PatternTuner:
         if rec.fair():
             self.rates[rec.field][rec.arm()].append(rec.rate)
 
-    def arms(self, slot: FieldSlot) -> list[tuple[str, float]]:
+    def arms(self, slot: FieldSlot, ai_label: str = "ai") -> list[tuple[str, float]]:
+        """``ai_label`` names AI gather fields in the log ("ai:hop", "ai:pattern")."""
         sizes = parse_sizes(self.settings.tune_sizes) or [slot.size]
         if slot.pattern == "ai":
-            patterns = ["ai"]
+            if ai_label.endswith(":hop"):
+                return [(ai_label, slot.size)]     # hopping has no size to tune
+            patterns = [ai_label]
         else:
             patterns = [p for p in parse_names(self.settings.tune_patterns)
                         if self.valid is None or p in self.valid] or [slot.pattern]
         return [(p, s) for p in patterns for s in sizes]
 
-    def choose(self, slot: FieldSlot) -> FieldSlot:
-        arms = self.arms(slot)
+    def choose(self, slot: FieldSlot, ai_label: str = "ai") -> FieldSlot:
+        arms = self.arms(slot, ai_label)
         seen = self.rates.get(slot.name, {})
         trials = {a: len(seen.get(arm_name(*a), [])) for a in arms}
         need = [a for a in arms if trials[a] < self.settings.min_trials]
         if need:
-            own = (slot.pattern, slot.size)
+            own = (arms[0][0] if slot.pattern == "ai" else slot.pattern, slot.size)
             pick = min(need, key=lambda a: (trials[a], a != own))
             why = "trying"
         elif self.rng.random() < self.settings.explore:
@@ -82,7 +85,8 @@ class PatternTuner:
             pick = max(arms, key=lambda a: mean(seen[arm_name(*a)]))
             why = "best so far"
         log.info("Tuner: %s with %s size %g (%s)", slot.name, pick[0], pick[1], why)
-        return replace(slot, pattern=pick[0], size=pick[1])
+        pattern = "ai" if slot.pattern == "ai" else pick[0]
+        return replace(slot, pattern=pattern, size=pick[1])
 
     def report(self) -> str:
         if not self.rates:

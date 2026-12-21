@@ -286,3 +286,182 @@ def test_logged_trip_has_cycle_time(make_game):
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
     assert trip.cycle_seconds > trip.seconds
+
+
+# ------------------------------------------------------- pro boost (hop) AI
+def test_pick_target_maps_a_turned_view_back():
+    from bssmacro.core.tokens import pick_target
+    tok = [Token(600, 300, 10, "blue boost")]          # 100 px right of the player
+    kw = dict(frame_size=(1000, 600), priorities={"blue boost": 100}, studs_per_pixel=0.05,
+              position=(0, 0), bounds=(50, 50), anchor=(0.5, 0.5))
+    plain = pick_target(tok, **kw)
+    assert (plain.dx, plain.dz) == pytest.approx((5, 0))
+    # Camera turned 90 degrees clockwise: screen right is behind us.
+    turned = pick_target(tok, view_turn=2, **kw)
+    assert (turned.dx, turned.dz) == pytest.approx((0, -5), abs=1e-9)
+
+
+def _hop_game(make_game, monkeypatch, detector, color="red"):
+    from bssmacro.tasks import gather
+    monkeypatch.setattr(gather, "create_detector", lambda *a: detector)
+    monkeypatch.setattr(gather, "correct_drift", lambda game: False)
+    game = make_game()
+    game.cfg.ai.style = "hop"
+    game.cfg.ai.hive_color = color
+    return game
+
+
+def test_hop_gathers_tokens_and_stays_in_its_range(make_game, monkeypatch):
+    from bssmacro.tasks.gather import HOP_STYLE, GatherTrip, LeaveField
+
+    class Every4th:
+        n = 0
+
+        def detect(self, frame):
+            Every4th.n += 1
+            h, w = frame.shape[:2]
+            if Every4th.n % 4 == 0:   # honey 3 studs ahead
+                return [Token(int(w * 0.5), int(h * 0.55 - 3 / 0.06), 10, "honey")]
+            return []
+    game = _hop_game(make_game, monkeypatch, Every4th(), "red")
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=2, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    seen = []
+    orig = game.mover.walk_to
+
+    def walk_to(x, z):
+        orig(x, z)
+        seen.append(game.mover.offset)
+    game.mover.walk_to = walk_to
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert trip.tokens["honey"] >= 3
+    assert trip.tokens["honey"] <= 2 * game.cfg.ai.hop_max_per_minute
+    from bssmacro import constants
+    half = constants.field_extent("pine tree")[0] / 2 - 2
+    roam = HOP_STYLE["red"][0] * half
+    assert seen and max(abs(x) for x, _ in seen) <= roam + 1e-6
+    keys = game.inp.pressed_keys()
+    assert "." in keys and "," in keys          # it looked round
+    assert keys.count(".") == keys.count(",")   # and always turned back
+    assert not game.inp.held
+
+
+def test_hop_finds_a_token_only_seen_after_turning(make_game, monkeypatch):
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+    holder = {}
+
+    class BehindTheCamera:
+        def detect(self, frame):
+            keys = holder["game"].inp.pressed_keys()
+            h, w = frame.shape[:2]
+            # Only visible while the camera is turned one step clockwise.
+            if keys and keys[-1] == ".":
+                return [Token(int(w * 0.5), int(h * 0.55 - 5 / 0.06), 10, "blue boost")]
+            return []
+    game = _hop_game(make_game, monkeypatch, BehindTheCamera(), "white")
+    holder["game"] = game
+    game.cfg.ai.look_every = 1
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert trip.tokens["blue boost"] >= 1
+
+
+def test_hop_without_a_model_does_not_chase_circles(make_game, monkeypatch):
+    from bssmacro.core.tokens import CircleTokenDetector
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+
+    class Circles(CircleTokenDetector):
+        def detect(self, frame):
+            h, w = frame.shape[:2]
+            return [Token(w // 2, int(h * 0.55 - 50), 10, "blue boost")]
+    game = _hop_game(make_game, monkeypatch, Circles("blue"), "blue")
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert not trip.tokens and "." not in game.inp.pressed_keys()
+
+
+def test_tuner_names_ai_trips_by_style(tmp_path):
+    s = TrainingSettings(tune_sizes="0.5, 0.7")
+    tuner = PatternTuner(s, TripLog(tmp_path / "t.jsonl"))
+    ai = FieldSlot(name="pine tree", pattern="ai")
+    assert tuner.arms(ai, "ai:hop") == [("ai:hop", ai.size)]
+    assert tuner.arms(ai, "ai:pattern") == [("ai:pattern", 0.5), ("ai:pattern", 0.7)]
+    tuner.observe(rec(pattern="ai:pattern", size=0.5))
+    pick = tuner.choose(ai, "ai:pattern")
+    assert pick.pattern == "ai" and pick.size == 0.7
+
+
+def test_ai_trip_is_logged_with_its_style(make_game, monkeypatch):
+    from bssmacro.tasks import gather
+    monkeypatch.setattr(gather, "create_detector", lambda *a: FakeDetector())
+    monkeypatch.setattr(gather, "correct_drift", lambda game: False)
+    cfg = _gather_cfg()
+    cfg.gather.fields[0].pattern = "ai"
+    cfg.ai.style = "hop"
+    game = make_game(cfg, _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    GatherTask().run(game)
+    (trip,) = TripLog(training.TRIP_LOG).read()
+    assert trip.pattern == "ai:hop"
+
+
+# --------------------------------------------------------- synthetic frames
+def test_colour_priorities():
+    from bssmacro.core.tokens import priorities_for
+    cfg = Config()
+    cfg.ai.hive_color = "red"
+    assert priorities_for(cfg.ai)["precise mark"] == 100
+    cfg.ai.hive_color = "blue"
+    assert priorities_for(cfg.ai)["bubble"] == 80
+    cfg.ai.color_priorities = False
+    assert priorities_for(cfg.ai)["bubble"] == cfg.ai.token_priority["bubble"]
+    assert set(cfg.ai.token_priority) >= set(CLASSES) - {"other"}
+
+
+def test_synth_makes_labelled_frames_and_trains_with_them(tmp_path, monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    from bssmacro.training import synth
+    icons = tmp_path / "icons"
+    for name, colour in (("blue boost", (255, 80, 40)), ("red_boost", (40, 40, 230))):
+        (icons / name).mkdir(parents=True)
+        icon = np.zeros((64, 64, 4), np.uint8)
+        cv2.circle(icon, (32, 32), 30, (*colour, 255), -1)
+        cv2.imwrite(str(icons / name / "a.png"), icon)
+    (icons / "not a class").mkdir()
+    bgs = tmp_path / "bg"
+    bgs.mkdir()
+    for i in range(3):
+        cv2.imwrite(str(bgs / f"{i}.jpg"), np.full((765, 1280, 3), 60 + i, np.uint8))
+    out_f, out_l = tmp_path / "sf", tmp_path / "sl"
+    n = synth.generate(synth.find_backgrounds(bgs), 25, icon_dir=icons,
+                       frame_dir=out_f, label_dir=out_l)
+    assert n == 25
+    lines = [ln.split() for f in out_l.iterdir() for ln in f.read_text().splitlines()]
+    assert lines and {int(p[0]) for p in lines} <= {0, 1}
+    for p in lines:
+        cx, cy, w, h = map(float, p[1:])
+        assert 0 < w < 0.1 and 0 < h < 0.1 and 0.1 < cy < 0.9
+    # Without real labels the synthetic frames are split for validation too;
+    # with real ones they only go to training.
+    real_f, real_l = tmp_path / "rf", tmp_path / "rl"
+    data = ds.build(tmp_path / "d1", frame_dir=real_f, label_dir=real_l, extra=((out_f, out_l),))
+    assert any((data.parent / "images" / "val").iterdir())
+    _fake_frames(real_f, ["rose_1000000.jpg", "rose_9000000.jpg"])
+    for f in real_f.iterdir():
+        ds.write_labels(f, [ds.Box(0, 1, 1, 9, 9)], (100, 100), real_l)
+    data = ds.build(tmp_path / "d2", 0.5, frame_dir=real_f, label_dir=real_l, extra=((out_f, out_l),))
+    val = [p.name for p in (data.parent / "images" / "val").iterdir()]
+    assert val and not any(v.startswith("synth_") for v in val)
+    assert len(list((data.parent / "images" / "train").iterdir())) == 26
+
+
+def test_synth_without_icons_explains(tmp_path):
+    pytest.importorskip("cv2")
+    from bssmacro.training import synth
+    with pytest.raises(RuntimeError, match="icons"):
+        synth.generate([tmp_path / "x.jpg"], 1, icon_dir=tmp_path / "none")

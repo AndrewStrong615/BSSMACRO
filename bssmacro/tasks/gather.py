@@ -4,6 +4,7 @@ gather until it is time to leave, then go home and convert."""
 from __future__ import annotations
 
 import logging
+import random
 from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -12,7 +13,7 @@ from .. import constants
 from ..config import FieldSlot
 from ..core import vision
 from ..core.patterns import PATTERNS, build_pattern
-from ..core.tokens import CircleTokenDetector, create_detector, pick_target
+from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
@@ -145,7 +146,7 @@ class GatherTask(Task):
             if self.tuner is None:
                 self.tuner = PatternTuner(tcfg, TripLog(training.TRIP_LOG),
                                           valid_patterns=PATTERNS)
-            slot = self.tuner.choose(slot)
+            slot = self.tuner.choose(slot, _ai_label(game))
         if not game.go_to_field(slot.name):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
@@ -228,7 +229,8 @@ class GatherTask(Task):
             boosted = (game.boosted_field == slot.name
                        and game.control.now() < game.boost_until)
             rec = TripRecord(
-                field=slot.name, pattern=slot.pattern, size=slot.size, width=slot.width,
+                field=slot.name, pattern=_ai_label(game) if slot.pattern == "ai" else slot.pattern,
+                size=slot.size, width=slot.width,
                 seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,
                 end_pct=trip.backpack if trip.first_pct is not None else None,
                 reason=reason, tokens=dict(trip.tokens), boosted=boosted,
@@ -322,10 +324,99 @@ class GatherTask(Task):
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         base = ai.base_pattern if ai.base_pattern in PATTERNS else "snake"
+        if ai.style == "hop":
+            self._hop_loop(game, trip, ai, detector, bounds)
+            return
         points = build_pattern(base, size, size=slot.size, width=slot.width,
                                rotation=slot.rotation, invert=slot.invert,
                                shift=(slot.shift_x, slot.shift_z))
         self._ai_loop(game, slot, trip, ai, detector, bounds, points)
+
+    # ---------------------------------------------------------------- hop
+    def _hop_loop(self, game, trip, ai, detector, bounds, rng=None) -> None:
+        """Gather like top boosters move in their videos (data/pro_footage).
+
+        No lanes: each step either grabs a token within ``hop_reach``, takes a
+        short hop of ``hop_length`` studs to a random spot in the hive
+        colour's range, or stands still a moment (the pros stand still
+        15-35% of the time while their bees work). Every ``look_every``
+        seconds the camera turns ``look_steps`` each way to look for tokens
+        out of view, and turns back before walking, so the walking frame
+        never changes. Position is dead reckoning, re-found on the
+        saturator every ``recenter`` seconds (red often, white never).
+        """
+        rng = rng or random.Random()
+        roam, recenter, still = HOP_STYLE.get(ai.hive_color, HOP_STYLE["mixed"])
+        if ai.recenter_seconds <= 0:
+            recenter = 0
+        area = (bounds[0] * roam, bounds[1] * roam)
+        now = game.control.now
+        last = {"look": now(), "center": now()}
+        grabs: list[float] = []
+        hunting = not isinstance(detector, CircleTokenDetector) or ai.circle_detours
+
+        def scan(turn: int = 0):
+            if not hunting:
+                return None
+            frame = game.grab()
+            reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
+            return pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
+                               priorities_for(ai), ai.studs_per_pixel, game.mover.offset,
+                               bounds, max_studs=reach, min_priority=ai.min_priority,
+                               view_turn=turn)
+
+        while True:
+            try:
+                self._hop_step(game, trip, ai, rng, scan, area, recenter, still, last, grabs, hunting)
+            except _OffField as off:
+                self._step_back(game, off)
+
+    def _hop_step(self, game, trip, ai, rng, scan, area, recenter, still, last, grabs, hunting) -> None:
+        """One hop-gather step (see :meth:`_hop_loop`)."""
+        now = game.control.now
+        trip.check()
+        t = now()
+        grabs[:] = [g for g in grabs if t - g < 60]
+        target = None
+        if len(grabs) < ai.hop_max_per_minute:
+            target = scan()
+            if target is None and hunting and ai.look_every > 0 and ai.look_steps \
+                    and t - last["look"] >= ai.look_every:
+                last["look"] = t
+                for steps in (ai.look_steps, -ai.look_steps):
+                    game.mover.turn(steps)
+                    try:
+                        target = scan(steps)
+                    finally:
+                        game.mover.turn(-steps)
+                    if target:
+                        break
+        if target and self.box is not None:
+            x, z = game.mover.offset
+            if not self.box.contains(x + target.dx, z + target.dz):
+                target = None     # outside the safe area
+        if target:
+            game.stats.add(f"tokens: {target.token.kind}")
+            trip.tokens[target.token.kind] += 1
+            grabs.append(now())
+            game.mover.walk(target.dx, target.dz)
+        elif rng.random() < still:
+            game.control.sleep(0.5)
+        else:
+            x, z = game.mover.offset
+            for _ in range(6):
+                nx = x + rng.uniform(-ai.hop_length, ai.hop_length)
+                nz = z + rng.uniform(-ai.hop_length, ai.hop_length)
+                if abs(nx) <= area[0] and abs(nz) <= area[1]:
+                    break
+            else:   # outside our range: step back toward the middle
+                nx, nz = x * 0.5, z * 0.5
+            game.mover.walk_to(*self._safe([(nx, nz)])[0])
+        if recenter and now() - last["center"] >= recenter:
+            last["center"] = now()
+            if not self._fix(game):
+                x, z = game.mover.offset
+                game.mover.walk_to(*self._safe([(x * 0.5, z * 0.5)])[0])
 
     def _ai_loop(self, game, slot, trip, ai, detector, bounds, points) -> None:
         scan_gap = 1.0 / max(1, ai.max_fps)
@@ -348,7 +439,7 @@ class GatherTask(Task):
             frame = game.grab()
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.max_detour
             target = pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
-                                 ai.token_priority, ai.studs_per_pixel,
+                                 priorities_for(ai), ai.studs_per_pixel,
                                  game.mover.offset, bounds, max_studs=reach,
                                  min_priority=ai.min_priority)
             if target and self.box is not None:
@@ -672,6 +763,24 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
         game.mover.guard = guard_fn
         guard.rearm()
     return lined_up
+
+
+def _ai_label(game: "Game") -> str:
+    """How AI gather trips are named in the trip log, so styles can be compared."""
+    return f"ai:{game.cfg.ai.style}"
+
+
+# Hop style per hive colour, from pro boost footage (data/pro_footage/report.md):
+# (share of the field to roam, seconds between saturator re-centres,
+#  chance to stand still a moment instead of hopping).
+# Red holds the middle of the field and moves least; blue works one area
+# through bubble clusters; white roams to the edges and never re-centres.
+HOP_STYLE = {
+    "red": (0.35, 15, 0.35),
+    "blue": (0.6, 45, 0.2),
+    "white": (0.95, 0, 0.15),
+    "mixed": (0.6, 30, 0.25),
+}
 
 
 class _Detour(Exception):

@@ -12,3 +12,6 @@ data/debug/
 data/training/
 data/models/
 data/dataset/
+data/pro_footage/*/*.mp4
+data/pro_footage/*/*/frames/
+data/pro_footage/search*.txt

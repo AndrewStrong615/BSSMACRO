@@ -259,6 +259,28 @@ def create_detector(model_path: str, hive_color: str, use_coins: bool = True) ->
     return CircleTokenDetector(hive_color)
 
 
+# What top boosters of each hive colour go for, read off their boost videos
+# (data/pro_footage/report.md): red and white live in precise marks, everyone
+# stands under falling coconuts, blue walks through bubble clusters.
+HIVE_PRIORITY: dict[str, dict[str, int]] = {
+    "red": {"red boost": 100, "precise mark": 100, "target practice": 100, "coconut": 90,
+            "token link": 85, "flame": 70, "bubble": 20},
+    "blue": {"blue boost": 100, "coconut": 90, "token link": 85, "bubble": 80,
+             "precise mark": 70, "target practice": 70, "flame": 20},
+    "white": {"precise mark": 100, "target practice": 100, "focus": 98, "coconut": 90,
+              "token link": 85, "bubble": 40, "flame": 30},
+    "mixed": {"target practice": 95, "coconut": 90, "token link": 85, "bubble": 50, "flame": 45},
+}
+
+
+def priorities_for(ai) -> dict[str, int]:
+    """``ai.token_priority``, raised for the hive colour if ``color_priorities``."""
+    out = dict(ai.token_priority)
+    if getattr(ai, "color_priorities", False):
+        out.update(HIVE_PRIORITY.get(ai.hive_color, {}))
+    return out
+
+
 @dataclass
 class Target:
     token: Token
@@ -272,20 +294,29 @@ def pick_target(tokens: list[Token], frame_size: tuple[int, int],
                 position: tuple[float, float], bounds: tuple[float, float],
                 anchor: tuple[float, float] = (0.5, 0.55),
                 min_studs: float = 1.5, max_studs: float = float("inf"),
-                min_priority: int = 0) -> Target | None:
+                min_priority: int = 0, view_turn: int = 0) -> Target | None:
     """Choose the best token to walk to, or None if nothing is worth it.
 
     The player stands at ``anchor`` (window fractions) in a top-down view.
     Screen up is forward (+z) and screen right is +x. ``position`` is the
     player's dead-reckoned offset from the field center and ``bounds`` the
     field half-size; tokens outside the field are ignored.
+
+    ``view_turn`` is how many 45-degree steps the camera is turned (clockwise
+    positive) from the view the position is kept in; the returned offset is
+    in that view, so the caller can turn back before walking.
     """
     w, h = frame_size
     px, py = anchor[0] * w, anchor[1] * h
+    a = math.radians(45 * view_turn)
+    ca, sa = math.cos(a), math.sin(a)
     best: Target | None = None
     for t in tokens:
-        dx = (t.x - px) * studs_per_pixel
-        dz = (py - t.y) * studs_per_pixel
+        vx = (t.x - px) * studs_per_pixel
+        vz = (py - t.y) * studs_per_pixel
+        # A clockwise camera turn points "screen right" at (cos, -sin) and
+        # "screen up" at (sin, cos) of the unturned view.
+        dx, dz = vx * ca + vz * sa, -vx * sa + vz * ca
         dist = math.hypot(dx, dz)
         if dist < min_studs or dist > max_studs:
             continue

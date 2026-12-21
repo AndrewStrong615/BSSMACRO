@@ -110,6 +110,7 @@ reliable (see the README there).
 | `python -m bssmacro init` | Write a preset with every default |
 | `python -m bssmacro training` | What the macro has learned: screenshots, labels, honey speed per setup |
 | `python -m bssmacro label` | Box tokens in recorded screenshots |
+| `python -m bssmacro synth-tokens` | Make labelled frames from token icons pasted on screenshots |
 | `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
 
 Use `--preset path.yaml` with any command to pick a preset (default
@@ -190,9 +191,21 @@ its own runs, in two ways.
    `python -m bssmacro label` and box the tokens (it suggests boxes; you fix
    them). With 40 or more labelled screenshots, run
    `python -m pip install ultralytics` once and then
-   `python -m bssmacro train-tokens`. It writes `data/models/tokens.onnx`
+   `python -m bssmacro train-tokens`. To skip most of the hand labelling,
+   put token icons (PNG, from the wiki) in `data/training/icons/<class>/`,
+   run `python -m bssmacro synth-tokens` to paste them onto your screenshots
+   as spinning tokens, and train with `--synthetic`. It writes `data/models/tokens.onnx`
    and points AI gather at it. Label more and train again to improve it; the
    labeller then suggests boxes with the newer model.
+
+3. *Moving like the pros.* AI gather's **Style** `hop` moves the way top
+   red, white and blue boosters do in their boost videos
+   (`data/pro_footage/report.md`): no lanes, short hops between tokens,
+   a look round with the camera every few seconds (turning back before
+   walking), some standing still, and a range set by **Hive color** (red
+   holds the middle, blue works one area, white roams to the edges). The
+   trip log names these trips `ai:hop`, so `python -m bssmacro training`
+   shows whether hopping makes honey faster than the pattern style.
 
 Updates keep `data/training/` and `data/models/`.
 

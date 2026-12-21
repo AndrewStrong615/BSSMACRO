@@ -62,7 +62,7 @@ class GatherSettings:
 
 @dataclass
 class AIGatherSettings:
-    hive_color: str = "blue"        # blue, red, mixed
+    hive_color: str = "blue"        # blue, red, white, mixed
     max_fps: int = 10
     model_path: str = ""            # optional ONNX token model
     eco_mode: bool = False
@@ -83,11 +83,26 @@ class AIGatherSettings:
     coin_detours: bool = True
     max_detours_per_minute: int = 4
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
+    # "pattern": walk the base pattern and leave it for good tokens.
+    # "hop": move like top boosters do in their videos (see
+    # data/pro_footage/report.md): no lanes, short hops between tokens and
+    # clusters, a look round every few seconds, some standing still, and a
+    # range that depends on hive colour (red stays central, white roams).
+    style: str = "pattern"          # pattern or hop (pro boost movement)
+    hop_reach: float = 8.0          # hop: take tokens up to this many studs away
+    hop_length: float = 4.0         # hop: studs per step when no token is in reach
+    hop_max_per_minute: int = 20    # hop: token grabs per minute at most
+    look_every: float = 4.0         # hop: seconds between looks round (0 = never turn)
+    look_steps: int = 1             # hop: 45-degree camera steps per look
     token_priority: dict[str, int] = field(default_factory=lambda: {
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
         "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "treat": 35, "generic": 10,
+        "target practice": 95, "coconut": 90, "bubble": 50, "flame": 40,
     })
+    # Raise what top players of your hive colour go for (tokens.HIVE_PRIORITY),
+    # on top of the list above.
+    color_priorities: bool = True   # adjust token priorities for your hive colour
 
 
 @dataclass

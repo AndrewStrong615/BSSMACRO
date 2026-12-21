@@ -105,15 +105,24 @@ def counts(frame_dir: Path = FRAME_DIR, label_dir: Path = LABEL_DIR) -> dict[str
 
 
 def build(out_dir: Path = TRAIN_DIR / "dataset", val_fraction: float = 0.15, seed: int = 0,
-          frame_dir: Path = FRAME_DIR, label_dir: Path = LABEL_DIR) -> Path:
+          frame_dir: Path = FRAME_DIR, label_dir: Path = LABEL_DIR,
+          extra: tuple[tuple[Path, Path], ...] = ()) -> Path:
     """Copy labelled frames into YOLO's folder layout; returns data.yaml.
 
     Frames from the same minute look alike, so the split keeps each run of
     frames (same field, within 60 s) together; otherwise validation would
     score pictures the model has nearly seen already.
+
+    ``extra`` are more (frame folder, label folder) pairs, such as the
+    synthetic frames. When there are real labelled frames, extras only go
+    to training, so the score printed is on real frames.
     """
     out_dir = Path(out_dir)
-    items = labelled(frame_dir, label_dir)
+    real = labelled(frame_dir, label_dir)
+    more = [(f, ld) for fd, ld in extra for f in labelled(fd, ld)]
+    lab = {f: label_dir for f in real}
+    lab.update({f: ld for f, ld in more})
+    items = real or [f for f, _ in more]
     if not items:
         raise ValueError("No labelled frames yet. Label some with `python -m bssmacro label`.")
     groups: dict[str, list[Path]] = {}
@@ -134,7 +143,11 @@ def build(out_dir: Path = TRAIN_DIR / "dataset", val_fraction: float = 0.15, see
         part = split[key]
         for f in files:
             shutil.copy2(f, out_dir / "images" / part / f.name)
-            shutil.copy2(label_path(f, label_dir), out_dir / "labels" / part / (f.stem + ".txt"))
+            shutil.copy2(label_path(f, lab[f]), out_dir / "labels" / part / (f.stem + ".txt"))
+    if real:
+        for f, ld in more:
+            shutil.copy2(f, out_dir / "images" / "train" / f.name)
+            shutil.copy2(label_path(f, ld), out_dir / "labels" / "train" / (f.stem + ".txt"))
     if n_val == 0:  # one group only: validate on the training pictures
         for f in (out_dir / "images" / "train").iterdir():
             shutil.copy2(f, out_dir / "images" / "val" / f.name)

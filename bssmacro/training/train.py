@@ -29,17 +29,20 @@ def write_sidecars(model_path: Path, imgsz: int) -> None:
 
 
 def train(epochs: int = 80, imgsz: int = 960, base: str = "yolov8n.pt",
-          device: str = "", out: Path = MODEL_PATH, force: bool = False) -> Path:
+          device: str = "", out: Path = MODEL_PATH, force: bool = False,
+          synthetic: bool = False) -> Path:
     try:
         from ultralytics import YOLO
     except ImportError:
         raise RuntimeError("Training needs Ultralytics: run  python -m pip install ultralytics  "
                            "and try again.") from None
-    n = len(ds.labelled())
+    from . import synth
+    extra = ((synth.SYNTH_FRAMES, synth.SYNTH_LABELS),) if synthetic else ()
+    n = len(ds.labelled()) + sum(len(ds.labelled(f, l)) for f, l in extra)
     if n < MIN_FRAMES and not force:
         raise RuntimeError(f"Only {n} labelled frames; label at least {MIN_FRAMES} first "
-                           "(or pass --force).")
-    data = ds.build()
+                           "(or pass --force, or make synthetic ones with synth-tokens).")
+    data = ds.build(extra=extra)
     log.info("Training on %d labelled frames (%s)", n, data)
     model = YOLO(base)
     kwargs = dict(data=str(data), epochs=epochs, imgsz=imgsz, project=str(TRAIN_DIR / "runs"),
