@@ -95,7 +95,10 @@ def test_pattern_invert_mirrors():
     size = (30, 30)
     a = build_pattern("zigzag", size, width=2)
     b = build_pattern("zigzag", size, width=2, invert=True)
-    assert [(-x, z) for x, z in a] == pytest.approx(b)
+    assert len(a) == len(b)
+    flat_a = [v for x, z in a for v in (-x, z)]
+    flat_b = [v for p in b for v in p]
+    assert flat_a == pytest.approx(flat_b)
 
 
 def test_pattern_size_scales_length():
