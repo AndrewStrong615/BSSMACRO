@@ -94,3 +94,30 @@ def test_speed_reader_needs_two_misses_to_drop_haste(clock):
     assert abs(r() - 1.5) < 1e-9  # one miss: keep it
     clock.sleep(0.5)
     assert r() == 1.0
+
+
+def _coin_frame():
+    import cv2
+
+    f = np.full((1529, 2560, 3), (60, 140, 60), np.uint8)  # grass
+    # honey token: gold coin with an orange-brown drop
+    cv2.ellipse(f, (1000, 700), (40, 34), 0, 0, 360, (240, 190, 30), -1)
+    cv2.ellipse(f, (1000, 705), (16, 20), 0, 0, 360, (190, 110, 20), -1)
+    # a gold star with no drop isn't a token
+    cv2.circle(f, (1600, 700), 35, (250, 205, 25), -1)
+    # treat token: brown biscuit in a cyan rim
+    cv2.circle(f, (1300, 900), 44, (90, 215, 230), -1)
+    cv2.circle(f, (1300, 900), 34, (150, 100, 20), -1)
+    return f
+
+
+def test_coin_detector_finds_honey_and_treat_not_stars():
+    from bssmacro.core.tokens import CoinTokenDetector
+
+    found = {
+        (t.kind, round(t.x, -2), round(t.y, -2))
+        for t in CoinTokenDetector().detect(_coin_frame())
+    }
+    assert ("honey", 1000, 700) in found
+    assert ("treat", 1300, 900) in found
+    assert not any(x == 1600 for _, x, _ in found)

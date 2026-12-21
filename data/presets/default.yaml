@@ -34,6 +34,7 @@ ai:
   min_priority: 30
   full_bag_detour: 4.0
   circle_detours: false
+  coin_detours: false
   max_detours_per_minute: 4
   camera_tilt: 2
   token_priority:
@@ -49,6 +50,7 @@ ai:
     melody: 70
     bomb: 60
     honey: 40
+    treat: 35
     generic: 10
 convert:
   convert_balloon: true

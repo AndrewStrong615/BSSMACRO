@@ -73,12 +73,18 @@ class AIGatherSettings:
     # trees and walls for tokens (live, Dec 20: 30+ false detours a trip that
     # walked out of Pine Tree), so detours need a model unless you turn this on.
     circle_detours: bool = False
+    # Honey and treat tokens are found by colour (no model needed): on pine
+    # tree frames it picked out real tokens with almost no false ones. But
+    # detours still go by dead reckoning, and live (Dec 21) a 22-stud reach
+    # took 28 detours and ended in the pumpkin patch; at 14 studs it took one
+    # and stayed. Off until detours can see where the field edge is.
+    coin_detours: bool = False
     max_detours_per_minute: int = 4
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
     token_priority: dict[str, int] = field(default_factory=lambda: {
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
-        "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "generic": 10,
+        "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "treat": 35, "generic": 10,
     })
 
 
