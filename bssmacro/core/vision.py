@@ -98,6 +98,26 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     return None
 
 
+def pollen_counter(frame: np.ndarray) -> np.ndarray:
+    """The white digits of the "Pollen 1,234/36,699,961" counter, as a mask.
+
+    The meter's colour only steps every few percent, which on a big bag can
+    take minutes, while the digits change every second of gathering; compare
+    two masks with :func:`counter_changed`. Only bright text pixels count, so
+    the game showing through the bar doesn't look like a change.
+    """
+    h, w = frame.shape[:2]
+    cx = w // 2
+    crop = frame[int(h * 0.012):max(1, int(h * 0.04)), cx + int(w * 0.012):cx + int(w * 0.115)]
+    return crop.min(axis=2) >= 215
+
+
+def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004) -> bool:
+    if a is None or a.shape != b.shape:
+        return True
+    return bool((a != b).mean() > fraction)
+
+
 EMPTY_METER_GREY = 107
 EMPTY_METER_MIN_ROWS = 12
 

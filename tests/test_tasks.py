@@ -282,3 +282,35 @@ def test_convert_gives_up_when_backpack_is_stuck(make_game, clock):
     game.convert()
     assert clock.t - t0 < 40                 # not the full 300 s timeout
     assert game.inp.pressed_keys().count("e") == 2
+
+
+def _counter_frame(n, digits_move):
+    f = draw_backpack(blank_frame(), 2)
+    if digits_move:
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.02) + (n % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255   # a "digit" that moves
+    return f
+
+
+@pytest.mark.parametrize("digits_move,leaves", [(True, False), (False, True)])
+def test_gather_stall_follows_the_pollen_digits(make_game, digits_move, leaves):
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        return _counter_frame(count["n"], digits_move)
+    cfg = Config()
+    cfg.gather.stuck_timeout = 30
+    game = make_game(cfg, frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10, max_backpack=100))
+    left = None
+    for _ in range(40):                 # 80 s of checks; the meter never moves
+        game.control.sleep(2.0)
+        try:
+            trip.check()
+        except LeaveField as e:
+            left = e.reason
+            break
+    assert (left == "backpack stopped changing (lost?)") is leaves
