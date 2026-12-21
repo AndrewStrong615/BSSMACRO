@@ -1,0 +1,20 @@
+# Ported from Natro Macro's path "gtf-strawberry.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_strawberry_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 700}
+- {press: space, times: 2}
+- {sleep: 1700}
+- up: [d, s]
+- {press: space}
+- {turn: 2}
+- {sleep: 2000}

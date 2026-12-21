@@ -25,13 +25,15 @@ from .core import vision
 from .core.control import Control
 from .core.input import InputBackend
 from .core.movement import Mover
-from .core.routes import RouteBook
+from .core.routes import RouteBook, RouteError, walk_to_ramp
 from .core.screen import Screen
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
+
+CANNON_GIVE_UP = 3
 
 
 @dataclass
@@ -54,6 +56,9 @@ class Game:
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
         self.at_hive = False
         self.current_field: str | None = None
+        # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
+        # for the rest of the session instead of wasting a minute each time.
+        self.cannon_misses = 0
         self.last_convert = self.control.now()
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
@@ -152,22 +157,96 @@ class Game:
             self.inp.press("o")
 
     def travel(self, route_name: str, from_reset: bool = True) -> bool:
-        """Play a route. Returns False (and logs why) if it is missing."""
+        """Play a route. Returns False (and logs why) if it is missing.
+
+        With ``character.move_method: cannon`` a ``<route>_cannon`` version
+        is played when there is one; if the cannon can't be reached the
+        walking route is played instead.
+        """
         route = self.routes.get(route_name)
-        if route is None:
+        use_cannon = (self.cfg.character.move_method == "cannon"
+                      and self.cannon_misses < CANNON_GIVE_UP)
+        cannon = self.routes.get(f"{route_name}_cannon") if use_cannon else None
+        if route is None and cannon is None:
             log.warning("No route named '%s'. Record it with: "
                         "python -m bssmacro record \"%s\"", route_name, route_name)
             self.stats.add("missing routes")
             return False
+        if cannon is not None:
+            if from_reset:
+                self.reset_character()
+            self.status(f"Travelling: {route_name} (cannon)")
+            try:
+                self._play(cannon)
+                self.cannon_misses = 0
+                return True
+            except RouteError as exc:
+                log.warning("%s; walking instead.", exc)
+                self.stats.add("cannon misses")
+                self.cannon_misses += 1
+                if self.cannon_misses >= CANNON_GIVE_UP:
+                    log.warning("The cannon failed %d times in a row; walking "
+                                "everywhere until the macro restarts.", CANNON_GIVE_UP)
+                if route is None:
+                    return False
+                from_reset = True
         if from_reset:
             self.reset_character()
         self.status(f"Travelling: {route_name}")
-        route.play(self.mover, self.cfg.character.walkspeed,
-                   hive_slot=self.cfg.reconnect.hive_slot,
-                   hive_bees=self.cfg.character.hive_bees)
-        self.at_hive = False
-        self.mover.reset_origin()
+        self._play(route)
         return True
+
+    def _play(self, route) -> None:
+        try:
+            route.play(self.mover, self.cfg.character.walkspeed,
+                       hive_slot=self.cfg.reconnect.hive_slot,
+                       hive_bees=self.cfg.character.hive_bees,
+                       hooks={"cannon": self.go_to_cannon})
+        finally:
+            self.at_hive = False
+            self.mover.reset_origin()
+
+    def go_to_cannon(self, tries: int = 3) -> None:
+        """From the ramp spot, get onto the red cannon (Natro's nm_gotoCannon).
+
+        Jump right onto the ramp, walk up, then keep walking right until the
+        'Fire Cannon' prompt shows. If it shows and then goes away we ran
+        past it, so step back left. After a miss, reset and try again.
+        """
+        speed = self.cfg.character.walkspeed
+
+        def tiles(n: float) -> float:
+            return n * 4.0 / speed
+
+        for attempt in range(1, tries + 1):
+            self.inp.keys_down(["space", "d"])
+            self.control.sleep(0.1)
+            self.inp.keys_up(["space"])
+            self.mover.hold(["d"], tiles(2))
+            self.mover.hold(["w", "d"], tiles(1.5))
+            self.inp.keys_down(["d"])
+            seen = self._wait_for(lambda f: vision.cannon_prompt_visible(f), 10.0)
+            self.inp.keys_up(["d"])
+            if seen:
+                for _ in range(9):
+                    self.control.sleep(0.5)
+                    if vision.cannon_prompt_visible(self.grab()):
+                        log.info("At the cannon (try %d).", attempt)
+                        return
+                    self.mover.hold(["a"], tiles(1.5))
+            log.info("Didn't reach the cannon (try %d of %d).", attempt, tries)
+            if attempt < tries:
+                self.reset_character()
+                walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
+        raise RouteError(f"Couldn't reach the cannon after {tries} tries")
+
+    def _wait_for(self, check, seconds: float, every: float = 0.1) -> bool:
+        end = self.control.now() + seconds
+        while self.control.now() < end:
+            if check(self.grab()):
+                return True
+            self.control.sleep(every)
+        return False
 
     def go_to_field(self, field_name: str) -> bool:
         if self.travel(f"hive_to_{field_name}"):

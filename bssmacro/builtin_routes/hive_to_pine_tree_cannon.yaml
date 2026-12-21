@@ -1,0 +1,22 @@
+# Ported from Natro Macro's path "gtf-pinetree.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_pine tree_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 925}
+- {press: space, times: 2}
+- {sleep: 4500}
+- up: [s]
+- {sleep: 500}
+- up: [d]
+- {press: space}
+- {turn: -4}
+- {sleep: 2000}

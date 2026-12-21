@@ -37,6 +37,11 @@ speed. They start right after a reset, with the camera facing the hive
         times: 2
       - if: hive_slot == 3      # also hive_bees; then / else are step lists
         then: [...]
+      - cannon: true            # from the ramp, walk onto the red cannon
+                                # (needs the screen: checks for its E prompt)
+
+Routes ported from Natro's cannon branches are named ``<route>_cannon``.
+With ``character.move_method: cannon`` the macro plays those when they exist.
 
 Your own routes in ``data/routes`` (recorded or written) override built-in
 routes with the same name. Record one with
@@ -51,7 +56,7 @@ import operator
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -121,6 +126,16 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
+def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int) -> None:
+    """Natro's ramp walk: into the hive wall, then along the row to the ramp."""
+    mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
+    mover.hold(["d"], (HIVE_SPACING_TILES * hive_slot - 4) * STUDS_PER_TILE / walkspeed)
+
+
+class RouteError(RuntimeError):
+    """A route could not be played (for example, the cannon wasn't reached)."""
+
+
 def _clear_ramp_exit(steps: list) -> list:
     """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
     if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
@@ -174,11 +189,13 @@ class Route:
 
     # ----------------------------------------------------------- playing
     def play(self, mover: Mover, walkspeed: float, hive_slot: int | None = None,
-             hive_spacing: float = 9.0, hive_bees: int = 35) -> None:
+             hive_spacing: float = 9.0, hive_bees: int = 35,
+             hooks: dict[str, Callable[[], None]] | None = None) -> None:
         if walkspeed <= 0:
             raise ValueError("walkspeed must be positive")
         scale = self.recorded_walkspeed / walkspeed
         names = {"hive_slot": hive_slot or 6, "hive_bees": hive_bees}
+        self._hooks = hooks or {}
 
         # Shift sideways if a stud route was recorded from a different hive.
         # Tile routes handle the hive slot with their ramp step instead.
@@ -199,9 +216,13 @@ class Route:
         for step in steps:
             control.check()
             if "ramp" in step:
-                slot = names["hive_slot"]
-                mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
-                mover.hold(["d"], (HIVE_SPACING_TILES * slot - 4) * STUDS_PER_TILE / walkspeed)
+                walk_to_ramp(mover, walkspeed, names["hive_slot"])
+            elif "cannon" in step:
+                hook = getattr(self, "_hooks", {}).get("cannon")
+                if hook is None:
+                    raise RouteError(f"Route {self.name} needs the cannon, "
+                                     "which needs the game screen")
+                hook()
             elif "go" in step:
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)

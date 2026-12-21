@@ -1,0 +1,24 @@
+# Ported from Natro Macro's path "gtc-royaljellydis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_royal jelly dispenser_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 750}
+- {press: space, times: 2}
+- {sleep: 2250}
+- down: [w]
+- {sleep: 1000}
+- up: [a]
+- {sleep: 1000}
+- up: [w]
+- {sleep: 2000}
+- go: [w]
+  tiles: 13

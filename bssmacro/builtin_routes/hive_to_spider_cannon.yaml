@@ -1,0 +1,19 @@
+# Ported from Natro Macro's path "gtf-spider.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_spider_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e, s]
+- {sleep: 100}
+- up: [e]
+- {sleep: 1075}
+- {press: space, times: 2}
+- up: [s]
+- {sleep: 300}
+- {press: space}
+- {turn: 4}
+- {sleep: 2000}

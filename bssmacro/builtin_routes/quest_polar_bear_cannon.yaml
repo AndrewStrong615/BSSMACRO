@@ -1,0 +1,31 @@
+# Ported from Natro Macro's path "gtq-polar.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_polar_bear_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- {turn: -4}
+- {sleep: 100}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w]
+- {sleep: 800}
+- up: [w]
+- {press: space, times: 2}
+- {sleep: 2100}
+- {press: space}
+- {sleep: 1000}
+- go: [s, a]
+  tiles: 7
+- go: [a, w]
+  tiles: 9
+- go: [w]
+  tiles: 5
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 2

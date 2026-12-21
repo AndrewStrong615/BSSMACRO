@@ -78,7 +78,8 @@ def cmd_routes(args) -> int:
     book = RouteBook()
     print(f"Built-in routes: {len(book.builtin_names())}")
     print("Your own routes (override built-in):", ", ".join(book.own_names()) or "(none)")
-    missing = [n for n in required_routes(cfg) if not book.has(n)]
+    missing = [n for n in required_routes(cfg)
+               if not (book.has(n) or book.has(f"{n}_cannon"))]
     if missing:
         print("\nYour preset needs these routes, which have no built-in version. "
               "Record each with `python -m bssmacro record \"<name>\"`:")

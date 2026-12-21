@@ -1,0 +1,35 @@
+# Ported from Natro Macro's path "gtc-blueberrydis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_blueberry dispenser_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 700}
+- {press: space, times: 2}
+- {sleep: 4450}
+- up: [a]
+- {press: space}
+- {sleep: 1000}
+- {turn: -2}
+- go: [a]
+  tiles: 10
+- go: [d]
+  tiles: 8
+- go: [w]
+  tiles: 10
+- {turn: 1}
+- {sleep: 100}
+- go: [w]
+  tiles: 1.6
+- down: [w, space]
+- {sleep: 300}
+- up: [space]
+- {press: space}
+- {sleep: 1300}

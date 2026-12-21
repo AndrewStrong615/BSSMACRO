@@ -1,0 +1,25 @@
+# Ported from Natro Macro's path "gtq-brown.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: quest_brown_bear_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w, a]
+- {sleep: 1500}
+- {press: space, times: 2}
+- {sleep: 8000}
+- up: [w, a]
+- go: [d]
+  tiles: 20
+- go: [a]
+  tiles: 8
+- go: [d, s]
+  tiles: 3
+- go: [s]
+  tiles: 2

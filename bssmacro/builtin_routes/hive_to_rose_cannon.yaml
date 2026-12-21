@@ -1,0 +1,19 @@
+# Ported from Natro Macro's path "gtf-rose.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_rose_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- {turn: 2}
+- down: [e, w]
+- {sleep: 100}
+- up: [e]
+- {sleep: 580}
+- {press: space, times: 2}
+- up: [w]
+- {sleep: 3050}
+- {press: space}
+- {sleep: 2000}

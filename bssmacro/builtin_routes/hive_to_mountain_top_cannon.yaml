@@ -1,0 +1,17 @@
+# Ported from Natro Macro's path "gtf-mountaintop.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_mountain top_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- {sleep: 2800}
+- go: [w]
+  tiles: 6
+- go: [d]
+  tiles: 1

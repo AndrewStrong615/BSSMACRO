@@ -170,6 +170,7 @@ character:
   hive_bees: 35
   reset_wait: 8.0
   reset_turn_offset: 0
+  move_method: cannon
   has_parachute: true
   has_glider: false
   shift_lock: false

@@ -1,0 +1,25 @@
+# Ported from Natro Macro's path "gtf-stump.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: hive_to_stump_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 1850}
+- {press: space, times: 2}
+- {sleep: 2750}
+- up: [a]
+- {turn: -2}
+- down: [w, a]
+- {sleep: 900}
+- up: [a]
+- {sleep: 1650}
+- up: [w]
+- {press: space}
+- {sleep: 1000}

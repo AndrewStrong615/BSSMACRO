@@ -73,6 +73,13 @@ camera to face the hive, zooms out, walks to the ramp from your
 hive slot, and follows the route. Routes are in tiles (one flower, 4 studs)
 and timed from your walk speed.
 
+Far fields (Pine Tree, Rose, Pumpkin, Cactus, Mountain Top and others) also
+have Natro's cannon paths. With **Move method** set to `cannon` (Character
+tab, the default) the macro walks from the ramp onto the red cannon, waits
+for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
+a parachute. If it can't reach the cannon it walks instead, and after three
+misses in a row it walks for the rest of the session.
+
 If every route runs backwards or sideways, the camera check after the reset
 picked the wrong direction: set `reset_turn_offset` (Character tab) to 4
 to flip it, or 2 / -2 for a quarter turn.
