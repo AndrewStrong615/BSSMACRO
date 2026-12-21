@@ -1,0 +1,15 @@
+# Ported from Natro Macro's path "gtb-mountain.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: booster_mountain top booster_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- {sleep: 3000}
+- go: [d]
+  tiles: 40.5

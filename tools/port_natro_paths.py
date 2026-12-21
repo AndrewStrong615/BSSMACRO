@@ -13,8 +13,9 @@ subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
     switch HiveSlot {case ..}   -> {if: "hive_slot == n", ...}
     loop n ...                  -> repeated inline
 
-Cannon branches are dropped in favour of the walking branch, because firing
-the cannon needs screen detection that BSSMacro does not do yet.
+Paths with a cannon branch are converted twice: the walking branch becomes
+``<route>`` and the cannon branch ``<route>_cannon``. nm_gotocannon() becomes
+{cannon: true}, which BSSMacro plays by watching for the cannon's E prompt.
 
 Usage:  python tools/port_natro_paths.py <natro paths dir> <output dir>
 """
@@ -62,6 +63,9 @@ QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
 
 class PortError(Exception):
     pass
+
+
+MOVE_METHOD = "walk"   # which branch of MoveMethod checks to keep
 
 
 # --------------------------------------------------------------- lexing
@@ -124,7 +128,7 @@ def translate_cond(cond: str):
     expression string over hive_slot / hive_bees."""
     c = cond
     c = re.sub(r'MoveMethod\s*=\s*"(\w+)"',
-               lambda m: "True" if m.group(1).lower() == "walk" else "False", c, flags=re.I)
+               lambda m: "True" if m.group(1).lower() == MOVE_METHOD else "False", c, flags=re.I)
     c = re.sub(r"\bHiveBees\b", "hive_bees", c, flags=re.I)
     c = re.sub(r"\bHiveSlot\b", "hive_slot", c, flags=re.I)
     c = c.replace("||", " or ").replace("&&", " and ")
@@ -221,7 +225,9 @@ def statement(stmt: str) -> list[dict]:
         if re.fullmatch(r"nm_gotoramp\(\)", low):
             steps.append({"ramp": True})
         elif low.startswith("nm_gotocannon"):
-            raise PortError("cannon in walking branch")
+            if MOVE_METHOD != "cannon":
+                raise PortError("cannon in walking branch")
+            steps.append({"cannon": True})
         elif low.startswith("nm_walk("):
             args = split_commas(p[p.index("(") + 1:p.rindex(")")])
             keys = [key_of(a) for a in args[1:]]
@@ -374,9 +380,14 @@ class Parser:
         return result[0] if result else {"sleep": 0}
 
 
-def convert(text: str) -> list[dict]:
-    lines = split_structure(strip_comments(text))
-    return Parser(lines).parse()
+def convert(text: str, move_method: str = "walk") -> list[dict]:
+    global MOVE_METHOD
+    MOVE_METHOD = move_method
+    try:
+        lines = split_structure(strip_comments(text))
+        return Parser(lines).parse()
+    finally:
+        MOVE_METHOD = "walk"
 
 
 def route_name(prefix: str, key: str) -> str | None:
@@ -414,18 +425,23 @@ def main(src_dir: str, out_dir: str) -> int:
         name = route_name(prefix, key)
         if not name:
             continue
-        try:
-            steps = convert(path.read_text(encoding="utf-8-sig"))
-        except PortError as exc:
-            failed.append(f"{path.name}: {exc}")
-            continue
-        start = "field" if prefix == "wf" else "hive"
-        doc = {"name": name, "units": "tiles", "start": start, "steps": steps}
-        target = out / (name.replace(" ", "_") + ".yaml")
-        target.write_text(HEADER.format(src=path.name)
-                          + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
-                                      default_flow_style=None, width=100))
-        ok += 1
+        text = path.read_text(encoding="utf-8-sig")
+        variants = [("walk", name)]
+        if "gotocannon" in text.lower():
+            variants.append(("cannon", f"{name}_cannon"))
+        for method, rname in variants:
+            try:
+                steps = convert(text, method)
+            except PortError as exc:
+                failed.append(f"{path.name} ({method}): {exc}")
+                continue
+            start = "field" if prefix == "wf" else "hive"
+            doc = {"name": rname, "units": "tiles", "start": start, "steps": steps}
+            target = out / (rname.replace(" ", "_") + ".yaml")
+            target.write_text(HEADER.format(src=path.name)
+                              + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
+                                          default_flow_style=None, width=100))
+            ok += 1
     print(f"Converted {ok} paths")
     for f in failed:
         print("  skipped", f)

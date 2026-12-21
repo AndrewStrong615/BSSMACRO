@@ -1,0 +1,20 @@
+# Ported from Natro Macro's path "gtc-treatdis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_treat dispenser_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 1810}
+- {press: space, times: 2}
+- {sleep: 1925}
+- up: [a]
+- {press: space}
+- {turn: 4}
+- {sleep: 1500}

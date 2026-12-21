@@ -1,0 +1,51 @@
+# Ported from Natro Macro's path "gtb-blue.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: booster_blue field booster_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 700}
+- {press: space, times: 2}
+- {sleep: 4450}
+- up: [a]
+- {press: space}
+- {sleep: 1000}
+- {turn: -2}
+- go: [s, a]
+  tiles: 4
+- go: [w, a]
+  tiles: 8
+- go: [w]
+  tiles: 6
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 8
+- go: [w]
+  tiles: 30
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 6
+- go: [d]
+  tiles: 5
+- go: [d, s]
+  tiles: 9
+- go: [d]
+  tiles: 4
+- go: [a]
+  tiles: 2
+- go: [s]
+  tiles: 21
+- go: [w, a]
+  tiles: 3.4
+- go: [a]
+  tiles: 16

@@ -24,7 +24,7 @@ spec.loader.exec_module(port)
 BOOK = RouteBook(directory=Path("/nonexistent"), builtin_dir=BUILTIN_ROUTE_DIR)
 ALL_ROUTES = BOOK.builtin_names()
 STEP_KEYS = {"ramp", "go", "tiles", "down", "up", "sleep", "if", "press", "turn",
-             "walk", "hold", "wait", "timeline"}
+             "walk", "hold", "wait", "timeline", "cannon"}
 
 
 class TimedInput(FakeInput):
@@ -70,12 +70,12 @@ def test_default_preset_needs_no_recording():
 
     cfg = Config()
     cfg.collect.dispensers = {k: True for k in cfg.collect.dispensers}
-    cfg.collect.dispensers["royal jelly dispenser"] = False   # cannon only
     cfg.collect.field_boosters = {k: True for k in cfg.collect.field_boosters}
     for giver in ("polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear",
                   "honey_bee"):
         setattr(cfg.quests, giver, True)
-    missing = [n for n in required_routes(cfg) if not BOOK.has(n)]
+    missing = [n for n in required_routes(cfg)
+               if not (BOOK.has(n) or BOOK.has(f"{n}_cannon"))]
     assert missing == []
 
 
@@ -100,7 +100,8 @@ def test_builtin_route_plays_cleanly(name, slot, bees, control, clock, caplog):
     route = BOOK.get(name)
     t0 = clock.t
     with caplog.at_level(logging.WARNING):
-        route.play(mover, 28, hive_slot=slot, hive_bees=bees)
+        route.play(mover, 28, hive_slot=slot, hive_bees=bees,
+                   hooks={"cannon": lambda: None})
     assert "unknown step" not in caplog.text
     assert not inp.held                       # never leaves a key stuck down
     assert 0.3 < clock.t - t0 < 180           # plausible travel time
@@ -300,3 +301,57 @@ def test_ramp_exit_detour_only_before_a_back_left_diagonal():
     s9 = {"go": ["s"], "tiles": 9}
     assert _clear_ramp_exit([ramp, s9]) == [ramp, s9]
     assert _clear_ramp_exit([sa, a]) == [sa, a]
+
+
+# ----------------------------------------------------------------- cannon
+def test_cannon_prompt_detection():
+    from bssmacro.core import vision
+    f = blank_frame(w=2560, h=1529, value=60)
+    assert not vision.cannon_prompt_visible(f)
+    f[:200] = (255, 255, 255)                 # bright sky is not prompt text
+    assert not vision.cannon_prompt_visible(f)
+    vision.draw_cannon_prompt(f, x=37, y=31)
+    assert vision.cannon_prompt_visible(f)
+
+
+def _cannon_game(make_game, prompt):
+    from bssmacro.core import vision
+    cfg = Config()
+    cfg.character.move_method = "cannon"
+
+    def frame():
+        f = draw_backpack(blank_frame(), 0)
+        return vision.draw_cannon_prompt(f) if prompt["on"] else f
+    return make_game(cfg, frame_fn=frame, builtin_routes=True)
+
+
+def test_cannon_route_played_when_prompt_shows(make_game):
+    game = _cannon_game(make_game, {"on": True})
+    assert game.travel("hive_to_pine tree")
+    keys = game.inp.pressed_keys()
+    assert "e" in keys and keys.count("space") >= 3   # jump, fire, glide
+    assert game.cannon_misses == 0
+    assert not game.inp.held
+
+
+def test_cannon_miss_falls_back_to_walking(make_game):
+    game = _cannon_game(make_game, {"on": False})
+    assert game.travel("hive_to_pine tree")
+    assert game.cannon_misses == 1
+    assert "e" not in game.inp.pressed_keys()        # never fired
+    assert not game.inp.held
+
+
+def test_cannon_given_up_after_repeated_misses(make_game):
+    from bssmacro.game import CANNON_GIVE_UP
+    game = _cannon_game(make_game, {"on": False})
+    for _ in range(CANNON_GIVE_UP + 2):
+        game.travel("hive_to_pine tree")
+    assert game.cannon_misses == CANNON_GIVE_UP
+
+
+def test_walk_setting_skips_the_cannon(make_game):
+    game = _cannon_game(make_game, {"on": True})
+    game.cfg.character.move_method = "walk"
+    game.travel("hive_to_pine tree")
+    assert "e" not in game.inp.pressed_keys()

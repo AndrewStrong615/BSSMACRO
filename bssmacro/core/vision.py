@@ -127,6 +127,58 @@ def is_disconnected(frame: np.ndarray) -> bool:
     return bool(grey and flat > 0.7)
 
 
+# --------------------------------------------------------------- cannon
+# A piece of the white "Fire Cannon" E-prompt text at the top of the screen,
+# from Natro Macro's nm_gotoCannon (GPL-3.0). '#' pixels are (247,255,249).
+_CANNON_PROMPT = (
+    "##...............##......##",
+    "##...............##......##",
+    "#######..........##......##",
+    "#######..........##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+    "##...............##......##",
+)
+_CANNON_MASK = np.array([[c == "#" for c in row] for row in _CANNON_PROMPT])
+PROMPT_TEXT_RGB = (247, 255, 249)
+
+
+def cannon_prompt_visible(frame: np.ndarray, tolerance: int = 2,
+                          top_rows: int = 160) -> bool:
+    """True when the 'Fire Cannon' prompt shows at the top centre.
+
+    Looks where Natro does: 400 pixels wide around the centre, in the top
+    rows (Roblox's top bar can push it down a little). Every '#' pixel of the
+    template must be the prompt's text colour; the rest is ignored.
+    """
+    h, w = frame.shape[:2]
+    region = frame[:min(h, top_rows), max(0, w // 2 - 200):w // 2 + 200]
+    mh, mw = _CANNON_MASK.shape
+    if region.shape[0] < mh or region.shape[1] < mw:
+        return False
+    text = (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
+            <= tolerance)
+    if text.sum() < _CANNON_MASK.sum():
+        return False
+    windows = np.lib.stride_tricks.sliding_window_view(text, (mh, mw))
+    return bool(np.any(np.all(windows | ~_CANNON_MASK, axis=(2, 3))))
+
+
+def draw_cannon_prompt(frame: np.ndarray, x: int = 0, y: int = 40) -> np.ndarray:
+    """Paint the prompt fragment (for tests and calibration checks)."""
+    w = frame.shape[1]
+    x0 = w // 2 - 100 + x
+    mh, mw = _CANNON_MASK.shape
+    patch = frame[y:y + mh, x0:x0 + mw]
+    patch[_CANNON_MASK] = PROMPT_TEXT_RGB
+    return frame
+
+
 # ------------------------------------------------------------------ hive
 def hive_score(frame: np.ndarray) -> float:
     """How much of the upper screen looks like hives (0..1).

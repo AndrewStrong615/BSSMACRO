@@ -183,6 +183,7 @@ class CharacterSettings:
     reset_wait: float = 8.0         # seconds to respawn after a reset
     reset_turn_offset: int = 0      # extra 45-degree turns after facing the hive
                                     # (set 4 if routes run backwards)
+    move_method: str = "cannon"     # cannon or walk, for far fields that have both
     has_parachute: bool = True
     has_glider: bool = False
     shift_lock: bool = False
@@ -259,6 +260,8 @@ class Config:
             problems.append("Hive slot must be 1 to 6.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
+        if self.character.move_method not in ("cannon", "walk"):
+            problems.append("Move method must be cannon or walk.")
         for p in self.planters.planters:
             if p.enabled and p.planter not in constants.PLANTER_GROWTH_HOURS:
                 problems.append(f"Unknown planter '{p.planter}'.")

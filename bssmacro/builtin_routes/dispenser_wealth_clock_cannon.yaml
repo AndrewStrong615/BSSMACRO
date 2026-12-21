@@ -1,0 +1,25 @@
+# Ported from Natro Macro's path "gtc-clock.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_wealth clock_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w, a]
+- {sleep: 1500}
+- {press: space, times: 2}
+- {sleep: 8000}
+- up: [w, a]
+- go: [s]
+  tiles: 15
+- go: [d]
+  tiles: 3.5
+- go: [d, s]
+  tiles: 2
+- go: [s]
+  tiles: 1

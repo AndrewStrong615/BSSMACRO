@@ -1,0 +1,24 @@
+# Ported from Natro Macro's path "gtc-gluedis.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: dispenser_glue dispenser_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w]
+- {sleep: 1170}
+- {press: space, times: 2}
+- up: [w]
+- {sleep: 6750}
+- go: [w]
+  tiles: 18
+- go: [a]
+  tiles: 8.5
+- go: [a, w]
+  tiles: 3
+- {sleep: 1500}

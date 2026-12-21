@@ -28,6 +28,7 @@ CHOICES: dict[str, list[str]] = {
     "planter": sorted(constants.PLANTER_GROWTH_HOURS),
     "hive_color": ["blue", "red", "mixed"],
     "return_method": ["reset", "walk"],
+    "move_method": ["cannon", "walk"],
     "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
     "rotation": ["0", "90", "180", "270"],
