@@ -549,3 +549,34 @@ def find_saturator(frame: np.ndarray, tolerance: int = 50,
         best = min(big, key=lambda i: (centroids[i][0] - px) ** 2 + (centroids[i][1] - py) ** 2)
     cx, cy = centroids[best]
     return int(cx), int(cy) + top
+
+
+# ------------------------------------------------------------ field boosts
+_FIELD_SUFFIXES = (" field", " patch", " forest")
+
+
+def announcement_region(frame: np.ndarray) -> np.ndarray:
+    """The bottom-right corner where the game announces things
+    ('Activated "Pumpkin Patch Boost" x 2' after a field booster)."""
+    h, w = frame.shape[:2]
+    return frame[int(h * 0.90):h, int(w * 0.70):w]
+
+
+def boosted_field(text: str) -> str | None:
+    """The field a booster announcement names, as a gather field name.
+
+    'Activated "Pine Tree Forest Boost" x 2' -> "pine tree".
+    """
+    import re
+
+    from .. import constants
+
+    for m in re.finditer(r'"?([A-Za-z ]+?) Boost"?\s*x', text or ""):
+        name = m.group(1).strip().lower()
+        for suffix in _FIELD_SUFFIXES:
+            if name.endswith(suffix):
+                name = name[: -len(suffix)]
+                break
+        if name in constants.FIELDS:
+            return name
+    return None

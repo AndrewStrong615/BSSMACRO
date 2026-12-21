@@ -124,6 +124,10 @@ class CollectSettings:
         "blue field booster": False, "red field booster": False,
         "mountain top booster": False,
     })
+    # After using a field booster, read which field it boosted (the game's
+    # announcement, bottom right) and gather there for boost_minutes.
+    gather_boosted_field: bool = True
+    boost_minutes: int = 15
     extras: dict[str, bool] = field(default_factory=lambda: {"honeystorm": False})
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
     mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour

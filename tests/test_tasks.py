@@ -542,3 +542,43 @@ def test_convert_keeps_going_while_the_digits_count_down(make_game, clock):
     game.convert()
     assert game.inp.pressed_keys().count("e") == 1      # no "stuck" retry
     assert count["n"] >= 30                             # ran until the bag emptied
+
+
+def test_booster_reads_the_boosted_field_and_gathers_there(make_game, tmp_path):
+    from bssmacro.tasks.collect import BoosterTask
+    from bssmacro.tasks.gather import GatherTask
+
+    routes = tmp_path / "routes"
+    routes.mkdir()
+    for name in ("booster_mountain_top_booster", "hive_to_pumpkin", "hive_to_sunflower"):
+        (routes / f"{name}.yaml").write_text(f"name: {name}\nsteps: []\n")
+    game = make_game(routes_dir=routes)
+    game.cfg.collect.field_boosters["mountain top booster"] = True
+    reads = iter(["", 'Activated "Pumpkin Patch Boost" x 2'])
+    game.read_text = lambda image: next(reads, "")
+    BoosterTask("mountain top booster").run(game)
+    assert game.boosted_field == "pumpkin"
+    assert GatherTask().next_slot(game).name == "pumpkin"
+    game.control.sleep(game.cfg.collect.boost_minutes * 60 + 1)
+    assert GatherTask().next_slot(game).name != "pumpkin"
+
+
+def test_booster_without_a_readable_announcement_keeps_the_rotation(make_game, tmp_path):
+    from bssmacro.tasks.collect import BoosterTask
+
+    routes = tmp_path / "routes"
+    routes.mkdir()
+    (routes / "booster_blue_field_booster.yaml").write_text("name: booster_blue_field_booster\nsteps: []\n")
+    game = make_game(routes_dir=routes)
+    game.read_text = lambda image: ""
+    BoosterTask("blue field booster").run(game)
+    assert game.boosted_field is None
+
+
+def test_boosted_field_names():
+    from bssmacro.core import vision
+
+    assert vision.boosted_field('Activated "Pumpkin Patch Boost" x 2') == "pumpkin"
+    assert vision.boosted_field('Activated "Pine Tree Forest Boost" x 3') == "pine tree"
+    assert vision.boosted_field('Activated "Blue Flower Field Boost" x2') == "blue flower"
+    assert vision.boosted_field("A honeystorm has been summoned!") is None

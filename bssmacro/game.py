@@ -61,6 +61,10 @@ class Game:
     webhook: Webhook = field(default_factory=Webhook)
     # Set by the Discord bot's !field command: gather only here until cleared.
     field_override: str | None = None
+    # A field booster's announcement named this field: gather there until
+    # boost_until (control time). See BoosterTask.
+    boosted_field: str | None = None
+    boost_until: float = 0.0
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
@@ -95,6 +99,11 @@ class Game:
                screenshot: bool = False, ping: bool = False) -> None:
         image = self.grab() if screenshot else None
         self.webhook.send(title, text, level, image, ping)
+
+    def read_text(self, image: np.ndarray) -> str:
+        """Windows OCR of part of a frame ("" where it isn't available)."""
+        from .core import ocr
+        return ocr.read_text(image)
 
     def grab(self) -> np.ndarray:
         return self.screen.grab()
