@@ -192,6 +192,7 @@ character:
   reset_wait: 8.0
   reset_turn_offset: 0
   camera_pitch: 6
+  haste_compensation: true
   move_method: cannon
   has_parachute: true
   has_glider: false

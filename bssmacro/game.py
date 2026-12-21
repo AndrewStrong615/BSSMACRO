@@ -26,6 +26,7 @@ from .config import DATA_DIR, Config
 from .core import vision
 from .core.control import Control
 from .core.input import InputBackend
+from .core.buffs import SpeedReader
 from .core.movement import Mover
 from .core.routes import HIVE_SPACING_TILES, RouteBook, RouteError, walk_to_ramp
 from .core.screen import Screen
@@ -68,7 +69,10 @@ class Game:
         if self.reset_wait is None:
             self.reset_wait = self.cfg.character.reset_wait
         if self.mover is None:
-            self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed)
+            speed = None
+            if self.cfg.character.haste_compensation:
+                speed = SpeedReader(self.grab, self.control, self.cfg.character.walkspeed)
+            self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed, speed)
         self.at_hive = False
         self.current_field: str | None = None
         # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
