@@ -68,6 +68,11 @@ class AIGatherSettings:
     max_detour: float = 14.0        # studs: farther tokens aren't worth leaving the pattern
     min_priority: int = 30          # ignore tokens worth less than this
     full_bag_detour: float = 4.0    # with a nearly full bag, only grab tokens this close
+    # Without a trained model (model_path) the simple circle detector mistakes
+    # trees and walls for tokens (live, Dec 20: 30+ false detours a trip that
+    # walked out of Pine Tree), so detours need a model unless you turn this on.
+    circle_detours: bool = False
+    max_detours_per_minute: int = 4
     camera_tilt: int = 2            # PageDown presses for the token view (4 put the
                                     # camera inside the pine tree and saturator, live)
     token_priority: dict[str, int] = field(default_factory=lambda: {

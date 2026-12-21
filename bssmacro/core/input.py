@@ -37,6 +37,7 @@ class InputBackend:
         self.key_delay = key_delay
         self.held: set[str] = set()
         self.mouse_held = False
+        self._suspended: tuple[set[str], bool] | None = None
 
     # -------------------------------------------------------- keyboard
     def key_down(self, key: str) -> None:
@@ -66,10 +67,28 @@ class InputBackend:
             self.key_up(k)
 
     def release_all(self) -> None:
+        self._suspended = None
         for key in list(self.held):
             self.key_up(key)
         if self.mouse_held:
             self.mouse_up()
+
+    def suspend(self) -> None:
+        """Let go of everything for a pause, remembering what was held."""
+        held, mouse = set(self.held), self.mouse_held
+        self.release_all()
+        self._suspended = (held, mouse)
+
+    def restore(self) -> None:
+        """After a pause, press again what :meth:`suspend` let go of, so a
+        walk that was interrupted carries on moving."""
+        if self._suspended is None:
+            return
+        held, mouse = self._suspended
+        self._suspended = None
+        self.keys_down(sorted(held))
+        if mouse:
+            self.mouse_down()
 
     # ----------------------------------------------------------- mouse
     def move_mouse(self, x: int, y: int) -> None:

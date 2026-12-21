@@ -409,6 +409,43 @@ def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkey
     assert not game.inp.held
 
 
+def test_ai_gather_without_a_model_never_detours(make_game, monkeypatch):
+    from bssmacro.core.tokens import CircleTokenDetector, Token
+    from bssmacro.tasks import gather
+    from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
+
+    class Circles(CircleTokenDetector):
+        def detect(self, frame):      # "sees" a blue boost everywhere
+            h, w = frame.shape[:2]
+            return [Token(w // 2, int(h * 0.55 - 100), 10, "blue boost")]
+    monkeypatch.setattr(gather, "create_detector", lambda *a: Circles("blue"))
+    game = make_game()
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
+    assert "tokens: blue boost" not in game.stats.counters
+    # Opting in hunts again, but at most max_detours_per_minute.
+    game = make_game()
+    game.cfg.ai.circle_detours = True
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
+    assert 1 <= game.stats.counters["tokens: blue boost"] <= game.cfg.ai.max_detours_per_minute + 1
+
+
+def test_resume_presses_held_keys_again():
+    from bssmacro.core.input import FakeInput
+
+    inp = FakeInput()
+    inp.keys_down(["w", "d"])
+    inp.suspend()
+    assert not inp.held
+    inp.restore()
+    assert inp.held == {"w", "d"}
+    inp.release_all()
+    inp.restore()                         # nothing remembered after a stop
+    assert not inp.held
+
+
 def test_ai_gather_levels_the_camera_again(make_game):
     from bssmacro.config import FieldSlot
     from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField

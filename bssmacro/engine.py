@@ -97,8 +97,13 @@ class Engine:
             self.game.inp.release_all()
 
     def _on_pause(self, paused: bool) -> None:
-        if self.game and paused:
-            self.game.inp.release_all()
+        if self.game:
+            # Live bug: a walk paused mid-leg didn't move after resuming
+            # because its keys had been released. Press them again.
+            if paused:
+                self.game.inp.suspend()
+            else:
+                self.game.inp.restore()
         self._emit("Paused" if paused else "Resumed")
 
     def _emit(self, text: str) -> None:
