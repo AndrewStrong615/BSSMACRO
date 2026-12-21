@@ -355,3 +355,68 @@ def test_walk_setting_skips_the_cannon(make_game):
     game.cfg.character.move_method = "walk"
     game.travel("hive_to_pine tree")
     assert "e" not in game.inp.pressed_keys()
+
+
+# ------------------------------------------------------------------- hive
+def test_hive_prompt_detection():
+    from bssmacro.core import vision
+    f = blank_frame(w=2560, h=1529, value=60)
+    assert not vision.prompt_box_visible(f) and not vision.claim_prompt_visible(f)
+    f[:160] = (113, 112, 202)                  # purple-blue dusk sky, no prompt
+    f[40:130:9, 1000:1500] = vision.PROMPT_TEXT_RGB
+    assert not vision.prompt_box_visible(f)
+    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
+    assert vision.prompt_box_visible(f) and vision.claim_prompt_visible(f)
+    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=False)
+    assert vision.prompt_box_visible(f) and not vision.claim_prompt_visible(f)
+
+
+def _hive_game(make_game, frames):
+    """A game whose screen shows ``frames(n)`` on the n-th grab."""
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        return frames(count["n"])
+    return make_game(Config(), frame_fn=frame, builtin_routes=True)
+
+
+def test_ensure_hive_keeps_an_owned_hive(make_game):
+    from bssmacro.core import vision
+    game = _hive_game(make_game, lambda n: vision.draw_hive_prompt(
+        draw_backpack(blank_frame(), 0), claim=False))
+    slot = game.cfg.reconnect.hive_slot
+    assert game.ensure_hive()
+    assert "e" not in game.inp.pressed_keys()
+    assert game.cfg.reconnect.hive_slot == slot
+    assert not game.inp.held
+
+
+def test_ensure_hive_claims_the_first_free_hive(make_game):
+    from bssmacro.core import vision
+    state = {"claimed": False}
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 0)
+        if state["claimed"] or n < 40:
+            return f
+        return vision.draw_hive_prompt(f, claim=True)
+    game = _hive_game(make_game, frames)
+    press = game.inp.press
+
+    def press_and_claim(key, *a, **kw):
+        if key == "e":
+            state["claimed"] = True
+        return press(key, *a, **kw)
+    game.inp.press = press_and_claim
+    assert game.ensure_hive()
+    assert "e" in game.inp.pressed_keys()
+    assert 1 <= game.cfg.reconnect.hive_slot <= 6
+    assert not game.inp.held
+
+
+def test_ensure_hive_gives_up_without_a_free_hive(make_game):
+    game = _hive_game(make_game, lambda n: draw_backpack(blank_frame(), 0))
+    assert not game.ensure_hive()
+    assert "e" not in game.inp.pressed_keys()
+    assert not game.inp.held

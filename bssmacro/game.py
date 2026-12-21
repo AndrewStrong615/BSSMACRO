@@ -25,7 +25,7 @@ from .core import vision
 from .core.control import Control
 from .core.input import InputBackend
 from .core.movement import Mover
-from .core.routes import RouteBook, RouteError, walk_to_ramp
+from .core.routes import HIVE_SPACING_TILES, RouteBook, RouteError, walk_to_ramp
 from .core.screen import Screen
 from .state import State
 from .stats import Stats
@@ -34,6 +34,12 @@ from .webhook import Webhook
 log = logging.getLogger(__name__)
 
 CANNON_GIVE_UP = 3
+
+
+HIVE_COUNT = 6
+HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
+HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
+HIVE_SCAN_STEP_TILES = 0.75
 
 
 @dataclass
@@ -379,7 +385,10 @@ class Game:
         return True
 
     def claim_hive(self) -> None:
-        """Walk to the hive slot and press E. Needs a recorded route."""
+        """Walk to the hive slot and press E. Needs a recorded route.
+
+        Without one, look along the hive row for a free hive instead.
+        """
         slot = self.cfg.reconnect.hive_slot
         for name in (f"claim_hive_{slot}", "claim_hive"):
             route = self.routes.get(name)
@@ -391,10 +400,73 @@ class Game:
                 self.control.sleep(1)
                 self.reset_character()
                 return
-        log.warning("No claim_hive route recorded; assuming a hive is already "
-                    "claimed. Record one with: python -m bssmacro record claim_hive_%d",
-                    slot)
+        self.ensure_hive()
+
+    def owns_hive_here(self) -> bool:
+        """After a reset: step onto the pad and see if it is our hive.
+
+        Your own hive shows a blue prompt ("Make Honey", or "To Make Honey,
+        Collect Pollen..." with an empty bag). Without a hive you respawn on
+        the spawn pad, where no prompt shows.
+        """
+        speed = self.cfg.character.walkspeed
+        self.mover.hold(["w"], 1.5 * 4.0 / speed)
+        self.control.sleep(0.6)
+        frame = self.grab()
+        return vision.prompt_box_visible(frame) and not vision.claim_prompt_visible(frame)
+
+    def ensure_hive(self) -> bool:
+        """Make sure the player has a hive; claim the first free one if not.
+
+        Walks to the ramp end of the hive row (hive 1) and checks each hive's
+        pad for the "Claim Hive" prompt, from hive 1 to hive 6. On a claim the
+        hive slot setting is updated for this run (save the preset to keep
+        it). Returns False if no free hive was found.
+        """
         self.reset_character()
+        if self.owns_hive_here():
+            log.info("Already have a hive.")
+            self.reset_character()
+            return True
+        speed = self.cfg.character.walkspeed
+
+        def tiles(n: float) -> float:
+            return n * 4.0 / speed
+
+        self.status("Looking for a free hive")
+        self.reset_character()
+        walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end
+        # Checked live: the ramp end is level with hive 1, and the prompt shows
+        # once you stand on a hive's pad, a couple of tiles out from the wall.
+        # Timed steps drift by about a tile per hive, so walk along the pads
+        # in short steps and watch for the prompt instead of stopping at
+        # computed spots.
+        self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
+        walked = 0.0
+        end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
+        while walked <= end:
+            frame = self.grab()
+            if vision.claim_prompt_visible(frame):
+                slot = min(HIVE_COUNT, max(1, round(
+                    (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
+                self.inp.press("e")
+                self.control.sleep(2.0)
+                if vision.claim_prompt_visible(self.grab()):
+                    log.warning("Pressed E at hive %d but it is still free.", slot)
+                else:
+                    log.info("Claimed hive %d. Set reconnect.hive_slot to %d in your "
+                             "preset to keep it.", slot, slot)
+                    self.notify("Claimed a hive",
+                                f"Hive {slot} (counted from the cannon end).")
+                    self.cfg.reconnect.hive_slot = slot
+                    self.reset_character()
+                    return True
+            self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
+            walked += HIVE_SCAN_STEP_TILES
+        log.warning("Couldn't find a free hive to claim.")
+        self.notify("No free hive", "Couldn't find a hive to claim on this server.", "warn")
+        self.reset_character()
+        return False
 
 
 def private_link_code(link: str) -> str | None:

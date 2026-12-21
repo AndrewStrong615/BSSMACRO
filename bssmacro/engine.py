@@ -98,7 +98,7 @@ class Engine:
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)
-            game.reset_character()
+            game.ensure_hive()   # claims a free hive if the player has none
             while True:
                 game.control.check()
                 try:

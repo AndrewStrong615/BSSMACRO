@@ -179,6 +179,147 @@ def draw_cannon_prompt(frame: np.ndarray, x: int = 0, y: int = 40) -> np.ndarray
     return frame
 
 
+# ----------------------------------------------------------- hive prompts
+# The blue E-prompt box at the top centre (measured live on a 2560x1529
+# window, 100% DPI): the box spans y 62-119, its fill is about (78,132,200),
+# the text is (247,255,249) and the E key square is near white.
+PROMPT_BOX_ROWS = (0, 160)
+PROMPT_BOX_HALF_WIDTH = 300
+# The start of "Claim Hive" ("Clai"), cut from that live frame. '#' pixels
+# are text colour. Matched at a few scales so other window sizes work too.
+_CLAIM_PROMPT = (
+    ".........#######...................#..................................###.",
+    ".......############..............###.................................#####",
+    "......##############...........#####.................................#####",
+    ".....################..........#####..................................####",
+    "....##################.........#####...................................#..",
+    "...######.......#######........#####......................................",
+    "...#####..........####.........#####......................................",
+    "..#####...........##...........#####......................................",
+    "..#####........................#####......................................",
+    ".######........................#####......................................",
+    ".#####.........................#####.............#######.............#####",
+    ".#####.........................#####..........############...........#####",
+    ".#####.........................#####.........###############.........#####",
+    ".#####.........................#####.........###############.........#####",
+    "#####..........................#####..........####.....######........#####",
+    "#####..........................#####....................######.......#####",
+    "#####..........................#####.....................#####.......#####",
+    "#####..........................#####.....................#####.......#####",
+    "#####..........................#####..............#####..#####.......#####",
+    "#####..........................#####...........###############.......#####",
+    "#####..........................#####..........################.......#####",
+    "#####..........................#####.........#################.......#####",
+    ".#####.........................#####........##################.......#####",
+    ".#####.........................#####........#####........#####.......#####",
+    ".#####.........................#####........####.........#####.......#####",
+    ".#####.........................#####.......####..........#####.......#####",
+    ".#####.........................#####.......####..........#####.......#####",
+    "..#####........................#####.......####..........#####.......#####",
+    "..#####...........##...........#####.......####..........#####.......#####",
+    "...#####..........####.........#####.......#####.........#####.......#####",
+    "...######.......#######........#####........####.........#####.......#####",
+    "....##################.........#####........######.....#######.......#####",
+    ".....################..........#####.........#################.......#####",
+    "......##############...........#####..........################.......#####",
+    ".......############............#####...........###############.......#####",
+    ".........#######...............#####.............######...####.......#####",
+)
+_CLAIM_MASK = np.array([[c == "#" for c in row] for row in _CLAIM_PROMPT])
+
+
+def _prompt_region(frame: np.ndarray) -> np.ndarray:
+    h, w = frame.shape[:2]
+    y0, y1 = PROMPT_BOX_ROWS
+    return frame[min(h, y0):min(h, y1),
+                 max(0, w // 2 - PROMPT_BOX_HALF_WIDTH):w // 2 + PROMPT_BOX_HALF_WIDTH]
+
+
+def _prompt_box(region: np.ndarray, min_row: int = 30):
+    """Rows and columns of the blue prompt box in ``region``, or None."""
+    r, g, b = (region[..., i].astype(np.int16) for i in range(3))
+    # Fill measured live: (78,132,200) for "Claim Hive", (76,106,199) at
+    # your own hive. Purple-blue scenery (sky at dusk) is about (113,112,202).
+    blue = (b > 170) & (r < 105) & (g > 90) & (g < 175) & (b - r > 90)
+    rows = np.nonzero(blue.sum(axis=1) >= min_row)[0]
+    if rows.size == 0:
+        return None
+    cols = np.nonzero(blue[rows].any(axis=0))[0]
+    return rows.min(), rows.max(), cols.min(), cols.max(), int(blue.sum())
+
+
+def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
+                       min_text: int = 150) -> bool:
+    """True when a blue E-prompt box shows at the top centre.
+
+    At your own hive it reads "Make Honey" (or, with an empty bag, "To Make
+    Honey, Collect Pollen..."); at a free hive it reads "Claim Hive". The box
+    must hold text-coloured pixels: scenery can be blue, but has no text.
+    """
+    region = _prompt_region(frame)
+    box = _prompt_box(region) if region.size else None
+    if box is None:
+        return False
+    y0, y1, x0, x1, n_blue = box
+    if n_blue < min_blue or y1 - y0 > 90:
+        return False
+    text = _text_mask(region[y0:y1 + 1, x0:x1 + 1])
+    return bool(text.sum() >= min_text)
+
+
+def _text_mask(region: np.ndarray, tolerance: int = 6) -> np.ndarray:
+    return (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
+            <= tolerance)
+
+
+def claim_prompt_visible(frame: np.ndarray, threshold: float = 0.8) -> bool:
+    """True when the "Claim Hive" E-prompt shows at the top centre."""
+    if not prompt_box_visible(frame):
+        return False
+    text = _text_mask(_prompt_region(frame))
+    tpl = _CLAIM_MASK
+    if text.sum() < tpl.sum() * 0.25:
+        return False
+    if cv2 is None:
+        mh, mw = tpl.shape
+        if text.shape[0] < mh or text.shape[1] < mw:
+            return False
+        windows = np.lib.stride_tricks.sliding_window_view(text, (mh, mw))
+        hits = (windows & tpl).sum(axis=(2, 3)) / tpl.sum()
+        return bool(hits.max() >= 0.9)
+    src = text.astype(np.float32)
+    for scale in (1.0, 0.9, 0.8, 1.1, 0.7, 1.25, 0.6, 0.5):
+        t = cv2.resize(tpl.astype(np.float32), None, fx=scale, fy=scale,
+                       interpolation=cv2.INTER_AREA)
+        t = (t > 0.5).astype(np.float32)
+        if t.shape[0] > src.shape[0] or t.shape[1] > src.shape[1] or t.sum() == 0:
+            continue
+        score = cv2.matchTemplate(src, t, cv2.TM_CCOEFF_NORMED).max()
+        if score >= threshold:
+            return True
+    return False
+
+
+def draw_hive_prompt(frame: np.ndarray, claim: bool = True) -> np.ndarray:
+    """Paint an E-prompt box like the live one (for tests and checks).
+
+    ``claim`` puts the start of "Claim Hive" in it; otherwise it gets other
+    text, like the "Make Honey" prompt at your own hive.
+    """
+    w = frame.shape[1]
+    cx = w // 2
+    frame[62:120, cx - 176:cx + 176] = (78, 132, 200)
+    frame[66:116, cx - 176:cx - 120] = (238, 238, 242)          # the E key
+    if claim:
+        mh, mw = _CLAIM_MASK.shape
+        patch = frame[72:72 + mh, cx - 78:cx - 78 + mw]
+        patch[_CLAIM_MASK] = PROMPT_TEXT_RGB
+    else:
+        for x in range(cx - 100, cx + 150, 14):                 # plain strokes
+            frame[74:106, x:x + 5] = PROMPT_TEXT_RGB
+    return frame
+
+
 # ------------------------------------------------------------------ hive
 def hive_score(frame: np.ndarray) -> float:
     """How much of the upper screen looks like hives (0..1).
