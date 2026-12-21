@@ -215,7 +215,7 @@ def cmd_train_tokens(args) -> int:
 
     try:
         out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
-                            device=args.device, force=args.force)
+                            device=args.device, force=args.force, synthetic=args.synthetic)
     except (RuntimeError, ValueError) as exc:
         print(exc)
         return 1
@@ -226,6 +226,24 @@ def cmd_train_tokens(args) -> int:
         print(f"AI gather now uses {out} (ai.model_path in {args.preset}).")
     else:
         print(f"Model saved to {out}. Set AI gather > Model path to use it.")
+    return 0
+
+
+def cmd_synth_tokens(args) -> int:
+    from . import training
+    from .training import synth
+
+    folders = [Path(p) for p in args.backgrounds] or [
+        training.FRAME_DIR, training.TRAIN_DIR.parent / "dataset" / "raw"]
+    backgrounds = synth.find_backgrounds(*folders)
+    print(f"{len(backgrounds)} background screenshots from {', '.join(map(str, folders))}")
+    try:
+        n = synth.generate(backgrounds, args.count, seed=args.seed)
+    except RuntimeError as exc:
+        print(exc)
+        return 1
+    print(f"Wrote {n} synthetic frames to {synth.SYNTH_FRAMES}. "
+          "Train with: python -m bssmacro train-tokens --synthetic")
     return 0
 
 
@@ -294,6 +312,14 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--force", action="store_true", help="train even with few labels")
     tr.add_argument("--no-use", dest="use", action="store_false",
                     help="don't point AI gather at the new model")
+    tr.add_argument("--synthetic", action="store_true",
+                    help="also train on frames made by synth-tokens")
+    syn = sub.add_parser("synth-tokens",
+                         help="make labelled frames by pasting token icons on screenshots")
+    syn.add_argument("backgrounds", nargs="*", help="folders of screenshots (default: recorded "
+                     "frames and data/dataset/raw)")
+    syn.add_argument("--count", type=int, default=3000)
+    syn.add_argument("--seed", type=int, default=0)
     sub.add_parser("training", help="what the macro has learned so far")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
@@ -303,7 +329,8 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
                 "update": cmd_update, "launch": cmd_launch,
-                "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training, "gui": cmd_gui, None: cmd_gui}
+                "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
+                "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 
 

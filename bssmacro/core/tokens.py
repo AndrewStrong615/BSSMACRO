@@ -259,6 +259,28 @@ def create_detector(model_path: str, hive_color: str, use_coins: bool = True) ->
     return CircleTokenDetector(hive_color)
 
 
+# What top boosters of each hive colour go for, read off their boost videos
+# (data/pro_footage/report.md): red and white live in precise marks, everyone
+# stands under falling coconuts, blue walks through bubble clusters.
+HIVE_PRIORITY: dict[str, dict[str, int]] = {
+    "red": {"red boost": 100, "precise mark": 100, "target practice": 100, "coconut": 90,
+            "token link": 85, "flame": 70, "bubble": 20},
+    "blue": {"blue boost": 100, "coconut": 90, "token link": 85, "bubble": 80,
+             "precise mark": 70, "target practice": 70, "flame": 20},
+    "white": {"precise mark": 100, "target practice": 100, "focus": 98, "coconut": 90,
+              "token link": 85, "bubble": 40, "flame": 30},
+    "mixed": {"target practice": 95, "coconut": 90, "token link": 85, "bubble": 50, "flame": 45},
+}
+
+
+def priorities_for(ai) -> dict[str, int]:
+    """``ai.token_priority``, raised for the hive colour if ``color_priorities``."""
+    out = dict(ai.token_priority)
+    if getattr(ai, "color_priorities", False):
+        out.update(HIVE_PRIORITY.get(ai.hive_color, {}))
+    return out
+
+
 @dataclass
 class Target:
     token: Token

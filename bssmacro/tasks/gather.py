@@ -13,7 +13,7 @@ from .. import constants
 from ..config import FieldSlot
 from ..core import vision
 from ..core.patterns import PATTERNS, build_pattern
-from ..core.tokens import CircleTokenDetector, create_detector, pick_target
+from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
@@ -314,7 +314,7 @@ class GatherTask(Task):
             frame = game.grab()
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
             return pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
-                               ai.token_priority, ai.studs_per_pixel, game.mover.offset,
+                               priorities_for(ai), ai.studs_per_pixel, game.mover.offset,
                                bounds, max_studs=reach, min_priority=ai.min_priority,
                                view_turn=turn)
 
@@ -380,7 +380,7 @@ class GatherTask(Task):
             frame = game.grab()
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.max_detour
             target = pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
-                                 ai.token_priority, ai.studs_per_pixel,
+                                 priorities_for(ai), ai.studs_per_pixel,
                                  game.mover.offset, bounds, max_studs=reach,
                                  min_priority=ai.min_priority)
             if target:

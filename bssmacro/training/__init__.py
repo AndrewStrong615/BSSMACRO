@@ -30,4 +30,7 @@ MODEL_PATH = MODEL_DIR / "tokens.onnx"
 CLASSES = [
     "blue boost", "red boost", "focus", "haste", "precise mark", "bear morph",
     "inspire", "baby love", "token link", "melody", "bomb", "honey", "treat", "other",
+    # Added after watching pro boost footage (data/pro_footage/report.md).
+    # Append only: label files store the index.
+    "target practice", "coconut", "bubble", "flame",
 ]
