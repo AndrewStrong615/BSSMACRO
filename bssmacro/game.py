@@ -65,6 +65,8 @@ class Game:
     # boost_until (control time). See BoosterTask.
     boosted_field: str | None = None
     boost_until: float = 0.0
+    # The field the quest book says to gather in next (QuestBookTask).
+    quest_field: str | None = None
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None

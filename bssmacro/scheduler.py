@@ -14,6 +14,7 @@ from .tasks.base import Task
 from .tasks.collect import BoosterTask, BugRunTask, DispenserTask, ExtraTask, MondoTask
 from .tasks.gather import GatherTask
 from .tasks.planters import PlanterTask
+from .tasks.questbook import QuestBookTask
 from .tasks.quests import GIVERS, QuestTask
 from .tasks.system import ConvertTask, HotbarTask, ReconnectTask
 from .tasks.vichop import VicHopTask
@@ -35,6 +36,7 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [DispenserTask(name) for name in constants.DISPENSER_COOLDOWNS
               if name in cfg.collect.dispensers]
     tasks += [QuestTask(giver) for giver in GIVERS]
+    tasks.append(QuestBookTask())
     tasks += [BugRunTask(mob) for mob in constants.BUG_FIELDS]
     tasks.append(GatherTask())
     return sorted(tasks, key=lambda t: t.priority)

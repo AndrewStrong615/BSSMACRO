@@ -161,6 +161,10 @@ class QuestSettings:
     brown_bear: bool = False
     honey_bee: bool = False
     visit_minutes: int = 20
+    # Read the quest book every read_minutes and gather where the first
+    # unfinished objective needs pollen (its field, or a field of its colour).
+    follow_quests: bool = True
+    read_minutes: int = 10
 
 
 @dataclass
