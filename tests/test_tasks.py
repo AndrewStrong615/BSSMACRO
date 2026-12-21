@@ -314,3 +314,27 @@ def test_gather_stall_follows_the_pollen_digits(make_game, digits_move, leaves):
             left = e.reason
             break
     assert (left == "backpack stopped changing (lost?)") is leaves
+
+
+def _counter_text(frame):
+    h, w = frame.shape[:2]
+    frame[int(h * 0.02):int(h * 0.035), w // 2 + int(w * 0.03):w // 2 + int(w * 0.06)] = 255
+    return frame
+
+
+def test_go_to_field_retries_once_when_not_in_a_field(make_game):
+    game = make_game(Config(), frame_fn=lambda: _counter_text(blank_frame()))
+    save_route(game, "hive_to_rose")
+    resets = []
+    game.reset_character = lambda *a, **k: resets.append(1)
+    assert not game.go_to_field("rose")
+    assert len(resets) == 4          # each travel resets first, then one after each miss
+    assert game.current_field is None
+    assert not game.inp.held and not game.inp.mouse_held
+
+
+def test_go_to_field_trusts_the_route_without_a_counter(make_game):
+    game = make_game(Config())
+    save_route(game, "hive_to_rose")
+    assert game.go_to_field("rose")
+    assert game.current_field == "rose"

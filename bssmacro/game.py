@@ -41,6 +41,8 @@ HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
 HIVE_SCAN_STEP_TILES = 0.75
+FIELD_CHECK_SECONDS = 1.5
+FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 
 
 @dataclass
@@ -256,10 +258,36 @@ class Game:
         return False
 
     def go_to_field(self, field_name: str) -> bool:
-        if self.travel(f"hive_to_{field_name}"):
-            self.current_field = field_name
-            return True
+        """Travel to a field; if we didn't land in one, reset and try once more.
+
+        Other players standing round the hives can stop a walk (Dandelion's
+        path crosses them), so check we arrived: swinging the collector in a
+        field moves the pollen counter at once.
+        """
+        for attempt in (1, 2):
+            if not self.travel(f"hive_to_{field_name}"):
+                return False
+            if self.in_a_field():
+                self.current_field = field_name
+                return True
+            log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
+                        "; trying again" if attempt == 1 else "")
+            self.stats.add("missed fields")
+            self.reset_character()
         return False
+
+    def in_a_field(self) -> bool:
+        """True if collecting now moves the pollen counter (or we can't tell)."""
+        before = vision.pollen_counter(self.grab())
+        if before.sum() < FIELD_CHECK_MIN_TEXT:
+            return True                     # counter not readable: trust the route
+        self.inp.mouse_down()
+        try:
+            self.control.sleep(FIELD_CHECK_SECONDS)
+        finally:
+            self.inp.mouse_up()
+        self.control.sleep(0.3)
+        return vision.counter_changed(before, vision.pollen_counter(self.grab()))
 
     def return_to_hive(self, method: str = "walk") -> None:
         """Go back to the hive to make honey.
