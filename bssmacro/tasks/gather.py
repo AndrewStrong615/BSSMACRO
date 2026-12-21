@@ -172,7 +172,9 @@ class GatherTask(Task):
             game.inp.mouse_down()
         self.guard = None
         self.box = FieldBox(game, slot.name) if slot.name in constants.FIELDS else None
-        self.fixed_at = game.control.now()     # we've just arrived where the route ends
+        # Cannon landings vary by several studs, so the arrival spot isn't a
+        # fix to learn the safe box from: only a saturator line-up is.
+        self.fixed_at = float("-inf")
         if game.cfg.gather.field_guard_seconds > 0:
             self.guard = FieldGuard(game, trip, game.cfg.gather.field_guard_seconds)
             game.mover.guard = self.guard
@@ -541,6 +543,14 @@ class FieldGuard:
             self.wrong_looks = 0
         return self.wrong_looks >= 2
 
+    def looks_on_field(self) -> bool:
+        """One look: our flowers round the player, no grass or path."""
+        frame = self.game.grab()
+        if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
+            return False
+        return self.base is None or not vision.different_flowers(
+            self.base, vision.flower_signature(frame))
+
     def still_off(self, looks: int = 4) -> bool:
         """After stepping back: are we still off our field?"""
         g = self.game
@@ -602,7 +612,20 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
         if box is not None:
             box.walked_off(*game.mover.offset, off.keys)
         if back:
-            game.mover.hold(back, min(4.0, off.seconds + 0.6))
+            # Walk back in short steps until the ground round us is our
+            # field again (two looks in a row), for at most 5 s. A fixed
+            # time wasn't enough live (clover, Dec 21: still on the grass).
+            game.mover.hold(back, min(1.5, off.seconds + 0.4))
+            on, walked = 0, 0.0
+            while on < 2 and walked < 5.0:
+                if guard.looks_on_field():
+                    on += 1
+                    continue
+                on = 0
+                game.mover.hold(back, 0.35)
+                walked += 0.35
+            if on >= 2:
+                game.mover.hold(back, 0.6)     # a little further in, off the edge
         lined_up = correct_drift(game)
         if not lined_up and box is not None:
             game.mover.walk_to(*box.centre)

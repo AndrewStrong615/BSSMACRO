@@ -709,7 +709,8 @@ def test_step_back_walks_the_opposite_way(make_game, monkeypatch):
     hold = game.mover.hold
     game.mover.hold = lambda keys, secs: (held.append((tuple(keys), secs)), hold(keys, secs))
     gather.step_back_onto_field(game, gather._OffField(("a", "w"), 2.5), guard)
-    assert held[0][0] == ("d", "s") and held[0][1] >= 2.5
+    assert held[0][0] == ("d", "s") and held[0][1] == pytest.approx(1.5)
+    assert all(k == ("d", "s") for k, _ in held)
 
 
 def test_field_guard_sees_grass_round_the_player(make_game):
