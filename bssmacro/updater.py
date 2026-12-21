@@ -35,7 +35,7 @@ INSTALL_FILE = DATA_DIR / "installed.json"
 KEEP_PREFIXES = (
     ".venv/", ".git/", "data/routes/", "data/templates/", "data/state.json",
     "data/state.tmp", "data/macro.log", "data/calibration.png", "data/installed.json",
-    "data/requirements.sha256",
+    "data/requirements.sha256", "data/training/", "data/models/",
 )
 # Copied only if missing, so your saved settings survive.
 KEEP_IF_EXISTS = ("data/presets/",)

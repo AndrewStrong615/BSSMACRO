@@ -203,6 +203,54 @@ def cmd_launch(args) -> int:
     return subprocess.call([sys.executable, "-m", "bssmacro", "--preset", args.preset, "gui"])
 
 
+def cmd_label(args) -> int:
+    from .training import labeler
+
+    cfg = Config.load(args.preset)
+    return labeler.run(cfg.ai.model_path)
+
+
+def cmd_train_tokens(args) -> int:
+    from .training import train as trainer
+
+    try:
+        out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
+                            device=args.device, force=args.force)
+    except (RuntimeError, ValueError) as exc:
+        print(exc)
+        return 1
+    if args.use:
+        cfg = Config.load(args.preset)
+        cfg.ai.model_path = str(out)
+        cfg.save(args.preset)
+        print(f"AI gather now uses {out} (ai.model_path in {args.preset}).")
+    else:
+        print(f"Model saved to {out}. Set AI gather > Model path to use it.")
+    return 0
+
+
+def cmd_training(args) -> int:
+    from . import training
+    from .training import dataset as ds
+    from .training.triplog import TripLog
+    from .training.tuner import PatternTuner, token_report
+
+    cfg = Config.load(args.preset)
+    frames, done = len(ds.frames()), len(ds.labelled())
+    print(f"Screenshots: {frames} saved, {done} labelled ({training.FRAME_DIR})")
+    boxes = {k: n for k, n in ds.counts().items() if n}
+    if boxes:
+        print("Labelled tokens: " + ", ".join(f"{k} {n}" for k, n in boxes.items()))
+    print(f"Token model: {cfg.ai.model_path or 'none (honey and treats by colour only)'}")
+    log_ = TripLog(training.TRIP_LOG)
+    records = log_.read()
+    print(f"\nGather trips logged: {len(records)}")
+    print(token_report(records))
+    print("\nHoney speed by setup (fair trips only):")
+    print(PatternTuner(cfg.training, log_).report())
+    return 0
+
+
 def cmd_init(args) -> int:
     path = Path(args.preset)
     if path.exists() and not args.force:
@@ -237,6 +285,16 @@ def main(argv: list[str] | None = None) -> int:
     upd = sub.add_parser("update", help="download and install the latest version")
     upd.add_argument("--check-only", action="store_true")
     upd.add_argument("--force", action="store_true", help="reinstall even if current")
+    sub.add_parser("label", help="box tokens in recorded screenshots (token model training)")
+    tr = sub.add_parser("train-tokens", help="train the token model from labelled screenshots")
+    tr.add_argument("--epochs", type=int, default=80)
+    tr.add_argument("--imgsz", type=int, default=960)
+    tr.add_argument("--base", default="yolov8n.pt", help="starting weights")
+    tr.add_argument("--device", default="", help="e.g. cpu or 0 (first GPU)")
+    tr.add_argument("--force", action="store_true", help="train even with few labels")
+    tr.add_argument("--no-use", dest="use", action="store_false",
+                    help="don't point AI gather at the new model")
+    sub.add_parser("training", help="what the macro has learned so far")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
 
@@ -244,7 +302,8 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
-                "update": cmd_update, "launch": cmd_launch, "gui": cmd_gui, None: cmd_gui}
+                "update": cmd_update, "launch": cmd_launch,
+                "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 
 

@@ -108,6 +108,9 @@ reliable (see the README there).
 | `python -m bssmacro calibrate --template NAME x0 y0 x1 y1` | Save a template |
 | `python -m bssmacro check` | Validate the preset |
 | `python -m bssmacro init` | Write a preset with every default |
+| `python -m bssmacro training` | What the macro has learned: screenshots, labels, honey speed per setup |
+| `python -m bssmacro label` | Box tokens in recorded screenshots |
+| `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
 
 Use `--preset path.yaml` with any command to pick a preset (default
 `data/presets/default.yaml`).
@@ -168,9 +171,34 @@ screenshot, with Pause and Stop buttons. To watch from your phone on the same
 Wi-Fi, tick `lan` on the Live view tab. The page then needs the `?key=...`
 that the macro prints in its log, using your PC's IP instead of localhost.
 
-**AI gather with a real model:** set `ai.model_path` to a YOLO-style ONNX
+**Training (making honey faster):** the Training tab teaches the macro from
+its own runs, in two ways.
+
+1. *Which setup makes honey fastest.* Every gather trip is written to
+   `data/training/trips.jsonl`: field, pattern, size, tokens taken, and its
+   honey speed, which is the share of a bag turned into honey per minute of
+   the whole cycle (walking out, gathering, walking home, converting). Turn on
+   **Auto tune** and the macro tries each size in **Tune sizes** (and each
+   pattern in **Tune patterns**, if set) a couple of times per field, then
+   mostly uses the fastest one while still trying the others now and then
+   (**Explore**). Trips cut short, or gathered in a boosted field, don't
+   count. `python -m bssmacro training` shows what it has learned.
+2. *Seeing boost tokens.* Without a model the AI only sees honey and treat
+   tokens (by colour). To teach it boost, focus, haste and precision tokens:
+   turn on **Record frames** and gather with AI for a while (a screenshot
+   every few seconds goes to `data/training/frames`), then run
+   `python -m bssmacro label` and box the tokens (it suggests boxes; you fix
+   them). With 40 or more labelled screenshots, run
+   `python -m pip install ultralytics` once and then
+   `python -m bssmacro train-tokens`. It writes `data/models/tokens.onnx`
+   and points AI gather at it. Label more and train again to improve it; the
+   labeller then suggests boxes with the newer model.
+
+Updates keep `data/training/` and `data/models/`.
+
+**AI gather with your own model:** set `ai.model_path` to a YOLO-style ONNX
 file and put class names (one per line, e.g. `blue boost`) in a `.txt` file
-with the same name. Without a model, a circle-and-color detector is used.
+with the same name. Without a model, the honey and treat colour finder is used.
 
 ## License and credits
 

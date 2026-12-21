@@ -65,3 +65,13 @@ def make_game(tmp_path, clock, control):
         game.reset_wait = 0.1
         return game
     return factory
+
+
+@pytest.fixture(autouse=True)
+def _training_files_in_tmp(tmp_path, monkeypatch):
+    """Keep trip logs and recorded frames out of the real data folder."""
+    import bssmacro.training as training
+    monkeypatch.setattr(training, "TRAIN_DIR", tmp_path / "training")
+    monkeypatch.setattr(training, "FRAME_DIR", tmp_path / "training" / "frames")
+    monkeypatch.setattr(training, "LABEL_DIR", tmp_path / "training" / "labels")
+    monkeypatch.setattr(training, "TRIP_LOG", tmp_path / "training" / "trips.jsonl")
