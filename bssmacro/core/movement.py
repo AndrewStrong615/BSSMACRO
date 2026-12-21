@@ -51,7 +51,10 @@ class Mover:
             return
         self.inp.keys_down(keys)
         try:
-            self._walk_for(seconds, self.control.now())
+            if {k.lower() for k in keys} & {"w", "a", "s", "d"}:
+                self._walk_for(seconds, self.control.now())
+            else:   # zooming, turning or other keys: haste doesn't apply
+                self.control.sleep(seconds)
         finally:
             self.inp.keys_up(keys)
 
