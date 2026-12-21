@@ -114,7 +114,8 @@ def test_pine_tree_route_timing_matches_tile_math(control, clock):
     holds = [(sorted(k), round(t, 2)) for k, t in held_durations(inp.events)
              if k & {"w", "a", "s", "d"}]
     per_tile = 4 / 28
-    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4), (["a", "s"], 67.5), (["w"], 31),
+    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4), (["s"], 10), (["a", "s"], 67.5),
+                (["w"], 10), (["w"], 31),
                 (["a"], 7.8), (["s"], 10), (["d"], 5), (["w"], 1.5), (["a"], 60),
                 (["d"], 3.75), (["w"], 38), (["a", "w"], 33)]
     assert len(holds) == len(expected)
@@ -287,3 +288,15 @@ def test_natro_orientation_forward_is_toward_hives():
     steps = BOOK.get("sunflower_to_hive").steps
     assert steps[0] == {"turn": -2}                  # undo the field turn
     assert steps[-2]["go"] == ["d"]                  # right to the ramp
+
+
+def test_ramp_exit_detour_only_before_a_back_left_diagonal():
+    from bssmacro.core.routes import _clear_ramp_exit
+    ramp = {"ramp": True}
+    sa = {"go": ["s", "a"], "tiles": 39}
+    a = {"go": ["a"], "tiles": 14}
+    assert _clear_ramp_exit([ramp, sa, a]) == [
+        ramp, {"go": ["s"], "tiles": 10.0}, sa, {"go": ["w"], "tiles": 10.0}, a]
+    s9 = {"go": ["s"], "tiles": 9}
+    assert _clear_ramp_exit([ramp, s9]) == [ramp, s9]
+    assert _clear_ramp_exit([sa, a]) == [sa, a]

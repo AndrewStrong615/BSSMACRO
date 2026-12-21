@@ -65,6 +65,12 @@ STUDS_PER_TILE = 4.0
 # Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
 RAMP_FORWARD_TILES = 5.0
 HIVE_SPACING_TILES = 9.2
+# Many paths leave the ramp spot on a back-left diagonal. A wooden board now
+# stands in front of hive 1 (checked live, December 2026) and stops that
+# diagonal within a second. Stepping straight back first clears it; we step
+# the same distance forward after the diagonal, so the path ends where
+# Natro's does.
+RAMP_EXIT_BACK_TILES = 10.0
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.USub: operator.neg, ast.UAdd: operator.pos,
@@ -113,6 +119,18 @@ def safe_eval(expr: Any, names: dict[str, float]) -> Any:
 
 RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
+
+
+def _clear_ramp_exit(steps: list) -> list:
+    """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
+    if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
+        return steps
+    keys = steps[1].get("go") if isinstance(steps[1], dict) else None
+    keys = [keys] if isinstance(keys, str) else list(keys or [])
+    if sorted(keys) != ["a", "s"]:
+        return steps
+    return [steps[0], {"go": ["s"], "tiles": RAMP_EXIT_BACK_TILES}, steps[1],
+            {"go": ["w"], "tiles": RAMP_EXIT_BACK_TILES}, *steps[2:]]
 
 
 @dataclass
@@ -168,7 +186,7 @@ class Route:
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
         try:
-            self._run_steps(self.steps, mover, walkspeed, scale, names)
+            self._run_steps(_clear_ramp_exit(self.steps), mover, walkspeed, scale, names)
         finally:
             mover.inp.release_all()
 
