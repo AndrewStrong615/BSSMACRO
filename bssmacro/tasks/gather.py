@@ -142,7 +142,11 @@ class GatherTask(Task):
             game.inp.mouse_up()
             game.inp.release_all()
             try:
+                if reason not in ("stopped", "disconnected"):
+                    _back_to_start(game, slot)
                 game.mover.look_level(tilt)
+                if slot.turn_camera:
+                    game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
                 pass
             game.stats.add_field_time(slot.name, trip.elapsed())
@@ -260,6 +264,21 @@ class GatherTask(Task):
                 game.mover.walk_to(0, 0)
                 last["center"] = game.control.now()
                 i = _nearest(points, game.mover.offset)
+
+
+def _back_to_start(game: "Game", slot: FieldSlot) -> None:
+    """Stand where the route into the field ended, so the route home starts right.
+
+    Routes home are dead reckoning from that spot. After minutes of patterns
+    and token detours our position guess has drifted, and live (bamboo, Dec
+    21) the walk home then missed the hive row twice in a row while the same
+    route started straight after arriving found it. The saturator was placed
+    on that spot, so line up on it first (still at the gather camera, where
+    the saturator check is calibrated) and only then fall back to the guess.
+    """
+    if (slot.drift_check or slot.pattern == "ai") and correct_drift(game):
+        log.info("Lined up on the saturator before heading home.")
+    game.mover.walk_to(0, 0)
 
 
 class _Detour(Exception):
