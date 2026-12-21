@@ -115,6 +115,8 @@ collect:
     blue field booster: false
     red field booster: false
     mountain top booster: false
+  gather_boosted_field: true
+  boost_minutes: 15
   extras:
     honeystorm: false
   honeystorm_seconds: 30
@@ -151,6 +153,8 @@ quests:
   brown_bear: false
   honey_bee: false
   visit_minutes: 20
+  follow_quests: false
+  read_minutes: 10
 vichop:
   enabled: false
   fields:
