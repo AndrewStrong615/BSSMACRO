@@ -247,6 +247,13 @@ class GatherTask(Task):
                 detours.append(game.control.now())
                 game.mover.walk(t.dx, t.dz)
                 trip.check()
+                # Detours go by dead reckoning, and far tokens are farther
+                # than they look (live: 28 detours ended in the pumpkin
+                # patch). So after each one, find the saturator again; if it
+                # isn't lined up, head back toward the centre before going on.
+                if not correct_drift(game):
+                    x, z = game.mover.offset
+                    game.mover.walk_to(x * 0.3, z * 0.3)
                 i = _nearest(points, game.mover.offset)
             if game.control.now() - last["center"] >= ai.recenter_seconds:
                 correct_drift(game)
