@@ -21,3 +21,6 @@ steps:
 - {press: space}
 - {turn: -4}
 - {sleep: 1500}
+# Natro's flight lands on the stone slope above the field; step down into it (tested live).
+- go: [s]
+  tiles: 8
