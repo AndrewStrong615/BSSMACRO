@@ -78,6 +78,8 @@ class Game:
         # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
         # for the rest of the session instead of wasting a minute each time.
         self.cannon_misses = 0
+        # Fields the cannon route didn't land us in this session: walk there.
+        self.cannon_missed_fields: set[str] = set()
         self.last_convert = self.control.now()
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
@@ -194,7 +196,7 @@ class Game:
         for _ in range(5):
             self.inp.press("o")
 
-    def travel(self, route_name: str, from_reset: bool = True) -> bool:
+    def travel(self, route_name: str, from_reset: bool = True, walk: bool = False) -> bool:
         """Play a route. Returns False (and logs why) if it is missing.
 
         With ``character.move_method: cannon`` a ``<route>_cannon`` version
@@ -202,7 +204,7 @@ class Game:
         walking route is played instead.
         """
         route = self.routes.get(route_name)
-        use_cannon = (self.cfg.character.move_method == "cannon"
+        use_cannon = (self.cfg.character.move_method == "cannon" and not walk
                       and self.cannon_misses < CANNON_GIVE_UP)
         cannon = self.routes.get(f"{route_name}_cannon") if use_cannon else None
         if route is None and cannon is None:
@@ -293,14 +295,24 @@ class Game:
         path crosses them), so check we arrived: swinging the collector in a
         field moves the pollen counter at once.
         """
+        route = f"hive_to_{field_name}"
         for attempt in (1, 2):
-            if not self.travel(f"hive_to_{field_name}"):
+            # A cannon landing that misses the field (live: clover's lands
+            # against the hedge) won't do better the second time: walk.
+            walk = field_name in self.cannon_missed_fields
+            if not self.travel(route, walk=walk):
                 return False
             if self.in_a_field():
                 self.current_field = field_name
                 return True
+            cannon_used = (not walk and self.cfg.character.move_method == "cannon"
+                           and self.routes.get(f"{route}_cannon") is not None
+                           and self.routes.get(route) is not None)
+            if cannon_used:
+                self.cannon_missed_fields.add(field_name)
             log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
-                        "; trying again" if attempt == 1 else "")
+                        ("; walking there instead" if cannon_used else "; trying again")
+                        if attempt == 1 else "")
             self.stats.add("missed fields")
             self.reset_character()
         return False

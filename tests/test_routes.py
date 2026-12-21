@@ -486,3 +486,28 @@ def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
     assert "e" not in game.inp.pressed_keys()
     assert game.cfg.reconnect.hive_slot == slot
     assert (game.debug_dir / "hive_check.png").exists()
+
+
+def test_missed_cannon_landing_walks_the_second_time(make_game, tmp_path):
+    from bssmacro.config import Config
+
+    cfg = Config()
+    cfg.character.move_method = "cannon"
+    game = make_game(cfg)
+    calls = []
+
+    class R:  # any route object
+        pass
+
+    game.routes.get = lambda name: R()
+    game.travel = lambda route, from_reset=True, walk=False: calls.append(walk) or True
+    arrived = iter([False, True])
+    game.in_a_field = lambda: next(arrived)
+    game.reset_character = lambda: None
+    assert game.go_to_field("clover")
+    assert calls == [False, True]
+    assert "clover" in game.cannon_missed_fields
+    calls.clear()
+    game.in_a_field = lambda: True
+    assert game.go_to_field("clover")
+    assert calls == [True]
