@@ -142,6 +142,15 @@ that is still on cooldown.
 `@pattern("name")` that returns waypoints in a -1..1 box. It appears in the
 GUI automatically.
 
+**Natro patterns:** Natro Macro's community patterns are built in under their
+usual names: `cornerxsnake`, `xsnake`, `supercat`, `auryn`, `e_lol`, `fork`,
+`slimline`, `natro_snake`, `natro_lines`, `natro_squares` and
+`natro_diamonds`. They are traced from the original `.ahk` files in
+`bssmacro/builtin_patterns/`. For these, `size` is Natro's size (0.5 = S,
+1 = M, 1.5 = L, 2 = XL) and `width` is Natro's reps. You can drop another
+Natro-style `.ahk` pattern in that folder and add it to
+`core/natro_patterns.py`.
+
 **AI gather with a real model:** set `ai.model_path` to a YOLO-style ONNX
 file and put class names (one per line, e.g. `blue boost`) in a `.txt` file
 with the same name. Without a model, a circle-and-color detector is used.

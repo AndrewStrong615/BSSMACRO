@@ -108,6 +108,28 @@ def test_pattern_size_scales_length():
     assert big > small * 1.8
 
 
+def test_natro_snake_traces_like_the_original():
+    from bssmacro.core.natro_patterns import NATRO_NAMES, trace
+
+    # Snake: left 11 tiles, forward 1, right 11, forward 1, repeated; then
+    # the same away from centre, ending where it started.
+    pts = trace("natro_snake", size=1, reps=2)
+    assert pts[1] == pytest.approx((-44, 0))
+    assert pts[2] == pytest.approx((-44, 4))
+    assert pts[3] == pytest.approx((0, 4))
+    assert pts[-1] == pytest.approx((0, 0))
+    # Every shipped Natro file parses at several sizes.
+    for name in NATRO_NAMES:
+        for size, reps in ((0.5, 1), (1, 3), (2, 5)):
+            assert len(trace(name, size=size, reps=reps)) > 2
+
+
+def test_natro_pattern_size_scales():
+    small = pattern_length(build_pattern("cornerxsnake", (200, 200), size=0.5))
+    big = pattern_length(build_pattern("cornerxsnake", (200, 200), size=1.0))
+    assert big > small * 1.5
+
+
 # ------------------------------------------------------------------ routes
 def test_route_save_load_and_scaled_play(tmp_path, control, clock):
     route = Route(name="hive_to_rose", recorded_walkspeed=20, hive_slot=6, steps=[

@@ -5,8 +5,11 @@ z run from -1 to 1 across the field's half width and half depth, and (0, 0)
 is the field center where the sprinkler goes. :func:`build_pattern` scales,
 rotates, mirrors and clamps the waypoints into studs for one field.
 
-All patterns here are original. Add your own by decorating a function with
-``@pattern("name")``; it shows up in the GUI and in config validation.
+The patterns defined here are original. Natro Macro's patterns (CornerXSnake,
+SuperCat, Auryn, e_lol...) are also registered, traced from their original
+files by :mod:`natro_patterns`; those are measured in tiles rather than in
+the unit box. Add your own by decorating a function with ``@pattern("name")``;
+it shows up in the GUI and in config validation.
 """
 
 from __future__ import annotations
@@ -132,6 +135,29 @@ def stationary(width: int) -> list[Point]:
     return [(0, 0), (d, 0), (0, d), (-d, 0), (0, -d), (0, 0)]
 
 
+def _register_natro() -> None:
+    from . import natro_patterns
+
+    for natro_name in natro_patterns.NATRO_NAMES:
+        def fn(width: int, size: float = 1.0, _n=natro_name) -> list[Point]:
+            return natro_patterns.trace(_n, size=size, reps=width)
+        fn.absolute = True  # waypoints are studs, not the unit box
+        fn.__doc__ = f"Natro Macro's {natro_patterns.NATRO_NAMES[natro_name]} pattern."
+        PATTERNS[natro_name] = fn
+
+
+_register_natro()
+
+
+def _centered(points: list[Point]) -> list[Point]:
+    """Shift points so their bounding box is centred on the sprinkler."""
+    xs = [p[0] for p in points]
+    zs = [p[1] for p in points]
+    cx = (min(xs) + max(xs)) / 2
+    cz = (min(zs) + max(zs)) / 2
+    return [(x - cx, z - cz) for x, z in points]
+
+
 def _rotate(p: Point, degrees: int) -> Point:
     x, z = p
     return {0: (x, z), 90: (z, -x), 180: (-x, -z), 270: (-z, x)}[degrees % 360]
@@ -149,13 +175,20 @@ def build_pattern(name: str, field_size: tuple[float, float], *, size: float = 1
         raise KeyError(f"Unknown pattern '{name}'")
     half_w = max(1.0, field_size[0] / 2 - margin)
     half_d = max(1.0, field_size[1] / 2 - margin)
+    fn = PATTERNS[name]
+    absolute = getattr(fn, "absolute", False)
+    # Natro patterns are in studs already; ``size`` is Natro's size setting.
+    raw = _centered(fn(width, size)) if absolute else fn(width)
     out: list[Point] = []
-    for ux, uz in PATTERNS[name](width):
+    for ux, uz in raw:
         if invert:
             ux = -ux
         rx, rz = _rotate((ux, uz), rotation)
-        x = rx * half_w * size + shift[0]
-        z = rz * half_d * size + shift[1]
+        if absolute:
+            x, z = rx + shift[0], rz + shift[1]
+        else:
+            x = rx * half_w * size + shift[0]
+            z = rz * half_d * size + shift[1]
         out.append((max(-half_w, min(half_w, x)), max(-half_d, min(half_d, z))))
     return out
 
