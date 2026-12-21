@@ -34,6 +34,23 @@ OUT_WIDTH = 1280
 # Token diameter as a share of the frame width: 50-130 px of a 2560 px window
 # at the AI gather camera; a little wider either way for other zooms.
 SIZE = (0.017, 0.058)
+# Marks lie flat on the field instead of spinning: a precise mark (Target
+# Practice) is an orange ring of four arcs, about 0.04-0.075 of the frame
+# width across and squashed by the camera tilt.
+FLAT = {"precise mark"}
+FLAT_SIZE = (0.035, 0.075)
+
+
+def ring_icon(size: int = 128, color: tuple[int, int, int] = (245, 168, 60),
+              gap_deg: float = 22.0, thick: float = 0.2) -> np.ndarray:
+    """An RGBA ring of four arcs, the way a precise mark looks on the ground."""
+    img = np.zeros((size, size, 4), np.uint8)
+    c, r = size // 2, size // 2 - 2
+    t = max(2, int(r * thick))
+    for start in (0, 90, 180, 270):
+        cv2.ellipse(img, (c, c), (r - t // 2, r - t // 2), 0, start + gap_deg / 2,
+                    start + 90 - gap_deg / 2, (*color, 255), t, cv2.LINE_AA)
+    return img
 
 
 def load_icons(icon_dir: Path = ICON_DIR) -> dict[int, list[np.ndarray]]:
@@ -53,6 +70,12 @@ def load_icons(icon_dir: Path = ICON_DIR) -> dict[int, list[np.ndarray]]:
             if img is None:
                 continue
             out.setdefault(CLASSES.index(name), []).append(_rgba(img))
+    if (Path(icon_dir) / "precise mark").is_dir():
+        # Precise marks are drawn, not downloaded: the wiki only has the bee's
+        # icon. An empty "precise mark" folder asks for the drawn rings.
+        out[CLASSES.index("precise mark")] = [
+            ring_icon(color=col, gap_deg=gap) for col in ((245, 168, 60), (235, 140, 40))
+            for gap in (18.0, 30.0)]
     return out
 
 
@@ -73,10 +96,14 @@ def _rgba(img: np.ndarray) -> np.ndarray:
     return img
 
 
-def spin(icon: np.ndarray, rng: random.Random, diameter: int) -> np.ndarray:
-    """The icon as a spinning token seen from the gather camera."""
-    squash_x = rng.uniform(0.18, 1.0)        # coin turned edge-on .. face-on
-    squash_y = rng.uniform(0.75, 1.0)        # camera looking down at it
+def spin(icon: np.ndarray, rng: random.Random, diameter: int, flat: bool = False) -> np.ndarray:
+    """The icon as a spinning token seen from the gather camera (or lying flat)."""
+    if flat:
+        squash_x = rng.uniform(0.85, 1.0)
+        squash_y = rng.uniform(0.45, 0.8)    # a ground decal, foreshortened
+    else:
+        squash_x = rng.uniform(0.18, 1.0)    # coin turned edge-on .. face-on
+        squash_y = rng.uniform(0.75, 1.0)    # camera looking down at it
     w = max(3, int(diameter * squash_x))
     h = max(3, int(diameter * squash_y))
     out = cv2.resize(icon, (w, h), interpolation=cv2.INTER_AREA)
@@ -111,8 +138,9 @@ def make_one(background: np.ndarray, icons: dict[int, list[np.ndarray]], rng: ra
     classes = sorted(icons)
     for _ in range(rng.randint(1, max_tokens)):
         cls = rng.choice(classes)
-        d = int(W * rng.uniform(*SIZE))
-        tok = spin(rng.choice(icons[cls]), rng, d)
+        flat = CLASSES[cls] in FLAT
+        d = int(W * rng.uniform(*(FLAT_SIZE if flat else SIZE)))
+        tok = spin(rng.choice(icons[cls]), rng, d, flat)
         th, tw = tok.shape[:2]
         # Tokens lie on the field: below the HUD and above the hotbar.
         y_lo, y_hi = int(H * 0.14), int(H * 0.88) - th

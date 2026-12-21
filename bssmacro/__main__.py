@@ -215,7 +215,9 @@ def cmd_train_tokens(args) -> int:
 
     try:
         out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
-                            device=args.device, force=args.force, synthetic=args.synthetic)
+                            device=args.device, force=args.force, synthetic=args.synthetic,
+                            workers=args.workers, batch=args.batch,
+                            val_fraction=args.val)
     except (RuntimeError, ValueError) as exc:
         print(exc)
         return 1
@@ -310,6 +312,11 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--base", default="yolov8n.pt", help="starting weights")
     tr.add_argument("--device", default="", help="e.g. cpu or 0 (first GPU)")
     tr.add_argument("--force", action="store_true", help="train even with few labels")
+    tr.add_argument("--workers", type=int, default=None,
+                    help="image loader processes (fewer keeps the PC responsive)")
+    tr.add_argument("--batch", type=int, default=None, help="images per step (default 16)")
+    tr.add_argument("--val", type=float, default=0.15,
+                    help="share of real frame groups kept for validation (default 0.15)")
     tr.add_argument("--no-use", dest="use", action="store_false",
                     help="don't point AI gather at the new model")
     tr.add_argument("--synthetic", action="store_true",
