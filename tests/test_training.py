@@ -286,3 +286,125 @@ def test_logged_trip_has_cycle_time(make_game):
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
     assert trip.cycle_seconds > trip.seconds
+
+
+# ------------------------------------------------------- pro boost (hop) AI
+def test_pick_target_maps_a_turned_view_back():
+    from bssmacro.core.tokens import pick_target
+    tok = [Token(600, 300, 10, "blue boost")]          # 100 px right of the player
+    kw = dict(frame_size=(1000, 600), priorities={"blue boost": 100}, studs_per_pixel=0.05,
+              position=(0, 0), bounds=(50, 50), anchor=(0.5, 0.5))
+    plain = pick_target(tok, **kw)
+    assert (plain.dx, plain.dz) == pytest.approx((5, 0))
+    # Camera turned 90 degrees clockwise: screen right is behind us.
+    turned = pick_target(tok, view_turn=2, **kw)
+    assert (turned.dx, turned.dz) == pytest.approx((0, -5), abs=1e-9)
+
+
+def _hop_game(make_game, monkeypatch, detector, color="red"):
+    from bssmacro.tasks import gather
+    monkeypatch.setattr(gather, "create_detector", lambda *a: detector)
+    monkeypatch.setattr(gather, "correct_drift", lambda game: False)
+    game = make_game()
+    game.cfg.ai.style = "hop"
+    game.cfg.ai.hive_color = color
+    return game
+
+
+def test_hop_gathers_tokens_and_stays_in_its_range(make_game, monkeypatch):
+    from bssmacro.tasks.gather import HOP_STYLE, GatherTrip, LeaveField
+
+    class Every4th:
+        n = 0
+
+        def detect(self, frame):
+            Every4th.n += 1
+            h, w = frame.shape[:2]
+            if Every4th.n % 4 == 0:   # honey 3 studs ahead
+                return [Token(int(w * 0.5), int(h * 0.55 - 3 / 0.06), 10, "honey")]
+            return []
+    game = _hop_game(make_game, monkeypatch, Every4th(), "red")
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=2, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    seen = []
+    orig = game.mover.walk_to
+
+    def walk_to(x, z):
+        orig(x, z)
+        seen.append(game.mover.offset)
+    game.mover.walk_to = walk_to
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert trip.tokens["honey"] >= 3
+    assert trip.tokens["honey"] <= 2 * game.cfg.ai.hop_max_per_minute
+    from bssmacro import constants
+    half = constants.field_extent("pine tree")[0] / 2 - 2
+    roam = HOP_STYLE["red"][0] * half
+    assert seen and max(abs(x) for x, _ in seen) <= roam + 1e-6
+    keys = game.inp.pressed_keys()
+    assert "." in keys and "," in keys          # it looked round
+    assert keys.count(".") == keys.count(",")   # and always turned back
+    assert not game.inp.held
+
+
+def test_hop_finds_a_token_only_seen_after_turning(make_game, monkeypatch):
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+    holder = {}
+
+    class BehindTheCamera:
+        def detect(self, frame):
+            keys = holder["game"].inp.pressed_keys()
+            h, w = frame.shape[:2]
+            # Only visible while the camera is turned one step clockwise.
+            if keys and keys[-1] == ".":
+                return [Token(int(w * 0.5), int(h * 0.55 - 5 / 0.06), 10, "blue boost")]
+            return []
+    game = _hop_game(make_game, monkeypatch, BehindTheCamera(), "white")
+    holder["game"] = game
+    game.cfg.ai.look_every = 1
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert trip.tokens["blue boost"] >= 1
+
+
+def test_hop_without_a_model_does_not_chase_circles(make_game, monkeypatch):
+    from bssmacro.core.tokens import CircleTokenDetector
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+
+    class Circles(CircleTokenDetector):
+        def detect(self, frame):
+            h, w = frame.shape[:2]
+            return [Token(w // 2, int(h * 0.55 - 50), 10, "blue boost")]
+    game = _hop_game(make_game, monkeypatch, Circles("blue"), "blue")
+    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    trip = GatherTrip(game, slot)
+    with pytest.raises(LeaveField):
+        GatherTask()._ai_gather(game, slot, trip)
+    assert not trip.tokens and "." not in game.inp.pressed_keys()
+
+
+def test_tuner_names_ai_trips_by_style(tmp_path):
+    s = TrainingSettings(tune_sizes="0.5, 0.7")
+    tuner = PatternTuner(s, TripLog(tmp_path / "t.jsonl"))
+    ai = FieldSlot(name="pine tree", pattern="ai")
+    assert tuner.arms(ai, "ai:hop") == [("ai:hop", ai.size)]
+    assert tuner.arms(ai, "ai:pattern") == [("ai:pattern", 0.5), ("ai:pattern", 0.7)]
+    tuner.observe(rec(pattern="ai:pattern", size=0.5))
+    pick = tuner.choose(ai, "ai:pattern")
+    assert pick.pattern == "ai" and pick.size == 0.7
+
+
+def test_ai_trip_is_logged_with_its_style(make_game, monkeypatch):
+    from bssmacro.tasks import gather
+    monkeypatch.setattr(gather, "create_detector", lambda *a: FakeDetector())
+    monkeypatch.setattr(gather, "correct_drift", lambda game: False)
+    cfg = _gather_cfg()
+    cfg.gather.fields[0].pattern = "ai"
+    cfg.ai.style = "hop"
+    game = make_game(cfg, _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    GatherTask().run(game)
+    (trip,) = TripLog(training.TRIP_LOG).read()
+    assert trip.pattern == "ai:hop"
