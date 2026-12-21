@@ -109,13 +109,30 @@ def pollen_counter(frame: np.ndarray) -> np.ndarray:
     h, w = frame.shape[:2]
     cx = w // 2
     crop = frame[int(h * 0.012):max(1, int(h * 0.04)), cx + int(w * 0.012):cx + int(w * 0.115)]
-    return crop.min(axis=2) >= 215
+    text = (crop.min(axis=2) >= 215).astype(np.uint8)
+    # An E-prompt (e.g. "Send Trade Request to ..." near another player) can
+    # lie over the counter; mark the columns its blue box covers as unknown.
+    c = crop.astype(np.int16)
+    blue = (c[..., 2] > 170) & (c[..., 0] < 105) & (c[..., 2] - c[..., 0] > 90)
+    cols = np.nonzero(blue.sum(axis=0) >= 2)[0]
+    if cols.size:
+        pad = max(4, crop.shape[1] // 40)
+        text[:, max(0, cols.min() - pad):cols.max() + pad + 1] = COUNTER_HIDDEN
+    return text
 
 
-def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004) -> bool:
+COUNTER_HIDDEN = 2
+
+
+def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004,
+                    unknown: bool = False) -> bool:
+    """Whether the counter's digits differ; ``unknown`` when a prompt hides them."""
     if a is None or a.shape != b.shape:
         return True
-    return bool((a != b).mean() > fraction)
+    seen = (a != COUNTER_HIDDEN) & (b != COUNTER_HIDDEN)
+    if seen.mean() < 0.3:
+        return unknown                  # mostly covered: can't tell
+    return bool(((a != b) & seen).sum() / seen.sum() > fraction)
 
 
 EMPTY_METER_GREY = 107

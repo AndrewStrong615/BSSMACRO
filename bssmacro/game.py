@@ -279,7 +279,7 @@ class Game:
     def in_a_field(self) -> bool:
         """True if collecting now moves the pollen counter (or we can't tell)."""
         before = vision.pollen_counter(self.grab())
-        if before.sum() < FIELD_CHECK_MIN_TEXT:
+        if (before == 1).sum() < FIELD_CHECK_MIN_TEXT:
             return True                     # counter not readable: trust the route
         self.inp.mouse_down()
         try:
