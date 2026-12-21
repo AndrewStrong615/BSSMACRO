@@ -51,6 +51,8 @@ class GatherTrip:
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
+        self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
+        self.skipped: Counter = Counter()   # in reach but not taken, by reason
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
 
@@ -201,6 +203,11 @@ class GatherTask(Task):
                 pass
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
+        gd = self.guard
+        log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
+                 "wall stops %d, edge turnarounds %d", slot.name, dict(trip.tokens),
+                 dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
+                 gd.blocked if gd else 0, gd.ahead if gd else 0)
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
@@ -361,7 +368,9 @@ class GatherTask(Task):
                 return None
             frame = game.grab()
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
-            return pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
+            found = detector.detect(frame)
+            trip.seen.update(t.kind for t in found)
+            return pick_target(found, (frame.shape[1], frame.shape[0]),
                                priorities_for(ai), ai.studs_per_pixel, game.mover.offset,
                                bounds, max_studs=reach, min_priority=ai.min_priority,
                                view_turn=turn)
@@ -379,7 +388,9 @@ class GatherTask(Task):
         t = now()
         grabs[:] = [g for g in grabs if t - g < 60]
         target = None
-        if len(grabs) < ai.hop_max_per_minute:
+        if len(grabs) >= ai.hop_max_per_minute:
+            trip.skipped["rate limit"] += 1
+        else:
             target = scan()
             if target is None and hunting and ai.look_every > 0 and ai.look_steps \
                     and t - last["look"] >= ai.look_every:
@@ -395,6 +406,7 @@ class GatherTask(Task):
         if target and self.box is not None:
             x, z = game.mover.offset
             if not self.box.contains(x + target.dx, z + target.dz):
+                trip.skipped["outside safe area"] += 1
                 target = None     # outside the safe area
         cover = getattr(self, "coverage", None)
         if cover is not None:
