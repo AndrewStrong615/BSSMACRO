@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -118,7 +119,7 @@ class Screen:
     def __init__(self, title: str = "Roblox", backend: str = "auto"):
         self.title = title
         self.backend = backend
-        self._mss = None
+        self._local = threading.local()   # mss handles only work on their own thread
         self._hwnd = None
         self.rect = Rect(0, 0, 1920, 1080)
 
@@ -162,11 +163,14 @@ class Screen:
             return self.rect
 
     def _get_mss(self):
-        if self._mss is None:
+        # The Discord bot and the dashboard grab from their own threads, and
+        # an mss instance can't be shared across threads on Windows.
+        sct = getattr(self._local, "mss", None)
+        if sct is None:
             import mss
 
-            self._mss = mss.mss()
-        return self._mss
+            sct = self._local.mss = mss.mss()
+        return sct
 
     def grab(self, rect: Rect | None = None) -> np.ndarray:
         """Return an HxWx3 uint8 RGB array of ``rect`` (default: window)."""

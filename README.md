@@ -162,6 +162,12 @@ Messages, Read Message History and Attach Files. Fill in `bot_token`,
 ids you list are obeyed. Keep the token private: anyone who has it can
 control the bot.
 
+**Live view:** while the macro is open, http://localhost:8765 shows its
+state, the current task, session counts, time per field, the log and a live
+screenshot, with Pause and Stop buttons. To watch from your phone on the same
+Wi-Fi, tick `lan` on the Live view tab. The page then needs the `?key=...`
+that the macro prints in its log, using your PC's IP instead of localhost.
+
 **AI gather with a real model:** set `ai.model_path` to a YOLO-style ONNX
 file and put class names (one per line, e.g. `blue boost`) in a `.txt` file
 with the same name. Without a model, a circle-and-color detector is used.
