@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from .. import constants
@@ -114,6 +115,40 @@ class ExtraTask(TimedRouteTask):
             game.mover.follow(points)
         game.mover.walk_to(0.0, 0.0)
         game.stats.add("collect honeystorm")
+        game.reset_character()
+
+
+class MondoTask(Task):
+    """Mondo Chick lands on Mountain Top at the top of every hour: fight it
+    while dodging, then sweep up the loot."""
+
+    name = "mondo chick"
+    priority = 15
+    interrupts_gather = True
+
+    @staticmethod
+    def _hour(game: "Game") -> tuple[int, int]:
+        now = game.wall_clock()
+        return int(now // 3600), time.localtime(now).tm_min
+
+    def enabled(self, game: "Game") -> bool:
+        return (game.cfg.collect.mondo == "kill"
+                and game.routes.has("hive_to_mountain_top"))
+
+    def due(self, game: "Game") -> bool:
+        hour, minute = self._hour(game)
+        return (minute < game.cfg.collect.mondo_window_minutes
+                and game.state.data.get("mondo_hour") != hour)
+
+    def run(self, game: "Game") -> None:
+        hour, _ = self._hour(game)
+        game.state.data["mondo_hour"] = hour   # one try per hour, even if it fails
+        if not game.go_to_field("mountain top"):
+            return
+        game.status("Fighting Mondo Chick")
+        fight(game, "mountain top", game.cfg.collect.mondo_seconds)
+        collect_loot(game, "mountain top")
+        game.stats.add("mondo chick")
         game.reset_character()
 
 

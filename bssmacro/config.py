@@ -115,6 +115,9 @@ class CollectSettings:
     })
     extras: dict[str, bool] = field(default_factory=lambda: {"honeystorm": False})
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
+    mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour
+    mondo_seconds: int = 180        # how long to fight before collecting the loot
+    mondo_window_minutes: int = 10  # only go if it's at most this many minutes past the hour
 
 
 @dataclass
@@ -278,6 +281,8 @@ class Config:
             problems.append("Hive slot must be 1 to 6.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
+        if self.collect.mondo not in ("off", "kill"):
+            problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
         if self.ai.base_pattern not in PATTERNS:
             problems.append(f"Unknown AI base pattern '{self.ai.base_pattern}'.")
         if self.character.move_method not in ("cannon", "walk"):

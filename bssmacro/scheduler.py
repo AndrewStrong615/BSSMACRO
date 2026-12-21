@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from . import constants
 from .tasks.base import Task
-from .tasks.collect import BoosterTask, BugRunTask, DispenserTask, ExtraTask
+from .tasks.collect import BoosterTask, BugRunTask, DispenserTask, ExtraTask, MondoTask
 from .tasks.gather import GatherTask
 from .tasks.planters import PlanterTask
 from .tasks.quests import GIVERS, QuestTask
@@ -30,6 +30,7 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [HotbarTask(i) for i in range(len(cfg.hotbar))]
     tasks += [BoosterTask(name) for name in constants.FIELD_BOOSTERS]
     tasks += [PlanterTask(i) for i in range(len(cfg.planters.planters))]
+    tasks.append(MondoTask())
     tasks += [ExtraTask(name) for name in constants.EXTRA_COOLDOWNS]
     tasks += [DispenserTask(name) for name in constants.DISPENSER_COOLDOWNS
               if name in cfg.collect.dispensers]

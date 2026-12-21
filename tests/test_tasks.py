@@ -163,6 +163,29 @@ def test_honeystorm_summons_sweeps_and_waits_four_hours(make_game, clock):
     assert task.due(game)
 
 
+def test_mondo_once_per_hour_in_the_window(make_game, clock):
+    import time as _time
+
+    from bssmacro.tasks.collect import MondoTask
+
+    cfg = Config()
+    cfg.collect.mondo = "kill"
+    cfg.collect.mondo_seconds = 5
+    game = make_game(cfg, builtin_routes=True)
+    task = MondoTask()
+    assert task.enabled(game)
+    base = _time.mktime((2026, 12, 20, 21, 0, 0, 0, 0, -1))
+    game.wall_clock = lambda: base + 3 * 60          # 9:03 PM
+    assert task.due(game)
+    task.run(game)
+    assert game.stats.counters["mondo chick"] == 1
+    assert not task.due(game)                         # done this hour
+    game.wall_clock = lambda: base + 30 * 60          # 9:30: outside the window
+    assert not task.due(game)
+    game.wall_clock = lambda: base + 61 * 60          # 10:01: next Mondo
+    assert task.due(game)
+
+
 def test_planter_cycle(make_game, clock):
     cfg = Config()
     cfg.planters.enabled = True

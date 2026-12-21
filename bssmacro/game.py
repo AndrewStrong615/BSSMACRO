@@ -14,6 +14,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +59,7 @@ class Game:
     webhook: Webhook = field(default_factory=Webhook)
     # Set by the Discord bot's !field command: gather only here until cleared.
     field_override: str | None = None
+    wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
