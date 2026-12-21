@@ -249,3 +249,46 @@ def test_state_persists(tmp_path, clock):
     assert not s2.ready("dispenser:wealth clock", 3600)
     assert s2.ready("never", 10)
     assert s2.data["x"] == 1
+
+
+def test_shipped_preset_has_no_unknown_settings(caplog):
+    from pathlib import Path
+    preset = Path(__file__).resolve().parent.parent / "data" / "presets" / "default.yaml"
+    with caplog.at_level("WARNING"):
+        Config.load(preset)
+    assert "Ignoring unknown setting" not in caplog.text
+
+
+def _live_topbar(w=2560, h=1529):
+    """The top of andrew's real window: Roblox bar, then an empty meter."""
+    f = np.full((h, w, 3), 90, dtype=np.uint8)
+    f[0:21] = (118, 119, 119)                 # Roblox top bar
+    cx = w // 2
+    f[21:57, cx:cx + 292] = (228, 228, 228)   # pollen box frame
+    f[25:54, cx + 58:cx + 278] = (107, 107, 107)  # empty meter field
+    return f
+
+
+def test_empty_meter_reads_zero():
+    assert vision.backpack_percent(_live_topbar()) == 0
+
+
+def test_top_bar_alone_is_not_an_empty_meter():
+    f = np.full((720, 1280, 3), 90, dtype=np.uint8)
+    f[0:21] = (118, 119, 119)
+    assert vision.backpack_percent(f) is None
+
+
+def test_filled_meter_on_live_layout():
+    f = _live_topbar()
+    cx = f.shape[1] // 2
+    color = dict(vision.BACKPACK_COLORS)[50]
+    f[25:54, cx + 58:cx + 168] = color
+    assert vision.backpack_percent(f) == 50
+
+
+def test_hive_score_sees_comb_at_top():
+    f = np.full((765, 1280, 3), 40, dtype=np.uint8)
+    away = vision.hive_score(f)
+    f[30:230] = (181, 150, 35)                # honeycomb wall, top of screen
+    assert vision.hive_score(f) > 0.5 > away

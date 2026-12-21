@@ -174,7 +174,7 @@ def test_reset_ends_facing_the_hive(make_game, start_facing_hive):
     def frame():
         f = draw_backpack(blank_frame(value=70), 0)
         if turns["n"] % 8 == 0:                      # looking at the hive
-            f[int(f.shape[0] * 0.75):] = (235, 175, 40)  # honeycomb gold
+            f[int(f.shape[0] * 0.05):int(f.shape[0] * 0.3)] = (235, 175, 40)  # comb
         return f
 
     game = make_game(frame_fn=frame)

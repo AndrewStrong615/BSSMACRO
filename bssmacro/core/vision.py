@@ -86,9 +86,28 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     pixels = rows.reshape(-1, 3).astype(np.float32)
     d = np.linalg.norm(pixels[:, None, :] - _BP_RGB[None, :, :], axis=2)
     best = np.unravel_index(int(np.argmin(d)), d.shape)
-    if d[best] > max_distance:
-        return None
-    return int(_BP_PCTS[best[1]])
+    if d[best] <= max_distance:
+        return int(_BP_PCTS[best[1]])
+    # An empty meter shows no fill color, just its flat grey field
+    # (about 107,107,107). Roblox's top bar is a lighter grey (~118), so
+    # demand a close match over a run of rows the height of the meter.
+    column = rows[:, rows.shape[1] // 2].astype(np.int16)
+    grey = (np.abs(column - EMPTY_METER_GREY).max(axis=1) <= 6)
+    if _longest_run(grey) >= EMPTY_METER_MIN_ROWS:
+        return 0
+    return None
+
+
+EMPTY_METER_GREY = 107
+EMPTY_METER_MIN_ROWS = 12
+
+
+def _longest_run(mask: np.ndarray) -> int:
+    best = run = 0
+    for v in mask:
+        run = run + 1 if v else 0
+        best = max(best, run)
+    return best
 
 
 # ------------------------------------------------------------ disconnect
@@ -110,21 +129,22 @@ def is_disconnected(frame: np.ndarray) -> bool:
 
 # ------------------------------------------------------------------ hive
 def hive_score(frame: np.ndarray) -> float:
-    """How much of the bottom quarter looks like your hive (0..1).
+    """How much of the upper screen looks like hives (0..1).
 
-    Right after a reset the player stands on the hive pad. If the camera
-    faces the hive, the honeycomb fills the bottom of the screen. With a
-    captured ``hive`` template we use its match score; otherwise we count
-    honey-gold pixels.
+    Right after a reset the player stands on the hive pad with the camera
+    behind them. Facing the hives, the honeycomb wall fills the top third of
+    the screen (checked on a live 2560x1529 window: 0.30-0.39 of those
+    pixels are honey-gold, versus ~0 facing away). With a captured ``hive``
+    template we use its match score; otherwise we count honey-gold pixels.
     """
     h = frame.shape[0]
-    bottom = frame[int(h * 0.75):]
+    region = frame[int(h * 0.03):int(h * 0.35)]
     if has_template("hive") and cv2 is not None:
         tpl = _load_template("hive")
-        if bottom.shape[0] >= tpl.shape[0] and bottom.shape[1] >= tpl.shape[1]:
-            res = cv2.matchTemplate(bottom, tpl, cv2.TM_CCOEFF_NORMED)
+        if region.shape[0] >= tpl.shape[0] and region.shape[1] >= tpl.shape[1]:
+            res = cv2.matchTemplate(region, tpl, cv2.TM_CCOEFF_NORMED)
             return float(max(0.0, res.max()))
-    hsv = to_hsv(bottom[::4, ::4])
+    hsv = to_hsv(region[::4, ::4])
     gold = (hsv[..., 0] >= 28) & (hsv[..., 0] <= 55) & (hsv[..., 1] > 0.5) & (hsv[..., 2] > 0.55)
     return float(gold.mean())
 
