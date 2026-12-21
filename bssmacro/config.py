@@ -180,6 +180,13 @@ class DiscordSettings:
 
 
 @dataclass
+class DashboardSettings:
+    enabled: bool = True            # live view at http://localhost:<port>
+    port: int = 8765
+    lan: bool = False               # allow phones on your Wi-Fi (needs the key from the log)
+
+
+@dataclass
 class HotkeySettings:
     start: str = "f1"
     pause: str = "f2"
@@ -222,6 +229,7 @@ class Config:
     vichop: VicHopSettings = field(default_factory=VicHopSettings)
     reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
     discord: DiscordSettings = field(default_factory=DiscordSettings)
+    dashboard: DashboardSettings = field(default_factory=DashboardSettings)
     hotkeys: HotkeySettings = field(default_factory=HotkeySettings)
     character: CharacterSettings = field(default_factory=CharacterSettings)
     capture: CaptureSettings = field(default_factory=CaptureSettings)

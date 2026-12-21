@@ -33,7 +33,9 @@ class Engine:
         self.thread: threading.Thread | None = None
         self.on_status: Callable[[str], None] | None = None
         self.bot = None
-        self._attach_bot()
+        self.dashboard = None
+        if game_factory is None:      # tests pass a factory and want no servers
+            self._attach_bot()
 
     def _attach_bot(self) -> None:
         """Hook up the Discord bot, if set up, so it can drive this engine."""
@@ -47,6 +49,14 @@ class Engine:
                 self.bot.engine = self
         except Exception as exc:
             log.warning("Discord bot not started: %s", exc)
+        try:
+            from .dashboard import Dashboard
+
+            self.dashboard = Dashboard.for_settings(self.cfg.dashboard)
+            if self.dashboard is not None:
+                self.dashboard.engine = self
+        except Exception as exc:
+            log.warning("Live view not started: %s", exc)
 
     def _make_game(self, cfg: Config, control: Control) -> Game:
         inp = create_input(cfg.character.key_delay, dry_run=self.dry_run)

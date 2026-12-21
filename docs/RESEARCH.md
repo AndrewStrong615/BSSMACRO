@@ -72,4 +72,4 @@ screen and send normal keyboard and mouse input.
 | Mondo Chick / Mondo Hop | Not yet | |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
 | Memory Match, sticker stack, wind shrine, Auto Jelly | Not yet | |
-| Live view, dashboards, themes | Not yet | |
+| Live view, dashboards, themes | Partial | Live view web page (status, counts, field time, log, live screen, pause/stop), phone access over Wi-Fi with a key. No graphs or themes yet. |

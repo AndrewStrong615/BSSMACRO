@@ -167,6 +167,10 @@ discord:
   bot_token: ''
   bot_channel_id: ''
   bot_allowed_users: []
+dashboard:
+  enabled: true
+  port: 8765
+  lan: false
 hotkeys:
   start: f1
   pause: f2

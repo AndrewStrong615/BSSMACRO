@@ -41,7 +41,7 @@ TOOLBAR_FIELDS = {"always_on_top"}
 TABS = [("Gather", "gather"), ("AI Gather", "ai"), ("Convert", "convert"),
         ("Hotbar", "hotbar"), ("Collect", "collect"), ("Planters", "planters"),
         ("Quests", "quests"), ("Vic Hop", "vichop"), ("Reconnect", "reconnect"),
-        ("Discord", "discord"), ("Character", "character"), ("Hotkeys", "hotkeys"),
+        ("Discord", "discord"), ("Live view", "dashboard"), ("Character", "character"), ("Hotkeys", "hotkeys"),
         ("Capture", "capture")]
 
 
