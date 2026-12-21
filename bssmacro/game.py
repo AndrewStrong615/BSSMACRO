@@ -39,6 +39,7 @@ CANNON_GIVE_UP = 3
 HIVE_COUNT = 6
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
+HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
 HIVE_SCAN_STEP_TILES = 0.75
 
 
@@ -260,13 +261,53 @@ class Game:
             return True
         return False
 
-    def return_to_hive(self, method: str = "reset") -> None:
+    def return_to_hive(self, method: str = "walk") -> None:
+        """Go back to the hive to make honey.
+
+        Walking keeps the pollen; a reset loses it (checked live, December
+        2026: the bag empties on respawn), so a reset is only the fallback.
+        """
         if method == "walk" and self.current_field:
-            if self.travel(f"{self.current_field}_to_hive", from_reset=False):
+            field = self.current_field
+            self.mover.walk_to(0, 0)   # back to where the route into the field ended
+            if self.travel(f"{field}_to_hive", from_reset=False) and self.find_own_hive():
                 self.at_hive = True
                 self.current_field = None
                 return
+            log.warning("Couldn't walk back to the hive from %s; resetting "
+                        "(the pollen in the bag is lost).", field)
+            self.stats.add("lost walks home")
+        self.current_field = None
         self.reset_character()
+
+    def find_own_hive(self) -> bool:
+        """From the hive row, walk along the pads to our hive's "Make Honey".
+
+        Walking routes back from a field end somewhere along the hive row
+        (Natro then searches for the hive too).
+        """
+        speed = self.cfg.character.walkspeed
+
+        def tiles(n: float) -> float:
+            return n * 4.0 / speed
+
+        if vision.make_honey_prompt_visible(self.grab()):
+            return True
+        # Natro's walk paths end at one end of the hive row and it then walks
+        # along the row (nm_findHiveSlot). Our dead reckoning ends a little
+        # nearer or farther from the pads, so sweep the row at three depths.
+        span = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
+        for depth_key, depth, key in ((None, 0.0, "a"), ("w", HIVE_DEPTH_STEP_TILES, "d"),
+                                      ("s", 2 * HIVE_DEPTH_STEP_TILES, "a")):
+            if depth_key:
+                self.mover.hold([depth_key], tiles(depth))
+            walked = 0.0
+            while walked <= span:
+                if vision.make_honey_prompt_visible(self.grab()):
+                    return True
+                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+                walked += HIVE_SCAN_STEP_TILES
+        return False
 
     # --------------------------------------------------------- gathering
     def place_sprinklers(self) -> None:
