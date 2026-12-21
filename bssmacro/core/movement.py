@@ -72,6 +72,64 @@ class Mover:
         """Walk to an absolute dead-reckoned position."""
         self.walk(x - self.x, z - self.z)
 
+    def _legs(self, dx: float, dz: float) -> list[tuple[frozenset, float]]:
+        """The key sets and hold times that walk an offset (as :meth:`walk`)."""
+        xkey = "d" if dx > 0 else "a"
+        zkey = "w" if dz > 0 else "s"
+        ax, az = abs(dx), abs(dz)
+        diag = min(ax, az)
+        legs = []
+        if diag > 0.01:
+            legs.append((frozenset((zkey, xkey)), diag * SQRT2 / self.walkspeed))
+        if ax - diag > 0.01:
+            legs.append((frozenset((xkey,)), (ax - diag) / self.walkspeed))
+        if az - diag > 0.01:
+            legs.append((frozenset((zkey,)), (az - diag) / self.walkspeed))
+        return legs
+
+    def follow(self, points, during=None) -> None:
+        """Walk through ``points`` in one continuous movement.
+
+        Unlike calling :meth:`walk_to` per point, keys stay held from one
+        segment to the next: a key that the next segment also needs is never
+        let go, and new keys go down before old ones come up, so the
+        character doesn't stop and start at every corner (andrew saw the
+        stop-start "jitter" slow gathering, worst with speed boosts).
+
+        ``during`` (e.g. the gather checks, which read the screen) runs at
+        the start of each point's first leg *while walking*, and its time is
+        taken off that leg, so slow checks don't stall the walk.
+        """
+        if self.walkspeed <= 0:
+            raise ValueError("walkspeed must be positive")
+        held: set[str] = set()
+        try:
+            for x, z in points:
+                first = True
+                for keys, secs in self._legs(x - self.x, z - self.z):
+                    self._switch_keys(held, keys)
+                    start = self.control.now()
+                    if first and during is not None:
+                        during()
+                    first = False
+                    remaining = secs - (self.control.now() - start)
+                    if remaining > 0:
+                        self.control.sleep(remaining)
+                self.x, self.z = x, z
+        finally:
+            if held:
+                self.inp.keys_up(sorted(held))
+
+    def _switch_keys(self, held: set[str], keys) -> None:
+        new = set(keys)
+        down, up = sorted(new - held), sorted(held - new)
+        if down:
+            self.inp.keys_down(down)
+        if up:
+            self.inp.keys_up(up)
+        held.clear()
+        held.update(new)
+
     def jump(self) -> None:
         self.inp.press("space")
 

@@ -145,9 +145,7 @@ class GatherTask(Task):
                                shift=(slot.shift_x, slot.shift_z))
         loops = 0
         while True:
-            for x, z in points:
-                game.mover.walk_to(x, z)
-                trip.check()
+            game.mover.follow(points, during=trip.check)
             loops += 1
             if slot.drift_check:
                 # Sprinklers stay put while we're in the field. Re-placing

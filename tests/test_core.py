@@ -295,3 +295,38 @@ def test_hive_score_sees_comb_at_top():
     away = vision.hive_score(f)
     f[30:230] = (181, 150, 35)                # honeycomb wall, top of screen
     assert vision.hive_score(f) > 0.5 > away
+
+
+def test_follow_keeps_keys_held_between_segments(control):
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=28)
+    mover.follow([(0, 10), (0, 20), (5, 25)])
+    downs = [e[1] for e in inp.events if e[0] == "key" and e[2]]
+    assert downs.count("w") == 1            # never let go between segments
+    assert not inp.held
+    assert (mover.x, mover.z) == (5, 25)
+
+
+def test_follow_runs_checks_while_walking(control, clock):
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=20)
+    calls = []
+    t0 = clock.t
+
+    def during():
+        calls.append(set(inp.held))
+        control.sleep(0.2)                  # a slow screen read
+    mover.follow([(0, 20), (0, 40)], during=during)
+    assert calls and all("w" in held for held in calls)
+    assert clock.t - t0 == pytest.approx(2.0, abs=0.05)   # check time not added
+
+
+def test_follow_releases_keys_when_interrupted(control):
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=28)
+
+    def boom():
+        raise RuntimeError("leave field")
+    with pytest.raises(RuntimeError):
+        mover.follow([(0, 10)], during=boom)
+    assert not inp.held
