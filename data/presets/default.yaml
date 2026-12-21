@@ -34,7 +34,7 @@ ai:
   min_priority: 30
   full_bag_detour: 4.0
   circle_detours: false
-  coin_detours: false
+  coin_detours: true
   max_detours_per_minute: 4
   camera_tilt: 2
   token_priority:
