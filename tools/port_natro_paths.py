@@ -17,6 +17,9 @@ Paths with a cannon branch are converted twice: the walking branch becomes
 ``<route>`` and the cannon branch ``<route>_cannon``. nm_gotocannon() becomes
 {cannon: true}, which BSSMacro plays by watching for the cannon's E prompt.
 
+Some built-in routes were tuned by hand after live tests (look for comments
+saying "tested live"); re-running this script overwrites them, so diff first.
+
 Usage:  python tools/port_natro_paths.py <natro paths dir> <output dir>
 """
 
