@@ -465,3 +465,14 @@ def test_synth_without_icons_explains(tmp_path):
     from bssmacro.training import synth
     with pytest.raises(RuntimeError, match="icons"):
         synth.generate([tmp_path / "x.jpg"], 1, icon_dir=tmp_path / "none")
+
+
+def test_coverage_heads_for_the_patch_left_longest():
+    from bssmacro.tasks.gather import Coverage
+    c = Coverage((20, 20))
+    c.visit(0, 0, now=100)
+    c.visit(8, 0, now=130)
+    spot = c.next_spot((4, 0), now=131, reach=8, area=(20, 20))
+    assert abs(spot[0] - 4) <= 8 and c.grown(*c.cell(*spot), 131) == 1.0
+    # Nothing safe in reach: head toward the middle.
+    assert c.next_spot((4, 4), now=131, reach=1, area=(20, 20)) == (2, 2)

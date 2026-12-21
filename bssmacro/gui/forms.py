@@ -27,7 +27,7 @@ CHOICES: dict[str, list[str]] = {
     "sprinkler": list(constants.SPRINKLER_COUNTS),
     "planter": sorted(constants.PLANTER_GROWTH_HOURS),
     "hive_color": ["blue", "red", "white", "mixed"],
-    "AIGatherSettings.style": ["pattern", "hop"],
+    "AIGatherSettings.style": ["smart", "hop", "pattern"],
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
     "mondo": ["off", "kill"],

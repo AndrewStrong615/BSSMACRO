@@ -324,7 +324,8 @@ class GatherTask(Task):
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         base = ai.base_pattern if ai.base_pattern in PATTERNS else "snake"
-        if ai.style == "hop":
+        if ai.style in ("hop", "smart"):
+            self.coverage = Coverage(bounds) if ai.style == "smart" else None
             self._hop_loop(game, trip, ai, detector, bounds)
             return
         points = build_pattern(base, size, size=slot.size, width=slot.width,
@@ -395,6 +396,9 @@ class GatherTask(Task):
             x, z = game.mover.offset
             if not self.box.contains(x + target.dx, z + target.dz):
                 target = None     # outside the safe area
+        cover = getattr(self, "coverage", None)
+        if cover is not None:
+            cover.visit(*game.mover.offset, now())
         if target:
             game.stats.add(f"tokens: {target.token.kind}")
             trip.tokens[target.token.kind] += 1
@@ -402,6 +406,10 @@ class GatherTask(Task):
             game.mover.walk(target.dx, target.dz)
         elif rng.random() < still:
             game.control.sleep(0.5)
+        elif cover is not None:
+            spot = cover.next_spot(game.mover.offset, now(), ai.hop_length * 2,
+                                   area, self.box, rng)
+            game.mover.walk_to(*self._safe([spot])[0])
         else:
             x, z = game.mover.offset
             for _ in range(6):
@@ -781,6 +789,67 @@ HOP_STYLE = {
     "white": (0.95, 0, 0.15),
     "mixed": (0.6, 30, 0.25),
 }
+
+
+class Coverage:
+    """Which parts of the field we gathered last, so we go where pollen is.
+
+    Flowers regrow after being gathered, so the best place to walk to (when
+    no token is worth it) is the patch we left longest ago. The field is cut
+    into ``cell`` stud squares; standing in one marks it and its neighbours
+    (the player's tool and the bees round them gather there too).
+    """
+
+    CELL = 4.0
+    REGROW = 40.0     # seconds after which a patch counts as fully grown back
+
+    def __init__(self, bounds: tuple[float, float]):
+        self.hx, self.hz = bounds
+        self.nx = max(1, int(2 * self.hx // self.CELL))
+        self.nz = max(1, int(2 * self.hz // self.CELL))
+        self.seen: dict[tuple[int, int], float] = {}
+
+    def cell(self, x: float, z: float) -> tuple[int, int]:
+        i = int((x + self.hx) // self.CELL)
+        j = int((z + self.hz) // self.CELL)
+        return min(self.nx - 1, max(0, i)), min(self.nz - 1, max(0, j))
+
+    def centre(self, i: int, j: int) -> tuple[float, float]:
+        return (-self.hx + (i + 0.5) * self.CELL, -self.hz + (j + 0.5) * self.CELL)
+
+    def visit(self, x: float, z: float, now: float) -> None:
+        ci, cj = self.cell(x, z)
+        for i in range(ci - 1, ci + 2):
+            for j in range(cj - 1, cj + 2):
+                if 0 <= i < self.nx and 0 <= j < self.nz:
+                    self.seen[(i, j)] = now
+
+    def grown(self, i: int, j: int, now: float) -> float:
+        """0 just gathered .. 1 fully grown back (or never gathered)."""
+        t = self.seen.get((i, j))
+        return 1.0 if t is None else min(1.0, (now - t) / self.REGROW)
+
+    def next_spot(self, pos, now: float, reach: float, area, box=None, rng=None):
+        """The best-grown patch within ``reach`` studs, inside ``area`` and the box."""
+        x, z = pos
+        best, best_score = None, -1.0
+        for i in range(self.nx):
+            for j in range(self.nz):
+                cx, cz = self.centre(i, j)
+                d = ((cx - x) ** 2 + (cz - z) ** 2) ** 0.5
+                if d > reach or d < self.CELL * 0.5:
+                    continue
+                if abs(cx) > area[0] or abs(cz) > area[1]:
+                    continue
+                if box is not None and not box.contains(cx, cz):
+                    continue
+                # Grown pollen first; among equals, nearer and a little random.
+                score = self.grown(i, j, now) - 0.01 * d + (rng.random() * 0.02 if rng else 0)
+                if score > best_score:
+                    best, best_score = (cx, cz), score
+        if best is None:   # nothing in reach that's safe: head for the middle
+            return x * 0.5, z * 0.5
+        return best
 
 
 class _Detour(Exception):

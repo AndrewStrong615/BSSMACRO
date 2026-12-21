@@ -88,7 +88,10 @@ class AIGatherSettings:
     # data/pro_footage/report.md): no lanes, short hops between tokens and
     # clusters, a look round every few seconds, some standing still, and a
     # range that depends on hive colour (red stays central, white roams).
-    style: str = "pattern"          # pattern or hop (pro boost movement)
+    # "smart" (default): no fixed path at all. Each step goes for the best
+    # token in reach, or else to the part of the field we've left longest
+    # (its flowers have grown back most), within the field guard's safe box.
+    style: str = "smart"            # smart (no fixed path), hop (pro boost movement) or pattern
     hop_reach: float = 8.0          # hop: take tokens up to this many studs away
     hop_length: float = 4.0         # hop: studs per step when no token is in reach
     hop_max_per_minute: int = 20    # hop: token grabs per minute at most

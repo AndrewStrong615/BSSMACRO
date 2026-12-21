@@ -420,12 +420,14 @@ def test_ai_gather_without_a_model_never_detours(make_game, monkeypatch):
             return [Token(w // 2, int(h * 0.55 - 100), 10, "blue boost")]
     monkeypatch.setattr(gather, "create_detector", lambda *a: Circles("blue"))
     game = make_game()
+    game.cfg.ai.style = "pattern"
     slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
     assert "tokens: blue boost" not in game.stats.counters
     # Opting in hunts again, but at most max_detours_per_minute.
     game = make_game()
+    game.cfg.ai.style = "pattern"
     game.cfg.ai.circle_detours = True
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
