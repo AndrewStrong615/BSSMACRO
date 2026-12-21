@@ -272,20 +272,29 @@ def pick_target(tokens: list[Token], frame_size: tuple[int, int],
                 position: tuple[float, float], bounds: tuple[float, float],
                 anchor: tuple[float, float] = (0.5, 0.55),
                 min_studs: float = 1.5, max_studs: float = float("inf"),
-                min_priority: int = 0) -> Target | None:
+                min_priority: int = 0, view_turn: int = 0) -> Target | None:
     """Choose the best token to walk to, or None if nothing is worth it.
 
     The player stands at ``anchor`` (window fractions) in a top-down view.
     Screen up is forward (+z) and screen right is +x. ``position`` is the
     player's dead-reckoned offset from the field center and ``bounds`` the
     field half-size; tokens outside the field are ignored.
+
+    ``view_turn`` is how many 45-degree steps the camera is turned (clockwise
+    positive) from the view the position is kept in; the returned offset is
+    in that view, so the caller can turn back before walking.
     """
     w, h = frame_size
     px, py = anchor[0] * w, anchor[1] * h
+    a = math.radians(45 * view_turn)
+    ca, sa = math.cos(a), math.sin(a)
     best: Target | None = None
     for t in tokens:
-        dx = (t.x - px) * studs_per_pixel
-        dz = (py - t.y) * studs_per_pixel
+        vx = (t.x - px) * studs_per_pixel
+        vz = (py - t.y) * studs_per_pixel
+        # A clockwise camera turn points "screen right" at (cos, -sin) and
+        # "screen up" at (sin, cos) of the unturned view.
+        dx, dz = vx * ca + vz * sa, -vx * sa + vz * ca
         dist = math.hypot(dx, dz)
         if dist < min_studs or dist > max_studs:
             continue

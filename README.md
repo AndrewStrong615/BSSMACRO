@@ -194,6 +194,15 @@ its own runs, in two ways.
    and points AI gather at it. Label more and train again to improve it; the
    labeller then suggests boxes with the newer model.
 
+3. *Moving like the pros.* AI gather's **Style** `hop` moves the way top
+   red, white and blue boosters do in their boost videos
+   (`data/pro_footage/report.md`): no lanes, short hops between tokens,
+   a look round with the camera every few seconds (turning back before
+   walking), some standing still, and a range set by **Hive color** (red
+   holds the middle, blue works one area, white roams to the edges). The
+   trip log names these trips `ai:hop`, so `python -m bssmacro training`
+   shows whether hopping makes honey faster than the pattern style.
+
 Updates keep `data/training/` and `data/models/`.
 
 **AI gather with your own model:** set `ai.model_path` to a YOLO-style ONNX
