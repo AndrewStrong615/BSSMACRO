@@ -202,7 +202,7 @@ def test_gather_trip_on_builtin_route(make_game, field):
         return draw_backpack(blank_frame(), level["pct"])
 
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name=field, pattern="snake", max_backpack=90)]
+    cfg.gather.fields = [FieldSlot(name=field, max_backpack=90)]
     cfg.convert.balloon_wait = 0
     cfg.convert.convert_timeout = 3
     game = make_game(cfg, frame, builtin_routes=True)

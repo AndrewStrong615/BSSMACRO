@@ -52,7 +52,7 @@ def test_gather_leaves_on_full_backpack_and_converts(make_game, clock):
         return draw_backpack(blank_frame(), level["pct"])
 
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="snake", max_backpack=90,
+    cfg.gather.fields = [FieldSlot(name="pine tree", max_backpack=90,
                                    gather_minutes=30)]
     cfg.convert.max_backpack = 95
     cfg.convert.balloon_wait = 0
@@ -69,7 +69,7 @@ def test_gather_leaves_on_full_backpack_and_converts(make_game, clock):
 
 def test_gather_leaves_on_time_limit(make_game):
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="rose", pattern="orbit", gather_minutes=0.5,
+    cfg.gather.fields = [FieldSlot(name="rose", gather_minutes=0.5,
                                    max_backpack=100)]
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
@@ -382,7 +382,7 @@ def test_go_to_field_trusts_the_route_without_a_counter(make_game):
     assert game.current_field == "rose"
 
 
-def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkeypatch):
+def test_ai_gather_takes_good_tokens_and_skips_junk(make_game, monkeypatch):
     from bssmacro.core.tokens import Token
     from bssmacro.tasks import gather
     from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
@@ -400,7 +400,7 @@ def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkey
     monkeypatch.setattr(gather, "create_detector", lambda *a: Fake())
     cfg = Config()
     game = make_game(cfg)
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=1, max_backpack=100)
     trip = GatherTrip(game, slot)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, trip)
@@ -420,18 +420,17 @@ def test_ai_gather_without_a_model_never_detours(make_game, monkeypatch):
             return [Token(w // 2, int(h * 0.55 - 100), 10, "blue boost")]
     monkeypatch.setattr(gather, "create_detector", lambda *a: Circles("blue"))
     game = make_game()
-    game.cfg.ai.style = "pattern"
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=1, max_backpack=100)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
     assert "tokens: blue boost" not in game.stats.counters
-    # Opting in hunts again, but at most max_detours_per_minute.
+    # Opting in hunts again, but at most hop_max_per_minute.
     game = make_game()
-    game.cfg.ai.style = "pattern"
     game.cfg.ai.circle_detours = True
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
-    assert 1 <= game.stats.counters["tokens: blue boost"] <= game.cfg.ai.max_detours_per_minute + 1
+    # (the trip runs a little over its minute, so allow a second minute's worth)
+    assert 1 <= game.stats.counters["tokens: blue boost"] <= 2 * game.cfg.ai.hop_max_per_minute
 
 
 def test_resume_presses_held_keys_again():
@@ -454,7 +453,7 @@ def test_gather_trip_tilts_and_levels_the_camera(make_game):
 
     game = make_game()
     game.cfg.ai.camera_tilt = 2
-    game.cfg.gather.fields = [FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.01)]
+    game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
     game.go_to_field = lambda name: True
     game.return_to_hive = lambda method: None
     game.convert = lambda: None

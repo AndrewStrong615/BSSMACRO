@@ -1,8 +1,9 @@
 # BSSMacro
 
 An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
-in Python. It covers the core of what macros like Revolution do: gathering
-with patterns or token-chasing "AI gather", converting honey, dispensers,
+in Python. It covers the core of what macros like Revolution do: AI gathering
+(no fixed patterns: it picks every step, goes for the tokens top boosters
+take, and stays off walls and inside the field), converting honey, dispensers,
 field boosters, bug runs, planters, quest visits, Vic Hop, reconnecting and
 Discord reports. See [docs/RESEARCH.md](docs/RESEARCH.md) for the full
 feature comparison.
@@ -130,7 +131,7 @@ bssmacro/
     screen.py      finds the Roblox window and captures it
     vision.py      backpack %, disconnect, night, template matching
     movement.py    walks in studs using your walk speed, camera control
-    patterns.py    gather patterns, clamped to each field
+    patterns.py    walking shapes for fights and loot (not gathering)
     routes.py      route format, playback and recorder
   builtin_routes/  52 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
@@ -142,18 +143,12 @@ within a fraction of a second. Cooldown timers are saved to
 `data/state.json`, so restarting the macro does not re-collect a dispenser
 that is still on cooldown.
 
-**Adding a pattern:** add a function to `core/patterns.py` decorated with
-`@pattern("name")` that returns waypoints in a -1..1 box. It appears in the
-GUI automatically.
-
-**Natro patterns:** Natro Macro's community patterns are built in under their
-usual names: `cornerxsnake`, `xsnake`, `supercat`, `auryn`, `e_lol`, `fork`,
-`slimline`, `natro_snake`, `natro_lines`, `natro_squares` and
-`natro_diamonds`. They are traced from the original `.ahk` files in
-`bssmacro/builtin_patterns/`. For these, `size` is Natro's size (0.5 = S,
-1 = M, 1.5 = L, 2 = XL) and `width` is Natro's reps. You can drop another
-Natro-style `.ahk` pattern in that folder and add it to
-`core/natro_patterns.py`.
+**Gathering is AI only:** there are no fixed gather patterns. In a field the
+macro decides every step itself: `smart` (the default) goes for the best
+token it can see, weighted for your hive colour, or else to the patch of
+flowers it left longest; `hop` moves like pro boosters do in their videos.
+Both look ahead and turn back before the field edge or a wall. Pick the
+style on the AI gather page, or per field on the Gather page.
 
 **Discord bot (control from your phone):** besides the webhook, the macro
 can answer commands in a Discord channel: `!status`, `!ss` (screenshot),
@@ -176,11 +171,11 @@ that the macro prints in its log, using your PC's IP instead of localhost.
 its own runs, in two ways.
 
 1. *Which setup makes honey fastest.* Every gather trip is written to
-   `data/training/trips.jsonl`: field, pattern, size, tokens taken, and its
+   `data/training/trips.jsonl`: field, AI style, tokens taken, and its
    honey speed, which is the share of a bag turned into honey per minute of
    the whole cycle (walking out, gathering, walking home, converting). Turn on
-   **Auto tune** and the macro tries each size in **Tune sizes** (and each
-   pattern in **Tune patterns**, if set) a couple of times per field, then
+   **Auto tune** and the macro tries each AI style in **Tune styles** a
+   couple of times per field, then
    mostly uses the fastest one while still trying the others now and then
    (**Explore**). Trips cut short, or gathered in a boosted field, don't
    count. `python -m bssmacro training` shows what it has learned.
@@ -205,7 +200,7 @@ its own runs, in two ways.
    walking), some standing still, and a range set by **Hive color** (red
    holds the middle, blue works one area, white roams to the edges). The
    trip log names these trips `ai:hop`, so `python -m bssmacro training`
-   shows whether hopping makes honey faster than the pattern style.
+   shows whether hopping makes honey faster than the smart style.
 
 Updates keep `data/training/` and `data/models/`.
 

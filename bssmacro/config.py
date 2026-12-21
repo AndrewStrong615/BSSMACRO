@@ -24,23 +24,29 @@ TEMPLATE_DIR = DATA_DIR / "templates"
 STATE_FILE = DATA_DIR / "state.json"
 
 
+AI_STYLES = ("smart", "hop")
+
+# Settings from before gathering became AI only (Dec 2026). Old presets still
+# name them; they are dropped without a warning.
+RETIRED = {
+    "FieldSlot": {"pattern", "size", "width", "rotation", "invert", "shift_x",
+                  "shift_z", "drift_check"},
+    "GatherSettings": {"drift_tilt"},
+    "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
+    "TrainingSettings": {"tune_sizes", "tune_patterns"},
+}
+
+
 @dataclass
 class FieldSlot:
-    """One field in the gather rotation, with its own pattern card."""
+    """One field in the gather rotation. Gathering in it is always AI gather."""
 
     name: str = "pine tree"
-    pattern: str = "snake"          # any name in patterns.PATTERNS, or "ai"
-    size: float = 0.6               # pattern scale (1.0 = edge of the safe area)
-    width: int = 3                  # lanes / repeats for patterns that use it
-    rotation: int = 0               # 0, 90, 180 or 270 degrees
-    invert: bool = False            # mirror the pattern left/right
-    shift_x: float = 0.0            # start offset from field center, studs
-    shift_z: float = 0.0
+    style: str = ""                 # AI style for this field: smart or hop ("" = the AI tab's style)
     gather_minutes: float = 15.0    # leave the field after this long
     max_backpack: int = 95          # leave the field at this backpack %
     return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
-    drift_check: bool = True        # walk back to the saturator after each pattern loop
 
 
 @dataclass
@@ -50,7 +56,6 @@ class GatherSettings:
     sprinkler: str = "supreme"
     sprinkler_slot: int = 1
     use_dipper: bool = True         # hold left click while gathering
-    drift_tilt: int = 1             # camera steps down while gathering with drift_check
     stuck_timeout: int = 180        # leave if the backpack stops changing
     # Leave-the-field guard: if the pollen counter stops moving this many
     # seconds while walking (collector held), step back the way we came.
@@ -69,8 +74,6 @@ class AIGatherSettings:
     show_overlay: bool = False
     studs_per_pixel: float = 0.06   # calibrate with `bssmacro calibrate`
     recenter_seconds: int = 45      # walk back to the field center this often
-    base_pattern: str = "snake"     # gathers pollen between token detours
-    max_detour: float = 14.0        # studs: farther tokens aren't worth leaving the pattern
     min_priority: int = 30          # ignore tokens worth less than this
     full_bag_detour: float = 4.0    # with a nearly full bag, only grab tokens this close
     # Without a trained model (model_path) the simple circle detector mistakes
@@ -81,9 +84,9 @@ class AIGatherSettings:
     # pine tree (Dec 21) with a 14-stud reach and re-finding the saturator
     # after every detour, 3 of 3 trips stayed on the field and got home.
     coin_detours: bool = True
-    max_detours_per_minute: int = 4
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
-    # "pattern": walk the base pattern and leave it for good tokens.
+    # There are no fixed gather patterns: in the field the macro always
+    # decides where to walk itself.
     # "hop": move like top boosters do in their videos (see
     # data/pro_footage/report.md): no lanes, short hops between tokens and
     # clusters, a look round every few seconds, some standing still, and a
@@ -91,7 +94,7 @@ class AIGatherSettings:
     # "smart" (default): no fixed path at all. Each step goes for the best
     # token in reach, or else to the part of the field we've left longest
     # (its flowers have grown back most), within the field guard's safe box.
-    style: str = "smart"            # smart (no fixed path), hop (pro boost movement) or pattern
+    style: str = "smart"            # smart (no fixed path) or hop (pro boost movement)
     hop_reach: float = 8.0          # hop: take tokens up to this many studs away
     hop_length: float = 4.0         # hop: studs per step when no token is in reach
     hop_max_per_minute: int = 20    # hop: token grabs per minute at most
@@ -117,9 +120,8 @@ class TrainingSettings:
     record_scale: float = 0.5       # shrink saved screenshots (0.5 = half size)
     max_frames: int = 3000          # stop saving once this many are on disk
     log_trips: bool = True          # write every gather trip to data/training/trips.jsonl
-    auto_tune: bool = False         # learn the pattern size that makes honey fastest per field
-    tune_sizes: str = "0.5, 0.6, 0.7, 0.8"  # pattern sizes to try
-    tune_patterns: str = ""         # patterns to try too (empty = keep each field's own)
+    auto_tune: bool = False         # learn which AI style makes honey fastest per field
+    tune_styles: str = "smart, hop" # AI styles to compare per field
     explore: float = 0.2            # how often to try a setup that isn't the best yet
     min_trials: int = 2             # trips each setup gets before it is judged
 
@@ -321,7 +323,6 @@ class Config:
     def validate(self) -> list[str]:
         """Return human-readable problems; empty means the config is usable."""
         from . import constants
-        from .core.patterns import PATTERNS
 
         problems = []
         if not self.gather.fields and not self.gather.disable_gathering:
@@ -329,10 +330,8 @@ class Config:
         for slot in self.gather.fields:
             if slot.name not in constants.FIELDS:
                 problems.append(f"Unknown field '{slot.name}'.")
-            if slot.pattern != "ai" and slot.pattern not in PATTERNS:
-                problems.append(f"Unknown pattern '{slot.pattern}' for {slot.name}.")
-            if slot.rotation not in (0, 90, 180, 270):
-                problems.append(f"Rotation for {slot.name} must be 0, 90, 180 or 270.")
+            if slot.style not in ("",) + AI_STYLES:
+                problems.append(f"AI style for {slot.name} must be smart or hop, not '{slot.style}'.")
             if slot.return_method not in ("reset", "walk"):
                 problems.append(f"Return method for {slot.name} must be reset or walk.")
         if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:
@@ -343,8 +342,8 @@ class Config:
             problems.append("Walk speed must be above 0.")
         if self.collect.mondo not in ("off", "kill"):
             problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
-        if self.ai.base_pattern not in PATTERNS:
-            problems.append(f"Unknown AI base pattern '{self.ai.base_pattern}'.")
+        if self.ai.style not in AI_STYLES:
+            problems.append(f"AI style must be smart or hop, not '{self.ai.style}'.")
         if self.character.move_method not in ("cannon", "walk"):
             problems.append("Move method must be cannon or walk.")
         for p in self.planters.planters:
@@ -367,7 +366,12 @@ def _build(cls: type, data: dict[str, Any], where: str):
     hints = get_type_hints(cls)
     known = {f.name for f in dataclasses.fields(cls)}
     obj = cls()
+    retired = RETIRED.get(cls.__name__, ())
     for key, value in data.items():
+        if key in retired:
+            continue
+        if cls is AIGatherSettings and key == "style" and value == "pattern":
+            value = "smart"     # the old pattern-plus-detours style is gone
         if key not in known:
             log.warning("Ignoring unknown setting %s.%s", where, key)
             continue

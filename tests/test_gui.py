@@ -27,7 +27,7 @@ def test_every_page_builds_and_saves(root, tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
     preset = tmp_path / "p.yaml"
     app = gui.App(root, preset)
-    app.cfg.gather.fields.append(FieldSlot(name="sunflower", pattern="ai"))
+    app.cfg.gather.fields.append(FieldSlot(name="sunflower"))
     for _section, items in gui.NAV:
         for key, *_ in items:
             app.show(key)

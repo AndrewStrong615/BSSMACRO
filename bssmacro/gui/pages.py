@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core.patterns import PATTERNS, build_pattern
 from . import theme as T
 from . import widgets as W
 from .forms import Form, ListForm, label_for
@@ -232,7 +231,7 @@ class HomePage(Page):
         self._draw_activity()
 
     def _draw_fields(self, fields: list[FieldSlot], cur) -> None:
-        sig = ([(f.name, f.pattern, f.size) for f in fields], id(cur) if cur else None)
+        sig = ([(f.name, f.style) for f in fields], id(cur) if cur else None)
         if sig == self._fields_sig:
             return
         self._fields_sig = sig
@@ -247,7 +246,7 @@ class HomePage(Page):
             color = T.FIELD_COLORS.get(constants.FIELDS.get(f.name, {}).get("color"), T.MUTED)
             W.Dot(row, color).pack(side="left", padx=(0, 8))
             W.label(row, nice(f.name), font=T.F.bold).pack(side="left")
-            W.label(row, ("Now · " if f is cur else "") + _pattern_name(f.pattern),
+            W.label(row, ("Now · " if f is cur else "") + _style_name(f, self.app.cfg),
                     fg=T.MUTED).pack(side="right")
 
     def _draw_extras(self) -> None:
@@ -389,7 +388,7 @@ class GatherPage(Page):
         left.pack(side="left", fill="y", padx=(0, 20))
         self.preview = tk.Canvas(left, width=200, height=200, bg=T.CARD, highlightthickness=0)
         self.preview.pack()
-        W.label(left, "Gold: where you walk\nBlue: sprinkler · Dashed: safe area",
+        W.label(left, "Blue: sprinkler · Dashed: where the AI\nmay walk (it learns the edges)",
                 font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(6, 0))
         W.Button(left, "Remove this field", self.remove_field, kind="ghost", padx=0,
                  pady=2).pack(anchor="w", pady=(6, 0))
@@ -401,19 +400,15 @@ class GatherPage(Page):
         name = tk.StringVar(value=f.name)
         W.combo(namerow, name, sorted(constants.FIELDS), width=18).pack(side="left")
         name.trace_add("write", lambda *a: changed(name=name.get()))
-        W.caps(side, "Pattern").pack(fill="x", pady=(0, 6))
-        pat = tk.StringVar(value=f.pattern)
-        common = [p for p in ("snake", "cornerxsnake", "supercat", "auryn", "e_lol",
-                              "squares", "lines") if p in PATTERNS]
-        short = {"cornerxsnake": "Corner X"}
-        options = [("ai", "AI gather")] + [(p, short.get(p, p.capitalize())) for p in common]
-        W.Chips(side, pat, options, columns=4).pack(fill="x")
-        more = tk.Frame(side, bg=T.CARD)
-        more.pack(fill="x", pady=(2, 0))
-        W.label(more, "All patterns", font=T.F.small, fg=T.MUTED).pack(side="left", padx=(0, 8))
-        W.combo(more, pat, ["ai"] + sorted(PATTERNS), width=16).pack(side="left")
-        pat.trace_add("write", lambda *a: changed(pattern=pat.get())
-                      if pat.get() != f.pattern else None)
+        W.caps(side, "AI gather style").pack(fill="x", pady=(0, 6))
+        style = tk.StringVar(value=f.style)
+        W.Chips(side, style, [("", "Same as AI tab"), ("smart", "Smart"), ("hop", "Hop")],
+                columns=3).pack(fill="x")
+        style.trace_add("write", lambda *a: changed(style=style.get())
+                        if style.get() != f.style else None)
+        W.label(side, "No fixed patterns: the AI goes for the best tokens it sees and the "
+                "flowers it left longest, and turns back before edges and walls.",
+                font=T.F.small, fg=T.MUTED, wraplength=320).pack(fill="x", pady=(6, 0))
 
         right = tk.Frame(self.detail, bg=T.CARD)
         right.pack(fill="x", pady=(16, 0))
@@ -421,11 +416,8 @@ class GatherPage(Page):
         grid.pack(fill="x", pady=(10, 0))
         grid.columnconfigure(0, weight=1, uniform="g")
         grid.columnconfigure(1, weight=1, uniform="g")
-        size, width = tk.DoubleVar(value=f.size), tk.IntVar(value=f.width)
         mins, bag = tk.DoubleVar(value=f.gather_minutes), tk.IntVar(value=f.max_backpack)
         sliders = [
-            ("Size", size, 0.2, 1.5, 0.05, lambda v: f"{v:.2f}", "size"),
-            ("Width (lanes)", width, 1, 8, 1, lambda v: f"{int(v)}", "width"),
             ("Leave after", mins, 1, 60, 1, lambda v: f"{int(v)} min", "gather_minutes"),
             ("Or backpack at", bag, 10, 100, 5, lambda v: f"{int(v)}%", "max_backpack"),
         ]
@@ -443,32 +435,13 @@ class GatherPage(Page):
         W.caps(box, "Go home by").pack(fill="x", pady=(0, 4))
         W.Segmented(box, ret, [("walk", "Walking"), ("reset", "Reset")],
                     command=lambda: changed(return_method=ret.get())).pack(anchor="w")
-        rot = tk.StringVar(value=str(f.rotation))
-        box = tk.Frame(segs, bg=T.CARD)
-        box.pack(side="left")
-        W.caps(box, "Rotation").pack(fill="x", pady=(0, 4))
-        W.Segmented(box, rot, [(r, f"{r}°") for r in ("0", "90", "180", "270")],
-                    command=lambda: changed(rotation=int(rot.get()))).pack(anchor="w")
         W.label(right, "Walking home keeps your pollen; a reset empties the bag.",
                 font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(4, 0))
-
-        tk.Frame(right, bg=T.BORDER, height=1).pack(fill="x", pady=12)
-        for attr, text, desc in [
-                ("drift_check", "Drift check", "Walk back to the sprinkler after each loop"),
-                ("invert", "Mirror pattern", "Flip left and right")]:
-            line = tk.Frame(right, bg=T.CARD)
-            line.pack(fill="x", pady=(0, 8))
-            var = tk.BooleanVar(value=getattr(f, attr))
-            W.Toggle(line, var, command=lambda a=attr, v=var: changed(**{a: bool(v.get())})
-                     ).pack(side="right")
-            W.label(line, text, font=T.F.bold).pack(fill="x")
-            W.label(line, desc, font=T.F.small, fg=T.MUTED).pack(fill="x")
 
         adv = tk.Frame(right, bg=T.CARD)
         adv.pack(fill="x", pady=(4, 0))
         self._adv_entries = []
-        for attr, text in [("shift_x", "Start offset X"), ("shift_z", "Start offset Z"),
-                           ("turn_camera", "Camera turns")]:
+        for attr, text in [("turn_camera", "Camera turns")]:
             cell = tk.Frame(adv, bg=T.CARD)
             cell.pack(side="left", padx=(0, 16))
             W.label(cell, text, font=T.F.small, fg=T.MUTED).pack(fill="x")
@@ -483,7 +456,7 @@ class GatherPage(Page):
                 setattr(f, k, v)
             self.app.mark_dirty()
             self.draw_preview()
-            if "name" in values or "pattern" in values or "size" in values \
+            if "name" in values or "style" in values \
                     or "gather_minutes" in values or "max_backpack" in values:
                 self._refresh_list_text()
         return apply
@@ -519,23 +492,9 @@ class GatherPage(Page):
         m = 2.0 * scale
         c.create_rectangle(x0 + m, y0 + m, x0 + w - m, y0 + h - m, outline=T.FIELD_EDGE,
                            dash=(3, 3))
-        name = self.app.cfg.ai.base_pattern if f.pattern == "ai" else f.pattern
-        try:
-            pts = build_pattern(name, (fw, fd), size=f.size, width=f.width,
-                                rotation=f.rotation, invert=f.invert,
-                                shift=(f.shift_x, f.shift_z))
-        except (KeyError, ValueError, TypeError):
-            pts = []
-        if len(pts) >= 2:
-            flat = [v for x, z in pts for v in (cx + x * scale, cy + z * scale)]
-            c.create_line(*flat, fill=T.PATH, width=2.5, joinstyle="round", capstyle="round")
-            sx, sy = flat[0], flat[1]
-            c.create_oval(sx - 4, sy - 4, sx + 4, sy + 4, fill="#FFFFFF", outline=T.PATH,
-                          width=2)
         c.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill=T.SPRINKLER, outline=T.SPRINKLER)
-        if f.pattern == "ai":
-            c.create_text(x0 + 8, y0 + h - 8, anchor="sw", font=T.F.small, fill=T.MUTED,
-                          text=f"{name} + token detours")
+        c.create_text(x0 + 8, y0 + h - 8, anchor="sw", font=T.F.small, fill=T.MUTED,
+                      text=f"{_style_name(f, self.app.cfg)}: no fixed path")
 
     def commit(self) -> None:
         for f, attr, var in getattr(self, "_adv_entries", []):
@@ -583,13 +542,13 @@ def _hm(seconds: float) -> str:
     return f"{h}h {rem // 60}m" if h else f"{rem // 60}m"
 
 
-def _pattern_name(pattern: str) -> str:
-    return "AI gather" if pattern == "ai" else pattern
+def _style_name(f: FieldSlot, cfg: Config) -> str:
+    style = f.style or cfg.ai.style
+    return "AI hop" if style == "hop" else "AI smart"
 
 
 def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
-    pat = (f"AI gather ({cfg.ai.base_pattern})" if f.pattern == "ai"
-           else f"{f.pattern.capitalize()} {f.size:g}")
+    pat = _style_name(f, cfg)
     if long:
         return (f"{pat} · leaves at {f.max_backpack}% or {f.gather_minutes:g} min · "
                 f"home by {'walking' if f.return_method == 'walk' else 'reset'}")

@@ -1,5 +1,5 @@
-"""Gathering: travel to a field, place sprinklers, run a pattern or AI
-gather until it is time to leave, then go home and convert."""
+"""Gathering: travel to a field, place sprinklers, AI gather (no fixed
+patterns) until it is time to leave, then go home and convert."""
 
 from __future__ import annotations
 
@@ -10,14 +10,13 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .. import constants
-from ..config import FieldSlot
+from ..config import AI_STYLES, FieldSlot
 from ..core import vision
-from ..core.patterns import PATTERNS, build_pattern
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
-from ..training.tuner import PatternTuner
+from ..training.tuner import StyleTuner
 from .base import Task
 from .system import convert_due, use_due_gather_buffs
 
@@ -109,7 +108,7 @@ class GatherTask(Task):
     def __init__(self):
         self.index = 0
         self.recorder: FrameRecorder | None = None
-        self.tuner: PatternTuner | None = None
+        self.tuner: StyleTuner | None = None
         self.guard: FieldGuard | None = None
         self.box: FieldBox | None = None
         self.fixed_at = float("-inf")
@@ -144,24 +143,20 @@ class GatherTask(Task):
         tcfg = game.cfg.training
         if tcfg.auto_tune:
             if self.tuner is None:
-                self.tuner = PatternTuner(tcfg, TripLog(training.TRIP_LOG),
-                                          valid_patterns=PATTERNS)
-            slot = self.tuner.choose(slot, _ai_label(game))
+                self.tuner = StyleTuner(tcfg, TripLog(training.TRIP_LOG))
+            slot = self.tuner.choose(slot, _style(game, slot))
         if not game.go_to_field(slot.name):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        game.status(f"Gathering in {slot.name} ({slot.pattern})")
+        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})")
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         game.place_sprinklers()
         # A slightly higher camera keeps the saturator in view round the
         # player (drift correction) and shows tokens (AI). Levelled again
         # below so the route home plays with the usual view.
-        if slot.pattern == "ai":
-            tilt = max(0, int(game.cfg.ai.camera_tilt))
-        else:
-            tilt = max(0, int(game.cfg.gather.drift_tilt)) if slot.drift_check else 0
+        tilt = max(0, int(game.cfg.ai.camera_tilt))
         game.mover.look_down(tilt)
         trip = GatherTrip(game, slot)
         if tcfg.record_frames:
@@ -181,10 +176,7 @@ class GatherTask(Task):
             game.mover.guard = self.guard
         reason = "stopped"
         try:
-            if slot.pattern == "ai":
-                self._ai_gather(game, slot, trip)
-            else:
-                self._pattern_gather(game, slot, trip)
+            self._ai_gather(game, slot, trip)
         except LeaveField as leave:
             reason = leave.reason
         finally:
@@ -229,8 +221,7 @@ class GatherTask(Task):
             boosted = (game.boosted_field == slot.name
                        and game.control.now() < game.boost_until)
             rec = TripRecord(
-                field=slot.name, pattern=_ai_label(game) if slot.pattern == "ai" else slot.pattern,
-                size=slot.size, width=slot.width,
+                field=slot.name, pattern=f"ai:{_style(game, slot)}", size=0.0, width=0,
                 seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,
                 end_pct=trip.backpack if trip.first_pct is not None else None,
                 reason=reason, tokens=dict(trip.tokens), boosted=boosted,
@@ -241,47 +232,11 @@ class GatherTask(Task):
             if self.tuner is not None:
                 self.tuner.observe(rec)
             if rec.rate is not None:
-                log.info("Trip: %s %s@%g made %.1f%% of a bag of honey per minute "
-                         "(%.1f%%/min in the field)", slot.name, slot.pattern, slot.size,
+                log.info("Trip: %s %s made %.1f%% of a bag of honey per minute "
+                         "(%.1f%%/min in the field)", slot.name, rec.pattern,
                          rec.rate, rec.fill_rate)
         except Exception as exc:  # noqa: BLE001 - bookkeeping must never stop gathering
             log.warning("Could not log the trip: %s", exc)
-
-    # ------------------------------------------------------------ pattern
-    def _pattern_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
-        size = constants.field_extent(slot.name)
-        points = build_pattern(slot.pattern, size, size=slot.size, width=slot.width,
-                               rotation=slot.rotation, invert=slot.invert,
-                               shift=(slot.shift_x, slot.shift_z))
-        loops = 0
-        # With drift correction on, check four times a loop: a whole snake
-        # loop (~40 s on pine tree) drifted far enough, live, that the
-        # saturator was out of view by the end of it.
-        parts = 4 if slot.drift_check and len(points) >= 8 else 1
-        step = -(-len(points) // parts)
-        chunks = [points[i:i + step] for i in range(0, len(points), step)]
-        while True:
-            for n, chunk in enumerate(chunks):
-                try:
-                    game.mover.follow(self._safe(chunk), during=trip.check)
-                except _OffField as off:
-                    self._step_back(game, off)
-                    continue
-                if slot.drift_check and n < len(chunks) - 1 and self._fix(game):
-                    log.info("Back on the saturator (loop %d, part %d).", loops + 1, n + 1)
-                    game.mover.walk_to(*self._safe(chunk[-1:])[0])
-            loops += 1
-            if slot.drift_check:
-                # Sprinklers stay put while we're in the field. Re-placing
-                # them where dead reckoning *thinks* the centre is (as this
-                # used to every 3 loops) dragged them along with our drift
-                # and walked the pattern off the field (seen live).
-                if self._fix(game):
-                    log.info("Back on the saturator after loop %d.", loops)
-                else:
-                    log.info("Saturator not lined up after loop %d (not seen, or not "
-                             "the saturator); using dead reckoning.", loops)
-                game.mover.walk_to(*self._centre())
 
     def _step_back(self, game: "Game", off: "_OffField") -> None:
         if self.box is not None:
@@ -309,29 +264,18 @@ class GatherTask(Task):
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
-        """Gather pollen first, and leave the pattern only for tokens worth it.
+        """Gather with no fixed path: the macro picks every step itself.
 
-        Honey comes from pollen, so the bees keep working a pattern round the
-        sprinkler (``ai.base_pattern``) the whole time. While walking, the
-        screen is scanned for tokens; one that is valuable enough
-        (``min_priority``), close enough (``max_detour`` studs) and inside the
-        field interrupts the pattern. After grabbing it we rejoin the pattern
-        at its nearest point. With a nearly full bag only tokens right next
-        to us are taken, since the trip is about to end anyway.
+        ``smart`` (default) goes for the best token in reach, or else to the
+        part of the field left longest; ``hop`` moves like pro boosters in
+        their videos. Both stay inside the field guard's safe box.
         """
         ai = game.cfg.ai
         detector = create_detector(ai.model_path, ai.hive_color, ai.coin_detours)
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
-        base = ai.base_pattern if ai.base_pattern in PATTERNS else "snake"
-        if ai.style in ("hop", "smart"):
-            self.coverage = Coverage(bounds) if ai.style == "smart" else None
-            self._hop_loop(game, trip, ai, detector, bounds)
-            return
-        points = build_pattern(base, size, size=slot.size, width=slot.width,
-                               rotation=slot.rotation, invert=slot.invert,
-                               shift=(slot.shift_x, slot.shift_z))
-        self._ai_loop(game, slot, trip, ai, detector, bounds, points)
+        self.coverage = Coverage(bounds) if _style(game, slot) == "smart" else None
+        self._hop_loop(game, trip, ai, detector, bounds)
 
     # ---------------------------------------------------------------- hop
     def _hop_loop(self, game, trip, ai, detector, bounds, rng=None) -> None:
@@ -426,77 +370,6 @@ class GatherTask(Task):
                 x, z = game.mover.offset
                 game.mover.walk_to(*self._safe([(x * 0.5, z * 0.5)])[0])
 
-    def _ai_loop(self, game, slot, trip, ai, detector, bounds, points) -> None:
-        scan_gap = 1.0 / max(1, ai.max_fps)
-        last = {"scan": float("-inf"), "center": game.control.now()}
-        detours: list[float] = []
-        hunting = not isinstance(detector, CircleTokenDetector) or ai.circle_detours
-        if not hunting:
-            log.info("AI gather: no token model set, so gathering with the %s "
-                     "pattern only (turn on ai.coin_detours or set ai.model_path for token detours)", ai.base_pattern)
-
-        def scan() -> None:
-            trip.check()
-            now = game.control.now()
-            if not hunting or now - last["scan"] < scan_gap:
-                return
-            detours[:] = [t for t in detours if now - t < 60]
-            if len(detours) >= ai.max_detours_per_minute:
-                return
-            last["scan"] = now
-            frame = game.grab()
-            reach = ai.full_bag_detour if trip.backpack >= 90 else ai.max_detour
-            target = pick_target(detector.detect(frame), (frame.shape[1], frame.shape[0]),
-                                 priorities_for(ai), ai.studs_per_pixel,
-                                 game.mover.offset, bounds, max_studs=reach,
-                                 min_priority=ai.min_priority)
-            if target and self.box is not None:
-                x, z = game.mover.offset
-                if not self.box.contains(x + target.dx, z + target.dz):
-                    target = None     # outside the safe area: not worth leaving the field
-            if target:
-                raise _Detour(target)
-
-        def step(i: int) -> int:
-            """One pass round the pattern, or up to a detour; the next point."""
-            try:
-                game.mover.follow(self._safe(points[i:] + points[:i]), during=scan)
-                i = 0
-            except _Detour as d:
-                t = d.target
-                log.debug("AI: %s token %.1f studs away", t.token.kind,
-                          (t.dx ** 2 + t.dz ** 2) ** 0.5)
-                game.stats.add(f"tokens: {t.token.kind}")
-                trip.tokens[t.token.kind] += 1
-                detours.append(game.control.now())
-                game.mover.walk(t.dx, t.dz)
-                trip.check()
-                # Detours go by dead reckoning, and far tokens are farther
-                # than they look (live: 28 detours ended in the pumpkin
-                # patch). So after each one, find the saturator again; if it
-                # isn't lined up, head back toward the centre before going on.
-                self.fixed_at = float("-inf")       # a detour by dead reckoning
-                if not self._fix(game):
-                    x, z = game.mover.offset
-                    cx, cz = self._centre()
-                    game.mover.walk_to(cx + (x - cx) * 0.3, cz + (z - cz) * 0.3)
-                i = _nearest(points, game.mover.offset)
-            if game.control.now() - last["center"] >= ai.recenter_seconds:
-                self._fix(game)
-                game.mover.walk_to(*self._centre())
-                last["center"] = game.control.now()
-                i = _nearest(points, game.mover.offset)
-            return i
-
-        i = 0
-        while True:
-            try:
-                i = step(i)
-            except _OffField as off:
-                self._step_back(game, off)
-                i = _nearest(points, game.mover.offset)
-
-
 def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
@@ -507,7 +380,7 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     on that spot, so line up on it first (still at the gather camera, where
     the saturator check is calibrated) and only then fall back to the guess.
     """
-    if (slot.drift_check or slot.pattern == "ai") and correct_drift(game):
+    if correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
     game.mover.walk_to(0, 0)
 
@@ -773,9 +646,10 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
     return lined_up
 
 
-def _ai_label(game: "Game") -> str:
-    """How AI gather trips are named in the trip log, so styles can be compared."""
-    return f"ai:{game.cfg.ai.style}"
+def _style(game: "Game", slot: FieldSlot) -> str:
+    """The AI style for this field: its own, else the AI tab's (smart or hop)."""
+    style = slot.style or game.cfg.ai.style
+    return style if style in AI_STYLES else "smart"
 
 
 # Hop style per hive colour, from pro boost footage (data/pro_footage/report.md):
@@ -850,17 +724,6 @@ class Coverage:
         if best is None:   # nothing in reach that's safe: head for the middle
             return x * 0.5, z * 0.5
         return best
-
-
-class _Detour(Exception):
-    def __init__(self, target):
-        super().__init__(target.token.kind)
-        self.target = target
-
-
-def _nearest(points, pos) -> int:
-    return min(range(len(points)),
-               key=lambda k: (points[k][0] - pos[0]) ** 2 + (points[k][1] - pos[1]) ** 2)
 
 
 # Where the player stands on screen at the gather camera (window fractions),

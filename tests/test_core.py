@@ -20,7 +20,7 @@ from .conftest import blank_frame, draw_backpack
 # ------------------------------------------------------------------ config
 def test_config_roundtrip(tmp_path):
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="rose", pattern="spiral", width=4)]
+    cfg.gather.fields = [FieldSlot(name="rose", style="hop")]
     cfg.collect.dispensers["honey dispenser"] = True
     path = tmp_path / "p.yaml"
     cfg.save(path)
@@ -40,11 +40,12 @@ def test_partial_preset_keeps_defaults():
 
 def test_validate_catches_bad_values():
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="moon", pattern="nope", rotation=45)]
+    cfg.gather.fields = [FieldSlot(name="moon", style="nope")]
+    cfg.ai.style = "pattern"
     cfg.reconnect.hive_slot = 9
     problems = " ".join(cfg.validate())
     assert "moon" in problems and "nope" in problems
-    assert "Rotation" in problems and "Hive slot" in problems
+    assert "AI style must be smart or hop" in problems and "Hive slot" in problems
     assert Config().validate() == []
 
 
@@ -91,10 +92,33 @@ def test_patterns_stay_in_field(name, rotation):
         assert abs(x) <= hw + 1e-9 and abs(z) <= hd + 1e-9
 
 
+def test_old_fixed_pattern_presets_load_as_ai_gather(caplog):
+    """Presets from before gathering became AI only still load, quietly."""
+    cfg = Config.from_dict({
+        "gather": {"fields": [{"name": "clover", "pattern": "snake", "size": 0.7,
+                               "width": 3, "rotation": 90, "invert": True,
+                               "shift_x": 1.0, "shift_z": 0.0, "drift_check": True}],
+                   "drift_tilt": 1},
+        "ai": {"style": "pattern", "base_pattern": "snake", "max_detour": 14.0,
+               "max_detours_per_minute": 4},
+        "training": {"tune_sizes": "0.5", "tune_patterns": "snake"}})
+    assert cfg.gather.fields[0].name == "clover"
+    assert cfg.gather.fields[0].style == ""
+    assert cfg.ai.style == "smart"
+    assert cfg.validate() == []
+    assert "Ignoring unknown setting" not in caplog.text
+
+
+def test_no_gather_patterns_left():
+    """Only the walking shapes fights and loot use remain."""
+    assert sorted(PATTERNS) == ["orbit", "snake"]
+    assert "pattern" not in {f.name for f in __import__("dataclasses").fields(FieldSlot)}
+
+
 def test_pattern_invert_mirrors():
     size = (30, 30)
-    a = build_pattern("zigzag", size, width=2)
-    b = build_pattern("zigzag", size, width=2, invert=True)
+    a = build_pattern("snake", size, width=2)
+    b = build_pattern("snake", size, width=2, invert=True)
     assert len(a) == len(b)
     flat_a = [v for x, z in a for v in (-x, z)]
     flat_b = [v for p in b for v in p]
@@ -106,28 +130,6 @@ def test_pattern_size_scales_length():
     small = pattern_length(build_pattern("snake", size, size=0.5))
     big = pattern_length(build_pattern("snake", size, size=1.0))
     assert big > small * 1.8
-
-
-def test_natro_snake_traces_like_the_original():
-    from bssmacro.core.natro_patterns import NATRO_NAMES, trace
-
-    # Snake: left 11 tiles, forward 1, right 11, forward 1, repeated; then
-    # the same away from centre, ending where it started.
-    pts = trace("natro_snake", size=1, reps=2)
-    assert pts[1] == pytest.approx((-44, 0))
-    assert pts[2] == pytest.approx((-44, 4))
-    assert pts[3] == pytest.approx((0, 4))
-    assert pts[-1] == pytest.approx((0, 0))
-    # Every shipped Natro file parses at several sizes.
-    for name in NATRO_NAMES:
-        for size, reps in ((0.5, 1), (1, 3), (2, 5)):
-            assert len(trace(name, size=size, reps=reps)) > 2
-
-
-def test_natro_pattern_size_scales():
-    small = pattern_length(build_pattern("cornerxsnake", (200, 200), size=0.5))
-    big = pattern_length(build_pattern("cornerxsnake", (200, 200), size=1.0))
-    assert big > small * 1.5
 
 
 # ------------------------------------------------------------------ routes

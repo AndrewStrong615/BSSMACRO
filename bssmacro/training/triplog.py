@@ -19,7 +19,7 @@ UNFAIR_ENDS = ("stopped", "disconnected", "another task is due", "backpack stopp
 @dataclass
 class TripRecord:
     field: str
-    pattern: str                 # the pattern walked ("ai:snake" for AI gather)
+    pattern: str                 # how it gathered: "ai:smart" or "ai:hop" (older logs: a pattern name)
     size: float
     width: int
     seconds: float
@@ -57,6 +57,8 @@ class TripRecord:
                 and not any(self.reason.startswith(r) for r in UNFAIR_ENDS))
 
     def arm(self) -> str:
+        if self.pattern.startswith("ai:"):
+            return self.pattern
         return f"{self.pattern}@{self.size:g}"
 
 
