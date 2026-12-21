@@ -1,0 +1,22 @@
+# Ported from Natro Macro's path "gtc-honeystorm.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_honeystorm
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 44.75
+- go: [a]
+  tiles: 52.5
+- go: [s, d]
+  tiles: 2.8
+- go: [s]
+  tiles: 6.7
+- go: [a]
+  tiles: 40.5
+- go: [s]
+  tiles: 5
+- {turn: 2}
+- {sleep: 250}

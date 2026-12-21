@@ -1,0 +1,27 @@
+# Ported from Natro Macro's path "gtc-normalmm.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: memory_normal_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- {sleep: 2500}
+- go: [w]
+  tiles: 30
+- go: [s]
+  tiles: 2
+- go: [a]
+  tiles: 22
+- go: [d]
+  tiles: 12
+- go: [a]
+  tiles: 3
+- go: [w]
+  tiles: 5
+- {turn: 2}
+- {sleep: 1000}

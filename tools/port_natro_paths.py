@@ -56,6 +56,10 @@ COLLECT_NAMES = {
     "coconutdis": "dispenser_coconut dispenser",
     "royaljellydis": "dispenser_royal jelly dispenser",
     "antpass": "dispenser_ant pass dispenser",
+    "stickerstack": "collect_sticker stack", "honeystorm": "collect_honeystorm",
+    "blender": "collect_blender",
+    "normalmm": "memory_normal", "megamm": "memory_mega",
+    "nightmm": "memory_night", "extrememm": "memory_extreme",
 }
 BOOSTER_NAMES = {"blue": "booster_blue field booster", "red": "booster_red field booster",
                  "mountain": "booster_mountain top booster"}
