@@ -113,6 +113,7 @@ reliable (see the README there).
 | `python -m bssmacro label` | Box tokens in recorded screenshots |
 | `python -m bssmacro synth-tokens` | Make labelled frames from token icons pasted on screenshots |
 | `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
+| `python -m bssmacro replay` | Score AI gather offline: token finder on labelled screenshots, walking on a pretend field |
 
 Use `--preset path.yaml` with any command to pick a preset (default
 `data/presets/default.yaml`).
