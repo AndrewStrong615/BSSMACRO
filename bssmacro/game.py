@@ -302,7 +302,7 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
-            if self.in_a_field():
+            if self.in_a_field() or self._in_a_field_after_landing():
                 self.current_field = field_name
                 return True
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
@@ -329,6 +329,16 @@ class Game:
             self.inp.mouse_up()
         self.control.sleep(0.3)
         return vision.counter_changed(before, vision.pollen_counter(self.grab()))
+
+    def _in_a_field_after_landing(self) -> bool:
+        """Look once more a moment later.
+
+        Live (mountain top, Dec 21) the cannon glide was still coming down
+        when the first check ran, so a good landing counted as a miss and we
+        reset off the field.
+        """
+        self.control.sleep(2.0)
+        return self.in_a_field()
 
     def return_to_hive(self, method: str = "walk") -> None:
         """Go back to the hive to make honey.

@@ -501,7 +501,7 @@ def test_missed_cannon_landing_walks_the_second_time(make_game, tmp_path):
 
     game.routes.get = lambda name: R()
     game.travel = lambda route, from_reset=True, walk=False: calls.append(walk) or True
-    arrived = iter([False, True])
+    arrived = iter([False, False, True])  # landing check, the look a moment later, walk
     game.in_a_field = lambda: next(arrived)
     game.reset_character = lambda: None
     assert game.go_to_field("clover")
@@ -511,3 +511,15 @@ def test_missed_cannon_landing_walks_the_second_time(make_game, tmp_path):
     game.in_a_field = lambda: True
     assert game.go_to_field("clover")
     assert calls == [True]
+
+
+def test_late_landing_still_counts_as_arrived(make_game):
+    """The glide can still be coming down at the first check: look again."""
+    game = make_game()
+    calls = []
+    game.travel = lambda route, from_reset=True, walk=False: calls.append(walk) or True
+    arrived = iter([False, True])
+    game.in_a_field = lambda: next(arrived)
+    game.reset_character = lambda: calls.append("reset")
+    assert game.go_to_field("mountain top")
+    assert calls == [False]
