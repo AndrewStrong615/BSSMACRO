@@ -150,11 +150,12 @@ class GatherTask(Task):
                 trip.check()
             loops += 1
             if slot.drift_check:
+                # Sprinklers stay put while we're in the field. Re-placing
+                # them where dead reckoning *thinks* the centre is (as this
+                # used to every 3 loops) dragged them along with our drift
+                # and walked the pattern off the field (seen live).
                 correct_drift(game)
                 game.mover.walk_to(0, 0)
-                if loops % 3 == 0:
-                    # Re-place sprinklers now and then in case we drifted.
-                    game.place_sprinklers()
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
