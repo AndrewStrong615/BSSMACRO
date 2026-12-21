@@ -298,6 +298,14 @@ def test_empty_meter_reads_zero():
     assert vision.backpack_percent(_live_topbar()) == 0
 
 
+def test_empty_meter_over_the_hive_wall_reads_zero():
+    """Live after a reset: the see-through field over the gold hive wall."""
+    f = _live_topbar()
+    cx = f.shape[1] // 2
+    f[25:54, cx + 58:cx + 278] = (108, 107, 99)
+    assert vision.backpack_percent(f) == 0
+
+
 def test_top_bar_alone_is_not_an_empty_meter():
     f = np.full((720, 1280, 3), 90, dtype=np.uint8)
     f[0:21] = (118, 119, 119)

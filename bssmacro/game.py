@@ -417,16 +417,26 @@ class Game:
         if last is None:
             log.warning("Can't read the backpack meter; converting for a fixed 30 s. "
                         "Run `python -m bssmacro calibrate` to check it.")
+        # The meter's colour steps only every few percent, and a big bag
+        # converts slowly: live, a full 45M bag sat in the "100%" colour for
+        # over 12 s while honey was being made, so we gave up early. The
+        # pollen counter's digits change every second, so they count as
+        # progress too.
+        counter = vision.pollen_counter(self.grab())
         while self.control.now() - start < c.convert_timeout:
             self.control.sleep(1.0)
-            pct = self.backpack()
+            frame = self.grab()
+            pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
+            now_counter = vision.pollen_counter(frame)
+            moving = vision.counter_changed(counter, now_counter)
+            counter = now_counter
             if pct is None:
                 if self.control.now() - start >= 30:
                     break
                 continue
             if pct <= 0:
                 break
-            if pct != last:
+            if pct != last or moving:
                 last, last_change = pct, self.control.now()
             elif self.control.now() - last_change > 12:
                 if retried:

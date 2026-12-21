@@ -521,3 +521,24 @@ def test_correct_drift_stops_when_the_target_moves_with_us(make_game, clock):
     assert not gather_mod.correct_drift(game)
     assert clock.t - t0 < 0.6
     assert not game.inp.held
+
+
+def test_convert_keeps_going_while_the_digits_count_down(make_game, clock):
+    """A big bag stays in the 100% colour for a while; moving digits are progress."""
+    cfg = Config()
+    cfg.convert.balloon_wait = 0
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = draw_backpack(blank_frame(), 100 if count["n"] < 30 else 0)
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.02) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        return f
+
+    game = make_game(cfg, frame_fn=frame)
+    game.at_hive = True
+    game.convert()
+    assert game.inp.pressed_keys().count("e") == 1      # no "stuck" retry
+    assert count["n"] >= 30                             # ran until the bag emptied
