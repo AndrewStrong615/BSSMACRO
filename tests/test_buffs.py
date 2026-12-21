@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from bssmacro.core import buffs
 from bssmacro.core.buff_glyphs import DIGITS
@@ -121,3 +122,32 @@ def test_coin_detector_finds_honey_and_treat_not_stars():
     assert ("honey", 1000, 700) in found
     assert ("treat", 1300, 900) in found
     assert not any(x == 1600 for _, x, _ in found)
+
+
+def test_hold_lets_go_sooner_under_haste():
+    """Route legs are base-speed distances: x1.2 haste means 1/1.2 of the time."""
+    from bssmacro.core.movement import Mover
+
+    class Clock:
+        t = 0.0
+
+        def now(self):
+            return self.t
+
+        def sleep(self, s):
+            self.t += s
+
+    class Inp:
+        def __init__(self):
+            self.log = []
+
+        def keys_down(self, k):
+            self.log.append(("down", clock.t))
+
+        def keys_up(self, k):
+            self.log.append(("up", clock.t))
+
+    clock, inp = Clock(), Inp()
+    m = Mover(inp, clock, 30.0, speed=lambda: 1.2)
+    m.hold(["w"], 1.2)
+    assert inp.log[1][1] - inp.log[0][1] == pytest.approx(1.0, abs=0.02)

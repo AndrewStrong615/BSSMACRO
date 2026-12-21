@@ -91,8 +91,10 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     # An empty meter shows no fill color, just its flat grey field
     # (about 107,107,107). Roblox's top bar is a lighter grey (~118), so
     # demand a close match over a run of rows the height of the meter.
+    # The field is slightly see-through: in front of the golden hive wall
+    # (right after a reset) it read 108,107,99 live, so allow 9 per channel.
     column = rows[:, rows.shape[1] // 2].astype(np.int16)
-    grey = (np.abs(column - EMPTY_METER_GREY).max(axis=1) <= 6)
+    grey = (np.abs(column - EMPTY_METER_GREY).max(axis=1) <= EMPTY_METER_TOLERANCE)
     if _longest_run(grey) >= EMPTY_METER_MIN_ROWS:
         return 0
     return None
@@ -137,6 +139,7 @@ def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004
 
 EMPTY_METER_GREY = 107
 EMPTY_METER_MIN_ROWS = 12
+EMPTY_METER_TOLERANCE = 9
 
 
 def _longest_run(mask: np.ndarray) -> int:

@@ -40,12 +40,21 @@ class Mover:
 
     # ------------------------------------------------------------- walk
     def hold(self, keys: list[str], seconds: float) -> None:
-        """Hold ``keys`` together for ``seconds`` (pause-aware)."""
+        """Hold ``keys`` together for ``seconds`` of walking at walkspeed (pause-aware).
+
+        With haste compensation on, ``seconds`` is the distance at our base
+        walkspeed: under haste we let go sooner. Routes are timed this way,
+        and live (bamboo, Dec 21) haste x1.2 from gathering made every leg of
+        the walk home 20% long, so it missed the hive row each time.
+        """
         if seconds <= 0 or not keys:
             return
         self.inp.keys_down(keys)
         try:
-            self.control.sleep(seconds)
+            if {k.lower() for k in keys} & {"w", "a", "s", "d"}:
+                self._walk_for(seconds, self.control.now())
+            else:   # zooming, turning or other keys: haste doesn't apply
+                self.control.sleep(seconds)
         finally:
             self.inp.keys_up(keys)
 

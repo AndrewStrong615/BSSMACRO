@@ -302,7 +302,7 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
-            if self.in_a_field():
+            if self.in_a_field() or self._in_a_field_after_landing():
                 self.current_field = field_name
                 return True
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
@@ -329,6 +329,16 @@ class Game:
             self.inp.mouse_up()
         self.control.sleep(0.3)
         return vision.counter_changed(before, vision.pollen_counter(self.grab()))
+
+    def _in_a_field_after_landing(self) -> bool:
+        """Look once more a moment later.
+
+        Live (mountain top, Dec 21) the cannon glide was still coming down
+        when the first check ran, so a good landing counted as a miss and we
+        reset off the field.
+        """
+        self.control.sleep(2.0)
+        return self.in_a_field()
 
     def return_to_hive(self, method: str = "walk") -> None:
         """Go back to the hive to make honey.
@@ -417,16 +427,26 @@ class Game:
         if last is None:
             log.warning("Can't read the backpack meter; converting for a fixed 30 s. "
                         "Run `python -m bssmacro calibrate` to check it.")
+        # The meter's colour steps only every few percent, and a big bag
+        # converts slowly: live, a full 45M bag sat in the "100%" colour for
+        # over 12 s while honey was being made, so we gave up early. The
+        # pollen counter's digits change every second, so they count as
+        # progress too.
+        counter = vision.pollen_counter(self.grab())
         while self.control.now() - start < c.convert_timeout:
             self.control.sleep(1.0)
-            pct = self.backpack()
+            frame = self.grab()
+            pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
+            now_counter = vision.pollen_counter(frame)
+            moving = vision.counter_changed(counter, now_counter)
+            counter = now_counter
             if pct is None:
                 if self.control.now() - start >= 30:
                     break
                 continue
             if pct <= 0:
                 break
-            if pct != last:
+            if pct != last or moving:
                 last, last_change = pct, self.control.now()
             elif self.control.now() - last_change > 12:
                 if retried:
