@@ -1,182 +1,57 @@
-"""Settings window built with tkinter (ships with Python).
+"""The settings and control window, built with tkinter (ships with Python).
 
-The forms are generated from the dataclasses in ``config.py``, so every new
-setting appears here automatically. Choices for fields, patterns, planters
-and sprinklers are offered as drop-downs.
+Layout: a sidebar of pages on the left (Home, Gather, ... grouped into
+sections) and the page on the right. While the macro runs, the window
+shrinks to a small bar at the left edge of the screen. Most settings pages
+are generated from the dataclasses in ``config.py`` (see ``forms.py``), so
+every new setting appears automatically.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import queue
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
-from typing import Any, get_args, get_origin, get_type_hints
+from tkinter import messagebox
 
-from .. import __version__, constants
+from .. import __version__
 from ..config import Config
-from ..core.patterns import PATTERNS
 from ..engine import Engine
 from ..hotkeys import start_hotkeys
+from . import theme as T
+from . import widgets as W
+from .pages import GatherPage, HomePage, LogPage, Page, SettingsPage, _hm
 
-CHOICES: dict[str, list[str]] = {
-    "name": sorted(constants.FIELDS),
-    "pattern": ["ai"] + sorted(PATTERNS),
-    "base_pattern": sorted(PATTERNS),
-    "sprinkler": list(constants.SPRINKLER_COUNTS),
-    "planter": sorted(constants.PLANTER_GROWTH_HOURS),
-    "hive_color": ["blue", "red", "mixed"],
-    "return_method": ["reset", "walk"],
-    "move_method": ["cannon", "walk"],
-    "mondo": ["off", "kill"],
-    "claim_method": ["walk", "any"],
-    "backend": ["auto", "mss", "pil"],
-    "rotation": ["0", "90", "180", "270"],
-}
+# (section, [(page key, sidebar label, config attr or None, subtitle)])
+NAV = [
+    ("Run", [
+        ("home", "Home", None, ""),
+        ("gather", "Gather", None, ""),
+        ("ai", "AI gather", "ai", "Used by fields whose pattern is AI gather."),
+        ("convert", "Convert", "convert", "When to go home and make honey."),
+        ("hotbar", "Hotbar", "hotbar", "Items to use on a timer."),
+    ]),
+    ("Collect", [
+        ("collect", "Dispensers & bugs", "collect", "Things to collect between trips."),
+        ("planters", "Planters", "planters", ""),
+        ("quests", "Quests", "quests", "Quest givers to visit."),
+    ]),
+    ("Online", [
+        ("vichop", "Vic hop", "vichop", "Hop servers to fight Vicious Bee."),
+        ("reconnect", "Reconnect", "reconnect", "Rejoin after a disconnect."),
+        ("discord", "Discord", "discord", "Reports and remote control."),
+        ("dashboard", "Live view", "dashboard", "A web page with the macro's screen."),
+    ]),
+    ("Setup", [
+        ("character", "Character", "character", ""),
+        ("hotkeys", "Hotkeys", "hotkeys", "Changes apply after a restart."),
+        ("capture", "Window & capture", "capture", "How the macro finds and reads Roblox."),
+        ("log", "Log", None, ""),
+    ]),
+]
 
-# Settings shown in the toolbar instead of the tabs.
-TOOLBAR_FIELDS = {"always_on_top"}
-
-TABS = [("Gather", "gather"), ("AI Gather", "ai"), ("Convert", "convert"),
-        ("Hotbar", "hotbar"), ("Collect", "collect"), ("Planters", "planters"),
-        ("Quests", "quests"), ("Vic Hop", "vichop"), ("Reconnect", "reconnect"),
-        ("Discord", "discord"), ("Live view", "dashboard"), ("Character", "character"), ("Hotkeys", "hotkeys"),
-        ("Capture", "capture")]
-
-
-def label(name: str) -> str:
-    return name.replace("_", " ").capitalize()
-
-
-class Form:
-    """Two-way binding between a dataclass instance and tk widgets."""
-
-    def __init__(self, parent: tk.Widget, obj: Any):
-        self.obj = obj
-        self.frame = ttk.Frame(parent, padding=6)
-        self.getters: list = []
-        self._build(self.frame, obj)
-
-    def _build(self, parent, obj) -> None:
-        hints = get_type_hints(type(obj))
-        row = 0
-        for f in dataclasses.fields(obj):
-            if f.name in TOOLBAR_FIELDS:
-                continue
-            tp, value = hints[f.name], getattr(obj, f.name)
-            origin = get_origin(tp)
-            if origin is list and dataclasses.is_dataclass(get_args(tp)[0]):
-                ListEditor(parent, obj, f.name, get_args(tp)[0], self).frame.grid(
-                    row=row, column=0, columnspan=2, sticky="nsew", pady=4)
-            elif origin is list:
-                self._entry(parent, row, obj, f.name, ", ".join(map(str, value)),
-                            lambda s: [v.strip() for v in s.split(",") if v.strip()])
-            elif origin is dict:
-                box = ttk.LabelFrame(parent, text=label(f.name), padding=4)
-                box.grid(row=row, column=0, columnspan=2, sticky="ew", pady=4)
-                self._dict(box, obj, f.name, value)
-            elif dataclasses.is_dataclass(value):
-                box = ttk.LabelFrame(parent, text=label(f.name), padding=4)
-                box.grid(row=row, column=0, columnspan=2, sticky="ew", pady=4)
-                self._build(box, value)
-            elif tp is bool:
-                var = tk.BooleanVar(value=value)
-                ttk.Checkbutton(parent, text=label(f.name), variable=var).grid(
-                    row=row, column=0, columnspan=2, sticky="w")
-                self.getters.append(lambda o=obj, n=f.name, v=var: setattr(o, n, v.get()))
-            elif origin is tuple:
-                types = [type(v) for v in value]
-                self._entry(parent, row, obj, f.name, ", ".join(map(str, value)),
-                            lambda s, types=types: tuple(
-                                int(round(float(v))) if t is int else float(v)
-                                for t, v in zip(types, s.split(","))))
-            else:
-                conv = {int: int, float: float}.get(tp, str)
-                self._entry(parent, row, obj, f.name, str(value), conv,
-                            CHOICES.get(f.name))
-            row += 1
-
-    def _entry(self, parent, row, obj, name, text, conv, choices=None) -> None:
-        ttk.Label(parent, text=label(name)).grid(row=row, column=0, sticky="w", padx=(0, 8))
-        var = tk.StringVar(value=text)
-        if choices:
-            widget = ttk.Combobox(parent, textvariable=var, values=choices, width=28)
-        else:
-            widget = ttk.Entry(parent, textvariable=var, width=30,
-                               show="*" if "token" in name else "")
-        widget.grid(row=row, column=1, sticky="w")
-
-        def get(o=obj, n=name, v=var, c=conv):
-            setattr(o, n, c(v.get()))
-        self.getters.append(get)
-
-    def _dict(self, box, obj, name, value: dict) -> None:
-        for i, (k, v) in enumerate(value.items()):
-            if isinstance(v, bool):
-                var = tk.BooleanVar(value=v)
-                ttk.Checkbutton(box, text=k.title(), variable=var).grid(
-                    row=i // 3, column=i % 3, sticky="w", padx=4)
-                self.getters.append(lambda d=value, k=k, var=var: d.__setitem__(k, var.get()))
-            else:
-                ttk.Label(box, text=k.title()).grid(row=i, column=0, sticky="w")
-                var = tk.StringVar(value=str(v))
-                ttk.Entry(box, textvariable=var, width=8).grid(row=i, column=1, sticky="w")
-                self.getters.append(
-                    lambda d=value, k=k, var=var: d.__setitem__(k, int(var.get())))
-
-    def commit(self) -> None:
-        for get in self.getters:
-            get()
-
-
-class Collector:
-    """Holds getters for a tab that is only a list editor."""
-
-    def __init__(self):
-        self.getters: list = []
-
-
-class ListEditor:
-    """Edits a list of dataclasses (gather fields, planters, hotbar slots)."""
-
-    def __init__(self, parent, owner, attr: str, item_type: type, form: Form):
-        self.owner, self.attr, self.item_type, self.form = owner, attr, item_type, form
-        self.frame = ttk.LabelFrame(parent, text=label(attr), padding=4)
-        self.inner = ttk.Frame(self.frame)
-        self.inner.pack(fill="x")
-        ttk.Button(self.frame, text="Add", command=self.add).pack(anchor="w", pady=2)
-        self.forms: list[Form] = []
-        form.getters.append(self.commit)
-        self.render()
-
-    def render(self) -> None:
-        for child in self.inner.winfo_children():
-            child.destroy()
-        self.forms = []
-        items = getattr(self.owner, self.attr)
-        for i, item in enumerate(items):
-            card = ttk.LabelFrame(self.inner, text=f"#{i + 1}", padding=4)
-            card.grid(row=i // 2, column=i % 2, sticky="nw", padx=4, pady=4)
-            sub = Form(card, item)
-            sub.frame.pack()
-            ttk.Button(card, text="Remove", command=lambda i=i: self.remove(i)).pack(anchor="e")
-            self.forms.append(sub)
-
-    def commit(self) -> None:
-        for f in self.forms:
-            f.commit()
-
-    def add(self) -> None:
-        self.commit()
-        getattr(self.owner, self.attr).append(self.item_type())
-        self.render()
-
-    def remove(self, i: int) -> None:
-        self.commit()
-        del getattr(self.owner, self.attr)[i]
-        self.render()
+LOG_LINES = 2000
 
 
 class QueueHandler(logging.Handler):
@@ -194,75 +69,180 @@ class App:
         self.preset = preset
         self.cfg = Config.load(preset)
         self.engine: Engine | None = None
-        self.forms: list[Form] = []
         self.log_q: queue.Queue = queue.Queue()
+        self.log_lines: list[str] = []
+        self.status_text = "Not running"
+        self.dirty = False
         handler = QueueHandler(self.log_q)
-        handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+        handler.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
         logging.getLogger().addHandler(handler)
 
+        T.init(root)
         root.title(f"BSSMacro {__version__}")
-        root.geometry("900x680")
-        bar = ttk.Frame(root, padding=6)
-        bar.pack(fill="x")
-        hk = self.cfg.hotkeys
-        ttk.Button(bar, text=f"Start ({hk.start.upper()})", command=self.start).pack(side="left")
-        ttk.Button(bar, text=f"Pause ({hk.pause.upper()})", command=self.pause).pack(side="left", padx=4)
-        ttk.Button(bar, text=f"Stop ({hk.stop.upper()})", command=self.stop).pack(side="left")
-        ttk.Button(bar, text="Save", command=self.save).pack(side="right")
-        ttk.Button(bar, text="Check for updates",
-                   command=self.check_updates).pack(side="right", padx=4)
-        self.ontop = tk.BooleanVar(value=self.cfg.capture.always_on_top)
-        ttk.Checkbutton(bar, text="Always on top", variable=self.ontop,
-                        command=self.apply_topmost).pack(side="right", padx=4)
-        self.status = tk.StringVar(value="Idle")
-        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
+        root.geometry("1120x740")
+        root.minsize(940, 600)
         self._full_geometry: str | None = None
-        self.apply_topmost()
+        self.ontop = tk.BooleanVar(value=self.cfg.capture.always_on_top)
 
-        self.nb = ttk.Notebook(root)
-        self.nb.pack(fill="both", expand=True)
-        self.build_tabs()
-        self.after_log()
+        self.shell = tk.Frame(root, bg=T.BG)
+        self.shell.pack(fill="both", expand=True)
+        self._build_sidebar()
+        self.main = tk.Frame(self.shell, bg=T.BG)
+        self.main.pack(side="left", fill="both", expand=True)
+        self.pages: dict[str, Page] = {}
+        self.current: str | None = None
+        self._build_minibar()
+        self.apply_topmost()
+        self.show("home")
+        self._tick()
         # Made up front so the Discord bot (if set up) can !start the macro.
         self.engine = Engine(self.cfg)
         self.engine.on_status = self._on_engine_status
+        hk = self.cfg.hotkeys
         start_hotkeys(hk.start, hk.pause, hk.stop,
                       lambda: root.after(0, self.start),
                       lambda: root.after(0, self.pause),
                       lambda: root.after(0, self.stop))
 
-    def build_tabs(self) -> None:
-        for title, attr in TABS:
-            outer = ttk.Frame(self.nb)
-            canvas = tk.Canvas(outer, highlightthickness=0)
-            scroll = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
-            canvas.configure(yscrollcommand=scroll.set)
-            scroll.pack(side="right", fill="y")
-            canvas.pack(side="left", fill="both", expand=True)
-            value = getattr(self.cfg, attr)
-            holder = ttk.Frame(canvas)
-            if isinstance(value, list):
-                form = Collector()
-                item_type = get_args(get_type_hints(Config)[attr])[0]
-                ListEditor(holder, self.cfg, attr, item_type, form).frame.pack(fill="x")
-            else:
-                form = Form(holder, value)
-                form.frame.pack(fill="x")
-            self.forms.append(form)
-            canvas.create_window((0, 0), window=holder, anchor="nw")
-            holder.bind("<Configure>",
-                        lambda e, c=canvas: c.configure(scrollregion=c.bbox("all")))
-            self.nb.add(outer, text=title)
-        logf = ttk.Frame(self.nb)
-        self.log_text = tk.Text(logf, height=20, state="disabled")
-        self.log_text.pack(fill="both", expand=True)
-        self.nb.add(logf, text="Log")
+    # ------------------------------------------------------------ layout
+    def _build_sidebar(self) -> None:
+        side = tk.Frame(self.shell, bg=T.NAV, width=220, padx=12, pady=16)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Frame(self.shell, bg=T.BORDER, width=1).pack(side="left", fill="y")
+        brand = tk.Frame(side, bg=T.NAV, padx=6)
+        brand.pack(fill="x", pady=(0, 8))
+        logo = tk.Canvas(brand, width=28, height=28, bg=T.NAV, highlightthickness=0)
+        logo.create_polygon(14, 1, 26, 8, 26, 21, 14, 28, 2, 21, 2, 8, fill=T.HONEY)
+        logo.create_polygon(14, 9, 19, 12, 19, 18, 14, 21, 9, 18, 9, 12, fill=T.NAV)
+        logo.pack(side="left", padx=(0, 10))
+        names = tk.Frame(brand, bg=T.NAV)
+        names.pack(side="left")
+        W.label(names, "BSSMacro", font=T.F.brand).pack(fill="x")
+        self.version_lbl = W.label(names, f"v{__version__}", font=T.F.small, fg=T.MUTED)
+        self.version_lbl.pack(fill="x")
 
+        self.nav_items: dict[str, tk.Label] = {}
+        for section, items in NAV:
+            W.caps(side, section, padx=10).pack(fill="x", pady=(8, 2))
+            for key, text, _attr, _sub in items:
+                item = tk.Label(side, text=text, font=T.F.body, bg=T.NAV, fg=T.NAV_TEXT,
+                                anchor="w", padx=10, pady=3, cursor="hand2", takefocus=1)
+                item.pack(fill="x")
+                item.bind("<Button-1>", lambda e, k=key: self.show(k))
+                item.bind("<Return>", lambda e, k=key: self.show(k))
+                item.bind("<Enter>", lambda e, k=key: self._hover(k, True))
+                item.bind("<Leave>", lambda e, k=key: self._hover(k, False))
+                self.nav_items[key] = item
+
+        foot = tk.Frame(side, bg=T.CARD2, padx=10, pady=8)
+        foot.pack(side="bottom", fill="x")
+        top = tk.Frame(foot, bg=T.CARD2)
+        top.pack(fill="x")
+        W.label(top, self.preset.name, font=T.F.small).pack(side="left")
+        self.saved_lbl = W.label(top, " · saved", font=T.F.small, fg=T.MUTED)
+        self.saved_lbl.pack(side="left")
+        row = tk.Frame(foot, bg=T.CARD2)
+        row.pack(fill="x", pady=(6, 0))
+        W.Button(row, "Save", self.save, padx=10, pady=2, font=T.F.small).pack(side="left")
+        W.Button(row, "Updates", self.check_updates, kind="ghost", padx=6, pady=2,
+                 font=T.F.small, bg=T.CARD2).pack(side="left", padx=(2, 0))
+        row = tk.Frame(foot, bg=T.CARD2)
+        row.pack(fill="x", pady=(6, 0))
+        W.Toggle(row, self.ontop, command=self.apply_topmost).pack(side="left")
+        W.label(row, "Keep window on top", font=T.F.small).pack(side="left", padx=(6, 0))
+
+    def _hover(self, key: str, on: bool) -> None:
+        if key != self.current:
+            self.nav_items[key].configure(bg=T.HOVER_BG if on else T.NAV)
+
+    def _build_minibar(self) -> None:
+        bar = tk.Frame(self.root, bg=T.CARD, highlightthickness=1,
+                       highlightbackground=T.BORDER, padx=12)
+        self.minibar = bar
+        logo = tk.Canvas(bar, width=20, height=20, bg=T.CARD, highlightthickness=0)
+        logo.create_polygon(10, 0, 19, 5, 19, 15, 10, 20, 1, 15, 1, 5, fill=T.HONEY)
+        logo.pack(side="left", padx=(0, 10))
+        self.mini_dot = W.Dot(bar, T.GOOD)
+        self.mini_dot.pack(side="left", padx=(0, 5))
+        self.mini_time = W.label(bar, "", font=T.F.bold, fg=T.GOOD)
+        self.mini_time.pack(side="left", padx=(0, 10))
+        self.mini_task = W.label(bar, "", font=T.F.bold, width=22)
+        self.mini_task.pack(side="left")
+        W.Button(bar, "⤢", lambda: self.compact(False), kind="ghost", padx=8, pady=2,
+                 font=T.F.bold).pack(side="right")
+        W.Button(bar, "■", self.stop, kind="danger", padx=10, pady=4).pack(side="right", padx=4)
+        self.mini_pause = W.Button(bar, "❚❚", self.pause, padx=9, pady=4)
+        self.mini_pause.pack(side="right")
+        self.mini_pct = W.label(bar, "", font=T.F.bold, width=5)
+        self.mini_pct.pack(side="right", padx=(6, 10))
+        self.mini_bag = W.Bar(bar, height=8)
+        self.mini_bag.pack(side="right", fill="x", expand=True)
+
+    def page(self, key: str) -> Page:
+        if key not in self.pages:
+            if key == "home":
+                page = HomePage(self, self.main)
+            elif key == "gather":
+                page = GatherPage(self, self.main)
+            elif key == "log":
+                page = LogPage(self, self.main)
+            else:
+                text, attr, sub = next((t, a, s) for _, items in NAV
+                                       for k, t, a, s in items if k == key)
+                page = SettingsPage(self, self.main, text, attr, sub)
+            self.pages[key] = page
+        return self.pages[key]
+
+    def show(self, key: str) -> None:
+        page = self.page(key)
+        if self.current and self.current != key:
+            self.pages[self.current].frame.pack_forget()
+            self.nav_items[self.current].configure(bg=T.NAV, fg=T.NAV_TEXT, font=T.F.body)
+        self.current = key
+        self.nav_items[key].configure(bg=T.ACTIVE_BG, fg=T.ACCENT, font=T.F.bold)
+        page.frame.pack(fill="both", expand=True)
+        page.refresh()
+
+    # ----------------------------------------------------------- updates
+    def _tick(self) -> None:
+        while not self.log_q.empty():
+            self.log_lines.append(self.log_q.get_nowait())
+        if len(self.log_lines) > LOG_LINES:
+            del self.log_lines[:len(self.log_lines) - LOG_LINES]
+        if self.current:
+            try:
+                self.pages[self.current].refresh()
+            except tk.TclError:
+                pass
+        if self._full_geometry is not None:
+            self._refresh_minibar()
+        self.root.after(1000, self._tick)
+
+    def _refresh_minibar(self) -> None:
+        eng = self.engine
+        game = getattr(eng, "game", None) if eng else None
+        stats = game.stats if game is not None else None
+        paused = bool(eng and eng.running and eng.control.paused)
+        color = T.WARN if paused else T.GOOD
+        self.mini_dot.set(color)
+        self.mini_time.configure(text=_hm(stats.runtime()) if stats else "", fg=color)
+        task = (stats.current_task if stats else "") or "Starting"
+        self.mini_task.configure(text=("Paused · " if paused else "") + task.capitalize()[:40])
+        pct = getattr(stats, "backpack", None) if stats else None
+        self.mini_bag.set((pct or 0) / 100)
+        self.mini_pct.configure(text=f"{pct}%" if pct is not None else "–")
+        self.mini_pause.configure(text="▶" if paused else "❚❚")
+
+    def mark_dirty(self) -> None:
+        self.dirty = True
+        self.saved_lbl.configure(text=" · unsaved", fg=T.ACCENT)
+
+    # ------------------------------------------------------------ actions
     def commit(self) -> bool:
         try:
-            for f in self.forms:
-                for get in list(f.getters):
-                    get()
+            for page in self.pages.values():
+                page.commit()
         except ValueError as exc:
             messagebox.showerror("Invalid value", str(exc))
             return False
@@ -271,26 +251,32 @@ class App:
     def save(self) -> None:
         if self.commit():
             self.cfg.save(self.preset)
-            self.status.set(f"Saved {self.preset.name}")
+            self.dirty = False
+            self.saved_lbl.configure(text=" · saved", fg=T.MUTED)
+            self.status_text = f"Saved {self.preset.name}"
 
     def start(self) -> None:
         if not self.commit():
             return
         self.cfg.save(self.preset)
+        self.dirty = False
+        self.saved_lbl.configure(text=" · saved", fg=T.MUTED)
         if self.engine is None or not self.engine.running:
             self.engine = Engine(self.cfg)
         self.engine.on_status = self._on_engine_status
         try:
             self.engine.start()
-            self.status.set("Running")
+            self.status_text = "Running"
             self.compact(True)
         except ValueError as exc:
             messagebox.showerror("Cannot start", str(exc))
 
     def _on_engine_status(self, text: str) -> None:
-        self.root.after(0, self.status.set, text)
-        if text == "Stopped":
-            self.root.after(0, self.compact, False)
+        def apply():
+            self.status_text = text
+            if text == "Stopped":
+                self.compact(False)
+        self.root.after(0, apply)
 
     def apply_topmost(self) -> None:
         """Keep the window above Roblox. It still doesn't take keyboard focus
@@ -305,30 +291,41 @@ class App:
         (the pollen meter at the top center and the hive at the bottom)."""
         if on and self._full_geometry is None:
             self._full_geometry = self.root.geometry()
-            self.nb.pack_forget()
+            self.shell.pack_forget()
+            self.minibar.pack(fill="both", expand=True)
+            self.root.minsize(1, 1)
             y = int(self.root.winfo_screenheight() * 0.42)
-            self.root.geometry(f"640x48+8+{y}")
+            self.root.geometry(f"640x52+8+{y}")
+            self._refresh_minibar()
         elif not on and self._full_geometry is not None:
+            self.minibar.pack_forget()
+            self.root.minsize(940, 600)
             self.root.geometry(self._full_geometry)
             self._full_geometry = None
-            self.nb.pack(fill="both", expand=True)
+            self.shell.pack(fill="both", expand=True)
 
     def check_updates(self) -> None:
         import threading
 
         from .. import updater
 
-        self.status.set("Checking for updates...")
+        self.status_text = "Checking for updates..."
+        self.version_lbl.configure(text="Checking for updates...")
+
+        def done(text: str):
+            self.status_text = text
+            self.version_lbl.configure(text=text)
 
         def work():
             try:
                 info = updater.check()
                 if not info.available:
-                    self.root.after(0, self.status.set, "BSSMacro is up to date")
+                    self.root.after(0, done, f"v{__version__} · up to date")
                     return
                 self.root.after(0, self._offer_update, info)
             except Exception as exc:
-                self.root.after(0, self.status.set, f"Update check failed: {exc}")
+                self.root.after(0, done, "Update check failed")
+                logging.getLogger(__name__).warning("Update check failed: %s", exc)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -336,7 +333,8 @@ class App:
         if not messagebox.askyesno("Update available",
                                    f"A new version is ready:\n\n{info.message}\n\n"
                                    "Install it and restart? Your settings are kept."):
-            self.status.set("Update skipped")
+            self.status_text = "Update skipped"
+            self.version_lbl.configure(text=f"v{__version__} · update skipped")
             return
         self.stop()
         self.save()
@@ -356,19 +354,8 @@ class App:
     def stop(self) -> None:
         if self.engine:
             self.engine.stop()
-            self.status.set("Stopped")
+            self.status_text = "Stopped"
         self.compact(False)
-
-    def after_log(self) -> None:
-        lines = []
-        while not self.log_q.empty():
-            lines.append(self.log_q.get_nowait())
-        if lines:
-            self.log_text.configure(state="normal")
-            self.log_text.insert("end", "\n".join(lines) + "\n")
-            self.log_text.see("end")
-            self.log_text.configure(state="disabled")
-        self.root.after(300, self.after_log)
 
 
 def restart_app() -> None:

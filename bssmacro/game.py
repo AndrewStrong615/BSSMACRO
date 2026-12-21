@@ -113,7 +113,9 @@ class Game:
     # -------------------------------------------------------- reading UI
     def backpack(self) -> int | None:
         """Backpack fill 0-100, or None if the pollen meter can't be read."""
-        return vision.backpack_percent(self.grab(), self.cfg.capture.backpack_offset)
+        pct = vision.backpack_percent(self.grab(), self.cfg.capture.backpack_offset)
+        self.stats.backpack = pct
+        return pct
 
     def disconnected(self) -> bool:
         return vision.is_disconnected(self.grab())
@@ -449,6 +451,7 @@ class Game:
             self.control.sleep(1.0)
             frame = self.grab()
             pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
+            self.stats.backpack = pct
             now_counter = vision.pollen_counter(frame)
             moving = vision.counter_changed(counter, now_counter)
             counter = now_counter
