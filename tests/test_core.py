@@ -360,3 +360,25 @@ def test_follow_releases_keys_when_interrupted(control):
     with pytest.raises(RuntimeError):
         mover.follow([(0, 10)], during=boom)
     assert not inp.held
+
+
+def _counter_box(sky=(90, 165, 230)):
+    f = np.full((1529, 2560, 3), sky, dtype=np.uint8)
+    cx = 1280
+    f[25:54, cx + 40:cx + 290] = (90, 90, 90)          # the counter's grey box
+    f[32:46, cx + 60:cx + 200:6] = 255                 # white "digits"
+    return f
+
+
+def test_sky_round_the_counter_is_not_a_prompt():
+    """Mountain Top: blue sky round the counter must not hide the digits."""
+    m = vision.pollen_counter(_counter_box())
+    assert (m == vision.COUNTER_HIDDEN).mean() < 0.1
+    assert (m == 1).sum() > 40
+
+
+def test_prompt_box_over_the_counter_hides_it():
+    f = _counter_box()
+    f[20:60, 1280 + 120:1280 + 260] = (68, 124, 197)
+    m = vision.pollen_counter(f)
+    assert (m == vision.COUNTER_HIDDEN).any()

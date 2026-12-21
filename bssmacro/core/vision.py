@@ -114,8 +114,12 @@ def pollen_counter(frame: np.ndarray) -> np.ndarray:
     text = (crop.min(axis=2) >= 215).astype(np.uint8)
     # An E-prompt (e.g. "Send Trade Request to ..." near another player) can
     # lie over the counter; mark the columns its blue box covers as unknown.
+    # The prompt box is a flat blue (68,124,197 live). Match it closely: on
+    # Mountain Top the sky shows round the counter, and a loose "any blue"
+    # test took the sky for a prompt, hid the whole counter and made every
+    # arrival check fail (live, Dec 21).
     c = crop.astype(np.int16)
-    blue = (c[..., 2] > 170) & (c[..., 0] < 105) & (c[..., 2] - c[..., 0] > 90)
+    blue = (np.abs(c - PROMPT_BLUE).max(axis=2) <= 14)
     cols = np.nonzero(blue.sum(axis=0) >= 2)[0]
     if cols.size:
         pad = max(4, crop.shape[1] // 40)
@@ -124,6 +128,7 @@ def pollen_counter(frame: np.ndarray) -> np.ndarray:
 
 
 COUNTER_HIDDEN = 2
+PROMPT_BLUE = np.array([68, 124, 197], dtype=np.int16)
 
 
 def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004,
