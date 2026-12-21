@@ -834,3 +834,41 @@ def test_field_guard_turns_before_the_edge(make_game):
     with pytest.raises(_EdgeAhead):
         game.mover.walk(200.0, 0.0)
     assert vision.off_field_score(frame()) < vision.OFF_FIELD_SCORE
+
+
+def test_a_walk_cut_short_counts_what_was_walked(make_game):
+    game = make_game()
+    game.mover.speed = None
+    start = game.control.now()
+
+    class Stop(Exception):
+        pass
+
+    def guard():
+        if game.control.now() - start >= 0.5:
+            raise Stop
+    game.mover.guard = guard
+    with pytest.raises(Stop):
+        game.mover.walk(0.0, 100.0)
+    x, z = game.mover.offset
+    assert x == 0.0 and z == pytest.approx((game.control.now() - start) * game.mover.walkspeed)
+    game.mover.guard = None
+    game.mover.hold(["s"], 0.25)            # stepping back counts too
+    assert game.mover.z == pytest.approx(z - 0.25 * game.mover.walkspeed)
+
+
+def test_way_back_goes_where_the_flowers_are(make_game):
+    from bssmacro.tasks.gather import FieldBox, way_back
+
+    frame = blank_frame()
+    frame[:] = (80, 140, 55)                       # grass everywhere...
+    frame[:, :int(frame.shape[1] * 0.45)] = 120    # ...but flowers to the left
+    game = make_game(frame_fn=lambda: frame)
+    # We slid off to the right while walking up: undoing "w" would be wrong.
+    assert "a" in way_back(game, ("w",))
+    # Grass all round: toward the middle by dead reckoning, else undo the keys.
+    frame[:] = (80, 140, 55)
+    box = FieldBox(game, "clover")
+    game.mover.x, game.mover.z = 0.0, 45.0
+    assert way_back(game, ("s",), box) == ["s"]
+    assert way_back(game, ("s",)) == ["w"]

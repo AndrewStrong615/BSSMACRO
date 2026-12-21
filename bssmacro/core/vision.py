@@ -779,11 +779,14 @@ def _plain_fraction(reg: np.ndarray) -> float:
     return float(grass.mean() + path.mean())
 
 
-def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17) -> float:
+def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17,
+               at: tuple[float, float] | None = None) -> float:
     """How much of the ground just ahead of the player, the way ``keys``
     walk, is grass or path: from ``near`` to ``far`` of the screen width out
     (up and down the screen are foreshortened, so those reach 0.7 as far).
-    andrew wants the macro to turn before it leaves the field, not after."""
+    andrew wants the macro to turn before it leaves the field, not after.
+    ``at`` is where the player stands on screen (``PLAYER_AT`` if not given)."""
+    at = at or PLAYER_AT
     dx = sum(KEY_DIRS[k][0] for k in keys if k in KEY_DIRS)
     dy = sum(KEY_DIRS[k][1] for k in keys if k in KEY_DIRS)
     if dx == 0 and dy == 0:
@@ -791,7 +794,7 @@ def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17) -
     n = (dx * dx + dy * dy) ** 0.5
     dx, dy = dx / n, dy / n * 0.7
     h, w = frame.shape[:2]
-    px, py = PLAYER_AT[0] * w, PLAYER_AT[1] * h
+    px, py = at[0] * w, at[1] * h
     half = 0.04 * w
     xs, ys = [], []
     for t in (near, (near + far) / 2, far):

@@ -610,19 +610,64 @@ class FieldGuard:
             raise _OffField(g.mover.held, now - self.last_gain, "pollen counter still")
 
 
+def _toward(dx: float, dz: float) -> list[str]:
+    """The keys that walk roughly toward an offset (one of eight ways)."""
+    far = max(abs(dx), abs(dz))
+    keys = []
+    if abs(dx) > 0.4 * far:
+        keys.append("d" if dx > 0 else "a")
+    if abs(dz) > 0.4 * far:
+        keys.append("w" if dz > 0 else "s")
+    return sorted(keys)
+
+
+_WAYS = (("w",), ("d", "w"), ("d",), ("d", "s"), ("s",), ("a", "s"), ("a",), ("a", "w"))
+
+
+def way_back(game: "Game", keys, box: "FieldBox | None" = None) -> list[str]:
+    """The keys that lead back onto the field from just off it.
+
+    Look for it first: the way with clearly the least grass and path ahead.
+    If every way looks the same, go by dead reckoning toward the middle of
+    the safe area, and only then by undoing the ``keys`` we were walking
+    with. Undoing them alone is wrong when we slid off sideways, or had
+    already turned round when the guard noticed: it walks us farther out.
+    """
+    frame = game.grab()
+    plain = {way: vision.edge_ahead(frame, way) for way in _WAYS}
+    best = min(plain.values())
+    if max(plain.values()) - best >= 0.25:
+        clear = [way for way in _WAYS if plain[way] <= best + 0.02]
+        if box is not None and len(clear) > 1:   # several are clear: the one nearest the middle
+            (x, z), (cx, cz) = game.mover.offset, box.centre
+            clear.sort(key=lambda way: -((("d" in way) - ("a" in way)) * (cx - x)
+                                         + (("w" in way) - ("s" in way)) * (cz - z))
+                       / len(way) ** 0.5)
+        return list(clear[0])
+    if box is not None:
+        (x, z), (cx, cz) = game.mover.offset, box.centre
+        if (cx - x) ** 2 + (cz - z) ** 2 > 3.0 ** 2:
+            return _toward(cx - x, cz - z)
+    return sorted({_OPPOSITE[k] for k in keys if k in _OPPOSITE})
+
+
 def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
                          box: FieldBox | None = None) -> bool:
-    """Walk back the way we left: the opposite of the keys held, for as long
-    as the counter has been still (plus a margin), then line up again."""
+    """Walk back onto the field (:func:`way_back`) until the ground round us
+    is flowers again, then line up."""
     back = sorted({_OPPOSITE[k] for k in off.keys if k in _OPPOSITE})
     if isinstance(off, _EdgeAhead):
         # Not off yet: just stop this leg and keep the safe area off that side.
         log.debug("Edge ahead walking %s; turning back.", "+".join(off.keys))
         game.stats.add("edge turnarounds")
         if box is not None:
+            # Walking diagonally, only pull in the side the grass is on.
+            frame = game.grab()
+            sides = [k for k in off.keys
+                     if vision.edge_ahead(frame, (k,)) >= FieldGuard.EDGE_AHEAD] or off.keys
             pull, box.PULL = box.PULL, 0.0
             try:
-                box.walked_off(*game.mover.offset, off.keys)
+                box.walked_off(*game.mover.offset, sides)
             finally:
                 box.PULL = pull
         guard.rearm()
@@ -641,25 +686,29 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
             game.mover.guard = guard_fn
             guard.rearm()
         return False
-    log.info("Off the field (%s, %.1f s, walking %s); stepping back.",
-             off.why, off.seconds, "+".join(off.keys))
+    back = way_back(game, off.keys, box)
+    log.info("Off the field (%s, %.1f s, walking %s); stepping back %s.",
+             off.why, off.seconds, "+".join(off.keys), "+".join(back) or "nowhere")
     game.stats.add("off-field returns")
     guard_fn, game.mover.guard = game.mover.guard, None
     lined_up = False
     try:
         if box is not None:
-            box.walked_off(*game.mover.offset, off.keys)
+            box.walked_off(*game.mover.offset, [_OPPOSITE[b] for b in back] or off.keys)
         if back:
             # Walk back in short steps until the ground round us is our
             # field again (two looks in a row), for at most 5 s. A fixed
             # time wasn't enough live (clover, Dec 21: still on the grass).
-            game.mover.hold(back, min(1.5, off.seconds + 0.4))
+            # Look for the way back again before each step.
+            if guard.looks_on_field():      # only the pollen counter said so: undo that walk
+                game.mover.hold(back, min(1.5, off.seconds + 0.4))
             on, walked = 0, 0.0
             while on < 2 and walked < 5.0:
                 if guard.looks_on_field():
                     on += 1
                     continue
                 on = 0
+                back = way_back(game, off.keys, box) or back
                 game.mover.hold(back, 0.35)
                 walked += 0.35
             if on >= 2:
@@ -789,8 +838,13 @@ def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.04) -> bool
     fx = fy = float("nan")
     start = game.control.now()
     check_at, check_dist = None, None
+    last = start
+    speed = game.mover.speed
     try:
         while game.control.now() - start < timeout:
+            now = game.control.now()
+            game.mover.moved(held, (now - last) * (speed() if speed is not None else 1.0))
+            last = now
             frame = game.grab()
             h, w = frame.shape[:2]
             hit = vision.find_saturator(frame, near=anchor)
