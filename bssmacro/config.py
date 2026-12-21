@@ -40,7 +40,7 @@ class FieldSlot:
     max_backpack: int = 95          # leave the field at this backpack %
     return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
-    drift_check: bool = True        # walk back to the sprinkler now and then
+    drift_check: bool = True        # walk back to the saturator after each pattern loop
 
 
 @dataclass
@@ -50,6 +50,7 @@ class GatherSettings:
     sprinkler: str = "supreme"
     sprinkler_slot: int = 1
     use_dipper: bool = True         # hold left click while gathering
+    drift_tilt: int = 1             # camera steps down while gathering with drift_check
     stuck_timeout: int = 180        # leave if the backpack stops changing
     disable_gathering: bool = False
     fast_pine_return: bool = False
@@ -73,8 +74,7 @@ class AIGatherSettings:
     # walked out of Pine Tree), so detours need a model unless you turn this on.
     circle_detours: bool = False
     max_detours_per_minute: int = 4
-    camera_tilt: int = 2            # PageDown presses for the token view (4 put the
-                                    # camera inside the pine tree and saturator, live)
+    camera_tilt: int = 2            # steps to tilt the camera down for the token view
     token_priority: dict[str, int] = field(default_factory=lambda: {
         "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
         "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
@@ -209,6 +209,7 @@ class CharacterSettings:
     hive_bees: int = 35             # some routes go through bee-gated zones
     reset_wait: float = 8.0         # seconds to respawn after a reset
     reset_turn_offset: int = 0      # extra 45-degree turns after facing the hive
+    camera_pitch: int = 6           # PageUp steps from the lowest camera after a reset (-1: leave it)
                                     # (set 4 if routes run backwards)
     move_method: str = "cannon"     # cannon or walk, for far fields that have both
     has_parachute: bool = True

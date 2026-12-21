@@ -446,17 +446,78 @@ def test_resume_presses_held_keys_again():
     assert not inp.held
 
 
-def test_ai_gather_levels_the_camera_again(make_game):
+def test_gather_trip_tilts_and_levels_the_camera(make_game):
     from bssmacro.config import FieldSlot
-    from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
+    from bssmacro.tasks.gather import GatherTask
 
     game = make_game()
     game.cfg.ai.camera_tilt = 2
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.01)
-    trip = GatherTrip(game, slot)
-    try:
-        GatherTask()._ai_gather(game, slot, trip)
-    except LeaveField:
-        pass
+    game.cfg.gather.fields = [FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.01)]
+    game.go_to_field = lambda name: True
+    game.return_to_hive = lambda method: None
+    game.convert = lambda: None
+    GatherTask().run(game)
     keys = game.inp.pressed_keys()
-    assert keys.count("pagedown") == 2 and keys.count("pageup") == 2
+    # PageUp looks down from above; PageDown levels the camera again.
+    assert keys.count("pageup") == 2 and keys.count("pagedown") == 2
+    assert keys.index("pageup") < keys.index("pagedown")
+
+
+def _saturator_frame(x, y, w=1280, h=720):
+    import numpy as np
+
+    from bssmacro.core.vision import SATURATOR_RGB
+
+    f = np.full((h, w, 3), 90, dtype=np.uint8)
+    f[y - 15:y + 15, x - 15:x + 15] = SATURATOR_RGB
+    return f
+
+
+def test_find_saturator_picks_the_big_blob():
+    import numpy as np
+
+    from bssmacro.core import vision
+
+    f = _saturator_frame(800, 400)
+    f[300:302, 200:202] = vision.SATURATOR_RGB  # a speck from a bubble
+    assert vision.find_saturator(f) == (799, 399) or vision.find_saturator(f) == (800, 400)
+    assert vision.find_saturator(np.full((720, 1280, 3), 90, np.uint8)) is None
+
+
+def test_correct_drift_walks_toward_the_saturator(make_game, clock):
+    from bssmacro.tasks.gather import correct_drift
+
+    # The saturator starts up and to the left of where we placed it and
+    # comes back to the anchor as we walk W + A.
+    pos = {"x": 500, "y": 300}
+
+    def frame():
+        held = game.inp.held
+        if "a" in held:
+            pos["x"] += 20
+        if "w" in held:
+            pos["y"] += 20
+        return _saturator_frame(min(pos["x"], 640), min(pos["y"], 400))
+
+    game = make_game(frame_fn=frame)
+    import bssmacro.tasks.gather as gather_mod
+
+    gather_mod.PLAYER_ANCHOR = (640 / 1280, 400 / 720)
+    game.mover.x, game.mover.z = 7.0, -3.0
+    assert correct_drift(game)
+    assert game.mover.offset == (0.0, 0.0)
+    assert {"a", "w"} <= set(game.inp.pressed_keys())
+    assert not game.inp.held
+
+
+def test_correct_drift_stops_when_the_target_moves_with_us(make_game, clock):
+    import bssmacro.tasks.gather as gather_mod
+
+    # Something neon blue that stays at the same spot on screen however we
+    # walk is not the saturator: stop quickly instead of walking away.
+    game = make_game(frame_fn=lambda: _saturator_frame(300, 200))
+    gather_mod.PLAYER_ANCHOR = (0.5, 0.55)
+    t0 = clock.t
+    assert not gather_mod.correct_drift(game)
+    assert clock.t - t0 < 0.6
+    assert not game.inp.held

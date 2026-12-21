@@ -148,11 +148,17 @@ class Mover:
         self.hold(["i"], seconds)
 
     def look_down(self, presses: int = 4) -> None:
+        """Tilt the camera to look down on the player from above.
+
+        Checked live: in Bee Swarm, PageUp raises the camera over the player
+        (a more top-down view) and PageDown lowers it toward the ground.
+        """
         for _ in range(presses):
-            self.inp.press("pagedown")
+            self.inp.press("pageup")
             self.control.sleep(0.05)
 
     def look_level(self, presses: int = 4) -> None:
+        """Undo :meth:`look_down`."""
         for _ in range(presses):
-            self.inp.press("pageup")
+            self.inp.press("pagedown")
             self.control.sleep(0.05)

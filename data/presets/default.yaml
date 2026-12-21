@@ -17,6 +17,7 @@ gather:
   sprinkler: supreme
   sprinkler_slot: 1
   use_dipper: true
+  drift_tilt: 1
   stuck_timeout: 180
   disable_gathering: false
   fast_pine_return: false
@@ -190,6 +191,7 @@ character:
   hive_bees: 35
   reset_wait: 8.0
   reset_turn_offset: 0
+  camera_pitch: 6
   move_method: cannon
   has_parachute: true
   has_glider: false
