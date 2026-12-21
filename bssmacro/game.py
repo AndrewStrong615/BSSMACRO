@@ -44,6 +44,7 @@ HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
 HIVE_SCAN_STEP_TILES = 0.75
+HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 
@@ -590,6 +591,12 @@ class Game:
 
         self.status("Looking for a free hive")
         self.reset_character()
+        # Without a hive you respawn on the spawn pad, further out from the
+        # hive wall than a hive's own pad. Natro's ramp walk (5 tiles in) then
+        # ran along open ground past the ramp end and up the cannon ramp
+        # (live, Dec 21, a new server). Walk well into the wall first: it
+        # stops us, so the extra steps are harmless from a hive pad too.
+        self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
         walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end
         # Checked live: the ramp end is level with hive 1, and the prompt shows
         # once you stand on a hive's pad, a couple of tiles out from the wall.
