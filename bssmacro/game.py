@@ -56,6 +56,8 @@ class Game:
     routes: RouteBook
     stats: Stats = field(default_factory=Stats)
     webhook: Webhook = field(default_factory=Webhook)
+    # Set by the Discord bot's !field command: gather only here until cleared.
+    field_override: str | None = None
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis

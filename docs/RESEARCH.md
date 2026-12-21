@@ -52,7 +52,7 @@ screen and send normal keyboard and mouse input.
 |---|---|---|
 | Input-only, screen reading | Done | Scan-code `SendInput` on Windows, `pynput` on macOS. |
 | Start/pause/stop on F1/F2/F3 | Done | Configurable. Pause releases held keys. |
-| Field rotation and pattern cards | Done | Pattern, size, width, rotation, mirror, offset, time and backpack limits, return by reset or walk. 10 original patterns, easy to add more. |
+| Field rotation and pattern cards | Done | Pattern, size, width, rotation, mirror, offset, time and backpack limits, return by reset or walk. 10 original patterns plus Natro's named community patterns (CornerXSnake, XSnake, SuperCat, Auryn, e_lol, Fork, Slimline...). |
 | Sprinklers, dipper | Done | Multi-sprinkler placement for silver/golden/diamond. |
 | Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, balloon wait. |
 | Stuck detection | Done | Leaves if the backpack stops changing. |
@@ -66,7 +66,7 @@ screen and send normal keyboard and mouse input.
 | Quests | Partial | Visits quest givers on a timer to turn in and accept. Does not read quest text yet. |
 | Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |
-| Discord | Done | Webhook events with screenshots, hourly report, pings on critical events. No two-way bot yet. |
+| Discord | Done | Webhook events with screenshots, hourly report, pings on critical events, and a two-way bot (`!status`, `!ss`, `!pause`, `!stop`, `!start`, `!field`, `!logs`). |
 | GUI and presets | Done | tkinter window generated from the settings, YAML presets. |
 | Routes | Done | 52 built-in walking routes ported from Natro Macro (GPL-3.0): hive to all 17 fields, all 17 fields back to the hive, 8 dispensers, 3 field boosters, 6 quest givers, and hive claiming. Cannon shortcuts and the Royal Jelly dispenser (cannon only) are not included. A route recorder handles anything else. |
 | Mondo Chick / Mondo Hop | Not yet | |

@@ -32,6 +32,21 @@ class Engine:
         self.game: Game | None = None
         self.thread: threading.Thread | None = None
         self.on_status: Callable[[str], None] | None = None
+        self.bot = None
+        self._attach_bot()
+
+    def _attach_bot(self) -> None:
+        """Hook up the Discord bot, if set up, so it can drive this engine."""
+        if self.dry_run:
+            return
+        try:
+            from .discord_bot import DiscordBot
+
+            self.bot = DiscordBot.for_settings(self.cfg.discord)
+            if self.bot is not None:
+                self.bot.engine = self
+        except Exception as exc:
+            log.warning("Discord bot not started: %s", exc)
 
     def _make_game(self, cfg: Config, control: Control) -> Game:
         inp = create_input(cfg.character.key_delay, dry_run=self.dry_run)

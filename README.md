@@ -151,6 +151,17 @@ usual names: `cornerxsnake`, `xsnake`, `supercat`, `auryn`, `e_lol`, `fork`,
 Natro-style `.ahk` pattern in that folder and add it to
 `core/natro_patterns.py`.
 
+**Discord bot (control from your phone):** besides the webhook, the macro
+can answer commands in a Discord channel: `!status`, `!ss` (screenshot),
+`!pause`, `!resume`, `!stop`, `!start`, `!field <name>` (`!field auto` to go
+back to the rotation), `!logs` and `!help`. To set it up, create an
+application at the Discord developer portal and add a bot. Turn on
+**Message Content Intent**, then invite the bot to your server with Send
+Messages, Read Message History and Attach Files. Fill in `bot_token`,
+`bot_channel_id` and your `ping_user_id` on the Discord tab. Only the user
+ids you list are obeyed. Keep the token private: anyone who has it can
+control the bot.
+
 **AI gather with a real model:** set `ai.model_path` to a YOLO-style ONNX
 file and put class names (one per line, e.g. `blue boost`) in a `.txt` file
 with the same name. Without a model, a circle-and-color detector is used.

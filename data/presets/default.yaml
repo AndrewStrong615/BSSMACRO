@@ -161,6 +161,9 @@ discord:
   ping_user_id: ''
   send_screenshots: true
   critical_pings: true
+  bot_token: ''
+  bot_channel_id: ''
+  bot_allowed_users: []
 hotkeys:
   start: f1
   pause: f2
