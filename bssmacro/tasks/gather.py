@@ -60,8 +60,9 @@ class GatherTrip:
     def elapsed(self) -> float:
         return self.game.control.now() - self.start
 
-    def check(self, force: bool = False) -> None:
-        """Raise LeaveField when any leave condition is met."""
+    def check(self, force: bool = False, frame=None) -> None:
+        """Raise LeaveField when any leave condition is met (``frame``: a
+        picture taken just now, if there is one)."""
         g = self.game
         now = g.control.now()
         if not force and now - self._last_check < self.CHECK_EVERY:
@@ -70,7 +71,7 @@ class GatherTrip:
         use_due_gather_buffs(g)
         if self.elapsed() >= self.slot.gather_minutes * 60:
             raise LeaveField("time limit")
-        frame = g.grab()
+        frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
             raise LeaveField("disconnected")
         if self.recorder is not None:

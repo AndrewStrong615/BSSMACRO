@@ -10,7 +10,7 @@ from bssmacro.core import vision
 from bssmacro.core.fieldmap import HALF, FieldMap
 from bssmacro.core.groundmosaic import GroundMosaic
 from bssmacro.core.tokens import Token
-from bssmacro.tasks.gather import LeaveField
+from bssmacro.tasks.gather import GatherTrip, LeaveField
 from bssmacro.tasks.roam import Roamer, TokenMemory
 from bssmacro.training import sim
 
@@ -334,8 +334,16 @@ def test_it_stands_still_while_the_screen_cant_be_read(monkeypatch, caplog):
             walked.append(self.mover.offset)
         return out
 
+    check = GatherTrip.check
+
+    def on_a_look(self, force=False, frame=None):
+        if walked:
+            assert frame is not None        # the walk itself takes no screenshots
+        check(self, force, frame)
+
     monkeypatch.setattr(sim.PretendEyes, "start", slow)
     monkeypatch.setattr(Roamer, "_blind", watch)
+    monkeypatch.setattr(GatherTrip, "check", on_a_look)
     caplog.set_level("INFO")
     score = sim.run_trip("strawberry", minutes=0.6, seed=1)
     assert score.off_field == 0 and score.lost == 0

@@ -860,7 +860,9 @@ class Roamer:
 
     def step(self) -> None:
         if not self.homing:
-            self.trip.check()
+            # On the last look's picture: a screenshot of its own could hang
+            # here with the keys down.
+            self.trip.check(frame=self.newest)
         look = self.eyes.poll()
         if look is not None:
             self._seen(look)
