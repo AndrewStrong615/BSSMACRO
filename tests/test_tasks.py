@@ -1061,6 +1061,32 @@ def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
     assert keys[0] == "w" and keys.index("s") < keys.index("d")
 
 
+def test_find_own_hive_from_by_the_red_cannon(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    state = {"down": False}
+    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: False)
+    monkeypatch.setattr(vision, "cannon_prompt_visible", lambda f: True)
+    real_sweep = game._sweep_row_from_ramp_end
+
+    def sweep():
+        assert real_sweep() is False
+        return False
+
+    game._sweep_row_from_ramp_end = sweep
+    real_from_cannon = game._from_cannon_to_hive
+
+    def from_cannon():
+        state["down"] = True
+        return real_from_cannon()
+
+    game._from_cannon_to_hive = from_cannon
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: state["down"])
+    assert game.find_own_hive() is True
+    assert state["down"]
+
+
 def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
     from bssmacro.core import vision
 
@@ -1099,3 +1125,16 @@ def test_refused_sprinkler_mid_landing_tries_again(make_game, monkeypatch):
     resets = []
     monkeypatch.setattr(game, "reset_character", lambda: resets.append(1))
     assert not game.go_to_field("cactus", sprinklers=True)
+
+
+def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "travel", lambda route, walk=False: True)
+    monkeypatch.setattr(game, "field_colour", lambda name: None)
+    monkeypatch.setattr(game, "in_a_field", lambda: True)
+    monkeypatch.setattr(game, "reset_character", lambda: None)
+    monkeypatch.setattr(game, "_on_flowers", lambda name: False)
+    assert game.go_to_field("cactus") is False
+    monkeypatch.setattr(game, "_on_flowers", lambda name: True)
+    assert game.go_to_field("cactus") is True
+    assert "o" in game.inp.pressed_keys()  # zoomed out before looking

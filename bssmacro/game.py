@@ -28,7 +28,13 @@ from .core.control import Control
 from .core.input import InputBackend
 from .core.buffs import SpeedReader
 from .core.movement import Mover
-from .core.routes import HIVE_SPACING_TILES, RouteBook, RouteError, walk_to_ramp
+from .core.routes import (
+    HIVE_SPACING_TILES,
+    RAMP_FORWARD_TILES,
+    RouteBook,
+    RouteError,
+    walk_to_ramp,
+)
 from .core.screen import Screen
 from .state import State
 from .stats import Stats
@@ -40,6 +46,9 @@ CANNON_GIVE_UP = 3
 
 
 HIVE_COUNT = 6
+FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
+CANNON_TO_RAMP_TILES = 3.0      # from the red cannon back to the top of the ramp
+ROUTE_SPEED_STEADY_SECONDS = 3.0  # a haste change must hold this long mid-route
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
@@ -270,12 +279,18 @@ class Game:
         return True
 
     def _play(self, route) -> None:
+        reader = self.mover.speed
+        steady = getattr(reader, "patience", None)
+        if steady is not None:
+            reader.patience = max(steady, ROUTE_SPEED_STEADY_SECONDS)
         try:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt})
         finally:
+            if steady is not None:
+                reader.patience = steady
             self.at_hive = False
             self.mover.reset_origin()
 
@@ -377,7 +392,15 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
+            # Live (Dec 22, cactus) the camera was still zoomed in 2.4-3.1x on
+            # arrival, no cactus flowers were in view and the check passed
+            # anyway; zoom out first and, where we know the field's mix of
+            # flowers, insist on seeing it.
+            self.standard_camera()
             colour = self.field_colour(field_name)
+            if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
+                log.warning("No %s flowers in sight after the route.", field_name)
+                colour = False
             if colour is False:
                 log.warning("The flowers here aren't %s's after the route.", field_name)
             elif colour or self.in_a_field() or self._in_a_field_after_landing():
@@ -573,9 +596,12 @@ class Game:
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
+        self._saw_cannon = False
         if self.at_own_hive():
             return True
         if self._sweep_row_from_ramp_end():
+            return True
+        if self._saw_cannon and self._from_cannon_to_hive():
             return True
         # Natro's walk paths end at one end of the hive row and it then walks
         # along the row (nm_findHiveSlot). Our dead reckoning ends a little
@@ -593,6 +619,47 @@ class Game:
                 walked += HIVE_SCAN_STEP_TILES
         return False
 
+    def _from_cannon_to_hive(self) -> bool:
+        """From by the red cannon, go down the ramp and along to our hive.
+
+        Live (Dec 22) the walk home from blue flower and bamboo through Blue
+        HQ's portal ended by the red cannon about half the time, past the
+        end of the hive row, and the sweep along the pads was blocked there
+        by hive 1's side. The hive-to-cannon walk is well known (ramp, then
+        right up to the cannon), so walk it backwards: onto the cannon,
+        back down the ramp, into the hive wall and left along the row to
+        our slot, watching for our "Make Honey".
+        """
+        speed = self.cfg.character.walkspeed
+
+        def tiles(n: float) -> float:
+            return n * 4.0 / speed
+
+        log.info("Ended by the red cannon; going down the ramp to our hive.")
+        self.inp.keys_down(["d"])
+        seen = self._wait_for(lambda f: vision.cannon_prompt_visible(f), 6.0)
+        self.inp.keys_up(["d"])
+        if not seen:
+            return False
+        self.mover.hold(["a"], tiles(CANNON_TO_RAMP_TILES))
+        self.mover.hold(["s", "a"], tiles(1.5))
+        self.mover.hold(["a"], tiles(2.0))
+        self.mover.hold(["w"], tiles(RAMP_FORWARD_TILES))
+        slot = self.cfg.reconnect.hive_slot
+        span = HIVE_SPACING_TILES * slot + 2.0
+        for depth in (0.0, HIVE_PAD_TILES):
+            if depth:
+                self.mover.hold(["s"], tiles(depth))
+            walked = 0.0
+            key = "a" if not depth else "d"
+            while walked <= span:
+                if self.at_own_hive():
+                    log.info("Found our hive from the cannon.")
+                    return True
+                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+                walked += HIVE_SCAN_STEP_TILES
+        return False
+
     def at_own_hive(self, frame=None) -> bool:
         """True when our hive's prompt shows: "Make Honey", full bag or empty.
 
@@ -603,6 +670,8 @@ class Game:
         honey; trade requests and dispensers along the row don't.
         """
         frame = self.grab() if frame is None else frame
+        if vision.cannon_prompt_visible(frame):
+            self._saw_cannon = True
         if vision.make_honey_prompt_visible(frame):
             return True
         if not vision.prompt_box_visible(frame):
