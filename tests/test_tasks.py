@@ -1071,3 +1071,31 @@ def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
     assert game.at_own_hive()
     monkeypatch.setattr(game, "read_text", lambda img: "Send Trade Request to\nsomeone")
     assert not game.at_own_hive()
+
+
+def test_cactus_arrival_rejects_mushroom_flowers(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    monkeypatch.setattr(vision, "flower_signature", lambda f: (5.6, 0.0, 5.2))   # mushroom, live
+    assert game.field_colour("cactus") is False
+    monkeypatch.setattr(vision, "flower_signature", lambda f: (8.4, 5.3, 15.2))  # cactus, live
+    assert game.field_colour("cactus") is None
+    assert game.field_colour("clover") is None
+
+
+def test_refused_sprinkler_mid_landing_tries_again(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    game.cfg.gather.sprinkler = "supreme"
+    monkeypatch.setattr(game, "travel", lambda *a, **k: True)
+    monkeypatch.setattr(game, "in_a_field", lambda: True)
+    monkeypatch.setattr(game, "place_sprinklers", lambda: None)
+    monkeypatch.setattr(game, "sprinkler_refused", lambda: True)
+    monkeypatch.setattr(vision, "flower_signature", lambda f: (8.3, 5.3, 15.6))   # cactus, live
+    assert game.go_to_field("cactus", sprinklers=True)
+    monkeypatch.setattr(vision, "flower_signature", lambda f: (0.0, 0.1, 8.0))    # hive pads, live
+    resets = []
+    monkeypatch.setattr(game, "reset_character", lambda: resets.append(1))
+    assert not game.go_to_field("cactus", sprinklers=True)
