@@ -525,7 +525,7 @@ class Game:
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
-        if vision.make_honey_prompt_visible(self.grab()):
+        if self.at_own_hive():
             return True
         if self._sweep_row_from_ramp_end():
             return True
@@ -539,11 +539,29 @@ class Game:
                 self.mover.hold([depth_key], tiles(depth))
             walked = 0.0
             while walked <= span:
-                if vision.make_honey_prompt_visible(self.grab()):
+                if self.at_own_hive():
                     return True
                 self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
                 walked += HIVE_SCAN_STEP_TILES
         return False
+
+    def at_own_hive(self, frame=None) -> bool:
+        """True when our hive's prompt shows: "Make Honey", full bag or empty.
+
+        The template only knows "Make Honey"; with an empty bag the prompt
+        says "To Make Honey, Collect Pollen...", and live (Dec 22) the sweep
+        along the pads never matched at all on some walks home. Any other
+        blue prompt box is read (OCR, ~2 s) and kept if it mentions making
+        honey; trade requests and dispensers along the row don't.
+        """
+        frame = self.grab() if frame is None else frame
+        if vision.make_honey_prompt_visible(frame):
+            return True
+        if not vision.prompt_box_visible(frame):
+            return False
+        h, w = frame.shape[:2]
+        text = self.read_text(frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)])
+        return "make honey" in text.lower().replace("\n", " ")
 
     def _sweep_row_from_ramp_end(self) -> bool:
         """Line up on the hive wall, step out onto the pads, walk every pad.
@@ -564,7 +582,7 @@ class Game:
         def sweep(key: str, length: float) -> bool:
             walked = 0.0
             while walked <= length:
-                if vision.make_honey_prompt_visible(self.grab()):
+                if self.at_own_hive():
                     log.info("Found our hive walking the pads.")
                     return True
                 self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
