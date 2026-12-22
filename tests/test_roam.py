@@ -625,3 +625,42 @@ def test_the_crab_is_only_dodged_when_asked():
     assert on("coconut", False) == (False, 1)
     assert on("coconut", True) == (True, 2)
     assert on("clover", True) == (False, 3)
+
+
+def test_a_token_that_goes_out_of_sight_is_counted_once():
+    # Sunflower's trip report said 1,275 tokens in three minutes (Dec 22).
+    mem, tok = TokenMemory(), Token(0, 0, 8, "honey", 0.9)
+    everywhere = lambda x, z: True      # noqa: E731
+
+    def look(t, *spots):
+        mem.look([(x, z, tok) for x, z in spots], t, everywhere)
+        return sum(mem.count(s) for s in mem.spots if not s.counted and s.hits >= 2)
+
+    assert look(1.0, (10, 0)) == 0 and look(1.2, (10, 0)) == 1
+    for t in (1.4, 1.6, 1.8):
+        look(t)                                     # behind a bee
+    assert not mem.spots
+    look(2.0, (10.5, 0)), look(2.2, (10.5, 0))
+    assert mem.apart == (1, 0)
+    mem.touched(10, 0, 3.0)
+    assert mem.apart == (1, 1)
+    look(9.5, (10, 0)), look(9.7, (10, 0))          # a new one on the same spot
+    assert mem.apart == (2, 1)
+    mem.touched(10, 0, 10.0)
+    look(11.5, (10, 0))                             # walked over and still there: a sign
+    assert mem.apart == (1, 1)
+
+
+def test_the_crab_is_logged_even_when_it_isnt_dodged(caplog):
+    from types import SimpleNamespace
+
+    caplog.set_level("INFO")
+    for crabby in (False, True):
+        r = Roamer.__new__(Roamer)
+        r.crabby, r.snail_at, r.replan = crabby, float("-inf"), False
+        r.map = seen(field_frame(left=-60, right=60, up=40, down=-40))
+        look = SimpleNamespace(flat=field_frame(), crab=(640.0, 120.0))
+        r._crab(look, (0.0, 0.0), 0.0)
+        assert r.map.avoiding == crabby == r.replan
+    said = [m.getMessage() for m in caplog.records if "Coconut Crab is at" in m.getMessage()]
+    assert len(said) == 2 and "keeping away" in said[1] and "keeping away" not in said[0]

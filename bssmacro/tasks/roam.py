@@ -183,6 +183,17 @@ class Spot:
     misses: int = 0
     counted: bool = False
     tries: int = 0
+    entry: "Tally | None" = None
+
+
+@dataclass
+class Tally:
+    """One token in the trip's count, however often it went out of sight."""
+
+    x: float
+    z: float
+    last: float
+    taken: bool = False
 
 
 class TokenMemory:
@@ -192,11 +203,32 @@ class TokenMemory:
     TOUCH = 2.0         # this close to it, we've picked it up
     FORGET_LOOKS = 2    # looks without it, though it should be in view
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
+    LIFE = 12.0         # seconds out of sight after which it's another token
 
     def __init__(self):
         self.spots: list[Spot] = []
         self.walked: list[tuple[float, float, float]] = []      # (x, z, when) we picked up
         self.duds: list[tuple[float, float, float]] = []        # (x, z, until)
+        self.tally: list[Tally] = []                            # every token of the trip, once
+
+    def count(self, s: Spot) -> bool:
+        """Put a token seen in two looks in the trip's count. False if it was
+        there already: one lost from sight for a moment is still the same."""
+        s.counted = True
+        same = [t for t in self.tally if not t.taken and s.first - t.last < self.LIFE
+                and math.hypot(t.x - s.x, t.z - s.z) <= self.SAME]
+        s.entry = min(same, key=lambda t: math.hypot(t.x - s.x, t.z - s.z), default=None)
+        if s.entry is None:
+            s.entry = Tally(s.x, s.z, s.last)
+            self.tally.append(s.entry)
+            return True
+        s.entry.last = s.last
+        return False
+
+    @property
+    def apart(self) -> tuple[int, int]:
+        """Separate tokens seen this trip, and how many of them we took."""
+        return len(self.tally), sum(t.taken for t in self.tally)
 
     def look(self, found: list[tuple[float, float, Token]], now: float, in_view,
              taken: float | None = None) -> None:
@@ -214,12 +246,16 @@ class TokenMemory:
             if mine:
                 if any(taken - w[2] > 1.0 for w in mine):
                     self.duds.append((x, z, now + self.DUD_SECONDS))
+                    self.tally = [t for t in self.tally if not t.taken or now - t.last > 6.0
+                                  or math.hypot(x - t.x, z - t.z) > self.SAME]
                 continue
             near = min(free, key=lambda s: math.hypot(s.x - x, s.z - z), default=None)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 free.remove(near)
                 near.x, near.z = (near.x + x) / 2, (near.z + z) / 2
                 near.last, near.misses, near.hits = now, 0, near.hits + 1
+                if near.entry is not None:
+                    near.entry.x, near.entry.z, near.entry.last = near.x, near.z, now
                 if tok.confidence >= near.conf:
                     near.kind, near.conf = tok.kind, tok.confidence
             else:
@@ -235,6 +271,9 @@ class TokenMemory:
         if got:
             self.spots = [s for s in self.spots if s not in got]
             self.walked += [(s.x, s.z, now) for s in got]
+            for s in got:
+                if s.entry is not None:
+                    s.entry.taken, s.entry.last = True, now
         return got
 
 
@@ -475,7 +514,7 @@ class Roamer:
                 vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
                 vision.red_share(flat, ground), vision.off_field_score(flat),
                 vision.stump_middle(flat) if snail else None,
-                vision.crab_eyes(flat) if self.crabby else None)
+                vision.crab_eyes(flat) if self.field == "coconut" else None)
 
     def _track(self, look: View) -> None:
         """Find where the look was taken, by the pattern of the flowers in it
@@ -720,8 +759,11 @@ class Roamer:
         x = pose[0] + (look.crab[0] - v["player"][0] * w) * per_px
         z = pose[1] + (v["player"][1] * h - look.crab[1]) * per_px / v["vscale"]
         if now - self.snail_at > 5.0:
-            log.info("The Coconut Crab is at (%.0f, %.0f); keeping away.", x, z)
+            log.info("The Coconut Crab is at (%.0f, %.0f)%s.", x, z,
+                     "; keeping away" if self.crabby else "")
         self.snail_at = now
+        if not self.crabby:
+            return              # nobody should gather here with it about (andrew, Dec 22)
         self.map.unavoid()
         self.map.avoid(x, z - self.CRAB_CLAWS, self.CRAB_REACH, 8.0)
         self.replan = True
@@ -765,8 +807,8 @@ class Roamer:
                          lambda x, z: abs(x - px) < half[0] and abs(z - pz) < half[1], taken)
         for s in self.memory.spots:
             if not s.counted and s.hits >= 2:
-                s.counted = True
-                self.trip.seen[s.kind] += 1
+                if self.memory.count(s):
+                    self.trip.seen[s.kind] += 1
         self.replan = True
 
     def _feet(self, score: float, now: float) -> None:
@@ -1049,6 +1091,7 @@ class Roamer:
                      "known" if self.now() - self.tracked_at < 1.0 else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
                 and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= 8.0
+            self.trip.apart = self.memory.apart
             if self.start is not None:      # from here on the saturator is (0, 0) again
                 self.mover.x -= self.start[0]
                 self.mover.z -= self.start[1]

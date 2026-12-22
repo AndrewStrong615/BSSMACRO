@@ -54,6 +54,7 @@ class GatherTrip:
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
+        self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
         self.place_known = False            # the overview walk ended where it meant to
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.haste: list[int] = []          # haste stacks seen at each check
@@ -214,11 +215,12 @@ class GatherTask(Task):
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard
         log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
-                 "wall stops %d, edge turnarounds %d%s", slot.name, dict(trip.tokens),
+                 "wall stops %d, edge turnarounds %d%s%s", slot.name, dict(trip.tokens),
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
                  gd.blocked if gd else 0, gd.ahead if gd else 0,
                  f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
-                 if trip.idle is not None else "")
+                 if trip.idle is not None else "",
+                 "; separate tokens %d, taken %d" % trip.apart if trip.apart else "")
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
