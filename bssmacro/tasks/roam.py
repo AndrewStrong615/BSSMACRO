@@ -283,6 +283,8 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
+    LATE = 0.1              # seconds from a key press until the picture shows it: we run on meanwhile
+    CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
@@ -367,6 +369,7 @@ class Roamer:
         self.blind = False                          # standing still for want of one
         self.step_seen: tuple | None = None         # (walked, should have walked) since then
         self.still = 0
+        self.climbs = 0                             # jumps in a row to get back up onto the field
         self.flowerless: float | None = None
         self.had_flowers = False
         self.signs: deque = deque(maxlen=9)         # red share of the flowers, newest looks
@@ -428,7 +431,7 @@ class Roamer:
         or so to the side of a corner is close enough: tokens are picked up
         from 2.5 studs away.
         """
-        x, z = self.mover.offset
+        x, z = self._run_on()
         while self.path:
             dx, dz = self.path[0][0] - x, self.path[0][1] - z
             hx, hz = self.heading
@@ -477,6 +480,18 @@ class Roamer:
         hx, hz = self.heading
         self._keys({k for k, on in (("d", hx > 0), ("a", hx < 0), ("w", hz > 0), ("s", hz < 0))
                     if on})
+
+    def _run_on(self) -> tuple[float, float]:
+        """Where a key pressed now takes over. With haste that is 4 studs and
+        more past where the last picture has us, and turning only once we were
+        there took us over spider's edge (simulator, Dec 22) and 6 studs past
+        the last safe square on cactus (live)."""
+        x, z = self.mover.offset
+        n = math.hypot(*self.heading)
+        if not self.held or not n:
+            return x, z
+        far = self._speed() * self.LATE / n
+        return x + self.heading[0] * far, z + self.heading[1] * far
 
     def _clear_ahead(self, studs: float = 9.0) -> bool:
         """Whether the way we're heading stays inside the field that far."""
@@ -907,7 +922,9 @@ class Roamer:
         elif not keys:
             self.still = 0
         x, z = self.mover.offset
-        if self.still >= 2:
+        if self.still >= 2 and self._climb(x, z):
+            self.still = 0
+        elif self.still >= 2:
             self.still = 0
             log.info("Blocked at (%.0f, %.0f) walking %s; going round.", x, z, "+".join(keys))
             self.map.block(x, z, keys)
@@ -927,6 +944,22 @@ class Roamer:
             self.anchor = (now, x, z)
             self.map.block(x, z, keys)
             self.replan = True
+
+    def _climb(self, x: float, z: float) -> bool:
+        """Jump if what stops us is the side of the field itself. Some fields
+        stand 3 studs above the ground round them, too high to walk up, and
+        going round a "wall" there kept us beside spider to the end."""
+        if self.map.is_safe(x, z):
+            self.climbs = 0
+            return False
+        sx, sz = self.map.nearest_safe(x, z)
+        if self.climbs >= self.CLIMBS \
+                or (sx - x) * self.heading[0] + (sz - z) * self.heading[1] <= 0:
+            return False
+        self.climbs += 1
+        log.info("Stopped at the edge at (%.0f, %.0f); jumping back up.", x, z)
+        self.mover.jump()
+        return True
 
     # ------------------------------------------------------------ planning
     def _turn(self, s: Spot) -> float:
