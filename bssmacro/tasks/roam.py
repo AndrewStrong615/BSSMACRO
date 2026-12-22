@@ -1,0 +1,444 @@
+"""Smart AI gathering with the overview camera: one continuous walk.
+
+The older step-by-step gathering looked, picked one token, walked there,
+stopped, and looked again; off the edge it stopped and backed up. Here the
+keys stay down while the macro looks. A small loop runs about 30 times a
+second and only ever changes which keys are held:
+
+* every tenth of a second it reads the screen: where the saturator is (so our
+  position never drifts and there's no walking back to line up), where the
+  flowers end (:class:`~bssmacro.core.fieldmap.FieldMap`), and whether
+  the ground still moves (a wall, or stuck);
+* the token finder looks as often as it can, on its own thread, and its
+  finds go into a list of tokens lying in the field;
+* the walk is planned through several tokens at once, best ones first,
+  inside the field and round obstacles; with no token about it heads for the
+  flowers left longest.
+"""
+
+from __future__ import annotations
+
+import itertools
+import logging
+import math
+import threading
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from .. import constants
+from ..core import vision
+from ..core.fieldmap import FieldMap
+from ..core.tokens import Token, priorities_for
+
+if TYPE_CHECKING:
+    from ..game import Game
+
+log = logging.getLogger(__name__)
+
+
+class Looker:
+    """Runs the token finder on its own thread, one frame at a time."""
+
+    def __init__(self, detector):
+        self.detector = detector
+        self._busy = False
+        self._done = None
+        self._error: Exception | None = None
+
+    @property
+    def idle(self) -> bool:
+        return not self._busy
+
+    def start(self, frame, tag) -> None:
+        self._busy, self._done = True, None
+        threading.Thread(target=self._run, args=(frame, tag), daemon=True).start()
+
+    def _run(self, frame, tag) -> None:
+        try:
+            self._done = (self.detector.detect(frame), tag)
+        except Exception as exc:  # noqa: BLE001 - reported once by poll()
+            self._error = exc
+            self._done = ([], tag)
+
+    def poll(self):
+        """(tokens, tag) of a finished look, once; None while it's working."""
+        if self._done is None:
+            return None
+        done, self._done, self._busy = self._done, None, False
+        if self._error is not None:
+            log.warning("Token finder failed: %s", self._error)
+            self._error = None
+        return done
+
+
+@dataclass
+class Spot:
+    """A token we believe is lying in the field (studs from the saturator)."""
+
+    x: float
+    z: float
+    kind: str
+    conf: float
+    first: float
+    last: float
+    hits: int = 1
+    misses: int = 0
+    counted: bool = False
+    tries: int = 0
+
+
+class TokenMemory:
+    """Matches one look's tokens with the last ones', so each counts once."""
+
+    SAME = 3.0          # studs apart that still counts as the same token
+    TOUCH = 2.0         # this close to it, we've picked it up
+    FORGET_LOOKS = 2    # looks without it, though it should be in view
+    DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
+
+    def __init__(self):
+        self.spots: list[Spot] = []
+        self.walked: list[tuple[float, float, float]] = []      # (x, z, when) we picked up
+        self.duds: list[tuple[float, float, float]] = []        # (x, z, until)
+
+    def look(self, found: list[tuple[float, float, Token]], now: float, in_view,
+             taken: float | None = None) -> None:
+        """``found`` was on screen at ``taken`` (default: ``now``)."""
+        taken = now if taken is None else taken
+        self.duds = [d for d in self.duds if d[2] > now]
+        # Tokens hang in the air a moment after we touch them, so only one that
+        # is still there a second later is something else: a sign, a glow.
+        self.walked = [w for w in self.walked if now - w[2] < 6.0]
+        free = list(self.spots)
+        for x, z, tok in sorted(found, key=lambda f: -f[2].confidence):
+            if any(math.hypot(x - dx, z - dz) <= self.SAME for dx, dz, _t in self.duds):
+                continue
+            mine = [w for w in self.walked if math.hypot(x - w[0], z - w[1]) <= self.SAME]
+            if mine:
+                if any(taken - w[2] > 1.0 for w in mine):
+                    self.duds.append((x, z, now + self.DUD_SECONDS))
+                continue
+            near = min(free, key=lambda s: math.hypot(s.x - x, s.z - z), default=None)
+            if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
+                free.remove(near)
+                near.x, near.z = (near.x + x) / 2, (near.z + z) / 2
+                near.last, near.misses, near.hits = now, 0, near.hits + 1
+                if tok.confidence >= near.conf:
+                    near.kind, near.conf = tok.kind, tok.confidence
+            else:
+                self.spots.append(Spot(x, z, tok.kind, tok.confidence, now, now))
+        for s in free:
+            if in_view(s.x, s.z):
+                s.misses += 1
+        self.spots = [s for s in self.spots
+                      if s.misses < self.FORGET_LOOKS and now - s.last < 12.0]
+
+    def touched(self, x: float, z: float, now: float) -> list[Spot]:
+        got = [s for s in self.spots if math.hypot(s.x - x, s.z - z) <= self.TOUCH]
+        if got:
+            self.spots = [s for s in self.spots if s not in got]
+            self.walked += [(s.x, s.z, now) for s in got]
+        return got
+
+
+class Roamer:
+    """One field visit's continuous walk (see the module notes)."""
+
+    TICK = 0.03
+    LOOK_EVERY = 0.1
+    ARRIVE = 1.2            # studs from a corner that counts as there
+    PLAN_TOKENS = 6         # tokens the walk is planned over at once
+    HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
+    OFF_SECONDS = 8.0       # this long off the field without finding back: give up
+    STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
+
+    def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
+                 rng=None, counters=None):
+        self.game, self.trip, self.rng = game, trip, rng
+        self.ai = game.cfg.ai
+        self.mover, self.inp = game.mover, game.inp
+        self.now = game.control.now
+        w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
+        k = constants.STUDS_PER_FLOWER
+        self.map = FieldMap((w * k, d * k))
+        self.coverage = coverage
+        self.looker = looker or Looker(detector)
+        self.memory = TokenMemory()
+        self.prio = priorities_for(self.ai)
+        self.counters = counters
+        self.path: list[tuple[float, float]] = []
+        self.goal: Spot | None = None
+        self.held: set[str] = set()
+        now = self.now()
+        self.last_step = self.last_seen = now
+        self.last_look = float("-inf")
+        self.patch = None
+        self.patch_keys: tuple = ()
+        self.still = 0
+        self.off_since: float | None = None
+        self.off_looks = 0
+        self.odd_fixes = 0
+        self.fixed_at = now
+        self.replan = True
+        self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
+
+    # ------------------------------------------------------------- walking
+    def _keys(self, want: set[str]) -> None:
+        """Hold exactly ``want``: new keys go down before old ones come up."""
+        self._count()
+        down, up = sorted(want - self.held), sorted(self.held - want)
+        if down:
+            self.inp.keys_down(down)
+        if up:
+            self.inp.keys_up(up)
+        self.held = set(want)
+        self.mover.held = tuple(sorted(want))
+
+    def _count(self) -> None:
+        """Add the walking since the last count to our position."""
+        now = self.now()
+        dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
+        if self.held and dt > 0:
+            speed = self.mover.speed
+            factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
+            self.mover.moved(self.held, dt * factor)
+
+    def _steer(self) -> None:
+        """Hold the keys that lead to the next corner of the path."""
+        x, z = self.mover.offset
+        while self.path and math.hypot(self.path[0][0] - x, self.path[0][1] - z) <= self.ARRIVE:
+            self.path.pop(0)
+        if not self.path:
+            self.replan = True
+            return
+        dx, dz = self.path[0][0] - x, self.path[0][1] - z
+        want = set()
+        # Walk the diagonal while both ways still matter, then the rest.
+        small = self.ARRIVE * 0.6
+        if abs(dx) > small:
+            want.add("d" if dx > 0 else "a")
+        if abs(dz) > small:
+            want.add("w" if dz > 0 else "s")
+        self._keys(want)
+
+    # ------------------------------------------------------------- looking
+    def _locate(self, frame) -> bool:
+        """Correct our position from where the saturator is on screen."""
+        if self.game.cfg.gather.sprinkler != "supreme":
+            return False
+        h, w = frame.shape[:2]
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        ax, ay = v["player"]
+        x, z = self.mover.offset
+        expect = (ax - x / per_px / w, ay + z / per_px * v["vscale"] / h)
+        hit = vision.find_saturator(frame, near=expect)
+        if hit is None:
+            return False
+        sx, sz = (ax * w - hit[0]) * per_px, (hit[1] - ay * h) * per_px / v["vscale"]
+        off = math.hypot(sx - x, sz - z)
+        if off > 8.0:
+            # Another player's saturator, a bee... or we really are elsewhere.
+            self.odd_fixes += 1
+            if self.odd_fixes < 5:
+                return False
+        else:
+            self.odd_fixes = 0
+        k = 1.0 if off > 8.0 else 0.6
+        self.mover.x, self.mover.z = x + (sx - x) * k, z + (sz - z) * k
+        self.fixed_at = self.now()
+        return True
+
+    def _look(self) -> None:
+        frame = self.game.grab()
+        self._count()
+        now = self.last_look = self.now()
+        self._locate(frame)
+        pose = self.mover.offset
+        fits = self.map.observe(frame, pose, now)
+        self._feet(frame, now)
+        self._walls(frame, now)
+        if self.looker.idle and fits:
+            self.looker.start(frame, (pose, frame.shape[:2], now))
+        done = self.looker.poll()
+        if done is not None:
+            self._tokens(*done)
+
+    def _tokens(self, found, tag) -> None:
+        (px, pz), (h, w), taken = tag
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        ax, ay = v["player"][0] * w, v["player"][1] * h
+        self.trip.looks = getattr(self.trip, "looks", 0) + 1
+        placed = []
+        for t in found:
+            if t.y < 0.09 * h or t.y > 0.9 * h or (t.x > 0.94 * w and t.y < 0.14 * h):
+                continue        # the game's own buttons and bars
+            if math.hypot((t.x - ax) * per_px, (t.y - ay) * per_px) < 2.5:
+                continue        # the buff disc over our head goes wherever we go
+            x, z = px + (t.x - ax) * per_px, pz + (ay - t.y) * per_px / v["vscale"]
+            sx, sz = self.map.nearest_safe(x, z)
+            if math.hypot(sx - x, sz - z) > 3.5:
+                self.trip.skipped["off the field"] += 1
+                continue
+            placed.append((x, z, t))
+        half = 0.46 * w * per_px, 0.40 * h * per_px / v["vscale"]
+        self.memory.look(placed, self.now(),
+                         lambda x, z: abs(x - px) < half[0] and abs(z - pz) < half[1], taken)
+        for s in self.memory.spots:
+            if not s.counted and (s.hits >= 2 or s.conf >= 0.6):
+                s.counted = True
+                self.trip.seen[s.kind] += 1
+        self.replan = True
+
+    def _feet(self, frame, now: float) -> None:
+        """Are we off the field? The path back is just the next path."""
+        off = vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE \
+            and not self.map.on_field(*self.mover.offset)
+        self.off_looks = self.off_looks + 1 if off else 0
+        if self.off_looks < 2:
+            if not off:
+                self.off_since = None
+            return
+        if self.off_since is None:
+            self.off_since = now
+            self.replan = True
+            if self.counters is not None:
+                self.counters.trips += 1
+            self.game.stats.add("off-field returns")
+            log.info("Off the field at (%.0f, %.0f); walking back in.", *self.mover.offset)
+        elif now - self.off_since > self.OFF_SECONDS:
+            from .gather import OFF_FIELD_REASON, LeaveField
+            raise LeaveField(OFF_FIELD_REASON)
+
+    def _walls(self, frame, now: float) -> None:
+        """Keys down but the ground stands still: go round what's there."""
+        patch = vision.ground_patch(frame)
+        keys = tuple(sorted(self.held))
+        same_way = keys and keys == self.patch_keys
+        self.still = self.still + 1 if same_way and vision.view_still(self.patch, patch) else 0
+        self.patch, self.patch_keys = patch, keys
+        x, z = self.mover.offset
+        if self.still >= 2:
+            self.still = 0
+            log.info("Blocked at (%.0f, %.0f) walking %s; going round.", x, z, "+".join(keys))
+            self.map.block(x, z, keys)
+            self.game.stats.add("wall bumps")
+            if self.counters is not None:
+                self.counters.blocked += 1
+            if self.goal is not None:
+                self.goal.tries += 1
+            self.replan = True
+        if not keys or math.hypot(x - self.anchor[1], z - self.anchor[2]) > 3.0:
+            self.anchor = (now, x, z)
+        elif now - self.anchor[0] > self.STUCK_SECONDS:
+            # Jump and head for the middle: a ledge, a hole or a corner.
+            log.info("Stuck at (%.0f, %.0f); jumping free.", x, z)
+            self.game.stats.add("unstuck")
+            self.mover.jump()
+            self.anchor = (now, x, z)
+            self.map.block(x, z, keys)
+            self.replan = True
+
+    # ------------------------------------------------------------ planning
+    def _worth(self, s: Spot) -> float:
+        prio = self.prio.get(s.kind, self.prio.get("generic", 10))
+        return max(prio, 1) * s.conf / (1 + s.tries)
+
+    def _plan(self) -> None:
+        """Pick the next tokens to walk through, or a patch of flowers."""
+        self.replan = False
+        here = self.mover.offset
+        if not self.map.is_safe(*here) and not self.map.on_field(*here):
+            self.goal = None
+            self.path = [self.map.nearest_safe(*here), self.map.middle]
+            return
+        speed = max(1.0, self.mover.walkspeed)
+        reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
+        near = []
+        for s in self.memory.spots:
+            # Every token counts (andrew, Dec 21), so min_priority doesn't
+            # apply here: cheap ones just come last.
+            d = math.hypot(s.x - here[0], s.z - here[1])
+            if d > reach or s.tries >= 3 \
+                    or (s.hits < 2 and s.conf < 0.5):
+                continue
+            near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
+        near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
+        best, order = 0.0, ()
+        for n in range(1, min(4, len(near)) + 1):
+            for perm in itertools.permutations(near, n):
+                t, at, value = 0.0, here, 0.0
+                for s in perm:
+                    t += math.hypot(s.x - at[0], s.z - at[1]) / speed
+                    value += self._worth(s) * math.exp(-t / self.HURRY)
+                    at = (s.x, s.z)
+                if perm[0] is self.goal:
+                    value *= 1.15       # don't dither between two equal ones
+                if value > best:
+                    best, order = value, perm
+        for i, s in enumerate(order):
+            path = self.map.route(here if i == 0 else self.path[-1],
+                                  self.map.nearest_safe(s.x, s.z))
+            if path is None:
+                if i == 0:
+                    s.tries += 1
+                    self.trip.skipped["no way there"] += 1
+                    self.replan = True
+                break
+            if i == 0:
+                self.goal, self.path = s, path
+            else:
+                self.path += path
+        if order and self.path:
+            return
+        had_goal, self.goal = self.goal, None
+        if had_goal is None and self.path and all(self.map.is_safe(*p) for p in self.path):
+            return                      # keep on to the flowers we were walking to
+        self.path = self._flowers(here)
+
+    def _flowers(self, here) -> list[tuple[float, float]]:
+        """A way to the flowers left longest, not right where we stand."""
+        now, best, best_score = self.now(), None, -1.0
+        c = self.coverage
+        rows, cols = self.map.safe.nonzero()
+        for r, q in zip(rows[::2], cols[::2]):
+            x, z = self.map.centre(r, q)
+            d = math.hypot(x - here[0], z - here[1])
+            if d < 6.0 or d > 24.0:
+                continue
+            score = c.grown(*c.cell(x, z), now) - 0.01 * d + 0.03 * self.rng.random()
+            if score > best_score:
+                best, best_score = (x, z), score
+        path = self.map.route(here, best) if best is not None else None
+        return path or [self.map.middle]
+
+    # ---------------------------------------------------------------- loop
+    def step(self) -> None:
+        self.trip.check()
+        if self.now() - self.last_look >= self.LOOK_EVERY:
+            self._look()
+        self._count()
+        for s in self.memory.touched(*self.mover.offset, self.now()):
+            if s.counted:
+                self.trip.tokens[s.kind] += 1
+                self.game.stats.add(f"tokens: {s.kind}")
+            if s is self.goal:
+                self.goal = None
+            self.replan = True
+        self.coverage.visit(*self.mover.offset, self.now())
+        if self.replan:
+            self._plan()
+        self._steer()
+        self.game.control.sleep(self.TICK)
+
+    def run(self) -> None:
+        """Walk until the trip ends (LeaveField, or a stop)."""
+        try:
+            while True:
+                self.step()
+        finally:
+            self._count()
+            if self.held:
+                self.inp.keys_up(sorted(self.held))
+            self.held = set()
+            self.mover.held = ()

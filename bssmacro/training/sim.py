@@ -47,8 +47,8 @@ from ..core.tokens import Token, TokenDetector, priorities_for
 log = logging.getLogger(__name__)
 
 W, H = 640, 360                 # the pretend window: small, so looks are cheap
-STUDS_PER_PIXEL = 0.12          # same view as 0.06 at 1280 px
-ANCHOR = (0.49, 0.54)           # between the token and saturator anchors gather uses
+STUDS_PER_PIXEL = 0.057 * 4     # the overview camera's scale at this width
+ANCHOR = vision.VIEWS["overview"]["player"]
 VALUABLE = 70                   # priority from which a token counts as one it must take
 
 # What drops, by weight: mostly honey and treats, some boosts and marks.
@@ -66,11 +66,15 @@ class World:
     touch: float = 2.5              # tokens this close are picked up
     recall: float = 0.8             # chance the finder reports a token on one look
     false_per_look: float = 0.05    # made-up tokens per look
-    look_seconds: float = 0.12      # time one look takes the token finder
+    look_seconds: float = 0.35      # time one look takes the token finder
+    grab_seconds: float = 0.04      # time one screenshot takes
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
     walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
+    signs: int = 0                  # things that look like tokens but can't be picked up
+    hidden: float = 0.0             # chance that a look can't see the saturator
+    obstacle: float = 0.0           # radius of something solid in the field (the stump), 0 = none
 
 
 @dataclass
@@ -96,6 +100,9 @@ class Score:
     walls_hit: int = 0
     trips: int = 0
     lost: int = 0                   # trips given up as off the field
+    standing: float = 0.0           # seconds not moving
+    stops: int = 0                  # times all walking keys came up
+    turns: int = 0                  # changes of direction
     in_view: int = 0
     seen: int = 0
     taken: int = 0
@@ -133,10 +140,12 @@ class Score:
 
     def line(self) -> str:
         return (f"{self.right_tokens:5.0f}% {self.sees:5.0f}% {self.takes:5.0f}% "
-                f"{self.off_field_share:6.1f}% {self.walls_per_minute:6.2f} {self.lost:5d}")
+                f"{self.off_field_share:6.1f}% {self.walls_per_minute:6.2f} {self.lost:5d} "
+                f"{self._share(self.standing, self.seconds):5.0f}% "
+                f"{self.stops / max(self.seconds / 60, 1e-9):6.1f}")
 
 
-HEADER = f"{'':22s} right  sees takes offfield walls/min lost"
+HEADER = f"{'':22s} right  sees takes offfield walls/min lost still stops/min"
 
 
 class PretendField(TokenDetector):
@@ -157,14 +166,22 @@ class PretendField(TokenDetector):
         self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
         self.walls = (rng.sample("wasd", rng.randint(0, 2)) if world.walls == "random"
                       else list(world.walls))
+        # Something solid stands a little way from where the route ends.
+        a, far = rng.uniform(0, math.tau), world.obstacle + 6.0
+        self.solid = (self.home[0] + far * math.cos(a), self.home[1] + far * math.sin(a))
+        self._was: tuple[float, float] | None = None
+        self._way = (0, 0)
         self.t = 1000.0
         self.yaw = 0
+        self.roaming = False
         self.drops: list[_Drop] = []
         self.next_drop = self.t
         self.inp: FakeInput | None = None
         self.gathering = True
         self.score = Score(trips=1)
         self.at_wall = False
+        self.signs = [(rng.uniform(-self.hx, self.hx), rng.uniform(-self.hz, self.hz))
+                      for _ in range(world.signs)]
         self.ground = self._paint(seed)
 
     # ------------------------------------------------------------- time
@@ -192,9 +209,24 @@ class PretendField(TokenDetector):
             if side in self.walls and (pos - limit) * sign >= 0:
                 setattr(self, axis, limit)
                 blocked = blocked or side in held
+        if self.world.obstacle:
+            ox, oz = self.x - self.solid[0], self.z - self.solid[1]
+            d = math.hypot(ox, oz)
+            if d < self.world.obstacle:     # pushed back out, sliding round it
+                k = self.world.obstacle / max(d, 1e-6)
+                self.x, self.z = self.solid[0] + ox * k, self.solid[1] + oz * k
+                blocked = blocked or bool(held & set("wasd"))
         if not self.gathering:
             return
         s = self.score
+        moved = math.hypot(self.x - self._was[0], self.z - self._was[1]) if self._was else 1.0
+        self._was = (self.x, self.z)
+        s.standing += dt * (moved < 1e-6)
+        way = (dx, dz)
+        if way != self._way:
+            s.stops += way == (0, 0)
+            s.turns += 1
+            self._way = way
         s.seconds += dt
         if blocked:
             s.wall_seconds += dt
@@ -229,15 +261,23 @@ class PretendField(TokenDetector):
         img[:] = (80, 140, 55)
         m = int(self.margin / STUDS_PER_PIXEL)
         fz, fx = nz - 2 * m, nx - 2 * m
-        tile = 8
-        flowers = rng.integers(60, 200, (fz // tile + 1, fx // tile + 1, 3), dtype=np.uint8)
-        flowers[..., 2] = 150           # never grass, path or saturator coloured
-        flowers[..., 1] //= 2
-        img[m:m + fz, m:m + fx] = flowers.repeat(tile, 0).repeat(tile, 1)[:fz, :fx]
-        img += rng.integers(0, 6, img.shape, dtype=np.uint8)
+        tile = round(constants.STUDS_PER_FLOWER / STUDS_PER_PIXEL)
+        petals = np.array([(230, 235, 225), (60, 85, 215), (215, 45, 40)], np.uint8)
+        colour = petals[rng.integers(0, 3, (fz // tile + 1, fx // tile + 1))]
+        field = np.empty((fz, fx, 3), np.uint8)
+        field[:] = (58, 150, 72)
+        yy, xx = np.mgrid[:fz, :fx]
+        flower = (yy % tile - tile / 2) ** 2 + (xx % tile - tile / 2) ** 2 < (0.3 * tile) ** 2
+        field[flower] = colour[yy // tile, xx // tile][flower]
+        img[m:m + fz, m:m + fx] = field
+        img += rng.integers(0, 5, img.shape, dtype=np.uint8)
         px, pz = self._pixel(*self.home)
         yy, xx = np.ogrid[:nz, :nx]
-        img[(xx - px) ** 2 + (yy - pz) ** 2 <= 11 ** 2] = vision.SATURATOR_RGB
+        img[(xx - px) ** 2 + (yy - pz) ** 2 <= 7 ** 2] = vision.SATURATOR_RGB
+        if self.world.obstacle:
+            ox, oz = self._pixel(*self.solid)
+            img[(xx - ox) ** 2 + (yy - oz) ** 2
+                <= (self.world.obstacle / STUDS_PER_PIXEL) ** 2] = (110, 80, 60)
         return img
 
     def _pixel(self, x: float, z: float) -> tuple[int, int]:
@@ -245,6 +285,7 @@ class PretendField(TokenDetector):
                 int((self.hz + self.margin - z) / STUDS_PER_PIXEL))
 
     def frame(self) -> np.ndarray:
+        self.sleep(self.world.grab_seconds)
         px, pz = self._pixel(self.x, self.z)
         x0, y0 = px - int(ANCHOR[0] * W), pz - int(ANCHOR[1] * H)
         out = np.full((H, W, 3), (80, 140, 55), np.uint8)
@@ -253,6 +294,8 @@ class PretendField(TokenDetector):
         if sx1 > sx0 and sy1 > sy0:
             out[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = self.ground[sy0:sy1, sx0:sx1]
         out[:15] = 30
+        if self.world.hidden and random.Random(int(self.t * 2)).random() < self.world.hidden:
+            out[np.abs(out.astype(int) - vision.SATURATOR_RGB).max(axis=2) < 40] = 120
         # The pollen counter's digits change while we gather, and stand still off the field.
         on = abs(self.x) <= self.hx and abs(self.z) <= self.hz
         digits = np.random.default_rng(int(self.t * 20) if on else 0).random((10, 60)) < 0.4
@@ -270,7 +313,7 @@ class PretendField(TokenDetector):
         world, rng = self.world, self.rng
         a = math.radians(45 * self.yaw)
         ca, sa = math.cos(a), math.sin(a)
-        reach = getattr(self.cfg.ai, "hop_reach", 8.0)
+        reach = float("inf") if self.roaming else getattr(self.cfg.ai, "hop_reach", 8.0)
         out = []
         for d in self.drops:
             if d.taken or d.dies <= self.t:
@@ -279,7 +322,7 @@ class PretendField(TokenDetector):
             if math.hypot(dx, dz) <= reach:
                 d.reach = d.reach or d.seen
             sx = (dx * ca - dz * sa + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL + 0.5 * W
-            sy = 0.55 * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL
+            sy = ANCHOR[1] * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL
             if not (0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H):
                 continue
             d.in_view = True
@@ -288,9 +331,16 @@ class PretendField(TokenDetector):
                 d.reach = d.reach or math.hypot(dx, dz) <= reach
                 out.append(Token(int(sx), int(sy), 8, "generic" if d.kind == "other" else d.kind,
                                  rng.uniform(0.5, 0.95)))
+        for x, z in self.signs:
+            dx, dz = x - self.x, z - self.z
+            sx, sy = dx / STUDS_PER_PIXEL + 0.5 * W, ANCHOR[1] * H - dz / STUDS_PER_PIXEL
+            if self.roaming and 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
+                    and rng.random() < world.recall:
+                out.append(Token(int(sx), int(sy), 8, "generic", 0.7))
         if rng.random() < world.false_per_look:
             out.append(Token(rng.randint(20, W - 20), rng.randint(50, H - 40), 8, "honey", 0.5))
-        self.sleep(world.look_seconds)
+        if not self.roaming:            # the roaming walk looks while it walks (PretendLooker)
+            self.sleep(world.look_seconds)
         return out
 
     # ---------------------------------------------------------- scoring
@@ -315,6 +365,28 @@ class PretendField(TokenDetector):
                          else "never within hop_reach" if not d.reach
                          else "in reach but not fetched in time"] += 1
         return s
+
+
+class PretendLooker:
+    """The token finder on its own thread, in pretend time."""
+
+    def __init__(self, world: PretendField):
+        self.world, self.job, self.ready = world, None, 0.0
+        world.roaming = True
+
+    @property
+    def idle(self) -> bool:
+        return self.job is None
+
+    def start(self, frame, tag) -> None:
+        self.job, self.ready = (self.world.detect(frame), tag), \
+            self.world.now() + self.world.world.look_seconds
+
+    def poll(self):
+        if self.job is None or self.world.now() < self.ready:
+            return None
+        done, self.job = self.job, None
+        return done
 
 
 class _SimInput(FakeInput):
@@ -355,6 +427,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     from ..tasks import gather
 
     cfg = Config.from_dict((cfg or Config()).to_dict())
+    # Settings are for a 2560 px window; the pretend one is a quarter of that.
     cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
     cfg.character.haste_compensation = False
     cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
@@ -381,7 +454,8 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         game.reset_character = lambda *_a, **_k: (left.append(1), leave())
         # Gather draws its own random numbers; seed them so runs can be compared.
         dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
-        with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice):
+        with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
+                      create_looker=lambda _d: PretendLooker(pretend)):
             gather.GatherTask().run(game)
     score = pretend.finish()
     score.lost = len(left)

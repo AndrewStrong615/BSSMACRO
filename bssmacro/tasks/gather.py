@@ -288,6 +288,19 @@ class GatherTask(Task):
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         self.coverage = Coverage(bounds) if _style(game, slot) == "smart" else None
+        if ai.overview and self.coverage is not None \
+                and vision.view() is not vision.VIEWS["tilted"]:
+            from .roam import Roamer
+            guard, game.mover.guard = game.mover.guard, None    # the walk checks for itself
+            try:
+                # Fields aren't centred on where the route stops, so allow for
+                # the whole field on either side.
+                far = max(constants.FIELDS.get(slot.name, {"size": (24, 24)})["size"]) \
+                    * constants.STUDS_PER_FLOWER
+                Roamer(game, trip, slot.name, Coverage((far, far)), looker=create_looker(detector),
+                       rng=random.Random(), counters=self.guard).run()
+            finally:
+                game.mover.guard = guard
         self._hop_loop(game, trip, ai, detector, bounds)
 
     # ---------------------------------------------------------------- hop
@@ -396,6 +409,12 @@ class GatherTask(Task):
             if not self._fix(game):
                 x, z = game.mover.offset
                 game.mover.walk_to(*self._safe([(x * 0.5, z * 0.5)])[0])
+
+
+def create_looker(detector):
+    from .roam import Looker
+    return Looker(detector)
+
 
 def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     """Stand where the route into the field ended, so the route home starts right.

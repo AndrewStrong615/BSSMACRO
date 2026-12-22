@@ -851,3 +851,67 @@ def on_plain_ground(frame: np.ndarray, x: float, y: float, radius: int = 40) -> 
     if x1 - x0 < 4 or y1 - y0 < 4:
         return False
     return _plain_fraction(frame[y0:y1, x0:x1, :3].astype(np.int16)) >= 0.3
+
+
+GROUND_BLOCK_STUDS = 2.0
+FLAT_STD, BUSY_STD = 3.0, 9.0
+
+
+def _around(a: np.ndarray) -> np.ndarray:
+    """Each value averaged with its eight neighbours."""
+    p = np.pad(a, 1, mode="edge")
+    return sum(p[1 + i:p.shape[0] - 1 + i, 1 + j:p.shape[1] - 1 + j]
+               for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9.0
+
+
+def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What the ground is, block by block, in the overview camera.
+
+    Returns ``(ground, xs, ys)``: ``ground[i, j]`` is +1 for flowers, -1 for
+    grass, path or anything plain, 0 when it can't be told, and the block's
+    middle is at pixel (``xs[j]``, ``ys[i]``). The bars at the top and bottom
+    are left out.
+
+    Grass has many shades across the map, but it's always flat: neighbouring
+    pixels hardly differ (live frames, Dec 21: 1-3 levels), and so are walls
+    and paths. A field is green with white, red or blue flowers on it. Tree
+    tops are only green and rock and planks aren't green at all; those, and
+    ground under goo or light, count as unknown.
+    """
+    h, w = frame.shape[:2]
+    block = max(4, int(round(GROUND_BLOCK_STUDS / view()["studs_per_pixel"] * w / 2560)))
+    step = max(1, block // 9)
+    y0, y1 = int(h * 0.09), int(h * 0.90)
+    ny, nx = (y1 - y0) // block, w // block
+    inside = np.arange(0, block, step)
+    per = len(inside)
+    rows = y0 + (np.arange(ny)[:, None] * block + inside).ravel()
+    cols = (np.arange(nx)[:, None] * block + inside).ravel()
+    reg = frame[rows][:, cols, :3].astype(np.float32)
+
+    def share(mask):
+        return mask.reshape(ny, per, nx, per).mean(axis=(1, 3))
+
+    std = reg.reshape(ny, per, nx, per, 3).std(axis=(1, 3)).max(axis=2)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
+    most = np.maximum(r, b)
+    green = _around(share(g > 1.15 * most))
+    leaf = g > 1.15 * most
+    level = float(np.median(g[leaf])) if leaf.any() else 255.0      # how light it is (night, day)
+    low = np.minimum(np.minimum(r, g), b)
+    white = (low > 0.75 * np.maximum(most, g)) & (most > 1.15 * level)
+    # Brown planks and grey rock are neither white nor this red or blue.
+    petals = _around(share(white | (r > 1.7 * g) | ((b > 1.2 * g) & (b > 1.2 * r))))
+    ground = np.zeros((ny, nx), np.float32)
+    ground[(std >= BUSY_STD) & (green >= 0.25) & (petals >= 0.05)] = 1.0
+    ground[(std <= FLAT_STD) | (share(grass | path) >= 0.5)] = -1.0
+    # Flowers gathered to nothing leave a dark, flat, bluish-green dip that is
+    # still field ((64, 107, 62) on pine tree); grass is lighter or yellower.
+    # At night grass can look the same, so call it unknown, not flowers.
+    mr, mg, mb = share(r), share(g), share(b)
+    dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
+        & (mr < 0.75 * mg) & (share(grass | path) < 0.5)
+    ground[dip] = 0.0
+    return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block
