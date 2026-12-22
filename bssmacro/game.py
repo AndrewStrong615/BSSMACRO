@@ -47,6 +47,8 @@ HIVE_SCAN_STEP_TILES = 0.75
 HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
+SPRINKLER_RETRY_SECONDS = 2.0
+FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 
 
 @dataclass
@@ -386,6 +388,17 @@ class Game:
                 if not self.sprinkler_refused():
                     self.current_field = field_name
                     return True
+                # Live (Dec 22, cactus) a good cannon landing was refused:
+                # the sprinkler went down while we were still gliding. If a
+                # moment later we stand on flowers and collecting still
+                # fills the bag, we're there; place them again.
+                self.control.sleep(SPRINKLER_RETRY_SECONDS)
+                if self._on_flowers(field_name) and self.in_a_field():
+                    log.info("Sprinkler refused mid-landing; we're in %s, placing it again.",
+                             field_name)
+                    self.place_sprinklers()
+                    self.current_field = field_name
+                    return True
                 log.warning("The game says we're not in a field (sprinkler refused) after the "
                             "route to %s.", field_name)
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
@@ -454,6 +467,22 @@ class Game:
         if self.field_colour(field_name) is False:
             return None
         return field_name
+
+    def _on_flowers(self, field_name: str) -> bool:
+        """Whether we stand on the field's flowers, not by the hives or a
+        cannon. Red and blue fields by their colour; the others show some of
+        each with white (cactus landing 8/5/15%, pineapple 1.3/1.6/19; the
+        hive pads 0/0.1/9, the red cannon 4/0.4/42, blue HQ 0.5/86/3)."""
+        colour = self.field_colour(field_name)
+        if colour is not None:
+            return colour
+        votes = 0
+        for i in range(3):
+            if i:
+                self.control.sleep(0.3)
+            red, blue, white = vision.flower_signature(self.grab())[:3]
+            votes += min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
+        return votes >= 2
 
     def sprinkler_refused(self) -> bool:
         """True if the feed (bottom right) says a sprinkler needs a field."""
