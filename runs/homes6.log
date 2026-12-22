@@ -1,0 +1,80 @@
+11:30:01 INFO    Live view: http://localhost:8765/
+11:30:02 INFO    Resetting to hive
+11:30:14 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+11:30:14 INFO    Resetting to hive
+11:30:26 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:30:26 INFO    Travelling: hive_to_stump (cannon)
+11:30:33 INFO    At the cannon (try 1).
+stump arrived True
+11:30:44 INFO    Travelling: stump_to_hive
+11:31:07 INFO    At the yellow cannon.
+11:31:57 INFO    Found our hive walking the pads.
+stump home OK 72 s
+11:31:57 INFO    Resetting to hive
+11:32:08 INFO    Facing the hive (hive score 0.45 before turning, 0.05 after)
+11:32:09 INFO    Resetting to hive
+11:32:21 INFO    Facing the hive (hive score 0.41 before turning, 0.10 after)
+11:32:21 INFO    Travelling: hive_to_blue flower (cannon)
+11:32:28 INFO    At the cannon (try 1).
+blue flower arrived True
+11:32:34 INFO    Travelling: blue flower_to_hive
+11:32:49 INFO    At the portal.
+11:33:35 INFO    Found our hive walking the pads.
+blue flower home OK 61 s
+11:33:35 INFO    Resetting to hive
+11:33:47 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+11:33:47 INFO    Resetting to hive
+11:33:59 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:33:59 INFO    Travelling: hive_to_bamboo (cannon)
+11:34:06 INFO    At the cannon (try 1).
+bamboo arrived True
+11:34:13 INFO    Travelling: bamboo_to_hive
+11:34:43 WARNING No "portal" prompt; pressing e anyway.
+11:38:19 WARNING Couldn't walk back to the hive from bamboo; resetting (the pollen in the bag is lost).
+11:38:19 INFO    Resetting to hive
+11:38:31 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+bamboo home OK 258 s
+11:38:31 INFO    Resetting to hive
+11:38:43 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:38:43 INFO    Resetting to hive
+11:38:55 INFO    Facing the hive (hive score 0.43 before turning, 0.06 after)
+11:38:56 INFO    Travelling: hive_to_stump (cannon)
+11:39:03 INFO    At the cannon (try 1).
+stump arrived True
+11:39:14 INFO    Travelling: stump_to_hive
+11:39:39 INFO    At the yellow cannon.
+11:40:29 INFO    Found our hive walking the pads.
+stump home OK 75 s
+11:40:29 INFO    Resetting to hive
+11:40:41 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:40:41 INFO    Resetting to hive
+11:40:53 INFO    Facing the hive (hive score 0.25 before turning, 0.10 after)
+11:40:53 INFO    Travelling: hive_to_blue flower (cannon)
+11:41:00 INFO    At the cannon (try 1).
+blue flower arrived True
+11:41:06 INFO    Travelling: blue flower_to_hive
+11:41:22 INFO    At the portal.
+11:43:29 INFO    Found our hive walking the pads.
+blue flower home OK 143 s
+11:43:29 INFO    Resetting to hive
+11:43:41 INFO    Facing the hive (hive score 0.36 before turning, 0.04 after)
+11:43:42 INFO    Resetting to hive
+11:43:54 INFO    Facing the hive (hive score 0.36 before turning, 0.08 after)
+11:43:54 INFO    Travelling: hive_to_bamboo (cannon)
+11:44:01 INFO    At the cannon (try 1).
+bamboo arrived True
+11:44:10 INFO    Travelling: bamboo_to_hive
+11:44:35 INFO    At the portal.
+11:46:27 INFO    Found our hive walking the pads.
+bamboo home OK 137 s
+11:46:27 INFO    Resetting to hive
+11:46:39 INFO    Facing the hive (hive score 0.37 before turning, 0.06 after)
+11:46:39 INFO    Resetting to hive
+11:46:51 INFO    Facing the hive (hive score 0.27 before turning, 0.10 after)
+11:46:52 INFO    Travelling: hive_to_blue flower (cannon)
+11:46:59 INFO    At the cannon (try 1).
+blue flower arrived True
+11:47:06 INFO    Travelling: blue flower_to_hive
+11:47:24 INFO    At the portal.
+11:48:27 INFO    Found our hive walking the pads.
+blue flower home OK 81 s
