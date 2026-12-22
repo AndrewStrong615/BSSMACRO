@@ -37,7 +37,8 @@ import numpy as np
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core import vision
+from ..core import buffs, vision
+from ..core.buffs import SpeedBuffs
 from ..core.control import Control
 from ..core.input import FakeInput
 from ..core.routes import RouteBook
@@ -74,6 +75,8 @@ class World:
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
+    haste: int = 0                  # stacks of haste we have all along
+    haste_unseen: float = 0.0       # share of the time the buff bar doesn't show it
     walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
     signs: int = 0                  # things that look like tokens but can't be picked up
     hidden: float = 0.0             # chance that a look can't see the saturator
@@ -168,6 +171,7 @@ class PretendField(TokenDetector):
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
         self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
+        self.speed *= SpeedBuffs(world.haste).factor(cfg.character.walkspeed)
         self.walls = (rng.sample("wasd", rng.randint(0, 2)) if world.walls == "random"
                       else list(world.walls))
         # Something solid stands a little way from where the route ends.
@@ -322,6 +326,11 @@ class PretendField(TokenDetector):
         return out
 
     # -------------------------------------------------- the token finder
+    def read_speed_buffs(self, _frame) -> SpeedBuffs:
+        """What the buff bar shows: now and then no haste for two seconds."""
+        unseen = random.Random(int(self.t / 2)).random() < self.world.haste_unseen
+        return SpeedBuffs(0 if unseen else self.world.haste)
+
     def turned(self, key: str) -> None:
         self.yaw += {".": 1, ",": -1}.get(key, 0)
 
@@ -496,7 +505,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     cfg = Config.from_dict((cfg or Config()).to_dict())
     # Settings are for a 2560 px window; the pretend one is a quarter of that.
     cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
-    cfg.character.haste_compensation = False
+    cfg.character.haste_compensation = bool(world and world.haste)
     cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
@@ -521,7 +530,8 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         game.reset_character = lambda *_a, **_k: (left.append(1), leave())
         # Gather draws its own random numbers; seed them so runs can be compared.
         dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
-        with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
+        with _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
+                _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)
