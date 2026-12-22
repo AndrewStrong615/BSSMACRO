@@ -650,19 +650,12 @@ class Game:
         self.mover.hold(["s", "a"], tiles(1.5))
         self.mover.hold(["a"], tiles(2.0))
         self.mover.hold(["w"], tiles(RAMP_FORWARD_TILES))
-        slot = self.cfg.reconnect.hive_slot
-        span = HIVE_SPACING_TILES * slot + 2.0
-        for depth in (0.0, HIVE_PAD_TILES):
-            if depth:
-                self.mover.hold(["s"], tiles(depth))
-            walked = 0.0
-            key = "a" if not depth else "d"
-            while walked <= span:
-                if self.at_own_hive():
-                    log.info("Found our hive from the cannon.")
-                    return True
-                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
-                walked += HIVE_SCAN_STEP_TILES
+        # Live (bamboo, Dec 22) the first version swept from here without
+        # lining up on the hive wall, walked past our hive a step out from
+        # the pads and never saw "Make Honey": use the usual row sweep.
+        if self._sweep_row_from_ramp_end():
+            log.info("Found our hive from the cannon.")
+            return True
         return False
 
     def at_own_hive(self, frame=None) -> bool:

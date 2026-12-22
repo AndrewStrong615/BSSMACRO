@@ -31,12 +31,15 @@ steps:
   tiles: 38
 - go: [d]
   tiles: 5
+# Long on purpose: HQ's front wall stops us. After real trips (not straight
+# off the cannon) 9 tiles ended on the "4" pad short of the wall, and the
+# step into the doorway then fell short too.
 - go: [w]
-  tiles: 9
+  tiles: 14
 - go: [a]
   tiles: 3.5
 - go: [w]
-  tiles: 2
+  tiles: 3
 - go: [d]
   tiles: 10
 - go: [s]
