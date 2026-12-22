@@ -62,6 +62,7 @@ class Visit:
     gathering: str | None = None    # when gathering began
     seconds: float = 0.0            # spent gathering
     tokens: int | None = None       # None: the log doesn't say
+    separate: tuple[int, int] | None = None     # real tokens seen, and how many it took
     walking_home: bool = False
     lost_why: str = ""              # what the walk said just before it gave up
     bumps: list[float] = field(default_factory=list)
@@ -101,6 +102,7 @@ _LINE = re.compile(r"^(\d\d:\d\d:\d\d) (\w+)\s+(.*)$")
 _OUT = re.compile(r"Travelling: hive_to_(.+?)(?: \(cannon\))?$")
 _HOME = re.compile(r"Travelling: .+_to_hive(?: \(cannon\))?$")
 _CHECK = re.compile(r"Trip check .+?: tokens taken (\{.*?\});(?:.*standing still ([\d.]+) s)?")
+_SEPARATE = re.compile(r"; separate tokens (\d+), taken (\d+)")
 _DIED = "died or was thrown out of the field"
 _WHY_LOST = (("No flowers in sight", _DIED),
              ("Lost sight of the flowers", "fell or lost its place"),
@@ -191,6 +193,8 @@ class Scorer:
         if v.excused:
             return []
         new = []
+        if both := _SEPARATE.search(trip.string):
+            v.separate = int(both[1]), int(both[2])
         v.tokens = sum(ast.literal_eval(trip[1]).values())
         if v.tokens_a_minute is not None:
             if v.tokens_a_minute < TOKENS_A_MINUTE:
@@ -231,6 +235,15 @@ class Row:
         rated = [v for v in self.visits if v.tokens_a_minute is not None]
         seconds = sum(v.seconds for v in rated)
         return sum(v.tokens for v in rated) * 60 / seconds if seconds else None
+
+
+    @property
+    def share_taken(self) -> float | None:
+        """Percent taken of the tokens seen, each counted once. Shown, not
+        judged: no live round has been played with this count yet."""
+        both = [v.separate for v in self.visits if v.separate]
+        seen = sum(b[0] for b in both)
+        return 100 * sum(b[1] for b in both) / seen if seen else None
 
 
 @dataclass
@@ -294,11 +307,11 @@ class Scoreboard:
     def report(self) -> str:
         """The scoreboard as text for a terminal."""
         words = {True: "pass", False: "FAIL", None: "-"}
-        lines = [f"{'':14s}" + "".join(f"{TITLES[c]:>13s}" for c in CHECKS) + f"{'per min':>9s}"]
+        lines = [f"{'':14s}" + "".join(f"{TITLES[c]:>13s}" for c in CHECKS) + f"{'per min':>9s}{'% taken':>9s}"]
         for r in self.rows:
-            rate = r.tokens_a_minute
+            rate, share = r.tokens_a_minute, r.share_taken
             lines.append(f"{r.field:14s}" + "".join(f"{words[r.result(c)]:>13s}" for c in CHECKS)
-                         + (f"{rate:9.0f}" if rate is not None else f"{'':>9s}"))
+                         + "".join(f"{'' if n is None else round(n):>9}" for n in (rate, share)))
         lines += ["", self.summary(), *self._crab()]
         if self.problems:
             lines += ["", "Fix in this order, one at a time:"]
@@ -312,12 +325,12 @@ class Scoreboard:
     def markdown(self) -> str:
         """The scoreboard for a pull request."""
         marks = {True: "✅", False: "❌", None: "–"}
-        lines = ["| Field | " + " | ".join(TITLES[c] for c in CHECKS) + " | Tokens a minute |",
-                 "|---" * (len(CHECKS) + 2) + "|"]
+        lines = ["| Field | " + " | ".join(TITLES[c] for c in CHECKS) + " | Tokens a minute | % of seen taken |",
+                 "|---" * (len(CHECKS) + 3) + "|"]
         for r in self.rows:
-            rate = r.tokens_a_minute
+            rate, share = r.tokens_a_minute, r.share_taken
             lines.append(f"| {r.field} | " + " | ".join(marks[r.result(c)] for c in CHECKS)
-                         + f" | {'' if rate is None else round(rate)} |")
+                         + "".join(f" | {'' if n is None else round(n)}" for n in (rate, share)) + " |")
         return "\n".join([*lines, "", self.summary(), *self._crab()])
 
     def to_dict(self) -> dict:
@@ -325,6 +338,7 @@ class Scoreboard:
             "clean": self.clean,
             "summary": self.summary(),
             "results": {r.field: {"visits": len(r.visits), "tokens_a_minute": r.tokens_a_minute,
+                                 "share_taken": r.share_taken,
                                  **{c: r.result(c) for c in CHECKS}} for r in self.rows},
             "problems": [dict(field=p.field, check=p.check, cause=p.cause, times=p.times,
                               visits=p.visits, at=p.at) for p in self.problems],

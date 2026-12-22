@@ -109,6 +109,15 @@ def test_dying_to_the_coconut_crab_is_fine_but_nothing_else_is():
     assert score_log(full_round(coconut={"walk": [died], "leaves": "walked off the field"})).clean
 
 
+def test_the_share_of_separate_tokens_is_shown_when_the_log_has_it():
+    lines = [line + "; separate tokens 42, taken 40" if "Trip check" in line else line
+             for line in trip("cactus", 0)]
+    board = score_log(lines, ["cactus"])
+    assert round(board.rows[0].share_taken) == 95 and board.rows[0].passed
+    assert "| 50 | 95 |" in board.markdown() and board.report().splitlines()[1].split()[-2:] == ["50", "95"]
+    assert score_log(trip("cactus", 0), ["cactus"]).rows[0].share_taken is None
+
+
 def test_the_worst_comes_first():
     lines = (trip("rose", 0, tokens=10) + trip("clover", 5, home="Couldn't walk back to the hive from clover")
              + trip("cactus", 10, leaves="walked off the field") + trip("clover", 15))
