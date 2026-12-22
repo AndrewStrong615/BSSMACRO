@@ -92,6 +92,23 @@ def test_a_second_try_is_the_same_visit_and_a_second_lap_isnt():
     assert score_log(lines, ["cactus"]).problems[0].times == 1
 
 
+def test_dying_to_the_coconut_crab_is_fine_but_nothing_else_is():
+    died = "No flowers in sight: we died or were moved. Starting over from the hive."
+    fell = "Lost sight of the flowers we know: we fell, died or were moved."
+    crab = "The Coconut Crab is at (-2, 37); keeping away."
+
+    def coconut(*walk, **more):
+        return score_log(trip("coconut", 0, walk=walk, leaves="walked off the field", **more), ["coconut"])
+
+    for board in (coconut(died), coconut(crab, fell)):
+        assert board.rows[0].passed and not board.problems and not board.untested
+        assert "Coconut Crab ended 1 trip;" in board.report()
+    assert not coconut(fell).rows[0].passed
+    assert not coconut(died, arrive=["Didn't reach coconut (x)."]).rows[0].passed
+    assert not score_log(trip("rose", 0, walk=[died], leaves="walked off the field"), ["rose"]).rows[0].passed
+    assert score_log(full_round(coconut={"walk": [died], "leaves": "walked off the field"})).clean
+
+
 def test_the_worst_comes_first():
     lines = (trip("rose", 0, tokens=10) + trip("clover", 5, home="Couldn't walk back to the hive from clover")
              + trip("cactus", 10, leaves="walked off the field") + trip("clover", 15))

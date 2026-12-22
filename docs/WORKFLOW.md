@@ -33,7 +33,8 @@ Keep the test folder apart from the one andrew opens. Only andrew can decide to 
 | Never stuck | it gets stuck, stands still over 5 s a minute, or hits 4 obstacles within 15 s |
 | Gets home | the walk home misses the hive and the bag is lost |
 
-A dash means the check never got its turn, which isn't a pass. The log's count of tokens *seen* takes
+Dying to the Coconut Crab doesn't count (andrew: nobody should macro Coconut while it's there). A
+dash means the check never got its turn, which isn't a pass. The log's count of tokens *seen* takes
 one token for several, so there is no honest share of "tokens it sees" yet; tokens a minute stands in
 for it. The board also only knows what the log says, and the log has been wrong about where we were
 (stump, round 11), so look at the pictures too before believing a surprising pass. 30 is about three quarters of a usual trip on Dec 22. The limits are at the top of

@@ -7,7 +7,7 @@
   - final17 06:40:24
   frames: frames/final17/cactus
   state: open
-  note: The pictures begin too late to show the walk to the edge.
+  note: The pictures begin 4 s before the edge and are a second apart, too few to replay the walk.
 - id: coconut-stay-1222
   field: coconut
   check: stay
@@ -16,7 +16,8 @@
   - final17 07:00:58
   frames: frames/final17/coconut
   state: open
-  note: Fixed by pull request 49, not merged yet.
+  note: Andrew says dying to the crab is fine, so this isn't worth more work. The dodge in pull
+    request 49 passes the film but still died live, and is off by default.
 - id: pumpkin-stay-1222
   field: pumpkin
   check: stay
@@ -39,14 +40,22 @@
   seen:
   - final17 07:18:14
   state: open
+- id: stump-home-1222-trip-end
+  field: stump
+  check: home
+  cause: the trip ended 18 studs from the start of the way home
+  seen:
+  - final17 06:44:15
+  frames: frames/final17/stump
+  state: open
 - id: stump-home-1222
   field: stump
   check: home
   cause: walk home missed the hive
   seen:
   - final17 06:47:53
-  frames: frames/final17/stump
   state: open
+  note: No "yellow cannon" prompt was found, so E was pressed in the wrong place.
 - id: pumpkin-moving-1222
   field: pumpkin
   check: moving
@@ -61,13 +70,6 @@
   seen:
   - final17 06:23:03
   state: fixed
-- id: coconut-tokens-1222
-  field: coconut
-  check: tokens
-  cause: picked up too few tokens
-  seen:
-  - final17 07:00:58
-  state: open
 - id: strawberry-tokens-1222
   field: strawberry
   check: tokens

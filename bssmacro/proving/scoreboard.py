@@ -11,7 +11,9 @@ one played before this existed. The checks, in the order of a trip:
 
 A check that never got its turn (no walk home after a fall) is "untested",
 which is not a pass. A field passes when all five were tested and none failed
-on any visit.
+on any visit. One exception: dying to the Coconut Crab is fine (andrew, Dec 22:
+nobody should macro Coconut while it's there), so such a trip counts only up
+to that point, and what it leaves untested doesn't hold the field back.
 """
 
 from __future__ import annotations
@@ -63,6 +65,8 @@ class Visit:
     walking_home: bool = False
     lost_why: str = ""              # what the walk said just before it gave up
     bumps: list[float] = field(default_factory=list)
+    crab: bool = False              # the Coconut Crab was seen
+    excused: bool = False           # ... and ended the trip
 
     @property
     def tokens_a_minute(self) -> float | None:
@@ -97,7 +101,8 @@ _LINE = re.compile(r"^(\d\d:\d\d:\d\d) (\w+)\s+(.*)$")
 _OUT = re.compile(r"Travelling: hive_to_(.+?)(?: \(cannon\))?$")
 _HOME = re.compile(r"Travelling: .+_to_hive(?: \(cannon\))?$")
 _CHECK = re.compile(r"Trip check .+?: tokens taken (\{.*?\});(?:.*standing still ([\d.]+) s)?")
-_WHY_LOST = (("No flowers in sight", "died or was thrown out of the field"),
+_DIED = "died or was thrown out of the field"
+_WHY_LOST = (("No flowers in sight", _DIED),
              ("Lost sight of the flowers", "fell or lost its place"),
              ("we're in another field", "fell into another field"),
              ("Can't read the screen", "couldn't read the screen"))
@@ -156,6 +161,8 @@ class Scorer:
         elif level == "ERROR" and text.startswith("Task failed"):
             self.visit = None
             return v.fail("moving", "the macro crashed", at)
+        elif text.startswith("The Coconut Crab is at"):
+            v.crab = True
         else:
             v.lost_why = next((why for said, why in _WHY_LOST if said in text), v.lost_why)
         return []
@@ -164,6 +171,10 @@ class Scorer:
     def _left(v: Visit, at: str, reason: str) -> list[Failure]:
         v.seconds = _between(v.gathering, at) if v.gathering else 0.0
         if reason.startswith("walked off the field"):
+            # Versions that don't look for the crab yet only show the death.
+            if v.field == "coconut" and (v.crab or v.lost_why == _DIED):
+                v.excused = True
+                return []
             return v.fail("stay", v.lost_why or "walked off the field", at)
         if not reason.startswith(("stopped", "disconnected")):
             if v.seconds >= SHORT_TRIP:
@@ -177,6 +188,8 @@ class Scorer:
 
     @staticmethod
     def _trip(v: Visit, at: str, trip: re.Match) -> list[Failure]:
+        if v.excused:
+            return []
         new = []
         v.tokens = sum(ast.literal_eval(trip[1]).values())
         if v.tokens_a_minute is not None:
@@ -205,8 +218,13 @@ class Row:
         return all(tried) if tried else None
 
     @property
+    def excused(self) -> bool:
+        return any(v.excused for v in self.visits)
+
+    @property
     def passed(self) -> bool:
-        return all(self.result(c) is True for c in CHECKS)
+        results = [self.result(c) for c in CHECKS]
+        return False not in results and (None not in results or self.excused)
 
     @property
     def tokens_a_minute(self) -> float | None:
@@ -253,7 +271,8 @@ class Scoreboard:
 
     @property
     def untested(self) -> list[tuple[str, str]]:
-        return [(r.field, c) for r in self.rows for c in CHECKS if r.result(c) is None]
+        return [(r.field, c) for r in self.rows for c in CHECKS
+                if r.result(c) is None and not r.excused]
 
     @property
     def clean(self) -> bool:
@@ -267,6 +286,11 @@ class Scoreboard:
         return f"{good} of {len(self.rows)} fields pass" + (
             ": a clean round." if self.clean else ".")
 
+    def _crab(self) -> list[str]:
+        times = sum(v.excused for v in self.visits)
+        return [f"The Coconut Crab ended {times} trip{'s' * (times > 1)}; that doesn't count."] \
+            if times else []
+
     def report(self) -> str:
         """The scoreboard as text for a terminal."""
         words = {True: "pass", False: "FAIL", None: "-"}
@@ -275,7 +299,7 @@ class Scoreboard:
             rate = r.tokens_a_minute
             lines.append(f"{r.field:14s}" + "".join(f"{words[r.result(c)]:>13s}" for c in CHECKS)
                          + (f"{rate:9.0f}" if rate is not None else f"{'':>9s}"))
-        lines += ["", self.summary()]
+        lines += ["", self.summary(), *self._crab()]
         if self.problems:
             lines += ["", "Fix in this order, one at a time:"]
             lines += [f"{n:3d}. {p.field}: {p.cause} ({p.times} of {p.visits} visits, "
@@ -294,7 +318,7 @@ class Scoreboard:
             rate = r.tokens_a_minute
             lines.append(f"| {r.field} | " + " | ".join(marks[r.result(c)] for c in CHECKS)
                          + f" | {'' if rate is None else round(rate)} |")
-        return "\n".join([*lines, "", self.summary()])
+        return "\n".join([*lines, "", self.summary(), *self._crab()])
 
     def to_dict(self) -> dict:
         return {
