@@ -104,3 +104,11 @@
   - cmpA 12:05:03
   frames: frames/cmpA/mushroom_off
   state: fixed
+- id: cactus-stay-1222-2
+  field: cactus
+  check: stay
+  cause: took the field next door for its own and walked there
+  seen:
+  - 20261222-1313-98b99fa 13:36:07
+  frames: rounds/20261222-1313-98b99fa/failures/133607-cactus-stay
+  state: fixed

@@ -83,3 +83,17 @@ def test_a_camera_close_to_the_caps_doesnt_end_the_trip(make_game, clock):
         make_game(), clock, "mushroom", "frames/cmpA/mushroom_off", "runs/cmpA.log",
         until="120505")]
     assert names[-1] > "120504"
+
+
+@pytest.mark.live_case("cactus-stay-1222-2")
+def test_cactus_stays_our_field_when_its_flowers_are_used_up(make_game, clock):
+    # From 13:35:30 the field next door passed for cactus, and at 13:36:04 it
+    # walked there, straight over the edge.
+    far = 0.0
+    for _name, r in film.play(make_game(), clock, "cactus",
+                              "rounds/20261222-1313-98b99fa/failures/133607-cactus-stay",
+                              "rounds/20261222-1313-98b99fa/macro.log"):
+        x, z = r.map.centre(*r.map.home)
+        far = max(far, abs(x - 16.0), abs(z - 14.0))
+    assert far <= 30.0 and r.map.is_safe(20.0, 40.0)
+    assert not r.map.on_field(90.0, 8.0)
