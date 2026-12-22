@@ -460,7 +460,7 @@ class Game:
         if method == "walk" and self.current_field:
             field = self.current_field
             self.mover.walk_to(0, 0)   # back to where the route into the field ended
-            if self.travel(f"{field}_to_hive", from_reset=False) and self.find_own_hive():
+            if self._travel_home(field) and self.find_own_hive():
                 self.at_hive = True
                 self.current_field = None
                 return
@@ -469,6 +469,33 @@ class Game:
             self.stats.add("lost walks home")
         self.current_field = None
         self.reset_character()
+
+    def _travel_home(self, field: str) -> bool:
+        """Play ``<field>_to_hive``, stopping early if we pass our own hive.
+
+        Live (Dec 22) the walk home from clover went right past our hive
+        (pad 6, next door) and on to the Shop; stopping where "Make Honey"
+        shows keeps the bag however the rest of the route would have gone.
+        """
+        last = [0.0]
+
+        def watch() -> None:
+            now = self.control.now()
+            if now - last[0] < 0.25:
+                return
+            last[0] = now
+            if vision.make_honey_prompt_visible(self.grab()):
+                raise _AtOwnHive
+
+        old, self.mover.guard = self.mover.guard, watch
+        try:
+            return self.travel(f"{field}_to_hive", from_reset=False)
+        except _AtOwnHive:
+            self.inp.release_all()
+            log.info("Passed our own hive on the way home; stopping there.")
+            return True
+        finally:
+            self.mover.guard = old
 
     def find_own_hive(self) -> bool:
         """From the hive row, walk along the pads to our hive's "Make Honey".
@@ -482,6 +509,8 @@ class Game:
             return n * 4.0 / speed
 
         if vision.make_honey_prompt_visible(self.grab()):
+            return True
+        if self._sweep_row_from_ramp_end():
             return True
         # Natro's walk paths end at one end of the hive row and it then walks
         # along the row (nm_findHiveSlot). Our dead reckoning ends a little
@@ -497,6 +526,36 @@ class Game:
                     return True
                 self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
                 walked += HIVE_SCAN_STEP_TILES
+        return False
+
+    def _sweep_row_from_ramp_end(self) -> bool:
+        """Line up on the hive wall and the ramp end, then walk the pads.
+
+        The way the hive claim finds hives (checked live from the spawn pad):
+        into the hive wall until it stops us, along the wall until the ramp
+        end stops us (level with hive 1), out onto the pads, then along every
+        pad watching for our "Make Honey". Walks home end a few tiles off
+        (live, Dec 22: mushroom at the red cannon, clover by pad 6), and the
+        solid stops take out that error.
+        """
+        speed = self.cfg.character.walkspeed
+
+        def tiles(n: float) -> float:
+            return n * 4.0 / speed
+
+        self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
+        if vision.make_honey_prompt_visible(self.grab()):
+            return True
+        walk_to_ramp(self.mover, speed, HIVE_COUNT)   # overshoot: stops at the ramp end
+        self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
+        walked = 0.0
+        end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
+        while walked <= end:
+            if vision.make_honey_prompt_visible(self.grab()):
+                log.info("Found our hive along the row from the ramp end.")
+                return True
+            self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
+            walked += HIVE_SCAN_STEP_TILES
         return False
 
     # --------------------------------------------------------- gathering
@@ -773,3 +832,7 @@ def choose_server(servers: list[dict], visited: set[str],
                if s.get("id") not in visited
                and s.get("playing", 0) < s.get("maxPlayers", 6)]
     return rng.choice(options) if options else None
+
+
+class _AtOwnHive(Exception):
+    """Raised from the walk home's guard when "Make Honey" shows."""

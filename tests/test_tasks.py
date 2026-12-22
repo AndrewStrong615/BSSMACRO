@@ -1022,3 +1022,40 @@ def test_walk_to_prompt_sweeps_back_then_presses_anyway(make_game, monkeypatch):
     assert game.walk_to_prompt("yellow cannon", ["d"], ["a"], 1) is False
     assert game.inp.pressed_keys().count("e") == 1
 
+
+
+def test_walk_home_stops_at_our_hive_on_the_way(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    looks = {"n": 0}
+
+    def seen(frame):
+        looks["n"] += 1
+        return looks["n"] >= 3
+
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+
+    def long_walk(name, from_reset=True, walk=False):
+        game.mover.hold(["w"], 30.0)
+        raise AssertionError("the walk should have stopped at the hive")
+
+    game.travel = long_walk
+    assert game._travel_home("clover") is True
+    assert game.mover.guard is None
+
+
+def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    looks = {"n": 0}
+
+    def seen(frame):
+        looks["n"] += 1
+        return looks["n"] >= 6
+
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+    assert game.find_own_hive() is True
+    keys = game.inp.pressed_keys()
+    assert keys[0] == "w" and keys.index("d") < keys.index("s") < keys.index("a")
