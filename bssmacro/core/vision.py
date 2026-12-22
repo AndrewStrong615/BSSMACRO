@@ -84,11 +84,32 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     rows = frame[:min(h, max(int(search_rows), dy + 1)), max(0, x - 1):x + 2]
     if rows.size == 0:
         return None
-    pixels = rows.reshape(-1, 3).astype(np.float32)
-    d = np.linalg.norm(pixels[:, None, :] - _BP_RGB[None, :, :], axis=2)
-    best = np.unravel_index(int(np.argmin(d)), d.shape)
-    if d[best] <= max_distance:
-        return int(_BP_PCTS[best[1]])
+    # The meter fill is a flat colour a few rows tall, inside the light
+    # pollen box. The game world shows above and below the box, and live
+    # (Dec 22, round 11) a red mushroom cap and red flowers there read as a
+    # full bag seconds after arriving with an empty one (mushroom, mountain
+    # top, pepper, cactus). So only a run of matching rows with the box's
+    # light frame just above and just below it counts.
+    middle = rows[:, rows.shape[1] // 2].astype(np.float32)
+    d = np.linalg.norm(middle[:, None, :] - _BP_RGB[None, :, :], axis=2)
+    dist = d.min(axis=1)
+    light = middle.min(axis=1) >= METER_FRAME_LIGHT
+    best_pct, best_mean = None, float("inf")
+    start = None
+    for r in range(len(dist) + 1):
+        if r < len(dist) and dist[r] <= max_distance:
+            start = r if start is None else start
+            continue
+        if start is not None and r - start >= METER_MIN_ROWS:
+            framed = (light[max(0, start - METER_FRAME_ROWS):start].any()
+                      and light[r:r + METER_FRAME_ROWS].any())
+            mean = float(dist[start:r].mean())
+            if framed and mean < best_mean:
+                best_mean = mean
+                best_pct = backpack_color_percent(middle[start:r].mean(axis=0))[0]
+        start = None
+    if best_pct is not None:
+        return best_pct
     # An empty meter shows no fill color, just its flat grey field
     # (about 107,107,107). Roblox's top bar is a lighter grey (~118), so
     # demand a close match over a run of rows the height of the meter.
@@ -98,6 +119,19 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     grey = (np.abs(column - EMPTY_METER_GREY).max(axis=1) <= EMPTY_METER_TOLERANCE)
     if _longest_run(grey) >= EMPTY_METER_MIN_ROWS:
         return 0
+    # Inside the pollen box the field may be tinted more by what's behind it
+    # (118,100,101 over a red mushroom cap, live): allow more there.
+    tinted = (np.abs(column - EMPTY_METER_GREY).max(axis=1) <= EMPTY_METER_FRAMED_TOLERANCE)
+    start = None
+    for r in range(len(tinted) + 1):
+        if r < len(tinted) and tinted[r]:
+            start = r if start is None else start
+            continue
+        if (start is not None and r - start >= EMPTY_METER_MIN_ROWS
+                and light[max(0, start - METER_FRAME_ROWS):start].any()
+                and light[r:r + METER_FRAME_ROWS].any()):
+            return 0
+        start = None
     return None
 
 
@@ -121,7 +155,11 @@ def pollen_counter(frame: np.ndarray) -> np.ndarray:
     # arrival check fail (live, Dec 21).
     c = crop.astype(np.int16)
     blue = (np.abs(c - PROMPT_BLUE).max(axis=2) <= 14)
-    cols = np.nonzero(blue.sum(axis=0) >= 2)[0]
+    # A prompt box covers the counter's rows top to bottom; the sky only
+    # shows in the few rows above and below the pollen box. Live (Dec 22,
+    # pineapple) sky of 69,132,191 matched in 7 of 43 rows, hid the whole
+    # counter and made two good landings count as misses.
+    cols = np.nonzero(blue.sum(axis=0) >= max(2, crop.shape[0] // 2))[0]
     if cols.size:
         pad = max(4, crop.shape[1] // 40)
         text[:, max(0, cols.min() - pad):cols.max() + pad + 1] = COUNTER_HIDDEN
@@ -143,8 +181,12 @@ def counter_changed(a: np.ndarray | None, b: np.ndarray, fraction: float = 0.004
     return bool(((a != b) & seen).sum() / seen.sum() > fraction)
 
 
+METER_MIN_ROWS = 5            # the fill is 7 rows tall at 720p, 29 at 1529
+METER_FRAME_LIGHT = 180       # the pollen box round the meter: 206-237 live
+METER_FRAME_ROWS = 5
 EMPTY_METER_GREY = 107
 EMPTY_METER_MIN_ROWS = 12
+EMPTY_METER_FRAMED_TOLERANCE = 20
 EMPTY_METER_TOLERANCE = 9
 
 

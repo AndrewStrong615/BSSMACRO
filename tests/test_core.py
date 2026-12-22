@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -384,3 +385,39 @@ def test_prompt_box_over_the_counter_hides_it():
     f[20:60, 1280 + 120:1280 + 260] = (68, 124, 197)
     m = vision.pollen_counter(f)
     assert (m == vision.COUNTER_HIDDEN).any()
+
+
+_METER_DIR = Path(__file__).parent / "data" / "meter"
+
+
+@pytest.mark.parametrize("name, pct", [
+    ("mushroom_cap_empty", 0),           # red cap above the box read 100%
+    ("mountain_top_flowers_empty", 0),   # red flowers below the box read 95%
+    ("hive_empty", 0),                   # read 85%: "Backpack stuck at 85%"
+    ("cactus_empty", 0),
+    ("overfull", 100),
+    ("red_field_89pct", 90),
+    ("green_45pct", 45),
+])
+def test_backpack_on_live_frames(name, pct):
+    """The top of the screen (Dec 22, round 11, 2560x1529), around the meter."""
+    from PIL import Image
+
+    frame = np.asarray(Image.open(_METER_DIR / f"{name}.png").convert("RGB"))
+    assert vision.backpack_percent(frame) == pct
+
+
+def test_pineapple_sky_round_the_counter_is_not_a_prompt():
+    """Live (Dec 22): pollen 612 -> 140,836 after the cannon to pineapple."""
+    from PIL import Image
+
+    d = Path(__file__).parent / "data" / "counter"
+    a, b = (np.asarray(Image.open(d / f"pineapple_{k}.png").convert("RGB")) for k in "ab")
+    full = np.zeros((1529, 2560, 3), np.uint8)
+    masks = []
+    for top in (a, b):
+        f = full.copy()
+        f[:80] = top
+        masks.append(vision.pollen_counter(f))
+    assert not (masks[0] == vision.COUNTER_HIDDEN).any()
+    assert vision.counter_changed(masks[0], masks[1])
