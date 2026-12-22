@@ -60,7 +60,7 @@ class GatherSettings:
     # Leave-the-field guard: if the pollen counter stops moving this many
     # seconds while walking (collector held), step back the way we came.
     # 0 turns it off.
-    field_guard_seconds: float = 2.0
+    field_guard_seconds: float = 6.0
     disable_gathering: bool = False
     fast_pine_return: bool = False
 
@@ -85,6 +85,8 @@ class AIGatherSettings:
     # after every detour, 3 of 3 trips stayed on the field and got home.
     coin_detours: bool = True
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
+    overview: bool = True           # look straight down while gathering: most of the field in view, no look-arounds
+    overview_pitch: int = 10        # PageUp presses for the overview (10 reaches the top-down limit)
     # There are no fixed gather patterns: in the field the macro always
     # decides where to walk itself.
     # "hop": move like top boosters do in their videos (see
@@ -95,7 +97,7 @@ class AIGatherSettings:
     # token in reach, or else to the part of the field we've left longest
     # (its flowers have grown back most), within the field guard's safe box.
     style: str = "smart"            # smart (no fixed path) or hop (pro boost movement)
-    hop_reach: float = 8.0          # hop: take tokens up to this many studs away
+    hop_reach: float = 16.0         # hop: take tokens up to this many studs away
     hop_length: float = 4.0         # hop: studs per step when no token is in reach
     hop_max_per_minute: int = 20    # hop: token grabs per minute at most
     look_every: float = 4.0         # hop: seconds between looks round (0 = never turn)

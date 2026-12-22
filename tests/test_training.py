@@ -313,6 +313,8 @@ def _hop_game(make_game, monkeypatch, detector, color="red"):
     game = make_game()
     game.cfg.ai.style = "hop"
     game.cfg.ai.hive_color = color
+    game.cfg.ai.overview = False      # these check the tilted view and its look-arounds
+    game.cfg.ai.hop_reach = 8.0
     return game
 
 

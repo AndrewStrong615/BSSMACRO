@@ -687,6 +687,33 @@ def draw_quest_book(frame: np.ndarray, rows: list[str]) -> np.ndarray:
 # ------------------------------------------------------------ off field
 OFF_FIELD_SCORE = 0.15
 
+# Where things are in the gather view. "tilted" is the usual camera two
+# steps down; "overview" looks straight down (PageUp to the top) at the
+# game's farthest zoom, which shows ~146 x 87 studs: the whole width of
+# every field and most of its depth (live, Dec 21: one 4-stud flower tile
+# is ~70 px across there, 0.057 studs a pixel, the same both ways, and the
+# player stands in the middle). Boxes are (top, bottom, left, right) as
+# shares of the window; vscale is how far up/down the screen a stud reaches
+# compared with left/right.
+VIEWS = {
+    "tilted": {"player": (0.50, 0.53), "feet": (0.44, 0.62, 0.40, 0.60),
+               "patch": (0.45, 0.85, 0.20, 0.80), "ahead": (0.05, 0.17), "vscale": 0.7,
+               "studs_per_pixel": 0.06},
+    "overview": {"player": (0.50, 0.50), "feet": (0.43, 0.57, 0.458, 0.542),
+                 "patch": (0.25, 0.75, 0.25, 0.75), "ahead": (0.035, 0.12), "vscale": 1.0,
+                 "studs_per_pixel": 0.057},
+}
+_VIEW = {"name": "tilted"}
+
+
+def set_view(name: str) -> None:
+    """Which gather camera the checks below should assume."""
+    _VIEW["name"] = name if name in VIEWS else "tilted"
+
+
+def view() -> dict:
+    return VIEWS[_VIEW["name"]]
+
 
 def off_field_score(frame: np.ndarray) -> float:
     """How much of the ground round the player is plain grass or dirt path.
@@ -698,7 +725,8 @@ def off_field_score(frame: np.ndarray) -> float:
     the grass behind us while we were still on the field (pumpkin, Dec 21).
     """
     h, w = frame.shape[:2]
-    reg = frame[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60), :3].astype(np.int16)
+    t, b_, l, r_ = view()["feet"]
+    reg = frame[int(h * t):int(h * b_), int(w * l):int(w * r_), :3].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
     path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
@@ -709,7 +737,8 @@ def draw_off_field(frame: np.ndarray) -> np.ndarray:
     """Test helper: plain grass round the player."""
     out = frame.copy()
     h, w = out.shape[:2]
-    out[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60)] = (80, 140, 55)
+    t, b, l, r = view()["feet"]
+    out[int(h * t):int(h * b), int(w * l):int(w * r)] = (80, 140, 55)
     return out
 
 
@@ -743,7 +772,8 @@ def different_flowers(base, now) -> bool:
 def ground_patch(frame: np.ndarray) -> np.ndarray:
     """A small grey copy of the ground round the player, to compare looks."""
     h, w = frame.shape[:2]
-    reg = frame[int(h * 0.45):int(h * 0.85), int(w * 0.2):int(w * 0.8), :3]
+    t, b, l, r = view()["patch"]
+    reg = frame[int(h * t):int(h * b), int(w * l):int(w * r), :3]
     step = max(1, reg.shape[1] // 160)
     return reg[::step, ::step].mean(axis=2).astype(np.float32)
 
@@ -779,20 +809,23 @@ def _plain_fraction(reg: np.ndarray) -> float:
     return float(grass.mean() + path.mean())
 
 
-def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17,
+def edge_ahead(frame: np.ndarray, keys, near: float | None = None, far: float | None = None,
                at: tuple[float, float] | None = None) -> float:
     """How much of the ground just ahead of the player, the way ``keys``
     walk, is grass or path: from ``near`` to ``far`` of the screen width out
     (up and down the screen are foreshortened, so those reach 0.7 as far).
     andrew wants the macro to turn before it leaves the field, not after.
     ``at`` is where the player stands on screen (``PLAYER_AT`` if not given)."""
-    at = at or PLAYER_AT
+    v = view()
+    at = at or (v["player"] if _VIEW["name"] != "tilted" else PLAYER_AT)
+    near = v["ahead"][0] if near is None else near
+    far = v["ahead"][1] if far is None else far
     dx = sum(KEY_DIRS[k][0] for k in keys if k in KEY_DIRS)
     dy = sum(KEY_DIRS[k][1] for k in keys if k in KEY_DIRS)
     if dx == 0 and dy == 0:
         return 0.0
     n = (dx * dx + dy * dy) ** 0.5
-    dx, dy = dx / n, dy / n * 0.7
+    dx, dy = dx / n, dy / n * v["vscale"]
     h, w = frame.shape[:2]
     px, py = at[0] * w, at[1] * h
     half = 0.04 * w
@@ -807,3 +840,14 @@ def edge_ahead(frame: np.ndarray, keys, near: float = 0.05, far: float = 0.17,
     if x1 - x0 < 4 or y1 - y0 < 4:
         return 0.0
     return _plain_fraction(frame[y0:y1, x0:x1, :3].astype(np.int16))
+
+
+def on_plain_ground(frame: np.ndarray, x: float, y: float, radius: int = 40) -> bool:
+    """Whether the screen point (x, y) is on grass or path, not a field:
+    a token lying there isn't worth walking off the field for."""
+    h, w = frame.shape[:2]
+    x0, x1 = max(0, int(x) - radius), min(w, int(x) + radius)
+    y0, y1 = max(0, int(y) - radius), min(h, int(y) + radius)
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return False
+    return _plain_fraction(frame[y0:y1, x0:x1, :3].astype(np.int16)) >= 0.3
