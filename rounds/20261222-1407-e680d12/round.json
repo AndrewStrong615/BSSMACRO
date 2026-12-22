@@ -1,0 +1,101 @@
+{
+  "commit": "e680d12fb43ceb301913f3470512b7e902516fd5",
+  "changed": false,
+  "started": "2026-12-22 14:07",
+  "fields": [
+    "mushroom",
+    "bamboo",
+    "blue flower"
+  ],
+  "laps": 2,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "0 of 3 fields pass.",
+  "results": {
+    "mushroom": {
+      "visits": 2,
+      "tokens_a_minute": 37.45945945945946,
+      "share_taken": 31.98707592891761,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "bamboo": {
+      "visits": 2,
+      "tokens_a_minute": 41.02564102564103,
+      "share_taken": 17.449664429530202,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": false
+    },
+    "blue flower": {
+      "visits": 2,
+      "tokens_a_minute": 42.58064516129032,
+      "share_taken": 18.848167539267017,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": false
+    }
+  },
+  "problems": [
+    {
+      "field": "bamboo",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 2,
+      "visits": 2,
+      "at": [
+        "14:22:13",
+        "14:44:15"
+      ]
+    },
+    {
+      "field": "blue flower",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 2,
+      "visits": 2,
+      "at": [
+        "14:30:15",
+        "14:52:00"
+      ]
+    },
+    {
+      "field": "bamboo",
+      "check": "moving",
+      "cause": "kept bumping into something",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "14:38:29"
+      ]
+    },
+    {
+      "field": "blue flower",
+      "check": "moving",
+      "cause": "kept bumping into something",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "14:48:02"
+      ]
+    },
+    {
+      "field": "mushroom",
+      "check": "moving",
+      "cause": "kept bumping into something",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "14:33:20"
+      ]
+    }
+  ]
+}

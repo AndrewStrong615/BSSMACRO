@@ -1,0 +1,400 @@
+14:24:53 DEBUG   Roam at (50.7, 12.5) heading (-1, 1), tracked, 241 ms old, pace 0.91
+14:24:54 DEBUG   Roam at (32.8, 33.1) heading (-1, -1), tracked, 175 ms old, pace 0.91
+14:24:54 DEBUG   Roam at (18.3, 21.8) heading (1, 0), tracked, 125 ms old, pace 0.91
+14:24:54 DEBUG   Roam at (24.4, 17.9) heading (1, -1), tracked, 245 ms old, pace 0.91
+14:24:54 DEBUG   Roam at (46.8, 8.6) heading (-1, -1), tracked, 157 ms old, pace 0.91
+14:24:55 DEBUG   Roam at (52.4, -3.3) heading (0, -1), tracked, 267 ms old, pace 0.91
+14:24:55 DEBUG   Roam at (40.0, -33.1) heading (-1, 1), tracked, 214 ms old, pace 0.91
+14:24:56 DEBUG   Roam at (16.7, -17.3) heading (1, -1), tracked, 168 ms old, pace 0.91
+14:24:56 DEBUG   Roam at (27.1, -27.8) heading (1, 1), tracked, 213 ms old, pace 0.91
+14:24:56 DEBUG   Roam at (44.8, -21.8) heading (-1, -1), tracked, 211 ms old, pace 0.91
+14:24:56 DEBUG   Roam at (37.8, -27.4) heading (1, 1), tracked, edge in 21, 131 ms old, pace 0.91
+14:24:57 DEBUG   Roam at (32.6, -32.5) heading (-1, -1), tracked, 194 ms old, pace 0.91
+14:24:57 DEBUG   Roam at (31.1, -34.1) heading (0, 1), tracked, 129 ms old, pace 0.91
+14:24:57 INFO    Blocked at (31, -26) walking w; going round.
+14:24:57 DEBUG   Roam at (24.5, -36.6) heading (-1, 1), tracked, 199 ms old, pace 0.91
+14:24:57 DEBUG   Roam at (36.0, -30.4) heading (-1, 1), tracked, 182 ms old, pace 0.91
+14:24:58 DEBUG   Roam at (25.3, -19.1) heading (-1, 0), tracked, 125 ms old, pace 0.91
+14:24:58 DEBUG   Roam at (13.2, -16.2) heading (1, -1), tracked, 170 ms old, pace 0.91
+14:24:58 DEBUG   Roam at (10.4, -22.0) heading (-1, 1), tracked, 180 ms old, pace 0.91
+14:24:58 DEBUG   Roam at (8.2, -19.8) heading (1, 0), keys only, 181 ms old, pace 0.91
+14:24:59 DEBUG   Roam at (11.4, -22.6) heading (1, 0), tracked, 184 ms old, pace 0.91
+14:24:59 INFO    Blocked at (23, -23) walking d; going round.
+14:24:59 DEBUG   Roam at (25.5, -20.5) heading (-1, 1), tracked, 131 ms old, pace 0.91
+14:24:59 DEBUG   Roam at (28.0, -16.1) heading (1, 1), tracked, 207 ms old, pace 0.91
+14:25:00 DEBUG   Roam at (25.0, -1.3) heading (0, -1), tracked, 190 ms old, pace 0.91
+14:25:00 DEBUG   Roam at (28.3, -10.9) heading (1, 1), keys only, edge in 19, 162 ms old, pace 0.91
+14:25:00 DEBUG   Roam at (40.7, 1.1) heading (0, 1), tracked, 232 ms old, pace 0.91
+14:25:00 DEBUG   Roam at (54.0, 17.7) heading (-1, 1), tracked, 135 ms old, pace 0.91
+14:25:01 DEBUG   Roam at (45.7, 25.6) heading (-1, -1), keys only, zoomed 2.35, 217 ms old, pace 0.91
+14:25:01 DEBUG   Roam at (32.1, 14.9) heading (0, 1), keys only, edge in 5, 149 ms old, pace 0.91
+14:25:01 DEBUG   Roam at (34.2, 23.6) heading (0, 1), keys only, zoomed 2.92, 182 ms old, pace 0.91
+14:25:02 DEBUG   Roam at (36.2, 32.3) heading (0, -1), tracked, zoomed 2.95, 210 ms old, pace 0.91
+14:25:02 DEBUG   Roam at (36.2, 23.5) heading (1, 0), keys only, zoomed 2.29, edge in 3, 186 ms old, pace 0.91
+14:25:02 DEBUG   Roam at (43.7, 29.6) heading (-1, -1), tracked, zoomed 1.89, 166 ms old, pace 0.91
+14:25:02 DEBUG   Roam at (32.6, 18.6) heading (1, -1), keys only, 194 ms old, pace 0.91
+14:25:03 DEBUG   Roam at (40.7, 8.7) heading (0, 1), tracked, zoomed 3.77, 202 ms old, pace 0.91
+14:25:03 DEBUG   Roam at (42.4, 18.7) heading (0, -1), keys only, zoomed 2.78, 187 ms old, pace 0.91
+14:25:04 DEBUG   Roam at (51.5, 4.4) heading (0, 1), tracked, zoomed 2.12, 260 ms old, pace 0.91
+14:25:04 DEBUG   Roam at (47.8, 13.3) heading (-1, 0), keys only, zoomed 1.74, 197 ms old, pace 0.91
+14:25:04 DEBUG   Roam at (29.9, 11.1) heading (1, -1), keys only, zoomed 2.91, 210 ms old, pace 0.91
+14:25:05 DEBUG   Roam at (40.1, -15.4) heading (0, -1), tracked, zoomed 1.23, 217 ms old, pace 0.91
+14:25:05 DEBUG   Roam at (44.2, -12.8) heading (-1, 1), tracked, zoomed 1.11, 184 ms old, pace 0.91
+14:25:05 DEBUG   Roam at (44.6, -24.0) heading (-1, 1), tracked, 140 ms old, pace 0.91
+14:25:05 DEBUG   Roam at (34.4, -16.7) heading (-1, 1), tracked, 152 ms old, pace 0.89
+14:25:06 DEBUG   Roam at (24.3, -6.7) heading (1, 1), tracked, 202 ms old, pace 0.89
+14:25:06 DEBUG   Roam at (30.1, 7.8) heading (0, 1), tracked, 155 ms old, pace 0.89
+14:25:06 DEBUG   Roam at (42.8, 13.6) heading (1, -1), tracked, edge in 17, 215 ms old, pace 0.89
+14:25:06 DEBUG   Roam at (44.4, 18.7) heading (-1, 0), keys only, 131 ms old, pace 0.89
+14:25:07 DEBUG   Roam at (31.2, 18.7) heading (-1, 1), keys only, 277 ms old, pace 0.89
+14:25:07 DEBUG   Roam at (15.3, 31.7) heading (-1, -1), keys only, zoomed 3.86, 213 ms old, pace 0.89
+14:25:08 DEBUG   Roam at (1.1, 23.9) heading (1, -1), keys only, zoomed 2.86, 235 ms old, pace 0.89
+14:25:08 DEBUG   Roam at (10.9, 7.9) heading (-1, 0), keys only, zoomed 2.24, edge in 11, 150 ms old, pace 0.89
+14:25:08 DEBUG   Roam at (-3.5, 10.2) heading (1, 1), keys only, zoomed 1.75, edge in 9, 232 ms old, pace 0.89
+14:25:08 DEBUG   Can't see our place at (44, 19); keeping off it.
+14:25:09 DEBUG   Roam at (13.0, 21.4) heading (1, -1), keys only, zoomed 1.47, edge in 7, 198 ms old, pace 0.89
+14:25:09 DEBUG   Roam at (24.1, 21.2) heading (-1, 0), tracked, zoomed 1.26, 200 ms old, pace 0.89
+14:25:09 DEBUG   Roam at (11.1, 16.5) heading (1, -1), tracked, zoomed 1.12, edge in 17, 259 ms old, pace 0.89
+14:25:10 DEBUG   Roam at (17.9, 2.7) heading (-1, -1), tracked, 191 ms old, pace 0.89
+14:25:10 DEBUG   Roam at (9.8, -10.5) heading (1, -1), tracked, 170 ms old, pace 0.89
+14:25:10 DEBUG   Roam at (11.9, -23.1) heading (0, 1), tracked, 228 ms old, pace 0.89
+14:25:11 DEBUG   Roam at (19.3, -19.9) heading (1, -1), tracked, 129 ms old, pace 0.89
+14:25:11 DEBUG   Roam at (27.6, -26.4) heading (-1, 1), keys only, 199 ms old, pace 0.89
+14:25:11 DEBUG   Roam at (32.8, -23.0) heading (-1, 0), tracked, 155 ms old, pace 0.89
+14:25:11 DEBUG   Roam at (22.1, -23.0) heading (0, 1), tracked, 181 ms old, pace 0.89
+14:25:12 DEBUG   Roam at (16.4, -11.1) heading (-1, 1), tracked, 151 ms old, pace 0.89
+14:25:12 DEBUG   Roam at (9.1, 1.4) heading (0, 1), tracked, 145 ms old, pace 0.89
+14:25:12 DEBUG   Roam at (0.5, 14.4) heading (0, 1), tracked, 158 ms old, pace 0.89
+14:25:12 DEBUG   Roam at (0.6, 31.1) heading (1, -1), tracked, 133 ms old, pace 0.89
+14:25:12 DEBUG   Roam at (6.8, 30.9) heading (1, 0), tracked, 138 ms old, pace 0.89
+14:25:13 DEBUG   Roam at (18.8, 23.3) heading (1, -1), tracked, 199 ms old, pace 0.89
+14:25:13 DEBUG   Roam at (37.0, 21.8) heading (1, -1), tracked, edge in 19, 174 ms old, pace 0.89
+14:25:13 DEBUG   Roam at (50.3, 8.4) heading (0, -1), tracked, 166 ms old, pace 0.89
+14:25:14 DEBUG   Roam at (52.6, -8.4) heading (0, -1), tracked, 173 ms old, pace 0.89
+14:25:14 DEBUG   Roam at (48.8, -20.4) heading (-1, 0), tracked, 175 ms old, pace 0.89
+14:25:14 DEBUG   Roam at (34.7, -25.5) heading (-1, 1), tracked, 195 ms old, pace 0.89
+14:25:14 DEBUG   Roam at (34.7, -30.6) heading (-1, 1), tracked, 143 ms old, pace 0.89
+14:25:15 DEBUG   Roam at (37.2, -26.7) heading (-1, 1), tracked, 166 ms old, pace 0.89
+14:25:15 DEBUG   Roam at (30.6, -12.5) heading (-1, 1), tracked, 142 ms old, pace 0.89
+14:25:15 DEBUG   Roam at (20.6, -2.5) heading (-1, 1), tracked, 166 ms old, pace 0.92
+14:25:15 DEBUG   Roam at (8.8, 9.2) heading (0, -1), tracked, 196 ms old, pace 0.92
+14:25:16 DEBUG   Roam at (1.4, 8.2) heading (0, -1), tracked, 127 ms old, pace 0.92
+14:25:16 DEBUG   Roam at (1.4, -6.2) heading (1, -1), tracked, 195 ms old, pace 0.92
+14:25:16 DEBUG   Roam at (12.3, -20.5) heading (0, -1), tracked, 205 ms old, pace 0.92
+14:25:16 DEBUG   Roam at (15.3, -38.2) heading (-1, 1), tracked, 183 ms old, pace 0.92
+14:25:17 DEBUG   Roam at (6.7, -39.9) heading (0, 1), tracked, 168 ms old, pace 0.92
+14:25:17 DEBUG   Roam at (1.5, -27.3) heading (-1, 1), tracked, edge in 13, 217 ms old, pace 0.92
+14:25:17 DEBUG   Roam at (-7.9, -3.4) heading (1, 1), tracked, 170 ms old, pace 0.92
+14:25:18 DEBUG   Roam at (3.1, 10.0) heading (0, 1), tracked, 168 ms old, pace 0.92
+14:25:18 DEBUG   Roam at (7.2, 28.6) heading (1, 1), tracked, 170 ms old, pace 0.92
+14:25:18 DEBUG   Roam at (4.5, 37.8) heading (1, 1), tracked, 125 ms old, pace 0.92
+14:25:18 DEBUG   Roam at (14.2, 47.5) heading (-1, -1), tracked, 201 ms old, pace 0.92
+14:25:19 DEBUG   Roam at (10.5, 43.9) heading (1, -1), tracked, 157 ms old, pace 0.92
+14:25:19 DEBUG   Roam at (8.2, 31.4) heading (-1, -1), tracked, 199 ms old, pace 0.92
+14:25:19 DEBUG   Roam at (13.0, 14.2) heading (1, -1), tracked, 172 ms old, pace 0.92
+14:25:19 DEBUG   Roam at (4.5, -0.8) heading (1, -1), tracked, 143 ms old, pace 0.92
+14:25:20 DEBUG   Roam at (15.2, -11.4) heading (-1, -1), tracked, 201 ms old, pace 0.92
+14:25:20 DEBUG   Roam at (3.2, -27.9) heading (0, -1), tracked, 178 ms old, pace 0.92
+14:25:20 DEBUG   Roam at (-6.0, -41.6) heading (-1, -1), tracked, edge in 7, 137 ms old, pace 0.92
+14:25:21 DEBUG   Roam at (-8.2, -58.6) heading (1, -1), tracked, edge in 11, 234 ms old, pace 0.92
+14:25:21 DEBUG   Roam at (4.3, -75.2) heading (1, 1), tracked, 130 ms old, pace 0.92
+14:25:21 DEBUG   Roam at (17.0, -68.4) heading (-1, 1), tracked, 183 ms old, pace 0.92
+14:25:21 DEBUG   Roam at (17.4, -52.7) heading (0, -1), tracked, 158 ms old, pace 0.92
+14:25:22 DEBUG   Roam at (8.6, -49.2) heading (0, -1), tracked, 154 ms old, pace 0.92
+14:25:22 DEBUG   Roam at (8.6, -68.2) heading (1, 1), tracked, 198 ms old, pace 0.92
+14:25:22 DEBUG   Roam at (21.4, -59.1) heading (-1, 1), tracked, 133 ms old, pace 0.92
+14:25:22 DEBUG   Roam at (18.6, -47.9) heading (-1, 0), tracked, 228 ms old, pace 0.92
+14:25:23 DEBUG   Roam at (-1.3, -34.0) heading (0, 1), tracked, 129 ms old, pace 0.92
+14:25:23 DEBUG   Roam at (-11.5, -30.5) heading (0, 1), tracked, 161 ms old, pace 0.92
+14:25:23 DEBUG   Roam at (-11.2, -10.4) heading (1, 0), tracked, 202 ms old, pace 0.92
+14:25:23 DEBUG   Roam at (6.1, -6.2) heading (-1, 1), tracked, 174 ms old, pace 0.92
+14:25:24 DEBUG   Roam at (3.1, 4.0) heading (0, -1), tracked, 155 ms old, pace 0.92
+14:25:24 DEBUG   Roam at (2.2, -10.2) heading (0, -1), tracked, 190 ms old, pace 0.92
+14:25:24 DEBUG   Roam at (-2.3, -29.7) heading (1, -1), tracked, 157 ms old, pace 0.92
+14:25:24 DEBUG   Roam at (-0.3, -47.8) heading (1, -1), tracked, 162 ms old, pace 0.92
+14:25:25 DEBUG   Roam at (14.0, -61.9) heading (1, 1), tracked, 189 ms old, pace 0.92
+14:25:25 DEBUG   Roam at (28.4, -59.0) heading (0, 1), tracked, 172 ms old, pace 0.92
+14:25:25 DEBUG   Roam at (41.4, -43.0) heading (0, 1), tracked, 153 ms old, pace 0.92
+14:25:25 DEBUG   Roam at (41.5, -25.4) heading (-1, -1), tracked, 187 ms old, pace 0.92
+14:25:26 DEBUG   Roam at (32.0, -28.2) heading (-1, 0), tracked, 120 ms old, pace 0.92
+14:25:26 DEBUG   Roam at (26.1, -30.5) heading (0, -1), tracked, 192 ms old, pace 0.92
+14:25:26 DEBUG   Roam at (18.2, -33.8) heading (-1, 1), tracked, 195 ms old, pace 0.92
+14:25:27 DEBUG   Roam at (17.2, -41.6) heading (0, -1), tracked, 223 ms old, pace 0.92
+14:25:27 DEBUG   Roam at (9.1, -34.1) heading (0, -1), tracked, 158 ms old, pace 0.92
+14:25:27 DEBUG   Roam at (9.1, -46.2) heading (-1, -1), tracked, edge in 21, 175 ms old, pace 0.92
+14:25:27 DEBUG   Roam at (2.7, -45.9) heading (0, -1), tracked, 253 ms old, pace 0.92
+14:25:28 DEBUG   Roam at (0.1, -60.5) heading (0, 1), keys only, 207 ms old, pace 0.92
+14:25:28 DEBUG   Roam at (-0.4, -51.2) heading (1, -1), tracked, 130 ms old, pace 0.92
+14:25:28 DEBUG   Roam at (1.5, -46.1) heading (-1, 1), tracked, 201 ms old, pace 0.92
+14:25:28 DEBUG   Roam at (6.8, -51.4) heading (0, 1), tracked, 136 ms old, pace 0.92
+14:25:29 DEBUG   Roam at (4.0, -44.3) heading (-1, 1), tracked, edge in 19, 204 ms old, pace 0.92
+14:25:29 DEBUG   Speed buffs: haste 0, walking x1.00
+14:25:29 DEBUG   Roam at (2.4, -34.3) heading (1, 1), tracked, 167 ms old, pace 0.92
+14:25:29 DEBUG   Roam at (9.1, -27.6) heading (1, 1), keys only, 156 ms old, pace 0.92
+14:25:29 DEBUG   Roam at (14.1, -22.5) heading (1, 1), keys only, 161 ms old, pace 0.92
+14:25:30 DEBUG   Roam at (18.4, -15.1) heading (0, 1), tracked, 142 ms old, pace 0.92
+14:25:30 DEBUG   Roam at (20.8, -7.9) heading (1, -1), tracked, 211 ms old, pace 0.92
+14:25:30 DEBUG   Roam at (24.8, -4.3) heading (-1, -1), tracked, 240 ms old, pace 0.92
+14:25:31 DEBUG   Roam at (24.4, -13.1) heading (-1, -1), tracked, 171 ms old, pace 0.92
+14:25:31 DEBUG   Roam at (17.7, -19.9) heading (-1, -1), tracked, 193 ms old, pace 0.95
+14:25:31 DEBUG   Roam at (10.1, -27.5) heading (0, -1), tracked, 170 ms old, pace 0.95
+14:25:32 DEBUG   Roam at (9.1, -36.5) heading (1, -1), tracked, 242 ms old, pace 0.95
+14:25:32 DEBUG   Roam at (16.0, -47.5) heading (-1, -1), tracked, 144 ms old, pace 0.95
+14:25:32 DEBUG   Roam at (14.0, -53.9) heading (1, -1), tracked, 162 ms old, pace 0.95
+14:25:32 DEBUG   Roam at (13.1, -60.4) heading (-1, 0), tracked, 184 ms old, pace 0.95
+14:25:32 DEBUG   Roam at (16.7, -66.2) heading (-1, 0), tracked, 137 ms old, pace 0.95
+14:25:33 DEBUG   Roam at (8.6, -66.2) heading (-1, 0), tracked, 210 ms old, pace 0.97
+14:25:33 DEBUG   Roam at (-2.8, -66.1) heading (-1, -1), tracked, edge in 9, 173 ms old, pace 0.97
+14:25:33 DEBUG   Roam at (-10.1, -71.3) heading (1, 1), tracked, 180 ms old, pace 0.97
+14:25:34 DEBUG   Roam at (-7.2, -70.0) heading (0, 1), tracked, 193 ms old, pace 0.97
+14:25:34 DEBUG   Roam at (-3.6, -60.9) heading (1, 0), tracked, 196 ms old, pace 0.97
+14:25:34 DEBUG   Roam at (1.8, -54.8) heading (-1, -1), tracked, 154 ms old, pace 0.97
+14:25:34 DEBUG   Roam at (8.3, -55.8) heading (-1, 1), tracked, 205 ms old, pace 0.97
+14:25:35 DEBUG   Roam at (0.6, -57.7) heading (-1, 0), tracked, edge in 9, 209 ms old, pace 0.97
+14:25:35 DEBUG   Roam at (-9.6, -52.2) heading (1, 1), tracked, 155 ms old, pace 0.97
+14:25:35 DEBUG   Roam at (-5.0, -46.3) heading (1, -1), tracked, 219 ms old, pace 0.97
+14:25:36 DEBUG   Roam at (4.4, -50.9) heading (0, 1), tracked, 170 ms old, pace 0.97
+14:25:36 DEBUG   Roam at (6.1, -44.3) heading (1, 1), tracked, 156 ms old, pace 0.97
+14:25:36 DEBUG   Roam at (9.1, -36.7) heading (1, 1), tracked, 229 ms old, pace 0.97
+14:25:36 DEBUG   Roam at (18.1, -27.8) heading (1, 1), tracked, 162 ms old, pace 1.03
+14:25:37 DEBUG   Roam at (23.9, -22.0) heading (0, 1), tracked, 182 ms old, pace 1.03
+14:25:37 DEBUG   Roam at (25.8, -10.9) heading (1, 0), tracked, 205 ms old, pace 1.03
+14:25:37 DEBUG   Roam at (31.0, -10.0) heading (-1, -1), tracked, 219 ms old, pace 1.03
+14:25:38 DEBUG   Roam at (40.2, -11.5) heading (0, -1), tracked, 164 ms old, pace 1.03
+14:25:38 DEBUG   Roam at (37.9, -18.8) heading (-1, 0), tracked, 175 ms old, pace 1.03
+14:25:38 DEBUG   Roam at (33.2, -23.3) heading (1, -1), tracked, 192 ms old, pace 1.03
+14:25:38 DEBUG   Roam at (38.8, -30.1) heading (-1, -1), tracked, 182 ms old, pace 1.03
+14:25:39 DEBUG   Roam at (35.8, -37.3) heading (-1, 1), tracked, 177 ms old, pace 1.03
+14:25:39 DEBUG   Roam at (28.2, -36.6) heading (0, -1), tracked, 227 ms old, pace 1.03
+14:25:39 DEBUG   Roam at (23.3, -37.6) heading (-1, -1), tracked, 177 ms old, pace 1.03
+14:25:40 DEBUG   Roam at (20.8, -47.3) heading (0, -1), tracked, 180 ms old, pace 1.03
+14:25:40 DEBUG   Roam at (14.9, -54.9) heading (0, -1), tracked, 156 ms old, pace 1.03
+14:25:40 DEBUG   Roam at (14.9, -63.7) heading (1, -1), tracked, 165 ms old, pace 1.03
+14:25:40 DEBUG   Roam at (21.0, -71.3) heading (-1, 0), tracked, 173 ms old, pace 1.03
+14:25:41 DEBUG   Roam at (16.1, -73.4) heading (-1, 1), tracked, 171 ms old, pace 1.03
+14:25:41 DEBUG   Roam at (7.4, -71.5) heading (-1, 1), tracked, 206 ms old, pace 1.03
+14:25:41 DEBUG   Roam at (-0.6, -63.4) heading (0, 1), tracked, 124 ms old, pace 1.03
+14:25:41 DEBUG   Roam at (-1.2, -56.8) heading (1, -1), tracked, 179 ms old, pace 1.03
+14:25:42 DEBUG   Roam at (1.1, -52.3) heading (1, -1), tracked, 158 ms old, pace 1.03
+14:25:42 DEBUG   Roam at (7.9, -59.0) heading (-1, 1), tracked, 146 ms old, pace 1.03
+14:25:42 DEBUG   Speed buffs: haste 1, walking x1.10
+14:25:42 DEBUG   Roam at (3.0, -54.1) heading (0, 1), tracked, 168 ms old, pace 1.03
+14:25:42 DEBUG   Roam at (-0.1, -46.4) heading (0, 1), tracked, 117 ms old, pace 1.03
+14:25:42 DEBUG   Roam at (-0.1, -38.8) heading (-1, 1), tracked, 163 ms old, pace 1.03
+14:25:43 DEBUG   Roam at (-2.5, -29.1) heading (-1, 1), tracked, edge in 9, 139 ms old, pace 1.03
+14:25:43 DEBUG   Roam at (-8.8, -22.8) heading (0, 1), tracked, 124 ms old, pace 1.03
+14:25:43 DEBUG   Roam at (-9.6, -20.6) heading (0, 1), tracked, 139 ms old, pace 1.03
+14:25:43 DEBUG   Roam at (-9.6, -11.8) heading (1, 1), tracked, 119 ms old, pace 1.03
+14:25:44 DEBUG   Roam at (-4.9, -6.0) heading (0, -1), tracked, 149 ms old, pace 1.03
+14:25:44 DEBUG   Roam at (-0.6, -3.5) heading (0, -1), tracked, 152 ms old, pace 1.03
+14:25:44 DEBUG   Roam at (-0.6, -11.9) heading (1, 0), tracked, 154 ms old, pace 1.03
+14:25:44 DEBUG   Roam at (7.1, -14.8) heading (1, 0), tracked, 211 ms old, pace 1.01
+14:25:45 DEBUG   Roam at (18.7, -14.7) heading (1, 1), tracked, 181 ms old, pace 1.01
+14:25:45 DEBUG   Roam at (26.4, -8.0) heading (1, 1), tracked, 212 ms old, pace 1.02
+14:25:45 DEBUG   Roam at (38.6, 4.2) heading (1, 0), tracked, edge in 11, 121 ms old, pace 1.02
+14:25:45 DEBUG   Roam at (46.3, 5.4) heading (-1, 1), tracked, 159 ms old, pace 1.02
+14:25:46 DEBUG   Roam at (44.0, 10.4) heading (-1, 0), tracked, 152 ms old, pace 1.02
+14:25:46 DEBUG   Roam at (36.0, 14.6) heading (-1, 0), tracked, 125 ms old, pace 1.02
+14:25:46 DEBUG   Roam at (28.3, 14.5) heading (-1, 0), tracked, 184 ms old, pace 1.02
+14:25:46 DEBUG   Roam at (17.2, 14.5) heading (-1, -1), tracked, 130 ms old, pace 1.02
+14:25:47 DEBUG   Speed buffs: haste 2, walking x1.20
+14:25:47 DEBUG   Roam at (10.9, 9.9) heading (1, 0), tracked, 169 ms old, pace 1.02
+14:25:47 DEBUG   Roam at (9.5, 4.0) heading (1, 0), tracked, 150 ms old, pace 1.02
+14:25:47 DEBUG   Roam at (18.7, 4.0) heading (1, 1), tracked, 142 ms old, pace 1.02
+14:25:47 DEBUG   Roam at (26.1, 10.0) heading (1, -1), tracked, 156 ms old, pace 1.02
+14:25:47 DEBUG   Roam at (31.8, 11.0) heading (-1, -1), tracked, 138 ms old, pace 1.02
+14:25:48 DEBUG   Roam at (37.6, 4.7) heading (-1, -1), tracked, 164 ms old, pace 1.02
+14:25:48 DEBUG   Roam at (30.6, -2.9) heading (-1, 1), tracked, 163 ms old, pace 1.02
+14:25:48 DEBUG   Roam at (24.5, -0.5) heading (-1, -1), tracked, 134 ms old, pace 1.02
+14:25:48 DEBUG   Roam at (17.9, 2.3) heading (-1, 1), tracked, 173 ms old, pace 1.02
+14:25:49 DEBUG   Roam at (10.3, -4.1) heading (-1, 1), tracked, 160 ms old, pace 1.02
+14:25:49 DEBUG   Roam at (4.2, 1.8) heading (-1, -1), tracked, 139 ms old, pace 1.02
+14:25:49 DEBUG   Roam at (-2.4, -0.0) heading (-1, -1), tracked, edge in 11, 149 ms old, pace 0.95
+14:25:49 DEBUG   Roam at (-8.6, -6.2) heading (1, -1), tracked, 120 ms old, pace 0.95
+14:25:49 DEBUG   Roam at (-10.4, -11.0) heading (1, -1), tracked, 149 ms old, pace 0.95
+14:25:50 DEBUG   Roam at (-3.7, -17.5) heading (1, 1), tracked, 149 ms old, pace 0.95
+14:25:50 DEBUG   Roam at (2.4, -14.2) heading (1, 1), tracked, 117 ms old, pace 0.92
+14:25:50 DEBUG   Roam at (7.5, -8.9) heading (1, 1), tracked, 138 ms old, pace 0.91
+14:25:50 DEBUG   Roam at (14.2, -2.4) heading (1, 1), tracked, 124 ms old, pace 0.96
+14:25:50 DEBUG   Roam at (19.4, 2.8) heading (1, 1), tracked, 144 ms old, pace 0.97
+14:25:51 DEBUG   Roam at (25.6, 9.1) heading (1, 1), tracked, 142 ms old, pace 0.98
+14:25:51 DEBUG   Roam at (31.6, 15.1) heading (-1, 1), tracked, 143 ms old, pace 0.98
+14:25:51 DEBUG   Roam at (33.9, 21.2) heading (-1, -1), tracked, 174 ms old, pace 0.98
+14:25:51 DEBUG   Roam at (26.2, 27.5) heading (-1, -1), tracked, 139 ms old, pace 0.98
+14:25:52 DEBUG   Roam at (19.9, 21.3) heading (-1, -1), tracked, 153 ms old, pace 1.00
+14:25:52 DEBUG   Roam at (13.2, 14.6) heading (0, -1), tracked, 145 ms old, pace 1.00
+14:25:52 DEBUG   Roam at (11.1, 6.0) heading (0, -1), tracked, 125 ms old, pace 0.99
+14:25:52 DEBUG   Roam at (11.1, -3.2) heading (1, -1), tracked, 158 ms old, pace 0.99
+14:25:52 DEBUG   Roam at (17.9, -11.0) heading (-1, -1), tracked, 148 ms old, pace 0.99
+14:25:53 DEBUG   Roam at (18.2, -17.9) heading (-1, -1), tracked, 151 ms old, pace 0.99
+14:25:53 DEBUG   Roam at (11.8, -24.3) heading (0, -1), tracked, 123 ms old, pace 0.99
+14:25:53 DEBUG   Roam at (10.5, -33.6) heading (1, 1), tracked, 135 ms old, pace 0.99
+14:25:53 DEBUG   Roam at (12.1, -39.6) heading (0, 1), tracked, 129 ms old, pace 0.99
+14:25:54 DEBUG   Roam at (17.2, -33.4) heading (0, 1), tracked, 164 ms old, pace 0.99
+14:25:54 DEBUG   Roam at (17.2, -21.9) heading (0, 1), tracked, 129 ms old, pace 1.04
+14:25:54 DEBUG   Roam at (17.2, -13.6) heading (-1, 1), tracked, 140 ms old, pace 1.04
+14:25:54 DEBUG   Roam at (10.3, -5.8) heading (-1, 0), tracked, edge in 15, 188 ms old, pace 1.04
+14:25:54 DEBUG   Roam at (0.2, -1.8) heading (-1, -1), tracked, edge in 11, 142 ms old, pace 1.04
+14:25:55 DEBUG   Roam at (-10.5, -4.4) heading (1, -1), tracked, 162 ms old, pace 1.04
+14:25:55 DEBUG   Speed buffs: haste 3, walking x1.30
+14:25:55 DEBUG   Roam at (-5.8, -12.2) heading (0, 1), tracked, 130 ms old, pace 1.04
+14:25:55 DEBUG   Roam at (-0.0, -14.6) heading (0, 1), tracked, 159 ms old, pace 1.04
+14:25:55 DEBUG   Speed buffs: haste 4, walking x1.40
+14:25:55 DEBUG   Roam at (-0.1, -2.2) heading (1, -1), tracked, 148 ms old, pace 1.04
+14:25:56 DEBUG   Roam at (6.5, -6.8) heading (1, 1), tracked, 119 ms old, pace 1.04
+14:25:56 DEBUG   Roam at (13.6, -11.3) heading (1, 1), tracked, 140 ms old, pace 1.04
+14:25:56 DEBUG   Roam at (22.4, -2.5) heading (-1, 1), tracked, 145 ms old, pace 1.04
+14:25:56 DEBUG   Roam at (16.6, 5.8) heading (-1, 1), tracked, 140 ms old, pace 1.02
+14:25:56 DEBUG   Roam at (8.4, 14.0) heading (1, 1), tracked, 154 ms old, pace 1.02
+14:25:57 DEBUG   Roam at (7.8, 21.9) heading (1, 1), tracked, 135 ms old, pace 1.02
+14:25:57 DEBUG   Roam at (16.1, 30.1) heading (1, 0), tracked, 166 ms old, pace 1.02
+14:25:57 DEBUG   Roam at (28.9, 31.0) heading (1, -1), tracked, 138 ms old, pace 1.02
+14:25:57 DEBUG   Roam at (39.2, 27.4) heading (1, -1), tracked, 119 ms old, pace 1.02
+14:25:58 DEBUG   Roam at (45.9, 20.7) heading (-1, 1), tracked, 141 ms old, pace 1.02
+14:25:58 DEBUG   Roam at (41.2, 25.2) heading (-1, -1), tracked, 120 ms old, pace 1.02
+14:25:58 DEBUG   Roam at (34.1, 28.4) heading (-1, -1), tracked, 160 ms old, pace 1.02
+14:25:58 DEBUG   Roam at (24.8, 19.0) heading (0, -1), tracked, 147 ms old, pace 1.02
+14:25:58 DEBUG   Roam at (22.7, 9.4) heading (0, -1), tracked, 154 ms old, pace 1.01
+14:25:59 DEBUG   Roam at (22.7, -4.0) heading (1, -1), tracked, 160 ms old, pace 1.01
+14:25:59 DEBUG   Roam at (30.6, -14.1) heading (1, -1), tracked, 177 ms old, pace 1.03
+14:25:59 DEBUG   Roam at (39.3, -22.8) heading (1, 0), tracked, edge in 11, 125 ms old, pace 1.03
+14:25:59 DEBUG   Roam at (50.4, -23.7) heading (-1, 1), tracked, 170 ms old, pace 1.03
+14:26:00 DEBUG   Roam at (44.4, -15.6) heading (0, 1), tracked, 156 ms old, pace 1.03
+14:26:00 DEBUG   Roam at (42.3, -5.0) heading (-1, 1), tracked, 149 ms old, pace 1.03
+14:26:00 DEBUG   Roam at (40.0, 6.5) heading (-1, 1), tracked, 131 ms old, pace 1.03
+14:26:00 DEBUG   Roam at (32.5, 14.0) heading (1, -1), tracked, 152 ms old, pace 1.03
+14:26:00 DEBUG   Roam at (36.0, 11.0) heading (0, -1), tracked, 133 ms old, pace 1.03
+14:26:01 DEBUG   Roam at (42.0, 2.8) heading (0, -1), tracked, 140 ms old, pace 1.03
+14:26:01 DEBUG   Roam at (42.0, -8.1) heading (0, -1), tracked, 121 ms old, pace 1.05
+14:26:01 DEBUG   Roam at (42.0, -18.6) heading (0, -1), tracked, 167 ms old, pace 1.08
+14:26:01 DEBUG   Roam at (41.9, -31.8) heading (0, -1), tracked, edge in 11, 184 ms old, pace 1.10
+14:26:02 DEBUG   Roam at (41.9, -45.7) heading (-1, 0), tracked, 187 ms old, pace 1.10
+14:26:02 DEBUG   Roam at (29.6, -47.6) heading (-1, 1), tracked, 149 ms old, pace 1.10
+14:26:02 DEBUG   Roam at (18.8, -41.1) heading (1, 1), tracked, 130 ms old, pace 1.10
+14:26:02 DEBUG   Roam at (15.1, -33.4) heading (1, 1), tracked, 160 ms old, pace 1.10
+14:26:03 DEBUG   Roam at (23.8, -24.6) heading (1, 0), tracked, 193 ms old, pace 1.10
+14:26:03 DEBUG   Roam at (37.6, -23.8) heading (1, -1), tracked, 121 ms old, pace 1.10
+14:26:03 DEBUG   Roam at (46.0, -27.0) heading (0, -1), tracked, 183 ms old, pace 1.10
+14:26:03 DEBUG   Roam at (46.9, -40.8) heading (-1, 0), tracked, 148 ms old, pace 1.10
+14:26:03 DEBUG   Roam at (40.5, -46.0) heading (-1, 0), tracked, 113 ms old, pace 1.10
+14:26:04 DEBUG   Roam at (30.9, -46.0) heading (-1, 1), tracked, 150 ms old, pace 1.10
+14:26:04 DEBUG   Roam at (22.4, -38.8) heading (-1, 1), tracked, 144 ms old, pace 1.09
+14:26:04 DEBUG   Roam at (14.2, -30.6) heading (0, 1), tracked, 135 ms old, pace 1.09
+14:26:04 DEBUG   Roam at (7.7, -22.8) heading (0, 1), tracked, 167 ms old, pace 1.09
+14:26:05 DEBUG   Roam at (7.7, -9.5) heading (1, -1), tracked, 129 ms old, pace 1.09
+14:26:05 DEBUG   Roam at (14.3, -13.9) heading (-1, 0), tracked, 168 ms old, pace 1.09
+14:26:05 DEBUG   Roam at (15.5, -20.4) heading (-1, 0), tracked, 145 ms old, pace 1.09
+14:26:05 DEBUG   Roam at (4.0, -20.4) heading (-1, 1), tracked, edge in 17, 132 ms old, pace 1.09
+14:26:05 DEBUG   Roam at (-4.6, -13.1) heading (0, 1), tracked, 181 ms old, pace 1.09
+14:26:06 DEBUG   Roam at (-5.6, 0.6) heading (0, 1), tracked, 122 ms old, pace 1.10
+14:26:06 DEBUG   Roam at (-5.5, 10.1) heading (0, 1), tracked, 150 ms old, pace 1.09
+14:26:06 DEBUG   Roam at (-5.5, 22.8) heading (1, 1), tracked, 148 ms old, pace 1.09
+14:26:06 DEBUG   Roam at (0.5, 31.8) heading (1, -1), tracked, 127 ms old, pace 1.09
+14:26:07 DEBUG   Roam at (7.8, 36.8) heading (1, -1), tracked, 141 ms old, pace 1.09
+14:26:07 DEBUG   Roam at (16.0, 28.5) heading (-1, -1), tracked, 141 ms old, pace 1.09
+14:26:07 DEBUG   Roam at (15.9, 21.0) heading (1, 1), tracked, 144 ms old, pace 1.09
+14:26:07 DEBUG   Roam at (15.7, 20.8) heading (1, 1), keys only, 163 ms old, pace 1.09
+14:26:07 DEBUG   Roam at (17.7, 22.8) heading (-1, -1), tracked, 146 ms old, pace 1.09
+14:26:08 DEBUG   Roam at (15.6, 20.7) heading (-1, 1), tracked, 145 ms old, pace 1.09
+14:26:08 DEBUG   Roam at (6.8, 17.1) heading (-1, 1), tracked, 132 ms old, pace 1.09
+14:26:08 DEBUG   Roam at (-1.3, 25.2) heading (1, -1), tracked, 149 ms old, pace 1.09
+14:26:08 DEBUG   Roam at (3.8, 20.1) heading (-1, -1), tracked, 179 ms old, pace 1.09
+14:26:09 DEBUG   Roam at (3.8, 9.9) heading (1, -1), tracked, edge in 9, 128 ms old, pace 1.09
+14:26:09 DEBUG   Roam at (5.8, 2.2) heading (-1, -1), tracked, edge in 15, 220 ms old, pace 1.09
+14:26:09 DEBUG   Roam at (-2.9, -8.9) heading (1, 1), tracked, 125 ms old, pace 1.09
+14:26:09 DEBUG   Roam at (0.3, -5.6) heading (1, 1), tracked, 180 ms old, pace 1.09
+14:26:09 DEBUG   Roam at (9.5, 3.6) heading (1, 0), tracked, 145 ms old, pace 1.09
+14:26:10 DEBUG   Roam at (19.2, 8.4) heading (1, 0), tracked, 139 ms old, pace 1.09
+14:26:10 DEBUG   Roam at (29.8, 8.4) heading (1, -1), tracked, 130 ms old, pace 1.09
+14:26:10 DEBUG   Roam at (38.6, 1.8) heading (1, 1), tracked, edge in 17, 142 ms old, pace 1.09
+14:26:10 DEBUG   Roam at (46.7, -1.2) heading (-1, 1), tracked, 139 ms old, pace 1.09
+14:26:11 DEBUG   Roam at (43.9, 6.8) heading (-1, 0), tracked, 135 ms old, pace 1.09
+14:26:11 DEBUG   Roam at (35.9, 13.5) heading (-1, 0), tracked, 114 ms old, pace 1.09
+14:26:11 DEBUG   Roam at (26.4, 13.5) heading (-1, -1), tracked, 154 ms old, pace 1.09
+14:26:11 DEBUG   Roam at (16.0, 8.2) heading (-1, -1), tracked, 145 ms old, pace 1.09
+14:26:11 DEBUG   Roam at (7.8, -0.0) heading (0, -1), tracked, 155 ms old, pace 1.09
+14:26:12 DEBUG   Roam at (7.6, -12.3) heading (1, 0), tracked, 145 ms old, pace 1.09
+14:26:12 DEBUG   Roam at (13.7, -17.5) heading (-1, 0), tracked, 171 ms old, pace 1.09
+14:26:12 DEBUG   Roam at (12.8, -16.1) heading (-1, 0), keys only, 123 ms old, pace 1.09
+14:26:12 DEBUG   Roam at (13.8, -16.8) heading (1, 1), tracked, 173 ms old, pace 1.09
+14:26:13 DEBUG   Roam at (10.9, -11.8) heading (1, 1), tracked, 132 ms old, pace 1.09
+14:26:13 DEBUG   Roam at (17.8, -4.9) heading (-1, 1), tracked, 163 ms old, pace 1.09
+14:26:13 DEBUG   Roam at (10.8, 4.7) heading (1, 0), tracked, 129 ms old, pace 1.09
+14:26:13 DEBUG   Roam at (11.6, 8.0) heading (1, 0), tracked, 110 ms old, pace 1.09
+14:26:13 DEBUG   Roam at (20.5, 8.0) heading (-1, -1), tracked, 144 ms old, pace 1.09
+14:26:14 DEBUG   Roam at (20.5, 3.3) heading (1, 1), tracked, 128 ms old, pace 1.09
+14:26:14 DEBUG   Roam at (15.8, -1.5) heading (1, 1), tracked, 121 ms old, pace 1.09
+14:26:14 DEBUG   Roam at (22.7, 5.4) heading (-1, 1), tracked, 146 ms old, pace 1.09
+14:26:14 DEBUG   Roam at (18.8, 14.2) heading (0, 1), tracked, 121 ms old, pace 1.09
+14:26:14 DEBUG   Roam at (14.2, 22.9) heading (0, 1), tracked, 137 ms old, pace 1.09
+14:26:15 DEBUG   Roam at (14.2, 34.6) heading (0, 1), tracked, 147 ms old, pace 1.10
+14:26:15 DEBUG   Roam at (14.2, 45.8) heading (-1, -1), tracked, 143 ms old, pace 1.10
+14:26:15 DEBUG   Roam at (8.6, 42.3) heading (0, -1), tracked, 147 ms old, pace 1.10
+14:26:15 DEBUG   Roam at (3.6, 36.1) heading (0, -1), tracked, 170 ms old, pace 1.10
+14:26:16 DEBUG   Roam at (3.6, 26.0) heading (0, -1), tracked, 125 ms old, pace 1.10
+14:26:16 DEBUG   Roam at (3.6, 19.1) heading (1, -1), tracked, 162 ms old, pace 1.10
+14:26:16 DEBUG   Roam at (5.8, 10.0) heading (1, -1), tracked, 130 ms old, pace 1.10
+14:26:16 DEBUG   Roam at (11.3, 4.5) heading (-1, 1), tracked, 163 ms old, pace 1.10
+14:26:16 DEBUG   Roam at (8.1, 7.7) heading (1, -1), tracked, 116 ms old, pace 1.10
+14:26:17 DEBUG   Roam at (6.1, 9.7) heading (1, -1), tracked, 118 ms old, pace 1.10
+14:26:17 DEBUG   Roam at (11.9, 3.8) heading (-1, 1), tracked, 172 ms old, pace 1.10
+14:26:17 DEBUG   Roam at (9.8, 5.9) heading (1, 0), tracked, 125 ms old, pace 1.10
+14:26:17 DEBUG   Roam at (7.3, 10.5) heading (1, 0), tracked, 122 ms old, pace 1.10
+14:26:17 INFO    Blocked at (14, 10) walking d; going round.
+14:26:17 DEBUG   Roam at (14.8, 10.4) heading (-1, 1), tracked, 138 ms old, pace 1.10
+14:26:18 DEBUG   Roam at (11.5, 15.9) heading (0, 1), tracked, 127 ms old, pace 1.10
+14:26:18 DEBUG   Roam at (7.8, 22.0) heading (0, 1), tracked, 144 ms old, pace 1.10
+14:26:18 DEBUG   Speed buffs: haste 1, walking x1.10
+14:26:18 DEBUG   Roam at (7.8, 31.0) heading (-1, -1), tracked, 130 ms old, pace 1.10
+14:26:18 DEBUG   Roam at (3.4, 28.6) heading (1, -1), tracked, 144 ms old, pace 1.10
+14:26:18 DEBUG   Roam at (0.2, 22.3) heading (1, -1), tracked, 148 ms old, pace 1.10
+14:26:19 DEBUG   Roam at (7.7, 14.7) heading (1, -1), tracked, 210 ms old, pace 1.13
+14:26:19 DEBUG   Roam at (16.9, 5.6) heading (1, 0), tracked, 150 ms old, pace 1.13
+14:26:19 DEBUG   Speed buffs: haste 2, walking x1.20
+14:26:19 DEBUG   Roam at (25.6, 2.7) heading (1, -1), tracked, 190 ms old, pace 1.13
+14:26:19 DEBUG   Roam at (37.0, -0.1) heading (1, -1), tracked, 124 ms old, pace 1.13
+14:26:20 DEBUG   Roam at (42.9, -6.0) heading (0, -1), tracked, 172 ms old, pace 1.13
+14:26:20 DEBUG   Roam at (43.8, -18.5) heading (-1, 0), tracked, 151 ms old, pace 1.13
+14:26:20 DEBUG   Roam at (31.5, -21.4) heading (-1, 1), tracked, 169 ms old, pace 1.13
+14:26:21 DEBUG   Roam at (21.9, -14.9) heading (-1, 1), tracked, 120 ms old, pace 1.14
+14:26:21 DEBUG   Roam at (16.5, -9.6) heading (-1, 1), tracked, 156 ms old, pace 1.11
+14:26:21 DEBUG   Roam at (8.5, -1.5) heading (-1, 1), tracked, 130 ms old, pace 1.13
+14:26:21 DEBUG   Roam at (2.6, 4.4) heading (0, 1), tracked, 125 ms old, pace 1.13
+14:26:21 DEBUG   Roam at (1.3, 13.0) heading (0, 1), tracked, 145 ms old, pace 1.12
+14:26:22 DEBUG   Roam at (1.3, 22.7) heading (1, 1), tracked, 118 ms old, pace 1.12
+14:26:22 DEBUG   Roam at (6.5, 29.7) heading (-1, 1), tracked, 165 ms old, pace 1.12
+14:26:22 DEBUG   Roam at (9.6, 37.3) heading (-1, 1), tracked, 145 ms old, pace 1.12
+14:26:22 DEBUG   Roam at (2.5, 44.3) heading (0, -1), tracked, 136 ms old, pace 1.12
+14:26:22 DEBUG   Roam at (0.6, 40.1) heading (1, 1), tracked, 143 ms old, pace 1.12
+14:26:23 DEBUG   Roam at (2.1, 35.2) heading (1, 1), tracked, 168 ms old, pace 1.12
+14:26:23 DEBUG   Roam at (8.8, 41.9) heading (1, -1), tracked, 111 ms old, pace 1.12
+14:26:23 DEBUG   Roam at (14.1, 39.6) heading (0, -1), tracked, edge in 15, 141 ms old, pace 1.12
+14:26:23 DEBUG   Roam at (19.1, 32.9) heading (-1, -1), tracked, 153 ms old, pace 1.12
+14:26:23 DEBUG   Roam at (17.3, 25.1) heading (-1, -1), tracked, 122 ms old, pace 1.12
+14:26:24 DEBUG   Roam at (11.7, 19.6) heading (-1, -1), tracked, 180 ms old, pace 1.09
+14:26:24 DEBUG   Roam at (3.7, 11.5) heading (0, -1), tracked, 115 ms old, pace 1.09
+14:26:24 INFO    End of trip at (1.1, 1.1), 1.7 studs from the start of the way home (the saturator), place known
+14:26:24 INFO    Going to the start of the way home from (-0.2, -1.0).
+14:26:25 INFO    Leaving blue flower: time limit
+14:26:25 INFO    Trip check blue flower: tokens taken {'generic': 31, 'honey': 43, 'focus': 5, 'baby love': 1, 'bomb': 7, 'target practice': 9, 'red boost': 16, 'inspire': 5, 'precise mark': 7, 'haste': 4, 'token link': 2, 'treat': 4}; seen {'generic': 183, 'honey': 137, 'focus': 15, 'baby love': 7, 'bomb': 17, 'target practice': 23, 'precise mark': 17, 'haste': 14, 'red boost': 33, 'inspire': 6, 'token link': 4, 'treat': 21, 'blue boost': 1, 'melody': 3, 'bear morph': 2}; skipped {'off the field': 309}; off-field stops 0, wall stops 5, edge turnarounds 0, standing still 0.9 s a minute; separate tokens 438, taken 89
+14:26:27 INFO    Travelling: blue flower_to_hive
+14:26:41 INFO    At the portal.
+14:26:43 DEBUG   Speed buffs: haste 0, walking x1.00
+14:26:59 DEBUG   Speed buffs: haste 1, walking x1.10
+14:27:05 DEBUG   Speed buffs: haste 2, walking x1.20
+14:27:19 DEBUG   Speed buffs: haste 3, walking x1.30
+14:27:39 DEBUG   Speed buffs: haste 0, walking x1.00
+14:27:45 DEBUG   Speed buffs: haste 1, walking x1.10
+14:27:53 DEBUG   Speed buffs: haste 2, walking x1.20
+14:28:13 DEBUG   Speed buffs: haste 0, walking x1.00
+14:28:14 DEBUG   Speed buffs: haste 1, walking x1.10
+14:28:36 DEBUG   Speed buffs: haste 0, walking x1.00
+14:28:53 DEBUG   Speed buffs: haste 1, walking x1.10
+14:28:55 DEBUG   Speed buffs: haste 2, walking x1.20
+14:29:05 INFO    Ended by the red cannon; going down the ramp to our hive.
+14:29:12 DEBUG   Speed buffs: haste 3, walking x1.30
+14:29:32 DEBUG   Speed buffs: haste 1, walking x1.10
+14:29:57 DEBUG   Speed buffs: haste 0, walking x1.00
+14:30:08 DEBUG   Speed buffs: haste 1, walking x1.10
+14:30:14 DEBUG   Speed buffs: haste 2, walking x1.20
+14:30:15 WARNING Couldn't walk back to the hive from blue flower; resetting (the pollen in the bag is lost).
