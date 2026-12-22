@@ -5,6 +5,8 @@
   cause: fell or lost its place
   seen:
   - final17 06:40:24
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
   frames: frames/final17/cactus
   state: open
   note: The pictures begin 4 s before the edge and are a second apart, too few to replay the walk. They
@@ -120,6 +122,9 @@
   cause: picked up too few tokens
   seen:
   - 20261222-1313-98b99fa 13:36:19
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  - 20261222-1503-d612ec7 15:24:50
   frames: rounds/20261222-1313-98b99fa/failures/133619-cactus-tokens
   state: open
 - id: bamboo-home-1222-2
@@ -163,4 +168,12 @@
   seen:
   - 20261222-1407-e680d12 14:33:20
   frames: rounds/20261222-1407-e680d12/failures/143320-mushroom-moving
+  state: open
+- id: pumpkin-home-1222
+  field: pumpkin
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1503-d612ec7 15:12:05
+  frames: rounds/20261222-1503-d612ec7/failures/151205-pumpkin-home
   state: open
