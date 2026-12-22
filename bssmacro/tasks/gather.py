@@ -4,6 +4,7 @@ patterns) until it is time to leave, then go home and convert."""
 from __future__ import annotations
 
 import logging
+import math
 import random
 from collections import Counter
 from dataclasses import replace
@@ -199,7 +200,7 @@ class GatherTask(Task):
                 if slot.turn_camera:
                     game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
-                pass
+                log.debug("Leaving the field stopped early", exc_info=True)
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard
@@ -431,6 +432,11 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     """
     if correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
+    if vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
+        # The walk has just looked for the way back and didn't get there;
+        # going straight for it unseen can lead over an edge.
+        log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)
+        return
     game.mover.walk_to(0, 0)
 
 

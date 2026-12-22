@@ -167,6 +167,7 @@ class Roamer:
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
+    HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
@@ -211,6 +212,7 @@ class Roamer:
         self.edge: float | None = None              # studs to the edge we're walking at
         self.fixed_at = now
         self.replan = True
+        self.homing = False                         # the trip is over: back to the start
         self.look_cost = 0.1                        # how long a look takes, as measured
         self.elsewhere: float | None = None         # since when nothing fits our map
         self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
@@ -598,6 +600,10 @@ class Roamer:
             self.goal = None
             self.path = [self.map.nearest_safe(*here), self.map.middle]
             return
+        if self.homing:
+            start = self.map.nearest_safe(0.0, 0.0)
+            self.goal, self.path = None, self.map.route(here, start, self.heading) or [start]
+            return
         speed = max(1.0, self.mover.walkspeed)
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near = []
@@ -685,7 +691,8 @@ class Roamer:
 
     # ---------------------------------------------------------------- loop
     def step(self) -> None:
-        self.trip.check()
+        if not self.homing:
+            self.trip.check()
         if self._look_due():
             self._look()
         self._count()
@@ -702,11 +709,30 @@ class Roamer:
         self._steer()
         self.game.control.sleep(self.TICK)
 
+    def _go_home(self) -> None:
+        """Walk back to where the route into the field ended, still watching
+        the map and the edges. Walking there blind took us off clover's edge
+        and the route home then started a level too low (Dec 21)."""
+        self.homing = self.replan = True
+        until = self.now() + self.HOME_SECONDS
+        start = self.map.nearest_safe(0.0, 0.0)
+        while self.now() < until:
+            x, z = self.mover.offset
+            if math.hypot(x - start[0], z - start[1]) <= 2.5:
+                return
+            self.step()
+        log.info("Couldn't get back to the start of the walk home in time.")
+
     def run(self) -> None:
         """Walk until the trip ends (LeaveField, or a stop)."""
+        from .gather import OFF_FIELD_REASON, LeaveField
         try:
             while True:
                 self.step()
+        except LeaveField as leave:
+            if leave.reason not in (OFF_FIELD_REASON, "disconnected"):
+                self._go_home()
+            raise
         finally:
             self._count()
             if self.held:
