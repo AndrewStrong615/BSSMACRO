@@ -122,3 +122,45 @@
   - 20261222-1313-98b99fa 13:36:19
   frames: rounds/20261222-1313-98b99fa/failures/133619-cactus-tokens
   state: open
+- id: bamboo-home-1222-2
+  field: bamboo
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1407-e680d12 14:22:13
+  - 20261222-1407-e680d12 14:44:15
+  frames: rounds/20261222-1407-e680d12/failures/142213-bamboo-home
+  state: open
+- id: blue-flower-home-1222-2
+  field: blue flower
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1407-e680d12 14:30:15
+  - 20261222-1407-e680d12 14:52:00
+  frames: rounds/20261222-1407-e680d12/failures/143015-blue_flower-home
+  state: open
+- id: bamboo-moving-1222
+  field: bamboo
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:38:29
+  frames: rounds/20261222-1407-e680d12/failures/143829-bamboo-moving
+  state: open
+- id: blue-flower-moving-1222
+  field: blue flower
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:48:02
+  frames: rounds/20261222-1407-e680d12/failures/144802-blue_flower-moving
+  state: open
+- id: mushroom-moving-1222
+  field: mushroom
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:33:20
+  frames: rounds/20261222-1407-e680d12/failures/143320-mushroom-moving
+  state: open
