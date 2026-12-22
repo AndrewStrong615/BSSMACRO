@@ -961,3 +961,47 @@ def test_go_to_field_trusts_the_flowers_over_the_counter(make_game, monkeypatch)
     monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
     game.in_a_field = lambda: True
     assert not game.go_to_field("bamboo")        # counter moves, but these are mushroom's flowers
+
+
+def _gather_once(game, field, where):
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks.gather import GatherTask
+
+    game.cfg.ai.overview = False
+    game.cfg.gather.fields = [FieldSlot(name=field, gather_minutes=0.01)]
+    game.go_to_field = lambda name, **_k: True
+    game.field_we_are_in = lambda name: where
+    homes, resets = [], []
+    game.return_to_hive = lambda method: homes.append(game.current_field)
+    game.reset_character = lambda *a, **k: resets.append(1)
+    game.convert = lambda: None
+    game.current_field = field
+    GatherTask().run(game)
+    return homes, resets
+
+
+def test_walks_home_from_the_field_it_fell_into(make_game):
+    homes, resets = _gather_once(make_game(), "clover", "blue flower")
+    assert homes == ["blue flower"] and not resets
+
+
+def test_resets_when_it_left_the_field_for_somewhere_unknown(make_game):
+    homes, resets = _gather_once(make_game(), "clover", None)
+    assert not homes and resets
+
+
+def test_walks_home_as_usual_from_its_own_field(make_game):
+    homes, resets = _gather_once(make_game(), "clover", "clover")
+    assert homes == ["clover"] and not resets
+
+
+def test_field_we_are_in(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (0.0, 25.0, 2.0))
+    assert game.field_we_are_in("clover") == "blue flower"
+    assert game.field_we_are_in("pine tree") == "pine tree"
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
+    assert game.field_we_are_in("pine tree") is None
+    assert game.field_we_are_in("clover") == "clover"

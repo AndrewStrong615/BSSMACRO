@@ -209,13 +209,22 @@ class GatherTask(Task):
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
-        if reason == OFF_FIELD_REASON:
-            # We aren't where the walk home starts; a reset is the only sure
-            # way back (it costs the bag, as a failed walk home would).
-            self._log_trip(game, slot, trip, reason, 0.0)
-            game.current_field = None
-            game.reset_character()
-            return
+        # Before walking home, check we're still in the field (live, Dec 21:
+        # clover's trip ended down in blue flower and the walk home from
+        # clover's start spot went nowhere). In a field we fell into, its own
+        # route home keeps the bag; with nowhere known, a reset.
+        here = game.field_we_are_in(slot.name) if slot.name in constants.FIELDS else slot.name
+        if reason == OFF_FIELD_REASON and here == slot.name:
+            here = None          # the guard saw us leave; the flowers can't say where to
+        if here != slot.name:
+            if here is None or slot.return_method != "walk":
+                self._log_trip(game, slot, trip, OFF_FIELD_REASON, 0.0)
+                game.current_field = None
+                game.reset_character()
+                return
+            log.info("We're in %s, not %s: walking home from there.", here, slot.name)
+            game.current_field = here
+            game.mover.reset_origin()
         try:
             game.return_to_hive(slot.return_method)
             game.convert()

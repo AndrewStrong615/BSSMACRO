@@ -362,6 +362,25 @@ class Game:
             return False
         return None
 
+    # Fields you can fall (or be knocked) into from a field's edge, nearest
+    # first. Live (Dec 21) the gatherer walked off clover's raised edge and
+    # landed in blue flower below several times.
+    FALLS_INTO = {"clover": ("blue flower",)}
+
+    def field_we_are_in(self, field_name: str) -> str | None:
+        """Which field we're standing in, when we may have left ``field_name``.
+
+        ``field_name`` unless the flowers say otherwise; a field we can fall
+        into from it when its flowers plainly match; None when we've plainly
+        left and can't tell where to (a reset is then the only way home).
+        """
+        for other in self.FALLS_INTO.get(field_name, ()):
+            if self.field_colour(other) is True:
+                return other
+        if self.field_colour(field_name) is False:
+            return None
+        return field_name
+
     def sprinkler_refused(self) -> bool:
         """True if the feed (bottom right) says a sprinkler needs a field."""
         if constants.SPRINKLER_COUNTS.get(self.cfg.gather.sprinkler, 0) == 0:
