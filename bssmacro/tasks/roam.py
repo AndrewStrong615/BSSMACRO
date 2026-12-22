@@ -121,15 +121,18 @@ class View:
 
     at: float                   # when the picture was taken
     full: np.ndarray
-    flat: np.ndarray            # half size, as if from straight above
+    card: tuple | None
+    health: float | None
+    zoom: float                 # how much too close the camera was, as far as we can tell
+    others: list                # what else it may be: (zoom, half size as if from above)
+    # From here on as it looks from the usual height, half size and flattened.
+    flat: np.ndarray
     picture: tuple | None       # as the mosaic compares it
     ground: tuple               # vision.ground_grid
     brown: np.ndarray | None
     saturators: list
     red: float | None
     off: float
-    card: tuple | None
-    health: float | None
 
 
 class Eyes(Worker):
@@ -238,6 +241,9 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up
+    OLD = 0.3               # share of the way walked since the last picture we may be off by
+    LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
+    CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
@@ -399,6 +405,12 @@ class Roamer:
             if self.held and not self._clear_ahead(6.0):
                 self._keys(set())       # better a short stop than over the edge
             return
+        # The older the last picture, the less we know where we are: with looks
+        # a second apart we ran off clover's edge (Dec 22).
+        old = self.now() - self.looked_before - 0.3
+        if old > 0 and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
+            self._keys(set())
+            return
         hx, hz = self.heading
         self._keys({k for k, on in (("d", hx > 0), ("a", hx < 0), ("w", hz > 0), ("s", hz < 0))
                     if on})
@@ -435,15 +447,21 @@ class Roamer:
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
         flat = vision.flatten(frame)
+        zoom, *others = vision.zooms(flat)
+        return View(at, full, vision.info_card(frame),
+                    vision.health(full) if self.field == "stump" else None,
+                    zoom, [(z, flat) for z in others], *self._read(flat, zoom))
+
+    def _read(self, flat: np.ndarray, zoom: float) -> tuple:
+        """The rest of a View, for a camera that was ``zoom`` times too close."""
+        if zoom != 1.0:
+            flat = vision.shrink(flat, zoom)
         ground = vision.ground_grid(flat)
         snail = self.field == "stump" and vision.cv2 is not None
-        return View(
-            at, full, flat,
-            self.mosaic.picture(flat) if vision.cv2 is not None else None,
-            ground, vision.brown_blocks(flat, *ground[1:]) if snail else None,
-            vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
-            vision.red_share(flat, ground), vision.off_field_score(flat),
-            vision.info_card(frame), vision.health(full) if snail else None)
+        return (flat, self.mosaic.picture(flat) if vision.cv2 is not None else None,
+                ground, vision.brown_blocks(flat, *ground[1:]) if snail else None,
+                vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
+                vision.red_share(flat, ground), vision.off_field_score(flat))
 
     def _track(self, look: View) -> None:
         """Find where the look was taken, by the pattern of the flowers in it
@@ -462,10 +480,20 @@ class Roamer:
         # Keys down don't always move us, and haste comes and goes. The longer
         # we haven't known our place, the wider we look.
         lost = now - self.tracked_at
-        reach = min(60.0, 5.0 + 0.8 * far + 12.0 * max(0.0, lost - 0.6))
+        reach = min(80.0, 5.0 + 0.8 * far + 12.0 * max(0.0, lost - 0.6))
         guess = (x - should[0] / 3, z - should[1] / 3) if same_way else (x, z)
         at = self.mosaic.find(look.picture, guess, reach)
-        spot = self._saturator(look, at or (x, z))
+        for zoom, flat in look.others if at is None and self.mosaic.looks else ():
+            picture = self.mosaic.picture(vision.shrink(flat, zoom) if zoom != 1.0 else flat)
+            at = self.mosaic.find(picture, guess, reach)
+            if at is not None:
+                look.zoom = zoom
+                (look.flat, look.picture, look.ground, look.brown, look.saturators,
+                 look.red, look.off) = self._read(flat, zoom)
+                break
+        spot = self._saturator(look, at or (x, z), anywhere=lost > self.LOST_WAY)
+        if at is None and spot is not None and lost > self.LOST_WAY:
+            at = self.mosaic.find(look.picture, spot, 8.0)      # the flowers there agree
         if at is not None and spot is not None \
                 and math.hypot(at[0] - spot[0], at[1] - spot[1]) > self._slack(at):
             # Tiles look much alike on stump, and a wrong match a few tiles
@@ -509,9 +537,11 @@ class Roamer:
         far = math.hypot(at[0] - self.start[0], at[1] - self.start[1]) if self.start else 0.0
         return 4.0 + 0.05 * far
 
-    def _saturator(self, look: View, near: tuple[float, float]) -> tuple[float, float] | None:
+    def _saturator(self, look: View, near: tuple[float, float],
+                   anywhere: bool = False) -> tuple[float, float] | None:
         """Where the saturator says the look was taken (None: can't tell), and
-        note where it stands: that's where the way home starts."""
+        note where it stands: that's where the way home starts. ``anywhere``:
+        however far that is from ``near``, which is only a guess by now."""
         if not look.saturators:
             return None
         h, w = look.flat.shape[:2]
@@ -540,7 +570,7 @@ class Roamer:
         # Far from where we think we are: only if it was as far off last time.
         if before is None or math.hypot(off[0] - before[0], off[1] - before[1]) > 3.0:
             self.strange = 0
-        return best if math.hypot(*off) < 45.0 else None
+        return best if anywhere or math.hypot(*off) < 45.0 else None
 
     def _seen(self, look: View) -> None:
         """Act on a finished look."""
@@ -559,7 +589,8 @@ class Roamer:
         self._brake()
         log.debug("Roam at (%.1f, %.1f) heading %s, %s%s, %.0f ms old, pace %.2f", *pose,
                   self.heading, "tracked" if self.tracked else "keys only",
-                  "" if self.edge is None else f", edge in {self.edge:.0f}",
+                  ("" if look.zoom == 1.0 else f", zoomed {look.zoom:.2f}")
+                  + ("" if self.edge is None else f", edge in {self.edge:.0f}"),
                   (now - look.at) * 1000, self.pace)
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
@@ -569,8 +600,8 @@ class Roamer:
         self._dangers(look, pose, now)
         if self.path and not self._way_is_safe():
             self.replan = True
-        if self.looker.idle and fits:
-            self.looker.start(look.full, (pose, look.full.shape[:2], look.at))
+        if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.CLOSE:
+            self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
 
     def _lost(self, sign: float | None, located: bool, now: float) -> None:
         """Dead and back at the hive, or fallen into the field below (clover
@@ -654,9 +685,9 @@ class Roamer:
             self.replan = True
 
     def _tokens(self, found, tag) -> None:
-        (px, pz), (h, w), taken = tag
+        (px, pz), (h, w), taken, zoom = tag
         v = vision.view()
-        per_px = v["studs_per_pixel"] * 2560 / w
+        per_px = v["studs_per_pixel"] * 2560 / w / zoom
         ax, ay = v["player"][0] * w, v["player"][1] * h
         self.trip.looks = getattr(self.trip, "looks", 0) + 1
         placed = []
@@ -758,6 +789,14 @@ class Roamer:
         if self.homing:
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
             self.goal, self.path = None, self.map.route(here, start, self.heading) or [start]
+            return
+        if self.start is not None and self.now() - self.tracked_at > self.LOST_WAY:
+            # Going on for tokens on a guess took us farther and farther off
+            # (sunflower, Dec 22). The middle is the best place to be found.
+            self.goal, self.path = None, []
+            if math.hypot(here[0] - self.map.middle[0], here[1] - self.map.middle[1]) > 4.0:
+                self.path = self.map.route(here, self.map.middle, self.heading) \
+                    or [self.map.middle]
             return
         speed = max(1.0, self.mover.walkspeed)
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")

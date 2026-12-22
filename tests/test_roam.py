@@ -396,3 +396,65 @@ def test_it_doesnt_wait_by_a_token_it_cant_reach():
     world = sim.World(signs=5, hidden=0.5, speed_error=0.1)
     score = sim.run_trip("pine tree", world=world, minutes=0.7, seed=3)
     assert score.standing < 4       # it stood by one past the edge for 8 seconds
+
+
+def closer(img, times):
+    """The same ground from a camera ``times`` as close."""
+    import cv2
+    h, w = img.shape[:2]
+    move = np.float32([[times, 0, w / 2 * (1 - times)], [0, times, h / 2 * (1 - times)]])
+    return cv2.warpAffine(img, move, (w, h))
+
+
+@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6])
+def test_a_camera_pushed_in_close_is_noticed(times):
+    flat = field_frame(-80, 80, 80, -80)
+    seen_as = vision.zooms(closer(flat, times))[0]
+    assert seen_as == pytest.approx(times, rel=0.03)
+    if times == 1.0:
+        assert vision.zooms(flat) == [1.0]
+    else:                       # and it can be put back
+        assert vision.zooms(vision.shrink(closer(flat, times), seen_as))[0] == 1.0
+
+
+def test_plain_ground_shows_no_zoom():
+    assert vision.zooms(np.full((764, 1280, 3), (80, 140, 55), np.uint8)) == [1.0]
+
+
+def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
+    lost = []
+    flatten = vision.flatten
+
+    looks = []
+
+    def close_for_a_while(frame):
+        looks.append(1)
+        flat = flatten(frame)
+        return closer(flat, 1.6) if 80 < len(looks) < 160 else flat
+
+    track = Roamer._track
+
+    def watch(self, look):
+        track(self, look)
+        if 85 < len(looks) < 160:
+            lost.append(not self.tracked)
+
+    monkeypatch.setattr(vision, "flatten", close_for_a_while)
+    monkeypatch.setattr(Roamer, "_track", watch)
+    score = sim.run_trip("sunflower", minutes=0.7, seed=2)
+    assert score.lost == 0 and score.off_field_share < 1.0
+    assert len(lost) > 50 and np.mean(lost) < 0.3
+
+
+def test_one_wrong_reading_of_a_full_bag_doesnt_end_the_trip(make_game, monkeypatch):
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks import gather
+    says = iter([100, 0, 0, 100, 100])
+    monkeypatch.setattr(vision, "backpack_percent", lambda *a, **k: next(says))
+    game = make_game()
+    trip = gather.GatherTrip(game, FieldSlot(name="mushroom", max_backpack=95))
+    with pytest.raises(LeaveField, match="backpack 100%"):
+        for n in range(200):
+            trip.check()
+            game.control.sleep(0.1)
+    assert game.control.now() - trip.start > 4

@@ -1037,6 +1037,70 @@ def _around(a: np.ndarray) -> np.ndarray:
                for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9.0
 
 
+ZOOM_WIDTH = 640        # pixels across the picture the zoom is read from
+
+
+def zooms(flat: np.ndarray) -> list[float]:
+    """How much bigger the ground looks than it should, likeliest first, from
+    how far apart the flowers are (they stand every 4 studs). ``[1.0]`` when
+    all is as usual or they can't be told.
+
+    Beside tall plants, walls and overhangs the game pushes the camera in
+    close, up to 3 times, for a second or more (sunflower and blue flower,
+    live, Dec 22). Looks taken then didn't fit anything we knew.
+    """
+    if cv2 is None:
+        return [1.0]
+    s = cv2.resize(flat[..., :3], (ZOOM_WIDTH, ZOOM_WIDTH * flat.shape[0] // flat.shape[1]),
+                   interpolation=cv2.INTER_AREA).astype(np.float32)
+    s = s[int(0.09 * len(s)):int(0.9 * len(s))]
+    r, g, b = s[..., 0], s[..., 1], s[..., 2]
+    p = np.clip((r + b) / 2 / (cv2.GaussianBlur(g, (0, 0), 12) + 10), 0, 1.5)
+    p = np.clip(p - cv2.GaussianBlur(p, (0, 0), 6), -0.3, 0.3)
+
+    def itself(m):              # how alike it is to itself, moved by every step
+        size = cv2.getOptimalDFTSize(m.shape[0] + 121), cv2.getOptimalDFTSize(m.shape[1] + 121)
+        return np.fft.irfft2(np.abs(np.fft.rfft2(m, size)) ** 2, size)
+
+    alike = itself(p) / np.maximum(itself(np.ones_like(p)), 1.0)
+    alike /= max(float(alike[0, 0]), 1e-9)
+    steps = np.arange(120)
+    line = np.max([np.roll(alike, k, 0)[0, steps] for k in (-1, 0, 1)], axis=0) \
+        + np.max([np.roll(alike, k, 1)[steps, 0] for k in (-1, 0, 1)], axis=0)
+    peaks = [i for i in range(10, 119) if line[i] >= line[i - 1] and line[i] > line[i + 1]]
+    if not peaks:
+        return [1.0]
+    most = max(line[i] for i in peaks)
+    if most < 0.15:
+        return [1.0]
+    normal = 4.0 / (view()["studs_per_pixel"] * 2560 / ZOOM_WIDTH)
+    usual = max((line[i] for i in peaks if abs(i - normal) <= 1.5), default=0.0)
+    if usual >= 0.6 * most:
+        return [1.0]
+    at = next(i for i in peaks if line[i] >= 0.6 * most)
+    bend = line[at - 1] - 2 * line[at] + line[at + 1]
+    part = 0.5 * (line[at - 1] - line[at + 1]) / bend if bend < 0 else 0.0
+    close = float((at + part) / normal)
+    if close < 1.05:
+        return [1.0]            # it never goes farther off
+    # Where red and white take turns, every second flower looks more alike
+    # than neighbours do, just as if the camera were twice as close.
+    return [1.0, close] if usual >= 0.25 * most else [close, 1.0]
+
+
+def shrink(flat: np.ndarray, times: float) -> np.ndarray:
+    """``flat``, taken ``times`` too close, as it would look from the usual
+    height: smaller, with black (unknown) round it."""
+    h, w = flat.shape[:2]
+    ax, ay = view()["player"]
+    k = 1.0 / times
+    move = np.float32([[k, 0, ax * w * (1 - k)], [0, k, ay * h * (1 - k)]])
+    size = max(1, round(w * k)), max(1, round(h * k))
+    small = cv2.resize(flat, size, interpolation=cv2.INTER_AREA) if k < 1 else flat
+    move[0, 0], move[1, 1] = w * k / small.shape[1], h * k / small.shape[0]
+    return cv2.warpAffine(small, move, (w, h), flags=cv2.INTER_LINEAR)
+
+
 def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What the ground is, block by block, in the overview camera.
 
