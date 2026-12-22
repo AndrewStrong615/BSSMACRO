@@ -4,4 +4,5 @@ PyYAML>=6.0
 mss>=9.0
 pynput>=1.7
 opencv-python>=4.8    # optional: AI gather, templates
+onnxruntime-directml>=1.17; sys_platform == "win32" and python_version < "3.14"    # optional: runs the token finder on the graphics card
 pyobjc-framework-Quartz>=10.0; sys_platform == "darwin"

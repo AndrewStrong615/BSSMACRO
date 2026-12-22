@@ -98,8 +98,33 @@ class CircleTokenDetector(TokenDetector):
         return "generic"
 
 
+def _ort_session(model_path: str):
+    """The model in ONNX Runtime, on the graphics card where it can, or None.
+
+    OpenCV's own runner took about 400 ms a picture on a gaming laptop (live,
+    Dec 21), so tokens were found two or three times a second.
+    """
+    try:
+        import onnxruntime as ort
+        have = ort.get_available_providers()
+        want = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider",
+                            "CPUExecutionProvider") if p in have]
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3
+        opts.intra_op_num_threads = 4       # leave the game some cores
+        if "DmlExecutionProvider" in want:
+            opts.enable_mem_pattern = False
+            opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        session = ort.InferenceSession(model_path, opts, providers=want)
+    except Exception as exc:  # noqa: BLE001 - not installed, or this machine can't run it
+        log.debug("ONNX Runtime isn't used (%s)", exc)
+        return None
+    log.info("Token finder runs on %s", session.get_providers()[0])
+    return session
+
+
 class OnnxTokenDetector(TokenDetector):
-    """YOLO-style ONNX model via OpenCV DNN (no extra dependencies).
+    """YOLO-style ONNX model, in ONNX Runtime if it's installed, else OpenCV.
 
     ``python -m bssmacro train-tokens`` writes such a model with two files
     beside it: ``.json`` (class names and the input size it was trained at)
@@ -112,7 +137,8 @@ class OnnxTokenDetector(TokenDetector):
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
             raise RuntimeError("OpenCV is required for the ONNX token model")
-        self.net = cv2.dnn.readNetFromONNX(model_path)
+        self.session = _ort_session(model_path)
+        self.net = cv2.dnn.readNetFromONNX(model_path) if self.session is None else None
         self.classes: list[str] = []
         size = 640
         meta = Path(model_path).with_suffix(".json")
@@ -150,11 +176,16 @@ class OnnxTokenDetector(TokenDetector):
         # Frames are RGB already, which is what Ultralytics trains on.
         blob = cv2.dnn.blobFromImage(img, 1 / 255.0, self._input_hw()[::-1],
                                      swapRB=False)
-        self.net.setInput(blob)
-        out = self.net.forward()
+        if self.session is not None:
+            out = self.session.run(None, {self.session.get_inputs()[0].name: blob})[0]
+        else:
+            self.net.setInput(blob)
+            out = self.net.forward()
         preds = out[0].T if out.shape[1] < out.shape[2] else out[0]
         boxes, scores, ids = [], [], []
-        for row in preds:
+        # Nearly every row is empty; dropping them all at once keeps the walk,
+        # which shares the interpreter with this thread, from stuttering.
+        for row in preds[preds[:, 4:].max(axis=1) >= self.conf]:
             cls_scores = row[4:]
             cid = int(np.argmax(cls_scores))
             score = float(cls_scores[cid])
