@@ -168,6 +168,7 @@ class GatherTask(Task):
                                               tcfg.max_frames, training.FRAME_DIR)
             trip.recorder = self.recorder
         if game.cfg.gather.use_dipper:
+            game.park_mouse()
             game.inp.mouse_down()
         self.guard = None
         self.box = FieldBox(game, slot.name) if slot.name in constants.FIELDS else None

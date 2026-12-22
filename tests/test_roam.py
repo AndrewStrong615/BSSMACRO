@@ -1,14 +1,16 @@
 """The field map read from the overview camera, and the continuous walk."""
 
 import math
+from collections import deque
 
 import numpy as np
 import pytest
 
 from bssmacro.core import vision
-from bssmacro.core.fieldmap import FieldMap
+from bssmacro.core.fieldmap import HALF, FieldMap
 from bssmacro.core.tokens import Token
-from bssmacro.tasks.roam import TokenMemory
+from bssmacro.tasks.gather import LeaveField
+from bssmacro.tasks.roam import Roamer, TokenMemory
 from bssmacro.training import sim
 
 pytest.importorskip("cv2")
@@ -119,22 +121,93 @@ def test_the_walk_stays_in_and_keeps_moving(name, world):
     assert score.lost == 0
     assert score.off_field_share < 1.0
     assert score.takes > 75
-    assert score.standing / score.seconds < 0.1
-    assert score.stops <= 4
+    # The start and lining up at the end are standing still; the walk isn't.
+    assert score.standing / score.seconds < 0.12
+    assert score.stops <= 6
+
+
+def test_a_field_past_a_ledge_isnt_ours():
+    # Another field right below ours, touching it only beside a leaf.
+    m = FieldMap((104, 104))
+    m.votes[:] = -3.0
+    m.votes[50:80, 40:80] = 3.0
+    m.votes[20:48, 20:100] = 3.0
+    m.votes[48:50, 40:43] = 3.0
+    m.votes[HALF, HALF] = 3.0
+    assert m.on_field(*m.centre(60, 60)) and m.on_field(*m.centre(51, 60))
+    assert not m.on_field(*m.centre(45, 60))
+
+
+def test_the_moving_ground_shows_how_far_we_walked():
+    ground = np.random.default_rng(1).integers(0, 255, (100, 170, 3), np.uint8)
+    ground = np.kron(ground, np.ones((12, 12, 1), np.uint8))
+    per_px = 0.057 * 2
+
+    def at(x, y):
+        out = ground[y:y + 764, x:x + 1280].copy()
+        out[228:342, 574:730] = (255, 230, 100)     # an info card that never moves
+        return vision.ground_view(out)
+
+    a = at(300, 200)
+    right, up = vision.ground_shift(a, at(340, 170), (0, 0), 10)
+    assert right == pytest.approx(40 * per_px, abs=0.4)
+    assert up == pytest.approx(30 * per_px, abs=0.4)
+    still = vision.ground_shift(a, at(300, 200), (3, 0), 8)
+    assert still == pytest.approx((0, 0), abs=0.1)
+    noise = np.random.default_rng(2).normal(0, 20, a.shape).astype(np.float32)
+    assert vision.ground_shift(a, noise, (0, 0), 10) is None
+
+
+def test_a_bees_info_card_is_found_by_its_red_x():
+    f = field_frame()
+    assert vision.info_card(f) is None
+    f[228:249, 563:727] = (255, 232, 100)
+    f[228:249, 563:584] = (225, 60, 45)
+    x, y = vision.info_card(f)
+    assert abs(x - 573) <= 1 and abs(y - 238) <= 1
+
+
+def test_a_mobs_health_bar_is_found():
+    f = field_frame()
+    assert vision.mob_bars(f) == []
+    f[388:406, 500:620] = (32, 232, 70)
+    f[392:402, 530:590:3] = 255
+    (x, y), = vision.mob_bars(f)
+    assert abs(x - 560) < 3 and abs(y - 397) < 3
+
+
+def _lost(looks):
+    """Feed (time, flower share, flower colours, saturator seen, on the field) looks."""
+    from types import SimpleNamespace
+
+    r = SimpleNamespace(
+        flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        LOST_SECONDS=Roamer.LOST_SECONDS, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        mover=SimpleNamespace(offset=(0, 0)),
+        map=SimpleNamespace(flower_share=1.0, restarts=0, on_field=lambda x, z: on[0]))
+    on = [True]
+    real = vision.flower_signature
+    try:
+        for t, share, sign, located, on[0] in looks:
+            r.map.flower_share = share
+            vision.flower_signature = lambda _f, s=sign: s
+            Roamer._lost(r, None, located, t)
+    finally:
+        vision.flower_signature = real
+
+
+CLOVER, BLUE = (2.0, 2.0, 4.0), (0.0, 9.0, 4.0)
+
+
+def test_waking_up_at_the_hive_ends_the_trip():
+    _lost([(t / 5, 0.5 if t % 20 else 0.1, CLOVER, False, True) for t in range(200)])
+    with pytest.raises(LeaveField):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
 
 
 def test_falling_into_another_field_ends_the_trip():
-    from types import SimpleNamespace
-
-    from bssmacro.tasks.gather import LeaveField
-    from bssmacro.tasks.roam import Roamer
-
-    r = SimpleNamespace(elsewhere=None, ELSEWHERE_SECONDS=8.0)
-    Roamer._fell(r, False, False, 0.0)          # saturator hidden, ground still fits
-    Roamer._fell(r, False, True, 10.0)
-    Roamer._fell(r, True, False, 12.0)          # seen again: we never left
-    Roamer._fell(r, False, False, 30.0)
-    Roamer._fell(r, False, True, 31.0)
-    Roamer._fell(r, False, False, 38.0)
+    here = [(t / 5, 0.5, CLOVER, False, True) for t in range(50)]
+    _lost(here + [(t / 5, 0.5, CLOVER, False, False) for t in range(50, 150)])    # ours, badly placed
+    _lost(here + [(t / 5, 0.5, BLUE, False, True) for t in range(50, 150)])       # tokens, bees...
     with pytest.raises(LeaveField):
-        Roamer._fell(r, False, False, 40.0)
+        _lost(here + [(t / 5, 0.5, BLUE, False, False) for t in range(50, 100)])

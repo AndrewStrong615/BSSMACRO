@@ -820,6 +820,137 @@ def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
     return bool(near.max() >= peak)
 
 
+def mob_bars(frame: np.ndarray) -> list[tuple[float, float]]:
+    """Where mobs' green health bars are on screen (the bar's middle).
+
+    Live, Dec 21: a bar is 240 x 36 px in a 2560 px window whatever the
+    distance, (32, 232, 70) green with white numbers and dark red for what's
+    gone.
+    """
+    if cv2 is None:
+        return []
+    h, w = frame.shape[:2]
+    k = w / 2560
+    y0, y1 = int(0.09 * h), int(0.90 * h)
+    reg = frame[y0:y1].astype(np.int16)
+    green = ((np.abs(reg[..., 0] - 32) < 28) & (np.abs(reg[..., 1] - 230) < 18)
+             & (np.abs(reg[..., 2] - 70) < 26)).astype(np.uint8)
+    joined = cv2.morphologyEx(green, cv2.MORPH_CLOSE,
+                              np.ones((max(3, int(9 * k)), max(5, int(25 * k))), np.uint8))
+    n, _lab, stats, _ = cv2.connectedComponentsWithStats(joined)
+    out = []
+    for i in range(1, n):
+        x, y, bw, bh, _area = stats[i]
+        if 100 * k < bw < 260 * k and 28 * k < bh < 46 * k \
+                and 0.35 < green[y:y + bh, x:x + bw].mean() < 0.85:
+            out.append((x + 120 * k, y0 + y + bh / 2))
+    return out
+
+
+SHIFT_WIDTH = 320       # pixels across the small pictures ``ground_shift`` compares
+SHIFT_TRUST = 1.35      # the best match must beat the next best by this much
+
+
+def ground_view(frame: np.ndarray) -> np.ndarray | None:
+    """A small picture of the ground for :func:`ground_shift` (overview camera).
+
+    Whatever stays put on screen is faded out: the bars, our character, and
+    the bee info card the game opens in the middle when a bee is clicked. With
+    the card left in, every look seemed to stand still, and pine tree got 30
+    wall stops that weren't there (live, Dec 21).
+    """
+    if cv2 is None:
+        return None
+    h, w = frame.shape[:2]
+    size = SHIFT_WIDTH, int(round(SHIFT_WIDTH * h / w))
+    g = cv2.cvtColor(cv2.resize(frame[..., :3], size, interpolation=cv2.INTER_AREA),
+                     cv2.COLOR_RGB2GRAY).astype(np.float32)
+    g = np.clip(g - cv2.GaussianBlur(g, (0, 0), 6), -40, 40)
+    return (g * _still_parts(size))[int(0.09 * size[1]):int(0.88 * size[1])]
+
+
+@lru_cache(maxsize=4)
+def _still_parts(size: tuple[int, int]) -> np.ndarray:
+    w, h = size
+    m = np.ones((h, w), np.float32)
+    for top, bottom, left, right in ((0, 0.12, 0, 1), (0.86, 1, 0, 1),      # the bars
+                                     (0.27, 0.47, 0.43, 0.59),              # the info card
+                                     (0.44, 0.58, 0.47, 0.53)):             # us
+        m[int(top * h):int(bottom * h), int(left * w):int(right * w)] = 0
+    return cv2.GaussianBlur(cv2.erode(m, np.ones((7, 7))), (0, 0), 3)
+
+
+def ground_shift(a: np.ndarray, b: np.ndarray, expect: tuple[float, float],
+                 reach: float) -> tuple[float, float] | None:
+    """How far we walked between two :func:`ground_view` pictures, in studs
+    (right, up the screen), or None if the pictures don't show it plainly.
+
+    Only looks within ``reach`` studs of ``expect``, how far we think it was.
+    On live frames a second apart the plain matches agreed with matched
+    picture details to about half a stud.
+    """
+    per_px = view()["studs_per_pixel"] * 2560 / SHIFT_WIDTH
+    h, w = a.shape
+    win = cv2.createHanningWindow((w, h), cv2.CV_32F)
+    r = np.fft.rfft2(a * win) * np.conj(np.fft.rfft2(b * win))
+    r /= np.abs(r) + 1e-6
+    corr = np.fft.fftshift(np.fft.irfft2(r, s=a.shape)).astype(np.float32)
+    corr = cv2.GaussianBlur(corr, (0, 0), 1)
+    cx, cy = w // 2 + expect[0] / per_px, h // 2 - expect[1] / per_px
+    n = reach / per_px
+    x0, x1 = max(1, int(cx - n)), min(w - 1, int(cx + n) + 2)
+    y0, y1 = max(1, int(cy - n)), min(h - 1, int(cy + n) + 2)
+    if x1 - x0 < 3 or y1 - y0 < 3:
+        return None
+    part = corr[y0:y1, x0:x1]
+    y, x = np.unravel_index(int(part.argmax()), part.shape)
+    best = float(part[y, x])
+    y, x = y + y0, x + x0
+    rest = corr.copy()
+    rest[max(0, y - 4):y + 5, max(0, x - 4):x + 5] = 0
+    if best < 6.0 * float(corr.std()) or best < SHIFT_TRUST * float(rest.max()):
+        return None
+
+    def between(lo, mid, hi):
+        bend = lo - 2 * mid + hi
+        return 0.5 * (lo - hi) / bend if bend < 0 else 0.0
+
+    dx = x - w // 2
+    dy = y - h // 2
+    if 0 < x < w - 1:
+        dx += between(corr[y, x - 1], best, corr[y, x + 1])
+    if 0 < y < h - 1:
+        dy += between(corr[y - 1, x], best, corr[y + 1, x])
+    return float(dx * per_px), float(-dy * per_px / view()["vscale"])
+
+
+def info_card(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where to click to close a bee's info card (its red X), or None.
+
+    The card opens when the collector's click lands on a bee, and stays: a red
+    square with a yellow title bar right of it, near the middle of the window
+    (live, Dec 21: X at (1147, 476) of 2560 x 1529, 42 px wide).
+    """
+    if cv2 is None:
+        return None
+    h, w = frame.shape[:2]
+    y0, y1, x0, x1 = int(0.15 * h), int(0.75 * h), int(0.25 * w), int(0.75 * w)
+    reg = frame[y0:y1, x0:x1].astype(np.int16)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    red = ((r > 190) & (g < 90) & (b < 80)).astype(np.uint8)
+    yellow = (r > 230) & (g > 205) & (b > 60) & (b < 140)
+    n, _lab, stats, _ = cv2.connectedComponentsWithStats(red)
+    for i in range(1, n):
+        x, y, bw, bh, area = stats[i]
+        if not (0.010 * w < bw < 0.026 * w and 0.75 < bw / max(1, bh) < 1.33
+                and area > 0.6 * bw * bh):
+            continue
+        title = yellow[y + 2:y + bh - 2, x + bw + 2:x + 6 * bw]
+        if title.shape[1] >= 4 * bw and title.mean() > 0.45:
+            return x0 + x + bw // 2, y0 + y + bh // 2
+    return None
+
+
 # Where the player stands in the gather view, and how the walk keys map to
 # screen directions with the camera facing forward (W is up the screen).
 PLAYER_AT = (0.50, 0.53)
@@ -942,4 +1073,8 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
     dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
     ground[dip] = 0.0
+    # Goo (see-through teal and pink squares) only ever lies on flowers.
+    goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \
+        | ((r > 105) & (b > 135) & (g < 0.86 * b) & (r > 0.65 * b) & (r < 1.02 * b) & (g > 70))
+    ground[share(goo) >= 0.6] = 1.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block

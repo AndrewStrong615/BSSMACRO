@@ -5,8 +5,9 @@ stopped, and looked again; off the edge it stopped and backed up. Here the
 keys stay down while the macro looks. A small loop runs about 30 times a
 second and only ever changes which keys are held:
 
-* every tenth of a second it reads the screen: where the saturator is (so our
-  position never drifts and there's no walking back to line up), where the
+* every tenth of a second it reads the screen: how far the ground moved and
+  where the saturator is (so our position never drifts and there's no walking
+  back to line up), where the
   flowers end (:class:`~bssmacro.core.fieldmap.FieldMap`), and whether
   the ground still moves (a wall, or stuck);
 * the token finder looks as often as it can, on its own thread, and its
@@ -22,8 +23,11 @@ import itertools
 import logging
 import math
 import threading
+from collections import deque
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from .. import constants
 from ..core import vision
@@ -34,6 +38,9 @@ if TYPE_CHECKING:
     from ..game import Game
 
 log = logging.getLogger(__name__)
+
+# One side of these drops into another field, so stay a square farther in.
+LEDGE_FIELDS = ("clover", "mountain top")
 
 
 class Looker:
@@ -146,7 +153,11 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOOK_LATEST = 0.35      # looks wait for a corner to pass, but no longer than this
-    ELSEWHERE_SECONDS = 8.0 # everything changed and no saturator for this long: we fell
+    KEY_SECONDS = 1.2       # compare the ground with one picture for this long
+    KEY_STUDS = 16.0        # ... or until we're this far from where it was taken
+    LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
+    ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
+    SNAIL_REACH = 15.0      # studs to keep from the stump snail's head; its hit kills
     ARRIVE = 1.2            # studs from a corner that counts as there
     PLAN_TOKENS = 6         # tokens the walk is planned over at once
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
@@ -161,7 +172,8 @@ class Roamer:
         self.now = game.control.now
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
-        self.map = FieldMap((w * k, d * k))
+        self.field = field
+        self.map = FieldMap((w * k, d * k), 2 if field in LEDGE_FIELDS else None)
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.memory = TokenMemory()
@@ -173,12 +185,19 @@ class Roamer:
         now = self.now()
         self.last_step = self.last_seen = now
         self.last_look = float("-inf")
-        self.patch = None
-        self.patch_keys: tuple = ()
+        self.key: tuple | None = None               # (ground picture, our position, time)
+        self.last_pose = self.mover.offset          # at the last look
+        self.look_keys: tuple = ()
+        self.step_seen: tuple | None = None         # (walked, should have walked) since then
         self.still = 0
+        self.flowerless: float | None = None
+        self.had_flowers = False
+        self.signs: deque = deque(maxlen=9)         # flower colours at our feet, newest looks
+        self.first_signs: list = []
+        self.card_at = float("-inf")
         self.off_since: float | None = None
         self.off_looks = 0
-        self.odd_fixes = 0
+        self.odd_fixes: list = []
         self.fixed_at = now
         self.replan = True
         self.look_cost = 0.1                        # how long a look takes, as measured
@@ -242,13 +261,19 @@ class Roamer:
         off = math.hypot(sx - x, sz - z)
         if off > 8.0:
             # Another player's saturator, a bee... or we really are elsewhere.
-            self.odd_fixes += 1
-            if self.odd_fixes < 5:
+            # Believe it once it stays put while we walk.
+            if self.odd_fixes and math.hypot(sx - x - self.odd_fixes[-1][0],
+                                             sz - z - self.odd_fixes[-1][1]) > 3.0:
+                self.odd_fixes = []
+            self.odd_fixes.append((sx - x, sz - z))
+            if len(self.odd_fixes) < 8:
                 return False
-        else:
-            self.odd_fixes = 0
+        self.odd_fixes = []
         k = 1.0 if off > 8.0 else 0.6
         self.mover.x, self.mover.z = x + (sx - x) * k, z + (sz - z) * k
+        if self.key is not None:
+            view, (kx, kz), at = self.key
+            self.key = view, (kx + (sx - x) * k, kz + (sz - z) * k), at
         self.fixed_at = self.now()
         return True
 
@@ -260,13 +285,18 @@ class Roamer:
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
+        self._follow(frame, now)
         located = self._locate(frame)
+        self.last_pose = self.mover.offset
         pose = self.mover.offset
         restarts = self.map.restarts
         fits = self.map.observe(frame, pose, now)
-        self._fell(located, self.map.restarts > restarts, now)
+        if self.map.restarts > restarts:
+            log.info("The ground doesn't fit the map any more; reading the field again.")
+        self._lost(frame, located, now)
         self._feet(frame, now)
-        self._walls(frame, now)
+        self._walls(now)
+        self._dangers(frame, now)
         if self.looker.idle and fits:
             self.looker.start(full, (pose, full.shape[:2], now))
         done = self.looker.poll()
@@ -274,19 +304,84 @@ class Roamer:
             self._tokens(*done)
         self.look_cost += 0.2 * (min(0.3, self.now() - begun) - self.look_cost)
 
-    def _fell(self, located: bool, new_map: bool, now: float) -> None:
-        """Dropping off a ledge lands us in another field (clover sits above
-        blue flower): the ground no longer fits our map at all and our
-        saturator is gone. Nothing there helps, so go back to the hive."""
-        if located:
-            self.elsewhere = None
-        elif new_map and self.elsewhere is None:
-            self.elsewhere = now
-        elif self.elsewhere is not None and now - self.elsewhere > self.ELSEWHERE_SECONDS:
-            from .gather import OFF_FIELD_REASON, LeaveField
-            log.info("Everything around us changed and our saturator is gone: "
-                     "we're in another field.")
+    def _follow(self, frame, now: float) -> None:
+        """Correct our position from how far the ground moved on screen.
+
+        The key timing alone drifts, and on clover the saturator was never in
+        sight to correct it: the map smeared and we walked off it (Dec 21).
+        """
+        keys = tuple(sorted(self.held))
+        same_way, self.look_keys = bool(keys) and keys == self.look_keys, keys
+        self.step_seen = None
+        view = vision.ground_view(frame)
+        if view is None:
+            return
+        x, z = self.mover.offset
+        lx, lz = self.last_pose
+        should = x - lx, z - lz
+        if self.key is not None and self.key[0].shape == view.shape:
+            pic, (kx, kz), at = self.key
+            # We're between where we were at the last look and a bit past where
+            # the keys should have taken us.
+            mid = (x + lx) / 2 - kx, (z + lz) / 2 - kz
+            reach = 0.75 * math.hypot(*should) + 3.0
+            moved = vision.ground_shift(pic, view, mid, reach)
+            if moved is not None:
+                self.mover.x, self.mover.z = kx + moved[0], kz + moved[1]
+                if same_way:
+                    self.step_seen = (self.mover.x - lx, self.mover.z - lz), should
+                if now - at < self.KEY_SECONDS and math.hypot(*moved) < self.KEY_STUDS:
+                    return
+        self.key = view, self.mover.offset, now
+
+    def _lost(self, frame, located: bool, now: float) -> None:
+        """Dead and back at the hive, or fallen into the field below (clover
+        sits above blue flower): nothing to gather here, so end the trip."""
+        from .gather import OFF_FIELD_REASON, LeaveField
+        if self.map.flower_share >= 0.2:
+            self.flowerless = None
+            self.had_flowers = True
+        elif not self.had_flowers:
+            pass                        # can't read this field's flowers: no telling
+        elif self.flowerless is None:
+            self.flowerless = now
+        elif now - self.flowerless > self.LOST_SECONDS:
+            log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
+        sign = vision.flower_signature(frame)
+        self.signs.append(sign)
+        if len(self.first_signs) < 25:
+            self.first_signs.append(sign)
+            return
+        other = not located and vision.different_flowers(
+            np.median(self.first_signs, axis=0), np.median(self.signs, axis=0)) \
+            and (self.map.restarts > 0 or not self.map.on_field(*self.mover.offset))
+        if not other:
+            self.elsewhere = None
+        elif self.elsewhere is None:
+            self.elsewhere = now
+        elif now - self.elsewhere > self.ELSEWHERE_SECONDS:
+            log.info("These aren't %s's flowers: we're in another field.", self.field)
+            raise LeaveField(OFF_FIELD_REASON)
+
+    def _dangers(self, frame, now: float) -> None:
+        """Keep away from the stump snail, and close a bee's info card."""
+        if self.field == "stump":
+            h, w = frame.shape[:2]
+            v = vision.view()
+            per_px = v["studs_per_pixel"] * 2560 / w
+            x, z = self.mover.offset
+            for sx, sy in vision.mob_bars(frame):
+                self.map.avoid(x + (sx - v["player"][0] * w) * per_px,
+                               z + (v["player"][1] * h - sy) * per_px / v["vscale"],
+                               self.SNAIL_REACH, 4.0)
+                self.replan = True
+        if now - self.card_at > 3.0:
+            spot = vision.info_card(frame)
+            if spot is not None:
+                self.card_at = now
+                k = self.game.screen.rect.width / frame.shape[1]
+                self.game.click_in_window(spot[0] * k, spot[1] * k)
 
     def _look_due(self) -> bool:
         """Keys can't change while we look, so don't start one just before a corner."""
@@ -347,13 +442,16 @@ class Roamer:
             from .gather import OFF_FIELD_REASON, LeaveField
             raise LeaveField(OFF_FIELD_REASON)
 
-    def _walls(self, frame, now: float) -> None:
+    def _walls(self, now: float) -> None:
         """Keys down but the ground stands still: go round what's there."""
-        patch = vision.ground_patch(frame)
         keys = tuple(sorted(self.held))
-        same_way = keys and keys == self.patch_keys
-        self.still = self.still + 1 if same_way and vision.view_still(self.patch, patch) else 0
-        self.patch, self.patch_keys = patch, keys
+        if self.step_seen is not None:
+            (mx, mz), (sx, sz) = self.step_seen
+            far = math.hypot(sx, sz)
+            if far >= 1.5:
+                self.still = self.still + 1 if mx * sx + mz * sz < 0.25 * far * far else 0
+        elif not keys or keys != self.look_keys:
+            self.still = 0
         x, z = self.mover.offset
         if self.still >= 2:
             self.still = 0

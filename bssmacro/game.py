@@ -138,14 +138,31 @@ class Game:
             return False
         ok = self.screen.activate()
         self.control.sleep(0.3)
-        r = self.screen.rect
-        self.inp.click(r.left + min(350, r.width // 4), r.top + min(100, r.height // 8))
+        self.park_mouse()
+        self.inp.click()
         self.control.sleep(0.2)
         if not ok and not self.screen.is_foreground():
             log.error("Could not bring Roblox to the front. Click on the Roblox "
                       "window, then press %s.", self.cfg.hotkeys.start.upper())
             return False
         return True
+
+    def click_in_window(self, x: float, y: float) -> None:
+        """Click a spot in the Roblox window, then put the mouse away again
+        (and keep collecting if we were)."""
+        r = self.screen.rect
+        held = self.inp.mouse_held
+        self.inp.mouse_up()
+        self.inp.click(r.left + int(x), r.top + int(y))
+        self.park_mouse()
+        if held:
+            self.inp.mouse_down()
+
+    def park_mouse(self) -> None:
+        """Rest the mouse near the top left (Natro's spot), where bees seldom
+        fly: a click on a bee opens its info card over the middle of the view."""
+        r = self.screen.rect
+        self.inp.move_mouse(r.left + min(350, r.width // 4), r.top + min(100, r.height // 8))
 
     # ---------------------------------------------------------- movement
     def reset_character(self) -> None:

@@ -47,10 +47,14 @@ class FieldMap:
     """What's flowers and what isn't, in squares of ``CELL`` studs."""
 
     MARGIN = 1          # squares kept between a safe spot and the edge
+    NECK = 4            # flowers joined by fewer squares than this are two fields
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
-    def __init__(self, size: tuple[float, float]):
+    def __init__(self, size: tuple[float, float], margin: int | None = None):
+        self.margin = self.MARGIN if margin is None else margin
+        self.home = HALF, HALF              # the square the field is joined to
+        self.flower_share = 1.0             # how much of the last look was flowers
         # ``size`` is the field's (long or short, other) sides in studs. Routes
         # face fields differently, so either side may run along x.
         self.long, self.short = max(size), min(size)
@@ -84,6 +88,7 @@ class FieldMap:
         """
         self.now = now
         ground, xs, ys = vision.ground_grid(frame)
+        self.flower_share = float((ground > 0).mean())
         h, w = frame.shape[:2]
         v = vision.view()
         per_px = v["studs_per_pixel"] * 2560 / w
@@ -107,6 +112,7 @@ class FieldMap:
                 if self.odd_looks < self.ODD_LOOKS:
                     return False
                 self.votes[:] = 0.0
+                self.home = self.cell(*pose)
                 self.restarts += 1
         self.odd_looks = 0
         # Bees, bubbles and light hide the ground for a moment: average over looks.
@@ -131,36 +137,55 @@ class FieldMap:
             d += CELL
         self._safe = None
 
+    def avoid(self, x: float, z: float, reach: float, seconds: float) -> None:
+        """Keep ``reach`` studs away from (x, z) for a while (a dangerous mob)."""
+        i = (np.arange(SIZE) - HALF) * CELL
+        near = (i[None, :] - x) ** 2 + (i[:, None] - z) ** 2 <= reach ** 2
+        self.blocked[near] = np.maximum(self.blocked[near], self.now + seconds)
+        self._safe = None
+
     # --------------------------------------------------------------- areas
     @property
     def field(self) -> np.ndarray:
         """Squares that belong to our field: flowers joined to the saturator's
         spot, no farther from it than the field is long."""
         if self._field is None:
-            size = np.arange(SIZE) - HALF
-            near = (np.abs(size)[None, :] * CELL <= self.long) & \
-                   (np.abs(size)[:, None] * CELL <= self.long)
+            down = np.arange(SIZE) - self.home[0]
+            along = np.arange(SIZE) - self.home[1]
+            near = (np.abs(along)[None, :] * CELL <= self.long) & \
+                   (np.abs(down)[:, None] * CELL <= self.long)
             flowers = (self.votes > 0.2) & near
             # Before the first look, and round the spot the route left us on.
-            start = (np.abs(size)[None, :] <= 2) & (np.abs(size)[:, None] <= 2)
+            start = (np.abs(along)[None, :] <= 2) & (np.abs(down)[:, None] <= 2)
             flowers |= start & (self.votes > -1.5)
             # Close one-square holes (a bee, a glow), then keep what's joined to us.
             flowers = ~_grow(~_grow(flowers, 1), 1) | flowers
             flowers &= self.votes > -1.5
-            field = _joined(flowers, self._start(flowers))
+            flowers |= _dips(flowers, self.votes)
+            # Another field can show right past a ledge, touching ours where a
+            # leaf hides the drop (clover sits above blue flower, and we walked
+            # off it, Dec 21): a neck under NECK squares doesn't join anything.
+            core = ~_grow(~flowers, self.NECK // 2)
+            begin = self._start(core)
+            if core[begin] and begin != self.home or core[self.home]:
+                field = _grow(_joined(core, begin), self.NECK // 2) & flowers
+            else:
+                field = _joined(flowers, self._start(flowers))
             self._field = field | _dips(field, self.votes)
         return self._field
 
     def _start(self, flowers: np.ndarray) -> tuple[int, int]:
         """The saturator's square, or if we landed beside the field, the
         nearest one that's part of a real patch of flowers."""
-        home = HALF, HALF
-        if flowers[home] or vision.cv2 is None:
+        home = self.home
+        if vision.cv2 is None:
             return home
         _n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(flowers.astype(np.uint8),
                                                                     connectivity=4)
+        if flowers[home] and stats[lab[home], vision.cv2.CC_STAT_AREA] >= 60:
+            return home
         rows, cols = np.nonzero(flowers & (stats[lab, vision.cv2.CC_STAT_AREA] >= 60))
-        far = (rows - HALF) ** 2 + (cols - HALF) ** 2
+        far = (rows - home[0]) ** 2 + (cols - home[1]) ** 2
         if not len(far) or far.min() > (30 / CELL) ** 2:
             return home
         i = int(np.argmin(far))
@@ -170,7 +195,7 @@ class FieldMap:
     def safe(self) -> np.ndarray:
         """Squares to walk on: in the field, off its edge and off obstacles."""
         if self._safe is None:
-            inside = ~_grow(~self.field, self.MARGIN)
+            inside = ~_grow(~self.field, self.margin)
             inside &= self.blocked <= self.now
             if not inside.any():
                 inside = self.field.copy()
