@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
 LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3}      # squares to stay inside the edge
+WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
 class Worker:
@@ -272,7 +273,7 @@ class Roamer:
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
-        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field))
+        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field), WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -409,7 +410,7 @@ class Roamer:
         # The older the last picture, the less we know where we are: with looks
         # a second apart we ran off clover's edge (Dec 22).
         old = self.now() - self.looked_before - 0.3
-        if old > 0 and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
+        if old > 0 and self.map.is_safe(x, z) and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
             self._keys(set())
             return
         hx, hz = self.heading
@@ -780,6 +781,9 @@ class Roamer:
         prio = self.prio.get(s.kind, self.prio.get("generic", 10))
         return max(prio, 1) * s.conf / (1 + s.tries)
 
+    def _way_lost(self) -> bool:
+        return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
+
     def _plan(self) -> None:
         """Pick the next tokens to walk through, or a patch of flowers."""
         self.replan = False
@@ -788,11 +792,11 @@ class Roamer:
             self.goal = None
             self.path = [self.map.nearest_safe(*here), self.map.middle]
             return
-        if self.homing:
+        if self.homing and not self._way_lost():
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
             self.goal, self.path = None, self.map.route(here, start, self.heading) or [start]
             return
-        if self.start is not None and self.now() - self.tracked_at > self.LOST_WAY:
+        if self._way_lost():
             # Going on for tokens on a guess took us farther and farther off
             # (sunflower, Dec 22). The middle is the best place to be found.
             # Round it, not on it: under a giant mushroom the camera stays close.
@@ -951,10 +955,12 @@ class Roamer:
         and the route home then started a level too low (Dec 21)."""
         self.homing = self.replan = True
         until = self.now() + self.HOME_SECONDS
-        start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
         while self.now() < until:
             x, z = self.mover.offset
-            if math.hypot(x - start[0], z - start[1]) <= 2.5:
+            # Worked out anew each time, as _plan does: on cactus the map
+            # changed, and we stood at the new spot waiting to be at the old.
+            start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
+            if not self._way_lost() and math.hypot(x - start[0], z - start[1]) <= 2.5:
                 return
             self.step()
         log.info("Couldn't get back to the start of the walk home in time.")
