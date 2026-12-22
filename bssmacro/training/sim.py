@@ -68,7 +68,9 @@ class World:
     false_per_look: float = 0.05    # made-up tokens per look
     look_seconds: float = 0.35      # time one look takes the token finder
     grab_seconds: float = 0.05      # time one screenshot takes
-    see_seconds: float = 0.30       # time the walk's look at one takes, on its own thread
+    see_seconds: float = 0.11       # time the walk's look at one takes, on its own thread
+    bees: int = 0                   # bees flying round us that can pass for tokens
+    bee_share: float = 0.15         # how often a look takes each of them for one
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
@@ -358,6 +360,13 @@ class PretendField(TokenDetector):
             if self.roaming and 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
                     and rng.random() < world.recall:
                 out.append(Token(int(sx), int(sy), 8, "generic", 0.7))
+        for n in range(world.bees):
+            if self.roaming and rng.random() < world.bee_share:
+                bx = self.x + 22 * math.sin(self.t * (0.9 + 0.13 * n) + n * 1.7)
+                bz = self.z + 16 * math.sin(self.t * (1.1 + 0.11 * n) + n * 2.9)
+                sx, sy = self._on_screen((bx - self.x) / STUDS_PER_PIXEL + 0.5 * W,
+                                         ANCHOR[1] * H - (bz - self.z) / STUDS_PER_PIXEL)
+                out.append(Token(int(sx), int(sy), 8, "generic", rng.uniform(0.4, 0.75)))
         if rng.random() < world.false_per_look:
             out.append(Token(rng.randint(20, W - 20), rng.randint(50, H - 40), 8, "honey", 0.5))
         if not self.roaming:            # the roaming walk looks while it walks (PretendLooker)

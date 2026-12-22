@@ -621,7 +621,7 @@ class Roamer:
         self.memory.look(placed, self.now(),
                          lambda x, z: abs(x - px) < half[0] and abs(z - pz) < half[1], taken)
         for s in self.memory.spots:
-            if not s.counted and (s.hits >= 2 or s.conf >= 0.6):
+            if not s.counted and s.hits >= 2:
                 s.counted = True
                 self.trip.seen[s.kind] += 1
         self.replan = True
@@ -711,8 +711,10 @@ class Roamer:
             # Every token counts (andrew, Dec 21), so min_priority doesn't
             # apply here: cheap ones just come last.
             d = math.hypot(s.x - here[0], s.z - here[1])
-            if d > reach or s.tries >= 3 \
-                    or (s.hits < 2 and s.conf < 0.5):
+            # A third of what the finder reports isn't in the same spot a look
+            # later, however sure it was: a bee flying by (stump film, Dec 21).
+            # Turning for those cost us real tokens.
+            if d > reach or s.tries >= 3 or s.hits < 2:
                 continue
             near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
         near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
