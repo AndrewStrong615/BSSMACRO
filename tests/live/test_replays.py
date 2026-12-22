@@ -97,3 +97,17 @@ def test_cactus_stays_our_field_when_its_flowers_are_used_up(make_game, clock):
         far = max(far, abs(x - 16.0), abs(z - 14.0))
     assert far <= 30.0 and r.map.is_safe(20.0, 40.0)
     assert not r.map.on_field(90.0, 8.0)
+
+
+@pytest.mark.live_case("cactus-stay-1222-3")
+@pytest.mark.parametrize("trip, since, until, edge", (
+    ("cactus_off1", "150410_2", "150507", 76.0), ("cactus_off2", "151520", "151608_5", 74.0)))
+def test_cactus_ends_before_strawberry_begins(make_game, clock, trip, since, until, edge):
+    # Both times it left over the top edge, where a cactus hides the strip of
+    # grass above strawberry: the map let it walk to 2 studs from the edge.
+    folder = f"rounds/20261222-1503-d612ec7/film/{trip}"
+    for _name, r in film.play(make_game(), clock, "cactus", folder,
+                              "rounds/20261222-1503-d612ec7/macro.log", since=since, until=until):
+        pass
+    top = max(z for x in range(-60, 72, 4) for z in range(40, 100, 2) if r.map.is_safe(x, z))
+    assert edge - 12.0 <= top <= edge - 6.0

@@ -164,3 +164,12 @@
   - 20261222-1407-e680d12 14:33:20
   frames: rounds/20261222-1407-e680d12/failures/143320-mushroom-moving
   state: open
+- id: cactus-stay-1222-3
+  field: cactus
+  check: stay
+  cause: stepped off the top edge into strawberry, taken for more of cactus
+  seen:
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  frames: rounds/20261222-1503-d612ec7/film/cactus_off1
+  state: fixed
