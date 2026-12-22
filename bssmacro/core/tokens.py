@@ -250,7 +250,14 @@ class CoinTokenDetector(TokenDetector):
                 for kind, cx, cy, r, conf in found]
 
 
+# The token model that comes with the macro (see tools/token_labels/README.md).
+BUILTIN_MODEL = Path(__file__).resolve().parent.parent / "models" / "tokens.onnx"
+
+
 def create_detector(model_path: str, hive_color: str, use_coins: bool = True) -> TokenDetector:
+    """The model at ``model_path``, else the built-in one, else the colour finders."""
+    if not model_path and cv2 is not None and BUILTIN_MODEL.exists():
+        model_path = str(BUILTIN_MODEL)
     if model_path and not Path(model_path).exists():
         log.warning("Token model %s not found; using the colour detectors", model_path)
     elif model_path:

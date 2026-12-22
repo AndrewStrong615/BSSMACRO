@@ -34,6 +34,23 @@ OUT_WIDTH = 1280
 # Token diameter as a share of the frame width. Hand-labelled tokens in 60
 # gather frames ran from 25 px (far corner) to 150 px of a 2560 px window.
 SIZE = (0.011, 0.058)
+# Marks lie flat on the field instead of spinning: a precise mark (Target
+# Practice) is an orange ring of four arcs, about 0.04-0.075 of the frame
+# width across and squashed by the camera tilt.
+FLAT = {"precise mark"}
+FLAT_SIZE = (0.035, 0.075)
+
+
+def ring_icon(size: int = 128, color: tuple[int, int, int] = (245, 168, 60),
+              gap_deg: float = 22.0, thick: float = 0.2) -> np.ndarray:
+    """An RGBA ring of four arcs, the way a precise mark looks on the ground."""
+    img = np.zeros((size, size, 4), np.uint8)
+    c, r = size // 2, size // 2 - 2
+    t = max(2, int(r * thick))
+    for start in (0, 90, 180, 270):
+        cv2.ellipse(img, (c, c), (r - t // 2, r - t // 2), 0, start + gap_deg / 2,
+                    start + 90 - gap_deg / 2, (*color, 255), t, cv2.LINE_AA)
+    return img
 
 
 def load_icons(icon_dir: Path = ICON_DIR) -> dict[int, list[np.ndarray]]:
@@ -53,6 +70,12 @@ def load_icons(icon_dir: Path = ICON_DIR) -> dict[int, list[np.ndarray]]:
             if img is None:
                 continue
             out.setdefault(CLASSES.index(name), []).append(_rgba(img))
+    if (Path(icon_dir) / "precise mark").is_dir():
+        # Precise marks are drawn, not downloaded: the wiki only has the bee's
+        # icon. An empty "precise mark" folder asks for the drawn rings.
+        out[CLASSES.index("precise mark")] = [
+            ring_icon(color=col, gap_deg=gap) for col in ((245, 168, 60), (235, 140, 40))
+            for gap in (18.0, 30.0)]
     return out
 
 
@@ -82,12 +105,21 @@ def _rim_colour(icon: np.ndarray) -> np.ndarray:
     return np.median(edge, axis=0) if len(edge) else np.array([200.0, 200.0, 200.0])
 
 
-def spin(icon: np.ndarray, rng: random.Random, diameter: int) -> np.ndarray:
+def spin(icon: np.ndarray, rng: random.Random, diameter: int, flat: bool = False) -> np.ndarray:
     """The icon as a token in the game: a thick coin, turned any way.
 
     Real tokens hover and tumble, so the face is squashed along a random
-    direction and the side of the coin shows beside it.
+    direction and the side of the coin shows beside it. ``flat`` is for a
+    mark on the ground: no side, only foreshortened by the camera (which looks
+    anywhere from slanted to straight down).
     """
+    if flat:
+        w = max(3, int(diameter * rng.uniform(0.85, 1.0)))
+        h = max(3, int(w * rng.uniform(0.45, 0.98)))
+        out = cv2.resize(icon, (w, h), interpolation=cv2.INTER_AREA)
+        rgb = out[..., :3].astype(np.float32) * rng.uniform(0.7, 1.2) + rng.uniform(-25, 25)
+        out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        return out
     d = max(6, int(diameter))
     big = 2 * d                                  # room to turn in
     face = cv2.resize(icon, (d, d), interpolation=cv2.INTER_AREA)
@@ -156,8 +188,9 @@ def make_one(background: np.ndarray, icons: dict[int, list[np.ndarray]], rng: ra
     classes = sorted(icons)
     for _ in range(rng.randint(1, max_tokens)):
         cls = rng.choice(classes)
-        d = int(W * rng.uniform(*SIZE))
-        tok = spin(rng.choice(icons[cls]), rng, d)
+        flat = CLASSES[cls] in FLAT
+        d = int(W * rng.uniform(*(FLAT_SIZE if flat else SIZE)))
+        tok = spin(rng.choice(icons[cls]), rng, d, flat=flat)
         th, tw = tok.shape[:2]
         # Tokens lie on the field: below the HUD and above the hotbar.
         y_lo, y_hi = int(H * 0.14), int(H * 0.88) - th

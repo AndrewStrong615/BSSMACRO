@@ -98,8 +98,10 @@ class FieldMap:
         mean = (total / np.maximum(count, 1)).reshape(SIZE, SIZE)
         known = seen & (np.abs(self.votes) > 1.0) & (np.abs(mean) > 0.5)
         if known.sum() >= 60:
-            fits = (np.sign(mean[known]) == np.sign(self.votes[known])).mean()
-            if fits < 0.7:
+            same = np.sign(mean) == np.sign(self.votes)
+            kinds = [known & (self.votes > 0), known & (self.votes < 0)]
+            fits = min((same[k].mean() for k in kinds if k.sum() >= 30), default=1.0)
+            if fits < 0.6:
                 self.odd_looks += 1
                 if self.odd_looks < self.ODD_LOOKS:
                     return False

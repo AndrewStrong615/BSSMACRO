@@ -536,3 +536,29 @@ def test_onnx_detector_takes_a_wide_input(monkeypatch):
     det = tokens.OnnxTokenDetector("none.onnx", input_size=(768, 1280))
     img, r, px, py = det.letterbox(np.zeros((1529, 2560, 3), np.uint8))
     assert img.shape == (768, 1280, 3) and r == pytest.approx(0.5, abs=0.01) and px == 0
+
+
+def test_precise_mark_rings_are_drawn_only_when_asked_for(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    from bssmacro.training import synth
+
+    (tmp_path / "honey").mkdir()
+    cv2.imwrite(str(tmp_path / "honey" / "a.png"), np.full((32, 32, 3), 200, np.uint8))
+    assert CLASSES.index("precise mark") not in synth.load_icons(tmp_path)
+    (tmp_path / "precise mark").mkdir()
+    rings = synth.load_icons(tmp_path)[CLASSES.index("precise mark")]
+    assert rings and all(r.shape[2] == 4 for r in rings)
+    ring = rings[0]
+    # Four arcs round an empty middle.
+    assert ring[64, 64, 3] == 0 and ring[:, :, 3].max() == 255
+    flat = synth.spin(ring, random.Random(1), 100, flat=True)
+    assert flat.shape[0] < flat.shape[1]
+
+
+def test_the_built_in_token_model_loads_and_looks():
+    pytest.importorskip("cv2")
+    from bssmacro.core import tokens
+
+    det = tokens.create_detector("", "blue")
+    assert isinstance(det, tokens.OnnxTokenDetector) and det.classes == CLASSES
+    assert det.detect(np.full((764, 1280, 3), 90, np.uint8)) == []
