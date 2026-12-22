@@ -306,6 +306,8 @@ class Roamer:
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
+    PATIENCE = 3.0          # seconds a drop in haste is doubted, unless the walking shows it
+    FAST = 50.0             # studs a second from which we keep another square off the edge
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
@@ -319,8 +321,10 @@ class Roamer:
         k = constants.STUDS_PER_FLOWER
         self.field = field
         self.crabby = field == "coconut" and self.ai.dodge_crab
-        # Pushed to the bottom of the field by the crab, mind its ledge.
-        self.map = FieldMap((w * k, d * k), 2 if self.crabby else LEDGE_FIELDS.get(field), WHITER.get(field))
+        # Squares to stay inside the edge: a step of 2 studs was too little
+        # for how well we know our place (pumpkin and cactus, Dec 22).
+        self.margin = LEDGE_FIELDS.get(field, 2)
+        self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -346,6 +350,7 @@ class Roamer:
         self.gone_then = (0.0, 0.0)                 # as of the last look
         self.since = (0.0, 0.0)                     # how far we've come since the last look
         self.keys_at = now                          # when the held keys last changed
+        self.slow = 0                               # looks that say a drop in speed is real
         self.pace = 1.0                             # how fast we really walk, to how fast we should
         self.newest: np.ndarray | None = None       # the last look's picture
         self.lost_way = 0                           # spots walked to, not knowing our place
@@ -459,7 +464,8 @@ class Roamer:
         # The older the last picture, the less we know where we are: with looks
         # a second apart we ran off clover's edge (Dec 22).
         old = self.now() - self.looked_before - 0.3
-        if old > 0 and self.map.is_safe(x, z) and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
+        if old > 0 and self.map.is_safe(x, z) \
+                and not self._clear_ahead(self.OLD * max(self.mover.walkspeed, self._speed()) * old):
             self._keys(set())
             return
         hx, hz = self.heading
@@ -593,8 +599,31 @@ class Roamer:
                 self.trip.idle += now - self.looked_before     # pressed against something
             elif same_way and far >= 4.0:
                 k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
+                if self._slowed(k):
+                    return
                 if 0.6 < k < 1.6:
                     self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+
+    def _slowed(self, k: float) -> bool:
+        """Is a drop in speed in doubt? Believe it once we've twice walked
+        ``k`` of the way we should have, and that suits the lower speed."""
+        speed = self.mover.speed
+        doubt = getattr(speed, "doubt", None)
+        if doubt is None:
+            self.slow = 0
+            return False
+        lower = doubt.factor(speed.walkspeed) / max(speed.buffs.factor(speed.walkspeed), 1e-6)
+        self.slow = self.slow + 1 if k < (1 + lower) / 2 else 0
+        if self.slow >= 2:
+            self.slow = 0
+            speed.believe()
+        return True
+
+    def _speed(self) -> float:
+        """Studs a second we walk with a key down, haste and all."""
+        speed = self.mover.speed
+        factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
+        return self.mover.walkspeed * factor * self.pace
 
     def _by_the_rim(self, look: View) -> tuple[float, float] | None:
         """Where the look was taken, to a few studs, from the round rim of
@@ -771,7 +800,9 @@ class Roamer:
     def _brake(self) -> None:
         """Flowers end right ahead in this very picture: don't walk on,
         whatever the map says."""
-        reach = 7.0 + 0.3 * self.mover.walkspeed
+        fast = self._speed()
+        self.map.keep_off(self.margin + (fast > self.FAST))
+        reach = 7.0 + 0.3 * max(self.mover.walkspeed, fast)
         self.edge = self.map.edge_ahead(self.heading, reach, self.since) if self.held else None
         if self.edge is None or self.off_since is not None:
             return
@@ -1075,6 +1106,8 @@ class Roamer:
         # keys wait for it. The last look's will do.
         speed = self.mover.speed
         own = getattr(speed, "grab", None)
+        if hasattr(speed, "patience"):
+            speed.patience = self.PATIENCE
         if own is not None:
             speed.grab = lambda: own() if self.newest is None else self.newest
         try:
@@ -1099,6 +1132,8 @@ class Roamer:
         finally:
             if own is not None:
                 speed.grab = own
+            if hasattr(speed, "patience"):
+                speed.patience = 0.0
             for worker in (self.eyes, self.looker):
                 worker.close()
             self.newest = None

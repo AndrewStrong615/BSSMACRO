@@ -148,6 +148,30 @@ class SpeedReader:
         self._factor = 1.0
         self._missed = False
         self.buffs = SpeedBuffs()
+        # Seconds a slower reading must last before it's believed. In the
+        # field the bar shifts and is hidden so often that one round had 69
+        # drops, like 8 stacks to none and back a second later (Dec 22). The
+        # walk there can tell for itself (``doubt``, ``believe``); routes can't.
+        self.patience = 0.0
+        self.doubt: SpeedBuffs | None = None
+        self._doubted = 0.0
+
+    def believe(self) -> None:
+        """The slower reading in doubt is right after all."""
+        if self.doubt is not None:
+            self._take(self.doubt)
+
+    def _take(self, buffs: SpeedBuffs) -> None:
+        self.doubt = None
+        if buffs != self.buffs:
+            log.debug(
+                "Speed buffs: haste %d%s, walking x%.2f",
+                buffs.haste,
+                " + coconut haste" if buffs.coconut else "",
+                buffs.factor(self.walkspeed),
+            )
+        self.buffs = buffs
+        self._factor = buffs.factor(self.walkspeed)
 
     def __call__(self) -> float:
         now = self.control.now()
@@ -155,22 +179,21 @@ class SpeedReader:
             self._at = now
             try:
                 buffs = read_speed_buffs(self.grab())
-                if buffs.haste == 0 and self.buffs.haste and not self._missed:
+                slower = buffs.factor(self.walkspeed) < self._factor - 0.15
+                if self.patience and slower:
+                    if self.doubt is None:
+                        self._doubted = now
+                    self.doubt = buffs
+                    if now - self._doubted < self.patience:
+                        return self._factor
+                elif buffs.haste == 0 and self.buffs.haste and not self._missed:
                     # The icon can drop out for one read (seen live while the
                     # bar shifts); believe it's gone on the second miss.
                     self._missed = True
                     buffs = self.buffs
                 else:
                     self._missed = False
-                if buffs != self.buffs:
-                    log.debug(
-                        "Speed buffs: haste %d%s, walking x%.2f",
-                        buffs.haste,
-                        " + coconut haste" if buffs.coconut else "",
-                        buffs.factor(self.walkspeed),
-                    )
-                self.buffs = buffs
-                self._factor = buffs.factor(self.walkspeed)
+                self._take(buffs)
             except Exception:  # noqa: BLE001 - never let a bad read stop the walk
                 self._factor = 1.0  # can't see the bar: walk as before
         return self._factor

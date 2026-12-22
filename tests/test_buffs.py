@@ -151,3 +151,32 @@ def test_hold_lets_go_sooner_under_haste():
     m = Mover(inp, clock, 30.0, speed=lambda: 1.2)
     m.hold(["w"], 1.2)
     assert inp.log[1][1] - inp.log[0][1] == pytest.approx(1.0, abs=0.02)
+
+
+def test_in_the_field_a_drop_in_haste_must_last(clock):
+    # The bar shifts and hides: 69 false drops in one round (Dec 22).
+    control = Control(clock=clock.now, sleeper=clock.sleep)
+    bare, shown = np.full((1529, 1200, 3), 90, np.uint8), [_frame_with_haste(5)]
+    r = buffs.SpeedReader(lambda: shown[0], control, 30, every=0.5)
+    r.patience = 3.0
+    assert abs(r() - 1.5) < 1e-9
+    shown[0] = bare
+    for _ in range(5):
+        clock.sleep(0.5)
+        assert abs(r() - 1.5) < 1e-9 and r.doubt is not None
+    shown[0] = _frame_with_haste(5)
+    clock.sleep(0.5)
+    assert abs(r() - 1.5) < 1e-9 and r.doubt is None
+    shown[0] = bare
+    clock.sleep(0.5)
+    r()
+    r.believe()                         # the walking says so too
+    assert r() == 1.0
+    shown[0] = _frame_with_haste(5)
+    clock.sleep(0.5)
+    assert abs(r() - 1.5) < 1e-9        # faster is believed at once
+    shown[0] = bare
+    for _ in range(8):
+        clock.sleep(0.5)
+        last = r()
+    assert last == 1.0                  # it lasted

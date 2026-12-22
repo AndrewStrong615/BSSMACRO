@@ -622,7 +622,7 @@ def test_the_crab_is_only_dodged_when_asked():
         r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
         return r.crabby, r.map.margin
 
-    assert on("coconut", False) == (False, 1)
+    assert on("coconut", False) == (False, 2)
     assert on("coconut", True) == (True, 2)
     assert on("clover", True) == (False, 3)
 
@@ -664,3 +664,50 @@ def test_the_crab_is_logged_even_when_it_isnt_dodged(caplog):
         assert r.map.avoiding == crabby == r.replan
     said = [m.getMessage() for m in caplog.records if "Coconut Crab is at" in m.getMessage()]
     assert len(said) == 2 and "keeping away" in said[1] and "keeping away" not in said[0]
+
+
+def test_a_field_is_never_taken_to_be_bigger_than_it_is():
+    # Cactus drops into strawberry past its top edge, and with the edge hidden
+    # by light and plants the two looked like one field (Dec 22).
+    f = field_frame(left=-30, right=30, up=43, down=-20)
+    f[(f == (90, 170, 97)).all(axis=2)] = (90, 170, 97)
+    m = seen(f, m=FieldMap((60, 40)))
+    assert m.is_safe(0, 0) and m.is_safe(0, -14)
+    rows, cols = np.nonzero(m.field)
+    assert np.ptp(rows) * 2 <= 60 + 10 and np.ptp(cols) * 2 <= 60 + 10
+    assert min(np.ptp(rows), np.ptp(cols)) * 2 <= 40 + 10
+
+
+def test_the_next_fields_flowers_are_left_out():
+    # Joined to ours at one side, where a plant hides the strip between them.
+    f = two_beds(up_white=0.5, down_white=0.5, strip=(16, 20))
+    k, h, w = 2560 / 1280 * 0.057, 764, 1280
+    zz = (h / 2 - np.arange(h)) * k
+    whole = field_frame(left=-50, right=50, up=34, down=-34)
+    f[(zz > 15) & (zz < 21), 330:560] = whole[(zz > 15) & (zz < 21), 330:560]
+    m = seen(f, m=FieldMap((100, 50)))
+    assert m.is_safe(0, 0) and m.is_safe(0, -26)
+    assert not m.on_field(0, 30) and not m.on_field(-20, 28)
+
+
+def test_fast_walking_keeps_farther_from_the_edge():
+    m = seen(field_frame())
+    before = m.safe.sum()
+    m.keep_off(m.margin + 1)
+    assert m.safe.sum() < before and m.is_safe(0, 0)
+
+
+def test_a_drop_in_haste_is_believed_when_the_walking_shows_it():
+    from types import SimpleNamespace
+
+    from bssmacro.core.buffs import SpeedBuffs
+
+    said = []
+    speed = SimpleNamespace(doubt=SpeedBuffs(0), buffs=SpeedBuffs(8), walkspeed=33.0,
+                            believe=lambda: said.append(1))
+    r = Roamer.__new__(Roamer)
+    r.mover, r.slow = SimpleNamespace(speed=speed), 0
+    assert r._slowed(1.0) and r._slowed(0.55) and r._slowed(0.95) and not said
+    assert r._slowed(0.55) and r._slowed(0.6) and said == [1]
+    speed.doubt = None
+    assert not r._slowed(0.5)
