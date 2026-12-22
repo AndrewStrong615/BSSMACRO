@@ -1,0 +1,1560 @@
+{
+ "spread": [
+  {
+   "file": "spread/all17_r1_110837_183.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "110837"
+  },
+  {
+   "file": "spread/all17_r1_110838_515.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "110838"
+  },
+  {
+   "file": "spread/all17_r1_110839_882.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "110839"
+  },
+  {
+   "file": "spread/all17_r1_114504_092.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "114504"
+  },
+  {
+   "file": "spread/all17_r1_114505_246.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "114505"
+  },
+  {
+   "file": "spread/all17_r1_114506_374.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "114506"
+  },
+  {
+   "file": "spread/all17_r1_121825_062.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "121825"
+  },
+  {
+   "file": "spread/all17_r1_121826_194.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "121826"
+  },
+  {
+   "file": "spread/all17_r1_121827_374.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "121827"
+  },
+  {
+   "file": "spread/all17_r1_121828_548.jpg",
+   "field": "sunflower",
+   "run": "all17_r1",
+   "time": "121828"
+  },
+  {
+   "file": "spread/all17_r2_124312_069.jpg",
+   "field": "sunflower",
+   "run": "all17_r2",
+   "time": "124312"
+  },
+  {
+   "file": "spread/all17_r2_124313_235.jpg",
+   "field": "sunflower",
+   "run": "all17_r2",
+   "time": "124313"
+  },
+  {
+   "file": "spread/all17_r2_134853_232.jpg",
+   "field": "sunflower",
+   "run": "all17_r2",
+   "time": "134853"
+  },
+  {
+   "file": "spread/all17_r1_110958_162.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "110958"
+  },
+  {
+   "file": "spread/all17_r1_111051_946.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "111051"
+  },
+  {
+   "file": "spread/all17_r1_111147_446.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "111147"
+  },
+  {
+   "file": "spread/all17_r1_114627_179.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "114627"
+  },
+  {
+   "file": "spread/all17_r1_114716_911.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "114716"
+  },
+  {
+   "file": "spread/all17_r1_114805_778.jpg",
+   "field": "dandelion",
+   "run": "all17_r1",
+   "time": "114805"
+  },
+  {
+   "file": "spread/all17_r2_124431_347.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "124431"
+  },
+  {
+   "file": "spread/all17_r2_124520_316.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "124520"
+  },
+  {
+   "file": "spread/all17_r2_124610_394.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "124610"
+  },
+  {
+   "file": "spread/all17_r2_135010_622.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "135010"
+  },
+  {
+   "file": "spread/all17_r2_135100_652.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "135100"
+  },
+  {
+   "file": "spread/all17_r2_135149_519.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "135149"
+  },
+  {
+   "file": "spread/all17_r2_135239_275.jpg",
+   "field": "dandelion",
+   "run": "all17_r2",
+   "time": "135239"
+  },
+  {
+   "file": "spread/all17_r1_111426_237.jpg",
+   "field": "mushroom",
+   "run": "all17_r1",
+   "time": "111426"
+  },
+  {
+   "file": "spread/all17_r2_124905_062.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "124905"
+  },
+  {
+   "file": "spread/all17_r2_124918_756.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "124918"
+  },
+  {
+   "file": "spread/all17_r2_124931_123.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "124931"
+  },
+  {
+   "file": "spread/all17_r2_124944_986.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "124944"
+  },
+  {
+   "file": "spread/all17_r2_124957_568.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "124957"
+  },
+  {
+   "file": "spread/all17_r2_125011_575.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125011"
+  },
+  {
+   "file": "spread/all17_r2_125024_320.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125024"
+  },
+  {
+   "file": "spread/all17_r2_125038_037.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125038"
+  },
+  {
+   "file": "spread/all17_r2_125050_500.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125050"
+  },
+  {
+   "file": "spread/all17_r2_125104_506.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125104"
+  },
+  {
+   "file": "spread/all17_r2_125117_018.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "125117"
+  },
+  {
+   "file": "spread/all17_r2_135403_995.jpg",
+   "field": "mushroom",
+   "run": "all17_r2",
+   "time": "135403"
+  },
+  {
+   "file": "spread/all17_r1_111641_992.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111641"
+  },
+  {
+   "file": "spread/all17_r1_111645_301.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111645"
+  },
+  {
+   "file": "spread/all17_r1_111649_766.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111649"
+  },
+  {
+   "file": "spread/all17_r1_111654_203.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111654"
+  },
+  {
+   "file": "spread/all17_r1_111657_470.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111657"
+  },
+  {
+   "file": "spread/all17_r1_111701_843.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "111701"
+  },
+  {
+   "file": "spread/all17_r1_115130_636.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "115130"
+  },
+  {
+   "file": "spread/all17_r1_115134_131.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "115134"
+  },
+  {
+   "file": "spread/all17_r1_115139_487.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "115139"
+  },
+  {
+   "file": "spread/all17_r1_115144_362.jpg",
+   "field": "blue flower",
+   "run": "all17_r1",
+   "time": "115144"
+  },
+  {
+   "file": "spread/all17_r2_135625_270.jpg",
+   "field": "blue flower",
+   "run": "all17_r2",
+   "time": "135625"
+  },
+  {
+   "file": "spread/all17_r2_135629_806.jpg",
+   "field": "blue flower",
+   "run": "all17_r2",
+   "time": "135629"
+  },
+  {
+   "file": "spread/all17_r2_135634_527.jpg",
+   "field": "blue flower",
+   "run": "all17_r2",
+   "time": "135634"
+  },
+  {
+   "file": "spread/all17_r1_111910_414.jpg",
+   "field": "clover",
+   "run": "all17_r1",
+   "time": "111910"
+  },
+  {
+   "file": "spread/all17_r1_111942_385.jpg",
+   "field": "clover",
+   "run": "all17_r1",
+   "time": "111942"
+  },
+  {
+   "file": "spread/all17_r1_112015_863.jpg",
+   "field": "clover",
+   "run": "all17_r1",
+   "time": "112015"
+  },
+  {
+   "file": "spread/all17_r1_115255_112.jpg",
+   "field": "clover",
+   "run": "all17_r1",
+   "time": "115255"
+  },
+  {
+   "file": "spread/all17_r2_125501_787.jpg",
+   "field": "clover",
+   "run": "all17_r2",
+   "time": "125501"
+  },
+  {
+   "file": "spread/all17_r2_125535_770.jpg",
+   "field": "clover",
+   "run": "all17_r2",
+   "time": "125535"
+  },
+  {
+   "file": "spread/all17_r2_125608_872.jpg",
+   "field": "clover",
+   "run": "all17_r2",
+   "time": "125608"
+  },
+  {
+   "file": "spread/all17_r2_125641_936.jpg",
+   "field": "clover",
+   "run": "all17_r2",
+   "time": "125641"
+  },
+  {
+   "file": "spread/clover_ai5_105419_092.jpg",
+   "field": "clover",
+   "run": "clover_ai5",
+   "time": "105419"
+  },
+  {
+   "file": "spread/clover_ai5_105632_412.jpg",
+   "field": "clover",
+   "run": "clover_ai5",
+   "time": "105632"
+  },
+  {
+   "file": "spread/clover_ai5_105707_446.jpg",
+   "field": "clover",
+   "run": "clover_ai5",
+   "time": "105707"
+  },
+  {
+   "file": "spread/clover_ai5_105749_744.jpg",
+   "field": "clover",
+   "run": "clover_ai5",
+   "time": "105749"
+  },
+  {
+   "file": "spread/clover_ai5_110055_761.jpg",
+   "field": "clover",
+   "run": "clover_ai5",
+   "time": "110055"
+  },
+  {
+   "file": "spread/all17_r1_112109_580.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "112109"
+  },
+  {
+   "file": "spread/all17_r1_112132_427.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "112132"
+  },
+  {
+   "file": "spread/all17_r1_112156_152.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "112156"
+  },
+  {
+   "file": "spread/all17_r1_112218_555.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "112218"
+  },
+  {
+   "file": "spread/all17_r1_112242_592.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "112242"
+  },
+  {
+   "file": "spread/all17_r1_115353_113.jpg",
+   "field": "strawberry",
+   "run": "all17_r1",
+   "time": "115353"
+  },
+  {
+   "file": "spread/all17_r2_125915_509.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "125915"
+  },
+  {
+   "file": "spread/all17_r2_125939_868.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "125939"
+  },
+  {
+   "file": "spread/all17_r2_130002_634.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "130002"
+  },
+  {
+   "file": "spread/all17_r2_130026_967.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "130026"
+  },
+  {
+   "file": "spread/all17_r2_130049_954.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "130049"
+  },
+  {
+   "file": "spread/all17_r2_130114_007.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "130114"
+  },
+  {
+   "file": "spread/all17_r2_130138_218.jpg",
+   "field": "strawberry",
+   "run": "all17_r2",
+   "time": "130138"
+  },
+  {
+   "file": "spread/all17_r1_112340_746.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "112340"
+  },
+  {
+   "file": "spread/all17_r1_112411_831.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "112411"
+  },
+  {
+   "file": "spread/all17_r1_112442_756.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "112442"
+  },
+  {
+   "file": "spread/all17_r1_115453_923.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "115453"
+  },
+  {
+   "file": "spread/all17_r1_115523_974.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "115523"
+  },
+  {
+   "file": "spread/all17_r1_115554_160.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "115554"
+  },
+  {
+   "file": "spread/all17_r1_115626_578.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "115626"
+  },
+  {
+   "file": "spread/all17_r1_115659_965.jpg",
+   "field": "spider",
+   "run": "all17_r1",
+   "time": "115659"
+  },
+  {
+   "file": "spread/all17_r2_130347_469.jpg",
+   "field": "spider",
+   "run": "all17_r2",
+   "time": "130347"
+  },
+  {
+   "file": "spread/all17_r2_130417_405.jpg",
+   "field": "spider",
+   "run": "all17_r2",
+   "time": "130417"
+  },
+  {
+   "file": "spread/all17_r2_130447_281.jpg",
+   "field": "spider",
+   "run": "all17_r2",
+   "time": "130447"
+  },
+  {
+   "file": "spread/all17_r2_130517_472.jpg",
+   "field": "spider",
+   "run": "all17_r2",
+   "time": "130517"
+  },
+  {
+   "file": "spread/all17_r2_130547_635.jpg",
+   "field": "spider",
+   "run": "all17_r2",
+   "time": "130547"
+  },
+  {
+   "file": "spread/all17_r1_112629_768.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "112629"
+  },
+  {
+   "file": "spread/all17_r1_112704_514.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "112704"
+  },
+  {
+   "file": "spread/all17_r1_112753_305.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "112753"
+  },
+  {
+   "file": "spread/all17_r1_112838_006.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "112838"
+  },
+  {
+   "file": "spread/all17_r1_115903_365.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "115903"
+  },
+  {
+   "file": "spread/all17_r1_115937_290.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "115937"
+  },
+  {
+   "file": "spread/all17_r1_120013_004.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "120013"
+  },
+  {
+   "file": "spread/all17_r1_120054_498.jpg",
+   "field": "bamboo",
+   "run": "all17_r1",
+   "time": "120054"
+  },
+  {
+   "file": "spread/all17_r2_130747_295.jpg",
+   "field": "bamboo",
+   "run": "all17_r2",
+   "time": "130747"
+  },
+  {
+   "file": "spread/all17_r2_130820_911.jpg",
+   "field": "bamboo",
+   "run": "all17_r2",
+   "time": "130820"
+  },
+  {
+   "file": "spread/all17_r2_130855_365.jpg",
+   "field": "bamboo",
+   "run": "all17_r2",
+   "time": "130855"
+  },
+  {
+   "file": "spread/all17_r2_130929_827.jpg",
+   "field": "bamboo",
+   "run": "all17_r2",
+   "time": "130929"
+  },
+  {
+   "file": "spread/all17_r2_131003_667.jpg",
+   "field": "bamboo",
+   "run": "all17_r2",
+   "time": "131003"
+  },
+  {
+   "file": "spread/all17_r1_113037_286.jpg",
+   "field": "pineapple",
+   "run": "all17_r1",
+   "time": "113037"
+  },
+  {
+   "file": "spread/all17_r1_113048_567.jpg",
+   "field": "pineapple",
+   "run": "all17_r1",
+   "time": "113048"
+  },
+  {
+   "file": "spread/all17_r1_113103_660.jpg",
+   "field": "pineapple",
+   "run": "all17_r1",
+   "time": "113103"
+  },
+  {
+   "file": "spread/all17_r1_120303_077.jpg",
+   "field": "pineapple",
+   "run": "all17_r1",
+   "time": "120303"
+  },
+  {
+   "file": "spread/all17_r1_120314_695.jpg",
+   "field": "pineapple",
+   "run": "all17_r1",
+   "time": "120314"
+  },
+  {
+   "file": "spread/all17_r2_131136_591.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131136"
+  },
+  {
+   "file": "spread/all17_r2_131147_827.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131147"
+  },
+  {
+   "file": "spread/all17_r2_131159_225.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131159"
+  },
+  {
+   "file": "spread/all17_r2_131210_743.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131210"
+  },
+  {
+   "file": "spread/all17_r2_131221_289.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131221"
+  },
+  {
+   "file": "spread/all17_r2_131233_167.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131233"
+  },
+  {
+   "file": "spread/all17_r2_131244_551.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131244"
+  },
+  {
+   "file": "spread/all17_r2_131255_943.jpg",
+   "field": "pineapple",
+   "run": "all17_r2",
+   "time": "131255"
+  },
+  {
+   "file": "spread/all17_r1_113251_034.jpg",
+   "field": "stump",
+   "run": "all17_r1",
+   "time": "113251"
+  },
+  {
+   "file": "spread/all17_r1_113310_216.jpg",
+   "field": "stump",
+   "run": "all17_r1",
+   "time": "113310"
+  },
+  {
+   "file": "spread/all17_r1_120410_177.jpg",
+   "field": "stump",
+   "run": "all17_r1",
+   "time": "120410"
+  },
+  {
+   "file": "spread/all17_r1_120429_099.jpg",
+   "field": "stump",
+   "run": "all17_r1",
+   "time": "120429"
+  },
+  {
+   "file": "spread/all17_r2_131458_954.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131458"
+  },
+  {
+   "file": "spread/all17_r2_131516_199.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131516"
+  },
+  {
+   "file": "spread/all17_r2_131534_681.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131534"
+  },
+  {
+   "file": "spread/all17_r2_131552_025.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131552"
+  },
+  {
+   "file": "spread/all17_r2_131610_184.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131610"
+  },
+  {
+   "file": "spread/all17_r2_131627_121.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131627"
+  },
+  {
+   "file": "spread/all17_r2_131644_917.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131644"
+  },
+  {
+   "file": "spread/all17_r2_131701_744.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131701"
+  },
+  {
+   "file": "spread/all17_r2_131720_265.jpg",
+   "field": "stump",
+   "run": "all17_r2",
+   "time": "131720"
+  },
+  {
+   "file": "spread/all17_r1_113413_687.jpg",
+   "field": "cactus",
+   "run": "all17_r1",
+   "time": "113413"
+  },
+  {
+   "file": "spread/all17_r1_113429_547.jpg",
+   "field": "cactus",
+   "run": "all17_r1",
+   "time": "113429"
+  },
+  {
+   "file": "spread/all17_r1_120538_777.jpg",
+   "field": "cactus",
+   "run": "all17_r1",
+   "time": "120538"
+  },
+  {
+   "file": "spread/all17_r2_131906_662.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "131906"
+  },
+  {
+   "file": "spread/all17_r2_131921_762.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "131921"
+  },
+  {
+   "file": "spread/all17_r2_131936_874.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "131936"
+  },
+  {
+   "file": "spread/all17_r2_131953_365.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "131953"
+  },
+  {
+   "file": "spread/all17_r2_132008_507.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132008"
+  },
+  {
+   "file": "spread/all17_r2_132022_985.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132022"
+  },
+  {
+   "file": "spread/all17_r2_132038_127.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132038"
+  },
+  {
+   "file": "spread/all17_r2_132053_413.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132053"
+  },
+  {
+   "file": "spread/all17_r2_132108_619.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132108"
+  },
+  {
+   "file": "spread/all17_r2_132125_119.jpg",
+   "field": "cactus",
+   "run": "all17_r2",
+   "time": "132125"
+  },
+  {
+   "file": "spread/all17_r1_113516_558.jpg",
+   "field": "pumpkin",
+   "run": "all17_r1",
+   "time": "113516"
+  },
+  {
+   "file": "spread/all17_r1_113537_600.jpg",
+   "field": "pumpkin",
+   "run": "all17_r1",
+   "time": "113537"
+  },
+  {
+   "file": "spread/all17_r1_113558_099.jpg",
+   "field": "pumpkin",
+   "run": "all17_r1",
+   "time": "113558"
+  },
+  {
+   "file": "spread/all17_r1_120630_870.jpg",
+   "field": "pumpkin",
+   "run": "all17_r1",
+   "time": "120630"
+  },
+  {
+   "file": "spread/all17_r1_120652_465.jpg",
+   "field": "pumpkin",
+   "run": "all17_r1",
+   "time": "120652"
+  },
+  {
+   "file": "spread/all17_r2_132353_711.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132353"
+  },
+  {
+   "file": "spread/all17_r2_132413_524.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132413"
+  },
+  {
+   "file": "spread/all17_r2_132433_462.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132433"
+  },
+  {
+   "file": "spread/all17_r2_132453_084.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132453"
+  },
+  {
+   "file": "spread/all17_r2_132510_661.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132510"
+  },
+  {
+   "file": "spread/all17_r2_132529_307.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132529"
+  },
+  {
+   "file": "spread/all17_r2_132548_614.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132548"
+  },
+  {
+   "file": "spread/all17_r2_132607_476.jpg",
+   "field": "pumpkin",
+   "run": "all17_r2",
+   "time": "132607"
+  },
+  {
+   "file": "spread/all17_r1_113703_817.jpg",
+   "field": "pine tree",
+   "run": "all17_r1",
+   "time": "113703"
+  },
+  {
+   "file": "spread/all17_r1_120801_226.jpg",
+   "field": "pine tree",
+   "run": "all17_r1",
+   "time": "120801"
+  },
+  {
+   "file": "spread/all17_r1_120837_946.jpg",
+   "field": "pine tree",
+   "run": "all17_r1",
+   "time": "120837"
+  },
+  {
+   "file": "spread/all17_r1_120914_058.jpg",
+   "field": "pine tree",
+   "run": "all17_r1",
+   "time": "120914"
+  },
+  {
+   "file": "spread/all17_r2_132827_582.jpg",
+   "field": "pine tree",
+   "run": "all17_r2",
+   "time": "132827"
+  },
+  {
+   "file": "spread/all17_r2_132903_201.jpg",
+   "field": "pine tree",
+   "run": "all17_r2",
+   "time": "132903"
+  },
+  {
+   "file": "spread/all17_r2_132941_570.jpg",
+   "field": "pine tree",
+   "run": "all17_r2",
+   "time": "132941"
+  },
+  {
+   "file": "spread/all17_r2_133017_857.jpg",
+   "field": "pine tree",
+   "run": "all17_r2",
+   "time": "133017"
+  },
+  {
+   "file": "spread/hop_pine_123632_398.jpg",
+   "field": "pine tree",
+   "run": "hop_pine",
+   "time": "123632"
+  },
+  {
+   "file": "spread/hop_pine_123706_429.jpg",
+   "field": "pine tree",
+   "run": "hop_pine",
+   "time": "123706"
+  },
+  {
+   "file": "spread/hop_pine_123741_288.jpg",
+   "field": "pine tree",
+   "run": "hop_pine",
+   "time": "123741"
+  },
+  {
+   "file": "spread/hop_pine_123815_243.jpg",
+   "field": "pine tree",
+   "run": "hop_pine",
+   "time": "123815"
+  },
+  {
+   "file": "spread/hop_pine_123850_939.jpg",
+   "field": "pine tree",
+   "run": "hop_pine",
+   "time": "123850"
+  },
+  {
+   "file": "spread/all17_r1_113803_104.jpg",
+   "field": "rose",
+   "run": "all17_r1",
+   "time": "113803"
+  },
+  {
+   "file": "spread/all17_r1_113815_357.jpg",
+   "field": "rose",
+   "run": "all17_r1",
+   "time": "113815"
+  },
+  {
+   "file": "spread/all17_r1_121038_359.jpg",
+   "field": "rose",
+   "run": "all17_r1",
+   "time": "121038"
+  },
+  {
+   "file": "spread/all17_r2_133246_249.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133246"
+  },
+  {
+   "file": "spread/all17_r2_133259_846.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133259"
+  },
+  {
+   "file": "spread/all17_r2_133314_802.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133314"
+  },
+  {
+   "file": "spread/all17_r2_133328_556.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133328"
+  },
+  {
+   "file": "spread/all17_r2_133342_077.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133342"
+  },
+  {
+   "file": "spread/all17_r2_133357_056.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133357"
+  },
+  {
+   "file": "spread/all17_r2_133410_520.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133410"
+  },
+  {
+   "file": "spread/all17_r2_133425_115.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133425"
+  },
+  {
+   "file": "spread/all17_r2_133438_742.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133438"
+  },
+  {
+   "file": "spread/all17_r2_133453_880.jpg",
+   "field": "rose",
+   "run": "all17_r2",
+   "time": "133453"
+  },
+  {
+   "file": "spread/all17_r1_113903_264.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "113903"
+  },
+  {
+   "file": "spread/all17_r1_113925_105.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "113925"
+  },
+  {
+   "file": "spread/all17_r1_113948_124.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "113948"
+  },
+  {
+   "file": "spread/all17_r1_114010_836.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "114010"
+  },
+  {
+   "file": "spread/all17_r1_121142_841.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "121142"
+  },
+  {
+   "file": "spread/all17_r1_121205_550.jpg",
+   "field": "mountain top",
+   "run": "all17_r1",
+   "time": "121205"
+  },
+  {
+   "file": "spread/all17_r2_133734_314.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133734"
+  },
+  {
+   "file": "spread/all17_r2_133757_491.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133757"
+  },
+  {
+   "file": "spread/all17_r2_133820_683.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133820"
+  },
+  {
+   "file": "spread/all17_r2_133842_534.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133842"
+  },
+  {
+   "file": "spread/all17_r2_133905_831.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133905"
+  },
+  {
+   "file": "spread/all17_r2_133928_719.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133928"
+  },
+  {
+   "file": "spread/all17_r2_133951_917.jpg",
+   "field": "mountain top",
+   "run": "all17_r2",
+   "time": "133951"
+  },
+  {
+   "file": "spread/all17_r1_114119_614.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "114119"
+  },
+  {
+   "file": "spread/all17_r1_114145_327.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "114145"
+  },
+  {
+   "file": "spread/all17_r1_114211_606.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "114211"
+  },
+  {
+   "file": "spread/all17_r1_114239_736.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "114239"
+  },
+  {
+   "file": "spread/all17_r1_121328_151.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "121328"
+  },
+  {
+   "file": "spread/all17_r1_121356_057.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "121356"
+  },
+  {
+   "file": "spread/all17_r1_121423_628.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "121423"
+  },
+  {
+   "file": "spread/all17_r1_121450_995.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "121450"
+  },
+  {
+   "file": "spread/all17_r1_121518_962.jpg",
+   "field": "pepper",
+   "run": "all17_r1",
+   "time": "121518"
+  },
+  {
+   "file": "spread/all17_r2_134225_634.jpg",
+   "field": "pepper",
+   "run": "all17_r2",
+   "time": "134225"
+  },
+  {
+   "file": "spread/all17_r2_134253_316.jpg",
+   "field": "pepper",
+   "run": "all17_r2",
+   "time": "134253"
+  },
+  {
+   "file": "spread/all17_r2_134319_687.jpg",
+   "field": "pepper",
+   "run": "all17_r2",
+   "time": "134319"
+  },
+  {
+   "file": "spread/all17_r2_134347_294.jpg",
+   "field": "pepper",
+   "run": "all17_r2",
+   "time": "134347"
+  },
+  {
+   "file": "spread/all17_r1_114342_996.jpg",
+   "field": "coconut",
+   "run": "all17_r1",
+   "time": "114342"
+  },
+  {
+   "file": "spread/all17_r1_114356_149.jpg",
+   "field": "coconut",
+   "run": "all17_r1",
+   "time": "114356"
+  },
+  {
+   "file": "spread/all17_r1_114408_444.jpg",
+   "field": "coconut",
+   "run": "all17_r1",
+   "time": "114408"
+  },
+  {
+   "file": "spread/all17_r1_114422_122.jpg",
+   "field": "coconut",
+   "run": "all17_r1",
+   "time": "114422"
+  },
+  {
+   "file": "spread/all17_r1_121743_178.jpg",
+   "field": "coconut",
+   "run": "all17_r1",
+   "time": "121743"
+  },
+  {
+   "file": "spread/all17_r2_134545_265.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134545"
+  },
+  {
+   "file": "spread/all17_r2_134558_660.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134558"
+  },
+  {
+   "file": "spread/all17_r2_134610_979.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134610"
+  },
+  {
+   "file": "spread/all17_r2_134624_249.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134624"
+  },
+  {
+   "file": "spread/all17_r2_134640_183.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134640"
+  },
+  {
+   "file": "spread/all17_r2_134652_808.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134652"
+  },
+  {
+   "file": "spread/all17_r2_134705_467.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134705"
+  },
+  {
+   "file": "spread/all17_r2_134719_340.jpg",
+   "field": "coconut",
+   "run": "all17_r2",
+   "time": "134719"
+  }
+ ],
+ "sequences": [
+  {
+   "field": "clover",
+   "run": "all17_r2",
+   "frames": [
+    "sequences/all17_r2_125535_770.jpg",
+    "sequences/all17_r2_125536_886.jpg",
+    "sequences/all17_r2_125538_013.jpg",
+    "sequences/all17_r2_125539_156.jpg",
+    "sequences/all17_r2_125540_283.jpg",
+    "sequences/all17_r2_125541_408.jpg",
+    "sequences/all17_r2_125542_570.jpg",
+    "sequences/all17_r2_125543_708.jpg",
+    "sequences/all17_r2_125544_840.jpg",
+    "sequences/all17_r2_125546_011.jpg",
+    "sequences/all17_r2_125547_124.jpg",
+    "sequences/all17_r2_125548_302.jpg",
+    "sequences/all17_r2_125549_489.jpg",
+    "sequences/all17_r2_125550_642.jpg",
+    "sequences/all17_r2_125551_769.jpg",
+    "sequences/all17_r2_125552_901.jpg",
+    "sequences/all17_r2_125554_047.jpg",
+    "sequences/all17_r2_125555_227.jpg",
+    "sequences/all17_r2_125556_358.jpg",
+    "sequences/all17_r2_125557_528.jpg",
+    "sequences/all17_r2_125558_669.jpg",
+    "sequences/all17_r2_125559_792.jpg",
+    "sequences/all17_r2_125600_919.jpg",
+    "sequences/all17_r2_125602_031.jpg",
+    "sequences/all17_r2_125603_237.jpg",
+    "sequences/all17_r2_125604_348.jpg",
+    "sequences/all17_r2_125605_456.jpg",
+    "sequences/all17_r2_125606_551.jpg",
+    "sequences/all17_r2_125607_688.jpg",
+    "sequences/all17_r2_125608_872.jpg"
+   ],
+   "from": "125535",
+   "to": "125608"
+  },
+  {
+   "field": "stump",
+   "run": "all17_r2",
+   "frames": [
+    "sequences/all17_r2_131549_708.jpg",
+    "sequences/all17_r2_131550_868.jpg",
+    "sequences/all17_r2_131552_025.jpg",
+    "sequences/all17_r2_131553_221.jpg",
+    "sequences/all17_r2_131554_352.jpg",
+    "sequences/all17_r2_131555_494.jpg",
+    "sequences/all17_r2_131556_616.jpg",
+    "sequences/all17_r2_131557_731.jpg",
+    "sequences/all17_r2_131558_884.jpg",
+    "sequences/all17_r2_131600_018.jpg",
+    "sequences/all17_r2_131601_175.jpg",
+    "sequences/all17_r2_131602_407.jpg",
+    "sequences/all17_r2_131603_523.jpg",
+    "sequences/all17_r2_131604_637.jpg",
+    "sequences/all17_r2_131605_718.jpg",
+    "sequences/all17_r2_131606_812.jpg",
+    "sequences/all17_r2_131607_936.jpg",
+    "sequences/all17_r2_131609_058.jpg",
+    "sequences/all17_r2_131610_184.jpg",
+    "sequences/all17_r2_131611_296.jpg",
+    "sequences/all17_r2_131612_520.jpg",
+    "sequences/all17_r2_131613_643.jpg",
+    "sequences/all17_r2_131614_774.jpg",
+    "sequences/all17_r2_131615_961.jpg",
+    "sequences/all17_r2_131617_072.jpg",
+    "sequences/all17_r2_131618_200.jpg",
+    "sequences/all17_r2_131619_348.jpg",
+    "sequences/all17_r2_131620_461.jpg",
+    "sequences/all17_r2_131621_580.jpg",
+    "sequences/all17_r2_131622_684.jpg"
+   ],
+   "from": "131549",
+   "to": "131622"
+  },
+  {
+   "field": "cactus",
+   "run": "all17_r2",
+   "frames": [
+    "sequences/all17_r2_131953_365.jpg",
+    "sequences/all17_r2_131954_509.jpg",
+    "sequences/all17_r2_131955_687.jpg",
+    "sequences/all17_r2_131956_834.jpg",
+    "sequences/all17_r2_131957_937.jpg",
+    "sequences/all17_r2_131959_124.jpg",
+    "sequences/all17_r2_132000_309.jpg",
+    "sequences/all17_r2_132001_454.jpg",
+    "sequences/all17_r2_132002_644.jpg",
+    "sequences/all17_r2_132003_914.jpg",
+    "sequences/all17_r2_132005_074.jpg",
+    "sequences/all17_r2_132006_198.jpg",
+    "sequences/all17_r2_132007_386.jpg",
+    "sequences/all17_r2_132008_507.jpg",
+    "sequences/all17_r2_132009_623.jpg",
+    "sequences/all17_r2_132010_755.jpg",
+    "sequences/all17_r2_132011_848.jpg",
+    "sequences/all17_r2_132012_960.jpg",
+    "sequences/all17_r2_132014_052.jpg",
+    "sequences/all17_r2_132015_188.jpg",
+    "sequences/all17_r2_132016_309.jpg",
+    "sequences/all17_r2_132017_447.jpg",
+    "sequences/all17_r2_132018_552.jpg",
+    "sequences/all17_r2_132019_671.jpg",
+    "sequences/all17_r2_132020_753.jpg",
+    "sequences/all17_r2_132021_874.jpg",
+    "sequences/all17_r2_132022_985.jpg",
+    "sequences/all17_r2_132024_158.jpg",
+    "sequences/all17_r2_132025_284.jpg",
+    "sequences/all17_r2_132026_402.jpg"
+   ],
+   "from": "131953",
+   "to": "132026"
+  },
+  {
+   "field": "pine tree",
+   "run": "all17_r2",
+   "frames": [
+    "sequences/all17_r2_132920_557.jpg",
+    "sequences/all17_r2_132921_769.jpg",
+    "sequences/all17_r2_132923_049.jpg",
+    "sequences/all17_r2_132924_360.jpg",
+    "sequences/all17_r2_132925_644.jpg",
+    "sequences/all17_r2_132926_876.jpg",
+    "sequences/all17_r2_132928_244.jpg",
+    "sequences/all17_r2_132929_484.jpg",
+    "sequences/all17_r2_132930_712.jpg",
+    "sequences/all17_r2_132931_969.jpg",
+    "sequences/all17_r2_132933_252.jpg",
+    "sequences/all17_r2_132934_624.jpg",
+    "sequences/all17_r2_132936_160.jpg",
+    "sequences/all17_r2_132937_532.jpg",
+    "sequences/all17_r2_132938_996.jpg",
+    "sequences/all17_r2_132940_332.jpg",
+    "sequences/all17_r2_132941_570.jpg",
+    "sequences/all17_r2_132942_941.jpg",
+    "sequences/all17_r2_132944_204.jpg",
+    "sequences/all17_r2_132945_443.jpg",
+    "sequences/all17_r2_132946_697.jpg",
+    "sequences/all17_r2_132947_951.jpg",
+    "sequences/all17_r2_132949_227.jpg",
+    "sequences/all17_r2_132950_484.jpg",
+    "sequences/all17_r2_132951_749.jpg",
+    "sequences/all17_r2_132953_017.jpg",
+    "sequences/all17_r2_132954_223.jpg",
+    "sequences/all17_r2_132955_433.jpg",
+    "sequences/all17_r2_132956_699.jpg",
+    "sequences/all17_r2_132957_954.jpg"
+   ],
+   "from": "132920",
+   "to": "132957"
+  },
+  {
+   "field": "mountain top",
+   "run": "all17_r2",
+   "frames": [
+    "sequences/all17_r2_133819_563.jpg",
+    "sequences/all17_r2_133820_683.jpg",
+    "sequences/all17_r2_133821_812.jpg",
+    "sequences/all17_r2_133822_985.jpg",
+    "sequences/all17_r2_133824_127.jpg",
+    "sequences/all17_r2_133825_284.jpg",
+    "sequences/all17_r2_133826_445.jpg",
+    "sequences/all17_r2_133827_581.jpg",
+    "sequences/all17_r2_133828_706.jpg",
+    "sequences/all17_r2_133829_856.jpg",
+    "sequences/all17_r2_133830_999.jpg",
+    "sequences/all17_r2_133832_138.jpg",
+    "sequences/all17_r2_133833_282.jpg",
+    "sequences/all17_r2_133834_434.jpg",
+    "sequences/all17_r2_133835_576.jpg",
+    "sequences/all17_r2_133836_755.jpg",
+    "sequences/all17_r2_133837_871.jpg",
+    "sequences/all17_r2_133838_996.jpg",
+    "sequences/all17_r2_133840_209.jpg",
+    "sequences/all17_r2_133841_394.jpg",
+    "sequences/all17_r2_133842_534.jpg",
+    "sequences/all17_r2_133843_665.jpg",
+    "sequences/all17_r2_133844_822.jpg",
+    "sequences/all17_r2_133845_964.jpg",
+    "sequences/all17_r2_133847_160.jpg",
+    "sequences/all17_r2_133848_342.jpg",
+    "sequences/all17_r2_133849_534.jpg",
+    "sequences/all17_r2_133850_682.jpg",
+    "sequences/all17_r2_133851_838.jpg",
+    "sequences/all17_r2_133853_014.jpg"
+   ],
+   "from": "133819",
+   "to": "133853"
+  },
+  {
+   "field": "dandelion",
+   "run": "all17_r1",
+   "frames": [
+    "sequences/all17_r1_114719_156.jpg",
+    "sequences/all17_r1_114720_276.jpg",
+    "sequences/all17_r1_114721_399.jpg",
+    "sequences/all17_r1_114722_550.jpg",
+    "sequences/all17_r1_114723_848.jpg",
+    "sequences/all17_r1_114724_958.jpg",
+    "sequences/all17_r1_114726_308.jpg",
+    "sequences/all17_r1_114727_532.jpg",
+    "sequences/all17_r1_114728_692.jpg",
+    "sequences/all17_r1_114729_835.jpg",
+    "sequences/all17_r1_114731_042.jpg",
+    "sequences/all17_r1_114732_155.jpg",
+    "sequences/all17_r1_114733_321.jpg",
+    "sequences/all17_r1_114734_420.jpg",
+    "sequences/all17_r1_114735_555.jpg",
+    "sequences/all17_r1_114736_682.jpg",
+    "sequences/all17_r1_114737_786.jpg",
+    "sequences/all17_r1_114738_889.jpg",
+    "sequences/all17_r1_114740_011.jpg",
+    "sequences/all17_r1_114741_183.jpg",
+    "sequences/all17_r1_114742_326.jpg",
+    "sequences/all17_r1_114743_528.jpg",
+    "sequences/all17_r1_114744_767.jpg",
+    "sequences/all17_r1_114746_154.jpg",
+    "sequences/all17_r1_114747_337.jpg",
+    "sequences/all17_r1_114748_477.jpg",
+    "sequences/all17_r1_114749_600.jpg",
+    "sequences/all17_r1_114750_849.jpg",
+    "sequences/all17_r1_114752_074.jpg",
+    "sequences/all17_r1_114753_234.jpg"
+   ],
+   "from": "114719",
+   "to": "114753"
+  }
+ ]
+}

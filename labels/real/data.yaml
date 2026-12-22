@@ -1,0 +1,22 @@
+path: .
+train: images/train
+val: images/val
+names:
+  0: blue boost
+  1: red boost
+  2: focus
+  3: haste
+  4: precise mark
+  5: bear morph
+  6: inspire
+  7: baby love
+  8: token link
+  9: melody
+  10: bomb
+  11: honey
+  12: treat
+  13: other
+  14: target practice
+  15: coconut
+  16: bubble
+  17: flame

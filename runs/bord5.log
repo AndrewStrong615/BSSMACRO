@@ -1,0 +1,83 @@
+10:53:09 INFO    Live view: http://localhost:8765/
+10:53:10 INFO    Resetting to hive
+10:53:23 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+10:53:24 INFO    Already have a hive.
+10:53:24 INFO    Resetting to hive
+10:53:37 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+10:53:37 INFO    Resetting to hive
+10:53:49 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+10:53:50 INFO    Travelling: hive_to_clover (cannon)
+10:53:58 INFO    At the cannon (try 1).
+10:54:07 INFO    Gathering in clover (ai)
+10:54:15 INFO    Off the field (different flowers, 0.4 s, walking d); stepping back.
+10:54:15 INFO    Safe area for clover is now x -2..12, z -46..46 studs.
+10:54:18 DEBUG   Drift: saturator out of sight (first seen: None)
+10:54:31 INFO    Off the field (different flowers, 0.6 s, walking d); stepping back.
+10:54:34 DEBUG   Drift: saturator out of sight (first seen: None)
+10:54:38 DEBUG   Drift: saturator out of sight (first seen: None)
+10:54:39 INFO    Leaving clover: walked off the field
+10:54:39 INFO    Trip: clover ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+10:54:39 INFO    Resetting to hive
+10:54:51 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+10:54:52 INFO    Resetting to hive
+10:55:04 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+10:55:04 INFO    Travelling: hive_to_clover (cannon)
+10:55:12 INFO    At the cannon (try 1).
+10:55:21 INFO    Gathering in clover (ai)
+10:55:28 INFO    Off the field (grass round us, 0.9 s, walking d); stepping back.
+10:55:28 INFO    Safe area for clover is now x -2..12, z -46..46 studs.
+10:55:31 DEBUG   Drift: saturator out of sight (first seen: None)
+10:55:36 DEBUG   Drift: target isn't getting closer ((0.429, 0.036) -> -0.106, 0.036); not the saturator, stopping
+10:55:36 INFO    Leaving clover: walked off the field
+10:55:36 INFO    Resetting to hive
+10:55:48 INFO    Facing the hive (hive score 0.42 before turning, 0.08 after)
+10:55:49 INFO    Resetting to hive
+10:56:01 INFO    Facing the hive (hive score 0.42 before turning, 0.06 after)
+10:56:01 INFO    Travelling: hive_to_clover (cannon)
+10:56:09 INFO    At the cannon (try 1).
+10:56:19 INFO    Gathering in clover (ai)
+10:57:05 DEBUG   AI: honey token 5.8 studs away
+10:57:06 DEBUG   Drift: lined up (first seen at (0.148, -0.094))
+10:57:07 DEBUG   Drift: lined up (first seen at (-0.089, 0.03))
+10:57:52 DEBUG   Drift: saturator out of sight (first seen: None)
+10:57:53 INFO    Leaving clover: time limit
+10:57:53 INFO    Travelling: clover_to_hive
+10:59:04 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+10:59:04 INFO    Resetting to hive
+10:59:18 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+10:59:19 INFO    Converting honey
+10:59:20 INFO    Waiting for balloon
+10:59:43 INFO    Trip: clover ai@0.65 made 2.6% of a bag of honey per minute (2.9%/min in the field)
+10:59:44 INFO    Resetting to hive
+10:59:57 INFO    Facing the hive (hive score 0.44 before turning, 0.01 after)
+10:59:57 INFO    Travelling: hive_to_clover (cannon)
+11:00:05 INFO    At the cannon (try 1).
+11:00:14 INFO    Gathering in clover (ai)
+11:00:20 INFO    Off the field (grass round us, 1.1 s, walking w); stepping back.
+11:00:20 INFO    Safe area for clover is now x -2..12, z -46..2 studs.
+11:00:23 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:26 DEBUG   AI: honey token 5.5 studs away
+11:00:28 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:28 DEBUG   AI: honey token 12.0 studs away
+11:00:30 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:31 DEBUG   AI: treat token 12.6 studs away
+11:00:33 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:50 INFO    Off the field (different flowers, 0.6 s, walking d); stepping back.
+11:00:53 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:56 DEBUG   Drift: saturator out of sight (first seen: None)
+11:00:57 INFO    Leaving clover: walked off the field
+11:00:57 INFO    Trip: clover ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+11:00:57 INFO    Resetting to hive
+11:01:09 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:01:10 INFO    Resetting to hive
+11:01:22 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+11:01:22 INFO    Travelling: hive_to_clover (cannon)
+11:01:30 INFO    At the cannon (try 1).
+11:01:43 WARNING Didn't reach clover (pollen counter not moving); walking there instead.
+11:01:43 INFO    Resetting to hive
+11:01:56 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+11:01:56 INFO    Resetting to hive
+11:02:08 INFO    Facing the hive (hive score 0.44 before turning, 0.08 after)
+11:02:09 INFO    Travelling: hive_to_clover
+11:02:29 INFO    Stopped by user
+stopped after 561 s

@@ -1,0 +1,43 @@
+12:34:43 INFO    Live view: http://localhost:8765/
+12:34:44 INFO    Resetting to hive
+12:34:56 INFO    Facing the hive (hive score 0.36 before turning, 0.04 after)
+12:34:58 INFO    Already have a hive.
+12:34:58 INFO    Resetting to hive
+12:35:09 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+12:35:10 INFO    Resetting to hive
+12:35:22 INFO    Facing the hive (hive score 0.27 before turning, 0.03 after)
+12:35:22 INFO    Travelling: dispenser_wealth clock (cannon)
+12:35:29 INFO    At the cannon (try 1).
+12:35:42 INFO    Collecting wealth clock
+12:35:46 INFO    Resetting to hive
+12:35:58 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+12:35:58 INFO    Resetting to hive
+12:36:10 INFO    Facing the hive (hive score 0.43 before turning, 0.08 after)
+12:36:10 INFO    Travelling: hive_to_pine tree (cannon)
+12:36:18 INFO    At the cannon (try 1).
+12:36:29 INFO    Gathering in pine tree (ai)
+12:37:04 INFO    Off the field (grass round us, 0.8 s, walking a+w); stepping back.
+12:37:04 INFO    Safe area for pine tree this trip: x -2..50, z -50..5 studs.
+12:37:07 DEBUG   Drift: saturator out of sight (first seen: None)
+12:37:16 DEBUG   Drift: saturator out of sight (first seen: None)
+12:37:18 INFO    Off the field (grass round us, 1.7 s, walking a+w); stepping back.
+12:37:18 INFO    Safe area for pine tree this trip: x -2..50, z -50..2 studs.
+12:37:21 DEBUG   Drift: target isn't getting closer ((0.134, 0.14) -> 0.091, -0.217); not the saturator, stopping
+12:38:01 DEBUG   Drift: saturator out of sight (first seen: None)
+12:38:47 DEBUG   Drift: saturator out of sight (first seen: None)
+12:38:51 DEBUG   Drift: saturator out of sight (first seen: None)
+12:38:52 INFO    Leaving pine tree: convert rule (80%, 4 min)
+12:38:52 INFO    Travelling: pine tree_to_hive
+12:40:08 WARNING Couldn't walk back to the hive from pine tree; resetting (the pollen in the bag is lost).
+12:40:08 INFO    Resetting to hive
+12:40:20 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+12:40:21 INFO    Converting honey
+12:40:22 INFO    Waiting for balloon
+12:40:42 INFO    Trip: pine tree ai@0.65 made 16.9% of a bag of honey per minute (19.0%/min in the field)
+12:40:42 INFO    Resetting to hive
+12:40:54 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+12:40:55 INFO    Travelling: hive_to_pine tree (cannon)
+12:41:01 INFO    At the cannon (try 1).
+12:41:12 INFO    Gathering in pine tree (ai)
+12:41:44 INFO    Stopped by user
+stopped after 422 s
