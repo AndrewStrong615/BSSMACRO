@@ -7,8 +7,8 @@ stops by itself. Each round gets a folder in ``data/rounds``:
 
 * ``round.json``: the commit, fields and settings it ran with, and the score;
 * ``macro.log``: the whole log;
-* ``failures/<time>-<field>-<check>/``: the pictures of the last minute before
-  each failure and the log of that minute, to build a replay from.
+* ``failures/<time>-<field>-<check>/``: the pictures of the 45 seconds before
+  each failure and the log up to it, to build a replay from.
 """
 
 from __future__ import annotations
@@ -70,14 +70,15 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
 
 
 class Film:
-    """The last minute of what the macro saw, one small picture a second.
+    """The last 45 seconds of what the macro saw, three small pictures a second:
+    with fewer, a replay can't follow where we are (Dec 22).
 
     It keeps pictures the macro takes anyway: grabbing its own would slow the
     walk, and once used up all of Windows' handles (round 8, Dec 22).
     """
 
-    EVERY = 1.0
-    KEEP = 60
+    EVERY = 0.33
+    KEEP = 135
 
     def __init__(self, clock=time.time):
         self.clock = clock

@@ -174,7 +174,7 @@ def test_a_round_needs_real_fields():
         rounds.play(Config(), ["rosé"])
 
 
-def test_the_film_keeps_the_last_minute_and_the_start_of_the_walk_home(tmp_path):
+def test_the_film_keeps_the_end_and_the_start_of_the_walk_home(tmp_path):
     pytest.importorskip("cv2")
     clock = SimpleNamespace(t=1000.0)
     film = rounds.Film(clock=lambda: clock.t)
@@ -185,10 +185,10 @@ def test_the_film_keeps_the_last_minute_and_the_start_of_the_walk_home(tmp_path)
         if second == 100:
             film.new_leg()
         assert screen.grab().shape == (800, 1600, 3)
-        screen.grab()                       # twice in a second is kept once
+        screen.grab()                       # twice at once is kept once
         screen.grab(rect=object())          # part of the window isn't kept
-    assert film.save(tmp_path / "a") == 60
-    assert film.save(tmp_path / "b", with_leg=True) == 120
+    assert film.save(tmp_path / "a") == 135
+    assert film.save(tmp_path / "b", with_leg=True) == 200      # seconds 100 to 299, no gap here
 
 
 # ---------------------------------------------------------------- cases

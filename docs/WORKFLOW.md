@@ -35,7 +35,8 @@ Keep the test folder apart from the one andrew opens. Only andrew can decide to 
 
 A dash means the check never got its turn, which isn't a pass. The log's count of tokens *seen* takes
 one token for several, so there is no honest share of "tokens it sees" yet; tokens a minute stands in
-for it. 30 is about three quarters of a usual trip on Dec 22. The limits are at the top of
+for it. The board also only knows what the log says, and the log has been wrong about where we were
+(stump, round 11), so look at the pictures too before believing a surprising pass. 30 is about three quarters of a usual trip on Dec 22. The limits are at the top of
 `bssmacro/proving/scoreboard.py`.
 
 ## 2. Worst first
@@ -71,7 +72,7 @@ python -m bssmacro round --all --laps 3          # overnight
 ```
 
 Only gathering runs, and it stops by itself. `data/rounds/<date>-<commit>/` then has the log, the
-score, and for every failure the pictures and the log of the minute before it. A fix is good when its
+score, and for every failure the pictures and the log of the 45 seconds before it. A fix is good when its
 fields pass every trip of a short round; then merge it into `test`.
 
 ## 5. Into andrew's version
