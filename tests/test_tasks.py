@@ -453,6 +453,7 @@ def test_gather_trip_tilts_and_levels_the_camera(make_game):
 
     game = make_game()
     game.cfg.ai.camera_tilt = 2
+    game.cfg.ai.overview = False
     game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
     game.go_to_field = lambda name: True
     game.return_to_hive = lambda method: None
@@ -872,3 +873,52 @@ def test_way_back_goes_where_the_flowers_are(make_game):
     game.mover.x, game.mover.z = 0.0, 45.0
     assert way_back(game, ("s",), box) == ["s"]
     assert way_back(game, ("s",)) == ["w"]
+
+
+
+def test_overview_camera_looks_straight_down_then_restores_the_reset_pitch(make_game):
+    from bssmacro.config import FieldSlot
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import GatherTask
+
+    game = make_game()
+    game.cfg.ai.overview = True
+    game.cfg.ai.overview_pitch = 10
+    game.cfg.character.camera_pitch = 4
+    game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
+    game.go_to_field = lambda name: True
+    game.return_to_hive = lambda method: None
+    game.convert = lambda: None
+    GatherTask().run(game)
+    keys = game.inp.pressed_keys()
+    first_down = keys.index("pagedown")
+    assert keys[:first_down].count("pageup") == 10        # straight down to gather
+    assert keys[first_down:].count("pagedown") == 10      # bottom limit, then
+    assert keys[first_down:].count("pageup") == 4         # the reset pitch for the route home
+    assert vision.view() is vision.VIEWS["tilted"]
+    assert "." not in keys and "," not in keys            # no look-arounds
+
+
+def test_overview_checks_use_the_top_down_geometry():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    h, w = f.shape[:2]
+    f[:, int(w * 0.58):] = (80, 140, 55)          # grass 8% of the width to the right
+    try:
+        vision.set_view("overview")
+        assert vision.edge_ahead(f, ("d",)) >= 0.25
+        assert vision.off_field_score(f) < vision.OFF_FIELD_SCORE
+        assert vision.off_field_score(vision.draw_off_field(f)) >= vision.OFF_FIELD_SCORE
+    finally:
+        vision.set_view("tilted")
+    assert vision.edge_ahead(f, ("a",)) < 0.05
+
+
+def test_tokens_on_grass_are_not_targets():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    f[100:200, 100:200] = (80, 140, 55)
+    assert vision.on_plain_ground(f, 150, 150)
+    assert not vision.on_plain_ground(f, 400, 400)

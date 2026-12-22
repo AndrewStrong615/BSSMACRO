@@ -158,8 +158,10 @@ class GatherTask(Task):
         # A slightly higher camera keeps the saturator in view round the
         # player (drift correction) and shows tokens (AI). Levelled again
         # below so the route home plays with the usual view.
-        tilt = max(0, int(game.cfg.ai.camera_tilt))
+        overview = bool(game.cfg.ai.overview)
+        tilt = max(0, int(game.cfg.ai.overview_pitch if overview else game.cfg.ai.camera_tilt))
         game.mover.look_down(tilt)
+        vision.set_view("overview" if overview else "tilted")
         trip = GatherTrip(game, slot)
         if tcfg.record_frames:
             if self.recorder is None:
@@ -188,7 +190,11 @@ class GatherTask(Task):
             try:
                 if reason not in ("stopped", "disconnected"):
                     _back_to_start(game, slot)
-                game.mover.look_level(tilt)
+                vision.set_view("tilted")
+                if overview:
+                    game.set_camera_pitch()   # back to the reset pitch the routes home expect
+                else:
+                    game.mover.look_level(tilt)
                 if slot.turn_camera:
                     game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
@@ -314,10 +320,18 @@ class GatherTask(Task):
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
             found = detector.detect(frame)
             trip.seen.update(t.kind for t in found)
-            return pick_target(found, (frame.shape[1], frame.shape[0]),
-                               priorities_for(ai), ai.studs_per_pixel, game.mover.offset,
+            onfield = [t for t in found if not vision.on_plain_ground(frame, t.x, t.y)]
+            if len(onfield) < len(found):
+                trip.skipped["off the field"] += len(found) - len(onfield)
+            v = vision.view()
+            overview = v is not vision.VIEWS["tilted"]
+            return pick_target(onfield, (frame.shape[1], frame.shape[0]),
+                               priorities_for(ai),
+                               v["studs_per_pixel"] if overview else ai.studs_per_pixel,
+                               game.mover.offset,
                                bounds, max_studs=reach, min_priority=ai.min_priority,
-                               view_turn=turn)
+                               view_turn=turn,
+                               **({"anchor": v["player"]} if overview else {}))
 
         while True:
             try:
@@ -337,6 +351,7 @@ class GatherTask(Task):
         else:
             target = scan()
             if target is None and hunting and ai.look_every > 0 and ai.look_steps \
+                    and not ai.overview \
                     and t - last["look"] >= ai.look_every:
                 last["look"] = t
                 for steps in (ai.look_steps, -ai.look_steps):
@@ -831,7 +846,7 @@ def correct_drift(game: "Game", timeout: float = 6.0, box: float = 0.04) -> bool
     """
     if game.cfg.gather.sprinkler != "supreme":
         return _correct_drift_template(game)
-    anchor = PLAYER_ANCHOR
+    anchor = PLAYER_ANCHOR if vision.view() is vision.VIEWS["tilted"] else vision.view()["player"]
     held: set[str] = set()
     lost_since = None
     first = None
