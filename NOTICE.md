@@ -12,3 +12,7 @@ can be re-run on newer Natro paths.
 
 The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
+
+`bssmacro/models/tokens.onnx` finds tokens on screen. It was trained for this
+project on labelled screenshots, starting from the YOLOv8n weights of
+**Ultralytics** (https://github.com/ultralytics/ultralytics, AGPL-3.0).

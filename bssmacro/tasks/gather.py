@@ -4,6 +4,7 @@ patterns) until it is time to leave, then go home and convert."""
 from __future__ import annotations
 
 import logging
+import math
 import random
 from collections import Counter
 from dataclasses import replace
@@ -52,14 +53,16 @@ class GatherTrip:
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
+        self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
 
     def elapsed(self) -> float:
         return self.game.control.now() - self.start
 
-    def check(self, force: bool = False) -> None:
-        """Raise LeaveField when any leave condition is met."""
+    def check(self, force: bool = False, frame=None) -> None:
+        """Raise LeaveField when any leave condition is met (``frame``: a
+        picture taken just now, if there is one)."""
         g = self.game
         now = g.control.now()
         if not force and now - self._last_check < self.CHECK_EVERY:
@@ -68,7 +71,7 @@ class GatherTrip:
         use_due_gather_buffs(g)
         if self.elapsed() >= self.slot.gather_minutes * 60:
             raise LeaveField("time limit")
-        frame = g.grab()
+        frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
             raise LeaveField("disconnected")
         if self.recorder is not None:
@@ -168,6 +171,7 @@ class GatherTask(Task):
                                               tcfg.max_frames, training.FRAME_DIR)
             trip.recorder = self.recorder
         if game.cfg.gather.use_dipper:
+            game.park_mouse()
             game.inp.mouse_down()
         self.guard = None
         self.box = FieldBox(game, slot.name) if slot.name in constants.FIELDS else None
@@ -197,14 +201,16 @@ class GatherTask(Task):
                 if slot.turn_camera:
                     game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
-                pass
+                log.debug("Leaving the field stopped early", exc_info=True)
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard
         log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
-                 "wall stops %d, edge turnarounds %d", slot.name, dict(trip.tokens),
+                 "wall stops %d, edge turnarounds %d%s", slot.name, dict(trip.tokens),
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
-                 gd.blocked if gd else 0, gd.ahead if gd else 0)
+                 gd.blocked if gd else 0, gd.ahead if gd else 0,
+                 f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
+                 if trip.idle is not None else "")
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
@@ -287,6 +293,19 @@ class GatherTask(Task):
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         self.coverage = Coverage(bounds) if _style(game, slot) == "smart" else None
+        if ai.overview and self.coverage is not None \
+                and vision.view() is not vision.VIEWS["tilted"]:
+            from .roam import Roamer
+            guard, game.mover.guard = game.mover.guard, None    # the walk checks for itself
+            try:
+                # Fields aren't centred on where the route stops, so allow for
+                # the whole field on either side.
+                far = max(constants.FIELDS.get(slot.name, {"size": (24, 24)})["size"]) \
+                    * constants.STUDS_PER_FLOWER
+                Roamer(game, trip, slot.name, Coverage((far, far)), looker=create_looker(detector),
+                       rng=random.Random(), counters=self.guard, eyes=create_eyes()).run()
+            finally:
+                game.mover.guard = guard
         self._hop_loop(game, trip, ai, detector, bounds)
 
     # ---------------------------------------------------------------- hop
@@ -396,6 +415,17 @@ class GatherTask(Task):
                 x, z = game.mover.offset
                 game.mover.walk_to(*self._safe([(x * 0.5, z * 0.5)])[0])
 
+
+def create_looker(detector):
+    from .roam import Looker
+    return Looker(detector)
+
+
+def create_eyes():
+    from .roam import Eyes
+    return Eyes()
+
+
 def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
@@ -408,6 +438,11 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     """
     if correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
+    if vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
+        # The walk has just looked for the way back and didn't get there;
+        # going straight for it unseen can lead over an edge.
+        log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)
+        return
     game.mover.walk_to(0, 0)
 
 

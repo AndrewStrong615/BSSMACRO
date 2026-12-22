@@ -1,0 +1,398 @@
+"""The field map read from the overview camera, and the continuous walk."""
+
+import math
+from collections import deque
+
+import numpy as np
+import pytest
+
+from bssmacro.core import vision
+from bssmacro.core.fieldmap import HALF, FieldMap
+from bssmacro.core.groundmosaic import GroundMosaic
+from bssmacro.core.tokens import Token
+from bssmacro.tasks.gather import GatherTrip, LeaveField
+from bssmacro.tasks.roam import Roamer, TokenMemory
+from bssmacro.training import sim
+
+pytest.importorskip("cv2")
+
+
+@pytest.fixture(autouse=True)
+def overview():
+    vision.set_view("overview")
+    yield
+    vision.set_view("tilted")
+
+
+def field_frame(left=-20, right=24, up=16, down=-30, hole=None, w=1280, h=764):
+    """Flowers on green between those sides (studs from the player), flat grass outside."""
+    k = 2560 / w * 0.057
+    x = (np.arange(w) - w / 2) * k
+    z = (h / 2 - np.arange(h)) * k
+    xx, zz = np.meshgrid(x, z)
+    img = np.empty((h, w, 3), np.uint8)
+    img[:] = (90, 170, 97)
+    inside = (xx > left) & (xx < right) & (zz > down) & (zz < up)
+    img[inside] = (58, 150, 72)
+    flower = inside & (((xx % 4) - 2) ** 2 + ((zz % 4) - 2) ** 2 < 1.3 ** 2)
+    img[flower] = (230, 235, 225)
+    if hole:
+        img[(xx - hole[0]) ** 2 + (zz - hole[1]) ** 2 < hole[2] ** 2] = (110, 80, 60)
+    return img
+
+
+def seen(frame, pose=(0.0, 0.0), looks=4, m=None):
+    m = m or FieldMap((104, 104))
+    for _ in range(looks):
+        m.observe(frame, pose, 0.0)
+    return m
+
+
+def test_the_map_finds_the_fields_edges():
+    m = seen(field_frame())
+    for x, z in ((0, 0), (-16, 0), (20, 0), (0, 12), (0, -26)):
+        assert m.is_safe(x, z), (x, z)
+    for x, z in ((-20, 0), (25, 0), (0, 17), (30, 30)):
+        assert not m.is_safe(x, z), (x, z)
+
+
+def test_the_map_is_kept_where_the_saturator_is():
+    # Seen from 10 studs to the right, the same edges are 10 studs nearer or farther.
+    m = seen(field_frame(left=-30, right=14), pose=(10.0, 0.0))
+    assert m.is_safe(-16, 0) and m.is_safe(20, 0)
+    assert not m.is_safe(-22, 0) and not m.is_safe(26, 0)
+
+
+def test_a_close_up_look_doesnt_spoil_the_map():
+    m = seen(field_frame())
+    before = m.votes.copy()
+    assert not m.observe(field_frame(left=2, right=60, up=2, down=-60), (0, 0), 0.0)
+    assert (m.votes == before).all()
+
+
+def test_routes_go_round_the_stump():
+    m = seen(field_frame(hole=(4, 0, 5)))
+    assert not m.is_safe(4, 0)
+    path = m.route((-8, 0), (16, 0))
+    here = (-8, 0)
+    for spot in path:
+        n = 20
+        for i in range(1, n + 1):
+            x = here[0] + (spot[0] - here[0]) * i / n
+            z = here[1] + (spot[1] - here[1]) * i / n
+            assert math.hypot(x - 4, z) > 4.0
+        here = spot
+    assert here == (16, 0)
+
+
+def test_blocked_squares_open_again_later():
+    m = seen(field_frame())
+    m.block(0, 0, ("d",))
+    assert not m.is_safe(4, 0) and m.is_safe(-4, 0)
+    m.observe(field_frame(), (0, 0), m.BLOCK_SECONDS + 1)
+    assert m.is_safe(4, 0)
+
+
+def test_grass_at_our_feet_sends_us_to_the_flowers_beside_us():
+    m = seen(field_frame(left=8, right=50))
+    x, z = m.nearest_safe(0, 0)
+    assert 8 < x < 16
+
+
+def test_a_token_counts_once_and_a_fake_is_dropped():
+    mem = TokenMemory()
+    everywhere = lambda x, z: True      # noqa: E731
+    tok = Token(0, 0, 8, "honey", 0.9)
+    mem.look([(10, 0, tok)], 1.0, everywhere)
+    mem.look([(10.8, 0.3, tok)], 1.4, everywhere)
+    assert len(mem.spots) == 1 and mem.spots[0].hits == 2
+    assert [s.kind for s in mem.touched(10, 0, 2.0)] == ["honey"]
+    mem.look([(10, 0, tok)], 2.4, everywhere)       # still fading out
+    assert not mem.spots and not mem.duds
+    mem.look([(10, 0, tok)], 4.0, everywhere)       # still there: it never was one
+    assert not mem.spots and len(mem.duds) == 1
+
+
+@pytest.mark.parametrize("name, world", [
+    ("clover", sim.World(obstacle=7.0, walls="wa")),
+    ("pine tree", sim.World(signs=5, hidden=0.5, speed_error=0.1)),
+])
+def test_the_walk_stays_in_and_keeps_moving(name, world):
+    score = sim.Score()
+    for seed in (3, 4):         # one short trip only has about 20 tokens
+        score.add(sim.run_trip(name, world=world, minutes=0.7, seed=seed))
+    assert score.lost == 0
+    assert score.off_field_share < 1.0
+    assert score.takes > 75
+    # The start and lining up at the end are standing still; the walk isn't.
+    assert score.standing / score.seconds < 0.12
+    assert score.stops <= 12
+
+
+def test_a_field_past_a_ledge_isnt_ours():
+    # Another field right below ours, touching it only beside a leaf.
+    m = FieldMap((104, 104))
+    m.votes[:] = -3.0
+    m.votes[50:80, 40:80] = 3.0
+    m.votes[20:48, 20:100] = 3.0
+    m.votes[48:50, 40:43] = 3.0
+    m.votes[HALF, HALF] = 3.0
+    assert m.on_field(*m.centre(60, 60)) and m.on_field(*m.centre(51, 60))
+    assert not m.on_field(*m.centre(45, 60))
+
+
+def test_our_place_is_found_from_the_flowers():
+    ground = np.random.default_rng(1).integers(0, 255, (110, 180, 3), np.uint8)
+    ground = np.kron(ground, np.ones((12, 12, 1), np.uint8))
+    per_px = 0.057 * 2
+
+    def at(x, y):
+        return vision.flatten(vision.unflatten(ground[y:y + 764, x:x + 1280].copy()))
+
+    m = GroundMosaic()
+    assert m.find(m.picture(at(300, 200)), (0, 0), 10) is None      # nothing to go by yet
+    m.add(m.picture(at(300, 200)), (0, 0))
+    right, up = m.find(m.picture(at(340, 170)), (0, 0), 10)
+    assert right == pytest.approx(40 * per_px, abs=0.4)
+    assert up == pytest.approx(30 * per_px, abs=0.4)
+    far = m.find(m.picture(at(500, 330)), (10, -10), 25)            # a long way in one go
+    assert far == pytest.approx((200 * per_px, -130 * per_px), abs=0.5)
+    noise = np.random.default_rng(2).integers(0, 255, (764, 1280, 3), np.uint8)
+    assert m.find(m.picture(noise), (0, 0), 10) is None
+
+
+def test_flattening_undoes_the_cameras_lean():
+    shape = (764, 1280)
+    assert vision.flat_point(640, 382, shape) == pytest.approx((640, 382))
+    x, y = vision.flat_point(200, 100, shape)
+    assert x < 200 and y < 100                  # farther away than it looks
+    assert vision.flat_point(x, y, shape, back=True) == pytest.approx((200, 100))
+
+
+def test_a_bees_info_card_is_found_by_its_red_x():
+    f = field_frame()
+    assert vision.info_card(f) is None
+    f[228:249, 563:727] = (255, 232, 100)
+    f[228:249, 563:584] = (225, 60, 45)
+    x, y = vision.info_card(f)
+    assert abs(x - 573) <= 1 and abs(y - 238) <= 1
+
+
+def test_our_health_bar_is_read():
+    f = np.full((1529, 2560, 3), (60, 100, 140), np.uint8)
+    assert vision.health(f) is None
+    f[28:42, 2425:2541] = (45, 45, 50)
+    f[28:42, 2425:2483] = (250, 240, 40)
+    assert vision.health(f) == pytest.approx(0.5, abs=0.06)
+    f[28:42, 2425:2541] = np.random.default_rng(0).integers(0, 255, (14, 116, 3))
+    assert vision.health(f) is None
+
+
+def test_the_snails_shell_shows_as_brown_on_the_flowers():
+    f = field_frame(left=-60, right=60, up=40, down=-40)
+    f[200:340, 700:880] = (125, 95, 75)
+    ground, xs, ys = vision.ground_grid(f)
+    brown = vision.brown_blocks(f, xs, ys)
+    rows, cols = np.nonzero(brown)
+    assert len(rows) >= 40
+    assert xs[cols].mean() == pytest.approx(790, abs=15)
+    assert ys[rows].mean() == pytest.approx(270, abs=15)
+
+
+def _lost(looks):
+    """Feed (time, flower share, red share, saturator seen, on the field) looks."""
+    from types import SimpleNamespace
+
+    r = SimpleNamespace(
+        flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        mover=SimpleNamespace(offset=(0, 0)),
+        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
+    on = [True]
+    for t, share, sign, located, on[0] in looks:
+        r.map.flower_share, r.tracked_at = share, t
+        Roamer._lost(r, sign, located, t)
+
+
+CLOVER, BLUE = 0.55, 0.05
+
+
+def test_waking_up_at_the_hive_ends_the_trip():
+    _lost([(t / 5, 0.5 if t % 20 else 0.1, CLOVER, False, True) for t in range(200)])
+    with pytest.raises(LeaveField):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
+
+
+def test_falling_into_another_field_ends_the_trip():
+    here = [(t / 5, 0.5, CLOVER, False, True) for t in range(50)]
+    _lost(here + [(t / 5, 0.5, CLOVER, False, False) for t in range(50, 150)])    # ours, badly placed
+    _lost(here + [(t / 5, 0.5, BLUE, False, True) for t in range(50, 150)])       # tokens, bees...
+    with pytest.raises(LeaveField):
+        _lost(here + [(t / 5, 0.5, BLUE, False, False) for t in range(50, 100)])
+
+
+def test_night_and_used_up_flowers_are_still_the_same_field():
+    # Stump and pine tree, Dec 21: sunrise and eaten flowers looked like another field.
+    _lost([(t / 5, 0.5, 0.05 if t % 3 else None, False, False) for t in range(50)]
+          + [(t / 5, 0.5, 0.15, False, False) for t in range(50, 150)])
+    f = field_frame()
+    look = vision.ground_grid(f)
+    day = vision.red_share(f, look)
+    assert day is None or 0 <= day <= 1
+    red, blue = f.copy(), f.copy()
+    red[300:460:4, 400:880] = (220, 40, 40)
+    blue[300:460:4, 400:880] = (40, 70, 200)
+    assert vision.red_share(red, look) > vision.red_share(blue, look) + 0.25
+
+
+def test_a_spot_behind_us_isnt_reached_by_running_on():
+    # Live and in the simulator: a token just behind counted as reached, again
+    # and again, and the held key took us over the edge.
+    for seed in (2, 5):
+        assert sim.run_trip("stump", minutes=0.7, seed=seed).off_field == 0
+
+
+def test_it_keeps_walking_when_there_are_no_tokens(caplog):
+    caplog.set_level("INFO")
+    score = sim.run_trip("clover", world=sim.World(tokens_per_minute=0.1), minutes=0.7, seed=5)
+    said = [r.getMessage() for r in caplog.records if "standing still" in r.getMessage()]
+    assert float(said[0].split("standing still ")[1].split()[0]) < 1.5      # just the start
+    assert score.turns < 110        # long sweeps, not fidgeting
+
+
+def test_the_picture_itself_shows_the_edge_ahead():
+    m = FieldMap((104, 104))
+    m.observe(field_frame(right=10), (40.0, 40.0), 0.0)     # whatever we think our position is
+    assert m.edge_ahead((1, 0), 16.0) == pytest.approx(10, abs=2.5)
+    assert m.edge_ahead((-1, 0), 16.0) is None and m.edge_ahead((0, 1), 12.0) is None
+
+
+def test_blue_lights_round_the_saturator_dont_move_us():
+    score = sim.run_trip("clover", world=sim.World(ring=5.0, grab_seconds=0.05, look_seconds=0.05),
+                         minutes=0.7, seed=4)
+    assert score.lost == 0 and score.off_field_share < 0.5
+    assert score.turns / score.seconds * 60 < 170       # it was over 200 while it re-aimed all the time
+
+
+def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
+    caplog.set_level("INFO")
+    from bssmacro.tasks import gather
+
+    ends = []
+    monkeypatch.setattr(gather, "_back_to_start",
+                        lambda game, _slot: ends.append(game.mover.offset))
+    for seed in (1, 2):
+        score = sim.run_trip("clover", minutes=0.5, seed=seed)
+        assert score.lost == 0
+    assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
+    said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
+    assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
+
+
+def test_the_eyes_look_on_their_own_thread():
+    import time
+
+    from bssmacro.tasks.roam import Eyes
+
+    def wait(e):
+        end = time.time() + 5
+        while time.time() < end:
+            got = e.poll()
+            if got is not None or e.idle:
+                return got
+            time.sleep(0.01)
+
+    e = Eyes()
+    e.start(lambda: "a look")
+    assert not e.idle and wait(e) == "a look" and e.idle
+    e.start(lambda: 1 / 0)
+    assert wait(e) is None and e.idle       # one bad look, and ready for the next
+    e.start(lambda: "another")
+    thread = e._thread
+    assert wait(e) == "another" and e._thread is thread     # the same one, not one a look
+    e.close()
+    assert not thread.is_alive()
+
+
+def test_it_stands_still_while_the_screen_cant_be_read(monkeypatch, caplog):
+    looks = []
+    start = sim.PretendEyes.start
+
+    def slow(self, see):
+        start(self, see)
+        looks.append(1)
+        if len(looks) == 60:
+            self.ready += 4.0
+
+    walked = []
+    blind = Roamer._blind
+
+    def watch(self):
+        out = blind(self)
+        if out:
+            assert not self.held
+            walked.append(self.mover.offset)
+        return out
+
+    check = GatherTrip.check
+
+    def on_a_look(self, force=False, frame=None):
+        if walked:
+            assert frame is not None        # the walk itself takes no screenshots
+        check(self, force, frame)
+
+    monkeypatch.setattr(sim.PretendEyes, "start", slow)
+    monkeypatch.setattr(Roamer, "_blind", watch)
+    monkeypatch.setattr(GatherTrip, "check", on_a_look)
+    caplog.set_level("INFO")
+    score = sim.run_trip("strawberry", minutes=0.6, seed=1)
+    assert score.off_field == 0 and score.lost == 0
+    assert len(set(walked)) == 1 and len(walked) > 50
+    assert "can be read again" in caplog.text
+
+
+def test_a_screen_that_stays_dark_ends_the_trip(monkeypatch, caplog):
+    start = sim.PretendEyes.start
+
+    def dark(self, see):
+        start(self, see)
+        if self.world.t > 5:
+            self.ready = float("inf")
+
+    monkeypatch.setattr(sim.PretendEyes, "start", dark)
+    caplog.set_level("INFO")
+    sim.run_trip("strawberry", minutes=1.0, seed=1)
+    assert "ending the trip" in caplog.text
+
+
+def test_trips_leave_nothing_behind(monkeypatch):
+    import gc
+    import threading
+    import weakref
+
+    from bssmacro.tasks import roam
+
+    made = []
+    init = Roamer.__init__
+
+    def note(self, *a, looker=None, **k):
+        # The real looker's thread, with nothing to find.
+        class Nothing:
+            def detect(self, frame):
+                return []
+        init(self, *a, looker=roam.Looker(Nothing()), **k)
+        made.append(weakref.ref(self))
+
+    monkeypatch.setattr(Roamer, "__init__", note)
+    before = threading.active_count()
+    for seed in range(8):
+        sim.run_trip("clover", minutes=0.05, seed=seed)
+        assert threading.active_count() == before
+    gc.collect()
+    assert len(made) == 8 and not any(r() for r in made)
+
+
+def test_it_doesnt_wait_by_a_token_it_cant_reach():
+    world = sim.World(signs=5, hidden=0.5, speed_error=0.1)
+    score = sim.run_trip("pine tree", world=world, minutes=0.7, seed=3)
+    assert score.standing < 4       # it stood by one past the edge for 8 seconds
