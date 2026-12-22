@@ -108,7 +108,7 @@ class OnnxTokenDetector(TokenDetector):
     does in training, so tokens keep their shape.
     """
 
-    def __init__(self, model_path: str, input_size: int | None = None,
+    def __init__(self, model_path: str, input_size: int | tuple[int, int] | None = None,
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
             raise RuntimeError("OpenCV is required for the ONNX token model")
@@ -121,29 +121,34 @@ class OnnxTokenDetector(TokenDetector):
             try:
                 info = json.loads(meta.read_text())
                 self.classes = [str(c) for c in info.get("classes", [])]
-                size = int(info.get("imgsz", size))
+                size = info.get("imgsz", size)      # one side, or [height, width]
+                size = [int(v) for v in size] if isinstance(size, list) else int(size)
             except (ValueError, TypeError):
                 log.warning("Could not read %s", meta)
         if not self.classes and names.exists():
             self.classes = [c.strip() for c in names.read_text().split("\n") if c.strip()]
-        self.input_size = int(input_size or size)
+        self.input_size = input_size or size
         self.conf = conf_threshold
         self.nms = nms_threshold
 
+    def _input_hw(self) -> tuple[int, int]:
+        size = self.input_size
+        return (size, size) if isinstance(size, int) else (int(size[0]), int(size[1]))
+
     def letterbox(self, frame: np.ndarray) -> tuple[np.ndarray, float, int, int]:
         h, w = frame.shape[:2]
-        s = self.input_size
-        r = min(s / w, s / h)
+        sh, sw = self._input_hw()
+        r = min(sw / w, sh / h)
         nw, nh = max(1, round(w * r)), max(1, round(h * r))
-        px, py = (s - nw) // 2, (s - nh) // 2
-        out = np.full((s, s, 3), 114, dtype=np.uint8)
+        px, py = (sw - nw) // 2, (sh - nh) // 2
+        out = np.full((sh, sw, 3), 114, dtype=np.uint8)
         out[py:py + nh, px:px + nw] = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_AREA)
         return out, r, px, py
 
     def detect(self, frame: np.ndarray) -> list[Token]:
         img, r, px, py = self.letterbox(frame)
         # Frames are RGB already, which is what Ultralytics trains on.
-        blob = cv2.dnn.blobFromImage(img, 1 / 255.0, (self.input_size, self.input_size),
+        blob = cv2.dnn.blobFromImage(img, 1 / 255.0, self._input_hw()[::-1],
                                      swapRB=False)
         self.net.setInput(blob)
         out = self.net.forward()

@@ -21,7 +21,11 @@ log = logging.getLogger(__name__)
 MIN_FRAMES = 40
 
 
-def write_sidecars(model_path: Path, imgsz: int) -> None:
+# What the exported model looks at: a 16:9.6 window shrunk to 1280 px wide.
+EXPORT_SIZE = (768, 1280)       # height, width
+
+
+def write_sidecars(model_path: Path, imgsz) -> None:
     """Class names and input size next to the model, for OnnxTokenDetector."""
     model_path = Path(model_path)
     model_path.with_suffix(".txt").write_text("\n".join(CLASSES) + "\n")
@@ -62,5 +66,36 @@ def train(epochs: int = 80, imgsz: int = 960, base: str = "yolov8n.pt",
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(onnx, out)
     write_sidecars(out, imgsz)
+    log.info("Token model saved to %s", out)
+    return out
+
+
+def train_crops(epochs: int = 100, base: str = "yolov8s.pt", device: str = "",
+                out: Path = MODEL_PATH, count: int = 3000, batch: int = 16,
+                workers: int = 4) -> Path:
+    """Train on full-detail crops (:mod:`.crops`) and export for whole frames."""
+    try:
+        from ultralytics import YOLO
+    except ImportError:
+        raise RuntimeError("Training needs Ultralytics: run  python -m pip install ultralytics  "
+                           "and try again.") from None
+    from . import crops
+    data = crops.build(TRAIN_DIR / "crops", count=count)
+    kwargs = dict(data=str(data), epochs=epochs, imgsz=crops.CROP, batch=batch, workers=workers,
+                  project=str(TRAIN_DIR / "runs"), name="crops", exist_ok=True, patience=30,
+                  plots=False, mosaic=0.5, close_mosaic=10, scale=0.35, fliplr=0.5,
+                  flipud=0.0, degrees=0.0, hsv_h=0.0, hsv_s=0.3, hsv_v=0.4)
+    if device:
+        kwargs["device"] = device
+    model = YOLO(base)
+    model.train(**kwargs)
+    best = Path(model.trainer.save_dir) / "weights" / "best.pt"
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    onnx = Path(YOLO(str(best)).export(format="onnx", imgsz=list(EXPORT_SIZE), opset=12,
+                                       simplify=False, dynamic=False))
+    shutil.copy2(onnx, out)
+    shutil.copy2(best, out.with_suffix(".pt"))
+    write_sidecars(out, list(EXPORT_SIZE))
     log.info("Token model saved to %s", out)
     return out

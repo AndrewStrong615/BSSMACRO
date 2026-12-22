@@ -214,8 +214,12 @@ def cmd_train_tokens(args) -> int:
     from .training import train as trainer
 
     try:
-        out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
-                            device=args.device, force=args.force, synthetic=args.synthetic)
+        if args.crops:
+            out = trainer.train_crops(epochs=args.epochs, base=args.base, device=args.device,
+                                      count=args.count, batch=args.batch)
+        else:
+            out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
+                                device=args.device, force=args.force, synthetic=args.synthetic)
     except (RuntimeError, ValueError) as exc:
         print(exc)
         return 1
@@ -336,6 +340,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="don't point AI gather at the new model")
     tr.add_argument("--synthetic", action="store_true",
                     help="also train on frames made by synth-tokens")
+    tr.add_argument("--crops", action="store_true",
+                    help="train on full-detail crops of the labelled frames (best for small tokens)")
+    tr.add_argument("--count", type=int, default=3000, help="with --crops: how many crops")
+    tr.add_argument("--batch", type=int, default=16, help="with --crops: pictures per step")
     syn = sub.add_parser("synth-tokens",
                          help="make labelled frames by pasting token icons on screenshots")
     syn.add_argument("backgrounds", nargs="*", help="folders of screenshots (default: recorded "

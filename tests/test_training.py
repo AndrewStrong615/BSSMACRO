@@ -502,3 +502,35 @@ def test_spun_token_is_a_coin_with_a_side():
     shapes = [synth.spin(icon, rng, 40).shape for _ in range(30)]
     assert all(max(h, w) <= 48 for h, w, _ in shapes)
     assert min(min(h, w) for h, w, _ in shapes) < 25    # some nearly edge-on
+
+
+def test_crops_keep_held_out_frames_apart(tmp_path):
+    from bssmacro.core.vision import cv2
+    from bssmacro.training import crops
+
+    frames, labels = tmp_path / "frames", tmp_path / "labels"
+    frames.mkdir(), labels.mkdir()
+    for i, name in enumerate(("clover_1", "clover_2", "rose_9")):       # one full-size screenshot
+        shape = (1529, 2560, 3) if i == 1 else (764, 1280, 3)
+        cv2.imwrite(str(frames / f"{name}.jpg"), np.full(shape, 60 + 60 * i, np.uint8))
+        (labels / f"{name}.txt").write_text("11 0.5 0.5 0.05 0.05\n")
+    (tmp_path / "held_out.txt").write_text("rose_9.jpg\n")
+    data = crops.build(tmp_path / "out", count=7, frame_dir=frames, label_dir=labels,
+                       icon_dir=tmp_path / "none")
+    made = sorted((tmp_path / "out" / "images" / "train").iterdir())
+    assert len(made) == 7
+    assert all(cv2.imread(str(f)).shape == (640, 640, 3) for f in made)
+    assert max(cv2.imread(str(f)).mean() for f in made) < 150     # never the held-out frame
+    val = sorted(f.name for f in (tmp_path / "out" / "images" / "val").iterdir())
+    assert len(val) == 4 and all(n.startswith("rose_9_") for n in val)
+    assert "target practice" in data.read_text()
+
+
+def test_onnx_detector_takes_a_wide_input(monkeypatch):
+    from bssmacro.core import tokens
+
+    net = FakeNet([[0] * 6])
+    monkeypatch.setattr(tokens.cv2.dnn, "readNetFromONNX", lambda p: net)
+    det = tokens.OnnxTokenDetector("none.onnx", input_size=(768, 1280))
+    img, r, px, py = det.letterbox(np.zeros((1529, 2560, 3), np.uint8))
+    assert img.shape == (768, 1280, 3) and r == pytest.approx(0.5, abs=0.01) and px == 0
