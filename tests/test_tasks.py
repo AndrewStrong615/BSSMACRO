@@ -1005,3 +1005,20 @@ def test_field_we_are_in(make_game, monkeypatch):
     monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
     assert game.field_we_are_in("pine tree") is None
     assert game.field_we_are_in("clover") == "clover"
+
+
+def test_walk_to_prompt_stops_where_the_prompt_shows(make_game, monkeypatch):
+    game = make_game()
+    looks = iter([False, False, True])
+    monkeypatch.setattr(game, "prompt_says", lambda text: next(looks))
+    assert game.walk_to_prompt("yellow cannon", ["d"], ["a"], 6) is True
+    keys = game.inp.pressed_keys()
+    assert keys.count("e") == 1 and "a" not in keys
+
+
+def test_walk_to_prompt_sweeps_back_then_presses_anyway(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "prompt_says", lambda text: False)
+    assert game.walk_to_prompt("yellow cannon", ["d"], ["a"], 1) is False
+    assert game.inp.pressed_keys().count("e") == 1
+

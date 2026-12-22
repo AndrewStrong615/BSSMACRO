@@ -255,7 +255,7 @@ class Game:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
-                       hooks={"cannon": self.go_to_cannon})
+                       hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt})
         finally:
             self.at_hive = False
             self.mover.reset_origin()
@@ -293,6 +293,44 @@ class Game:
                 self.reset_character()
                 walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
+
+    def prompt_says(self, text: str) -> bool:
+        """True when the blue "E" prompt shows at the top centre with ``text``.
+
+        The box is a quick pixel check; the words are read only once it
+        shows (OCR is slow), and trusted if OCR isn't available.
+        """
+        frame = self.grab()
+        if not vision.prompt_box_visible(frame):
+            return False
+        h, w = frame.shape[:2]
+        read = self.read_text(frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)])
+        return not read or text.lower() in read.lower()
+
+    def walk_to_prompt(self, text: str, keys: list, back: list, tiles: float,
+                       press: str = "e") -> bool:
+        """Step along ``keys`` (then back along ``back``) until the prompt shows.
+
+        Half a tile at a time, up to ``tiles`` forward and twice that back.
+        Presses ``press`` once the prompt is seen; if it never is, presses
+        anyway where we stand (the route goes on as it always did).
+        """
+        step = 0.5 * 4.0 / self.cfg.character.walkspeed
+        found = self.prompt_says(text)
+        for sweep, span in ((keys, tiles), (back, 2 * tiles)):
+            walked = 0.0
+            while not found and sweep and walked < span:
+                self.mover.hold(sweep, step)
+                walked += 0.5
+                found = self.prompt_says(text)
+            if found:
+                break
+        if found:
+            log.info("At the %s.", text)
+        else:
+            log.warning("No \"%s\" prompt; pressing %s anyway.", text, press)
+        self.inp.press(press)
+        return found
 
     def _wait_for(self, check, seconds: float, every: float = 0.1) -> bool:
         end = self.control.now() + seconds

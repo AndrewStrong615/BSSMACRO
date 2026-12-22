@@ -14,6 +14,8 @@ steps:
   tiles: 22.5
 - go: [d]
   tiles: 13
+- go: [a]
+  tiles: 6
 - go: [w]
   tiles: 40.5
 - go: [s]
@@ -53,12 +55,7 @@ steps:
   - down: [space]
   - {sleep: 50}
   - up: [space]
-  - go: [d]
-    tiles: 4
-  - {sleep: 1100}
-  - down: [e]
-  - {sleep: 100}
-  - up: [e]
+  - prompt: {text: yellow cannon, keys: [d], tiles: 6, back: [a], press: e}
   - {sleep: 3000}
   - go: [w]
     tiles: 34
