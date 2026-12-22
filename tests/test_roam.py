@@ -568,6 +568,7 @@ def round_field(mid, w=1280, h=764, only=None):
     return img
 
 
+@pytest.mark.live_case("stump-home-1222-trip-end")
 @pytest.mark.parametrize("mid", ((0, 0), (18, -26), (-35, 20)))
 def test_stumps_rim_says_where_its_middle_is(mid):
     x, z = vision.stump_middle(round_field(mid))
@@ -580,6 +581,7 @@ def test_too_little_rim_says_nothing():
     assert vision.stump_middle(corner) is None
 
 
+@pytest.mark.live_case("stump-home-1222-trip-end")
 def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
     # Stump, Dec 22: a wrong match put us 45 studs off for the rest of the trip.
     from types import SimpleNamespace
