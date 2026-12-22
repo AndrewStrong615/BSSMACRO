@@ -13,3 +13,7 @@ all17_r2_130820_911.jpg
 all17_r2_132038_127.jpg
 all17_r1_113948_124.jpg
 all17_r1_114408_444.jpg
+smart6_ov1_183141_938.jpg
+smart6_ov1_183321_754.jpg
+smart6_ov1_183856_873.jpg
+smart6_ov1_184517_989.jpg

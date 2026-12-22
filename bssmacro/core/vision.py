@@ -913,5 +913,9 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     mr, mg, mb = share(r), share(g), share(b)
     dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
         & (mr < 0.75 * mg) & (share(grass | path) < 0.5)
+    # On stump they're near black instead.
+    dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
+        & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
+    dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
     ground[dip] = 0.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block
