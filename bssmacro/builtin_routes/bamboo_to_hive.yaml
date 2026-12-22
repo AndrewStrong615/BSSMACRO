@@ -33,9 +33,9 @@ steps:
   tiles: 3
 - {turn: 2}
 - {sleep: 200}
-- down: [e]
-- {sleep: 50}
-- up: [e]
+# The portal in Blue HQ: live (Dec 22) the walk in ended a few tiles off and
+# E opened the shop instead, and the rest of the route walked round inside HQ.
+- prompt: {text: portal, keys: [a], tiles: 8, back: [d], press: e}
 - {sleep: 1500}
 - go: [d]
   tiles: 5
