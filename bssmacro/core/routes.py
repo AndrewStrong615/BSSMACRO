@@ -223,6 +223,8 @@ class Route:
                     raise RouteError(f"Route {self.name} needs the cannon, "
                                      "which needs the game screen")
                 hook()
+            elif "prompt" in step:
+                self._seek_prompt(dict(step["prompt"]), mover, walkspeed, names)
             elif "go" in step:
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
@@ -256,6 +258,24 @@ class Route:
                 self._play_timeline(step["timeline"], mover, scale)
             else:
                 log.warning("Route %s: unknown step %r", self.name, step)
+
+    def _seek_prompt(self, spec: dict, mover: Mover, walkspeed: float, names: dict) -> None:
+        """Walk until an "E" prompt with this text shows, then press its key.
+
+        Dead reckoning alone missed the yellow cannon above the hive ramp on
+        the way home from stump (live, Dec 21: the climb up the ramp ends a
+        few tiles to one side or the other). Without the game screen (tests),
+        walk the given distance and press, as the route used to.
+        """
+        keys = _as_list(spec.get("keys", ["d"]))
+        tiles = float(spec.get("tiles", 4))
+        press = str(spec.get("press", "e"))
+        hook = getattr(self, "_hooks", {}).get("prompt")
+        if hook is not None:
+            hook(str(spec.get("text", "")), keys, _as_list(spec.get("back", [])), tiles, press)
+            return
+        mover.hold(keys, tiles * STUDS_PER_TILE / walkspeed)
+        mover.inp.press(press)
 
     @staticmethod
     def _play_timeline(events: list, mover: Mover, scale: float) -> None:
