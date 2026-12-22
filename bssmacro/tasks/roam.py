@@ -41,8 +41,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
-LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "coconut": 2,
-                "cactus": 3}      # squares to stay inside the edge
+LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "cactus": 3}      # squares to stay inside the edge
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
@@ -280,7 +279,9 @@ class Roamer:
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
-        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field), WHITER.get(field))
+        self.crabby = field == "coconut" and self.ai.dodge_crab
+        # Pushed to the bottom of the field by the crab, mind its ledge.
+        self.map = FieldMap((w * k, d * k), 2 if self.crabby else LEDGE_FIELDS.get(field), WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -474,7 +475,7 @@ class Roamer:
                 vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
                 vision.red_share(flat, ground), vision.off_field_score(flat),
                 vision.stump_middle(flat) if snail else None,
-                vision.crab_eyes(flat) if self.field == "coconut" else None)
+                vision.crab_eyes(flat) if self.crabby else None)
 
     def _track(self, look: View) -> None:
         """Find where the look was taken, by the pattern of the flowers in it

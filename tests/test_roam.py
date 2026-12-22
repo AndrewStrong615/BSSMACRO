@@ -606,3 +606,22 @@ def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
     assert walked == [(0, 0)] and not asked
     gather._back_to_start(SimpleNamespace(mover=mover), None, False)
     assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
+
+
+def test_the_crab_is_only_dodged_when_asked():
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    def on(field, ask):
+        cfg = Config()
+        assert cfg.ai.dodge_crab is False
+        cfg.ai.dodge_crab = ask
+        game = SimpleNamespace(cfg=cfg, inp=None, control=SimpleNamespace(now=lambda: 0.0),
+                               mover=SimpleNamespace(offset=(0.0, 0.0)))
+        r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
+        return r.crabby, r.map.margin
+
+    assert on("coconut", False) == (False, 1)
+    assert on("coconut", True) == (True, 2)
+    assert on("clover", True) == (False, 3)
