@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import sys
 import threading
 from dataclasses import dataclass
@@ -119,7 +120,8 @@ class Screen:
     def __init__(self, title: str = "Roblox", backend: str = "auto"):
         self.title = title
         self.backend = backend
-        self._local = threading.local()   # mss handles only work on their own thread
+        self._grabber: _Grabber | None = None
+        self._grabber_lock = threading.Lock()
         self._hwnd = None
         self.rect = Rect(0, 0, 1920, 1080)
 
@@ -157,30 +159,36 @@ class Screen:
 
     def _monitor_rect(self) -> Rect:
         try:
-            m = self._get_mss().monitors[1]
+            m = self._call(lambda sct: sct.monitors[1])
             return Rect(m["left"], m["top"], m["width"], m["height"])
         except Exception:  # pragma: no cover - depends on the display
             return self.rect
 
-    def _get_mss(self):
-        # The Discord bot and the dashboard grab from their own threads, and
-        # an mss instance can't be shared across threads on Windows.
-        sct = getattr(self._local, "mss", None)
-        if sct is None:
-            import mss
+    def _call(self, fn):
+        """Run ``fn(mss)`` on the one thread that owns the screen grabber.
 
-            sct = self._local.mss = mss.mss()
-        return sct
+        The gatherer looks from a thread of its own, and the Discord bot and
+        the dashboard grab from theirs. Each thread used to open its own mss
+        handle and never close it; live (Dec 22, a 17-field round) grabs on
+        the gatherer's look thread began failing after about half an hour
+        ("screen grab failed", 8 a second) while the main thread's kept
+        working. One long-lived grabber thread serves every caller instead.
+        """
+        with self._grabber_lock:
+            if self._grabber is None or not self._grabber.is_alive():
+                self._grabber = _Grabber()
+                self._grabber.start()
+            grabber = self._grabber
+        return grabber.call(fn)
 
     def grab(self, rect: Rect | None = None) -> np.ndarray:
         """Return an HxWx3 uint8 RGB array of ``rect`` (default: window)."""
         r = rect or self.rect
+        box = {"left": r.left, "top": r.top, "width": r.width, "height": r.height}
         if self.backend in ("auto", "mss"):
             try:
-                shot = self._get_mss().grab(
-                    {"left": r.left, "top": r.top, "width": r.width, "height": r.height})
-                arr = np.asarray(shot)[:, :, :3]  # BGRA -> BGR
-                return arr[:, :, ::-1].copy()
+                shot = self._call(lambda sct: np.array(sct.grab(box)))
+                return shot[:, :, 2::-1].copy()   # BGRA -> RGB
             except Exception as exc:
                 if self.backend == "mss":
                     raise
@@ -189,6 +197,54 @@ class Screen:
 
         img = ImageGrab.grab(bbox=(r.left, r.top, r.left + r.width, r.top + r.height))
         return np.asarray(img.convert("RGB"))
+
+
+class _Grabber(threading.Thread):
+    """Owns the only mss handle; runs grab requests from any thread in turn.
+
+    An mss handle only works on the thread that opened it. After a failed
+    grab the handle is closed and opened afresh for the next request.
+    """
+
+    TIMEOUT = 10.0
+
+    def __init__(self):
+        super().__init__(name="screen-grabber", daemon=True)
+        self.jobs: queue.Queue = queue.Queue()
+        self.sct = None
+
+    def call(self, fn):
+        done = threading.Event()
+        box: dict = {}
+        self.jobs.put((fn, done, box))
+        if not done.wait(self.TIMEOUT):
+            raise OSError("screen grab timed out")
+        if "error" in box:
+            raise box["error"]
+        return box["value"]
+
+    def run(self) -> None:
+        while True:
+            fn, done, box = self.jobs.get()
+            try:
+                if self.sct is None:
+                    import mss
+
+                    self.sct = mss.mss()
+                box["value"] = fn(self.sct)
+            except BaseException as exc:  # noqa: BLE001 - handed to the caller
+                box["error"] = exc
+                self._reopen()
+            finally:
+                done.set()
+
+    def _reopen(self) -> None:
+        try:
+            if self.sct is not None:
+                self.sct.close()
+        except Exception:  # noqa: BLE001
+            pass
+        self.sct = None
 
 
 class FakeScreen(Screen):
