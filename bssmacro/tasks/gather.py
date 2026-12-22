@@ -54,6 +54,7 @@ class GatherTrip:
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
+        self.place_known = False            # the overview walk ended where it meant to
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
@@ -199,7 +200,7 @@ class GatherTask(Task):
             game.inp.release_all()
             try:
                 if reason not in ("stopped", "disconnected"):
-                    _back_to_start(game, slot)
+                    _back_to_start(game, slot, trip.place_known)
                 vision.set_view("tilted")
                 if overview:
                     game.set_camera_pitch()   # back to the reset pitch the routes home expect
@@ -442,7 +443,7 @@ def create_eyes():
     return Eyes()
 
 
-def _back_to_start(game: "Game", slot: FieldSlot) -> None:
+def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
     Routes home are dead reckoning from that spot. After minutes of patterns
@@ -451,10 +452,17 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     route started straight after arriving found it. The saturator was placed
     on that spot, so line up on it first (still at the gather camera, where
     the saturator check is calibrated) and only then fall back to the guess.
+
+    ``known``: the overview walk has just matched the flowers to say where we
+    are, to a stud or two. The saturator check calls up to 6 studs off lined
+    up, and in 9 of 17 trips it walked at something that got no closer
+    (Dec 22), so it could only make that worse.
     """
-    if correct_drift(game):
+    if known:
+        log.info("Going to the start of the way home from (%.1f, %.1f).", *game.mover.offset)
+    elif correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
-    if vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
+    if not known and vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
         # The walk has just looked for the way back and didn't get there;
         # going straight for it unseen can lead over an edge.
         log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)

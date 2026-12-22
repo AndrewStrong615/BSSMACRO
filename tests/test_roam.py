@@ -309,13 +309,14 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     caplog.set_level("INFO")
     from bssmacro.tasks import gather
 
-    ends = []
+    ends, knew = [], []
     monkeypatch.setattr(gather, "_back_to_start",
-                        lambda game, _slot: ends.append(game.mover.offset))
+                        lambda game, _slot, known: ends.append(game.mover.offset) or knew.append(known))
     for seed in (1, 2):
         score = sim.run_trip("clover", minutes=0.5, seed=seed)
         assert score.lost == 0
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
+    assert knew == [True, True]
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
     assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
 
@@ -589,3 +590,19 @@ def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
     r.middles.append((18.0, -26.0))
     assert r._by_the_rim(SimpleNamespace(middle=None)) is None
     assert r._by_the_rim(SimpleNamespace(middle=(28.0, 14.0))) == (-10.0, -40.0)
+
+
+def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
+    # It calls 6 studs off lined up, and half the time walked at something
+    # else that glows: the walks home then started off the spot (Dec 22).
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    asked, walked = [], []
+    monkeypatch.setattr(gather, "correct_drift", lambda game: asked.append(1))
+    mover = SimpleNamespace(offset=(1.5, -7.0), walk_to=lambda x, z: walked.append((x, z)))
+    gather._back_to_start(SimpleNamespace(mover=mover), None, True)
+    assert walked == [(0, 0)] and not asked
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False)
+    assert asked and len(walked) == 1           # 7 studs unseen on a guess: no

@@ -41,7 +41,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
-LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "coconut": 2}      # squares to stay inside the edge
+LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "coconut": 2,
+                "cactus": 3}      # squares to stay inside the edge
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
@@ -265,6 +266,7 @@ class Roamer:
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
+    SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
@@ -1012,7 +1014,8 @@ class Roamer:
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
             there = math.hypot(x - start[0], z - start[1]) <= 2.5
-            if there and not self._way_lost() and not self.map.avoiding:
+            sure = self.start is None or self.now() - self.tracked_at < self.SURE
+            if there and sure and not self._way_lost() and not self.map.avoiding:
                 return
             if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):
                 # A mob stands by the start. The way home is worked out from
@@ -1043,6 +1046,8 @@ class Roamer:
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
                      "the saturator" if self.start else "where we landed",
                      "known" if self.now() - self.tracked_at < 1.0 else "guessed")
+            self.trip.place_known = leave.reason != OFF_FIELD_REASON \
+                and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= 8.0
             if self.start is not None:      # from here on the saturator is (0, 0) again
                 self.mover.x -= self.start[0]
                 self.mover.z -= self.start[1]
