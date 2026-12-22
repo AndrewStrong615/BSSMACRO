@@ -307,3 +307,78 @@ def test_the_eyes_look_on_their_own_thread():
     assert not e.idle and wait(e) == "a look" and e.idle
     e.start(lambda: 1 / 0)
     assert wait(e) is None and e.idle       # one bad look, and ready for the next
+    e.start(lambda: "another")
+    thread = e._thread
+    assert wait(e) == "another" and e._thread is thread     # the same one, not one a look
+    e.close()
+    assert not thread.is_alive()
+
+
+def test_it_stands_still_while_the_screen_cant_be_read(monkeypatch, caplog):
+    looks = []
+    start = sim.PretendEyes.start
+
+    def slow(self, see):
+        start(self, see)
+        looks.append(1)
+        if len(looks) == 60:
+            self.ready += 4.0
+
+    walked = []
+    blind = Roamer._blind
+
+    def watch(self):
+        out = blind(self)
+        if out:
+            assert not self.held
+            walked.append(self.mover.offset)
+        return out
+
+    monkeypatch.setattr(sim.PretendEyes, "start", slow)
+    monkeypatch.setattr(Roamer, "_blind", watch)
+    caplog.set_level("INFO")
+    score = sim.run_trip("strawberry", minutes=0.6, seed=1)
+    assert score.off_field == 0 and score.lost == 0
+    assert len(set(walked)) == 1 and len(walked) > 50
+    assert "can be read again" in caplog.text
+
+
+def test_a_screen_that_stays_dark_ends_the_trip(monkeypatch, caplog):
+    start = sim.PretendEyes.start
+
+    def dark(self, see):
+        start(self, see)
+        if self.world.t > 5:
+            self.ready = float("inf")
+
+    monkeypatch.setattr(sim.PretendEyes, "start", dark)
+    caplog.set_level("INFO")
+    sim.run_trip("strawberry", minutes=1.0, seed=1)
+    assert "ending the trip" in caplog.text
+
+
+def test_trips_leave_nothing_behind(monkeypatch):
+    import gc
+    import threading
+    import weakref
+
+    from bssmacro.tasks import roam
+
+    made = []
+    init = Roamer.__init__
+
+    def note(self, *a, looker=None, **k):
+        # The real looker's thread, with nothing to find.
+        class Nothing:
+            def detect(self, frame):
+                return []
+        init(self, *a, looker=roam.Looker(Nothing()), **k)
+        made.append(weakref.ref(self))
+
+    monkeypatch.setattr(Roamer, "__init__", note)
+    before = threading.active_count()
+    for seed in range(8):
+        sim.run_trip("clover", minutes=0.05, seed=seed)
+        assert threading.active_count() == before
+    gc.collect()
+    assert len(made) == 8 and not any(r() for r in made)

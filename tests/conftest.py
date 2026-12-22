@@ -85,5 +85,24 @@ def _no_builtin_model(request, tmp_path, monkeypatch):
         monkeypatch.setattr(tokens, "BUILTIN_MODEL", tmp_path / "no-model.onnx")
 
 
+@pytest.fixture(autouse=True)
+def _looks_take_no_time(monkeypatch):
+    """The fake clock runs far ahead of a real thread, as if every look hung."""
+    from bssmacro.tasks import gather, roam
+
+    class Eyes(roam.Eyes):
+        def start(self, see):
+            self._busy = True
+            self._run(see)
+
+    monkeypatch.setattr(gather, "create_eyes", Eyes)
+
+
+@pytest.fixture(autouse=True)
+def _models_load_afresh(monkeypatch):
+    import bssmacro.core.tokens as tokens
+    monkeypatch.setattr(tokens, "_loaded", None)
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "builtin_model: let this test load the built-in token model")

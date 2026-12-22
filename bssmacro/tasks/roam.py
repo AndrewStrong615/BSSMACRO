@@ -21,6 +21,7 @@ from __future__ import annotations
 import itertools
 import logging
 import math
+import queue
 import threading
 from collections import deque
 from dataclasses import dataclass
@@ -43,22 +44,58 @@ log = logging.getLogger(__name__)
 LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3}      # squares to stay inside the edge
 
 
-class Looker:
-    """Runs the token finder on its own thread, one frame at a time."""
+class Worker:
+    """One thread for a whole trip that does one job at a time.
 
-    def __init__(self, detector):
-        self.detector = detector
+    It used to be a new thread per look. Each opened its own handle for the
+    screenshots, and after half an hour Windows had none left (live, Dec 22).
+    """
+
+    def __init__(self) -> None:
+        self._jobs: queue.SimpleQueue = queue.SimpleQueue()
+        self._thread: threading.Thread | None = None
         self._busy = False
         self._done = None
-        self._error: Exception | None = None
 
     @property
     def idle(self) -> bool:
         return not self._busy
 
-    def start(self, frame, tag) -> None:
+    def _begin(self, *job) -> None:
         self._busy, self._done = True, None
-        threading.Thread(target=self._run, args=(frame, tag), daemon=True).start()
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._loop, name=type(self).__name__,
+                                            daemon=True)
+            self._thread.start()
+        self._jobs.put(job)
+
+    def _loop(self) -> None:
+        while (job := self._jobs.get()) is not None:
+            self._run(*job)
+            del job         # it holds a picture
+
+    def _run(self, *job) -> None:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        """End the thread; one hung in a screenshot ends when that does."""
+        if self._thread is not None:
+            self._jobs.put(None)
+            self._thread.join(1.0)
+            self._thread = None
+        self._done = None
+
+
+class Looker(Worker):
+    """Runs the token finder on its own thread, one frame at a time."""
+
+    def __init__(self, detector):
+        super().__init__()
+        self.detector = detector
+        self._error: Exception | None = None
+
+    def start(self, frame, tag) -> None:
+        self._begin(frame, tag)
 
     def _run(self, frame, tag) -> None:
         try:
@@ -95,31 +132,28 @@ class View:
     health: float | None
 
 
-class Eyes:
+class Eyes(Worker):
     """Looks at the screen on its own thread, one look at a time.
 
-    A look takes about a third of a second on the PC. While the walk waited
-    for it, we ran 13 studs blind with the keys down: past tokens, and over
-    edges (live, Dec 21).
+    While the walk waited for a look, we ran 13 studs blind with the keys
+    down: past tokens, and over edges (live, Dec 21).
     """
 
     def __init__(self) -> None:
-        self._busy = False
-        self._done: View | None = None
-
-    @property
-    def idle(self) -> bool:
-        return not self._busy
+        super().__init__()
+        self._failing = False
 
     def start(self, see) -> None:
-        self._busy, self._done = True, None
-        threading.Thread(target=self._run, args=(see,), daemon=True).start()
+        self._begin(see)
 
     def _run(self, see) -> None:
         try:
             self._done = see()
+            self._failing = False
         except Exception:  # noqa: BLE001 - the next look may work
-            log.warning("Couldn't read the screen", exc_info=True)
+            if not self._failing:       # they come eight a second
+                log.warning("Couldn't read the screen", exc_info=True)
+            self._failing = True
             self._busy = False
 
     def poll(self) -> View | None:
@@ -204,6 +238,8 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up
+    BLIND = 0.7             # seconds without a look before we stop and wait for one
+    BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
@@ -260,6 +296,8 @@ class Roamer:
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
         self.looked_before = now
+        self.look_done = now                        # when the last look was finished
+        self.blind = False                          # standing still for want of one
         self.step_seen: tuple | None = None         # (walked, should have walked) since then
         self.still = 0
         self.flowerless: float | None = None
@@ -496,6 +534,11 @@ class Roamer:
         """Act on a finished look."""
         self._count()
         now = self.now()
+        if self.blind:
+            log.info("The screen can be read again after %.1f s.", now - self.look_done)
+            # We stood still, so we know our place as well as before.
+            self.tracked_at += now - self.look_done
+        self.look_done, self.blind = now, False
         self._track(look)
         self.looked_before, self.newest = look.at, look.full
         pose = self.mover.x - self.since[0], self.mover.z - self.since[1]
@@ -792,6 +835,22 @@ class Roamer:
         return path or [self.map.middle]
 
     # ---------------------------------------------------------------- loop
+    def _blind(self) -> bool:
+        """Stand still while the screen can't be read. Live, Dec 22, one
+        screenshot hung for 80 seconds on strawberry with the keys down."""
+        waited = self.now() - self.look_done
+        if waited < self.BLIND:
+            return False
+        if not self.blind:
+            self.blind = True
+            log.info("No look at the screen for %.1f s; standing still.", waited)
+            self._keys(set())
+        if waited > self.BLIND_OUT:
+            from .gather import OFF_FIELD_REASON, LeaveField
+            log.info("Can't read the screen; ending the trip.")
+            raise LeaveField(OFF_FIELD_REASON)
+        return True
+
     def step(self) -> None:
         if not self.homing:
             self.trip.check()
@@ -805,6 +864,9 @@ class Roamer:
             self.last_look = self.now()
             self.eyes.start(self._see)
         self._count()
+        if self._blind():
+            self.game.control.sleep(self.TICK)
+            return
         for s in self.memory.touched(*self.mover.offset, self.now()):
             if s.counted:
                 self.trip.tokens[s.kind] += 1
@@ -863,6 +925,9 @@ class Roamer:
         finally:
             if own is not None:
                 speed.grab = own
+            for worker in (self.eyes, self.looker):
+                worker.close()
+            self.newest = None
             self._count()
             if self.held:
                 self.inp.keys_up(sorted(self.held))

@@ -404,6 +404,9 @@ class PretendLooker:
         self.world, self.job, self.ready = world, None, 0.0
         world.roaming = True
 
+    def close(self) -> None:
+        pass
+
     @property
     def idle(self) -> bool:
         return self.job is None
@@ -429,6 +432,9 @@ class PretendEyes:
 
     def __init__(self, world: PretendField):
         self.world, self.done, self.ready = world, None, 0.0
+
+    def close(self) -> None:
+        pass
 
     @property
     def idle(self) -> bool:

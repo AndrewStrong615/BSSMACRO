@@ -98,7 +98,27 @@ class CircleTokenDetector(TokenDetector):
         return "generic"
 
 
+_loaded: tuple | None = None        # (model file, when it was written), its session
+
+
 def _ort_session(model_path: str):
+    """The model's session, loaded once rather than again on every trip: each
+    holds memory on the computer and the graphics card."""
+    global _loaded
+    try:
+        key = model_path, Path(model_path).stat().st_mtime
+    except OSError:
+        key = model_path, 0.0
+    if _loaded is None or _loaded[0] != key:
+        _loaded = None
+        session = _open_session(model_path)
+        if session is None:
+            return None
+        _loaded = key, session
+    return _loaded[1]
+
+
+def _open_session(model_path: str):
     """The model in ONNX Runtime, on the graphics card where it can, or None.
 
     OpenCV's own runner took about 400 ms a picture on a gaming laptop (live,
@@ -185,6 +205,8 @@ class OnnxTokenDetector(TokenDetector):
                 out = self.session.run(None, {self.session.get_inputs()[0].name: blob})[0]
             except Exception as exc:  # noqa: BLE001 - a graphics driver that can't, after all
                 log.warning("ONNX Runtime failed (%s); using OpenCV from now on", exc)
+                global _loaded
+                _loaded = None          # the next trip tries afresh
                 self.session, self.net = None, cv2.dnn.readNetFromONNX(self.model_path)
         if out is None:
             self.net.setInput(blob)
