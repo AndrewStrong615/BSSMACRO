@@ -1,0 +1,145 @@
+21:08:06 INFO    Live view: http://localhost:8765/
+21:08:07 INFO    Resetting to hive
+21:08:19 INFO    Facing the hive (hive score 0.45 before turning, 0.05 after)
+21:08:21 INFO    Already have a hive.
+21:08:21 INFO    Resetting to hive
+21:08:33 INFO    Facing the hive (hive score 0.37 before turning, 0.05 after)
+21:08:33 INFO    Resetting to hive
+21:08:45 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+21:08:45 INFO    Travelling: hive_to_clover (cannon)
+21:08:53 INFO    At the cannon (try 1).
+21:09:08 INFO    Gathering in clover (AI smart)
+21:09:11 INFO    Token finder runs on DmlExecutionProvider
+21:10:25 INFO    Blocked at (58, -28) walking w; going round.
+21:10:33 INFO    Blocked at (65, -22) walking w; going round.
+21:10:34 INFO    Blocked at (65, -22) walking w; going round.
+21:10:36 INFO    These aren't clover's flowers: we're in another field.
+21:10:38 DEBUG   Drift: saturator out of sight (first seen: None)
+21:10:41 INFO    Leaving clover: walked off the field
+21:10:41 INFO    Trip check clover: tokens taken {'honey': 35, 'generic': 10, 'focus': 3, 'bomb': 5, 'haste': 2, 'token link': 2, 'red boost': 9, 'precise mark': 1, 'baby love': 2, 'melody': 3, 'target practice': 1, 'inspire': 1}; seen {'honey': 272, 'generic': 135, 'focus': 6, 'haste': 8, 'bomb': 14, 'token link': 4, 'red boost': 21, 'precise mark': 7, 'target practice': 13, 'treat': 60, 'baby love': 4, 'melody': 7, 'inspire': 5, 'blue boost': 1}; skipped {'off the field': 58}; off-field stops 0, wall stops 3, edge turnarounds 0, standing still 2.8 s a minute
+21:10:41 INFO    Trip: clover ai:smart made 3.3% of a bag of honey per minute (3.3%/min in the field)
+21:10:41 INFO    Resetting to hive
+21:10:53 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:10:54 INFO    Resetting to hive
+21:11:06 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+21:11:06 INFO    Travelling: hive_to_stump (cannon)
+21:11:13 INFO    At the cannon (try 1).
+21:11:28 INFO    Gathering in stump (AI smart)
+21:11:30 INFO    Token finder runs on DmlExecutionProvider
+21:12:58 INFO    No flowers in sight: we died or were moved. Starting over from the hive.
+21:12:59 DEBUG   Drift: saturator out of sight (first seen: None)
+21:13:03 INFO    Leaving stump: walked off the field
+21:13:03 INFO    Trip check stump: tokens taken {'generic': 4, 'target practice': 5, 'baby love': 5, 'focus': 12, 'precise mark': 7, 'honey': 13, 'token link': 3, 'red boost': 14, 'blue boost': 2}; seen {'generic': 56, 'baby love': 11, 'melody': 4, 'token link': 6, 'bomb': 7, 'blue boost': 6, 'target practice': 27, 'red boost': 32, 'precise mark': 25, 'focus': 23, 'treat': 13, 'honey': 33, 'haste': 1, 'inspire': 1}; skipped {'off the field': 112}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.5 s a minute
+21:13:03 INFO    Trip: stump ai:smart made 19.1% of a bag of honey per minute (19.1%/min in the field)
+21:13:03 INFO    Resetting to hive
+21:13:15 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:13:16 INFO    Resetting to hive
+21:13:28 INFO    Facing the hive (hive score 0.44 before turning, 0.11 after)
+21:13:28 INFO    Travelling: hive_to_pine tree (cannon)
+21:13:36 INFO    At the cannon (try 1).
+21:13:50 INFO    Gathering in pine tree (AI smart)
+21:13:52 INFO    Token finder runs on DmlExecutionProvider
+21:16:51 DEBUG   Drift: lined up (first seen at (-0.209, -0.029))
+21:16:51 INFO    Lined up on the saturator before heading home.
+21:16:52 INFO    Leaving pine tree: convert rule (80%, 9 min)
+21:16:52 INFO    Trip check pine tree: tokens taken {'honey': 82, 'treat': 2, 'focus': 8, 'generic': 12, 'inspire': 4, 'target practice': 14, 'precise mark': 15, 'red boost': 13, 'bomb': 7, 'melody': 2, 'blue boost': 1, 'token link': 1, 'baby love': 1, 'haste': 1}; seen {'haste': 14, 'honey': 309, 'generic': 336, 'treat': 11, 'bomb': 21, 'focus': 19, 'inspire': 9, 'melody': 10, 'blue boost': 2, 'target practice': 37, 'precise mark': 27, 'red boost': 25, 'token link': 4, 'baby love': 5, 'bear morph': 1}; skipped {'off the field': 60}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.3 s a minute
+21:16:52 INFO    Travelling: pine tree_to_hive
+21:17:38 INFO    Converting honey
+21:17:55 INFO    Waiting for balloon
+21:18:16 INFO    Trip: pine tree ai:smart made 16.0% of a bag of honey per minute (18.2%/min in the field)
+21:18:16 INFO    Resetting to hive
+21:18:28 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+21:18:28 INFO    Travelling: hive_to_clover (cannon)
+21:18:35 INFO    At the cannon (try 1).
+21:18:48 INFO    Gathering in clover (AI smart)
+21:18:50 INFO    Token finder runs on DmlExecutionProvider
+21:19:06 INFO    Blocked at (21, -13) walking a; going round.
+21:19:07 INFO    Blocked at (21, -18) walking a; going round.
+21:19:13 INFO    The ground doesn't fit the map any more; reading the field again.
+21:19:17 INFO    These aren't clover's flowers: we're in another field.
+21:19:18 DEBUG   Drift: saturator out of sight (first seen: None)
+21:19:21 INFO    Leaving clover: walked off the field
+21:19:21 INFO    Trip check clover: tokens taken {'generic': 3, 'honey': 20, 'target practice': 3, 'focus': 4, 'precise mark': 2, 'red boost': 3, 'token link': 1, 'inspire': 1, 'baby love': 1}; seen {'honey': 53, 'generic': 20, 'focus': 8, 'target practice': 4, 'blue boost': 1, 'precise mark': 3, 'haste': 3, 'bomb': 2, 'red boost': 6, 'baby love': 1, 'treat': 2, 'token link': 1, 'inspire': 1}; skipped {'off the field': 18}; off-field stops 0, wall stops 2, edge turnarounds 0, standing still 2.9 s a minute
+21:19:21 INFO    Trip: clover ai:smart made 0.0% of a bag of honey per minute (0.0%/min in the field)
+21:19:21 INFO    Resetting to hive
+21:19:33 INFO    Facing the hive (hive score 0.43 before turning, 0.05 after)
+21:19:34 INFO    Resetting to hive
+21:19:46 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+21:19:46 INFO    Travelling: hive_to_stump (cannon)
+21:19:54 INFO    At the cannon (try 1).
+21:20:08 INFO    Gathering in stump (AI smart)
+21:20:10 INFO    Token finder runs on DmlExecutionProvider
+21:21:50 INFO    The ground doesn't fit the map any more; reading the field again.
+21:22:53 INFO    These aren't stump's flowers: we're in another field.
+21:22:55 DEBUG   Drift: lined up (first seen at (-0.184, 0.058))
+21:22:55 INFO    Lined up on the saturator before heading home.
+21:22:56 INFO    Leaving stump: walked off the field
+21:22:56 INFO    Trip check stump: tokens taken {'treat': 8, 'melody': 4, 'generic': 15, 'token link': 8, 'focus': 17, 'haste': 2, 'bomb': 5, 'target practice': 6, 'precise mark': 7, 'honey': 13, 'red boost': 6}; seen {'treat': 19, 'melody': 4, 'generic': 78, 'haste': 6, 'token link': 21, 'focus': 33, 'bomb': 10, 'target practice': 17, 'precise mark': 20, 'inspire': 4, 'honey': 32, 'blue boost': 5, 'red boost': 26, 'baby love': 3}; skipped {'off the field': 173, 'no way there': 13}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.3 s a minute
+21:22:56 INFO    Trip: stump ai:smart made 10.8% of a bag of honey per minute (10.8%/min in the field)
+21:22:56 INFO    Resetting to hive
+21:23:08 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:23:08 INFO    Resetting to hive
+21:23:20 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:23:20 INFO    Travelling: hive_to_pine tree (cannon)
+21:23:28 INFO    At the cannon (try 1).
+21:23:41 INFO    Gathering in pine tree (AI smart)
+21:23:43 INFO    Token finder runs on DmlExecutionProvider
+21:24:57 INFO    The ground doesn't fit the map any more; reading the field again.
+21:25:12 INFO    The ground doesn't fit the map any more; reading the field again.
+21:25:46 INFO    These aren't pine tree's flowers: we're in another field.
+21:25:48 DEBUG   Drift: saturator out of sight (first seen: None)
+21:25:50 INFO    Leaving pine tree: walked off the field
+21:25:50 INFO    Trip check pine tree: tokens taken {'token link': 4, 'treat': 4, 'inspire': 9, 'generic': 32, 'honey': 51, 'haste': 6, 'blue boost': 1, 'focus': 8, 'target practice': 15, 'precise mark': 5, 'red boost': 14, 'baby love': 4, 'bomb': 3, 'melody': 1}; seen {'token link': 4, 'inspire': 9, 'treat': 12, 'generic': 241, 'honey': 169, 'haste': 10, 'blue boost': 2, 'focus': 17, 'bomb': 16, 'melody': 4, 'target practice': 34, 'precise mark': 9, 'red boost': 21, 'baby love': 7}; skipped {'off the field': 30}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.3 s a minute
+21:25:50 INFO    Trip: pine tree ai:smart made 9.4% of a bag of honey per minute (9.4%/min in the field)
+21:25:50 INFO    Resetting to hive
+21:26:02 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:26:02 INFO    Resetting to hive
+21:26:14 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:26:15 INFO    Travelling: hive_to_clover (cannon)
+21:26:22 INFO    At the cannon (try 1).
+21:26:35 INFO    Gathering in clover (AI smart)
+21:26:38 INFO    Token finder runs on DmlExecutionProvider
+21:29:39 DEBUG   Drift: saturator out of sight (first seen: None)
+21:29:41 INFO    Leaving clover: time limit
+21:29:41 INFO    Trip check clover: tokens taken {'honey': 67, 'melody': 2, 'focus': 26, 'inspire': 3, 'bomb': 6, 'treat': 5, 'target practice': 22, 'red boost': 21, 'haste': 5, 'generic': 13, 'baby love': 4, 'precise mark': 10, 'blue boost': 2, 'token link': 3}; seen {'honey': 328, 'generic': 397, 'treat': 28, 'melody': 12, 'bomb': 28, 'inspire': 5, 'haste': 13, 'focus': 49, 'precise mark': 25, 'blue boost': 5, 'token link': 8, 'target practice': 39, 'red boost': 36, 'baby love': 8, 'bear morph': 1}; skipped {'off the field': 213}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.1 s a minute
+21:29:41 INFO    Travelling: clover_to_hive
+21:30:38 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+21:30:38 INFO    Resetting to hive
+21:30:50 INFO    Facing the hive (hive score 0.43 before turning, 0.06 after)
+21:30:51 INFO    Converting honey
+21:30:52 INFO    Waiting for balloon
+21:31:12 INFO    Trip: clover ai:smart made 4.8% of a bag of honey per minute (5.4%/min in the field)
+21:31:12 INFO    Resetting to hive
+21:31:24 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+21:31:25 INFO    Travelling: dispenser_wealth clock (cannon)
+21:31:31 INFO    At the cannon (try 1).
+21:31:43 INFO    Collecting wealth clock
+21:31:47 INFO    Resetting to hive
+21:31:59 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:31:59 INFO    Resetting to hive
+21:32:11 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+21:32:11 INFO    Travelling: hive_to_stump (cannon)
+21:32:19 INFO    At the cannon (try 1).
+21:32:33 INFO    Gathering in stump (AI smart)
+21:32:35 INFO    Token finder runs on DmlExecutionProvider
+21:33:48 INFO    Blocked at (-11, 13) walking d+s; going round.
+21:33:49 INFO    The ground doesn't fit the map any more; reading the field again.
+21:33:50 INFO    Off the field at (49, -24); walking back in.
+21:33:53 INFO    No flowers in sight: we died or were moved. Starting over from the hive.
+21:33:54 DEBUG   Drift: saturator out of sight (first seen: None)
+21:33:56 INFO    Leaving stump: walked off the field
+21:33:56 INFO    Trip check stump: tokens taken {'bomb': 3, 'generic': 6, 'honey': 5, 'treat': 2, 'target practice': 5, 'focus': 6, 'red boost': 10, 'haste': 3, 'inspire': 1, 'token link': 1, 'baby love': 5, 'melody': 1}; seen {'bomb': 10, 'generic': 34, 'honey': 9, 'treat': 6, 'focus': 17, 'target practice': 5, 'melody': 6, 'precise mark': 9, 'red boost': 13, 'baby love': 10, 'haste': 7, 'inspire': 1, 'token link': 6, 'bear morph': 1}; skipped {'off the field': 78}; off-field stops 1, wall stops 1, edge turnarounds 0, standing still 0.4 s a minute
+21:33:56 INFO    Trip: stump ai:smart made 7.3% of a bag of honey per minute (7.3%/min in the field)
+21:33:56 INFO    Resetting to hive
+21:34:08 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:34:08 INFO    Resetting to hive
+21:34:20 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:34:21 INFO    Travelling: hive_to_pine tree (cannon)
+21:34:37 INFO    Didn't reach the cannon (try 1 of 3).
+21:34:37 INFO    Resetting to hive
+21:34:48 INFO    Facing the hive (hive score 0.42 before turning, 0.08 after)
+21:34:56 INFO    At the cannon (try 2).
+21:35:11 INFO    Gathering in pine tree (AI smart)
+21:35:13 INFO    Token finder runs on DmlExecutionProvider
+21:35:37 INFO    Stopped by user
+stopped after 1652 s
