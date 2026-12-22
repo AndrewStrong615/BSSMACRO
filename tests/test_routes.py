@@ -24,7 +24,7 @@ spec.loader.exec_module(port)
 BOOK = RouteBook(directory=Path("/nonexistent"), builtin_dir=BUILTIN_ROUTE_DIR)
 ALL_ROUTES = BOOK.builtin_names()
 STEP_KEYS = {"ramp", "go", "tiles", "down", "up", "sleep", "if", "press", "turn",
-             "walk", "hold", "wait", "timeline", "cannon"}
+             "walk", "hold", "wait", "timeline", "cannon", "prompt"}
 
 
 class TimedInput(FakeInput):

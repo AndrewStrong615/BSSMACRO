@@ -9,6 +9,7 @@ installed and quietly reports "not found" when it is not.
 from __future__ import annotations
 
 import logging
+import math
 from functools import lru_cache
 from pathlib import Path
 
@@ -551,6 +552,22 @@ def find_saturator(frame: np.ndarray, tolerance: int = 50,
     return int(cx), int(cy) + top
 
 
+def saturator_spots(frame: np.ndarray) -> list[tuple[float, float]]:
+    """Every patch of the saturator's blue big enough to be it, biggest first.
+    Bubbles and rings can be among them; the caller knows where to expect it."""
+    if cv2 is None:
+        return []
+    h, w = frame.shape[:2]
+    small = frame[::2, ::2, :3]
+    low = np.clip(np.array(SATURATOR_RGB) - 50, 0, 255).astype(np.uint8)
+    high = np.clip(np.array(SATURATOR_RGB) + 50, 0, 255).astype(np.uint8)
+    mask = cv2.inRange(small, low, high)
+    n, _, stats, middle = cv2.connectedComponentsWithStats(mask)
+    big = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= 0.0001 * h * w]
+    big.sort(key=lambda i: -stats[i, cv2.CC_STAT_AREA])
+    return [(float(middle[i][0]) * 2, float(middle[i][1]) * 2) for i in big[:8]]
+
+
 # ------------------------------------------------------------ field boosts
 _FIELD_SUFFIXES = (" field", " patch", " forest")
 
@@ -793,6 +810,32 @@ def different_flowers(base, now) -> bool:
     return False
 
 
+def red_share(frame: np.ndarray, look) -> float | None:
+    """How much of the red and blue on the flowers near the player is red, 0-1,
+    or None when there's too little of either to tell. ``look`` is what
+    ``ground_grid`` read from the frame.
+
+    Comparing the two with each other holds from night to day and on used-up
+    flowers, where each alone comes and goes: stump's blue went from 0.4% to
+    18% at sunrise and looked like another field (live, Dec 21). Measured:
+    clover 0.3-0.8, blue flower below it 0.0-0.3, stump and pine tree 0.0-0.2.
+    """
+    ground, xs, ys = look[:3]
+    h, w = frame.shape[:2]
+    near = (np.abs(xs - w / 2) < 0.26 * w)[None, :] & (np.abs(ys - h / 2) < 0.30 * h)[:, None]
+    flowers = (ground > 0) & near
+    if flowers.mean() < 0.04:
+        return None
+    b = int(xs[1] - xs[0])
+    top = int(ys[0] - b / 2)
+    reg = frame[top:top + b * len(ys), :b * len(xs), :3].astype(np.int16)
+    mask = np.kron(flowers, np.ones((b, b), bool))[:reg.shape[0], :reg.shape[1]]
+    r, g, bl = (reg[..., i][mask] for i in range(3))
+    red = ((r > 150) & (r > 2.2 * g) & (r > 2.2 * bl)).mean()
+    blue = ((bl > 120) & (bl < 235) & (r < 130) & (bl > 1.35 * g) & (bl > 1.5 * r)).mean()
+    return float(red / (red + blue)) if red + blue >= 0.006 else None
+
+
 def ground_patch(frame: np.ndarray) -> np.ndarray:
     """A small grey copy of the ground round the player, to compare looks."""
     h, w = frame.shape[:2]
@@ -818,6 +861,112 @@ def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
     near = np.concatenate([corr[:3, :3].ravel(), corr[:3, -2:].ravel(),
                            corr[-2:, :3].ravel(), corr[-2:, -2:].ravel()])
     return bool(near.max() >= peak)
+
+
+def health(frame: np.ndarray) -> float | None:
+    """How full the player's own health bar is, 0-1, or None while it isn't
+    shown (it only shows in the top right corner while we're hurt)."""
+    h, w = frame.shape[:2]
+    y = int(round(0.0227 * h))
+    bar = frame[y - 1:y + 2, int(0.9475 * w):int(0.9925 * w), :3].astype(np.int16).mean(axis=0)
+    first = bar[:max(2, len(bar) // 16)]
+    colour = first.mean(axis=0)
+    if colour.max() < 170 or colour.max() - colour.min() < 110 or colour[2] > 130 \
+            or first.std(axis=0).max() > 14:
+        return None
+    # Green turns yellow, then red, along the whole filled part.
+    full = np.abs(bar - colour).max(axis=1) < 30
+    end = int(np.argmin(full)) if not full.all() else len(full)
+    rest = bar[end + 2:]
+    if len(rest) >= 4 and rest.std(axis=0).max() > 25:
+        return None                     # flowers, not a bar
+    return end / len(full)
+
+
+def brown_blocks(flat: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Which of ``ground_grid``'s blocks are smooth brown: rock, planks, or the
+    stump snail's shell."""
+    block = int(xs[1] - xs[0])
+    top = int(ys[0] - block / 2)
+    reg = flat[top:top + block * len(ys):3, :block * len(xs):3, :3].astype(np.float32)
+    small = cv2.resize(reg, (len(xs), len(ys)), interpolation=cv2.INTER_AREA)
+    r, g, b = small[..., 0], small[..., 1], small[..., 2]
+    return (r > 45) & (r > 1.12 * g) & (r < 1.8 * g) & (g > 0.98 * b) & (g < 1.6 * b)
+
+
+# The overview camera isn't quite straight down: the game stops it 10 degrees
+# short. Taking it for straight down put things near the edges of the window up
+# to 15% (6-8 studs) out, so looks never fitted together (roam3, Dec 21; matched
+# picture details agree 2-6 times as often once the tilt is taken out).
+OVERVIEW_TILT = math.tan(math.radians(10.0))
+OVERVIEW_FOV = 70.0     # degrees, up and down the window
+
+
+@lru_cache(maxsize=8)
+def _flat_matrix(w: int, h: int) -> np.ndarray:
+    """Window pixels to pixels of a picture taken from straight above."""
+    lens = h / 2 / math.tan(math.radians(OVERVIEW_FOV / 2))
+    lean = math.sqrt(1 + OVERVIEW_TILT ** 2)
+    middle = np.array([[1, 0, -w / 2], [0, 1, -h / 2], [0, 0, 1.0]])
+    tilt = np.array([[1, 0, 0], [0, lean, 0], [0, OVERVIEW_TILT / lens, 1.0]])
+    return np.linalg.inv(middle) @ tilt @ middle
+
+
+def flatten(frame: np.ndarray) -> np.ndarray:
+    """An overview frame as if taken from straight above: every stud of ground
+    is as many pixels everywhere. The game's bars and what's out of sight are
+    black, which the ground checks take for unknown."""
+    if cv2 is None:
+        return frame
+    h, w = frame.shape[:2]
+    img = frame[..., :3].copy()
+    img[:int(0.09 * h)] = 0
+    img[int(0.87 * h):] = 0
+    return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
+
+
+def unflatten(flat: np.ndarray, fill=(80, 140, 55)) -> np.ndarray:
+    """The other way round, for pretend frames."""
+    h, w = flat.shape[:2]
+    return cv2.warpPerspective(flat, _flat_matrix(w, h), (w, h),
+                               flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                               borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
+
+
+def flat_point(x: float, y: float, shape, back: bool = False) -> tuple[float, float]:
+    """Where a window pixel lies in the flattened picture (``back``: the reverse)."""
+    if cv2 is None:
+        return x, y
+    m = _flat_matrix(shape[1], shape[0])
+    a, b, c = (np.linalg.inv(m) if back else m) @ (x, y, 1.0)
+    return float(a / c), float(b / c)
+
+
+def info_card(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where to click to close a bee's info card (its red X), or None.
+
+    The card opens when the collector's click lands on a bee, and stays: a red
+    square with a yellow title bar right of it, near the middle of the window
+    (live, Dec 21: X at (1147, 476) of 2560 x 1529, 42 px wide).
+    """
+    if cv2 is None:
+        return None
+    h, w = frame.shape[:2]
+    y0, y1, x0, x1 = int(0.15 * h), int(0.75 * h), int(0.25 * w), int(0.75 * w)
+    reg = frame[y0:y1, x0:x1].astype(np.int16)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    red = ((r > 190) & (g < 90) & (b < 80)).astype(np.uint8)
+    yellow = (r > 230) & (g > 205) & (b > 60) & (b < 140)
+    n, _lab, stats, _ = cv2.connectedComponentsWithStats(red)
+    for i in range(1, n):
+        x, y, bw, bh, area = stats[i]
+        if not (0.010 * w < bw < 0.026 * w and 0.75 < bw / max(1, bh) < 1.33
+                and area > 0.6 * bw * bh):
+            continue
+        title = yellow[y + 2:y + bh - 2, x + bw + 2:x + 6 * bw]
+        if title.shape[1] >= 4 * bw and title.mean() > 0.45:
+            return x0 + x + bw // 2, y0 + y + bh // 2
+    return None
 
 
 # Where the player stands in the gather view, and how the walk keys map to
@@ -875,3 +1024,139 @@ def on_plain_ground(frame: np.ndarray, x: float, y: float, radius: int = 40) -> 
     if x1 - x0 < 4 or y1 - y0 < 4:
         return False
     return _plain_fraction(frame[y0:y1, x0:x1, :3].astype(np.int16)) >= 0.3
+
+
+GROUND_BLOCK_STUDS = 2.0
+FLAT_STD, BUSY_STD = 3.0, 9.0
+
+
+def _around(a: np.ndarray) -> np.ndarray:
+    """Each value averaged with its eight neighbours."""
+    p = np.pad(a, 1, mode="edge")
+    return sum(p[1 + i:p.shape[0] - 1 + i, 1 + j:p.shape[1] - 1 + j]
+               for i in (-1, 0, 1) for j in (-1, 0, 1)) / 9.0
+
+
+ZOOM_WIDTH = 640        # pixels across the picture the zoom is read from
+
+
+def zooms(flat: np.ndarray) -> list[float]:
+    """How much bigger the ground looks than it should, likeliest first, from
+    how far apart the flowers are (they stand every 4 studs). ``[1.0]`` when
+    all is as usual or they can't be told.
+
+    Beside tall plants, walls and overhangs the game pushes the camera in
+    close, up to 3 times, for a second or more (sunflower and blue flower,
+    live, Dec 22). Looks taken then didn't fit anything we knew.
+    """
+    if cv2 is None:
+        return [1.0]
+    s = cv2.resize(flat[..., :3], (ZOOM_WIDTH, ZOOM_WIDTH * flat.shape[0] // flat.shape[1]),
+                   interpolation=cv2.INTER_AREA).astype(np.float32)
+    s = s[int(0.09 * len(s)):int(0.9 * len(s))]
+    r, g, b = s[..., 0], s[..., 1], s[..., 2]
+    p = np.clip((r + b) / 2 / (cv2.GaussianBlur(g, (0, 0), 12) + 10), 0, 1.5)
+    p = np.clip(p - cv2.GaussianBlur(p, (0, 0), 6), -0.3, 0.3)
+
+    def itself(m):              # how alike it is to itself, moved by every step
+        size = cv2.getOptimalDFTSize(m.shape[0] + 121), cv2.getOptimalDFTSize(m.shape[1] + 121)
+        return np.fft.irfft2(np.abs(np.fft.rfft2(m, size)) ** 2, size)
+
+    alike = itself(p) / np.maximum(itself(np.ones_like(p)), 1.0)
+    alike /= max(float(alike[0, 0]), 1e-9)
+    steps = np.arange(120)
+    line = np.max([np.roll(alike, k, 0)[0, steps] for k in (-1, 0, 1)], axis=0) \
+        + np.max([np.roll(alike, k, 1)[steps, 0] for k in (-1, 0, 1)], axis=0)
+    peaks = [i for i in range(10, 119) if line[i] >= line[i - 1] and line[i] > line[i + 1]]
+    if not peaks:
+        return [1.0]
+    most = max(line[i] for i in peaks)
+    if most < 0.15:
+        return [1.0]
+    normal = 4.0 / (view()["studs_per_pixel"] * 2560 / ZOOM_WIDTH)
+    usual = max((line[i] for i in peaks if abs(i - normal) <= 1.5), default=0.0)
+    if usual >= 0.6 * most:
+        return [1.0]
+    at = next(i for i in peaks if line[i] >= 0.6 * most)
+    bend = line[at - 1] - 2 * line[at] + line[at + 1]
+    part = 0.5 * (line[at - 1] - line[at + 1]) / bend if bend < 0 else 0.0
+    close = float((at + part) / normal)
+    if close < 1.05:
+        return [1.0]            # it never goes farther off
+    # Where red and white take turns, every second flower looks more alike
+    # than neighbours do, just as if the camera were twice as close.
+    return [1.0, close] if usual >= 0.25 * most else [close, 1.0]
+
+
+def shrink(flat: np.ndarray, times: float) -> np.ndarray:
+    """``flat``, taken ``times`` too close, as it would look from the usual
+    height: smaller, with black (unknown) round it."""
+    h, w = flat.shape[:2]
+    ax, ay = view()["player"]
+    k = 1.0 / times
+    move = np.float32([[k, 0, ax * w * (1 - k)], [0, k, ay * h * (1 - k)]])
+    size = max(1, round(w * k)), max(1, round(h * k))
+    small = cv2.resize(flat, size, interpolation=cv2.INTER_AREA) if k < 1 else flat
+    move[0, 0], move[1, 1] = w * k / small.shape[1], h * k / small.shape[0]
+    return cv2.warpAffine(small, move, (w, h), flags=cv2.INTER_LINEAR)
+
+
+def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What the ground is, block by block, in the overview camera.
+
+    Returns ``(ground, xs, ys)``: ``ground[i, j]`` is +1 for flowers, -1 for
+    grass, path or anything plain, 0 when it can't be told, and the block's
+    middle is at pixel (``xs[j]``, ``ys[i]``). The bars at the top and bottom
+    are left out.
+
+    Grass has many shades across the map, but it's always flat: neighbouring
+    pixels hardly differ (live frames, Dec 21: 1-3 levels), and so are walls
+    and paths. A field is green with white, red or blue flowers on it. Tree
+    tops are only green and rock and planks aren't green at all; those, and
+    ground under goo or light, count as unknown.
+    """
+    h, w = frame.shape[:2]
+    block = max(4, int(round(GROUND_BLOCK_STUDS / view()["studs_per_pixel"] * w / 2560)))
+    step = max(1, block // 9)
+    y0, y1 = int(h * 0.09), int(h * 0.90)
+    ny, nx = (y1 - y0) // block, w // block
+    inside = np.arange(0, block, step)
+    per = len(inside)
+    rows = y0 + (np.arange(ny)[:, None] * block + inside).ravel()
+    cols = (np.arange(nx)[:, None] * block + inside).ravel()
+    reg = frame[rows][:, cols, :3].astype(np.float32)
+
+    def share(mask):
+        return mask.reshape(ny, per, nx, per).mean(axis=(1, 3))
+
+    std = reg.reshape(ny, per, nx, per, 3).std(axis=(1, 3)).max(axis=2)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
+    most = np.maximum(r, b)
+    green = _around(share(g > 1.15 * most))
+    leaf = g > 1.15 * most
+    level = float(np.median(g[leaf])) if leaf.any() else 255.0      # how light it is (night, day)
+    low = np.minimum(np.minimum(r, g), b)
+    white = (low > 0.75 * np.maximum(most, g)) & (most > 1.15 * level)
+    # Brown planks and grey rock are neither white nor this red or blue.
+    petals = _around(share(white | (r > 1.7 * g) | ((b > 1.2 * g) & (b > 1.2 * r))))
+    ground = np.zeros((ny, nx), np.float32)
+    ground[(std >= BUSY_STD) & (green >= 0.25) & (petals >= 0.05)] = 1.0
+    ground[(std <= FLAT_STD) | (share(grass | path) >= 0.5)] = -1.0
+    # Flowers gathered to nothing leave a dark, flat, bluish-green dip that is
+    # still field ((64, 107, 62) on pine tree); grass is lighter or yellower.
+    # At night grass can look the same, so call it unknown, not flowers.
+    mr, mg, mb = share(r), share(g), share(b)
+    dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
+        & (mr < 0.75 * mg) & (share(grass | path) < 0.5)
+    # On stump they're near black instead.
+    dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
+        & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
+    dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
+    ground[dip] = 0.0
+    # Goo (see-through teal and pink squares) only ever lies on flowers.
+    goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \
+        | ((r > 105) & (b > 135) & (g < 0.86 * b) & (r > 0.65 * b) & (r < 1.02 * b) & (g > 70))
+    ground[share(goo) >= 0.6] = 1.0
+    return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block

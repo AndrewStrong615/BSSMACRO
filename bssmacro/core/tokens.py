@@ -98,8 +98,53 @@ class CircleTokenDetector(TokenDetector):
         return "generic"
 
 
+_loaded: tuple | None = None        # (model file, when it was written), its session
+
+
+def _ort_session(model_path: str):
+    """The model's session, loaded once rather than again on every trip: each
+    holds memory on the computer and the graphics card."""
+    global _loaded
+    try:
+        key = model_path, Path(model_path).stat().st_mtime
+    except OSError:
+        key = model_path, 0.0
+    if _loaded is None or _loaded[0] != key:
+        _loaded = None
+        session = _open_session(model_path)
+        if session is None:
+            return None
+        _loaded = key, session
+    return _loaded[1]
+
+
+def _open_session(model_path: str):
+    """The model in ONNX Runtime, on the graphics card where it can, or None.
+
+    OpenCV's own runner took about 400 ms a picture on a gaming laptop (live,
+    Dec 21), so tokens were found two or three times a second.
+    """
+    try:
+        import onnxruntime as ort
+        have = ort.get_available_providers()
+        want = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider",
+                            "CPUExecutionProvider") if p in have]
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3
+        opts.intra_op_num_threads = 4       # leave the game some cores
+        if "DmlExecutionProvider" in want:
+            opts.enable_mem_pattern = False
+            opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        session = ort.InferenceSession(model_path, opts, providers=want)
+    except Exception as exc:  # noqa: BLE001 - not installed, or this machine can't run it
+        log.debug("ONNX Runtime isn't used (%s)", exc)
+        return None
+    log.info("Token finder runs on %s", session.get_providers()[0])
+    return session
+
+
 class OnnxTokenDetector(TokenDetector):
-    """YOLO-style ONNX model via OpenCV DNN (no extra dependencies).
+    """YOLO-style ONNX model, in ONNX Runtime if it's installed, else OpenCV.
 
     ``python -m bssmacro train-tokens`` writes such a model with two files
     beside it: ``.json`` (class names and the input size it was trained at)
@@ -108,11 +153,15 @@ class OnnxTokenDetector(TokenDetector):
     does in training, so tokens keep their shape.
     """
 
-    def __init__(self, model_path: str, input_size: int | None = None,
+    session = None      # ONNX Runtime, when it's there
+
+    def __init__(self, model_path: str, input_size: int | tuple[int, int] | None = None,
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
             raise RuntimeError("OpenCV is required for the ONNX token model")
-        self.net = cv2.dnn.readNetFromONNX(model_path)
+        self.model_path = model_path
+        self.session = _ort_session(model_path)
+        self.net = cv2.dnn.readNetFromONNX(model_path) if self.session is None else None
         self.classes: list[str] = []
         size = 640
         meta = Path(model_path).with_suffix(".json")
@@ -121,35 +170,52 @@ class OnnxTokenDetector(TokenDetector):
             try:
                 info = json.loads(meta.read_text())
                 self.classes = [str(c) for c in info.get("classes", [])]
-                size = int(info.get("imgsz", size))
+                size = info.get("imgsz", size)      # one side, or [height, width]
+                size = [int(v) for v in size] if isinstance(size, list) else int(size)
             except (ValueError, TypeError):
                 log.warning("Could not read %s", meta)
         if not self.classes and names.exists():
             self.classes = [c.strip() for c in names.read_text().split("\n") if c.strip()]
-        self.input_size = int(input_size or size)
+        self.input_size = input_size or size
         self.conf = conf_threshold
         self.nms = nms_threshold
 
+    def _input_hw(self) -> tuple[int, int]:
+        size = self.input_size
+        return (size, size) if isinstance(size, int) else (int(size[0]), int(size[1]))
+
     def letterbox(self, frame: np.ndarray) -> tuple[np.ndarray, float, int, int]:
         h, w = frame.shape[:2]
-        s = self.input_size
-        r = min(s / w, s / h)
+        sh, sw = self._input_hw()
+        r = min(sw / w, sh / h)
         nw, nh = max(1, round(w * r)), max(1, round(h * r))
-        px, py = (s - nw) // 2, (s - nh) // 2
-        out = np.full((s, s, 3), 114, dtype=np.uint8)
+        px, py = (sw - nw) // 2, (sh - nh) // 2
+        out = np.full((sh, sw, 3), 114, dtype=np.uint8)
         out[py:py + nh, px:px + nw] = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_AREA)
         return out, r, px, py
 
     def detect(self, frame: np.ndarray) -> list[Token]:
         img, r, px, py = self.letterbox(frame)
         # Frames are RGB already, which is what Ultralytics trains on.
-        blob = cv2.dnn.blobFromImage(img, 1 / 255.0, (self.input_size, self.input_size),
+        blob = cv2.dnn.blobFromImage(img, 1 / 255.0, self._input_hw()[::-1],
                                      swapRB=False)
-        self.net.setInput(blob)
-        out = self.net.forward()
+        out = None
+        if self.session is not None:
+            try:
+                out = self.session.run(None, {self.session.get_inputs()[0].name: blob})[0]
+            except Exception as exc:  # noqa: BLE001 - a graphics driver that can't, after all
+                log.warning("ONNX Runtime failed (%s); using OpenCV from now on", exc)
+                global _loaded
+                _loaded = None          # the next trip tries afresh
+                self.session, self.net = None, cv2.dnn.readNetFromONNX(self.model_path)
+        if out is None:
+            self.net.setInput(blob)
+            out = self.net.forward()
         preds = out[0].T if out.shape[1] < out.shape[2] else out[0]
         boxes, scores, ids = [], [], []
-        for row in preds:
+        # Nearly every row is empty; dropping them all at once keeps the walk,
+        # which shares the interpreter with this thread, from stuttering.
+        for row in preds[preds[:, 4:].max(axis=1) >= self.conf]:
             cls_scores = row[4:]
             cid = int(np.argmax(cls_scores))
             score = float(cls_scores[cid])
@@ -245,7 +311,14 @@ class CoinTokenDetector(TokenDetector):
                 for kind, cx, cy, r, conf in found]
 
 
+# The token model that comes with the macro (see tools/token_labels/README.md).
+BUILTIN_MODEL = Path(__file__).resolve().parent.parent / "models" / "tokens.onnx"
+
+
 def create_detector(model_path: str, hive_color: str, use_coins: bool = True) -> TokenDetector:
+    """The model at ``model_path``, else the built-in one, else the colour finders."""
+    if not model_path and cv2 is not None and BUILTIN_MODEL.exists():
+        model_path = str(BUILTIN_MODEL)
     if model_path and not Path(model_path).exists():
         log.warning("Token model %s not found; using the colour detectors", model_path)
     elif model_path:

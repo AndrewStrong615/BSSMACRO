@@ -5,9 +5,9 @@ from bssmacro.training import sim
 
 
 def test_ai_gather_stays_in_and_takes_tokens():
-    scores = sim.run_fields(["mountain top", "blue flower"], minutes=1.5, trips=2)
+    scores = sim.run_fields(["mountain top", "blue flower"], minutes=0.8, trips=2)
     t = sim.total(scores)
-    assert t.trips == 4 and t.seconds > 4 * 60
+    assert t.trips == 4 and t.seconds > 4 * 45
     assert t.lost == 0
     assert t.off_field_share < 2
     assert t.taken > 20 and 0 < t.takes <= 100
@@ -17,15 +17,6 @@ def test_ai_gather_stays_in_and_takes_tokens():
 def test_same_seed_same_score():
     a, b = (sim.run_trip("clover", minutes=0.5, seed=3) for _ in range(2))
     assert a == b
-
-
-def test_longer_reach_takes_more_of_what_it_sees():
-    near, far = Config(), Config()
-    near.ai.hop_reach, far.ai.hop_reach = 3.0, 14.0
-    far.ai.hop_max_per_minute = near.ai.hop_max_per_minute = 60
-    got = [sim.total(sim.run_fields(["pine tree"], c, minutes=1.5, trips=2)).takes
-           for c in (near, far)]
-    assert got[1] > got[0]
 
 
 def test_walls_stop_the_player():

@@ -69,7 +69,7 @@ class GatherSettings:
 class AIGatherSettings:
     hive_color: str = "blue"        # blue, red, white, mixed
     max_fps: int = 10
-    model_path: str = ""            # optional ONNX token model
+    model_path: str = ""            # your own ONNX token model (empty = the built-in one)
     eco_mode: bool = False
     show_overlay: bool = False
     studs_per_pixel: float = 0.06   # calibrate with `bssmacro calibrate`

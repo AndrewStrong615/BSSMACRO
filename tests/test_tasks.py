@@ -961,3 +961,113 @@ def test_go_to_field_trusts_the_flowers_over_the_counter(make_game, monkeypatch)
     monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
     game.in_a_field = lambda: True
     assert not game.go_to_field("bamboo")        # counter moves, but these are mushroom's flowers
+
+
+def _gather_once(game, field, where):
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks.gather import GatherTask
+
+    game.cfg.ai.overview = False
+    game.cfg.gather.fields = [FieldSlot(name=field, gather_minutes=0.01)]
+    game.go_to_field = lambda name, **_k: True
+    game.field_we_are_in = lambda name: where
+    homes, resets = [], []
+    game.return_to_hive = lambda method: homes.append(game.current_field)
+    game.reset_character = lambda *a, **k: resets.append(1)
+    game.convert = lambda: None
+    game.current_field = field
+    GatherTask().run(game)
+    return homes, resets
+
+
+def test_walks_home_from_the_field_it_fell_into(make_game):
+    homes, resets = _gather_once(make_game(), "clover", "blue flower")
+    assert homes == ["blue flower"] and not resets
+
+
+def test_resets_when_it_left_the_field_for_somewhere_unknown(make_game):
+    homes, resets = _gather_once(make_game(), "clover", None)
+    assert not homes and resets
+
+
+def test_walks_home_as_usual_from_its_own_field(make_game):
+    homes, resets = _gather_once(make_game(), "clover", "clover")
+    assert homes == ["clover"] and not resets
+
+
+def test_field_we_are_in(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (0.0, 25.0, 2.0))
+    assert game.field_we_are_in("clover") == "blue flower"
+    assert game.field_we_are_in("pine tree") == "pine tree"
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
+    assert game.field_we_are_in("pine tree") is None
+    assert game.field_we_are_in("clover") == "clover"
+
+
+def test_walk_to_prompt_stops_where_the_prompt_shows(make_game, monkeypatch):
+    game = make_game()
+    looks = iter([False, False, True])
+    monkeypatch.setattr(game, "prompt_says", lambda text: next(looks))
+    assert game.walk_to_prompt("yellow cannon", ["d"], ["a"], 6) is True
+    keys = game.inp.pressed_keys()
+    assert keys.count("e") == 1 and "a" not in keys
+
+
+def test_walk_to_prompt_sweeps_back_then_presses_anyway(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "prompt_says", lambda text: False)
+    assert game.walk_to_prompt("yellow cannon", ["d"], ["a"], 1) is False
+    assert game.inp.pressed_keys().count("e") == 1
+
+
+
+def test_walk_home_stops_at_our_hive_on_the_way(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    looks = {"n": 0}
+
+    def seen(frame):
+        looks["n"] += 1
+        return looks["n"] >= 3
+
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+
+    def long_walk(name, from_reset=True, walk=False):
+        game.mover.hold(["w"], 30.0)
+        raise AssertionError("the walk should have stopped at the hive")
+
+    game.travel = long_walk
+    assert game._travel_home("clover") is True
+    assert game.mover.guard is None
+
+
+def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    looks = {"n": 0}
+
+    def seen(frame):
+        looks["n"] += 1
+        return looks["n"] >= 6
+
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+    assert game.find_own_hive() is True
+    keys = game.inp.pressed_keys()
+    assert keys[0] == "w" and keys.index("s") < keys.index("d")
+
+
+def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
+    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: True)
+    monkeypatch.setattr(game, "read_text", lambda img: "To Make Honey, Collect Pollen\nFrom Flower Fields")
+    assert game.at_own_hive()
+    monkeypatch.setattr(game, "read_text", lambda img: "Send Trade Request to\nsomeone")
+    assert not game.at_own_hive()

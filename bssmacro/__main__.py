@@ -214,10 +214,15 @@ def cmd_train_tokens(args) -> int:
     from .training import train as trainer
 
     try:
-        out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
-                            device=args.device, force=args.force, synthetic=args.synthetic,
-                            workers=args.workers, batch=args.batch,
-                            val_fraction=args.val)
+        if args.crops:
+            out = trainer.train_crops(epochs=args.epochs, base=args.base, device=args.device,
+                                      count=args.count, batch=args.batch or 16,
+                                      workers=4 if args.workers is None else args.workers)
+        else:
+            out = trainer.train(epochs=args.epochs, imgsz=args.imgsz, base=args.base,
+                                device=args.device, force=args.force, synthetic=args.synthetic,
+                                workers=args.workers, batch=args.batch,
+                                val_fraction=args.val)
     except (RuntimeError, ValueError) as exc:
         print(exc)
         return 1
@@ -240,12 +245,34 @@ def cmd_synth_tokens(args) -> int:
     backgrounds = synth.find_backgrounds(*folders)
     print(f"{len(backgrounds)} background screenshots from {', '.join(map(str, folders))}")
     try:
-        n = synth.generate(backgrounds, args.count, seed=args.seed)
+        n = synth.generate(backgrounds, args.count, seed=args.seed,
+                           real_labels=training.LABEL_DIR)
     except RuntimeError as exc:
         print(exc)
         return 1
     print(f"Wrote {n} synthetic frames to {synth.SYNTH_FRAMES}. "
           "Train with: python -m bssmacro train-tokens --synthetic")
+    return 0
+
+
+def cmd_replay(args) -> int:
+    """Score AI gather offline: the token finder on labelled frames, the
+    walking and choosing on a pretend field."""
+    from . import training
+    from .core.tokens import create_detector
+    from .training import replay, sim
+
+    cfg = Config.load(args.preset)
+    frame_dir = Path(args.frames) if args.frames else training.FRAME_DIR
+    label_dir = Path(args.labels) if args.labels else training.LABEL_DIR
+    detector = create_detector(args.model or cfg.ai.model_path, cfg.ai.hive_color)
+    print(f"Token finder on real screenshots ({type(detector).__name__}):")
+    print(replay.score_folder(detector, cfg.ai, frame_dir, label_dir).report())
+    if args.trips > 0:
+        print(f"\nPretend field, {args.trips} trips of {args.minutes:g} min per field "
+              "(for comparing versions, not a forecast of the real game):")
+        print(sim.report(sim.run_fields(args.fields or None, cfg, minutes=args.minutes,
+                                        trips=args.trips, workers=args.workers)))
     return 0
 
 
@@ -321,12 +348,23 @@ def main(argv: list[str] | None = None) -> int:
                     help="don't point AI gather at the new model")
     tr.add_argument("--synthetic", action="store_true",
                     help="also train on frames made by synth-tokens")
+    tr.add_argument("--crops", action="store_true",
+                    help="train on full-detail crops of the labelled frames (best for small tokens)")
+    tr.add_argument("--count", type=int, default=3000, help="with --crops: how many crops")
     syn = sub.add_parser("synth-tokens",
                          help="make labelled frames by pasting token icons on screenshots")
     syn.add_argument("backgrounds", nargs="*", help="folders of screenshots (default: recorded "
                      "frames and data/dataset/raw)")
     syn.add_argument("--count", type=int, default=3000)
     syn.add_argument("--seed", type=int, default=0)
+    rep = sub.add_parser("replay", help="score AI gather offline, without Roblox")
+    rep.add_argument("fields", nargs="*", help="pretend fields to walk (default: all)")
+    rep.add_argument("--frames", default="", help="folder of labelled screenshots")
+    rep.add_argument("--labels", default="", help="folder of their label files")
+    rep.add_argument("--model", default="", help="token model to score (default: the preset's)")
+    rep.add_argument("--trips", type=int, default=2, help="pretend trips per field (0 = none)")
+    rep.add_argument("--minutes", type=float, default=2.0)
+    rep.add_argument("--workers", type=int, default=2)
     sub.add_parser("training", help="what the macro has learned so far")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
@@ -337,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
+                "replay": cmd_replay,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 
