@@ -1,0 +1,84 @@
+# Live failures and whether a test replays them. See bssmacro/proving/cases.py.
+- id: cactus-stay-1222
+  field: cactus
+  check: stay
+  cause: fell or lost its place
+  seen:
+  - final17 06:40:24
+  frames: frames/final17/cactus
+  state: open
+  note: The pictures begin too late to show the walk to the edge.
+- id: coconut-stay-1222
+  field: coconut
+  check: stay
+  cause: died or was thrown out of the field
+  seen:
+  - final17 07:00:58
+  frames: frames/final17/coconut
+  state: open
+  note: Fixed by pull request 49, not merged yet.
+- id: pumpkin-stay-1222
+  field: pumpkin
+  check: stay
+  cause: stepped off the edge
+  seen:
+  - final17 06:50:00
+  state: open
+- id: bamboo-home-1222
+  field: bamboo
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:36:54
+  frames: frames/roam11
+  state: fixed
+- id: mushroom-home-1222
+  field: mushroom
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 07:18:14
+  state: open
+- id: stump-home-1222
+  field: stump
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:47:53
+  frames: frames/final17/stump
+  state: open
+- id: pumpkin-moving-1222
+  field: pumpkin
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - final17 06:50:02
+  state: open
+- id: blue-flower-home-1222
+  field: blue flower
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:23:03
+  state: fixed
+- id: coconut-tokens-1222
+  field: coconut
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - final17 07:00:58
+  state: open
+- id: strawberry-tokens-1222
+  field: strawberry
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - final17 07:25:41
+  state: open
+- id: stump-tokens-1222
+  field: stump
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - final17 06:44:17
+  state: open

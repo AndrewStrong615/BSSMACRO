@@ -1,0 +1,224 @@
+"""Play a live round and keep the evidence.
+
+``python -m bssmacro round cactus stump`` plays three short trips to each of
+those fields; ``round --all`` plays all 17 (overnight: ``--all --laps 3``).
+Only gathering runs, so nothing else can spoil or lengthen the test, and it
+stops by itself. Each round gets a folder in ``data/rounds``:
+
+* ``round.json``: the commit, fields and settings it ran with, and the score;
+* ``macro.log``: the whole log;
+* ``failures/<time>-<field>-<check>/``: the pictures of the last minute before
+  each failure and the log of that minute, to build a replay from.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import subprocess
+import threading
+import time
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
+from .. import constants
+from ..config import DATA_DIR, ROOT, Config, FieldSlot
+from ..core.vision import cv2
+from ..engine import Engine
+from .scoreboard import Failure, Scoreboard, Scorer
+
+log = logging.getLogger(__name__)
+
+ROUND_DIR = DATA_DIR / "rounds"
+LOG_FORMAT = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S")
+
+
+def version(root: Path = ROOT) -> tuple[str, bool]:
+    """(commit, whether files were changed since) of the code that is running."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], check=True, timeout=30,
+                              capture_output=True, text=True).stdout.strip()
+    try:
+        return git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "--untracked-files=no"))
+    except (OSError, subprocess.SubprocessError):
+        from ..updater import read_install
+        return read_install(root).get("commit", ""), False
+
+
+def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
+    """andrew's preset with only these fields and nothing but gathering on."""
+    cfg = Config.from_dict(cfg.to_dict())
+    own = {s.name: s for s in cfg.gather.fields}
+    cfg.gather.fields = [own.get(name) or FieldSlot(name=name) for name in fields]
+    for slot in cfg.gather.fields:
+        slot.gather_minutes = minutes
+        slot.return_method = "walk"         # the walk home is part of the test
+    cfg.gather.rotate_fields, cfg.gather.disable_gathering = True, False
+    for group in (cfg.collect.dispensers, cfg.collect.bug_runs, cfg.collect.field_boosters,
+                  cfg.collect.extras):
+        for name in group:
+            group[name] = False
+    cfg.collect.mondo = "off"
+    cfg.planters.enabled = cfg.vichop.enabled = False
+    for name in ("polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear", "honey_bee",
+                 "follow_quests"):
+        setattr(cfg.quests, name, False)
+    cfg.training.auto_tune = False
+    return cfg
+
+
+class Film:
+    """The last minute of what the macro saw, one small picture a second.
+
+    It keeps pictures the macro takes anyway: grabbing its own would slow the
+    walk, and once used up all of Windows' handles (round 8, Dec 22).
+    """
+
+    EVERY = 1.0
+    KEEP = 60
+
+    def __init__(self, clock=time.time):
+        self.clock = clock
+        self.shots: deque[tuple[float, bytes]] = deque(maxlen=self.KEEP)
+        self.leg: list[tuple[float, bytes]] = []
+        self._last = float("-inf")
+
+    def new_leg(self) -> None:
+        """A walk home begins. Looking for the hive can take minutes, and what
+        went wrong is at the start, so that part is kept as well."""
+        self.leg = []
+
+    def watch(self, screen) -> None:
+        """Keep a copy of what ``screen.grab()`` returns from now on."""
+        grab = screen.grab
+
+        def grab_and_keep(*args, **kwargs):
+            frame = grab(*args, **kwargs)
+            if not args and not kwargs:
+                self.offer(frame)
+            return frame
+        screen.grab = grab_and_keep
+
+    def offer(self, frame) -> None:
+        now = self.clock()
+        if cv2 is None or now - self._last < self.EVERY:
+            return
+        self._last = now
+        h, w = frame.shape[:2]
+        if w >= 1600:           # half the size, as the gatherer itself looks at it
+            frame = cv2.resize(frame, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+        ok, jpg = cv2.imencode(".jpg", frame[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
+        if ok:
+            shot = now, jpg.tobytes()
+            self.shots.append(shot)
+            if len(self.leg) < self.KEEP:
+                self.leg.append(shot)
+
+    def save(self, folder: Path, with_leg: bool = False) -> int:
+        shots = sorted({*self.shots, *(self.leg if with_leg else ())})
+        folder.mkdir(parents=True, exist_ok=True)
+        for when, jpg in shots:
+            name = datetime.fromtimestamp(when).strftime("%H%M%S_") + f"{int(when * 1000) % 1000:03d}"
+            (folder / f"{name}.jpg").write_bytes(jpg)
+        return len(shots)
+
+
+class Recorder(logging.Handler):
+    """Writes the round's log, scores it as it runs, and saves each failure."""
+
+    LINES = 400             # of the log, saved with a failure
+
+    def __init__(self, folder: Path, film: Film):
+        super().__init__(logging.DEBUG)
+        self.setFormatter(LOG_FORMAT)
+        self.folder, self.film = folder, film
+        self.scorer = Scorer()
+        self.recent: deque[str] = deque(maxlen=self.LINES)
+        self.savers: list[threading.Thread] = []
+        folder.mkdir(parents=True, exist_ok=True)
+        self.file = (folder / "macro.log").open("w", encoding="utf-8")
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            line = self.format(record)
+            self.file.write(line + "\n")
+            self.recent.append(line)
+            if "_to_hive" in line and "Travelling: " in line:
+                self.film.new_leg()
+            for failure in self.scorer.feed(line.split("\n", 1)[0]):
+                # The walk goes on meanwhile, with keys held: don't make it wait.
+                saver = threading.Thread(target=self._save, args=(failure, list(self.recent)))
+                saver.start()
+                self.savers.append(saver)
+        except Exception:  # noqa: BLE001 - logging must never stop the macro
+            self.handleError(record)
+
+    def _save(self, failure: Failure, lines: list[str]) -> None:
+        name = f"{failure.at.replace(':', '')}-{failure.field.replace(' ', '_')}-{failure.check}"
+        folder = self.folder / "failures" / name
+        self.film.save(folder, with_leg=failure.check == "home")
+        (folder / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (folder / "failure.json").write_text(json.dumps(vars(failure), indent=2), encoding="utf-8")
+
+    def close(self) -> None:
+        for saver in self.savers:
+            saver.join(10)
+        self.file.close()
+        super().close()
+
+
+@contextlib.contextmanager
+def recording(folder: Path, film: Film):
+    """Send the macro's log, down to the debug lines, to a :class:`Recorder`."""
+    recorder, logger, root = Recorder(folder, film), logging.getLogger("bssmacro"), logging.root
+    before, others = logger.level, [(h, h.level) for h in root.handlers]
+    for handler, level in others:       # the window doesn't need the debug lines
+        handler.setLevel(max(level, root.level))
+    logger.addHandler(recorder)
+    logger.setLevel(logging.DEBUG)
+    try:
+        yield recorder
+    finally:
+        logger.removeHandler(recorder)
+        logger.setLevel(before)
+        for handler, level in others:
+            handler.setLevel(level)
+        recorder.close()
+
+
+def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
+         hours: float = 10.0, folder: Path | None = None, engine_factory=Engine) -> Scoreboard:
+    """Play the round, live, and score it. Blocks until it is over."""
+    unknown = [f for f in fields if f not in constants.FIELDS]
+    if unknown or not fields:
+        raise ValueError(f"No such field: {', '.join(unknown) or '(none given)'}")
+    commit, changed = version()
+    started = datetime.now()
+    folder = folder or ROUND_DIR / f"{started:%Y%m%d-%H%M}-{commit[:7] or 'unknown'}"
+    film, left = Film(), [laps * len(fields)]
+    with recording(folder, film) as recorder:
+        log.info("Round on %s%s: %s, %d laps of %g minutes", commit[:7] or "an unknown version",
+                 " with changes" if changed else "", ", ".join(fields), laps, minutes)
+        engine = engine_factory(round_config(cfg, fields, minutes))
+
+        def done(task) -> None:
+            if getattr(task, "name", "") == "gather":
+                left[0] -= 1
+                if left[0] <= 0:
+                    engine.control.stop()
+
+        engine.on_task_done = done
+        engine.start()
+        film.watch(engine.game.screen)
+        try:
+            engine.thread.join(hours * 3600)
+        finally:
+            engine.stop()           # out of time, or Ctrl+C
+        board = Scoreboard(recorder.scorer.visits, fields)
+    (folder / "round.json").write_text(json.dumps({
+        "commit": commit, "changed": changed, "started": f"{started:%Y-%m-%d %H:%M}",
+        "fields": fields, "laps": laps, "minutes": minutes, "finished": left[0] <= 0,
+        **board.to_dict()}, indent=2), encoding="utf-8")
+    return board

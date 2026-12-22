@@ -1,0 +1,283 @@
+"""The scoreboard, live rounds, the list of live failures, and the release check."""
+
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from bssmacro import constants
+from bssmacro.config import Config
+from bssmacro.proving import cases, release, rounds
+from bssmacro.proving.scoreboard import CHECKS, Scoreboard, score_log
+
+
+def trip(name: str, minute: int, *, tokens=100, still=0.3, walk=(), leaves="time limit",
+         arrive=(), home="Converting honey") -> list[str]:
+    """A visit's log lines, as the macro writes them."""
+    def at(s: int) -> str:
+        return f"06:{minute + s // 60:02d}:{s % 60:02d} INFO    "
+
+    out = [at(0) + f"Travelling: hive_to_{name} (cannon)", *(at(5) + line for line in arrive)]
+    if leaves is None:
+        return out
+    out += [at(10) + f"Gathering in {name} (AI smart)",
+            f"06:{minute:02d}:11 DEBUG   Roam at (0.0, 0.0) heading (0, 1), tracked",
+            *(at(20) + line for line in walk), at(130) + f"Leaving {name}: {leaves}",
+            at(130) + f"Trip check {name}: tokens taken {{'honey': {tokens}}}; seen {{'honey': 400}}; "
+            f"skipped {{}}; off-field stops 0, wall stops 0, edge turnarounds 0, "
+            f"standing still {still} s a minute"]
+    if leaves != "walked off the field":
+        out += [at(131) + f"Travelling: {name}_to_hive", at(150) + home]
+    return [*out, at(170) + "Converting honey"]
+
+
+def results(lines) -> dict:
+    row = score_log(lines, ["cactus"]).rows[0]
+    return {c: row.result(c) for c in CHECKS}
+
+
+def test_a_good_trip_passes_all_five():
+    board = score_log(trip("cactus", 0), ["cactus"])
+    assert board.rows[0].passed and not board.problems
+    assert board.rows[0].tokens_a_minute == 50
+    assert not board.clean                  # one field isn't a clean round
+
+
+@pytest.mark.parametrize("change, check, cause", [
+    ({"arrive": ["Didn't reach cactus (pollen counter not moving); walking there instead."]},
+     "arrive", "missed the field"),
+    ({"walk": ["Off the field at (3, 4); walking back in."]}, "stay", "stepped off the edge"),
+    ({"leaves": "walked off the field", "walk": [
+        "Lost sight of the flowers we know: we fell, died or were moved."]},
+     "stay", "fell or lost its place"),
+    ({"tokens": 20}, "tokens", "picked up too few tokens"),
+    ({"still": 34.6}, "moving", "stood still"),
+    ({"walk": ["Stuck at (1, 1); jumping free."]}, "moving", "got stuck"),
+    ({"walk": ["Blocked at (1, 1) walking a; going round."] * 4}, "moving",
+     "kept bumping into something"),
+    ({"home": "Couldn't walk back to the hive from cactus; resetting (the pollen in the bag is lost)."},
+     "home", "walk home missed the hive"),
+])
+def test_each_failure_is_told_by_its_cause(change, check, cause):
+    lines = trip("cactus", 0, **change)
+    board = score_log(lines, ["cactus"])
+    assert [(p.check, p.cause) for p in board.problems] == [(check, cause)]
+    assert results(lines)[check] is False
+
+
+def test_what_never_got_its_turn_is_untested_not_passed():
+    fell = trip("cactus", 0, leaves="walked off the field")
+    assert results(fell)["home"] is None and not score_log(fell, ["cactus"]).rows[0].passed
+    missed = trip("cactus", 0, leaves=None, arrive=["Didn't reach cactus (x)."])
+    assert results(missed) == {"arrive": False, "stay": None, "tokens": None, "moving": None,
+                               "home": None}
+
+
+def test_an_empty_bag_read_as_full_is_a_failure():
+    lines = ["06:00:00 INFO    Travelling: hive_to_cactus", "06:00:10 INFO    Gathering in cactus (AI smart)",
+             "06:00:13 INFO    Leaving cactus: backpack 100%"]
+    assert [p.cause for p in score_log(lines, ["cactus"]).problems] == ["left too soon"]
+
+
+def test_a_second_try_is_the_same_visit_and_a_second_lap_isnt():
+    lines = trip("cactus", 0, arrive=["Didn't reach cactus (x); walking there instead.",
+                                      "Travelling: hive_to_cactus"]) + trip("cactus", 5)
+    row = score_log(lines, ["cactus"]).rows[0]
+    assert len(row.visits) == 2 and row.result("arrive") is False
+    assert score_log(lines, ["cactus"]).problems[0].times == 1
+
+
+def test_the_worst_comes_first():
+    lines = (trip("rose", 0, tokens=10) + trip("clover", 5, home="Couldn't walk back to the hive from clover")
+             + trip("cactus", 10, leaves="walked off the field") + trip("clover", 15))
+    assert [(p.field, p.times, p.visits) for p in score_log(lines).problems] == [
+        ("cactus", 1, 1), ("clover", 1, 2), ("rose", 1, 1)]
+
+
+def full_round(**changes) -> list[str]:
+    return [line for i, f in enumerate(constants.FIELDS)
+            for line in trip(f, 3 * i, **changes.get(f.replace(" ", "_"), {}))]
+
+
+def test_only_all_17_fields_passing_is_a_clean_round():
+    assert score_log(full_round()).clean
+    assert not score_log(full_round(rose={"tokens": 5})).clean
+    assert not score_log(trip("rose", 0)).clean
+    assert not Scoreboard([]).clean
+    board = score_log(full_round(rose={"tokens": 5}))
+    assert "16 of 17 fields pass" in board.report() and "| rose | ✅ | ✅ | ❌ |" in board.markdown()
+
+
+# --------------------------------------------------------------- rounds
+def test_a_round_only_gathers():
+    cfg = Config()
+    cfg.gather.fields[0].name, cfg.gather.fields[0].turn_camera = "rose", 2
+    cfg.collect.field_boosters["blue field booster"] = cfg.planters.enabled = True
+    out = rounds.round_config(cfg, ["rose", "cactus"], 3)
+    assert [(s.name, s.turn_camera, s.gather_minutes) for s in out.gather.fields] == [
+        ("rose", 2, 3), ("cactus", 0, 3)]
+    assert not any(out.collect.dispensers.values()) and not any(out.collect.field_boosters.values())
+    assert not out.planters.enabled and cfg.planters.enabled        # andrew's preset stays as it was
+
+
+def test_a_round_stops_by_itself_and_keeps_what_was_on_screen(make_game, tmp_path, monkeypatch, caplog):
+    from bssmacro.engine import Engine
+    from bssmacro.tasks.gather import GatherTask
+
+    pytest.importorskip("cv2")
+    fields = []
+
+    def visit(self, game):
+        slot = self.next_slot(game)
+        fields.append(slot.name)
+        log = logging.getLogger("bssmacro.game")
+        log.info("Travelling: hive_to_%s", slot.name)
+        game.grab()
+        log.info("Gathering in %s (AI smart)", slot.name)
+        log.debug("Roam at (0.0, 0.0)")
+        if slot.name == "rose":
+            log.info("Off the field at (1, 2); walking back in.")
+
+    monkeypatch.setattr(GatherTask, "run", visit)
+    monkeypatch.setattr(rounds.Film, "EVERY", 0.0)
+
+    def engine(cfg):
+        def factory(cfg, control):
+            game = make_game(cfg)
+            game.control = control
+            game.ensure_hive = lambda: True
+            return game
+        cfg.reconnect.enabled = False
+        return Engine(cfg, game_factory=factory)
+
+    folder = tmp_path / "round"
+    before = logging.getLogger("bssmacro").level
+    board = rounds.play(Config(), ["rose", "clover"], laps=2, folder=folder, engine_factory=engine)
+    assert fields == ["rose", "clover"] * 2
+    assert [p.field for p in board.problems] == ["rose"]
+    info = json.loads((folder / "round.json").read_text())
+    assert info["finished"] and info["fields"] == ["rose", "clover"] and not info["clean"]
+    assert "Roam at" in (folder / "macro.log").read_text()
+    saved = sorted((folder / "failures").iterdir())
+    assert saved and all(f.name.endswith("-rose-stay") for f in saved)
+    assert list(saved[0].glob("*.jpg")) and "Off the field" in (saved[0] / "log.txt").read_text()
+    assert logging.getLogger("bssmacro").level == before
+
+
+def test_a_round_needs_real_fields():
+    with pytest.raises(ValueError, match="rosé"):
+        rounds.play(Config(), ["rosé"])
+
+
+def test_the_film_keeps_the_last_minute_and_the_start_of_the_walk_home(tmp_path):
+    pytest.importorskip("cv2")
+    clock = SimpleNamespace(t=1000.0)
+    film = rounds.Film(clock=lambda: clock.t)
+    screen = SimpleNamespace(grab=lambda rect=None: np.zeros((800, 1600, 3), np.uint8))
+    film.watch(screen)
+    for second in range(300):
+        clock.t = 1000.0 + second
+        if second == 100:
+            film.new_leg()
+        assert screen.grab().shape == (800, 1600, 3)
+        screen.grab()                       # twice in a second is kept once
+        screen.grab(rect=object())          # part of the window isn't kept
+    assert film.save(tmp_path / "a") == 60
+    assert film.save(tmp_path / "b", with_leg=True) == 120
+
+
+# ---------------------------------------------------------------- cases
+def test_the_list_of_live_failures_is_in_order():
+    known = cases.load()
+    assert all(c.field in constants.FIELDS and c.seen for c in known.values())
+
+
+def test_a_rounds_failures_go_on_the_list_once(tmp_path):
+    folder = tmp_path / "20261223-0100-abc1234"
+    folder.mkdir()
+    board = score_log(full_round(rose={"walk": ["Off the field at (1, 2)"]}))
+    (folder / "round.json").write_text(json.dumps({"started": "2026-12-23 01:00", **board.to_dict()}))
+    known = {}
+    (case,) = cases.add_round(folder, known)
+    assert (case.id, case.field, case.check, case.state) == ("rose-stay-1223", "rose", "stay", "open")
+    assert case.frames.startswith("rounds/20261223-0100-abc1234/failures/") \
+        and case.frames.endswith("-rose-stay")
+    cases.add_round(folder, known)
+    assert len(known) == 1 and len(case.seen) == 1
+    case.state = "fixed"                    # it came back: a new case, the old test missed it
+    cases.add_round(folder, known)
+    assert list(known) == ["rose-stay-1223", "rose-stay-1223-2"]
+    cases.save(known, tmp_path / "cases.yaml")
+    assert cases.load(tmp_path / "cases.yaml") == known
+
+
+@pytest.mark.parametrize("state, went, needs", [
+    ("open", set(), "a test"), ("open", {"failed as expected"}, "a fix"), ("open", {"failed"}, "state: fixed"),
+    ("fixed", {"passed"}, ""), ("fixed", {"passed", "failed"}, "a new fix"),
+    ("fixed", {"skipped"}, "its pictures"),
+])
+def test_what_a_case_still_needs(state, went, needs):
+    said = cases._needs(cases.Case("x", "rose", "stay", "fell", state=state), went)
+    assert said.startswith(needs) and bool(said) == bool(needs)
+
+
+# -------------------------------------------------------------- release
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    (root / "bssmacro").mkdir(parents=True)
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t",
+                               "-c", "commit.gpgsign=false", *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def commit(name, text):
+        (root / name).write_text(text)
+        git("add", "-A")
+        git("commit", "-qm", name)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    return SimpleNamespace(root=root, commit=commit, first=commit("bssmacro/a.py", "1"))
+
+
+def played(folder, commit, lines, changed=False):
+    folder.mkdir()
+    (folder / "macro.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (folder / "round.json").write_text(json.dumps({"commit": commit, "changed": changed, "clean": True}))
+    return folder
+
+
+def test_a_clean_round_on_this_code_lets_it_out(repo, tmp_path):
+    folder = played(tmp_path / "r", repo.first, full_round())
+    assert release.problems(folder, repo.root) == []
+    repo.commit("notes.md", "words don't matter")
+    assert release.problems(folder, repo.root) == []
+    repo.commit("bssmacro/a.py", "2")
+    assert release.problems(folder, repo.root) == ["Changed since the round: bssmacro/a.py"]
+
+
+def test_what_keeps_the_code_in(repo, tmp_path):
+    # round.json claims a clean round each time: the log decides.
+    bad = played(tmp_path / "bad", repo.first, full_round(rose={"tokens": 5}))
+    assert "wasn't clean" in release.problems(bad, repo.root)[0]
+    some = played(tmp_path / "some", repo.first, trip("rose", 0))
+    assert any("clover" in why for why in release.problems(some, repo.root))
+    edited = played(tmp_path / "edited", repo.first, full_round(), changed=True)
+    assert "never committed" in release.problems(edited, repo.root)[0]
+    other = played(tmp_path / "other", "0" * 40, full_round())
+    assert "isn't here" in release.problems(other, repo.root)[0]
+
+
+def test_the_proof_scores_the_same_without_the_debug_lines(repo, tmp_path):
+    folder = played(tmp_path / "r", repo.first, full_round())
+    release.write_proof(folder, tmp_path / "proof")
+    assert "DEBUG" not in (tmp_path / "proof" / "macro.log").read_text()
+    assert release.problems(tmp_path / "proof", repo.root) == []
+    assert "a clean round" in (tmp_path / "proof" / "SCOREBOARD.md").read_text(encoding="utf-8")

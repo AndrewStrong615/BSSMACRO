@@ -1,0 +1,51 @@
+"""Tests that replay live failures: one or more per case in cases.yaml.
+
+Rebuild what went wrong from the round's pictures (:mod:`tests.live.film`),
+its log, or the pretend field (``bssmacro.training.sim``). A test that needs
+neither can stand with the other tests of its module; only the mark counts.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from . import film
+
+
+# Where the crab's eyes are in the pictures from above, 1280 pixels wide, looked
+# up by hand. Its claws reach the ground some 12 studs below them.
+CRAB = {"070037_157": (620, 71), "070038_303": (652, 150), "070040_738": (916, 220),
+        "070041_888": (210, 219), "070044_275": (484, 121)}
+
+
+@pytest.mark.live_case("coconut-stay-1222")
+def test_it_isnt_safe_under_the_coconut_crab(make_game, clock):
+    # It walked under the crab twice; the second hit at 07:00:51 killed it.
+    safe = {}
+    for name, r in film.play(make_game(), clock, "coconut", "frames/final17/coconut",
+                             "runs/final17.log", until="070045"):
+        if name in CRAB:
+            dx, dz = film.studs(*CRAB[name])
+            x, z = r.mover.offset
+            safe[name] = r.map.is_safe(x + dx, z + dz - 12.0)
+    assert safe == dict.fromkeys(CRAB, False)
+
+
+@pytest.mark.live_case("blue-flower-home-1222")
+@pytest.mark.live_case("bamboo-home-1222")
+@pytest.mark.parametrize("field", ("blue flower", "bamboo"))
+def test_e_waits_for_the_portal_in_blue_hq(make_game, monkeypatch, field):
+    # E was pressed a few tiles short, at the shop, and the rest of the walk
+    # home went round inside Blue HQ until it was given up.
+    game = make_game(builtin_routes=True)
+    looks, pressed = [], []
+
+    def prompt_says(text):
+        looks.append(text)
+        return text != "portal" or looks.count("portal") > 5
+
+    monkeypatch.setattr(game, "prompt_says", prompt_says)
+    monkeypatch.setattr(game.inp, "press", lambda key, *_a, **_k: key == "e" and pressed.append(
+        looks.count("portal")))
+    game.travel(f"{field}_to_hive", from_reset=False)
+    assert 6 in pressed
