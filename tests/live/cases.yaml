@@ -8,6 +8,8 @@
   frames: frames/final17/cactus
   state: open
   note: The pictures begin 4 s before the edge and are a second apart, too few to replay the walk.
+    They show 3 stacks of haste all along while the log says 0, so it walked faster than it knew
+    (pull request 49 reads them right).
 - id: coconut-stay-1222
   field: coconut
   check: stay
@@ -24,7 +26,9 @@
   cause: stepped off the edge
   seen:
   - final17 06:50:00
-  state: open
+  state: fixed
+  note: No pictures. Replayed in the simulator with the cause the log shows, haste that goes unseen;
+    not run live since.
 - id: bamboo-home-1222
   field: bamboo
   check: home
@@ -47,7 +51,7 @@
   seen:
   - final17 06:44:15
   frames: frames/final17/stump
-  state: open
+  state: fixed
 - id: stump-home-1222
   field: stump
   check: home

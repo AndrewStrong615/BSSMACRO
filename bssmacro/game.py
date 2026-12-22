@@ -280,9 +280,9 @@ class Game:
 
     def _play(self, route) -> None:
         reader = self.mover.speed
-        steady = getattr(reader, "steady", None)
+        steady = getattr(reader, "patience", None)
         if steady is not None:
-            reader.steady = ROUTE_SPEED_STEADY_SECONDS
+            reader.patience = max(steady, ROUTE_SPEED_STEADY_SECONDS)
         try:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
@@ -290,7 +290,7 @@ class Game:
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt})
         finally:
             if steady is not None:
-                reader.steady = steady
+                reader.patience = steady
             self.at_hive = False
             self.mover.reset_origin()
 

@@ -1,32 +1,33 @@
+from pathlib import Path
+
+import cv2
 import numpy as np
 import pytest
 
 from bssmacro.core import buffs
-from bssmacro.core.buff_glyphs import DIGITS
 from bssmacro.core.control import Control
 from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
 
 
+DATA = Path(__file__).parent / "data"
+
+
+# (haste, coconut haste) in each row of haste_bars.png
+BARS = [(10, False), (10, False), (1, True), (10, True), (3, False), (3, False),
+        (2, False), (3, False), (2, False), (2, False), (3, False)]
+
+
+def _picture(name):
+    return cv2.imread(str(DATA / name))[:, :, ::-1].copy()
+
+
 def _frame_with_haste(stacks=None, x=190, second_x=None, h=1529, w=1200):
-    """A frame with haste tiles drawn as in the game: light tile, grey runner,
-    white "xN" digits in the corner."""
+    """A frame with haste tiles as in the game (live crops of x1 to x10)."""
     f = np.full((h, w, 3), (70, 120, 180), np.uint8)  # sky
-    icon = buffs._ICON
-    for tx in [x] + ([second_x] if second_x is not None else []):
-        top = buffs.TILE_TOP
-        f[top : top + buffs.TILE, tx : tx + buffs.TILE] = 240
-        f[top : top + buffs.TILE, tx : tx + buffs.TILE][icon] = 150
-    if stacks:
-        gx = x + 22
-        for ch in str(stacks):
-            g = np.array([[c == "#" for c in r] for r in DIGITS[int(ch)][0]])
-            gy = buffs.TILE_TOP + 23
-            f[gy - 1 : gy + g.shape[0] + 1, gx - 1 : gx + g.shape[1] + 1] = (
-                30  # dark outline
-            )
-            f[gy : gy + g.shape[0], gx : gx + g.shape[1]][g] = 255
-            gx += g.shape[1] + 2
+    tiles, top, n = _picture("haste_tiles.png"), buffs.TILE_TOP, buffs.TILE
+    for tx, count in [(x, stacks or 1)] + ([(second_x, 1)] if second_x is not None else []):
+        f[top : top + n, tx : tx + n] = tiles[:, (count - 1) * n : count * n]
     return f
 
 
@@ -40,8 +41,26 @@ def test_one_stack_has_no_number():
 
 
 def test_reads_haste_stacks():
-    for n in (2, 4, 7, 9):
+    for n in range(2, 11):
         assert buffs.read_speed_buffs(_frame_with_haste(n)).haste == n
+
+
+def test_reads_haste_over_any_ground():
+    # The tile is see-through. Over grey, gold and green it read as no haste,
+    # and x10 as one stack: that sent walks home wrong (live, Dec 21-22).
+    bars, read = _picture("haste_bars.png"), []
+    for i in range(0, len(bars), 52):
+        f = np.zeros((1529, 640, 3), np.uint8)
+        f[50:102] = bars[i : i + 52]
+        read.append(buffs.read_speed_buffs(f))
+    assert [(b.haste, b.coconut) for b in read] == BARS
+
+
+def test_reads_haste_when_the_screen_goes_dark_or_red():
+    f = _frame_with_haste(3)
+    assert buffs.read_speed_buffs((f * 0.4).astype(np.uint8)).haste == 3
+    red = (f * [0.9, 0.45, 0.45] + [25, 0, 0]).astype(np.uint8)
+    assert buffs.read_speed_buffs(red).haste == 3
 
 
 def test_second_runner_is_coconut_haste():
@@ -153,18 +172,30 @@ def test_hold_lets_go_sooner_under_haste():
     assert inp.log[1][1] - inp.log[0][1] == pytest.approx(1.0, abs=0.02)
 
 
-def test_speed_reader_on_a_route_waits_for_a_steady_change(clock):
+def test_in_the_field_a_drop_in_haste_must_last(clock):
+    # The bar shifts and hides: 69 false drops in one round (Dec 22).
     control = Control(clock=clock.now, sleeper=clock.sleep)
-    none = np.full((1529, 1200, 3), 90, np.uint8)
-    frames = [_frame_with_haste(7), none, none, _frame_with_haste(7)] + [none] * 8
-    r = buffs.SpeedReader(lambda: frames.pop(0), control, 30, every=0.5)
-    assert abs(r() - 1.7) < 1e-9
-    r.steady = 3.0  # a route starts
-    for _ in range(3):  # no haste for two reads, then back: ignored
+    bare, shown = np.full((1529, 1200, 3), 90, np.uint8), [_frame_with_haste(5)]
+    r = buffs.SpeedReader(lambda: shown[0], control, 30, every=0.5)
+    r.patience = 3.0
+    assert abs(r() - 1.5) < 1e-9
+    shown[0] = bare
+    for _ in range(5):
         clock.sleep(0.5)
-        assert abs(r() - 1.7) < 1e-9
-    for _ in range(6):  # haste really gone: not yet believed
-        clock.sleep(0.5)
-        assert abs(r() - 1.7) < 1e-9
-    clock.sleep(0.5)  # 3 s of no haste
+        assert abs(r() - 1.5) < 1e-9 and r.doubt is not None
+    shown[0] = _frame_with_haste(5)
+    clock.sleep(0.5)
+    assert abs(r() - 1.5) < 1e-9 and r.doubt is None
+    shown[0] = bare
+    clock.sleep(0.5)
+    r()
+    r.believe()                         # the walking says so too
     assert r() == 1.0
+    shown[0] = _frame_with_haste(5)
+    clock.sleep(0.5)
+    assert abs(r() - 1.5) < 1e-9        # faster is believed at once
+    shown[0] = bare
+    for _ in range(8):
+        clock.sleep(0.5)
+        last = r()
+    assert last == 1.0                  # it lasted
