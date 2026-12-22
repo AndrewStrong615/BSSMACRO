@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import shutil
 import subprocess
 import threading
 import time
@@ -159,9 +160,14 @@ class Recorder(logging.Handler):
     def _save(self, failure: Failure, lines: list[str]) -> None:
         name = f"{failure.at.replace(':', '')}-{failure.field.replace(' ', '_')}-{failure.check}"
         folder = self.folder / "failures" / name
-        self.film.save(folder, with_leg=failure.check == "home")
-        (folder / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        (folder / "failure.json").write_text(json.dumps(vars(failure), indent=2), encoding="utf-8")
+        try:
+            self.film.save(folder, with_leg=failure.check == "home")
+            (folder / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            (folder / "failure.json").write_text(json.dumps(vars(failure), indent=2), encoding="utf-8")
+        except OSError as exc:
+            # Live (Dec 22) a full disk raised here, in a thread of its own,
+            # while the walk home went on: never let a save take anything down.
+            log.warning("Couldn't save the %s failure at %s: %s", failure.field, failure.at, exc)
 
     def close(self) -> None:
         for saver in self.savers:
@@ -189,6 +195,22 @@ def recording(folder: Path, film: Film):
         recorder.close()
 
 
+MIN_FREE_GB = 3.0           # stop a round below this much free disk
+DISK_CHECK_SECONDS = 15.0
+
+
+def disk_full(folder: Path, min_free_gb: float = MIN_FREE_GB) -> bool:
+    """True when the disk holding ``folder`` has less than ``min_free_gb`` free.
+
+    Live (Dec 22) a round filled the disk: the log and the failure pictures
+    stopped being written and the walk home went on blind.
+    """
+    try:
+        return shutil.disk_usage(folder).free < min_free_gb * 1024**3
+    except OSError:
+        return False
+
+
 def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
          hours: float = 10.0, folder: Path | None = None, engine_factory=Engine) -> Scoreboard:
     """Play the round, live, and score it. Blocks until it is over."""
@@ -213,8 +235,16 @@ def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
         engine.on_task_done = done
         engine.start()
         film.watch(engine.game.screen)
+        deadline = time.monotonic() + hours * 3600
         try:
-            engine.thread.join(hours * 3600)
+            while engine.thread.is_alive() and time.monotonic() < deadline:
+                if disk_full(folder):
+                    log.error("The disk is nearly full (under %g GB free): stopping the round.",
+                              MIN_FREE_GB)
+                    engine.control.stop()
+                    engine.thread.join(60)
+                    break
+                engine.thread.join(min(DISK_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
         finally:
             engine.stop()           # out of time, or Ctrl+C
         board = Scoreboard(recorder.scorer.visits, fields)

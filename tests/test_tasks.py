@@ -234,6 +234,42 @@ def test_engine_starts_and_stops_cleanly(make_game):
     assert not games[0].inp.held
 
 
+def test_any_thread_that_dies_lets_go_of_the_keys(make_game):
+    import threading
+
+    cfg = Config()
+    cfg.reconnect.enabled = False
+    games = []
+
+    def factory(c, control):
+        g = make_game(c)
+        g.control = control
+        g.mover.control = control
+        g.reset_wait = 0.01
+        games.append(g)
+        return g
+
+    engine = Engine(cfg, game_factory=factory)
+    engine.control = Control()
+    before = threading.excepthook
+    try:
+        engine.start()
+        time.sleep(0.3)
+        games[0].inp.keys_down(["w"])
+        assert games[0].inp.held
+
+        def die():
+            raise OSError(28, "No space left on device")
+
+        t = threading.Thread(target=die)
+        t.start()
+        t.join()
+        assert not games[0].inp.held
+    finally:
+        engine.stop()
+        threading.excepthook = before
+
+
 def test_engine_refuses_bad_config():
     cfg = Config()
     cfg.gather.fields = [FieldSlot(name="nowhere")]
