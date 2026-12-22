@@ -121,3 +121,20 @@ def test_the_walk_stays_in_and_keeps_moving(name, world):
     assert score.takes > 75
     assert score.standing / score.seconds < 0.1
     assert score.stops <= 4
+
+
+def test_falling_into_another_field_ends_the_trip():
+    from types import SimpleNamespace
+
+    from bssmacro.tasks.gather import LeaveField
+    from bssmacro.tasks.roam import Roamer
+
+    r = SimpleNamespace(elsewhere=None, ELSEWHERE_SECONDS=8.0)
+    Roamer._fell(r, False, False, 0.0)          # saturator hidden, ground still fits
+    Roamer._fell(r, False, True, 10.0)
+    Roamer._fell(r, True, False, 12.0)          # seen again: we never left
+    Roamer._fell(r, False, False, 30.0)
+    Roamer._fell(r, False, True, 31.0)
+    Roamer._fell(r, False, False, 38.0)
+    with pytest.raises(LeaveField):
+        Roamer._fell(r, False, False, 40.0)

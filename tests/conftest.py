@@ -75,3 +75,15 @@ def _training_files_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(training, "FRAME_DIR", tmp_path / "training" / "frames")
     monkeypatch.setattr(training, "LABEL_DIR", tmp_path / "training" / "labels")
     monkeypatch.setattr(training, "TRIP_LOG", tmp_path / "training" / "trips.jsonl")
+
+
+@pytest.fixture(autouse=True)
+def _no_builtin_model(request, tmp_path, monkeypatch):
+    """The built-in token model takes ~100 ms a frame, and the fake clock asks for hundreds."""
+    if "builtin_model" not in request.keywords:
+        import bssmacro.core.tokens as tokens
+        monkeypatch.setattr(tokens, "BUILTIN_MODEL", tmp_path / "no-model.onnx")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "builtin_model: let this test load the built-in token model")

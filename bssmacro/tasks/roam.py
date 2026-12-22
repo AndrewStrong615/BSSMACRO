@@ -145,6 +145,8 @@ class Roamer:
 
     TICK = 0.03
     LOOK_EVERY = 0.1
+    LOOK_LATEST = 0.35      # looks wait for a corner to pass, but no longer than this
+    ELSEWHERE_SECONDS = 8.0 # everything changed and no saturator for this long: we fell
     ARRIVE = 1.2            # studs from a corner that counts as there
     PLAN_TOKENS = 6         # tokens the walk is planned over at once
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
@@ -179,6 +181,8 @@ class Roamer:
         self.odd_fixes = 0
         self.fixed_at = now
         self.replan = True
+        self.look_cost = 0.1                        # how long a look takes, as measured
+        self.elsewhere: float | None = None         # since when nothing fits our map
         self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
 
     # ------------------------------------------------------------- walking
@@ -249,19 +253,52 @@ class Roamer:
         return True
 
     def _look(self) -> None:
-        frame = self.game.grab()
+        begun = self.now()
+        full = self.game.grab()
         self._count()
         now = self.last_look = self.now()
-        self._locate(frame)
+        # Half the pixels each way is plenty for everything but the tokens,
+        # and four times as quick.
+        frame = full[::2, ::2] if full.shape[1] >= 1600 else full
+        located = self._locate(frame)
         pose = self.mover.offset
+        restarts = self.map.restarts
         fits = self.map.observe(frame, pose, now)
+        self._fell(located, self.map.restarts > restarts, now)
         self._feet(frame, now)
         self._walls(frame, now)
         if self.looker.idle and fits:
-            self.looker.start(frame, (pose, frame.shape[:2], now))
+            self.looker.start(full, (pose, full.shape[:2], now))
         done = self.looker.poll()
         if done is not None:
             self._tokens(*done)
+        self.look_cost += 0.2 * (min(0.3, self.now() - begun) - self.look_cost)
+
+    def _fell(self, located: bool, new_map: bool, now: float) -> None:
+        """Dropping off a ledge lands us in another field (clover sits above
+        blue flower): the ground no longer fits our map at all and our
+        saturator is gone. Nothing there helps, so go back to the hive."""
+        if located:
+            self.elsewhere = None
+        elif new_map and self.elsewhere is None:
+            self.elsewhere = now
+        elif self.elsewhere is not None and now - self.elsewhere > self.ELSEWHERE_SECONDS:
+            from .gather import OFF_FIELD_REASON, LeaveField
+            log.info("Everything around us changed and our saturator is gone: "
+                     "we're in another field.")
+            raise LeaveField(OFF_FIELD_REASON)
+
+    def _look_due(self) -> bool:
+        """Keys can't change while we look, so don't start one just before a corner."""
+        since = self.now() - self.last_look
+        if since < self.LOOK_EVERY:
+            return False
+        if since >= self.LOOK_LATEST or not self.path:
+            return True
+        x, z = self.mover.offset
+        dx, dz = abs(self.path[0][0] - x), abs(self.path[0][1] - z)
+        leg = min(dx, dz) * 1.414 or max(dx, dz)        # until the keys next change
+        return leg / max(1.0, self.mover.walkspeed) > self.look_cost
 
     def _tokens(self, found, tag) -> None:
         (px, pz), (h, w), taken = tag
@@ -415,7 +452,7 @@ class Roamer:
     # ---------------------------------------------------------------- loop
     def step(self) -> None:
         self.trip.check()
-        if self.now() - self.last_look >= self.LOOK_EVERY:
+        if self._look_due():
             self._look()
         self._count()
         for s in self.memory.touched(*self.mover.offset, self.now()):

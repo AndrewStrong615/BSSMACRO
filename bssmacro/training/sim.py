@@ -67,7 +67,7 @@ class World:
     recall: float = 0.8             # chance the finder reports a token on one look
     false_per_look: float = 0.05    # made-up tokens per look
     look_seconds: float = 0.35      # time one look takes the token finder
-    grab_seconds: float = 0.04      # time one screenshot takes
+    grab_seconds: float = 0.10      # time one screenshot, and reading it, takes
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us

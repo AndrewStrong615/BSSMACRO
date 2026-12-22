@@ -59,6 +59,7 @@ class FieldMap:
         self.now = 0.0
         self.looks = 0
         self.odd_looks = 0
+        self.restarts = 0
         self._safe: np.ndarray | None = None
         self._field: np.ndarray | None = None
 
@@ -106,6 +107,7 @@ class FieldMap:
                 if self.odd_looks < self.ODD_LOOKS:
                     return False
                 self.votes[:] = 0.0
+                self.restarts += 1
         self.odd_looks = 0
         # Bees, bubbles and light hide the ground for a moment: average over looks.
         self.votes[seen] = np.clip(self.votes[seen] * 0.85 + mean[seen] * 0.5, -3.0, 3.0)

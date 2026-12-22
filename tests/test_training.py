@@ -555,6 +555,7 @@ def test_precise_mark_rings_are_drawn_only_when_asked_for(tmp_path):
     assert flat.shape[0] < flat.shape[1]
 
 
+@pytest.mark.builtin_model
 def test_the_built_in_token_model_loads_and_looks():
     pytest.importorskip("cv2")
     from bssmacro.core import tokens
