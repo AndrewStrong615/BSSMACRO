@@ -1,0 +1,47 @@
+{
+  "commit": "53ac39afd3cb40f6edfc575a92db984e8c841deb",
+  "changed": false,
+  "started": "2026-12-22 12:53",
+  "fields": [
+    "stump"
+  ],
+  "laps": 1,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "0 of 1 fields pass.",
+  "results": {
+    "stump": {
+      "visits": 1,
+      "tokens_a_minute": 24.193548387096776,
+      "share_taken": null,
+      "arrive": true,
+      "stay": true,
+      "tokens": false,
+      "moving": false,
+      "home": true
+    }
+  },
+  "problems": [
+    {
+      "field": "stump",
+      "check": "moving",
+      "cause": "kept bumping into something",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "12:56:32"
+      ]
+    },
+    {
+      "field": "stump",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "12:58:13"
+      ]
+    }
+  ]
+}

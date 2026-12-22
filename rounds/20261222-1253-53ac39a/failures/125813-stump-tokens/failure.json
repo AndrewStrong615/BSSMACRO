@@ -1,0 +1,6 @@
+{
+  "field": "stump",
+  "check": "tokens",
+  "cause": "picked up too few tokens",
+  "at": "12:58:13"
+}
