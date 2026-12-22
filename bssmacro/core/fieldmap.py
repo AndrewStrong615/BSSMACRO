@@ -53,6 +53,8 @@ class FieldMap:
 
     SPARE = 4.0         # studs a field may look bigger than it's said to be
     TWIN = 150          # squares of flowers that make a field of their own
+    BESIDE = 30.0       # studs from where we landed to a field we may have meant
+    SETTLED = 10        # looks that must agree on which of two fields is ours
 
     def __init__(self, size: tuple[float, float], margin: int | None = None,
                  white: bool | None = None):
@@ -62,6 +64,7 @@ class FieldMap:
         self.white = white
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
+        self.agreed = 0                     # looks in a row that said ours is where we are
         self.margin = self.MARGIN if margin is None else margin
         self.home = HALF, HALF              # the square the field is joined to
         self.flower_share = 1.0             # how much of the last look was flowers
@@ -158,7 +161,12 @@ class FieldMap:
 
         The route to cactus stops on the grass between it and pumpkin, and
         the nearest flowers were now one's, now the other's: we stood between
-        them for 10 of 18 seconds (Dec 22)."""
+        them for 10 of 18 seconds (Dec 22).
+
+        That's settled in the first seconds. Later ours has holes where the
+        flowers are used up, and is in pieces: then two fields farther off
+        were compared, one of them became ours, and we walked there from the
+        middle of cactus (live, Dec 22)."""
         if vision.cv2 is None:
             return
         size = int(xs[1] - xs[0])
@@ -176,23 +184,43 @@ class FieldMap:
         n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(beds.astype(np.uint8),
                                                                    connectivity=4)
         big = [i for i in range(1, n) if stats[i, vision.cv2.CC_STAT_AREA] >= self.TWIN]
-        if len(big) < 2:
+        if self.agreed >= self.SETTLED:
+            self._part_twin(lab, big)
             return
         # The two nearest; others are farther off than the strip is wide.
         rows, cols = np.nonzero(beds)
         far = (rows - self.home[0]) ** 2 + (cols - self.home[1]) ** 2
-        big.sort(key=lambda i: far[lab[rows, cols] == i].min())
+        off = {i: far[lab[rows, cols] == i].min() for i in big}
+        big = sorted((i for i in big if off[i] <= (self.BESIDE / CELL) ** 2), key=off.get)
+        if len(big) < 2:
+            return
         white = {i: float(self.pale[lab == i].mean()) for i in big[:2]}
         ours = max(white, key=white.get) if self.white else min(white, key=white.get)
         if min(white.values()) > 0.7 * max(white.values()):
             return                          # too alike to tell
         self.other = _grow(np.isin(lab, [i for i in big[:2] if i != ours]), self.NECK // 2)
         if lab[self.home] == ours:
+            self.agreed += 1
             return
+        self.agreed = 0
         mine = lab[rows, cols] == ours
         i = int(np.argmin(np.where(mine, far, np.inf)))
         self.home = int(rows[i]), int(cols[i])
         self._safe = self._field = None
+
+    def _part_twin(self, lab: np.ndarray, big: list[int]) -> None:
+        """Keep the flowers of the other kind out of our field."""
+        ours = lab[self.home]
+        if ours not in big:
+            return
+        mine = float(self.pale[lab == ours].mean())
+        others = []
+        for i in big:
+            its = float(self.pale[lab == i].mean())
+            low, high = (its, mine) if self.white else (mine, its)
+            if low <= 0.7 * high:
+                others.append(i)
+        self.other = _grow(np.isin(lab, others), self.NECK // 2)
 
     def restart(self, pose: tuple[float, float]) -> None:
         """Forget the ground: read the field round ``pose`` afresh."""
@@ -200,6 +228,7 @@ class FieldMap:
         self.plain[:] = 0.0
         self.pale[:] = 0.0
         self.other = None
+        self.agreed = 0
         self.home = self.cell(*pose)
         self.restarts += 1
         self._safe = self._field = None

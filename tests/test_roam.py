@@ -717,10 +717,23 @@ def test_a_field_is_never_taken_to_be_bigger_than_it_is():
     assert min(np.ptp(rows), np.ptp(cols)) * 2 <= 40 + 10
 
 
+def test_once_settled_ours_isnt_swapped_for_a_field_farther_off():
+    # Cactus' flowers were used up and in pieces, so two other fields were
+    # compared, and we walked over the grass to one of them (Dec 22).
+    m = seen(two_beds(), looks=12, m=FieldMap((144, 72), None, False))
+    assert m.home[0] > 56 and m.is_safe(0, 20)
+    home, left = m.home, m.votes[60:71, 51:62].copy()
+    m.votes[:71] = -1.0                         # all but one patch, which is too small
+    m.votes[60:71, 51:62] = left                # to pass for a field
+    for _ in range(12):
+        m.observe(two_beds(up_white=0.2, down_white=0.95), (0.0, 75.0), 0.0)
+    assert m.home == home and m.is_safe(0, 20) and not m.on_field(0, 95)
+
+
 def test_the_next_fields_flowers_are_left_out():
     # Joined to ours at one side, where a plant hides the strip between them.
     f = two_beds(up_white=0.5, down_white=0.5, strip=(16, 20))
-    k, h, w = 2560 / 1280 * 0.057, 764, 1280
+    k, h = 2560 / 1280 * 0.057, 764
     zz = (h / 2 - np.arange(h)) * k
     whole = field_frame(left=-50, right=50, up=34, down=-34)
     f[(zz > 15) & (zz < 21), 330:560] = whole[(zz > 15) & (zz < 21), 330:560]
