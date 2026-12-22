@@ -92,10 +92,11 @@ class FieldMap:
 
     # --------------------------------------------------------------- looks
     def observe(self, frame: np.ndarray, pose: tuple[float, float], now: float,
-                learn: bool = True, ground=None) -> bool:
+                learn: bool = True, ground=None, zoom: float = 1.0) -> bool:
         """Add what ``frame``, taken standing at ``pose``, shows of the ground
         (``learn`` off: only note what's round us, as ``pose`` is a guess).
-        ``ground`` is what ``vision.ground_grid`` made of it, if that's known.
+        ``ground`` is what ``vision.ground_grid`` made of it, if that's known,
+        and ``zoom`` how much too close the camera was before ``vision.shrink``.
 
         Returns False (and learns nothing) when the look doesn't fit the map:
         under a big leaf the game pulls the camera in close for a moment
@@ -105,7 +106,10 @@ class FieldMap:
         self.now = now
         ground, xs, ys = ground or vision.ground_grid(frame)
         self.view = ground, xs, ys, frame.shape
-        self.flower_share = float((ground > 0).mean())
+        # Taken from close by, the picture fills only the middle of the frame.
+        # Twice too close is a quarter of it, which passed for no flowers and
+        # ended trips on mushroom in the middle of the field (Dec 22).
+        self.flower_share = min(1.0, float((ground > 0).mean()) * max(1.0, zoom) ** 2)
         if not learn:
             self._safe = None
             return False

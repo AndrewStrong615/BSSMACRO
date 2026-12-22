@@ -449,6 +449,43 @@ def test_a_camera_pushed_in_close_is_noticed(times):
         assert vision.zooms(vision.shrink(closer(flat, times), seen_as))[0] == 1.0
 
 
+def test_a_honeystorms_haze_is_taken_off():
+    clear = field_frame(-80, 80, 80, -80)
+    clear[500:600, 450:850] = 5             # something dark is always in sight
+    hazy = (clear * 0.5 + np.array([255, 245, 140]) * 0.5).astype(np.uint8)
+    assert vision.clear_haze(clear) is clear
+    back = vision.clear_haze(hazy)
+    assert np.abs(back.astype(int) - clear).mean() < 12
+    m = seen(back, looks=1)
+    assert m.flower_share > 0.9 * seen(clear, looks=1).flower_share
+
+
+def test_a_close_camera_shows_as_many_flowers():
+    flat = field_frame(-80, 80, 80, -80)
+    usual = seen(flat, looks=1).flower_share
+    m = FieldMap((104, 104))
+    m.observe(vision.shrink(closer(flat, 2.6), 2.6), (0.0, 0.0), 0.0, zoom=2.6)
+    assert m.flower_share == pytest.approx(usual, rel=0.2)
+
+
+def test_not_knowing_its_place_it_goes_back_to_where_it_did():
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
+    r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
+    seen(field_frame(-60, 60, 60, -60), m=r.map)
+    r.start, r.tracked_at, r.heading = (0.0, 0.0), 0.0, (0, 0)
+    r.clear, r.dim = [(-10.0, 20.0), (20.0, 4.0), (1.0, 1.0), (14.0, -14.0)], [(14.0, -14.0)]
+    r._plan()       # not the last, where it's dim, nor the one before, where we are
+    assert r.path[-1] == pytest.approx((20.0, 4.0), abs=2.0)
+    r.path = []
+    r._plan()
+    assert r.path[-1] == pytest.approx((-10.0, 20.0), abs=2.0)
+
+
 def test_plain_ground_shows_no_zoom():
     assert vision.zooms(np.full((764, 1280, 3), (80, 140, 55), np.uint8)) == [1.0]
 
