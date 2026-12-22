@@ -730,6 +730,17 @@ def test_once_settled_ours_isnt_swapped_for_a_field_farther_off():
     assert m.home == home and m.is_safe(0, 20) and not m.on_field(0, 95)
 
 
+def test_the_edge_shows_on_one_side_when_a_plant_hides_it_on_the_other():
+    # Cactus and strawberry above it: the strip between them only showed on the
+    # right, and the box slid up to take in strawberry's first row (Dec 22).
+    m = FieldMap((132, 72), 3)
+    m.votes[:] = -1.0
+    m.votes[54:110, 26:93] = 1.0                    # bottom at -4, strawberry joined on top
+    m.votes[90:93, 60:93] = -1.0                    # the strip, where it shows: from 68 up
+    m.votes[54:57, 26:60] = 0.0                     # used up, or under a glow
+    assert m.is_safe(0, 58) and not m.on_field(-20, 72) and not m.is_safe(-20, 66)
+
+
 def test_the_next_fields_flowers_are_left_out():
     # Joined to ours at one side, where a plant hides the strip between them.
     f = two_beds(up_white=0.5, down_white=0.5, strip=(16, 20))

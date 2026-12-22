@@ -177,3 +177,12 @@
   - 20261222-1503-d612ec7 15:12:05
   frames: rounds/20261222-1503-d612ec7/failures/151205-pumpkin-home
   state: open
+- id: cactus-stay-1222-3
+  field: cactus
+  check: stay
+  cause: stepped off the top edge into strawberry, taken for more of cactus
+  seen:
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  frames: rounds/20261222-1503-d612ec7/film/cactus_off1
+  state: fixed

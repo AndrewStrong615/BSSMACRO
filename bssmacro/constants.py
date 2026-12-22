@@ -7,26 +7,26 @@ PLACE_ID = 1537690962  # Bee Swarm Simulator
 # Base walk speed in studs per second before haste, gear and buffs.
 BASE_WALKSPEED = 16.0
 
-# Every field the macro knows about. ``size`` is the approximate size in
+# Every field the macro knows about. ``size`` is the size in
 # flowers (1 flower = 4 studs). ``color`` is the dominant pollen color.
 FIELDS: dict[str, dict] = {
-    "sunflower":    {"size": (34, 20), "color": "white", "zone": 0},
+    "sunflower":    {"size": (33, 20), "color": "white", "zone": 0},
     "dandelion":    {"size": (36, 18), "color": "white", "zone": 0},
-    "mushroom":     {"size": (32, 24), "color": "red",   "zone": 0},
-    "blue flower":  {"size": (40, 16), "color": "blue",  "zone": 0},
-    "clover":       {"size": (30, 26), "color": "mixed", "zone": 0},
-    "strawberry":   {"size": (24, 26), "color": "red",   "zone": 5},
-    "spider":       {"size": (30, 26), "color": "white", "zone": 5},
-    "bamboo":       {"size": (38, 22), "color": "blue",  "zone": 5},
-    "pineapple":    {"size": (32, 24), "color": "white", "zone": 10},
-    "stump":        {"size": (26, 26), "color": "mixed", "zone": 10},
-    "cactus":       {"size": (36, 18), "color": "mixed", "zone": 15},
-    "pumpkin":      {"size": (34, 18), "color": "white", "zone": 15},
-    "pine tree":    {"size": (28, 34), "color": "blue",  "zone": 15},
-    "rose":         {"size": (32, 22), "color": "red",   "zone": 15},
-    "mountain top": {"size": (26, 26), "color": "mixed", "zone": 25},
-    "pepper":       {"size": (26, 30), "color": "red",   "zone": 35},
-    "coconut":      {"size": (32, 24), "color": "white", "zone": 35},
+    "mushroom":     {"size": (32, 23), "color": "red",   "zone": 0},
+    "blue flower":  {"size": (43, 17), "color": "blue",  "zone": 0},
+    "clover":       {"size": (29, 26), "color": "mixed", "zone": 0},
+    "strawberry":   {"size": (22, 26), "color": "red",   "zone": 5},
+    "spider":       {"size": (28, 26), "color": "white", "zone": 5},
+    "bamboo":       {"size": (39, 18), "color": "blue",  "zone": 5},
+    "pineapple":    {"size": (33, 23), "color": "white", "zone": 10},
+    "stump":        {"size": (27, 27), "color": "mixed", "zone": 10},
+    "cactus":       {"size": (33, 18), "color": "mixed", "zone": 15},
+    "pumpkin":      {"size": (33, 17), "color": "white", "zone": 15},
+    "pine tree":    {"size": (23, 31), "color": "blue",  "zone": 15},
+    "rose":         {"size": (31, 20), "color": "red",   "zone": 15},
+    "mountain top": {"size": (24, 28), "color": "mixed", "zone": 25},
+    "pepper":       {"size": (21, 27), "color": "red",   "zone": 35},
+    "coconut":      {"size": (30, 21), "color": "white", "zone": 35},
 }
 
 # Cooldowns (seconds) of collectibles. Approximate: check them in game and
