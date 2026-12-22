@@ -37,6 +37,7 @@ def draw_backpack(frame: np.ndarray, pct: int, offset=(62, 6)) -> np.ndarray:
     step = min(100, max(0, int(round(pct / 5.0)) * 5))
     color = dict(BACKPACK_COLORS)[step]
     x, y = w // 2 + offset[0], offset[1]
+    frame[max(0, y - 5):y + 6, x - 24:x + 24] = (200, 200, 200)   # the pollen box (under the 215 of text)
     frame[max(0, y - 3):y + 4, x - 20:x + 20] = color
     return frame
 
