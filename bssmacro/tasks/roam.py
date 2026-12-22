@@ -282,7 +282,7 @@ class Roamer:
 
     TICK = 0.03
     LOOK_EVERY = 0.1
-    LOST_PLACE = 7.0        # seconds without knowing our place before giving up (twice with flowers)
+    LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
@@ -359,6 +359,7 @@ class Roamer:
         self.lost_from: tuple | None = None         # where we were when we last lost our place
         self.dim: list[tuple[float, float]] = []    # where that's down to the camera
         self.lost_way = 0                           # spots walked to, not knowing our place
+        self.clear: list[tuple[float, float]] = []  # places we knew, with nothing over the camera
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
         self.looked_before = now
@@ -508,7 +509,7 @@ class Roamer:
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
-        flat = vision.flatten(frame)
+        flat = vision.clear_haze(vision.flatten(frame))
         zoom, *others = vision.zooms(flat)
         return View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
@@ -694,7 +695,8 @@ class Roamer:
         self.looked_before, self.newest = look.at, look.full
         pose = self.mover.x - self.since[0], self.mover.z - self.since[1]
         restarts = self.map.restarts
-        fits = self.map.observe(look.flat, pose, now, learn=self.tracked, ground=look.ground)
+        fits = self.map.observe(look.flat, pose, now, learn=self.tracked, ground=look.ground,
+                                zoom=look.zoom)
         self._brake()
         log.debug("Roam at (%.1f, %.1f) heading %s, %s%s, %.0f ms old, pace %.2f", *pose,
                   self.heading, "tracked" if self.tracked else "keys only",
@@ -704,6 +706,8 @@ class Roamer:
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
         self._dims(look.zoom, pose, now)
+        if self.tracked and look.zoom < self.CLOSE:
+            self.clear = [c for c in self.clear if math.dist(c, pose) >= 8.0][-7:] + [pose]
         self._lost(look.red, self.tracked, now)
         self._feet(look.off, now)
         self._walls(now)
@@ -749,7 +753,9 @@ class Roamer:
         elif now - self.flowerless > self.LOST_SECONDS * (2 if close else 1):
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        patience = self.LOST_PLACE * (2 if close or self.map.flower_share >= 0.2 else 1)
+        # One look without flowers says little: go by the last few seconds.
+        flowers = self.flowerless is None or now - self.flowerless < 3.0
+        patience = self.LOST_PLACE * (1 + close + flowers)
         if self.had_flowers and now - self.tracked_at > patience:
             log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
@@ -955,12 +961,16 @@ class Roamer:
             # Going on for tokens on a guess took us farther and farther off
             # (sunflower, Dec 22). The middle is the best place to be found.
             # Round it, not on it: under a giant mushroom the camera stays close.
+            # Better still is where we last knew our place with nothing in the
+            # way of the camera; mushroom's middle is all caps (live, Dec 22).
             mx, mz = self.map.middle
+            spots = [c for c in reversed(self.clear) if not self._is_dim(*c)][:4]
+            spots += [(mx, mz + 12), (mx + 12, mz), (mx, mz - 12), (mx - 12, mz)]
             if self.goal is None and self.path and self.lost_way and self._way_is_safe():
                 return
-            for _ in range(5):
-                n = self.lost_way = self.lost_way + 1
-                to = self.map.nearest_safe(mx + (0, 12, 0, -12)[n % 4], mz + (12, 0, -12, 0)[n % 4])
+            for _ in range(len(spots)):
+                to = self.map.nearest_safe(*spots[self.lost_way % len(spots)])
+                self.lost_way += 1
                 if math.hypot(to[0] - here[0], to[1] - here[1]) > 4.0:
                     break
             self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]

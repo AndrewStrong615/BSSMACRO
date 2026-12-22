@@ -1239,6 +1239,24 @@ def _overlap(shape: tuple[int, int]) -> np.ndarray:
     return np.maximum(_moved_over_itself(np.ones(shape, np.float32)), 1.0)
 
 
+def clear_haze(flat: np.ndarray) -> np.ndarray:
+    """``flat`` without the yellow haze of a honeystorm, half as strong as the
+    picture itself. Under it no colour looked like a flower's, and a trip was
+    given up in the middle of blue flower (live, Dec 22)."""
+    if cv2 is None:
+        return flat
+    h, w = flat.shape[:2]
+    some = flat[h // 6:h * 5 // 6:6, w // 3:w * 5 // 6:6].reshape(-1, 3)
+    # Something black is always in sight: what's left of it is the haze.
+    r, g, b = np.percentile(some[some.max(axis=1) > 0], 2, axis=0) if some.any() else (0, 0, 0)
+    if min(r, g) < 70 or b > 0.75 * min(r, g):
+        return flat
+    left = max(0.3, 1.0 - r / 255.0)
+    level = np.arange(256, dtype=np.float32)[:, None]
+    table = np.clip((level - [r, g, b]) / left, 0, 255).astype(np.uint8)
+    return cv2.LUT(flat, table[None].transpose(1, 0, 2).reshape(256, 1, 3))
+
+
 def shrink(flat: np.ndarray, times: float) -> np.ndarray:
     """``flat``, taken ``times`` too close, as it would look from the usual
     height: smaller, with black (unknown) round it."""
