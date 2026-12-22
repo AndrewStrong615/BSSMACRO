@@ -1,0 +1,111 @@
+{
+  "commit": "98b99fa0f70c1bc9a393b2b686e59c29752cbe8f",
+  "changed": false,
+  "started": "2026-12-22 13:13",
+  "fields": [
+    "mushroom",
+    "blue flower",
+    "stump",
+    "cactus",
+    "pumpkin"
+  ],
+  "laps": 1,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "3 of 5 fields pass.",
+  "results": {
+    "mushroom": {
+      "visits": 1,
+      "tokens_a_minute": 36.373056994818654,
+      "share_taken": 35.8974358974359,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": false
+    },
+    "blue flower": {
+      "visits": 1,
+      "tokens_a_minute": 45.4054054054054,
+      "share_taken": 24.455205811138015,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "stump": {
+      "visits": 1,
+      "tokens_a_minute": 28.105263157894736,
+      "share_taken": 30.481283422459892,
+      "arrive": true,
+      "stay": true,
+      "tokens": false,
+      "moving": true,
+      "home": true
+    },
+    "cactus": {
+      "visits": 1,
+      "tokens_a_minute": 27.243243243243242,
+      "share_taken": 18.133333333333333,
+      "arrive": true,
+      "stay": false,
+      "tokens": false,
+      "moving": true,
+      "home": true
+    },
+    "pumpkin": {
+      "visits": 1,
+      "tokens_a_minute": 32.03007518796993,
+      "share_taken": 10.56338028169014,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    }
+  },
+  "problems": [
+    {
+      "field": "cactus",
+      "check": "stay",
+      "cause": "stepped off the edge",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:36:07"
+      ]
+    },
+    {
+      "field": "mushroom",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:20:42"
+      ]
+    },
+    {
+      "field": "cactus",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:36:19"
+      ]
+    },
+    {
+      "field": "stump",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:31:02"
+      ]
+    }
+  ]
+}
