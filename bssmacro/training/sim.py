@@ -266,14 +266,14 @@ class PretendField(TokenDetector):
         img[:] = (80, 140, 55)
         m = int(self.margin / STUDS_PER_PIXEL)
         fz, fx = nz - 2 * m, nx - 2 * m
-        tile = round(constants.STUDS_PER_FLOWER / STUDS_PER_PIXEL)
+        tile = constants.STUDS_PER_FLOWER / STUDS_PER_PIXEL
         petals = np.array([(230, 235, 225), (60, 85, 215), (215, 45, 40)], np.uint8)
-        colour = petals[rng.integers(0, 3, (fz // tile + 1, fx // tile + 1))]
+        colour = petals[rng.integers(0, 3, (int(fz // tile) + 1, int(fx // tile) + 1))]
         field = np.empty((fz, fx, 3), np.uint8)
         field[:] = (58, 150, 72)
         yy, xx = np.mgrid[:fz, :fx]
         flower = (yy % tile - tile / 2) ** 2 + (xx % tile - tile / 2) ** 2 < (0.3 * tile) ** 2
-        field[flower] = colour[yy // tile, xx // tile][flower]
+        field[flower] = colour[(yy // tile).astype(int), (xx // tile).astype(int)][flower]
         img[m:m + fz, m:m + fx] = field
         img += rng.integers(0, 5, img.shape, dtype=np.uint8)
         px, pz = self._pixel(*self.home)

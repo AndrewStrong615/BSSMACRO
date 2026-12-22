@@ -406,7 +406,7 @@ def closer(img, times):
     return cv2.warpAffine(img, move, (w, h))
 
 
-@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6])
+@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5])
 def test_a_camera_pushed_in_close_is_noticed(times):
     flat = field_frame(-80, 80, 80, -80)
     seen_as = vision.zooms(closer(flat, times))[0]
