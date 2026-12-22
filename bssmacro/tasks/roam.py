@@ -462,7 +462,7 @@ class Roamer:
         at = self.mosaic.find(look.picture, guess, reach)
         spot = self._saturator(look, at or (x, z))
         if at is not None and spot is not None \
-                and math.hypot(at[0] - spot[0], at[1] - spot[1]) > 4.0:
+                and math.hypot(at[0] - spot[0], at[1] - spot[1]) > self._slack(at):
             # Tiles look much alike on stump, and a wrong match a few tiles
             # off then fits its own mistakes. The saturator settles it, if it
             # says the same again: rings and bubbles don't.
@@ -497,6 +497,13 @@ class Roamer:
                 if 0.6 < k < 1.6:
                     self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
 
+    def _slack(self, at: tuple[float, float]) -> float:
+        """Studs the saturator and the flowers may differ on where we are.
+        They differ by 4 to 5 studs when it stands 30-70 studs off (live,
+        Dec 22), and going back and forth between them lost us our place."""
+        far = math.hypot(at[0] - self.start[0], at[1] - self.start[1]) if self.start else 0.0
+        return 4.0 + 0.05 * far
+
     def _saturator(self, look: View, near: tuple[float, float]) -> tuple[float, float] | None:
         """Where the saturator says the look was taken (None: can't tell), and
         note where it stands: that's where the way home starts."""
@@ -523,7 +530,7 @@ class Roamer:
         best = min(said, key=lambda p: math.hypot(p[0] - near[0], p[1] - near[1]))
         off = best[0] - near[0], best[1] - near[1]
         before, self.says = self.says, off
-        if math.hypot(*off) <= 4.0:
+        if math.hypot(*off) <= self._slack(near):
             return best
         # Far from where we think we are: only if it was as far off last time.
         if before is None or math.hypot(off[0] - before[0], off[1] - before[1]) > 3.0:
