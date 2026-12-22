@@ -740,6 +740,12 @@ class Roamer:
         except LeaveField as leave:
             if leave.reason not in (OFF_FIELD_REASON, "disconnected"):
                 self._go_home()
+            x, z = self.mover.offset
+            sx, sz = self.start or (0.0, 0.0)
+            log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
+                     "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
+                     "the saturator" if self.start else "where we landed",
+                     "known" if self.now() - self.tracked_at < 1.0 else "guessed")
             if self.start is not None:      # from here on the saturator is (0, 0) again
                 self.mover.x -= self.start[0]
                 self.mover.z -= self.start[1]

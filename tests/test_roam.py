@@ -267,7 +267,8 @@ def test_blue_lights_round_the_saturator_dont_move_us():
     assert score.turns / score.seconds * 60 < 170       # it was over 200 while it re-aimed all the time
 
 
-def test_the_trip_ends_where_the_walk_home_starts(monkeypatch):
+def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
+    caplog.set_level("INFO")
     from bssmacro.tasks import gather
 
     ends = []
@@ -277,3 +278,5 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch):
         score = sim.run_trip("clover", minutes=0.5, seed=seed)
         assert score.lost == 0
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
+    said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
+    assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
