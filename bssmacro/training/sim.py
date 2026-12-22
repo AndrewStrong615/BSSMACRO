@@ -302,6 +302,8 @@ class PretendField(TokenDetector):
                 by = sz - y0 + int(math.sin(a) * self.world.ring / STUDS_PER_PIXEL)
                 if 8 <= bx < W - 8 and 8 <= by < H - 8:
                     out[by - 7:by + 7, bx - 5:bx + 5] = vision.SATURATOR_RGB
+        if vision.view() is vision.VIEWS["overview"] and vision.cv2 is not None:
+            out = vision.unflatten(out)     # the real camera leans a little
         out[:15] = 30
         if self.world.hidden and random.Random(int(self.t * 2)).random() < self.world.hidden:
             out[np.abs(out.astype(int) - vision.SATURATOR_RGB).max(axis=2) < 40] = 120
@@ -318,6 +320,11 @@ class PretendField(TokenDetector):
     def turned(self, key: str) -> None:
         self.yaw += {".": 1, ",": -1}.get(key, 0)
 
+    @staticmethod
+    def _on_screen(x: float, y: float) -> tuple[float, float]:
+        return vision.flat_point(x, y, (H, W), back=True) \
+            if vision.view() is vision.VIEWS["overview"] else (x, y)
+
     def detect(self, frame) -> list[Token]:
         world, rng = self.world, self.rng
         a = math.radians(45 * self.yaw)
@@ -332,6 +339,7 @@ class PretendField(TokenDetector):
                 d.reach = d.reach or d.seen
             sx = (dx * ca - dz * sa + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL + 0.5 * W
             sy = ANCHOR[1] * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL
+            sx, sy = self._on_screen(sx, sy)
             if not (0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H):
                 continue
             d.in_view = True
@@ -342,7 +350,8 @@ class PretendField(TokenDetector):
                                  rng.uniform(0.5, 0.95)))
         for x, z in self.signs:
             dx, dz = x - self.x, z - self.z
-            sx, sy = dx / STUDS_PER_PIXEL + 0.5 * W, ANCHOR[1] * H - dz / STUDS_PER_PIXEL
+            sx, sy = self._on_screen(dx / STUDS_PER_PIXEL + 0.5 * W,
+                                     ANCHOR[1] * H - dz / STUDS_PER_PIXEL)
             if self.roaming and 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
                     and rng.random() < world.recall:
                 out.append(Token(int(sx), int(sy), 8, "generic", 0.7))

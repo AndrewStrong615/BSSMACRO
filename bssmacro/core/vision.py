@@ -9,6 +9,7 @@ installed and quietly reports "not found" when it is not.
 from __future__ import annotations
 
 import logging
+import math
 from functools import lru_cache
 from pathlib import Path
 
@@ -873,81 +874,52 @@ def mob_bars(frame: np.ndarray) -> list[tuple[float, float]]:
     return out
 
 
-SHIFT_WIDTH = 320       # pixels across the small pictures ``ground_shift`` compares
-SHIFT_TRUST = 1.35      # the best match must beat the next best by this much
+# The overview camera isn't quite straight down: the game stops it 10 degrees
+# short. Taking it for straight down put things near the edges of the window up
+# to 15% (6-8 studs) out, so looks never fitted together (roam3, Dec 21; matched
+# picture details agree 2-6 times as often once the tilt is taken out).
+OVERVIEW_TILT = math.tan(math.radians(10.0))
+OVERVIEW_FOV = 70.0     # degrees, up and down the window
 
 
-def ground_view(frame: np.ndarray) -> np.ndarray | None:
-    """A small picture of the ground for :func:`ground_shift` (overview camera).
+@lru_cache(maxsize=8)
+def _flat_matrix(w: int, h: int) -> np.ndarray:
+    """Window pixels to pixels of a picture taken from straight above."""
+    lens = h / 2 / math.tan(math.radians(OVERVIEW_FOV / 2))
+    lean = math.sqrt(1 + OVERVIEW_TILT ** 2)
+    middle = np.array([[1, 0, -w / 2], [0, 1, -h / 2], [0, 0, 1.0]])
+    tilt = np.array([[1, 0, 0], [0, lean, 0], [0, OVERVIEW_TILT / lens, 1.0]])
+    return np.linalg.inv(middle) @ tilt @ middle
 
-    Whatever stays put on screen is faded out: the bars, our character, and
-    the bee info card the game opens in the middle when a bee is clicked. With
-    the card left in, every look seemed to stand still, and pine tree got 30
-    wall stops that weren't there (live, Dec 21).
-    """
+
+def flatten(frame: np.ndarray) -> np.ndarray:
+    """An overview frame as if taken from straight above: every stud of ground
+    is as many pixels everywhere. The game's bars and what's out of sight are
+    black, which the ground checks take for unknown."""
     if cv2 is None:
-        return None
+        return frame
     h, w = frame.shape[:2]
-    size = SHIFT_WIDTH, int(round(SHIFT_WIDTH * h / w))
-    g = cv2.cvtColor(cv2.resize(frame[..., :3], size, interpolation=cv2.INTER_AREA),
-                     cv2.COLOR_RGB2GRAY).astype(np.float32)
-    g = np.clip(g - cv2.GaussianBlur(g, (0, 0), 6), -40, 40)
-    return (g * _still_parts(size))[int(0.09 * size[1]):int(0.88 * size[1])]
+    img = frame[..., :3].copy()
+    img[:int(0.09 * h)] = 0
+    img[int(0.87 * h):] = 0
+    return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
 
 
-@lru_cache(maxsize=4)
-def _still_parts(size: tuple[int, int]) -> np.ndarray:
-    w, h = size
-    m = np.ones((h, w), np.float32)
-    for top, bottom, left, right in ((0, 0.12, 0, 1), (0.86, 1, 0, 1),      # the bars
-                                     (0.27, 0.47, 0.43, 0.59),              # the info card
-                                     (0.44, 0.58, 0.47, 0.53)):             # us
-        m[int(top * h):int(bottom * h), int(left * w):int(right * w)] = 0
-    return cv2.GaussianBlur(cv2.erode(m, np.ones((7, 7))), (0, 0), 3)
+def unflatten(flat: np.ndarray, fill=(80, 140, 55)) -> np.ndarray:
+    """The other way round, for pretend frames."""
+    h, w = flat.shape[:2]
+    return cv2.warpPerspective(flat, _flat_matrix(w, h), (w, h),
+                               flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                               borderMode=cv2.BORDER_CONSTANT, borderValue=fill)
 
 
-def ground_shift(a: np.ndarray, b: np.ndarray, expect: tuple[float, float],
-                 reach: float) -> tuple[float, float] | None:
-    """How far we walked between two :func:`ground_view` pictures, in studs
-    (right, up the screen), or None if the pictures don't show it plainly.
-
-    Only looks within ``reach`` studs of ``expect``, how far we think it was.
-    On live frames a second apart the plain matches agreed with matched
-    picture details to about half a stud.
-    """
-    per_px = view()["studs_per_pixel"] * 2560 / SHIFT_WIDTH
-    h, w = a.shape
-    win = cv2.createHanningWindow((w, h), cv2.CV_32F)
-    r = np.fft.rfft2(a * win) * np.conj(np.fft.rfft2(b * win))
-    r /= np.abs(r) + 1e-6
-    corr = np.fft.fftshift(np.fft.irfft2(r, s=a.shape)).astype(np.float32)
-    corr = cv2.GaussianBlur(corr, (0, 0), 1)
-    cx, cy = w // 2 + expect[0] / per_px, h // 2 - expect[1] / per_px
-    n = reach / per_px
-    x0, x1 = max(1, int(cx - n)), min(w - 1, int(cx + n) + 2)
-    y0, y1 = max(1, int(cy - n)), min(h - 1, int(cy + n) + 2)
-    if x1 - x0 < 3 or y1 - y0 < 3:
-        return None
-    part = corr[y0:y1, x0:x1]
-    y, x = np.unravel_index(int(part.argmax()), part.shape)
-    best = float(part[y, x])
-    y, x = y + y0, x + x0
-    rest = corr.copy()
-    rest[max(0, y - 4):y + 5, max(0, x - 4):x + 5] = 0
-    if best < 6.0 * float(corr.std()) or best < SHIFT_TRUST * float(rest.max()):
-        return None
-
-    def between(lo, mid, hi):
-        bend = lo - 2 * mid + hi
-        return 0.5 * (lo - hi) / bend if bend < 0 else 0.0
-
-    dx = x - w // 2
-    dy = y - h // 2
-    if 0 < x < w - 1:
-        dx += between(corr[y, x - 1], best, corr[y, x + 1])
-    if 0 < y < h - 1:
-        dy += between(corr[y - 1, x], best, corr[y + 1, x])
-    return float(dx * per_px), float(-dy * per_px / view()["vscale"])
+def flat_point(x: float, y: float, shape, back: bool = False) -> tuple[float, float]:
+    """Where a window pixel lies in the flattened picture (``back``: the reverse)."""
+    if cv2 is None:
+        return x, y
+    m = _flat_matrix(shape[1], shape[0])
+    a, b, c = (np.linalg.inv(m) if back else m) @ (x, y, 1.0)
+    return float(a / c), float(b / c)
 
 
 def info_card(frame: np.ndarray) -> tuple[int, int] | None:

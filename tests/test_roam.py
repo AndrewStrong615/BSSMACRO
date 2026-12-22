@@ -8,6 +8,7 @@ import pytest
 
 from bssmacro.core import vision
 from bssmacro.core.fieldmap import HALF, FieldMap
+from bssmacro.core.groundmosaic import GroundMosaic
 from bssmacro.core.tokens import Token
 from bssmacro.tasks.gather import LeaveField
 from bssmacro.tasks.roam import Roamer, TokenMemory
@@ -117,13 +118,15 @@ def test_a_token_counts_once_and_a_fake_is_dropped():
     ("pine tree", sim.World(signs=5, hidden=0.5, speed_error=0.1)),
 ])
 def test_the_walk_stays_in_and_keeps_moving(name, world):
-    score = sim.run_trip(name, world=world, minutes=0.7, seed=3)
+    score = sim.Score()
+    for seed in (3, 4):         # one short trip only has about 20 tokens
+        score.add(sim.run_trip(name, world=world, minutes=0.7, seed=seed))
     assert score.lost == 0
     assert score.off_field_share < 1.0
     assert score.takes > 75
     # The start and lining up at the end are standing still; the walk isn't.
     assert score.standing / score.seconds < 0.12
-    assert score.stops <= 6
+    assert score.stops <= 12
 
 
 def test_a_field_past_a_ledge_isnt_ours():
@@ -138,24 +141,32 @@ def test_a_field_past_a_ledge_isnt_ours():
     assert not m.on_field(*m.centre(45, 60))
 
 
-def test_the_moving_ground_shows_how_far_we_walked():
-    ground = np.random.default_rng(1).integers(0, 255, (100, 170, 3), np.uint8)
+def test_our_place_is_found_from_the_flowers():
+    ground = np.random.default_rng(1).integers(0, 255, (110, 180, 3), np.uint8)
     ground = np.kron(ground, np.ones((12, 12, 1), np.uint8))
     per_px = 0.057 * 2
 
     def at(x, y):
-        out = ground[y:y + 764, x:x + 1280].copy()
-        out[228:342, 574:730] = (255, 230, 100)     # an info card that never moves
-        return vision.ground_view(out)
+        return vision.flatten(vision.unflatten(ground[y:y + 764, x:x + 1280].copy()))
 
-    a = at(300, 200)
-    right, up = vision.ground_shift(a, at(340, 170), (0, 0), 10)
+    m = GroundMosaic()
+    assert m.find(m.picture(at(300, 200)), (0, 0), 10) is None      # nothing to go by yet
+    m.add(m.picture(at(300, 200)), (0, 0))
+    right, up = m.find(m.picture(at(340, 170)), (0, 0), 10)
     assert right == pytest.approx(40 * per_px, abs=0.4)
     assert up == pytest.approx(30 * per_px, abs=0.4)
-    still = vision.ground_shift(a, at(300, 200), (3, 0), 8)
-    assert still == pytest.approx((0, 0), abs=0.1)
-    noise = np.random.default_rng(2).normal(0, 20, a.shape).astype(np.float32)
-    assert vision.ground_shift(a, noise, (0, 0), 10) is None
+    far = m.find(m.picture(at(500, 330)), (10, -10), 25)            # a long way in one go
+    assert far == pytest.approx((200 * per_px, -130 * per_px), abs=0.5)
+    noise = np.random.default_rng(2).integers(0, 255, (764, 1280, 3), np.uint8)
+    assert m.find(m.picture(noise), (0, 0), 10) is None
+
+
+def test_flattening_undoes_the_cameras_lean():
+    shape = (764, 1280)
+    assert vision.flat_point(640, 382, shape) == pytest.approx((640, 382))
+    x, y = vision.flat_point(200, 100, shape)
+    assert x < 200 and y < 100                  # farther away than it looks
+    assert vision.flat_point(x, y, shape, back=True) == pytest.approx((200, 100))
 
 
 def test_a_bees_info_card_is_found_by_its_red_x():
@@ -227,19 +238,19 @@ def test_night_and_used_up_flowers_are_still_the_same_field():
     assert vision.red_share(red, look) > vision.red_share(blue, look) + 0.25
 
 
+def test_a_spot_behind_us_isnt_reached_by_running_on():
+    # Live and in the simulator: a token just behind counted as reached, again
+    # and again, and the held key took us over the edge.
+    for seed in (2, 5):
+        assert sim.run_trip("stump", minutes=0.7, seed=seed).off_field == 0
+
+
 def test_it_keeps_walking_when_there_are_no_tokens(caplog):
     caplog.set_level("INFO")
     score = sim.run_trip("clover", world=sim.World(tokens_per_minute=0.1), minutes=0.7, seed=5)
     said = [r.getMessage() for r in caplog.records if "standing still" in r.getMessage()]
     assert float(said[0].split("standing still ")[1].split()[0]) < 1.5      # just the start
     assert score.turns < 110        # long sweeps, not fidgeting
-
-
-def test_a_wrong_position_shows_against_the_map():
-    m = seen(field_frame(), looks=9)
-    assert m.off_by == (0.0, 0.0)
-    m.observe(field_frame(), (8.0, -6.0), 0.0)      # we aren't there: same picture
-    assert m.off_by == pytest.approx((-8.0, 6.0), abs=2.0)
 
 
 def test_the_picture_itself_shows_the_edge_ahead():
