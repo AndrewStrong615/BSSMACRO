@@ -552,6 +552,22 @@ def find_saturator(frame: np.ndarray, tolerance: int = 50,
     return int(cx), int(cy) + top
 
 
+def saturator_spots(frame: np.ndarray) -> list[tuple[float, float]]:
+    """Every patch of the saturator's blue big enough to be it, biggest first.
+    Bubbles and rings can be among them; the caller knows where to expect it."""
+    if cv2 is None:
+        return []
+    h, w = frame.shape[:2]
+    small = frame[::2, ::2, :3]
+    low = np.clip(np.array(SATURATOR_RGB) - 50, 0, 255).astype(np.uint8)
+    high = np.clip(np.array(SATURATOR_RGB) + 50, 0, 255).astype(np.uint8)
+    mask = cv2.inRange(small, low, high)
+    n, _, stats, middle = cv2.connectedComponentsWithStats(mask)
+    big = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= 0.0001 * h * w]
+    big.sort(key=lambda i: -stats[i, cv2.CC_STAT_AREA])
+    return [(float(middle[i][0]) * 2, float(middle[i][1]) * 2) for i in big[:8]]
+
+
 # ------------------------------------------------------------ field boosts
 _FIELD_SUFFIXES = (" field", " patch", " forest")
 
@@ -847,31 +863,35 @@ def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
     return bool(near.max() >= peak)
 
 
-def mob_bars(frame: np.ndarray) -> list[tuple[float, float]]:
-    """Where mobs' green health bars are on screen (the bar's middle).
-
-    Live, Dec 21: a bar is 240 x 36 px in a 2560 px window whatever the
-    distance, (32, 232, 70) green with white numbers and dark red for what's
-    gone.
-    """
-    if cv2 is None:
-        return []
+def health(frame: np.ndarray) -> float | None:
+    """How full the player's own health bar is, 0-1, or None while it isn't
+    shown (it only shows in the top right corner while we're hurt)."""
     h, w = frame.shape[:2]
-    k = w / 2560
-    y0, y1 = int(0.09 * h), int(0.90 * h)
-    reg = frame[y0:y1].astype(np.int16)
-    green = ((np.abs(reg[..., 0] - 32) < 28) & (np.abs(reg[..., 1] - 230) < 18)
-             & (np.abs(reg[..., 2] - 70) < 26)).astype(np.uint8)
-    joined = cv2.morphologyEx(green, cv2.MORPH_CLOSE,
-                              np.ones((max(3, int(9 * k)), max(5, int(25 * k))), np.uint8))
-    n, _lab, stats, _ = cv2.connectedComponentsWithStats(joined)
-    out = []
-    for i in range(1, n):
-        x, y, bw, bh, _area = stats[i]
-        if 100 * k < bw < 260 * k and 28 * k < bh < 46 * k \
-                and 0.35 < green[y:y + bh, x:x + bw].mean() < 0.85:
-            out.append((x + 120 * k, y0 + y + bh / 2))
-    return out
+    y = int(round(0.0227 * h))
+    bar = frame[y - 1:y + 2, int(0.9475 * w):int(0.9925 * w), :3].astype(np.int16).mean(axis=0)
+    first = bar[:max(2, len(bar) // 16)]
+    colour = first.mean(axis=0)
+    if colour.max() < 170 or colour.max() - colour.min() < 110 or colour[2] > 130 \
+            or first.std(axis=0).max() > 14:
+        return None
+    # Green turns yellow, then red, along the whole filled part.
+    full = np.abs(bar - colour).max(axis=1) < 30
+    end = int(np.argmin(full)) if not full.all() else len(full)
+    rest = bar[end + 2:]
+    if len(rest) >= 4 and rest.std(axis=0).max() > 25:
+        return None                     # flowers, not a bar
+    return end / len(full)
+
+
+def brown_blocks(flat: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Which of ``ground_grid``'s blocks are smooth brown: rock, planks, or the
+    stump snail's shell."""
+    block = int(xs[1] - xs[0])
+    top = int(ys[0] - block / 2)
+    reg = flat[top:top + block * len(ys):3, :block * len(xs):3, :3].astype(np.float32)
+    small = cv2.resize(reg, (len(xs), len(ys)), interpolation=cv2.INTER_AREA)
+    r, g, b = small[..., 0], small[..., 1], small[..., 2]
+    return (r > 45) & (r > 1.12 * g) & (r < 1.8 * g) & (g > 0.98 * b) & (g < 1.6 * b)
 
 
 # The overview camera isn't quite straight down: the game stops it 10 degrees

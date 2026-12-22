@@ -302,7 +302,7 @@ class GatherTask(Task):
                 far = max(constants.FIELDS.get(slot.name, {"size": (24, 24)})["size"]) \
                     * constants.STUDS_PER_FLOWER
                 Roamer(game, trip, slot.name, Coverage((far, far)), looker=create_looker(detector),
-                       rng=random.Random(), counters=self.guard).run()
+                       rng=random.Random(), counters=self.guard, eyes=create_eyes()).run()
             finally:
                 game.mover.guard = guard
         self._hop_loop(game, trip, ai, detector, bounds)
@@ -418,6 +418,11 @@ class GatherTask(Task):
 def create_looker(detector):
     from .roam import Looker
     return Looker(detector)
+
+
+def create_eyes():
+    from .roam import Eyes
+    return Eyes()
 
 
 def _back_to_start(game: "Game", slot: FieldSlot) -> None:

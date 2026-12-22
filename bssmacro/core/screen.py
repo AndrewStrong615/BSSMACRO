@@ -9,6 +9,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+try:
+    import cv2  # type: ignore
+except ImportError:  # pragma: no cover - optional
+    cv2 = None
+
 log = logging.getLogger(__name__)
 
 
@@ -179,8 +184,10 @@ class Screen:
             try:
                 shot = self._get_mss().grab(
                     {"left": r.left, "top": r.top, "width": r.width, "height": r.height})
-                arr = np.asarray(shot)[:, :, :3]  # BGRA -> BGR
-                return arr[:, :, ::-1].copy()
+                arr = np.asarray(shot)          # BGRA
+                if cv2 is not None:             # several times as quick as numpy
+                    return cv2.cvtColor(arr, cv2.COLOR_BGRA2RGB)
+                return arr[:, :, 2::-1].copy()
             except Exception as exc:
                 if self.backend == "mss":
                     raise

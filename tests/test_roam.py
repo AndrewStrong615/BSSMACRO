@@ -178,13 +178,25 @@ def test_a_bees_info_card_is_found_by_its_red_x():
     assert abs(x - 573) <= 1 and abs(y - 238) <= 1
 
 
-def test_a_mobs_health_bar_is_found():
-    f = field_frame()
-    assert vision.mob_bars(f) == []
-    f[388:406, 500:620] = (32, 232, 70)
-    f[392:402, 530:590:3] = 255
-    (x, y), = vision.mob_bars(f)
-    assert abs(x - 560) < 3 and abs(y - 397) < 3
+def test_our_health_bar_is_read():
+    f = np.full((1529, 2560, 3), (60, 100, 140), np.uint8)
+    assert vision.health(f) is None
+    f[28:42, 2425:2541] = (45, 45, 50)
+    f[28:42, 2425:2483] = (250, 240, 40)
+    assert vision.health(f) == pytest.approx(0.5, abs=0.06)
+    f[28:42, 2425:2541] = np.random.default_rng(0).integers(0, 255, (14, 116, 3))
+    assert vision.health(f) is None
+
+
+def test_the_snails_shell_shows_as_brown_on_the_flowers():
+    f = field_frame(left=-60, right=60, up=40, down=-40)
+    f[200:340, 700:880] = (125, 95, 75)
+    ground, xs, ys = vision.ground_grid(f)
+    brown = vision.brown_blocks(f, xs, ys)
+    rows, cols = np.nonzero(brown)
+    assert len(rows) >= 40
+    assert xs[cols].mean() == pytest.approx(790, abs=15)
+    assert ys[rows].mean() == pytest.approx(270, abs=15)
 
 
 def _lost(looks):
@@ -193,18 +205,13 @@ def _lost(looks):
 
     r = SimpleNamespace(
         flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
-        LOST_SECONDS=Roamer.LOST_SECONDS, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
         mover=SimpleNamespace(offset=(0, 0)),
         map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
     on = [True]
-    real = vision.red_share
-    try:
-        for t, share, sign, located, on[0] in looks:
-            r.map.flower_share = share
-            vision.red_share = lambda _f, _look, s=sign: s
-            Roamer._lost(r, None, located, t)
-    finally:
-        vision.red_share = real
+    for t, share, sign, located, on[0] in looks:
+        r.map.flower_share, r.tracked_at = share, t
+        Roamer._lost(r, sign, located, t)
 
 
 CLOVER, BLUE = 0.55, 0.05
@@ -280,3 +287,23 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
     assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
+
+
+def test_the_eyes_look_on_their_own_thread():
+    import time
+
+    from bssmacro.tasks.roam import Eyes
+
+    def wait(e):
+        end = time.time() + 5
+        while time.time() < end:
+            got = e.poll()
+            if got is not None or e.idle:
+                return got
+            time.sleep(0.01)
+
+    e = Eyes()
+    e.start(lambda: "a look")
+    assert not e.idle and wait(e) == "a look" and e.idle
+    e.start(lambda: 1 / 0)
+    assert wait(e) is None and e.idle       # one bad look, and ready for the next

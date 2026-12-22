@@ -79,6 +79,57 @@ class Looker:
 
 
 @dataclass
+class View:
+    """What one look at the screen shows, before we know where it was taken."""
+
+    at: float                   # when the picture was taken
+    full: np.ndarray
+    flat: np.ndarray            # half size, as if from straight above
+    picture: tuple | None       # as the mosaic compares it
+    ground: tuple               # vision.ground_grid
+    brown: np.ndarray | None
+    saturators: list
+    red: float | None
+    off: float
+    card: tuple | None
+    health: float | None
+
+
+class Eyes:
+    """Looks at the screen on its own thread, one look at a time.
+
+    A look takes about a third of a second on the PC. While the walk waited
+    for it, we ran 13 studs blind with the keys down: past tokens, and over
+    edges (live, Dec 21).
+    """
+
+    def __init__(self) -> None:
+        self._busy = False
+        self._done: View | None = None
+
+    @property
+    def idle(self) -> bool:
+        return not self._busy
+
+    def start(self, see) -> None:
+        self._busy, self._done = True, None
+        threading.Thread(target=self._run, args=(see,), daemon=True).start()
+
+    def _run(self, see) -> None:
+        try:
+            self._done = see()
+        except Exception:  # noqa: BLE001 - the next look may work
+            log.warning("Couldn't read the screen", exc_info=True)
+            self._busy = False
+
+    def poll(self) -> View | None:
+        if self._done is None:
+            return None
+        done, self._done, self._busy = self._done, None, False
+        return done
+
+
+@dataclass
 class Spot:
     """A token we believe is lying in the field (studs from the saturator)."""
 
@@ -152,12 +203,11 @@ class Roamer:
 
     TICK = 0.03
     LOOK_EVERY = 0.1
-    LOOK_LATEST = 0.35      # looks wait for a corner to pass, but no longer than this
-    FIRST_LOOKS = 3         # looks taken where the route left us, before we walk
-    NEW_PICTURE = 6.0       # seconds without knowing our place before starting afresh
+    LOST_PLACE = 7.0        # seconds without knowing our place before giving up
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
-    SNAIL_REACH = 24.0      # studs to keep from the stump snail's head; its hit kills
+    SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
+    SHELL = 25              # brown blocks on the flowers that make a snail
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     TURN = 0.8              # seconds a token half behind us is put back
     HOLD = 0.3              # seconds a heading is kept before a mere correction
@@ -171,7 +221,7 @@ class Roamer:
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
-                 rng=None, counters=None):
+                 rng=None, counters=None, eyes=None):
         self.game, self.trip, self.rng = game, trip, rng
         trip.idle = 0.0
         self.ai = game.cfg.ai
@@ -183,6 +233,7 @@ class Roamer:
         self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
+        self.eyes = eyes or Eyes()
         self.memory = TokenMemory()
         self.prio = priorities_for(self.ai)
         self.counters = counters
@@ -195,13 +246,19 @@ class Roamer:
         self.last_step = self.last_seen = now
         self.last_look = float("-inf")
         self.mosaic = GroundMosaic()                # the field's pattern, to tell where we are
-        self.picture = None                         # the last look, as the mosaic takes it
-        self.says: deque = deque(maxlen=3)          # how far off the saturator says we are
+        self.says: tuple | None = None              # how far off the saturator says we are
         self.tracked = False                        # whether the last look showed our place
         self.tracked_at = now
         self.start: tuple[float, float] | None = None   # where the saturator stands
-        self.last_pose = self.mover.offset          # at the last look
-        self.look_keys: tuple = ()
+        self.gone = (0.0, 0.0)                      # all our steps added up, never corrected
+        self.trail: deque = deque([(now, 0.0, 0.0)], maxlen=80)     # ... and when
+        self.gone_then = (0.0, 0.0)                 # as of the last look
+        self.since = (0.0, 0.0)                     # how far we've come since the last look
+        self.keys_at = now                          # when the held keys last changed
+        self.pace = 1.0                             # how fast we really walk, to how fast we should
+        self.newest: np.ndarray | None = None       # the last look's picture
+        self.strange = 0                            # looks in a row the saturator disagreed
+        self.snail_at = float("-inf")
         self.looked_before = now
         self.step_seen: tuple | None = None         # (walked, should have walked) since then
         self.still = 0
@@ -216,7 +273,6 @@ class Roamer:
         self.edge: float | None = None              # studs to the edge we're walking at
         self.replan = True
         self.homing = False                         # the trip is over: back to the start
-        self.look_cost = 0.1                        # how long a look takes, as measured
         self.elsewhere: float | None = None         # since when nothing fits our map
         self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
 
@@ -229,6 +285,8 @@ class Roamer:
             self.inp.keys_down(down)
         if up:
             self.inp.keys_up(up)
+        if down or up:
+            self.keys_at = self.now()
         self.held = set(want)
         self.mover.held = tuple(sorted(want))
 
@@ -241,7 +299,20 @@ class Roamer:
         if self.held and dt > 0:
             speed = self.mover.speed
             factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
-            self.mover.moved(self.held, dt * factor)
+            x, z = self.mover.offset
+            self.mover.moved(self.held, dt * factor * self.pace)
+            self.gone = (self.gone[0] + self.mover.x - x, self.gone[1] + self.mover.z - z)
+        self.trail.append((now, *self.gone))
+
+    def _gone_at(self, when: float) -> tuple[float, float]:
+        """``gone`` as it was a moment ago."""
+        later = self.trail[-1]
+        for t, x, z in reversed(self.trail):
+            if t <= when:
+                k = (when - t) / (later[0] - t) if later[0] > t else 0.0
+                return x + (later[1] - x) * k, z + (later[2] - z) * k
+            later = (t, x, z)
+        return later[1], later[2]
 
     def _steer(self) -> None:
         """Hold one of the eight headings until it has taken us where it can.
@@ -311,120 +382,142 @@ class Roamer:
         return True
 
     # ------------------------------------------------------------- looking
-    def _track(self, frame, now: float) -> None:
-        """Find our place by the pattern of the flowers we see."""
-        keys = tuple(sorted(self.held))
-        same_way, self.look_keys = bool(keys) and keys == self.look_keys, keys
-        self.step_seen, self.tracked = None, False
-        if vision.cv2 is None:
-            return
-        x, z = self.mover.offset
-        lx, lz = self.last_pose
-        should = x - lx, z - lz
-        picture = self.picture = self.mosaic.picture(frame)
-        # Keys down don't always move us, and haste comes and goes. The longer
-        # we haven't known our place, the wider we look.
-        reach = 6.0 + 0.8 * math.hypot(*should) + 8.0 * max(0.0, now - self.tracked_at - 0.5)
-        at = self.mosaic.find(picture, ((x + lx) / 2, (z + lz) / 2) if same_way else (x, z),
-                              min(reach, 40.0))
-        if at is None:
-            if self.mosaic.looks < self.FIRST_LOOKS and not keys:
-                self.mosaic.add(picture, (x, z))        # standing where the route left us
-                self.tracked, self.tracked_at = True, now
-            elif now - self.tracked_at > self.NEW_PICTURE:
-                log.info("Lost sight of the flowers we know; starting a new picture of the field.")
-                self.mosaic.clear()
-                self.map.restart((x, z))
-                self.fixes.clear()
-                self.start = None
-                self.mosaic.add(picture, (x, z))
-                self.tracked, self.tracked_at = True, now
-            return
-        fresh = now - self.tracked_at < 1.0
-        self.mover.x, self.mover.z = at
-        self.tracked, self.tracked_at = True, now
-        self.mosaic.add(picture, at)
-        if same_way and fresh:
-            self.step_seen = (at[0] - lx, at[1] - lz), should
-            far = math.hypot(*should)
-            if far >= 1.5 and math.hypot(*self.step_seen[0]) < 0.25 * far:
-                self.trip.idle += now - self.looked_before     # pressed against something
-
-    def _locate(self, frame) -> bool:
-        """Note where the saturator is: that's where the way home starts. When
-        the flowers don't tell our place, it does."""
-        if self.game.cfg.gather.sprinkler != "supreme":
-            return False
-        h, w = frame.shape[:2]
-        v = vision.view()
-        per_px = v["studs_per_pixel"] * 2560 / w
-        ax, ay = v["player"]
-        x, z = self.mover.offset
-        sx, sz = self.start or (0.0, 0.0)
-        hit = vision.find_saturator(frame, near=(ax + (sx - x) / per_px / w,
-                                                 ay - (sz - z) / per_px * v["vscale"] / h))
-        if hit is None:
-            return False
-        dx, dz = (hit[0] - ax * w) * per_px, (ay * h - hit[1]) * per_px / v["vscale"]
-        # Ability rings and bubbles glow the same blue and circle the saturator
-        # a few studs out (stump, Dec 21), and each look may pick another one.
-        # Only what stays put as we walk is it.
-        if self.tracked:
-            self.fixes.append((x + dx, z + dz))
-            mid = np.median(self.fixes, axis=0)
-            close = sum(math.hypot(f[0] - mid[0], f[1] - mid[1]) < 1.5 for f in self.fixes)
-            if close >= 5 and close > len(self.fixes) / 2:
-                self.start = float(mid[0]), float(mid[1])
-            self.says.clear()
-            return False
-        off = sx - dx - x, sz - dz - z
-        self.says.append(off)
-        if self.start is None or len(self.says) < 3 or math.hypot(*off) > 25.0 \
-                or any(math.hypot(s[0] - off[0], s[1] - off[1]) > 3.0 for s in self.says):
-            return False
-        self.mover.x, self.mover.z = sx - dx, sz - dz
-        self.says.clear()
-        self.tracked_at = self.now()
-        if self.picture is not None:
-            self.mosaic.add(self.picture, self.mover.offset)
-        return True
-
-    def _look(self) -> None:
+    def _see(self) -> View:
+        """Take a picture and read all that doesn't need our position. This
+        runs on the eyes' thread, so it only reads what never changes."""
         begun = self.now()
         full = self.game.grab()
-        self._count()
-        now = self.last_look = self.now()
+        at = (begun + self.now()) / 2
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
         flat = vision.flatten(frame)
-        self._track(flat, now)
-        self.looked_before = now
-        located = self._locate(flat)
-        self.last_pose = self.mover.offset
-        pose = self.mover.offset
+        ground = vision.ground_grid(flat)
+        snail = self.field == "stump" and vision.cv2 is not None
+        return View(
+            at, full, flat,
+            self.mosaic.picture(flat) if vision.cv2 is not None else None,
+            ground, vision.brown_blocks(flat, *ground[1:]) if snail else None,
+            vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
+            vision.red_share(flat, ground), vision.off_field_score(flat),
+            vision.info_card(frame), vision.health(full) if snail else None)
+
+    def _track(self, look: View) -> None:
+        """Find where the look was taken, by the pattern of the flowers in it
+        and the saturator, and correct our position by as much."""
+        self.step_seen, self.tracked = None, False
+        if look.picture is None:
+            return
+        now = look.at
+        then = self._gone_at(now)
+        self.since = self.gone[0] - then[0], self.gone[1] - then[1]
+        x, z = self.mover.x - self.since[0], self.mover.z - self.since[1]
+        should = then[0] - self.gone_then[0], then[1] - self.gone_then[1]
+        self.gone_then = then
+        far = math.hypot(*should)
+        same_way = bool(self.held) and self.keys_at <= self.looked_before
+        # Keys down don't always move us, and haste comes and goes. The longer
+        # we haven't known our place, the wider we look.
+        lost = now - self.tracked_at
+        reach = min(60.0, 5.0 + 0.8 * far + 12.0 * max(0.0, lost - 0.6))
+        guess = (x - should[0] / 3, z - should[1] / 3) if same_way else (x, z)
+        at = self.mosaic.find(look.picture, guess, reach)
+        spot = self._saturator(look, at or (x, z))
+        if at is not None and spot is not None \
+                and math.hypot(at[0] - spot[0], at[1] - spot[1]) > 4.0:
+            # Tiles look much alike on stump, and a wrong match a few tiles
+            # off then fits its own mistakes. The saturator settles it, if it
+            # says the same again: rings and bubbles don't.
+            self.strange += 1
+            if self.strange >= 3:
+                log.debug("The saturator puts us at (%.1f, %.1f), not (%.1f, %.1f)", *spot, *at)
+                at, self.strange = spot, 0
+            else:
+                at = None
+        elif at is not None:
+            self.strange = 0
+        elif spot is not None and (lost > 0.8 or math.hypot(spot[0] - x, spot[1] - z) < 6.0):
+            self.strange += 1
+            if self.strange >= 2:
+                at, self.strange = spot, 0
+        if at is None:
+            if not self.mosaic.looks:
+                self.mosaic.add(look.picture, (x, z))       # where the route left us
+                self.tracked, self.tracked_at = True, now
+            return
+        self.mover.x, self.mover.z = at[0] + self.since[0], at[1] + self.since[1]
+        fresh = lost < 1.0
+        self.tracked, self.tracked_at = True, now
+        self.mosaic.add(look.picture, at)
+        if far >= 1.5 and fresh and (same_way or far >= 5.0):
+            moved = should[0] + at[0] - x, should[1] + at[1] - z
+            self.step_seen = moved, should
+            if math.hypot(*moved) < 0.25 * far:
+                self.trip.idle += now - self.looked_before     # pressed against something
+            elif same_way and far >= 4.0:
+                k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
+                if 0.6 < k < 1.6:
+                    self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+
+    def _saturator(self, look: View, near: tuple[float, float]) -> tuple[float, float] | None:
+        """Where the saturator says the look was taken (None: can't tell), and
+        note where it stands: that's where the way home starts."""
+        if not look.saturators:
+            return None
+        h, w = look.flat.shape[:2]
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        ax, ay = v["player"]
+        spots = [((sx - ax * w) * per_px, (ay * h - sy) * per_px / v["vscale"])
+                 for sx, sy in look.saturators]
+        if self.start is None:
+            # Ability rings and bubbles glow the same blue and circle the
+            # saturator a few studs out (stump, Dec 21). Only what stays put
+            # as we walk is it.
+            self.fixes.append((near[0] + spots[0][0], near[1] + spots[0][1]))
+            mid = np.median(self.fixes, axis=0)
+            close = [f for f in self.fixes if math.hypot(f[0] - mid[0], f[1] - mid[1]) < 2.0]
+            if len(close) >= 5 and len(close) > len(self.fixes) / 2:
+                self.start = float(np.mean([f[0] for f in close])), \
+                    float(np.mean([f[1] for f in close]))
+            return None
+        said = [(self.start[0] - dx, self.start[1] - dz) for dx, dz in spots]
+        best = min(said, key=lambda p: math.hypot(p[0] - near[0], p[1] - near[1]))
+        off = best[0] - near[0], best[1] - near[1]
+        before, self.says = self.says, off
+        if math.hypot(*off) <= 4.0:
+            return best
+        # Far from where we think we are: only if it was as far off last time.
+        if before is None or math.hypot(off[0] - before[0], off[1] - before[1]) > 3.0:
+            self.strange = 0
+        return best if math.hypot(*off) < 45.0 else None
+
+    def _seen(self, look: View) -> None:
+        """Act on a finished look."""
+        self._count()
+        now = self.now()
+        self._track(look)
+        self.looked_before, self.newest = look.at, look.full
+        pose = self.mover.x - self.since[0], self.mover.z - self.since[1]
         restarts = self.map.restarts
-        fits = self.map.observe(flat, pose, now, learn=self.tracked or located)
+        fits = self.map.observe(look.flat, pose, now, learn=self.tracked, ground=look.ground)
         self._brake()
-        log.debug("Roam at (%.1f, %.1f) heading %s, %s%s", *pose, self.heading,
-                  "tracked" if self.tracked else "saturator" if located else "keys only",
-                  "" if self.edge is None else f", edge in {self.edge:.0f}")
+        log.debug("Roam at (%.1f, %.1f) heading %s, %s%s, %.0f ms old, pace %.2f", *pose,
+                  self.heading, "tracked" if self.tracked else "keys only",
+                  "" if self.edge is None else f", edge in {self.edge:.0f}",
+                  (now - look.at) * 1000, self.pace)
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
-        self._lost(flat, self.tracked or located, now)
-        self._feet(flat, now)
+        self._lost(look.red, self.tracked, now)
+        self._feet(look.off, now)
         self._walls(now)
-        self._dangers(frame, now)
+        self._dangers(look, pose, now)
         if self.path and not self._way_is_safe():
             self.replan = True
         if self.looker.idle and fits:
-            self.looker.start(full, (pose, full.shape[:2], now))
-        done = self.looker.poll()
-        if done is not None:
-            self._tokens(*done)
-        self.look_cost += 0.2 * (min(0.3, self.now() - begun) - self.look_cost)
+            self.looker.start(look.full, (pose, look.full.shape[:2], look.at))
 
-    def _lost(self, frame, located: bool, now: float) -> None:
+    def _lost(self, sign: float | None, located: bool, now: float) -> None:
         """Dead and back at the hive, or fallen into the field below (clover
         sits above blue flower): nothing to gather here, so end the trip."""
         from .gather import OFF_FIELD_REASON, LeaveField
@@ -438,7 +531,9 @@ class Roamer:
         elif now - self.flowerless > self.LOST_SECONDS:
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        sign = vision.red_share(frame, self.map.view) if self.map.view else None
+        if self.had_flowers and now - self.tracked_at > self.LOST_PLACE:
+            log.info("Lost sight of the flowers we know: we fell, died or were moved.")
+            raise LeaveField(OFF_FIELD_REASON)
         if sign is not None:
             self.signs.append(sign)
             if len(self.first_signs) < 25:
@@ -456,31 +551,43 @@ class Roamer:
             log.info("These aren't %s's flowers: we're in another field.", self.field)
             raise LeaveField(OFF_FIELD_REASON)
 
-    def _dangers(self, frame, now: float) -> None:
+    def _dangers(self, look: View, pose: tuple[float, float], now: float) -> None:
         """Keep away from the stump snail, and close a bee's info card."""
-        if self.field == "stump":
-            h, w = frame.shape[:2]
-            v = vision.view()
-            per_px = v["studs_per_pixel"] * 2560 / w
-            x, z = self.mover.offset
-            for bar in vision.mob_bars(frame):
-                sx, sy = vision.flat_point(*bar, frame.shape)
-                self.map.avoid(x + (sx - v["player"][0] * w) * per_px,
-                               z + (v["player"][1] * h - sy) * per_px / v["vscale"],
-                               self.SNAIL_REACH, 10.0)
-                self.replan = True
-        if now - self.card_at > 3.0:
-            spot = vision.info_card(frame)
-            if spot is not None:
-                self.card_at = now
-                k = self.game.screen.rect.width / frame.shape[1]
-                self.game.click_in_window(spot[0] * k, spot[1] * k)
+        if look.brown is not None and self.tracked:
+            self._snail(look, pose, now)
+        if look.card is not None and now - self.card_at > 3.0:
+            self.card_at = now
+            k = self.game.screen.rect.width / look.flat.shape[1]
+            self.game.click_in_window(look.card[0] * k, look.card[1] * k)
+
+    def _snail(self, look: View, pose, now: float) -> None:
+        """Its shell is a big brown patch where the map knows flowers. It
+        follows us and hits from more than 15 studs (live, Dec 21: it killed
+        us in 20 seconds), so give it room, and more once we're hurt."""
+        h, w = look.flat.shape[:2]
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        _ground, xs, ys = look.ground
+        rows, cols = np.nonzero(look.brown)
+        px = pose[0] + (xs[cols] - v["player"][0] * w) * per_px
+        pz = pose[1] + (v["player"][1] * h - ys[rows]) * per_px / v["vscale"]
+        on = [(x, z) for x, z in zip(px, pz) if self.map.on_field(x, z)]
+        if len(on) < self.SHELL:
+            return
+        mid = np.median(on, axis=0)
+        reach = self.SNAIL_REACH * (1.5 if look.health is not None and look.health < 0.6 else 1.0)
+        if now - self.snail_at > 5.0:
+            log.info("The stump snail is at (%.0f, %.0f); keeping away.", *mid)
+        self.snail_at = now
+        self.map.unavoid()
+        self.map.avoid(float(mid[0]), float(mid[1]), reach, 6.0)
+        self.replan = True
 
     def _brake(self) -> None:
         """Flowers end right ahead in this very picture: don't walk on,
         whatever the map says."""
         reach = 7.0 + 0.3 * self.mover.walkspeed
-        self.edge = self.map.edge_ahead(self.heading, reach) if self.held else None
+        self.edge = self.map.edge_ahead(self.heading, reach, self.since) if self.held else None
         if self.edge is None or self.off_since is not None:
             return
         n = math.hypot(*self.heading)
@@ -490,18 +597,6 @@ class Roamer:
                        self.held, seconds=6.0)
         if not self._clear_ahead(min(9.0, self.edge)):
             self.replan = True
-
-    def _look_due(self) -> bool:
-        """Keys can't change while we look, so don't start one just before a corner."""
-        since = self.now() - self.last_look
-        if since < self.LOOK_EVERY:
-            return False
-        if since >= self.LOOK_LATEST or not self.path:
-            return True
-        x, z = self.mover.offset
-        dx, dz = abs(self.path[0][0] - x), abs(self.path[0][1] - z)
-        leg = min(dx, dz) * 1.414 or max(dx, dz)        # until the keys next change
-        return leg / max(1.0, self.mover.walkspeed) > self.look_cost
 
     def _tokens(self, found, tag) -> None:
         (px, pz), (h, w), taken = tag
@@ -531,9 +626,9 @@ class Roamer:
                 self.trip.seen[s.kind] += 1
         self.replan = True
 
-    def _feet(self, frame, now: float) -> None:
+    def _feet(self, score: float, now: float) -> None:
         """Are we off the field? The path back is just the next path."""
-        off = vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE \
+        off = score >= vision.OFF_FIELD_SCORE \
             and not self.map.on_field(*self.mover.offset)
         self.off_looks = self.off_looks + 1 if off else 0
         if self.off_looks < 2:
@@ -559,7 +654,7 @@ class Roamer:
             far = math.hypot(sx, sz)
             if far >= 1.5:
                 self.still = self.still + 1 if mx * sx + mz * sz < 0.25 * far * far else 0
-        elif not keys or keys != self.look_keys:
+        elif not keys:
             self.still = 0
         x, z = self.mover.offset
         if self.still >= 2:
@@ -698,8 +793,15 @@ class Roamer:
     def step(self) -> None:
         if not self.homing:
             self.trip.check()
-        if self._look_due():
-            self._look()
+        look = self.eyes.poll()
+        if look is not None:
+            self._seen(look)
+        done = self.looker.poll()
+        if done is not None:
+            self._tokens(*done)
+        if self.eyes.idle and self.now() - self.last_look >= self.LOOK_EVERY:
+            self.last_look = self.now()
+            self.eyes.start(self._see)
         self._count()
         for s in self.memory.touched(*self.mover.offset, self.now()):
             if s.counted:
@@ -734,6 +836,12 @@ class Roamer:
     def run(self) -> None:
         """Walk until the trip ends (LeaveField, or a stop)."""
         from .gather import OFF_FIELD_REASON, LeaveField
+        # The haste reader takes a picture of its own twice a second, and the
+        # keys wait for it. The last look's will do.
+        speed = self.mover.speed
+        own = getattr(speed, "grab", None)
+        if own is not None:
+            speed.grab = lambda: own() if self.newest is None else self.newest
         try:
             while True:
                 self.step()
@@ -751,6 +859,8 @@ class Roamer:
                 self.mover.z -= self.start[1]
             raise
         finally:
+            if own is not None:
+                speed.grab = own
             self._count()
             if self.held:
                 self.inp.keys_up(sorted(self.held))

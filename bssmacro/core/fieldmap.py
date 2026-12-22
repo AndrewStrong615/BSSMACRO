@@ -61,6 +61,7 @@ class FieldMap:
         self.votes = np.zeros((SIZE, SIZE), np.float32)     # + flowers, - not, 0 not seen yet
         self.blocked = np.zeros((SIZE, SIZE), np.float32)   # until when to keep off a square
         self.now = 0.0
+        self._mob: np.ndarray | None = None     # squares kept clear of a mob
         self.plain = np.zeros((SIZE, SIZE), np.float32)     # how often each square was plain
         self.looks = 0
         self.odd_looks = 0
@@ -81,9 +82,10 @@ class FieldMap:
 
     # --------------------------------------------------------------- looks
     def observe(self, frame: np.ndarray, pose: tuple[float, float], now: float,
-                learn: bool = True) -> bool:
+                learn: bool = True, ground=None) -> bool:
         """Add what ``frame``, taken standing at ``pose``, shows of the ground
         (``learn`` off: only note what's round us, as ``pose`` is a guess).
+        ``ground`` is what ``vision.ground_grid`` made of it, if that's known.
 
         Returns False (and learns nothing) when the look doesn't fit the map:
         under a big leaf the game pulls the camera in close for a moment
@@ -91,7 +93,7 @@ class FieldMap:
         in a row mean the map is what's wrong, so it starts again.
         """
         self.now = now
-        ground, xs, ys = vision.ground_grid(frame)
+        ground, xs, ys = ground or vision.ground_grid(frame)
         self.view = ground, xs, ys, frame.shape
         self.flower_share = float((ground > 0).mean())
         if not learn:
@@ -143,10 +145,11 @@ class FieldMap:
         self.restarts += 1
         self._safe = self._field = None
 
-    def edge_ahead(self, heading: tuple[int, int], reach: float) -> float | None:
+    def edge_ahead(self, heading: tuple[int, int], reach: float,
+                   since: tuple[float, float] = (0.0, 0.0)) -> float | None:
         """Studs from us to where the flowers end that way, in the last look
         itself, or None within ``reach``. This holds even when our position on
-        the map is wrong."""
+        the map is wrong. ``since`` is how far we've come since that look."""
         if self.view is None or not any(heading):
             return None
         ground, xs, ys, (h, w) = self.view[0], self.view[1], self.view[2], self.view[3][:2]
@@ -160,8 +163,8 @@ class FieldMap:
         while d <= reach:
             plain = 0
             for side in (-CELL, 0.0, CELL):
-                px = v["player"][0] * w + (ux * d - uz * side) / per_px
-                py = v["player"][1] * h - (uz * d + ux * side) / per_px * v["vscale"]
+                px = v["player"][0] * w + (since[0] + ux * d - uz * side) / per_px
+                py = v["player"][1] * h - (since[1] + uz * d + ux * side) / per_px * v["vscale"]
                 j, i = int((px - xs[0]) / size + 0.5), int((py - ys[0]) / size + 0.5)
                 if 0 <= i < len(ys) and 0 <= j < len(xs):
                     plain += ground[i, j] < 0
@@ -192,8 +195,16 @@ class FieldMap:
         """Keep ``reach`` studs away from (x, z) for a while (a dangerous mob)."""
         i = (np.arange(SIZE) - HALF) * CELL
         near = (i[None, :] - x) ** 2 + (i[:, None] - z) ** 2 <= reach ** 2
-        self.blocked[near] = np.maximum(self.blocked[near], self.now + seconds)
+        near &= self.blocked <= self.now        # walls stay blocked for as long as they were
+        self.blocked[near] = self.now + seconds
+        self._mob = near
         self._safe = None
+
+    def unavoid(self) -> None:
+        """The mob has moved: only where it is now counts."""
+        if self._mob is not None:
+            self.blocked[self._mob] = 0.0
+            self._mob = self._safe = None
 
     # --------------------------------------------------------------- areas
     @property

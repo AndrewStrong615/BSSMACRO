@@ -29,7 +29,7 @@ import math
 import random
 import tempfile
 import types
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -67,7 +67,8 @@ class World:
     recall: float = 0.8             # chance the finder reports a token on one look
     false_per_look: float = 0.05    # made-up tokens per look
     look_seconds: float = 0.35      # time one look takes the token finder
-    grab_seconds: float = 0.10      # time one screenshot, and reading it, takes
+    grab_seconds: float = 0.05      # time one screenshot takes
+    see_seconds: float = 0.30       # time the walk's look at one takes, on its own thread
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
@@ -183,6 +184,7 @@ class PretendField(TokenDetector):
         self.at_wall = False
         self.signs = [(rng.uniform(-self.hx, self.hx), rng.uniform(-self.hz, self.hz))
                       for _ in range(world.signs)]
+        self.shots: deque = deque(maxlen=8)         # the last pictures, and where they were taken
         self.ground = self._paint(seed)
 
     # ------------------------------------------------------------- time
@@ -314,6 +316,7 @@ class PretendField(TokenDetector):
         dx, dy = self.cfg.capture.backpack_offset
         colour = dict(vision.BACKPACK_COLORS)[50]
         out[max(0, dy - 2):dy + 2, W // 2 + dx - 3:W // 2 + dx + 4] = colour
+        self.shots.append((out, self.x, self.z))
         return out
 
     # -------------------------------------------------- the token finder
@@ -397,13 +400,44 @@ class PretendLooker:
         return self.job is None
 
     def start(self, frame, tag) -> None:
-        self.job, self.ready = (self.world.detect(frame), tag), \
-            self.world.now() + self.world.world.look_seconds
+        w = self.world
+        here = w.x, w.z
+        for shot, x, z in w.shots:
+            if shot is frame:
+                w.x, w.z = x, z         # what the picture shows, not where we are by now
+        self.job, self.ready = (w.detect(frame), tag), w.now() + w.world.look_seconds
+        w.x, w.z = here
 
     def poll(self):
         if self.job is None or self.world.now() < self.ready:
             return None
         done, self.job = self.job, None
+        return done
+
+
+class PretendEyes:
+    """The walk's looks on their own thread, in pretend time."""
+
+    def __init__(self, world: PretendField):
+        self.world, self.done, self.ready = world, None, 0.0
+
+    @property
+    def idle(self) -> bool:
+        return self.done is None
+
+    def start(self, see) -> None:
+        grab, self.world.world = self.world.world, \
+            dataclasses.replace(self.world.world, grab_seconds=0.0)
+        try:
+            self.done = see()
+        finally:
+            self.world.world = grab
+        self.ready = self.world.now() + grab.see_seconds
+
+    def poll(self):
+        if self.done is None or self.world.now() < self.ready:
+            return None
+        done, self.done = self.done, None
         return done
 
 
@@ -473,7 +507,8 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         # Gather draws its own random numbers; seed them so runs can be compared.
         dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
         with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
-                      create_looker=lambda _d: PretendLooker(pretend)):
+                      create_looker=lambda _d: PretendLooker(pretend),
+                      create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)
     score = pretend.finish()
     score.lost = len(left)
