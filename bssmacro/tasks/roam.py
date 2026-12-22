@@ -134,6 +134,8 @@ class View:
     saturators: list
     red: float | None
     off: float
+    middle: tuple | None = None # studs from us to the middle of stump's round field
+    crab: tuple | None = None   # between the Coconut Crab's eyes
 
 
 class Eyes(Worker):
@@ -250,6 +252,8 @@ class Roamer:
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
+    CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
+    CRAB_CLAWS = 12.0       # studs from its eyes to the middle of what it reaches
     SHELL = 25              # brown blocks on the flowers that make a snail
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     TURN = 0.8              # seconds a token half behind us is put back
@@ -261,6 +265,7 @@ class Roamer:
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
+    DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
@@ -273,7 +278,9 @@ class Roamer:
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
-        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field), WHITER.get(field))
+        self.crabby = field == "coconut" and self.ai.dodge_crab
+        # Pushed to the bottom of the field by the crab, mind its ledge.
+        self.map = FieldMap((w * k, d * k), 2 if self.crabby else LEDGE_FIELDS.get(field), WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -289,6 +296,7 @@ class Roamer:
         self.last_step = self.last_seen = now
         self.last_look = float("-inf")
         self.mosaic = GroundMosaic()                # the field's pattern, to tell where we are
+        self.middles: deque = deque(maxlen=25)      # where stump's middle was seen
         self.says: tuple | None = None              # how far off the saturator says we are
         self.tracked = False                        # whether the last look showed our place
         self.tracked_at = now
@@ -319,6 +327,7 @@ class Roamer:
         self.edge: float | None = None              # studs to the edge we're walking at
         self.replan = True
         self.homing = False                         # the trip is over: back to the start
+        self.dash = False                           # ... whatever stands there
         self.elsewhere: float | None = None         # since when nothing fits our map
         self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
 
@@ -463,7 +472,9 @@ class Roamer:
         return (flat, self.mosaic.picture(flat) if vision.cv2 is not None else None,
                 ground, vision.brown_blocks(flat, *ground[1:]) if snail else None,
                 vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
-                vision.red_share(flat, ground), vision.off_field_score(flat))
+                vision.red_share(flat, ground), vision.off_field_score(flat),
+                vision.stump_middle(flat) if snail else None,
+                vision.crab_eyes(flat) if self.crabby else None)
 
     def _track(self, look: View) -> None:
         """Find where the look was taken, by the pattern of the flowers in it
@@ -491,9 +502,18 @@ class Roamer:
             if at is not None:
                 look.zoom = zoom
                 (look.flat, look.picture, look.ground, look.brown, look.saturators,
-                 look.red, look.off) = self._read(flat, zoom)
+                 look.red, look.off, look.middle, look.crab) = self._read(flat, zoom)
                 break
-        spot = self._saturator(look, at or (x, z), anywhere=lost > self.LOST_WAY)
+        rim = self._by_the_rim(look)
+        guessed = False         # known to a few studs only
+        if rim is not None and (at is None or math.hypot(at[0] - rim[0], at[1] - rim[1]) > 7.0):
+            at = self.mosaic.find(look.picture, rim, 6.0, look.zoom)
+            if at is None:
+                at, guessed = rim, True
+        spot = self._saturator(look, at or (x, z), anywhere=lost > self.LOST_WAY and rim is None)
+        if rim is not None and spot is not None \
+                and math.hypot(spot[0] - rim[0], spot[1] - rim[1]) > 8.0:
+            spot = None         # some other glow: a ring, a bubble
         if at is None and spot is not None and lost > self.LOST_WAY:
             at = self.mosaic.find(look.picture, spot, 8.0, look.zoom)      # the flowers there agree
         if at is not None and spot is not None \
@@ -521,7 +541,11 @@ class Roamer:
         self.mover.x, self.mover.z = at[0] + self.since[0], at[1] + self.since[1]
         fresh = lost < 1.0
         self.tracked, self.tracked_at = True, now
+        if guessed:
+            return
         self.mosaic.add(look.picture, at)
+        if look.middle is not None and len(self.middles) < 25:
+            self.middles.append((at[0] + look.middle[0], at[1] + look.middle[1]))
         if far >= 1.5 and fresh and (same_way or far >= 5.0):
             moved = should[0] + at[0] - x, should[1] + at[1] - z
             self.step_seen = moved, should
@@ -531,6 +555,15 @@ class Roamer:
                 k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
                 if 0.6 < k < 1.6:
                     self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+
+    def _by_the_rim(self, look: View) -> tuple[float, float] | None:
+        """Where the look was taken, to a few studs, from the round rim of
+        stump's field. Flowers and glows there fooled us into a place 45
+        studs off, and the walk home then missed the hive (Dec 22)."""
+        if look.middle is None or len(self.middles) < 10:
+            return None
+        mx, mz = np.median(self.middles, axis=0)
+        return float(mx - look.middle[0]), float(mz - look.middle[1])
 
     def _slack(self, at: tuple[float, float]) -> float:
         """Studs the saturator and the flowers may differ on where we are.
@@ -642,8 +675,12 @@ class Roamer:
 
     def _dangers(self, look: View, pose: tuple[float, float], now: float) -> None:
         """Keep away from the stump snail, and close a bee's info card."""
-        if look.brown is not None and self.tracked:
+        if self.dash:
+            pass                # the last few studs to the start of the way home
+        elif look.brown is not None and self.tracked:
             self._snail(look, pose, now)
+        elif look.crab is not None and self.tracked:
+            self._crab(look, pose, now)
         if look.card is not None and now - self.card_at > 3.0:
             self.card_at = now
             k = self.game.screen.rect.width / look.flat.shape[1]
@@ -670,6 +707,22 @@ class Roamer:
         self.snail_at = now
         self.map.unavoid()
         self.map.avoid(float(mid[0]), float(mid[1]), reach, 6.0)
+        self.replan = True
+
+    def _crab(self, look: View, pose, now: float) -> None:
+        """Stay out of reach of its claws. It stands at the top of the field
+        and sidles along it; under it we went from 90% to 2% health in a
+        second, and the next hit killed us (live, Dec 22)."""
+        h, w = look.flat.shape[:2]
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        x = pose[0] + (look.crab[0] - v["player"][0] * w) * per_px
+        z = pose[1] + (v["player"][1] * h - look.crab[1]) * per_px / v["vscale"]
+        if now - self.snail_at > 5.0:
+            log.info("The Coconut Crab is at (%.0f, %.0f); keeping away.", x, z)
+        self.snail_at = now
+        self.map.unavoid()
+        self.map.avoid(x, z - self.CRAB_CLAWS, self.CRAB_REACH, 8.0)
         self.replan = True
 
     def _brake(self) -> None:
@@ -960,8 +1013,14 @@ class Roamer:
             # Worked out anew each time, as _plan does: on cactus the map
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
-            if not self._way_lost() and math.hypot(x - start[0], z - start[1]) <= 2.5:
+            there = math.hypot(x - start[0], z - start[1]) <= 2.5
+            if there and not self._way_lost() and not self.map.avoiding:
                 return
+            if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):
+                # A mob stands by the start. The way home is worked out from
+                # that very spot, so run there past it as the last thing.
+                self.dash = self.replan = True
+                self.map.unavoid()
             self.step()
         log.info("Couldn't get back to the start of the walk home in time.")
 
