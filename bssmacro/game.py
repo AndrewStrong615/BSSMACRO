@@ -320,7 +320,10 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
-            if self.in_a_field() or self._in_a_field_after_landing():
+            colour = self.field_colour(field_name)
+            if colour is False:
+                log.warning("The flowers here aren't %s's after the route.", field_name)
+            elif colour or self.in_a_field() or self._in_a_field_after_landing():
                 if not sprinklers:
                     self.current_field = field_name
                     return True
@@ -341,6 +344,23 @@ class Game:
             self.stats.add("missed fields")
             self.reset_character()
         return False
+
+    def field_colour(self, field_name: str) -> bool | None:
+        """Whether the flowers under us are the field's colour (see
+        ``vision.field_colour_check``), from the middle of three looks."""
+        colour = constants.FIELDS.get(field_name, {}).get("color")
+        if colour not in ("blue", "red"):
+            return None
+        votes = []
+        for i in range(3):
+            if i:
+                self.control.sleep(0.3)
+            votes.append(vision.field_colour_check(vision.flower_signature(self.grab()), colour))
+        if votes.count(True) >= 2:
+            return True
+        if votes.count(False) >= 2:
+            return False
+        return None
 
     def sprinkler_refused(self) -> bool:
         """True if the feed (bottom right) says a sprinkler needs a field."""

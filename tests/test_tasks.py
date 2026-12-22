@@ -937,3 +937,27 @@ def test_go_to_field_counts_a_refused_sprinkler_as_a_miss(make_game):
     game.read_text = lambda image: "+3,807 Honey (from Rose Field)"
     assert game.go_to_field("rose", sprinklers=True)
     assert game.current_field == "rose"
+
+
+def test_field_colour_check():
+    from bssmacro.core import vision
+
+    assert vision.field_colour_check((0.0, 25.0, 2.0), "blue") is True
+    assert vision.field_colour_check((7.0, 0.0, 2.9), "blue") is False      # mushroom
+    assert vision.field_colour_check((16.0, 0.0, 3.0), "red") is True
+    assert vision.field_colour_check((0.0, 12.0, 1.5), "red") is False      # bamboo
+    assert vision.field_colour_check((1.8, 2.6, 8.3), "blue") is None       # sunflower-ish
+    assert vision.field_colour_check((0.0, 25.0, 2.0), "white") is None
+
+
+def test_go_to_field_trusts_the_flowers_over_the_counter(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game(Config(), frame_fn=lambda: _counter_text(blank_frame()))
+    save_route(game, "hive_to_bamboo")
+    game.reset_character = lambda *a, **k: None
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (0.0, 20.0, 2.0))
+    assert game.go_to_field("bamboo")            # counter never moves, but it's plainly bamboo
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
+    game.in_a_field = lambda: True
+    assert not game.go_to_field("bamboo")        # counter moves, but these are mushroom's flowers
