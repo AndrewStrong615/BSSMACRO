@@ -54,6 +54,8 @@ class GatherTrip:
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
+        self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
+        self.place_known = False            # the overview walk ended where it meant to
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
@@ -199,7 +201,7 @@ class GatherTask(Task):
             game.inp.release_all()
             try:
                 if reason not in ("stopped", "disconnected"):
-                    _back_to_start(game, slot)
+                    _back_to_start(game, slot, trip.place_known)
                 vision.set_view("tilted")
                 if overview:
                     game.set_camera_pitch()   # back to the reset pitch the routes home expect
@@ -213,11 +215,12 @@ class GatherTask(Task):
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard
         log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
-                 "wall stops %d, edge turnarounds %d%s", slot.name, dict(trip.tokens),
+                 "wall stops %d, edge turnarounds %d%s%s", slot.name, dict(trip.tokens),
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
                  gd.blocked if gd else 0, gd.ahead if gd else 0,
                  f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
-                 if trip.idle is not None else "")
+                 if trip.idle is not None else "",
+                 "; separate tokens %d, taken %d" % trip.apart if trip.apart else "")
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
@@ -442,7 +445,7 @@ def create_eyes():
     return Eyes()
 
 
-def _back_to_start(game: "Game", slot: FieldSlot) -> None:
+def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
     Routes home are dead reckoning from that spot. After minutes of patterns
@@ -451,10 +454,17 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     route started straight after arriving found it. The saturator was placed
     on that spot, so line up on it first (still at the gather camera, where
     the saturator check is calibrated) and only then fall back to the guess.
+
+    ``known``: the overview walk has just matched the flowers to say where we
+    are, to a stud or two. The saturator check calls up to 6 studs off lined
+    up, and in 9 of 17 trips it walked at something that got no closer
+    (Dec 22), so it could only make that worse.
     """
-    if correct_drift(game):
+    if known:
+        log.info("Going to the start of the way home from (%.1f, %.1f).", *game.mover.offset)
+    elif correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
-    if vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
+    if not known and vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
         # The walk has just looked for the way back and didn't get there;
         # going straight for it unseen can lead over an edge.
         log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)

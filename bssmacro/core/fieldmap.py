@@ -51,6 +51,7 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
+    SPARE = 4.0         # studs a field may look bigger than it's said to be
     TWIN = 150          # squares of flowers that make a field of their own
 
     def __init__(self, size: tuple[float, float], margin: int | None = None,
@@ -254,6 +255,12 @@ class FieldMap:
         self._mob = near
         self._safe = None
 
+    def keep_off(self, squares: int) -> None:
+        """Stay this many squares inside the edge from now on."""
+        if squares != self.margin:
+            self.margin = squares
+            self._safe = None
+
     def unavoid(self) -> None:
         """The mob has moved: only where it is now counts."""
         if self._mob is not None:
@@ -295,8 +302,45 @@ class FieldMap:
             else:
                 field = _joined(flowers, self._start(flowers))
             field |= _dips(field, self.votes)
-            self._field = field if self.other is None else field & ~self.other
+            if self.other is not None:
+                field &= ~self.other
+            self._field = self._no_bigger(field)
         return self._field
+
+    def _no_bigger(self, field: np.ndarray) -> np.ndarray:
+        """``field``, or the part of it that suits our field best if it's
+        bigger than ours can be: then another one's flowers are in it, like
+        strawberry's below the top of cactus."""
+        rows, cols = np.nonzero(field)
+        if not len(rows):
+            return field
+        sides = [int(round((s + self.SPARE) / CELL)) + 1 for s in (self.long, self.short)]
+        high, wide = np.ptp(rows) + 1, np.ptp(cols) + 1
+        if min(high, wide) <= sides[1] and max(high, wide) <= sides[0]:
+            return field
+        # Flowers inside count for a box, plain ground inside against it, and
+        # so do flowers just outside: a box half on ours and half on the next
+        # field has the strip between them inside it.
+        worth = np.where(field, 1.0, np.where(self.votes < -0.2, -1.5, 0.0))
+        total = np.pad(worth.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        r0, c0 = self.home
+        best, box = -np.inf, None
+        for a, b in {(sides[0], sides[1]), (sides[1], sides[0])}:
+            top = np.arange(max(0, r0 - a + 1), min(r0, SIZE - a) + 1)
+            left = np.arange(max(0, c0 - b + 1), min(c0, SIZE - b) + 1)
+            if not len(top) or not len(left):
+                continue
+            t, q = top[:, None], left[None, :]
+            inside = total[t + a, q + b] - total[t, q + b] - total[t + a, q] + total[t, q]
+            i, j = np.unravel_index(int(inside.argmax()), inside.shape)
+            if inside[i, j] > best:
+                best, box = float(inside[i, j]), (int(top[i]), int(left[j]), a, b)
+        if box is None:
+            return field
+        r, c, a, b = box
+        out = np.zeros_like(field)
+        out[r:r + a, c:c + b] = field[r:r + a, c:c + b]
+        return out
 
     def _start(self, flowers: np.ndarray) -> tuple[int, int]:
         """The saturator's square, or if we landed beside the field, the

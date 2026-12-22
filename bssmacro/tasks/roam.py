@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
-LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3}      # squares to stay inside the edge
+LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "cactus": 3}      # squares to stay inside the edge
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
@@ -183,6 +183,17 @@ class Spot:
     misses: int = 0
     counted: bool = False
     tries: int = 0
+    entry: "Tally | None" = None
+
+
+@dataclass
+class Tally:
+    """One token in the trip's count, however often it went out of sight."""
+
+    x: float
+    z: float
+    last: float
+    taken: bool = False
 
 
 class TokenMemory:
@@ -192,11 +203,32 @@ class TokenMemory:
     TOUCH = 2.0         # this close to it, we've picked it up
     FORGET_LOOKS = 2    # looks without it, though it should be in view
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
+    LIFE = 12.0         # seconds out of sight after which it's another token
 
     def __init__(self):
         self.spots: list[Spot] = []
         self.walked: list[tuple[float, float, float]] = []      # (x, z, when) we picked up
         self.duds: list[tuple[float, float, float]] = []        # (x, z, until)
+        self.tally: list[Tally] = []                            # every token of the trip, once
+
+    def count(self, s: Spot) -> bool:
+        """Put a token seen in two looks in the trip's count. False if it was
+        there already: one lost from sight for a moment is still the same."""
+        s.counted = True
+        same = [t for t in self.tally if not t.taken and s.first - t.last < self.LIFE
+                and math.hypot(t.x - s.x, t.z - s.z) <= self.SAME]
+        s.entry = min(same, key=lambda t: math.hypot(t.x - s.x, t.z - s.z), default=None)
+        if s.entry is None:
+            s.entry = Tally(s.x, s.z, s.last)
+            self.tally.append(s.entry)
+            return True
+        s.entry.last = s.last
+        return False
+
+    @property
+    def apart(self) -> tuple[int, int]:
+        """Separate tokens seen this trip, and how many of them we took."""
+        return len(self.tally), sum(t.taken for t in self.tally)
 
     def look(self, found: list[tuple[float, float, Token]], now: float, in_view,
              taken: float | None = None) -> None:
@@ -214,12 +246,16 @@ class TokenMemory:
             if mine:
                 if any(taken - w[2] > 1.0 for w in mine):
                     self.duds.append((x, z, now + self.DUD_SECONDS))
+                    self.tally = [t for t in self.tally if not t.taken or now - t.last > 6.0
+                                  or math.hypot(x - t.x, z - t.z) > self.SAME]
                 continue
             near = min(free, key=lambda s: math.hypot(s.x - x, s.z - z), default=None)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 free.remove(near)
                 near.x, near.z = (near.x + x) / 2, (near.z + z) / 2
                 near.last, near.misses, near.hits = now, 0, near.hits + 1
+                if near.entry is not None:
+                    near.entry.x, near.entry.z, near.entry.last = near.x, near.z, now
                 if tok.confidence >= near.conf:
                     near.kind, near.conf = tok.kind, tok.confidence
             else:
@@ -235,6 +271,9 @@ class TokenMemory:
         if got:
             self.spots = [s for s in self.spots if s not in got]
             self.walked += [(s.x, s.z, now) for s in got]
+            for s in got:
+                if s.entry is not None:
+                    s.entry.taken, s.entry.last = True, now
         return got
 
 
@@ -250,6 +289,8 @@ class Roamer:
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
+    CLOSED_IN = 2.0         # zoomed in this far there may be no flowers to see (a giant mushroom's cap)
+    DIM = 6.0               # studs round where the camera closed in and we lost our place to keep off
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
     CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
@@ -265,7 +306,10 @@ class Roamer:
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
+    SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
+    PATIENCE = 3.0          # seconds a drop in haste is doubted, unless the walking shows it
+    FAST = 50.0             # studs a second from which we keep another square off the edge
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
@@ -279,8 +323,10 @@ class Roamer:
         k = constants.STUDS_PER_FLOWER
         self.field = field
         self.crabby = field == "coconut" and self.ai.dodge_crab
-        # Pushed to the bottom of the field by the crab, mind its ledge.
-        self.map = FieldMap((w * k, d * k), 2 if self.crabby else LEDGE_FIELDS.get(field), WHITER.get(field))
+        # Squares to stay inside the edge: a step of 2 studs was too little
+        # for how well we know our place (pumpkin and cactus, Dec 22).
+        self.margin = LEDGE_FIELDS.get(field, 2)
+        self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -306,8 +352,12 @@ class Roamer:
         self.gone_then = (0.0, 0.0)                 # as of the last look
         self.since = (0.0, 0.0)                     # how far we've come since the last look
         self.keys_at = now                          # when the held keys last changed
+        self.slow = 0                               # looks that say a drop in speed is real
         self.pace = 1.0                             # how fast we really walk, to how fast we should
         self.newest: np.ndarray | None = None       # the last look's picture
+        self.closed_at = float("-inf")              # when the camera was last pushed in close
+        self.lost_from: tuple | None = None         # where we were when we last lost our place
+        self.dim: list[tuple[float, float]] = []    # where that's down to the camera
         self.lost_way = 0                           # spots walked to, not knowing our place
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
@@ -419,7 +469,8 @@ class Roamer:
         # The older the last picture, the less we know where we are: with looks
         # a second apart we ran off clover's edge (Dec 22).
         old = self.now() - self.looked_before - 0.3
-        if old > 0 and self.map.is_safe(x, z) and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
+        if old > 0 and self.map.is_safe(x, z) \
+                and not self._clear_ahead(self.OLD * max(self.mover.walkspeed, self._speed()) * old):
             self._keys(set())
             return
         hx, hz = self.heading
@@ -474,7 +525,7 @@ class Roamer:
                 vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
                 vision.red_share(flat, ground), vision.off_field_score(flat),
                 vision.stump_middle(flat) if snail else None,
-                vision.crab_eyes(flat) if self.crabby else None)
+                vision.crab_eyes(flat) if self.field == "coconut" else None)
 
     def _track(self, look: View) -> None:
         """Find where the look was taken, by the pattern of the flowers in it
@@ -553,8 +604,31 @@ class Roamer:
                 self.trip.idle += now - self.looked_before     # pressed against something
             elif same_way and far >= 4.0:
                 k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
+                if self._slowed(k):
+                    return
                 if 0.6 < k < 1.6:
                     self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+
+    def _slowed(self, k: float) -> bool:
+        """Is a drop in speed in doubt? Believe it once we've twice walked
+        ``k`` of the way we should have, and that suits the lower speed."""
+        speed = self.mover.speed
+        doubt = getattr(speed, "doubt", None)
+        if doubt is None:
+            self.slow = 0
+            return False
+        lower = doubt.factor(speed.walkspeed) / max(speed.buffs.factor(speed.walkspeed), 1e-6)
+        self.slow = self.slow + 1 if k < (1 + lower) / 2 else 0
+        if self.slow >= 2:
+            self.slow = 0
+            speed.believe()
+        return True
+
+    def _speed(self) -> float:
+        """Studs a second we walk with a key down, haste and all."""
+        speed = self.mover.speed
+        factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
+        return self.mover.walkspeed * factor * self.pace
 
     def _by_the_rim(self, look: View) -> tuple[float, float] | None:
         """Where the look was taken, to a few studs, from the round rim of
@@ -629,6 +703,7 @@ class Roamer:
                   (now - look.at) * 1000, self.pace)
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
+        self._dims(look.zoom, pose, now)
         self._lost(look.red, self.tracked, now)
         self._feet(look.off, now)
         self._walls(now)
@@ -638,10 +713,32 @@ class Roamer:
         if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.CLOSE:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
 
+    def _dims(self, zoom: float, pose: tuple[float, float], now: float) -> None:
+        """Remember where tall plants pushed the camera so close that we lost
+        our place: nearly every loss on mushroom and cactus (cmbb, Dec 22)."""
+        if zoom > self.CLOSED_IN:
+            self.closed_at = now
+        if self.tracked:
+            self.lost_from = None
+        elif self.lost_from is None:
+            self.lost_from = (*pose, now)
+        elif now - self.lost_from[2] > self.LOST_WAY > now - self.closed_at:
+            x, z, _at = self.lost_from
+            self.lost_from = (x, z, float("inf"))       # once for each time
+            if not self._is_dim(x, z):
+                self.dim.append((x, z))
+                log.debug("Can't see our place at (%.0f, %.0f); keeping off it.", x, z)
+
+    def _is_dim(self, x: float, z: float) -> bool:
+        return any(math.hypot(x - a, z - b) < self.DIM for a, b in self.dim)
+
     def _lost(self, sign: float | None, located: bool, now: float) -> None:
         """Dead and back at the hive, or fallen into the field below (clover
         sits above blue flower): nothing to gather here, so end the trip."""
         from .gather import OFF_FIELD_REASON, LeaveField
+        # Under a cap there's nothing but the cap: mushroom's trips ended there
+        # while we stood on the field. The middle, where we're heading, is clear.
+        close = now - self.closed_at < 2.0
         if self.map.flower_share >= 0.2:
             self.flowerless = None
             self.had_flowers = True
@@ -649,10 +746,10 @@ class Roamer:
             pass                        # can't read this field's flowers: no telling
         elif self.flowerless is None:
             self.flowerless = now
-        elif now - self.flowerless > self.LOST_SECONDS:
+        elif now - self.flowerless > self.LOST_SECONDS * (2 if close else 1):
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        patience = self.LOST_PLACE * (2 if self.map.flower_share >= 0.2 else 1)
+        patience = self.LOST_PLACE * (2 if close or self.map.flower_share >= 0.2 else 1)
         if self.had_flowers and now - self.tracked_at > patience:
             log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
@@ -719,8 +816,11 @@ class Roamer:
         x = pose[0] + (look.crab[0] - v["player"][0] * w) * per_px
         z = pose[1] + (v["player"][1] * h - look.crab[1]) * per_px / v["vscale"]
         if now - self.snail_at > 5.0:
-            log.info("The Coconut Crab is at (%.0f, %.0f); keeping away.", x, z)
+            log.info("The Coconut Crab is at (%.0f, %.0f)%s.", x, z,
+                     "; keeping away" if self.crabby else "")
         self.snail_at = now
+        if not self.crabby:
+            return              # nobody should gather here with it about (andrew, Dec 22)
         self.map.unavoid()
         self.map.avoid(x, z - self.CRAB_CLAWS, self.CRAB_REACH, 8.0)
         self.replan = True
@@ -728,7 +828,9 @@ class Roamer:
     def _brake(self) -> None:
         """Flowers end right ahead in this very picture: don't walk on,
         whatever the map says."""
-        reach = 7.0 + 0.3 * self.mover.walkspeed
+        fast = self._speed()
+        self.map.keep_off(self.margin + (fast > self.FAST))
+        reach = 7.0 + 0.3 * max(self.mover.walkspeed, fast)
         self.edge = self.map.edge_ahead(self.heading, reach, self.since) if self.held else None
         if self.edge is None or self.off_since is not None:
             return
@@ -764,8 +866,8 @@ class Roamer:
                          lambda x, z: abs(x - px) < half[0] and abs(z - pz) < half[1], taken)
         for s in self.memory.spots:
             if not s.counted and s.hits >= 2:
-                s.counted = True
-                self.trip.seen[s.kind] += 1
+                if self.memory.count(s):
+                    self.trip.seen[s.kind] += 1
         self.replan = True
 
     def _feet(self, score: float, now: float) -> None:
@@ -874,7 +976,7 @@ class Roamer:
             # A third of what the finder reports isn't in the same spot a look
             # later, however sure it was: a bee flying by (stump film, Dec 21).
             # Turning for those cost us real tokens.
-            if d > reach or s.tries >= 3 or s.hits < 2:
+            if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
                 continue
             near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
         near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
@@ -942,6 +1044,7 @@ class Roamer:
                      (hx + (ux + dx) / 2, hz + (uz + dz) / 2), (x, z)]
             score = sum(c.grown(*c.cell(*s), now) for s in spots) / 4 + 0.03 * self.rng.random()
             score -= 0.03 * max(0.0, near - d)      # short hops only if there's nothing else
+            score -= 0.3 * sum(self._is_dim(*s) for s in spots)
             if any(going) and diag + abs(dx) + abs(dz) > 0:
                 first = (dx, dz) if diag < 1.0 else (ux, uz)
                 n = math.hypot(*first) * math.hypot(*going)
@@ -1014,7 +1117,8 @@ class Roamer:
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
             there = math.hypot(x - start[0], z - start[1]) <= 2.5
-            if there and not self._way_lost() and not self.map.avoiding:
+            sure = self.start is None or self.now() - self.tracked_at < self.SURE
+            if there and sure and not self._way_lost() and not self.map.avoiding:
                 return
             if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):
                 # A mob stands by the start. The way home is worked out from
@@ -1031,6 +1135,8 @@ class Roamer:
         # keys wait for it. The last look's will do.
         speed = self.mover.speed
         own = getattr(speed, "grab", None)
+        if hasattr(speed, "patience"):
+            speed.patience = self.PATIENCE
         if own is not None:
             speed.grab = lambda: own() if self.newest is None else self.newest
         try:
@@ -1045,6 +1151,9 @@ class Roamer:
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
                      "the saturator" if self.start else "where we landed",
                      "known" if self.now() - self.tracked_at < 1.0 else "guessed")
+            self.trip.place_known = leave.reason != OFF_FIELD_REASON \
+                and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= 8.0
+            self.trip.apart = self.memory.apart
             if self.start is not None:      # from here on the saturator is (0, 0) again
                 self.mover.x -= self.start[0]
                 self.mover.z -= self.start[1]
@@ -1052,6 +1161,8 @@ class Roamer:
         finally:
             if own is not None:
                 speed.grab = own
+            if hasattr(speed, "patience"):
+                speed.patience = 0.0
             for worker in (self.eyes, self.looker):
                 worker.close()
             self.newest = None
