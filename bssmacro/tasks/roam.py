@@ -201,7 +201,7 @@ class Roamer:
         self.still = 0
         self.flowerless: float | None = None
         self.had_flowers = False
-        self.signs: deque = deque(maxlen=9)         # flower colours at our feet, newest looks
+        self.signs: deque = deque(maxlen=9)         # red share of the flowers, newest looks
         self.first_signs: list = []
         self.card_at = float("-inf")
         self.off_since: float | None = None
@@ -433,13 +433,15 @@ class Roamer:
         elif now - self.flowerless > self.LOST_SECONDS:
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        sign = vision.flower_signature(frame)
-        self.signs.append(sign)
+        sign = vision.red_share(frame, self.map.view) if self.map.view else None
+        if sign is not None:
+            self.signs.append(sign)
+            if len(self.first_signs) < 25:
+                self.first_signs.append(sign)
         if len(self.first_signs) < 25:
-            self.first_signs.append(sign)
             return
-        other = not located and vision.different_flowers(
-            np.median(self.first_signs, axis=0), np.median(self.signs, axis=0)) \
+        other = sign is not None and not located \
+            and abs(np.median(self.first_signs) - np.median(self.signs)) > 0.25 \
             and (self.map.restarts > 0 or not self.map.on_field(*self.mover.offset))
         if not other:
             self.elsewhere = None

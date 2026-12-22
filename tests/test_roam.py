@@ -177,26 +177,26 @@ def test_a_mobs_health_bar_is_found():
 
 
 def _lost(looks):
-    """Feed (time, flower share, flower colours, saturator seen, on the field) looks."""
+    """Feed (time, flower share, red share, saturator seen, on the field) looks."""
     from types import SimpleNamespace
 
     r = SimpleNamespace(
         flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
         LOST_SECONDS=Roamer.LOST_SECONDS, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
         mover=SimpleNamespace(offset=(0, 0)),
-        map=SimpleNamespace(flower_share=1.0, restarts=0, on_field=lambda x, z: on[0]))
+        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
     on = [True]
-    real = vision.flower_signature
+    real = vision.red_share
     try:
         for t, share, sign, located, on[0] in looks:
             r.map.flower_share = share
-            vision.flower_signature = lambda _f, s=sign: s
+            vision.red_share = lambda _f, _look, s=sign: s
             Roamer._lost(r, None, located, t)
     finally:
-        vision.flower_signature = real
+        vision.red_share = real
 
 
-CLOVER, BLUE = (2.0, 2.0, 4.0), (0.0, 9.0, 4.0)
+CLOVER, BLUE = 0.55, 0.05
 
 
 def test_waking_up_at_the_hive_ends_the_trip():
@@ -211,6 +211,20 @@ def test_falling_into_another_field_ends_the_trip():
     _lost(here + [(t / 5, 0.5, BLUE, False, True) for t in range(50, 150)])       # tokens, bees...
     with pytest.raises(LeaveField):
         _lost(here + [(t / 5, 0.5, BLUE, False, False) for t in range(50, 100)])
+
+
+def test_night_and_used_up_flowers_are_still_the_same_field():
+    # Stump and pine tree, Dec 21: sunrise and eaten flowers looked like another field.
+    _lost([(t / 5, 0.5, 0.05 if t % 3 else None, False, False) for t in range(50)]
+          + [(t / 5, 0.5, 0.15, False, False) for t in range(50, 150)])
+    f = field_frame()
+    look = vision.ground_grid(f)
+    day = vision.red_share(f, look)
+    assert day is None or 0 <= day <= 1
+    red, blue = f.copy(), f.copy()
+    red[300:460:4, 400:880] = (220, 40, 40)
+    blue[300:460:4, 400:880] = (40, 70, 200)
+    assert vision.red_share(red, look) > vision.red_share(blue, look) + 0.25
 
 
 def test_it_keeps_walking_when_there_are_no_tokens(caplog):

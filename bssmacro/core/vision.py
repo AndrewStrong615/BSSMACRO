@@ -793,6 +793,32 @@ def different_flowers(base, now) -> bool:
     return False
 
 
+def red_share(frame: np.ndarray, look) -> float | None:
+    """How much of the red and blue on the flowers near the player is red, 0-1,
+    or None when there's too little of either to tell. ``look`` is what
+    ``ground_grid`` read from the frame.
+
+    Comparing the two with each other holds from night to day and on used-up
+    flowers, where each alone comes and goes: stump's blue went from 0.4% to
+    18% at sunrise and looked like another field (live, Dec 21). Measured:
+    clover 0.3-0.8, blue flower below it 0.0-0.3, stump and pine tree 0.0-0.2.
+    """
+    ground, xs, ys = look[:3]
+    h, w = frame.shape[:2]
+    near = (np.abs(xs - w / 2) < 0.26 * w)[None, :] & (np.abs(ys - h / 2) < 0.30 * h)[:, None]
+    flowers = (ground > 0) & near
+    if flowers.mean() < 0.04:
+        return None
+    b = int(xs[1] - xs[0])
+    top = int(ys[0] - b / 2)
+    reg = frame[top:top + b * len(ys), :b * len(xs), :3].astype(np.int16)
+    mask = np.kron(flowers, np.ones((b, b), bool))[:reg.shape[0], :reg.shape[1]]
+    r, g, bl = (reg[..., i][mask] for i in range(3))
+    red = ((r > 150) & (r > 2.2 * g) & (r > 2.2 * bl)).mean()
+    blue = ((bl > 120) & (bl < 235) & (r < 130) & (bl > 1.35 * g) & (bl > 1.5 * r)).mean()
+    return float(red / (red + blue)) if red + blue >= 0.006 else None
+
+
 def ground_patch(frame: np.ndarray) -> np.ndarray:
     """A small grey copy of the ground round the player, to compare looks."""
     h, w = frame.shape[:2]
