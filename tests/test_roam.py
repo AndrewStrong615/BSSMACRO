@@ -500,7 +500,8 @@ def test_going_back_to_the_start_follows_the_map():
     clock = [0.0]
     r.now, r.start, r.tracked_at = lambda: clock[0], None, 0.0
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
-    r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0))
+    r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
+                            avoiding=False)
 
     def step():
         clock[0] += 0.1
@@ -509,3 +510,101 @@ def test_going_back_to_the_start_follows_the_map():
     r.step = step
     r._go_home()
     assert clock[0] < 3.0
+
+
+def test_the_crab_is_known_by_its_eyes():
+    f = field_frame(left=-60, right=60, up=40, down=-40)
+    assert vision.crab_eyes(f) is None
+    f[100:112, 600:612] = f[100:112, 660:672] = (251, 6, 1)     # too small: petals, tokens
+    assert vision.crab_eyes(f) is None
+    f[90:130, 580:610] = f[90:130, 645:675] = (251, 6, 1)
+    x, y = vision.crab_eyes(f)
+    assert abs(x - 627) < 2 and abs(y - 109.5) < 2
+
+
+def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
+    # Stump, Dec 22: the snail stood by the start, so the trip ended 18 studs
+    # from it and the walk home missed the hive.
+    from types import SimpleNamespace
+
+    m = seen(field_frame(left=-40, right=40, up=34, down=-34))
+    m.avoid(0.0, 10.0, 20.0, 60.0)
+    assert m.avoiding and not m.is_safe(0, 0)
+    r = Roamer.__new__(Roamer)
+    clock, near = [0.0], []
+    r.now, r.start, r.tracked_at = lambda: clock[0], (0.0, 0.0), 0.0
+    r.map, r.dash = m, False
+    r.mover = SimpleNamespace(offset=(30.0, -20.0))
+
+    def step():
+        clock[0] += 0.1
+        r.tracked_at = clock[0]
+        near.append(r.dash)
+        x, z = r.mover.offset
+        to = m.nearest_safe(0, 0)
+        d = math.hypot(to[0] - x, to[1] - z)
+        k = min(1.0, 3.0 / max(d, 1e-6))
+        r.mover.offset = x + (to[0] - x) * k, z + (to[1] - z) * k
+
+    r.step = step
+    r._go_home()
+    assert math.hypot(*r.mover.offset) <= 2.5 and near[0] is False and r.dash
+    assert clock[0] < 5.0
+
+
+def round_field(mid, w=1280, h=764, only=None):
+    """Stump's field from above: flowers, a rim of sand round them, water beyond."""
+    k = 2560 / w * 0.057
+    v = vision.view()
+    xx, zz = np.meshgrid((np.arange(w) - v["player"][0] * w) * k,
+                         (v["player"][1] * h - np.arange(h)) * k / v["vscale"])
+    img = field_frame(left=-200, right=200, up=200, down=-200)
+    far = np.hypot(xx - mid[0], zz - mid[1])
+    img[far > 54] = (201, 166, 120)
+    img[far > 60] = (50, 90, 140)
+    if only is not None:
+        img[(far > 54) & ~only(xx, zz)] = (50, 90, 140)
+    return img
+
+
+@pytest.mark.parametrize("mid", ((0, 0), (18, -26), (-35, 20)))
+def test_stumps_rim_says_where_its_middle_is(mid):
+    x, z = vision.stump_middle(round_field(mid))
+    assert math.hypot(x - mid[0], z - mid[1]) < 1.5
+
+
+def test_too_little_rim_says_nothing():
+    assert vision.stump_middle(field_frame()) is None
+    corner = round_field((0, 0), only=lambda x, z: (x > 52) & (abs(z) < 12))
+    assert vision.stump_middle(corner) is None
+
+
+def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
+    # Stump, Dec 22: a wrong match put us 45 studs off for the rest of the trip.
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    r.middles = deque([(18.0, -26.0)] * 9)
+    assert r._by_the_rim(SimpleNamespace(middle=(0.0, 0.0))) is None       # not sure of it yet
+    r.middles.append((18.0, -26.0))
+    assert r._by_the_rim(SimpleNamespace(middle=None)) is None
+    assert r._by_the_rim(SimpleNamespace(middle=(28.0, 14.0))) == (-10.0, -40.0)
+
+
+def test_the_crab_is_only_dodged_when_asked():
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    def on(field, ask):
+        cfg = Config()
+        assert cfg.ai.dodge_crab is False
+        cfg.ai.dodge_crab = ask
+        game = SimpleNamespace(cfg=cfg, inp=None, control=SimpleNamespace(now=lambda: 0.0),
+                               mover=SimpleNamespace(offset=(0.0, 0.0)))
+        r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
+        return r.crabby, r.map.margin
+
+    assert on("coconut", False) == (False, 1)
+    assert on("coconut", True) == (True, 2)
+    assert on("clover", True) == (False, 3)
