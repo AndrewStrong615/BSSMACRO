@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 from ..config import ROOT
-from .scoreboard import Scoreboard, score_log
+from .scoreboard import COUNTED, Scoreboard, score_log
 
 PROOF = ROOT / "proof"
 # What decides how the macro plays. Tests, tools and notes may change after
@@ -45,7 +45,7 @@ def problems(folder: Path, root: Path = ROOT) -> list[str]:
     board, why = score(folder), []
     if not board.clean:
         why.append(f"The round wasn't clean. {board.summary()}")
-        why += [f"  {p.field}: {p.cause} at {', '.join(p.at)}" for p in board.problems]
+        why += [f"  {p.field}: {p.cause} at {', '.join(p.at)}" for p in board.problems if p.check in COUNTED]
         why += [f"  {f}: {c} wasn't tested" for f, c in board.untested]
     if not info["commit"] or info["changed"]:
         why.append("The round was played on code that was never committed.")

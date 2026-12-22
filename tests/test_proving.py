@@ -131,6 +131,9 @@ def test_travel_and_staying_in_come_before_tokens_however_rare():
     assert [p.check for p in score_log(lines).problems] == ["arrive", "tokens"]
 
 
+STUCK = {"walk": ["Stuck at (1, 1); jumping free."]}
+
+
 def full_round(**changes) -> list[str]:
     return [line for i, f in enumerate(constants.FIELDS)
             for line in trip(f, 3 * i, **changes.get(f.replace(" ", "_"), {}))]
@@ -138,11 +141,17 @@ def full_round(**changes) -> list[str]:
 
 def test_only_all_17_fields_passing_is_a_clean_round():
     assert score_log(full_round()).clean
-    assert not score_log(full_round(rose={"tokens": 5})).clean
+    assert not score_log(full_round(rose=STUCK)).clean
     assert not score_log(trip("rose", 0)).clean
     assert not Scoreboard([]).clean
+    board = score_log(full_round(rose=STUCK))
+    assert "16 of 17 fields pass" in board.report() and "| rose | ✅ | ✅ | ✅ | ❌ |" in board.markdown()
+
+
+def test_slow_tokens_are_shown_but_dont_fail_the_field():
     board = score_log(full_round(rose={"tokens": 5}))
-    assert "16 of 17 fields pass" in board.report() and "| rose | ✅ | ✅ | ❌ |" in board.markdown()
+    assert board.clean and "| rose | ✅ | ✅ | slow |" in board.markdown()
+    assert [(p.field, p.check) for p in board.problems] == [("rose", "tokens")]
 
 
 # --------------------------------------------------------------- rounds
@@ -297,7 +306,7 @@ def test_a_clean_round_on_this_code_lets_it_out(repo, tmp_path):
 
 def test_what_keeps_the_code_in(repo, tmp_path):
     # round.json claims a clean round each time: the log decides.
-    bad = played(tmp_path / "bad", repo.first, full_round(rose={"tokens": 5}))
+    bad = played(tmp_path / "bad", repo.first, full_round(rose=STUCK))
     assert "wasn't clean" in release.problems(bad, repo.root)[0]
     some = played(tmp_path / "some", repo.first, trip("rose", 0))
     assert any("clover" in why for why in release.problems(some, repo.root))

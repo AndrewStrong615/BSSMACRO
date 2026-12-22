@@ -29,7 +29,7 @@ Keep the test folder apart from the one andrew opens. Only andrew can decide to 
 |---|---|
 | Arrives | the first try doesn't land in the field, even if the second does |
 | Stays in | it steps off the edge, falls, dies, or leaves within 20 seconds with a "full" bag |
-| Tokens | it picks up fewer than 30 a minute |
+| Tokens | it picks up fewer than 30 a minute. Shown as "slow"; doesn't fail the field for now |
 | Never stuck | it gets stuck, stands still over 5 s a minute, or hits 4 obstacles within 15 s |
 | Gets home | the walk home misses the hive and the bag is lost |
 
@@ -80,7 +80,7 @@ fields pass every trip of a short round; then merge it into `test`.
 
 ## 5. Into andrew's version
 
-After a round of all 17 fields with nothing but passes:
+After a round of all 17 fields where each one passes (slow tokens don't hold it back for now):
 
 ```
 python -m bssmacro release data/rounds/<name>

@@ -10,8 +10,8 @@ one played before this existed. The checks, in the order of a trip:
 5. **home**: the walk home finds our hive, so the pollen isn't lost.
 
 A check that never got its turn (no walk home after a fall) is "untested",
-which is not a pass. A field passes when all five were tested and none failed
-on any visit. One exception: dying to the Coconut Crab is fine (andrew, Dec 22:
+which is not a pass. A field passes when every check in :data:`COUNTED` was
+tested and none of them failed on any visit. One exception: dying to the Coconut Crab is fine (andrew, Dec 22:
 nobody should macro Coconut while it's there), so such a trip counts only up
 to that point, and what it leaves untested doesn't hold the field back.
 """
@@ -27,6 +27,9 @@ from dataclasses import dataclass, field
 from .. import constants
 
 CHECKS = ("arrive", "stay", "tokens", "moving", "home")
+# Slow tokens are shown, but a field passes without them for now: getting there
+# and staying in come first (andrew, Dec 22). Add "tokens" to count them again.
+COUNTED = ("arrive", "stay", "moving", "home")
 TITLES = {"arrive": "Arrives", "stay": "Stays in", "tokens": "Tokens",
           "moving": "Never stuck", "home": "Gets home"}
 
@@ -229,7 +232,7 @@ class Row:
 
     @property
     def passed(self) -> bool:
-        results = [self.result(c) for c in CHECKS]
+        results = [self.result(c) for c in COUNTED]
         return False not in results and (None not in results or self.excused)
 
     @property
@@ -286,16 +289,20 @@ class Scoreboard:
 
     @property
     def untested(self) -> list[tuple[str, str]]:
-        return [(r.field, c) for r in self.rows for c in CHECKS
+        return [(r.field, c) for r in self.rows for c in COUNTED
                 if r.result(c) is None and not r.excused]
 
     @property
     def clean(self) -> bool:
-        """Every one of the 17 fields visited, and every check passed."""
+        """Every one of the 17 fields visited, and every counted check passed."""
         return set(constants.FIELDS) <= {r.field for r in self.rows if r.passed} \
             and all(r.passed for r in self.rows)
 
     # ------------------------------------------------------------- words
+    @staticmethod
+    def _word(check: str, result: bool | None, words: dict) -> str:
+        return "slow" if check == "tokens" and result is False else words[result]
+
     def summary(self) -> str:
         good = sum(r.passed for r in self.rows)
         return f"{good} of {len(self.rows)} fields pass" + (
@@ -312,7 +319,7 @@ class Scoreboard:
         lines = [f"{'':14s}" + "".join(f"{TITLES[c]:>13s}" for c in CHECKS) + f"{'per min':>9s}{'% taken':>9s}"]
         for r in self.rows:
             rate, share = r.tokens_a_minute, r.share_taken
-            lines.append(f"{r.field:14s}" + "".join(f"{words[r.result(c)]:>13s}" for c in CHECKS)
+            lines.append(f"{r.field:14s}" + "".join(f"{self._word(c, r.result(c), words):>13s}" for c in CHECKS)
                          + "".join(f"{'' if n is None else round(n):>9}" for n in (rate, share)))
         lines += ["", self.summary(), *self._crab()]
         if self.problems:
@@ -331,7 +338,7 @@ class Scoreboard:
                  "|---" * (len(CHECKS) + 3) + "|"]
         for r in self.rows:
             rate, share = r.tokens_a_minute, r.share_taken
-            lines.append(f"| {r.field} | " + " | ".join(marks[r.result(c)] for c in CHECKS)
+            lines.append(f"| {r.field} | " + " | ".join(self._word(c, r.result(c), marks) for c in CHECKS)
                          + "".join(f" | {'' if n is None else round(n)}" for n in (rate, share)) + " |")
         return "\n".join([*lines, "", self.summary(), *self._crab()])
 
