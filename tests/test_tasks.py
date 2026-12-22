@@ -1071,8 +1071,10 @@ def test_find_own_hive_from_by_the_red_cannon(make_game, monkeypatch):
     real_sweep = game._sweep_row_from_ramp_end
 
     def sweep():
-        assert real_sweep() is False
-        return False
+        if not state["down"]:   # the walk home's own sweep, before the cannon
+            assert real_sweep() is False
+            return False
+        return real_sweep()     # the cannon fallback reuses it
 
     game._sweep_row_from_ramp_end = sweep
     real_from_cannon = game._from_cannon_to_hive
