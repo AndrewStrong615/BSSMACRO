@@ -1,0 +1,323 @@
+{
+ "camera": {
+  "pitch": "PageUp x10 from the reset pitch (straight down)",
+  "zoom": "game maximum (the macro zooms out 5 steps after reset; more o presses change nothing)",
+  "player_anchor": [
+   0.5,
+   0.5
+  ],
+  "studs_per_pixel": 0.057,
+  "tile_px": 70,
+  "window": [
+   2560,
+   1529
+  ],
+  "visible_studs": [
+   146,
+   87
+  ],
+  "note": "visible area is the same for every field: full width of all fields; depth 87 studs vs field depths 64-136 studs (pine tree 34 tiles, pepper 30, clover 26)"
+ },
+ "frames": [
+  {
+   "file": "overview/smart6_ov1_182616_527.jpg",
+   "field": "clover",
+   "time": "182616",
+   "off_field_score": 0.17
+  },
+  {
+   "file": "overview/smart6_ov1_182618_717.jpg",
+   "field": "clover",
+   "time": "182618",
+   "off_field_score": 0.27
+  },
+  {
+   "file": "overview/smart6_ov1_182903_231.jpg",
+   "field": "clover",
+   "time": "182903",
+   "off_field_score": 0.16
+  },
+  {
+   "file": "overview/smart6_ov1_182602_709.jpg",
+   "field": "clover",
+   "time": "182602",
+   "off_field_score": 0.08
+  },
+  {
+   "file": "overview/smart6_ov1_182631_987.jpg",
+   "field": "clover",
+   "time": "182631",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_182659_230.jpg",
+   "field": "clover",
+   "time": "182659",
+   "off_field_score": 0.09
+  },
+  {
+   "file": "overview/smart6_ov1_182729_951.jpg",
+   "field": "clover",
+   "time": "182729",
+   "off_field_score": 0.04
+  },
+  {
+   "file": "overview/smart6_ov1_182806_382.jpg",
+   "field": "clover",
+   "time": "182806",
+   "off_field_score": 0.07
+  },
+  {
+   "file": "overview/smart6_ov1_182834_101.jpg",
+   "field": "clover",
+   "time": "182834",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_182900_953.jpg",
+   "field": "clover",
+   "time": "182900",
+   "off_field_score": 0.07
+  },
+  {
+   "file": "overview/smart6_ov1_183305_508.jpg",
+   "field": "stump",
+   "time": "183305",
+   "off_field_score": 0.18
+  },
+  {
+   "file": "overview/smart6_ov1_183321_754.jpg",
+   "field": "stump",
+   "time": "183321",
+   "off_field_score": 0.15
+  },
+  {
+   "file": "overview/smart6_ov1_183118_965.jpg",
+   "field": "stump",
+   "time": "183118",
+   "off_field_score": 0.08
+  },
+  {
+   "file": "overview/smart6_ov1_183141_938.jpg",
+   "field": "stump",
+   "time": "183141",
+   "off_field_score": 0.07
+  },
+  {
+   "file": "overview/smart6_ov1_183207_463.jpg",
+   "field": "stump",
+   "time": "183207",
+   "off_field_score": 0.03
+  },
+  {
+   "file": "overview/smart6_ov1_183233_418.jpg",
+   "field": "stump",
+   "time": "183233",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_183258_643.jpg",
+   "field": "stump",
+   "time": "183258",
+   "off_field_score": 0.08
+  },
+  {
+   "file": "overview/smart6_ov1_183328_720.jpg",
+   "field": "stump",
+   "time": "183328",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_183354_041.jpg",
+   "field": "stump",
+   "time": "183354",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_183419_788.jpg",
+   "field": "stump",
+   "time": "183419",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_183733_825.jpg",
+   "field": "pine tree",
+   "time": "183733",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_183747_737.jpg",
+   "field": "pine tree",
+   "time": "183747",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_183801_633.jpg",
+   "field": "pine tree",
+   "time": "183801",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_183815_507.jpg",
+   "field": "pine tree",
+   "time": "183815",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_183829_256.jpg",
+   "field": "pine tree",
+   "time": "183829",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_183843_187.jpg",
+   "field": "pine tree",
+   "time": "183843",
+   "off_field_score": 0.01
+  },
+  {
+   "file": "overview/smart6_ov1_183856_873.jpg",
+   "field": "pine tree",
+   "time": "183856",
+   "off_field_score": 0.01
+  },
+  {
+   "file": "overview/smart6_ov1_183910_557.jpg",
+   "field": "pine tree",
+   "time": "183910",
+   "off_field_score": 0.01
+  },
+  {
+   "file": "overview/smart6_ov1_183924_348.jpg",
+   "field": "pine tree",
+   "time": "183924",
+   "off_field_score": 0.01
+  },
+  {
+   "file": "overview/smart6_ov1_183940_551.jpg",
+   "field": "pine tree",
+   "time": "183940",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_184259_933.jpg",
+   "field": "rose",
+   "time": "184259",
+   "off_field_score": 0.09
+  },
+  {
+   "file": "overview/smart6_ov1_184318_469.jpg",
+   "field": "rose",
+   "time": "184318",
+   "off_field_score": 0.08
+  },
+  {
+   "file": "overview/smart6_ov1_184338_807.jpg",
+   "field": "rose",
+   "time": "184338",
+   "off_field_score": 0.07
+  },
+  {
+   "file": "overview/smart6_ov1_184359_270.jpg",
+   "field": "rose",
+   "time": "184359",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184417_703.jpg",
+   "field": "rose",
+   "time": "184417",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_184438_517.jpg",
+   "field": "rose",
+   "time": "184438",
+   "off_field_score": 0.09
+  },
+  {
+   "file": "overview/smart6_ov1_184459_371.jpg",
+   "field": "rose",
+   "time": "184459",
+   "off_field_score": 0.0
+  },
+  {
+   "file": "overview/smart6_ov1_184517_989.jpg",
+   "field": "rose",
+   "time": "184517",
+   "off_field_score": 0.03
+  },
+  {
+   "file": "overview/smart6_ov1_184539_318.jpg",
+   "field": "rose",
+   "time": "184539",
+   "off_field_score": 0.04
+  },
+  {
+   "file": "overview/smart6_ov1_184600_054.jpg",
+   "field": "rose",
+   "time": "184600",
+   "off_field_score": 0.07
+  },
+  {
+   "file": "overview/smart6_ov1_184816_121.jpg",
+   "field": "mountain top",
+   "time": "184816",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184816_121.jpg",
+   "field": "mountain top",
+   "time": "184816",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184816_121.jpg",
+   "field": "mountain top",
+   "time": "184816",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184816_121.jpg",
+   "field": "mountain top",
+   "time": "184816",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184816_121.jpg",
+   "field": "mountain top",
+   "time": "184816",
+   "off_field_score": 0.06
+  },
+  {
+   "file": "overview/smart6_ov1_184818_439.jpg",
+   "field": "mountain top",
+   "time": "184818",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_184818_439.jpg",
+   "field": "mountain top",
+   "time": "184818",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_184818_439.jpg",
+   "field": "mountain top",
+   "time": "184818",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_184818_439.jpg",
+   "field": "mountain top",
+   "time": "184818",
+   "off_field_score": 0.05
+  },
+  {
+   "file": "overview/smart6_ov1_184820_735.jpg",
+   "field": "mountain top",
+   "time": "184820",
+   "off_field_score": 0.09
+  }
+ ]
+}
