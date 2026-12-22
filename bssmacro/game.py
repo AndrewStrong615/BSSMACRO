@@ -374,11 +374,17 @@ class Game:
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
                            and self.routes.get(f"{route}_cannon") is not None
                            and self.routes.get(route) is not None)
+            retry = "; trying again"
             if cannon_used:
                 self.cannon_missed_fields.add(field_name)
+                retry = "; walking there instead"
+            elif walk and self.routes.get(f"{route}_cannon") is not None:
+                # The walk missed too (live, Dec 22: the cactus walk ends in
+                # mushroom): give the cannon another go next.
+                self.cannon_missed_fields.discard(field_name)
+                retry = "; trying the cannon again"
             log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
-                        ("; walking there instead" if cannon_used else "; trying again")
-                        if attempt == 1 else "")
+                        retry if attempt == 1 else "")
             self.stats.add("missed fields")
             self.reset_character()
         return False
@@ -387,18 +393,31 @@ class Game:
         """Whether the flowers under us are the field's colour (see
         ``vision.field_colour_check``), from the middle of three looks."""
         colour = constants.FIELDS.get(field_name, {}).get("color")
-        if colour not in ("blue", "red"):
+        unlike = self.NOT_LIKE.get(field_name)
+        if colour not in ("blue", "red") and unlike is None:
             return None
+
+        def check(sig):
+            if colour in ("blue", "red"):
+                return vision.field_colour_check(sig, colour)
+            return False if vision.field_colour_check(sig, unlike) is True else None
+
         votes = []
         for i in range(3):
             if i:
                 self.control.sleep(0.3)
-            votes.append(vision.field_colour_check(vision.flower_signature(self.grab()), colour))
+            votes.append(check(vision.flower_signature(self.grab())))
         if votes.count(True) >= 2:
             return True
         if votes.count(False) >= 2:
             return False
         return None
+
+    # Mixed fields whose route can end in a field of one colour next door:
+    # their flowers are never plainly that colour. Live (Dec 22, round 9)
+    # the walk to cactus ended in mushroom (red and white, no blue; cactus
+    # shows 4-8% blue) and the pollen check let it through.
+    NOT_LIKE = {"cactus": "red"}
 
     # Fields you can fall (or be knocked) into from a field's edge, nearest
     # first. Live (Dec 21) the gatherer walked off clover's raised edge and
