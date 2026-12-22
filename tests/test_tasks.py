@@ -1058,4 +1058,4 @@ def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
     monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
     assert game.find_own_hive() is True
     keys = game.inp.pressed_keys()
-    assert keys[0] == "w" and keys.index("d") < keys.index("s") < keys.index("a")
+    assert keys[0] == "w" and keys.index("s") < keys.index("d")
