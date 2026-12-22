@@ -114,7 +114,7 @@ def test_field_override_picks_that_field(make_game):
     from bssmacro.tasks.gather import GatherTask
 
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="xsnake"),
+    cfg.gather.fields = [FieldSlot(name="pine tree", style="hop"),
                          FieldSlot(name="rose")]
     game = make_game(cfg)
     task = GatherTask()
@@ -122,7 +122,7 @@ def test_field_override_picks_that_field(make_game):
     assert task.next_slot(game).name == "rose"
     game.field_override = "clover"
     slot = task.next_slot(game)
-    assert slot.name == "clover" and slot.pattern == "xsnake"
+    assert slot.name == "clover" and slot.style == "hop"
     assert cfg.gather.fields[0].name == "pine tree"   # preset untouched
 
 

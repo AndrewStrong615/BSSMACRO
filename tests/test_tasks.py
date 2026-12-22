@@ -52,7 +52,7 @@ def test_gather_leaves_on_full_backpack_and_converts(make_game, clock):
         return draw_backpack(blank_frame(), level["pct"])
 
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="snake", max_backpack=90,
+    cfg.gather.fields = [FieldSlot(name="pine tree", max_backpack=90,
                                    gather_minutes=30)]
     cfg.convert.max_backpack = 95
     cfg.convert.balloon_wait = 0
@@ -69,7 +69,7 @@ def test_gather_leaves_on_full_backpack_and_converts(make_game, clock):
 
 def test_gather_leaves_on_time_limit(make_game):
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="rose", pattern="orbit", gather_minutes=0.5,
+    cfg.gather.fields = [FieldSlot(name="rose", gather_minutes=0.5,
                                    max_backpack=100)]
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
@@ -382,7 +382,7 @@ def test_go_to_field_trusts_the_route_without_a_counter(make_game):
     assert game.current_field == "rose"
 
 
-def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkeypatch):
+def test_ai_gather_takes_good_tokens_and_skips_junk(make_game, monkeypatch):
     from bssmacro.core.tokens import Token
     from bssmacro.tasks import gather
     from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
@@ -400,7 +400,7 @@ def test_ai_gather_keeps_gathering_and_detours_for_good_tokens(make_game, monkey
     monkeypatch.setattr(gather, "create_detector", lambda *a: Fake())
     cfg = Config()
     game = make_game(cfg)
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=1, max_backpack=100)
     trip = GatherTrip(game, slot)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, trip)
@@ -420,16 +420,17 @@ def test_ai_gather_without_a_model_never_detours(make_game, monkeypatch):
             return [Token(w // 2, int(h * 0.55 - 100), 10, "blue boost")]
     monkeypatch.setattr(gather, "create_detector", lambda *a: Circles("blue"))
     game = make_game()
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=1, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=1, max_backpack=100)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
     assert "tokens: blue boost" not in game.stats.counters
-    # Opting in hunts again, but at most max_detours_per_minute.
+    # Opting in hunts again, but at most hop_max_per_minute.
     game = make_game()
     game.cfg.ai.circle_detours = True
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, GatherTrip(game, slot))
-    assert 1 <= game.stats.counters["tokens: blue boost"] <= game.cfg.ai.max_detours_per_minute + 1
+    # (the trip runs a little over its minute, so allow a second minute's worth)
+    assert 1 <= game.stats.counters["tokens: blue boost"] <= 2 * game.cfg.ai.hop_max_per_minute
 
 
 def test_resume_presses_held_keys_again():
@@ -452,7 +453,8 @@ def test_gather_trip_tilts_and_levels_the_camera(make_game):
 
     game = make_game()
     game.cfg.ai.camera_tilt = 2
-    game.cfg.gather.fields = [FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.01)]
+    game.cfg.ai.overview = False
+    game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
     game.go_to_field = lambda name: True
     game.return_to_hive = lambda method: None
     game.convert = lambda: None
@@ -658,3 +660,265 @@ def test_questbook_clears_the_field_when_nothing_needs_pollen(make_game, tmp_pat
     game.quest_field = "rose"
     QuestBookTask().run(game)
     assert game.quest_field is None
+
+
+def _guarded_game(make_game, moving):
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        if moving:
+            h, w = f.shape[:2]
+            x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+            f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    trip.backpack = 20
+    guard = FieldGuard(game, trip, 2.0)
+    game.mover.guard = guard
+    return game, guard
+
+
+def test_field_guard_stops_a_walk_when_the_counter_stops(make_game):
+    from bssmacro.tasks.gather import _OffField
+
+    game, _ = _guarded_game(make_game, moving=False)
+    start = game.control.now()
+    with pytest.raises(_OffField) as off:
+        game.mover.walk(0.0, 200.0)       # several seconds of walking
+    assert off.value.keys and off.value.seconds >= 2.0
+    assert game.control.now() - start < 4.0
+
+
+def test_field_guard_lets_a_walk_on_flowers_finish(make_game):
+    game, guard = _guarded_game(make_game, moving=True)
+    game.mover.walk(0.0, 200.0)
+    assert guard.trips == 0
+
+
+def test_step_back_walks_the_opposite_way(make_game, monkeypatch):
+    from bssmacro.tasks import gather
+
+    game, guard = _guarded_game(make_game, moving=False)
+    game.inp.held.clear()
+    game.mover.guard = None
+    monkeypatch.setattr(gather, "correct_drift", lambda g: False)
+    held = []
+    hold = game.mover.hold
+    game.mover.hold = lambda keys, secs: (held.append((tuple(keys), secs)), hold(keys, secs))
+    gather.step_back_onto_field(game, gather._OffField(("a", "w"), 2.5), guard)
+    assert held[0][0] == ("d", "s") and held[0][1] == pytest.approx(1.5)
+    assert all(k == ("d", "s") for k, _ in held)
+
+
+def test_field_guard_sees_grass_round_the_player(make_game):
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _OffField
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255     # pollen still ticking
+        return vision.draw_off_field(f) if count["n"] > 3 else f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_OffField):
+        game.mover.walk(-200.0, 0.0)
+
+
+def test_field_box_pulls_in_the_side_we_walked_off(make_game):
+    from bssmacro.tasks.gather import FieldBox
+
+    game = make_game()
+    box = FieldBox(game, "clover")
+    right = box.x1
+    box.walked_off(-20.0, 3.0, ("a",))
+    assert box.x0 == pytest.approx(-15.0) and box.x1 == right
+    assert box.clamp(-40.0, 0.0) == (-15.0, 0.0)
+    assert not box.contains(-18.0, 0.0)
+    again = FieldBox(game, "clover")            # remembered for the next trip
+    assert again.x0 == pytest.approx(-15.0)
+    box.walked_off(-15.0, 0.0, ("a",))          # never smaller than MIN_SIDE
+    assert box.x1 - box.x0 >= FieldBox.MIN_SIDE
+
+
+def test_different_flowers_spots_another_field():
+    from bssmacro.core import vision
+
+    clover = (1.4, 2.5, 8.0)
+    assert not vision.different_flowers(clover, (1.0, 2.0, 15.0))
+    assert vision.different_flowers(clover, (0.03, 4.2, 3.4))     # blue flower field below
+    blue = (0.0, 3.0, 5.0)
+    assert vision.different_flowers(blue, (3.5, 3.0, 5.0))        # red appearing
+
+
+def test_view_still_tells_a_wall_from_walking():
+    import numpy as np
+
+    from bssmacro.core import vision
+
+    rng = np.random.default_rng(1)
+    ground = (rng.random((600, 900, 3)) * 255).astype(np.uint8)
+    a = vision.ground_patch(ground)
+    noisy = ground.copy()
+    noisy[300:330, 400:440] = 255                    # a bee flying over
+    assert vision.view_still(a, vision.ground_patch(noisy))
+    walked = np.roll(ground, 60, axis=1)
+    assert not vision.view_still(a, vision.ground_patch(walked))
+    assert not vision.view_still(None, a)
+
+
+def test_field_guard_backs_off_a_wall(make_game):
+    import numpy as np
+
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _Blocked
+
+    rng = np.random.default_rng(2)
+    still = _counter_text(draw_backpack(blank_frame(), 20))
+    h, w = still.shape[:2]
+    still[int(h * 0.45):int(h * 0.85), int(w * 0.2):int(w * 0.8)] = (
+        rng.random((int(h * 0.85) - int(h * 0.45), int(w * 0.8) - int(w * 0.2), 3)) * 255)
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = still.copy()
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_Blocked):
+        game.mover.walk(0.0, 200.0)
+
+
+def test_edge_ahead_sees_grass_only_the_way_we_walk():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    h, w = f.shape[:2]
+    f[:, int(w * 0.62):] = (80, 140, 55)          # grass a little to the right
+    assert vision.edge_ahead(f, ("d",)) >= 0.25
+    assert vision.edge_ahead(f, ("a",)) < 0.05
+    assert vision.edge_ahead(f, ("w",)) < 0.05
+    assert vision.edge_ahead(f, ()) == 0.0
+
+
+def test_field_guard_turns_before_the_edge(make_game):
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import FieldGuard, GatherTrip, _EdgeAhead
+
+    count = {"n": 0}
+
+    def frame():
+        count["n"] += 1
+        f = _counter_text(draw_backpack(blank_frame(), 20))
+        h, w = f.shape[:2]
+        x = w // 2 + int(w * 0.07) + (count["n"] % 10) * 4
+        f[int(h * 0.02):int(h * 0.035), x:x + 3] = 255
+        f[int(h * 0.1):int(h * 0.9), int(w * 0.62):] = (80, 140, 55)
+        f[int(h * 0.44):int(h * 0.62), int(w * 0.40):int(w * 0.60)] = (200, 60, 60)
+        return f
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="clover", gather_minutes=10))
+    game.mover.guard = FieldGuard(game, trip, 30.0)
+    with pytest.raises(_EdgeAhead):
+        game.mover.walk(200.0, 0.0)
+    assert vision.off_field_score(frame()) < vision.OFF_FIELD_SCORE
+
+
+def test_a_walk_cut_short_counts_what_was_walked(make_game):
+    game = make_game()
+    game.mover.speed = None
+    start = game.control.now()
+
+    class Stop(Exception):
+        pass
+
+    def guard():
+        if game.control.now() - start >= 0.5:
+            raise Stop
+    game.mover.guard = guard
+    with pytest.raises(Stop):
+        game.mover.walk(0.0, 100.0)
+    x, z = game.mover.offset
+    assert x == 0.0 and z == pytest.approx((game.control.now() - start) * game.mover.walkspeed)
+    game.mover.guard = None
+    game.mover.hold(["s"], 0.25)            # stepping back counts too
+    assert game.mover.z == pytest.approx(z - 0.25 * game.mover.walkspeed)
+
+
+def test_way_back_goes_where_the_flowers_are(make_game):
+    from bssmacro.tasks.gather import FieldBox, way_back
+
+    frame = blank_frame()
+    frame[:] = (80, 140, 55)                       # grass everywhere...
+    frame[:, :int(frame.shape[1] * 0.45)] = 120    # ...but flowers to the left
+    game = make_game(frame_fn=lambda: frame)
+    # We slid off to the right while walking up: undoing "w" would be wrong.
+    assert "a" in way_back(game, ("w",))
+    # Grass all round: toward the middle by dead reckoning, else undo the keys.
+    frame[:] = (80, 140, 55)
+    box = FieldBox(game, "clover")
+    game.mover.x, game.mover.z = 0.0, 45.0
+    assert way_back(game, ("s",), box) == ["s"]
+    assert way_back(game, ("s",)) == ["w"]
+
+
+
+def test_overview_camera_looks_straight_down_then_restores_the_reset_pitch(make_game):
+    from bssmacro.config import FieldSlot
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import GatherTask
+
+    game = make_game()
+    game.cfg.ai.overview = True
+    game.cfg.ai.overview_pitch = 10
+    game.cfg.character.camera_pitch = 4
+    game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
+    game.go_to_field = lambda name: True
+    game.return_to_hive = lambda method: None
+    game.convert = lambda: None
+    GatherTask().run(game)
+    keys = game.inp.pressed_keys()
+    first_down = keys.index("pagedown")
+    assert keys[:first_down].count("pageup") == 10        # straight down to gather
+    assert keys[first_down:].count("pagedown") == 10      # bottom limit, then
+    assert keys[first_down:].count("pageup") == 4         # the reset pitch for the route home
+    assert vision.view() is vision.VIEWS["tilted"]
+    assert "." not in keys and "," not in keys            # no look-arounds
+
+
+def test_overview_checks_use_the_top_down_geometry():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    h, w = f.shape[:2]
+    f[:, int(w * 0.58):] = (80, 140, 55)          # grass 8% of the width to the right
+    try:
+        vision.set_view("overview")
+        assert vision.edge_ahead(f, ("d",)) >= 0.25
+        assert vision.off_field_score(f) < vision.OFF_FIELD_SCORE
+        assert vision.off_field_score(vision.draw_off_field(f)) >= vision.OFF_FIELD_SCORE
+    finally:
+        vision.set_view("tilted")
+    assert vision.edge_ahead(f, ("a",)) < 0.05
+
+
+def test_tokens_on_grass_are_not_targets():
+    from bssmacro.core import vision
+
+    f = blank_frame()
+    f[100:200, 100:200] = (80, 140, 55)
+    assert vision.on_plain_ground(f, 150, 150)
+    assert not vision.on_plain_ground(f, 400, 400)

@@ -29,6 +29,10 @@ class Mover:
         self.speed = speed
         self.x = 0.0
         self.z = 0.0
+        # Optional: called every ~0.1 s while walking; may raise to stop the
+        # walk (the gather trip's off-field guard). ``held`` is what's down.
+        self.guard = None
+        self.held: tuple[str, ...] = ()
 
     # ------------------------------------------------------------ origin
     def reset_origin(self) -> None:
@@ -52,7 +56,7 @@ class Mover:
         self.inp.keys_down(keys)
         try:
             if {k.lower() for k in keys} & {"w", "a", "s", "d"}:
-                self._walk_for(seconds, self.control.now())
+                self._walk_for(seconds, self.control.now(), keys)
             else:   # zooming, turning or other keys: haste doesn't apply
                 self.control.sleep(seconds)
         finally:
@@ -71,6 +75,7 @@ class Mover:
         zkey = "w" if dz > 0 else "s"
         ax, az = abs(dx), abs(dz)
         diag = min(ax, az)
+        goal = self.x + dx, self.z + dz
         if diag > 0.01:
             self._walk_keys([zkey, xkey], diag * SQRT2 / self.walkspeed)
         rest_x, rest_z = ax - diag, az - diag
@@ -78,8 +83,7 @@ class Mover:
             self._walk_keys([xkey], rest_x / self.walkspeed)
         if rest_z > 0.01:
             self._walk_keys([zkey], rest_z / self.walkspeed)
-        self.x += dx
-        self.z += dz
+        self.x, self.z = goal      # the legs added up to this, bar rounding
 
     def walk_to(self, x: float, z: float) -> None:
         """Walk to an absolute dead-reckoned position."""
@@ -125,40 +129,65 @@ class Mover:
                     if first and during is not None:
                         during()
                     first = False
-                    self._walk_for(secs, start)
+                    self._walk_for(secs, start, keys)
                 self.x, self.z = x, z
         finally:
             if held:
                 self.inp.keys_up(sorted(held))
+            self.held = ()
 
     def _walk_keys(self, keys: list[str], secs: float) -> None:
         """Like :meth:`hold`, but for walking: scaled by the current speed."""
         if secs <= 0 or not keys:
             return
         self.inp.keys_down(keys)
+        self.held = tuple(sorted(keys))
         try:
-            self._walk_for(secs, self.control.now())
+            self._walk_for(secs, self.control.now(), keys)
         finally:
             self.inp.keys_up(keys)
+            self.held = ()
 
-    def _walk_for(self, secs: float, start: float) -> None:
-        """Keep walking (keys already held) until ``secs`` seconds' worth of
-        distance at walkspeed is covered, counting from ``start``."""
-        if self.speed is None:
-            remaining = secs - (self.control.now() - start)
-            if remaining > 0:
-                self.control.sleep(remaining)
-            return
-        factor = max(0.25, min(4.0, float(self.speed())))
+    def moved(self, keys, seconds: float) -> None:
+        """Count ``seconds`` at walkspeed with ``keys`` held into our position."""
+        names = {k.lower() for k in keys}
+        dx = ("d" in names) - ("a" in names)
+        dz = ("w" in names) - ("s" in names)
+        if dx or dz:
+            step = self.walkspeed * seconds / math.hypot(dx, dz)
+            self.x += dx * step
+            self.z += dz * step
+
+    def _walk_for(self, secs: float, start: float, keys=()) -> None:
+        """Keep walking (``keys`` already held) until ``secs`` seconds' worth
+        of distance at walkspeed is covered, counting from ``start``.
+
+        The position is kept up to date even when the guard or a stop cuts
+        the walk short; it used to jump back to where the walk began, which
+        put the safe box and the way back in the wrong place.
+        """
+        left = [secs]
+        try:
+            self._walk_until(left, start)
+            left[0] = 0.0
+        finally:
+            self.moved(keys, secs - left[0])
+
+    def _walk_until(self, left: list[float], start: float) -> None:
+        """Count ``left[0]`` seconds of walking down to nothing."""
         last = start
         while True:
+            factor = 1.0 if self.speed is None else max(0.25, min(4.0, float(self.speed())))
             now = self.control.now()
-            secs -= (now - last) * factor
+            left[0] -= (now - last) * factor
             last = now
-            if secs <= 1e-3:
+            if left[0] <= 1e-3:
                 return
-            factor = max(0.25, min(4.0, float(self.speed())))
-            self.control.sleep(min(0.1, secs / factor))
+            if self.guard is not None:
+                self.guard()
+            step = left[0] / factor
+            whole = self.speed is None and self.guard is None
+            self.control.sleep(step if whole else min(0.1, step))
 
     def _switch_keys(self, held: set[str], keys) -> None:
         new = set(keys)
@@ -169,6 +198,7 @@ class Mover:
             self.inp.keys_up(up)
         held.clear()
         held.update(new)
+        self.held = tuple(sorted(new))
 
     def jump(self) -> None:
         self.inp.press("space")

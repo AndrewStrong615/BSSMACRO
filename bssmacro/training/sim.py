@@ -1,0 +1,431 @@
+"""Try AI gathering without Roblox: the real gather code in a pretend field.
+
+Recorded screenshots can score the token finder (see :mod:`.replay`), but not
+the walking: a recording doesn't change when the AI decides differently. So
+here the real :class:`~bssmacro.tasks.gather.GatherTask` runs against a small
+simulated field with its own clock: held keys move a player, tokens drop and
+expire, walls stop it, and past the edge there is grass. Each trip is scored
+on the four things andrew asks of the AI:
+
+1. **right tokens**: of the valuable tokens it saw, how many it took;
+2. **sees tokens**: of the tokens in view, how many the finder reported (set
+   by ``recall`` here; :mod:`.replay` measures the real figure);
+3. **takes what it sees**: of every token it saw, how many it took, and why
+   the others were missed;
+4. **in bounds**: time spent off the field, and walking into walls.
+
+The pretend game is a guess wherever the real one hasn't been measured: how
+often tokens drop, how long they last and how close counts as touching are
+the fields of :class:`World`. Use it to compare two versions of the code or
+two settings, not to predict the score in the real game.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import logging
+import math
+import random
+import tempfile
+import types
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .. import constants
+from ..config import Config, FieldSlot
+from ..core import vision
+from ..core.control import Control
+from ..core.input import FakeInput
+from ..core.routes import RouteBook
+from ..core.screen import FakeScreen
+from ..core.tokens import Token, TokenDetector, priorities_for
+
+log = logging.getLogger(__name__)
+
+W, H = 640, 360                 # the pretend window: small, so looks are cheap
+STUDS_PER_PIXEL = 0.12          # same view as 0.06 at 1280 px
+ANCHOR = (0.49, 0.54)           # between the token and saturator anchors gather uses
+VALUABLE = 70                   # priority from which a token counts as one it must take
+
+# What drops, by weight: mostly honey and treats, some boosts and marks.
+DROPS = {"honey": 30, "treat": 14, "other": 16, "blue boost": 8, "red boost": 6, "haste": 5,
+         "focus": 4, "precise mark": 3, "token link": 4, "bomb": 5, "melody": 3, "inspire": 2}
+
+
+@dataclass
+class World:
+    """How the pretend game behaves. Distances are studs, times seconds."""
+
+    tokens_per_minute: float = 40.0
+    token_life: tuple[float, float] = (6.0, 14.0)
+    token_spread: float = 10.0      # how far from the player bees drop them (std dev)
+    touch: float = 2.5              # tokens this close are picked up
+    recall: float = 0.8             # chance the finder reports a token on one look
+    false_per_look: float = 0.05    # made-up tokens per look
+    look_seconds: float = 0.12      # time one look takes the token finder
+    aim_error: float = 0.5          # std dev of a token's measured position
+    speed_error: float = 0.04       # we really walk up to this much faster or slower
+    arrival_error: float = 5.0      # how far from the middle the route may leave us
+    walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
+
+
+@dataclass
+class _Drop:
+    x: float
+    z: float
+    kind: str
+    born: float
+    dies: float
+    in_view: bool = False
+    seen: bool = False
+    reach: bool = False
+    taken: bool = False
+
+
+@dataclass
+class Score:
+    """What happened over one or more trips."""
+
+    seconds: float = 0.0
+    off_field: float = 0.0
+    wall_seconds: float = 0.0
+    walls_hit: int = 0
+    trips: int = 0
+    lost: int = 0                   # trips given up as off the field
+    in_view: int = 0
+    seen: int = 0
+    taken: int = 0
+    valuable_seen: int = 0
+    valuable_taken: int = 0
+    missed: Counter = field(default_factory=Counter)
+
+    def add(self, other: "Score") -> None:
+        for f in dataclasses.fields(self):
+            setattr(self, f.name, getattr(self, f.name) + getattr(other, f.name))
+
+    @staticmethod
+    def _share(a: float, b: float) -> float:
+        return 100.0 * a / b if b else 0.0
+
+    @property
+    def right_tokens(self) -> float:
+        return self._share(self.valuable_taken, self.valuable_seen)
+
+    @property
+    def sees(self) -> float:
+        return self._share(self.seen, self.in_view)
+
+    @property
+    def takes(self) -> float:
+        return self._share(self.taken, self.seen)
+
+    @property
+    def off_field_share(self) -> float:
+        return self._share(self.off_field, self.seconds)
+
+    @property
+    def walls_per_minute(self) -> float:
+        return self.walls_hit / (self.seconds / 60) if self.seconds else 0.0
+
+    def line(self) -> str:
+        return (f"{self.right_tokens:5.0f}% {self.sees:5.0f}% {self.takes:5.0f}% "
+                f"{self.off_field_share:6.1f}% {self.walls_per_minute:6.2f} {self.lost:5d}")
+
+
+HEADER = f"{'':22s} right  sees takes offfield walls/min lost"
+
+
+class PretendField(TokenDetector):
+    """The world, the clock, the screen and the token finder in one."""
+
+    def __init__(self, name: str, cfg: Config, world: World, seed: int):
+        self.cfg, self.world, self.rng = cfg, world, random.Random(seed)
+        rng = self.rng
+        w, d = constants.FIELDS[name]["size"]
+        if rng.random() < 0.5:          # routes face either way
+            w, d = d, w
+        self.hx, self.hz = w * 2.0, d * 2.0
+        e = world.arrival_error
+        # The true position is measured from the field's middle; the macro
+        # counts from wherever it arrived, which is where the saturator is.
+        self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
+        self.x, self.z = self.home
+        self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
+        self.walls = (rng.sample("wasd", rng.randint(0, 2)) if world.walls == "random"
+                      else list(world.walls))
+        self.t = 1000.0
+        self.yaw = 0
+        self.drops: list[_Drop] = []
+        self.next_drop = self.t
+        self.inp: FakeInput | None = None
+        self.gathering = True
+        self.score = Score(trips=1)
+        self.at_wall = False
+        self.ground = self._paint(seed)
+
+    # ------------------------------------------------------------- time
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        while seconds > 1e-9:
+            dt = min(0.05, seconds)
+            seconds -= dt
+            self._step(dt)
+
+    def _step(self, dt: float) -> None:
+        self.t += dt
+        held = self.inp.held if self.inp else set()
+        dx, dz = ("d" in held) - ("a" in held), ("w" in held) - ("s" in held)
+        if dx or dz:
+            step = self.cfg.character.walkspeed * self.speed * dt / math.hypot(dx, dz)
+            self.x += dx * step
+            self.z += dz * step
+        blocked = False
+        for side, axis, limit in (("d", "x", self.hx), ("a", "x", -self.hx),
+                                  ("w", "z", self.hz), ("s", "z", -self.hz)):
+            pos, sign = getattr(self, axis), math.copysign(1, limit)
+            if side in self.walls and (pos - limit) * sign >= 0:
+                setattr(self, axis, limit)
+                blocked = blocked or side in held
+        if not self.gathering:
+            return
+        s = self.score
+        s.seconds += dt
+        if blocked:
+            s.wall_seconds += dt
+            s.walls_hit += not self.at_wall
+        self.at_wall = blocked
+        if abs(self.x) > self.hx or abs(self.z) > self.hz:
+            s.off_field += dt
+        self._drop_tokens()
+        for d in self.drops:
+            if not d.taken and d.dies > self.t and \
+                    math.hypot(d.x - self.x, d.z - self.z) <= self.world.touch:
+                d.taken = True
+
+    def _drop_tokens(self) -> None:
+        rng, world = self.rng, self.world
+        while self.t >= self.next_drop:
+            self.next_drop += rng.expovariate(world.tokens_per_minute / 60)
+            x = self.x + rng.gauss(0, world.token_spread)
+            z = self.z + rng.gauss(0, world.token_spread)
+            if abs(x) < self.hx and abs(z) < self.hz:
+                kind = rng.choices(list(DROPS), DROPS.values())[0]
+                self.drops.append(_Drop(x, z, kind, self.t, self.t + rng.uniform(*world.token_life)))
+
+    # ------------------------------------------------------- the screen
+    def _paint(self, seed: int) -> np.ndarray:
+        """The ground from above: flower tiles on the field, grass round it."""
+        rng = np.random.default_rng(seed)
+        self.margin = 60.0              # studs of grass drawn past the edge
+        nx = int((2 * self.hx + 2 * self.margin) / STUDS_PER_PIXEL)
+        nz = int((2 * self.hz + 2 * self.margin) / STUDS_PER_PIXEL)
+        img = np.empty((nz, nx, 3), np.uint8)
+        img[:] = (80, 140, 55)
+        m = int(self.margin / STUDS_PER_PIXEL)
+        fz, fx = nz - 2 * m, nx - 2 * m
+        tile = 8
+        flowers = rng.integers(60, 200, (fz // tile + 1, fx // tile + 1, 3), dtype=np.uint8)
+        flowers[..., 2] = 150           # never grass, path or saturator coloured
+        flowers[..., 1] //= 2
+        img[m:m + fz, m:m + fx] = flowers.repeat(tile, 0).repeat(tile, 1)[:fz, :fx]
+        img += rng.integers(0, 6, img.shape, dtype=np.uint8)
+        px, pz = self._pixel(*self.home)
+        yy, xx = np.ogrid[:nz, :nx]
+        img[(xx - px) ** 2 + (yy - pz) ** 2 <= 11 ** 2] = vision.SATURATOR_RGB
+        return img
+
+    def _pixel(self, x: float, z: float) -> tuple[int, int]:
+        return (int((x + self.hx + self.margin) / STUDS_PER_PIXEL),
+                int((self.hz + self.margin - z) / STUDS_PER_PIXEL))
+
+    def frame(self) -> np.ndarray:
+        px, pz = self._pixel(self.x, self.z)
+        x0, y0 = px - int(ANCHOR[0] * W), pz - int(ANCHOR[1] * H)
+        out = np.full((H, W, 3), (80, 140, 55), np.uint8)
+        gh, gw = self.ground.shape[:2]
+        sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(gw, x0 + W), min(gh, y0 + H)
+        if sx1 > sx0 and sy1 > sy0:
+            out[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = self.ground[sy0:sy1, sx0:sx1]
+        out[:15] = 30
+        # The pollen counter's digits change while we gather, and stand still off the field.
+        on = abs(self.x) <= self.hx and abs(self.z) <= self.hz
+        digits = np.random.default_rng(int(self.t * 20) if on else 0).random((10, 60)) < 0.4
+        out[4:14, W // 2 + 8:W // 2 + 68][digits] = 255
+        dx, dy = self.cfg.capture.backpack_offset
+        colour = dict(vision.BACKPACK_COLORS)[50]
+        out[max(0, dy - 2):dy + 2, W // 2 + dx - 3:W // 2 + dx + 4] = colour
+        return out
+
+    # -------------------------------------------------- the token finder
+    def turned(self, key: str) -> None:
+        self.yaw += {".": 1, ",": -1}.get(key, 0)
+
+    def detect(self, frame) -> list[Token]:
+        world, rng = self.world, self.rng
+        a = math.radians(45 * self.yaw)
+        ca, sa = math.cos(a), math.sin(a)
+        reach = getattr(self.cfg.ai, "hop_reach", 8.0)
+        out = []
+        for d in self.drops:
+            if d.taken or d.dies <= self.t:
+                continue
+            dx, dz = d.x - self.x, d.z - self.z
+            if math.hypot(dx, dz) <= reach:
+                d.reach = d.reach or d.seen
+            sx = (dx * ca - dz * sa + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL + 0.5 * W
+            sy = 0.55 * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL
+            if not (0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H):
+                continue
+            d.in_view = True
+            if rng.random() < world.recall:
+                d.seen = True
+                d.reach = d.reach or math.hypot(dx, dz) <= reach
+                out.append(Token(int(sx), int(sy), 8, "generic" if d.kind == "other" else d.kind,
+                                 rng.uniform(0.5, 0.95)))
+        if rng.random() < world.false_per_look:
+            out.append(Token(rng.randint(20, W - 20), rng.randint(50, H - 40), 8, "honey", 0.5))
+        self.sleep(world.look_seconds)
+        return out
+
+    # ---------------------------------------------------------- scoring
+    def finish(self) -> Score:
+        s = self.score
+        prios = priorities_for(self.cfg.ai)
+        floor = self.cfg.ai.min_priority
+        for d in self.drops:
+            if d.dies > self.t and not d.taken:
+                continue                # still lying there when the trip ended
+            prio = prios.get("generic" if d.kind == "other" else d.kind, 10)
+            s.in_view += d.in_view
+            s.seen += d.seen
+            if not d.seen:
+                continue
+            s.taken += d.taken
+            if prio >= VALUABLE:
+                s.valuable_seen += 1
+                s.valuable_taken += d.taken
+            if not d.taken:
+                s.missed["not worth it (below min_priority)" if prio < floor
+                         else "never within hop_reach" if not d.reach
+                         else "in reach but not fetched in time"] += 1
+        return s
+
+
+class _SimInput(FakeInput):
+    def __init__(self, world: PretendField):
+        super().__init__(0.0)
+        self.world = world
+
+    def _raw_key(self, key: str, down: bool) -> None:
+        super()._raw_key(key, down)
+        if down:
+            self.world.turned(key)
+
+
+def _slot(name: str, minutes: float) -> FieldSlot:
+    """An AI slot, whichever settings this version of FieldSlot has."""
+    known = {f.name for f in dataclasses.fields(FieldSlot)}
+    want = {"name": name, "pattern": "ai", "gather_minutes": minutes, "max_backpack": 100}
+    return FieldSlot(**{k: v for k, v in want.items() if k in known})
+
+
+@contextlib.contextmanager
+def _patched(module, **values):
+    old = {k: getattr(module, k) for k in values}
+    try:
+        for k, v in values.items():
+            setattr(module, k, v)
+        yield
+    finally:
+        for k, v in old.items():
+            setattr(module, k, v)
+
+
+def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
+             minutes: float = 3.0, seed: int = 0) -> Score:
+    """One gather trip on the pretend ``name`` field with the real gather code."""
+    from ..game import Game
+    from ..state import State
+    from ..tasks import gather
+
+    cfg = Config.from_dict((cfg or Config()).to_dict())
+    cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
+    cfg.character.haste_compensation = False
+    cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
+    cfg.convert.max_backpack = 100
+    cfg.convert.max_minutes = 0
+    cfg.hotbar = []
+    cfg.gather.fields = [_slot(name, minutes)]
+    pretend = PretendField(name, cfg, world or World(), seed)
+    control = Control(clock=pretend.now, sleeper=pretend.sleep)
+    pretend.inp = inp = _SimInput(pretend)
+    left = []
+
+    def leave(*_a, **_k):
+        pretend.gathering = False
+
+    with tempfile.TemporaryDirectory() as tmp:
+        game = Game(cfg=cfg, inp=inp, screen=FakeScreen(pretend.frame, (W, H)), control=control,
+                    state=State(Path(tmp) / "state.json", clock=pretend.now),
+                    routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
+        game.go_to_field = lambda *_a, **_k: True
+        game.place_sprinklers = lambda *_a, **_k: None
+        game.return_to_hive = leave
+        game.convert = lambda *_a, **_k: None
+        game.reset_character = lambda *_a, **_k: (left.append(1), leave())
+        # Gather draws its own random numbers; seed them so runs can be compared.
+        dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
+        with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice):
+            gather.GatherTask().run(game)
+    score = pretend.finish()
+    score.lost = len(left)
+    return score
+
+
+def _job(args) -> tuple[str, Score]:
+    logging.disable(logging.WARNING)
+    return args[0], run_trip(*args)
+
+
+def run_fields(names: list[str] | None = None, cfg: Config | None = None,
+               world: World | None = None, minutes: float = 3.0, trips: int = 4,
+               seed: int = 0, workers: int = 1) -> dict[str, Score]:
+    """``trips`` trips per field; the same seeds every time, so runs compare."""
+    names = names or list(constants.FIELDS)
+    jobs = [(n, cfg, world, minutes, seed + 1000 * i + k)
+            for i, n in enumerate(names) for k in range(trips)]
+    out = {n: Score() for n in names}
+    if workers > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(workers) as pool:
+            results = list(pool.map(_job, jobs))
+    else:
+        results = [(j[0], run_trip(*j)) for j in jobs]
+    for n, s in results:
+        out[n].add(s)
+    return out
+
+
+def total(scores: dict[str, Score]) -> Score:
+    out = Score()
+    for s in scores.values():
+        out.add(s)
+    return out
+
+
+def report(scores: dict[str, Score]) -> str:
+    lines = [HEADER]
+    lines += [f"{n:22s} {s.line()}" for n, s in scores.items()]
+    t = total(scores)
+    lines.append(f"{'all':22s} {t.line()}")
+    n = sum(t.missed.values())
+    if n:
+        lines.append("Seen but not taken: " + ", ".join(
+            f"{why} {100 * c / n:.0f}%" for why, c in t.missed.most_common()))
+    return "\n".join(lines)

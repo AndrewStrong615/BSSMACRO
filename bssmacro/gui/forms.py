@@ -15,25 +15,22 @@ from functools import cache
 from typing import Any, get_args, get_origin, get_type_hints
 
 from .. import constants
-from ..core.patterns import PATTERNS
 from . import theme as T
 from . import widgets as W
 
 # Options offered for a setting, by "Class.name" or just "name".
 CHOICES: dict[str, list[str]] = {
     "FieldSlot.name": sorted(constants.FIELDS),
-    "pattern": ["ai"] + sorted(PATTERNS),
-    "base_pattern": sorted(PATTERNS),
+    "FieldSlot.style": ["", "smart", "hop"],
     "sprinkler": list(constants.SPRINKLER_COUNTS),
     "planter": sorted(constants.PLANTER_GROWTH_HOURS),
     "hive_color": ["blue", "red", "white", "mixed"],
-    "AIGatherSettings.style": ["pattern", "hop"],
+    "AIGatherSettings.style": ["smart", "hop"],
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
     "mondo": ["off", "kill"],
     "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
-    "rotation": ["0", "90", "180", "270"],
 }
 
 LABELS = {

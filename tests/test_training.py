@@ -1,4 +1,4 @@
-"""Learning from runs: trip log, pattern tuner, frame recorder, labels, token model."""
+"""Learning from runs: trip log, AI style tuner, frame recorder, labels, token model."""
 
 import json
 import random
@@ -15,7 +15,7 @@ from bssmacro.training import dataset as ds
 from bssmacro.training.labeler import LabelSession
 from bssmacro.training.recorder import FrameRecorder
 from bssmacro.training.triplog import TripLog, TripRecord
-from bssmacro.training.tuner import PatternTuner, parse_sizes, token_report
+from bssmacro.training.tuner import StyleTuner, token_report
 
 from .conftest import blank_frame, draw_backpack
 from .test_tasks import save_route
@@ -49,44 +49,49 @@ def test_trip_log_round_trip(tmp_path):
 
 
 # ------------------------------------------------------------------- tuner
-def test_parse_sizes():
-    assert parse_sizes("0.5, 0.6;0.6, x, 2") == [0.5, 0.6]
+def ai_rec(style, rate=10.0, **kw):
+    return rec(pattern=f"ai:{style}", size=0.0, rate=rate, **kw)
 
 
-def test_tuner_tries_every_size_then_keeps_the_best(tmp_path):
-    s = TrainingSettings(tune_sizes="0.5, 0.7", min_trials=2, explore=0.0)
-    log = TripLog(tmp_path / "t.jsonl")
-    tuner = PatternTuner(s, log, rng=random.Random(1))
-    slot = FieldSlot(name="pine tree", size=0.7)
-    first = tuner.choose(slot)
-    assert first.size == 0.7          # its own size goes first
-    for size, rate in [(0.7, 8), (0.7, 9), (0.5, 12)]:
-        tuner.observe(rec(size=size, rate=rate))
-    assert tuner.choose(slot).size == 0.5   # 0.5 still needs a second trip
-    tuner.observe(rec(size=0.5, rate=11))
-    assert tuner.choose(slot).size == 0.5   # best mean
-    tuner.observe(rec(size=0.5, rate=11, field="rose"))   # other fields don't count
-    assert "0.5" in tuner.report()
+def test_ai_trips_compare_by_style_only():
+    assert ai_rec("hop").arm() == "ai:hop"
+    assert rec(pattern="snake", size=0.6).arm() == "snake@0.6"     # old log lines
+
+
+def test_tuner_tries_every_style_then_keeps_the_best(tmp_path):
+    s = TrainingSettings(tune_styles="smart, hop", min_trials=2, explore=0.0)
+    tuner = StyleTuner(s, TripLog(tmp_path / "t.jsonl"), rng=random.Random(1))
+    slot = FieldSlot(name="pine tree")
+    assert tuner.choose(slot, "hop").style == "hop"     # the field's own goes first
+    for style, rate in [("hop", 8), ("hop", 9), ("smart", 12)]:
+        tuner.observe(ai_rec(style, rate))
+    assert tuner.choose(slot, "hop").style == "smart"   # smart still needs a second trip
+    tuner.observe(ai_rec("smart", 11))
+    assert tuner.choose(slot).style == "smart"          # best mean
+    tuner.observe(ai_rec("hop", 99, field="rose"))      # other fields don't count
+    assert tuner.choose(slot).style == "smart"
+    assert "ai:smart" in tuner.report()
 
 
 def test_tuner_explores_and_skips_unfair_trips(tmp_path):
     log = TripLog(tmp_path / "t.jsonl")
-    for size, rate in [(0.5, 5), (0.5, 5), (0.7, 9), (0.7, 9)]:
-        log.append(rec(size=size, rate=rate))
-    log.append(rec(size=0.5, rate=99, boosted=True))
-    s = TrainingSettings(tune_sizes="0.5, 0.7", min_trials=2, explore=1.0)
-    tuner = PatternTuner(s, log, rng=random.Random(0))
-    picks = {tuner.choose(FieldSlot(name="pine tree")).size for _ in range(30)}
-    assert picks == {0.5, 0.7}
+    for style, rate in [("smart", 5), ("smart", 5), ("hop", 9), ("hop", 9)]:
+        log.append(ai_rec(style, rate))
+    log.append(ai_rec("smart", 99, boosted=True))
+    log.append(rec(pattern="snake", rate=99))           # pattern trips from old logs
+    s = TrainingSettings(min_trials=2, explore=1.0)
+    tuner = StyleTuner(s, log, rng=random.Random(0))
+    picks = {tuner.choose(FieldSlot(name="pine tree")).style for _ in range(30)}
+    assert picks == {"smart", "hop"}
     s.explore = 0.0
-    assert tuner.choose(FieldSlot(name="pine tree")).size == 0.7
+    assert tuner.choose(FieldSlot(name="pine tree")).style == "hop"
 
 
-def test_tuner_patterns_only_for_pattern_fields(tmp_path):
-    s = TrainingSettings(tune_sizes="0.6", tune_patterns="snake, bogus, lines")
-    tuner = PatternTuner(s, TripLog(tmp_path / "t.jsonl"), valid_patterns={"snake", "lines"})
-    assert tuner.arms(FieldSlot(pattern="snake")) == [("snake", 0.6), ("lines", 0.6)]
-    assert tuner.arms(FieldSlot(pattern="ai")) == [("ai", 0.6)]
+def test_tuner_ignores_unknown_styles(tmp_path):
+    tuner = StyleTuner(TrainingSettings(tune_styles="hop, snake"), TripLog(tmp_path / "t.jsonl"))
+    assert tuner.arms() == ["hop"]
+    tuner.settings.tune_styles = "bogus"
+    assert tuner.arms() == ["smart", "hop"]
 
 
 def test_token_report():
@@ -96,7 +101,7 @@ def test_token_report():
 # ------------------------------------------------------- gather integration
 def _gather_cfg(**training_kw):
     cfg = Config()
-    cfg.gather.fields = [FieldSlot(name="pine tree", pattern="snake", max_backpack=90,
+    cfg.gather.fields = [FieldSlot(name="pine tree", max_backpack=90,
                                    gather_minutes=30)]
     cfg.convert.max_backpack = 95
     cfg.convert.balloon_wait = 0
@@ -120,14 +125,14 @@ def test_gather_logs_each_trip(make_game):
     save_route(game, "hive_to_pine tree")
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
-    assert trip.field == "pine tree" and trip.pattern == "snake"
+    assert trip.field == "pine tree" and trip.pattern == "ai:smart"
     assert trip.reason.startswith("backpack")
     assert trip.start_pct is not None and trip.end_pct >= 90
     assert trip.rate and trip.rate > 0
 
 
-def test_gather_auto_tune_changes_the_size(make_game):
-    game = make_game(_gather_cfg(auto_tune=True, tune_sizes="0.5, 0.8", log_trips=False),
+def test_gather_auto_tune_picks_a_style(make_game):
+    game = make_game(_gather_cfg(auto_tune=True, log_trips=False),
                      _filling_frame())
     save_route(game, "hive_to_pine tree")
     task = GatherTask()
@@ -308,6 +313,8 @@ def _hop_game(make_game, monkeypatch, detector, color="red"):
     game = make_game()
     game.cfg.ai.style = "hop"
     game.cfg.ai.hive_color = color
+    game.cfg.ai.overview = False      # these check the tilted view and its look-arounds
+    game.cfg.ai.hop_reach = 8.0
     return game
 
 
@@ -324,7 +331,7 @@ def test_hop_gathers_tokens_and_stays_in_its_range(make_game, monkeypatch):
                 return [Token(int(w * 0.5), int(h * 0.55 - 3 / 0.06), 10, "honey")]
             return []
     game = _hop_game(make_game, monkeypatch, Every4th(), "red")
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=2, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=2, max_backpack=100)
     trip = GatherTrip(game, slot)
     seen = []
     orig = game.mover.walk_to
@@ -362,7 +369,7 @@ def test_hop_finds_a_token_only_seen_after_turning(make_game, monkeypatch):
     game = _hop_game(make_game, monkeypatch, BehindTheCamera(), "white")
     holder["game"] = game
     game.cfg.ai.look_every = 1
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=0.5, max_backpack=100)
     trip = GatherTrip(game, slot)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, trip)
@@ -378,22 +385,11 @@ def test_hop_without_a_model_does_not_chase_circles(make_game, monkeypatch):
             h, w = frame.shape[:2]
             return [Token(w // 2, int(h * 0.55 - 50), 10, "blue boost")]
     game = _hop_game(make_game, monkeypatch, Circles("blue"), "blue")
-    slot = FieldSlot(name="pine tree", pattern="ai", gather_minutes=0.5, max_backpack=100)
+    slot = FieldSlot(name="pine tree", gather_minutes=0.5, max_backpack=100)
     trip = GatherTrip(game, slot)
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, trip)
     assert not trip.tokens and "." not in game.inp.pressed_keys()
-
-
-def test_tuner_names_ai_trips_by_style(tmp_path):
-    s = TrainingSettings(tune_sizes="0.5, 0.7")
-    tuner = PatternTuner(s, TripLog(tmp_path / "t.jsonl"))
-    ai = FieldSlot(name="pine tree", pattern="ai")
-    assert tuner.arms(ai, "ai:hop") == [("ai:hop", ai.size)]
-    assert tuner.arms(ai, "ai:pattern") == [("ai:pattern", 0.5), ("ai:pattern", 0.7)]
-    tuner.observe(rec(pattern="ai:pattern", size=0.5))
-    pick = tuner.choose(ai, "ai:pattern")
-    assert pick.pattern == "ai" and pick.size == 0.7
 
 
 def test_ai_trip_is_logged_with_its_style(make_game, monkeypatch):
@@ -401,7 +397,6 @@ def test_ai_trip_is_logged_with_its_style(make_game, monkeypatch):
     monkeypatch.setattr(gather, "create_detector", lambda *a: FakeDetector())
     monkeypatch.setattr(gather, "correct_drift", lambda game: False)
     cfg = _gather_cfg()
-    cfg.gather.fields[0].pattern = "ai"
     cfg.ai.style = "hop"
     game = make_game(cfg, _filling_frame())
     save_route(game, "hive_to_pine tree")
@@ -465,6 +460,17 @@ def test_synth_without_icons_explains(tmp_path):
     from bssmacro.training import synth
     with pytest.raises(RuntimeError, match="icons"):
         synth.generate([tmp_path / "x.jpg"], 1, icon_dir=tmp_path / "none")
+
+
+def test_coverage_heads_for_the_patch_left_longest():
+    from bssmacro.tasks.gather import Coverage
+    c = Coverage((20, 20))
+    c.visit(0, 0, now=100)
+    c.visit(8, 0, now=130)
+    spot = c.next_spot((4, 0), now=131, reach=8, area=(20, 20))
+    assert abs(spot[0] - 4) <= 8 and c.grown(*c.cell(*spot), 131) == 1.0
+    # Nothing safe in reach: head toward the middle.
+    assert c.next_spot((4, 4), now=131, reach=1, area=(20, 20)) == (2, 2)
 
 
 def test_precise_mark_rings_are_drawn_only_when_asked_for(tmp_path):

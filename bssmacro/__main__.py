@@ -253,7 +253,7 @@ def cmd_training(args) -> int:
     from . import training
     from .training import dataset as ds
     from .training.triplog import TripLog
-    from .training.tuner import PatternTuner, token_report
+    from .training.tuner import StyleTuner, token_report
 
     cfg = Config.load(args.preset)
     frames, done = len(ds.frames()), len(ds.labelled())
@@ -267,7 +267,7 @@ def cmd_training(args) -> int:
     print(f"\nGather trips logged: {len(records)}")
     print(token_report(records))
     print("\nHoney speed by setup (fair trips only):")
-    print(PatternTuner(cfg.training, log_).report())
+    print(StyleTuner(cfg.training, log_).report())
     return 0
 
 
