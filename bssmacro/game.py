@@ -302,12 +302,16 @@ class Game:
             self.control.sleep(every)
         return False
 
-    def go_to_field(self, field_name: str) -> bool:
+    def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
         """Travel to a field; if we didn't land in one, reset and try once more.
 
         Other players standing round the hives can stop a walk (Dandelion's
         path crosses them), so check we arrived: swinging the collector in a
-        field moves the pollen counter at once.
+        field moves the pollen counter at once. With ``sprinklers`` they are
+        placed on arrival, and the game refusing them ("You must be standing
+        in a field to build a Sprinkler") counts as a miss too: live (rose,
+        Dec 21) a walk that ended by the hive dispensers passed the counter
+        check (bees still unloading) and the macro "gathered" there.
         """
         route = f"hive_to_{field_name}"
         for attempt in (1, 2):
@@ -316,9 +320,19 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
-            if self.in_a_field() or self._in_a_field_after_landing():
-                self.current_field = field_name
-                return True
+            colour = self.field_colour(field_name)
+            if colour is False:
+                log.warning("The flowers here aren't %s's after the route.", field_name)
+            elif colour or self.in_a_field() or self._in_a_field_after_landing():
+                if not sprinklers:
+                    self.current_field = field_name
+                    return True
+                self.place_sprinklers()
+                if not self.sprinkler_refused():
+                    self.current_field = field_name
+                    return True
+                log.warning("The game says we're not in a field (sprinkler refused) after the "
+                            "route to %s.", field_name)
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
                            and self.routes.get(f"{route}_cannon") is not None
                            and self.routes.get(route) is not None)
@@ -330,6 +344,32 @@ class Game:
             self.stats.add("missed fields")
             self.reset_character()
         return False
+
+    def field_colour(self, field_name: str) -> bool | None:
+        """Whether the flowers under us are the field's colour (see
+        ``vision.field_colour_check``), from the middle of three looks."""
+        colour = constants.FIELDS.get(field_name, {}).get("color")
+        if colour not in ("blue", "red"):
+            return None
+        votes = []
+        for i in range(3):
+            if i:
+                self.control.sleep(0.3)
+            votes.append(vision.field_colour_check(vision.flower_signature(self.grab()), colour))
+        if votes.count(True) >= 2:
+            return True
+        if votes.count(False) >= 2:
+            return False
+        return None
+
+    def sprinkler_refused(self) -> bool:
+        """True if the feed (bottom right) says a sprinkler needs a field."""
+        if constants.SPRINKLER_COUNTS.get(self.cfg.gather.sprinkler, 0) == 0:
+            return False
+        frame = self.grab()
+        h, w = frame.shape[:2]
+        text = self.read_text(frame[int(h * 0.80):, int(w * 0.70):]).lower()
+        return "standing in a field" in text or "build a sprinkler" in text
 
     def in_a_field(self) -> bool:
         """True if collecting now moves the pollen counter (or we can't tell)."""

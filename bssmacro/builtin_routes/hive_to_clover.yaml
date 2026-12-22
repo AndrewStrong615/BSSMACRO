@@ -18,3 +18,10 @@ steps:
   tiles: 20.5
 - go: [w]
   tiles: 5.5
+# BSSMacro: step 4 tiles in from the corner the route ends at. Live (Dec 21)
+# gathering from the corner walked off clover's edge within half a minute
+# and fell into Blue Flower below; clover_to_hive walks these back first.
+- go: [w]
+  tiles: 4
+- go: [d]
+  tiles: 4

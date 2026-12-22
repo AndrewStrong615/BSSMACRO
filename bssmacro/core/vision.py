@@ -757,6 +757,30 @@ def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     return float(red * 100), float(blue * 100), float(white * 100)
 
 
+def field_colour_check(sig, colour: str) -> bool | None:
+    """Do the flowers round the player (``flower_signature``) fit a field of
+    ``colour``? True: plainly that colour's field; False: plainly another
+    field; None: can't tell (white and mixed fields, tokens, glare).
+
+    Measured on arrival frames (Dec 21): blue fields 12-28% blue and no red;
+    red fields 2-18% red and no blue. The walk to blue flower ended in
+    mushroom (7% red, 0 blue) twice and passed the pollen check, and a good
+    cannon landing in blue flower (25% blue) failed it.
+    """
+    red, blue = sig[0], sig[1]
+    if colour == "blue":
+        if blue >= 2.0 and red < 0.5:
+            return True
+        if red >= 2.0 and blue < 0.5:
+            return False
+    elif colour == "red":
+        if red >= 2.0 and blue < 0.5:
+            return True
+        if blue >= 2.0 and red < 0.5:
+            return False
+    return None
+
+
 def different_flowers(base, now) -> bool:
     """Whether ``now`` (a recent median signature) isn't the field ``base``
     was taken on: a colour that was plain there is (nearly) gone, or one that

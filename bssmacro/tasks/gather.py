@@ -147,14 +147,13 @@ class GatherTask(Task):
             if self.tuner is None:
                 self.tuner = StyleTuner(tcfg, TripLog(training.TRIP_LOG))
             slot = self.tuner.choose(slot, _style(game, slot))
-        if not game.go_to_field(slot.name):
+        if not game.go_to_field(slot.name, sprinklers=True):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
         game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})")
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
-        game.place_sprinklers()
         # A slightly higher camera keeps the saturator in view round the
         # player (drift correction) and shows tokens (AI). Levelled again
         # below so the route home plays with the usual view.
