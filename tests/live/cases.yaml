@@ -88,3 +88,19 @@
   seen:
   - final17 06:44:17
   state: open
+- id: blue-flower-stay-1222
+  field: blue flower
+  check: stay
+  cause: gave up in the field, blind to flowers in a honeystorm's yellow haze
+  seen:
+  - cmpA 11:52:23
+  frames: frames/cmpA/blue_flower_off
+  state: fixed
+- id: mushroom-stay-1222
+  field: mushroom
+  check: stay
+  cause: gave up in the field, with the camera pushed in close by the caps
+  seen:
+  - cmpA 12:05:03
+  frames: frames/cmpA/mushroom_off
+  state: fixed

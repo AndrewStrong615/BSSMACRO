@@ -62,3 +62,24 @@ def test_haste_that_goes_unseen_doesnt_take_us_over_the_edge():
     score = sim.run_trip("pumpkin", None, world, minutes=1.0, seed=2)
     assert score.seconds > 50 and score.lost == 0
     assert score.off_field == 0
+
+
+@pytest.mark.live_case("blue-flower-stay-1222")
+def test_a_yellow_haze_doesnt_end_the_trip(make_game, clock):
+    # From 11:52:18 a honeystorm laid a yellow haze over everything. No flower
+    # was its colour any more, and the trip was given up in the field.
+    shares = {name: r.map.flower_share for name, r in film.play(
+        make_game(), clock, "blue flower", "frames/cmpA/blue_flower_off", "runs/cmpA.log",
+        until="115224")}
+    haze = [share for name, share in shares.items() if name > "115219"]
+    assert len(haze) >= 5 and min(haze) > 0.2
+
+
+@pytest.mark.live_case("mushroom-stay-1222")
+def test_a_camera_close_to_the_caps_doesnt_end_the_trip(make_game, clock):
+    # Under mushroom's caps the camera came in to a half and a third of the
+    # way: too few flowers in sight, and our place unknown for ten seconds.
+    names = [name for name, _r in film.play(
+        make_game(), clock, "mushroom", "frames/cmpA/mushroom_off", "runs/cmpA.log",
+        until="120505")]
+    assert names[-1] > "120504"
