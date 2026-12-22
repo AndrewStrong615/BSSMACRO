@@ -160,6 +160,7 @@ class Roamer:
     SNAIL_REACH = 15.0      # studs to keep from the stump snail's head; its hit kills
     ARRIVE = 1.2            # studs from a corner that counts as there
     PLAN_TOKENS = 6         # tokens the walk is planned over at once
+    SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
@@ -167,6 +168,7 @@ class Roamer:
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
                  rng=None, counters=None):
         self.game, self.trip, self.rng = game, trip, rng
+        trip.idle = 0.0
         self.ai = game.cfg.ai
         self.mover, self.inp = game.mover, game.inp
         self.now = game.control.now
@@ -188,6 +190,7 @@ class Roamer:
         self.key: tuple | None = None               # (ground picture, our position, time)
         self.last_pose = self.mover.offset          # at the last look
         self.look_keys: tuple = ()
+        self.looked_before = now
         self.step_seen: tuple | None = None         # (walked, should have walked) since then
         self.still = 0
         self.flowerless: float | None = None
@@ -220,6 +223,8 @@ class Roamer:
         """Add the walking since the last count to our position."""
         now = self.now()
         dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
+        if not self.held:
+            self.trip.idle += dt
         if self.held and dt > 0:
             speed = self.mover.speed
             factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
@@ -286,6 +291,7 @@ class Roamer:
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
         self._follow(frame, now)
+        self.looked_before = now
         located = self._locate(frame)
         self.last_pose = self.mover.offset
         pose = self.mover.offset
@@ -330,6 +336,9 @@ class Roamer:
                 self.mover.x, self.mover.z = kx + moved[0], kz + moved[1]
                 if same_way:
                     self.step_seen = (self.mover.x - lx, self.mover.z - lz), should
+                    far = math.hypot(*should)
+                    if far >= 1.5 and math.hypot(*self.step_seen[0]) < 0.25 * far:
+                        self.trip.idle += now - self.looked_before     # pressed against something
                 if now - at < self.KEY_SECONDS and math.hypot(*moved) < self.KEY_STUDS:
                     return
         self.key = view, self.mover.offset, now
@@ -532,16 +541,32 @@ class Roamer:
         self.path = self._flowers(here)
 
     def _flowers(self, here) -> list[tuple[float, float]]:
-        """A way to the flowers left longest, not right where we stand."""
-        now, best, best_score = self.now(), None, -1.0
-        c = self.coverage
+        """A long sweep over the flowers left longest, on from the way we're
+        already going: boosters cross the field and pick tokens up on the way,
+        they don't wait for them or fidget in one spot (andrew, Dec 21)."""
+        now, best, best_score = self.now(), None, -math.inf
+        c, (hx, hz) = self.coverage, here
+        going = ("d" in self.held) - ("a" in self.held), ("w" in self.held) - ("s" in self.held)
+        near, far = self.SWEEP
         rows, cols = self.map.safe.nonzero()
-        for r, q in zip(rows[::2], cols[::2]):
+        pick = self.rng.randrange(5)
+        for r, q in zip(rows[pick::5], cols[pick::5]):
             x, z = self.map.centre(r, q)
-            d = math.hypot(x - here[0], z - here[1])
-            if d < 6.0 or d > 24.0:
+            dx, dz = x - hx, z - hz
+            d = math.hypot(dx, dz)
+            if d > far:
                 continue
-            score = c.grown(*c.cell(x, z), now) - 0.01 * d + 0.03 * self.rng.random()
+            # The keys walk a diagonal first and then straight on.
+            diag = min(abs(dx), abs(dz))
+            ux, uz = math.copysign(diag, dx), math.copysign(diag, dz)
+            spots = [(hx + ux / 2, hz + uz / 2), (hx + ux, hz + uz),
+                     (hx + (ux + dx) / 2, hz + (uz + dz) / 2), (x, z)]
+            score = sum(c.grown(*c.cell(*s), now) for s in spots) / 4 + 0.03 * self.rng.random()
+            score -= 0.03 * max(0.0, near - d)      # short hops only if there's nothing else
+            if any(going) and diag + abs(dx) + abs(dz) > 0:
+                first = (dx, dz) if diag < 1.0 else (ux, uz)
+                n = math.hypot(*first) * math.hypot(*going)
+                score += 0.12 * (first[0] * going[0] + first[1] * going[1]) / max(n, 1e-6)
             if score > best_score:
                 best, best_score = (x, z), score
         path = self.map.route(here, best) if best is not None else None

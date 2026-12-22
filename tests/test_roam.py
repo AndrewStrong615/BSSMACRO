@@ -211,3 +211,11 @@ def test_falling_into_another_field_ends_the_trip():
     _lost(here + [(t / 5, 0.5, BLUE, False, True) for t in range(50, 150)])       # tokens, bees...
     with pytest.raises(LeaveField):
         _lost(here + [(t / 5, 0.5, BLUE, False, False) for t in range(50, 100)])
+
+
+def test_it_keeps_walking_when_there_are_no_tokens(caplog):
+    caplog.set_level("INFO")
+    score = sim.run_trip("clover", world=sim.World(tokens_per_minute=0.1), minutes=0.7, seed=5)
+    said = [r.getMessage() for r in caplog.records if "standing still" in r.getMessage()]
+    assert float(said[0].split("standing still ")[1].split()[0]) < 1.5      # just the start
+    assert score.turns < 110        # long sweeps, not fidgeting
