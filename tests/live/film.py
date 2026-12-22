@@ -63,10 +63,12 @@ def studs(px: float, py: float, wide: int = 1280) -> tuple[float, float]:
 
 
 def play(game, clock, field: str, folder: str, log: str,
-         until: str = "999999") -> Iterator[tuple[str, Roamer]]:
+         until: str = "999999", since: str = "000000") -> Iterator[tuple[str, Roamer]]:
     """The gatherer after each picture taken before ``until`` (HHMMSS), with
-    the picture's time. A trip it gives up raises LeaveField."""
-    names, spots = [n for n in frames(folder) if stamp(n) < until], places(log)
+    the picture's time. Films can begin before the camera looks down from
+    above: those are left out with ``since``. A trip it gives up raises
+    LeaveField."""
+    names, spots = [n for n in frames(folder) if since <= stamp(n) < until], places(log)
     trip = SimpleNamespace(tokens=Counter(), seen=Counter(), skipped=Counter(), backpack=0, idle=0.0)
     before = next(name for name, view in vision.VIEWS.items() if view is vision.view())
     vision.set_view("overview")

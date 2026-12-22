@@ -51,7 +51,6 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
-    SPARE = 4.0         # studs a field may look bigger than it's said to be
     TWIN = 150          # squares of flowers that make a field of their own
     BESIDE = 30.0       # studs from where we landed to a field we may have meant
     SETTLED = 10        # looks that must agree on which of two fields is ours
@@ -347,7 +346,7 @@ class FieldMap:
         rows, cols = np.nonzero(field)
         if not len(rows):
             return field
-        sides = [int(round((s + self.SPARE) / CELL)) + 1 for s in (self.long, self.short)]
+        sides = [int(round(s / CELL)) + 1 for s in (self.long, self.short)]
         high, wide = np.ptp(rows) + 1, np.ptp(cols) + 1
         if min(high, wide) <= sides[1] and max(high, wide) <= sides[0]:
             return field
@@ -355,7 +354,12 @@ class FieldMap:
         # so do flowers just outside: a box half on ours and half on the next
         # field has the strip between them inside it.
         worth = np.where(field, 1.0, np.where(self.votes < -0.2, -1.5, 0.0))
+        # ... and plain ground just outside is a good sign. Where a cactus hid
+        # the strip on one side, the box slid that way to take in another row
+        # of strawberry's, and we walked off the edge there (Dec 22).
+        round_it = np.pad((self.votes < -0.2).astype(float), 2)
         total = np.pad(worth.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        plain = np.pad(round_it.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
         r0, c0 = self.home
         best, box = -np.inf, None
         for a, b in {(sides[0], sides[1]), (sides[1], sides[0])}:
@@ -365,6 +369,10 @@ class FieldMap:
                 continue
             t, q = top[:, None], left[None, :]
             inside = total[t + a, q + b] - total[t, q + b] - total[t + a, q] + total[t, q]
+            inside = inside + (plain[t + a + 4, q + b + 4] - plain[t, q + b + 4]
+                               - plain[t + a + 4, q] + plain[t, q]
+                               - plain[t + a + 2, q + b + 2] + plain[t + 2, q + b + 2]
+                               + plain[t + a + 2, q + 2] - plain[t + 2, q + 2])
             i, j = np.unravel_index(int(inside.argmax()), inside.shape)
             if inside[i, j] > best:
                 best, box = float(inside[i, j]), (int(top[i]), int(left[j]), a, b)
