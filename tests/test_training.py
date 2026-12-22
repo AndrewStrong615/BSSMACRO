@@ -469,3 +469,36 @@ def test_coverage_heads_for_the_patch_left_longest():
     assert abs(spot[0] - 4) <= 8 and c.grown(*c.cell(*spot), 131) == 1.0
     # Nothing safe in reach: head toward the middle.
     assert c.next_spot((4, 4), now=131, reach=1, area=(20, 20)) == (2, 2)
+
+
+def test_synth_keeps_the_real_tokens_labelled(tmp_path):
+    from bssmacro.core.vision import cv2
+    from bssmacro.training import synth
+
+    bgs, labels, icons = tmp_path / "bg", tmp_path / "labels", tmp_path / "icons" / "honey"
+    for d in (bgs, labels, icons):
+        d.mkdir(parents=True)
+    for name in ("a", "b"):
+        cv2.imwrite(str(bgs / f"{name}.jpg"), np.full((360, 640, 3), 90, np.uint8))
+    (labels / "a.txt").write_text("12 0.500000 0.500000 0.100000 0.100000\n")
+    cv2.imwrite(str(icons / "h.png"), np.full((64, 64, 3), 200, np.uint8))
+    n = synth.generate(synth.find_backgrounds(bgs), 6, icon_dir=tmp_path / "icons",
+                       frame_dir=tmp_path / "f", label_dir=tmp_path / "l", real_labels=labels)
+    assert n == 6
+    # Only the labelled background is used, and its token stays in every label file.
+    for f in (tmp_path / "l").glob("*.txt"):
+        assert any(line.startswith("12 0.5") for line in f.read_text().splitlines())
+
+
+def test_spun_token_is_a_coin_with_a_side():
+    import random
+
+    from bssmacro.training import synth
+
+    icon = np.zeros((64, 64, 4), np.uint8)
+    yy, xx = np.ogrid[:64, :64]
+    icon[(yy - 32) ** 2 + (xx - 32) ** 2 <= 32 ** 2] = (240, 200, 20, 255)
+    rng = random.Random(0)
+    shapes = [synth.spin(icon, rng, 40).shape for _ in range(30)]
+    assert all(max(h, w) <= 48 for h, w, _ in shapes)
+    assert min(min(h, w) for h, w, _ in shapes) < 25    # some nearly edge-on

@@ -31,9 +31,9 @@ ICON_DIR = TRAIN_DIR / "icons"
 SYNTH_FRAMES = TRAIN_DIR / "synth" / "frames"
 SYNTH_LABELS = TRAIN_DIR / "synth" / "labels"
 OUT_WIDTH = 1280
-# Token diameter as a share of the frame width: 50-130 px of a 2560 px window
-# at the AI gather camera; a little wider either way for other zooms.
-SIZE = (0.017, 0.058)
+# Token diameter as a share of the frame width. Hand-labelled tokens in 60
+# gather frames ran from 25 px (far corner) to 150 px of a 2560 px window.
+SIZE = (0.011, 0.058)
 
 
 def load_icons(icon_dir: Path = ICON_DIR) -> dict[int, list[np.ndarray]]:
@@ -73,20 +73,58 @@ def _rgba(img: np.ndarray) -> np.ndarray:
     return img
 
 
+def _rim_colour(icon: np.ndarray) -> np.ndarray:
+    """A token's side has the colour of its face's edge (gold, cyan, white...)."""
+    h, w = icon.shape[:2]
+    yy, xx = np.ogrid[:h, :w]
+    r = np.hypot((yy - h / 2) / (h / 2), (xx - w / 2) / (w / 2))
+    edge = icon[(r > 0.85) & (r < 0.97) & (icon[..., 3] > 200)][:, :3]
+    return np.median(edge, axis=0) if len(edge) else np.array([200.0, 200.0, 200.0])
+
+
 def spin(icon: np.ndarray, rng: random.Random, diameter: int) -> np.ndarray:
-    """The icon as a spinning token seen from the gather camera."""
-    squash_x = rng.uniform(0.18, 1.0)        # coin turned edge-on .. face-on
-    squash_y = rng.uniform(0.75, 1.0)        # camera looking down at it
-    w = max(3, int(diameter * squash_x))
-    h = max(3, int(diameter * squash_y))
-    out = cv2.resize(icon, (w, h), interpolation=cv2.INTER_AREA)
-    rgb = out[..., :3].astype(np.float32)
-    rgb = rgb * rng.uniform(0.7, 1.2) + rng.uniform(-25, 25)          # light
-    if squash_x < 0.45:                                               # edge darkens
-        rgb *= rng.uniform(0.75, 0.95)
+    """The icon as a token in the game: a thick coin, turned any way.
+
+    Real tokens hover and tumble, so the face is squashed along a random
+    direction and the side of the coin shows beside it.
+    """
+    d = max(6, int(diameter))
+    big = 2 * d                                  # room to turn in
+    face = cv2.resize(icon, (d, d), interpolation=cv2.INTER_AREA)
+    tilt = rng.uniform(0.12, 1.0)                # edge-on .. face-on
+    lean, roll = rng.uniform(0, 360), rng.uniform(0, 360)
+    turn = cv2.getRotationMatrix2D((d / 2, d / 2), roll, 1.0)
+    squash = np.array([[1, 0, 0], [0, tilt, 0]], np.float64)
+    out_turn = cv2.getRotationMatrix2D((0, 0), lean, 1.0)
+
+    def full(m):
+        return np.vstack([m, [0, 0, 1]])
+
+    centre = np.array([[1, 0, -d / 2], [0, 1, -d / 2], [0, 0, 1]], np.float64)
+    move = np.array([[1, 0, d], [0, 1, d], [0, 0, 1]], np.float64)
+    m = (move @ full(out_turn) @ full(squash) @ centre @ full(turn))[:2]
+    top = cv2.warpAffine(face, m, (big, big), flags=cv2.INTER_AREA)
+    out = np.zeros((big, big, 4), np.uint8)
+    # The side: the face's outline swept along the coin's axis.
+    thick = 0.2 * d * (1 - tilt * tilt) ** 0.5
+    a = np.deg2rad(lean)
+    ax, ay = np.sin(a), np.cos(a)
+    rim = np.clip(_rim_colour(icon) * rng.uniform(0.6, 1.05), 0, 255)
+    steps = max(1, int(np.ceil(thick)))
+    for i in range(1, steps + 1):
+        shift = np.float32([[1, 0, ax * thick * i / steps], [0, 1, ay * thick * i / steps]])
+        mask = cv2.warpAffine(top[..., 3], shift, (big, big))
+        out[..., 3] = np.maximum(out[..., 3], mask)
+    out[..., :3] = rim.astype(np.uint8)
+    alpha = top[..., 3:4].astype(np.float32) / 255.0
+    out[..., :3] = (out[..., :3] * (1 - alpha) + top[..., :3] * alpha).astype(np.uint8)
+    out[..., 3] = np.maximum(out[..., 3], top[..., 3])
+    ys, xs = np.nonzero(out[..., 3] > 40)
+    out = out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    rgb = out[..., :3].astype(np.float32) * rng.uniform(0.45, 1.15) + rng.uniform(-10, 20)
     out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     if rng.random() < 0.3:
-        k = rng.choice((3, 5))
+        k = rng.choice((3, 5)) if d > 30 else 3
         out = cv2.GaussianBlur(out, (k, k), 0)
     return out
 
@@ -99,13 +137,20 @@ def paste(frame: np.ndarray, icon: np.ndarray, x: int, y: int, alpha: float = 1.
 
 
 def make_one(background: np.ndarray, icons: dict[int, list[np.ndarray]], rng: random.Random,
-             max_tokens: int = 8) -> tuple[np.ndarray, list[tuple[int, int, int, int, int]]]:
-    """One synthetic frame and its boxes (class, x0, y0, x1, y1)."""
+             max_tokens: int = 8, known=()) -> tuple[np.ndarray, list[tuple[int, int, int, int, int]]]:
+    """One synthetic frame and its boxes (class, x0, y0, x1, y1).
+
+    ``known`` are the boxes of real tokens already in ``background`` (in
+    shares of its size: class, x0, y0, x1, y1). They're kept in the labels:
+    an unlabelled token teaches the model to ignore tokens, which is why the
+    first model (unlabelled backgrounds) saw only one in five.
+    """
     h0, w0 = background.shape[:2]
     scale = OUT_WIDTH / w0
     frame = cv2.resize(background, (OUT_WIDTH, max(1, int(h0 * scale))), interpolation=cv2.INTER_AREA)
     H, W = frame.shape[:2]
-    boxes: list[tuple[int, int, int, int, int]] = []
+    boxes: list[tuple[int, int, int, int, int]] = [
+        (int(c), int(x0 * W), int(y0 * H), int(x1 * W), int(y1 * H)) for c, x0, y0, x1, y1 in known]
     if not icons or rng.random() < 0.08:       # some frames stay empty: negatives
         return frame, boxes
     classes = sorted(icons)
@@ -130,9 +175,26 @@ def make_one(background: np.ndarray, icons: dict[int, list[np.ndarray]], rng: ra
     return frame, boxes
 
 
+def known_boxes(frame: Path, label_dir: Path | None) -> list[tuple[float, ...]]:
+    """Labelled boxes of ``frame`` as (class, x0, y0, x1, y1), shares of its size."""
+    path = None if label_dir is None else Path(label_dir) / f"{Path(frame).stem}.txt"
+    if path is None or not path.exists():
+        return []
+    out = []
+    for line in path.read_text().splitlines():
+        c, cx, cy, w, h = (float(v) for v in line.split())
+        out.append((c, cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+    return out
+
+
 def generate(backgrounds: list[Path], count: int, seed: int = 0, icon_dir: Path = ICON_DIR,
-             frame_dir: Path = SYNTH_FRAMES, label_dir: Path = SYNTH_LABELS) -> int:
-    """Write ``count`` frames and YOLO labels; returns how many were written."""
+             frame_dir: Path = SYNTH_FRAMES, label_dir: Path = SYNTH_LABELS,
+             real_labels: Path | None = None) -> int:
+    """Write ``count`` frames and YOLO labels; returns how many were written.
+
+    With ``real_labels`` (a label folder), only backgrounds labelled there
+    are used, and their real tokens stay labelled.
+    """
     if cv2 is None:
         raise RuntimeError("OpenCV is needed to make synthetic frames")
     icons = load_icons(icon_dir)
@@ -141,16 +203,25 @@ def generate(backgrounds: list[Path], count: int, seed: int = 0, icon_dir: Path 
                            f"the classes, e.g. {Path(icon_dir) / 'blue boost'}")
     if not backgrounds:
         raise RuntimeError("No background screenshots given")
+    if real_labels is not None:
+        done = [b for b in backgrounds if (Path(real_labels) / f"{Path(b).stem}.txt").exists()]
+        if done:
+            backgrounds = done
+        else:
+            log.warning("No labelled backgrounds: tokens already in them will be taught as "
+                        "'not a token'. Label some first (python -m bssmacro label).")
     rng = random.Random(seed)
     frame_dir, label_dir = Path(frame_dir), Path(label_dir)
     frame_dir.mkdir(parents=True, exist_ok=True)
     label_dir.mkdir(parents=True, exist_ok=True)
     written = 0
     for i in range(count):
-        bg = cv2.imread(str(rng.choice(backgrounds)))
+        path = Path(rng.choice(backgrounds))
+        bg = cv2.imread(str(path))
         if bg is None:
             continue
-        frame, boxes = make_one(cv2.cvtColor(bg, cv2.COLOR_BGR2RGB), icons, rng)
+        frame, boxes = make_one(cv2.cvtColor(bg, cv2.COLOR_BGR2RGB), icons, rng,
+                                known=known_boxes(path, real_labels))
         H, W = frame.shape[:2]
         name = f"synth_{seed}_{i:05d}"
         cv2.imwrite(str(frame_dir / f"{name}.jpg"), cv2.cvtColor(frame, cv2.COLOR_RGB2BGR),

@@ -238,7 +238,8 @@ def cmd_synth_tokens(args) -> int:
     backgrounds = synth.find_backgrounds(*folders)
     print(f"{len(backgrounds)} background screenshots from {', '.join(map(str, folders))}")
     try:
-        n = synth.generate(backgrounds, args.count, seed=args.seed)
+        n = synth.generate(backgrounds, args.count, seed=args.seed,
+                           real_labels=training.LABEL_DIR)
     except RuntimeError as exc:
         print(exc)
         return 1
