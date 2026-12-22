@@ -133,6 +133,8 @@ class OnnxTokenDetector(TokenDetector):
     does in training, so tokens keep their shape.
     """
 
+    session = None      # ONNX Runtime, when it's there
+
     def __init__(self, model_path: str, input_size: int | tuple[int, int] | None = None,
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
