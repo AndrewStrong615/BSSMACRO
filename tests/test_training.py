@@ -471,3 +471,20 @@ def test_coverage_heads_for_the_patch_left_longest():
     assert abs(spot[0] - 4) <= 8 and c.grown(*c.cell(*spot), 131) == 1.0
     # Nothing safe in reach: head toward the middle.
     assert c.next_spot((4, 4), now=131, reach=1, area=(20, 20)) == (2, 2)
+
+
+def test_precise_mark_rings_are_drawn_only_when_asked_for(tmp_path):
+    cv2 = pytest.importorskip("cv2")
+    from bssmacro.training import synth
+
+    (tmp_path / "honey").mkdir()
+    cv2.imwrite(str(tmp_path / "honey" / "a.png"), np.full((32, 32, 3), 200, np.uint8))
+    assert CLASSES.index("precise mark") not in synth.load_icons(tmp_path)
+    (tmp_path / "precise mark").mkdir()
+    rings = synth.load_icons(tmp_path)[CLASSES.index("precise mark")]
+    assert rings and all(r.shape[2] == 4 for r in rings)
+    ring = rings[0]
+    # Four arcs round an empty middle.
+    assert ring[64, 64, 3] == 0 and ring[:, :, 3].max() == 255
+    flat = synth.spin(ring, random.Random(1), 100, flat=True)
+    assert flat.shape[0] < flat.shape[1]
