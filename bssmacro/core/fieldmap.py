@@ -260,6 +260,11 @@ class FieldMap:
             self.blocked[self._mob] = 0.0
             self._mob = self._safe = None
 
+    @property
+    def avoiding(self) -> bool:
+        """Whether part of the map is kept clear of a mob right now."""
+        return self._mob is not None and bool((self.blocked[self._mob] > self.now).any())
+
     # --------------------------------------------------------------- areas
     @property
     def field(self) -> np.ndarray:

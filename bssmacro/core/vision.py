@@ -936,6 +936,69 @@ def brown_blocks(flat: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray
     return (r > 45) & (r > 1.12 * g) & (r < 1.8 * g) & (g > 0.98 * b) & (g < 1.6 * b)
 
 
+RIM_STUDS = 57.0        # from the middle of stump's round field to its sand rim
+
+
+def stump_middle(flat: np.ndarray) -> tuple[float, float] | None:
+    """Studs right and up from us to the middle of stump's field, from the
+    round rim of sand about it, or None if too little of the rim is in sight.
+
+    It showed in all of 207 looks from above on two nights (Dec 21-22), and
+    unlike flowers and saturators there's only one it can be."""
+    v = view()
+    h, w = flat.shape[:2]
+    k = v["studs_per_pixel"] * 2560 / w
+    every = max(1, round(6 * w / 1280))
+    few = flat[::every, ::every].astype(np.float32)
+    r, g, b = few[..., 0], few[..., 1], few[..., 2]
+    sand = (r > 70) & (np.abs(r / (g + 1) - 1.21) < 0.05) & (np.abs(g / (b + 1) - 1.38) < 0.09)
+    sand[:int(0.09 * len(sand))] = sand[int(0.9 * len(sand)):] = False
+    ys, xs = np.nonzero(sand)
+    if len(xs) < 60:
+        return None
+    at = np.stack([(xs * every - v["player"][0] * w) * k,
+                   (v["player"][1] * h - ys * every) * k / v["vscale"]], axis=1)
+    # Every bit of sand says the middle is somewhere RIM_STUDS from it.
+    turns = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    round_it = RIM_STUDS * np.stack([np.cos(turns), np.sin(turns)], axis=1)
+    said = (at[::max(1, len(at) // 500), None] + round_it).reshape(-1, 2)
+    votes, edges, _ = np.histogram2d(said[:, 0], said[:, 1], bins=50, range=[[-100, 100]] * 2)
+    p = np.pad(votes, 1)
+    votes = sum(p[i:i + 50, j:j + 50] for i in range(3) for j in range(3))
+    i, j = np.unravel_index(int(votes.argmax()), votes.shape)
+    mid = np.array([edges[i] + 2.0, edges[j] + 2.0])
+    for near in (7.0, 5.0, 4.0, 4.0):
+        way = at - mid
+        far = np.hypot(way[:, 0], way[:, 1])
+        fits = np.abs(far - RIM_STUDS) < near
+        if fits.sum() < 40:
+            return None
+        way = way[fits] / far[fits, None]
+        mid = mid + np.linalg.lstsq(way, far[fits] - RIM_STUDS, rcond=None)[0]
+    seen = np.unique(np.degrees(np.arctan2(way[:, 1], way[:, 0])) // 10).size
+    if fits.mean() < 0.5 or seen < 6 or np.hypot(*mid) > RIM_STUDS + 15:
+        return None
+    return float(mid[0]), float(mid[1])
+
+
+def crab_eyes(flat: np.ndarray) -> tuple[float, float] | None:
+    """The spot between the Coconut Crab's eyes, or None if it isn't in sight:
+    two big patches of one glowing red, side by side (live, Dec 22). Red
+    flowers and tokens are smaller and not as pure."""
+    if cv2 is None:
+        return None
+    red = (flat[..., 0] > 235) & (flat[..., 1] < 18) & (flat[..., 2] < 14)
+    k = flat.shape[1] / 1280
+    _n, _lab, stats, mids = cv2.connectedComponentsWithStats(red.astype(np.uint8))
+    eyes = [(x, y) for (x, y), s in zip(mids[1:], stats[1:])
+            if s[cv2.CC_STAT_AREA] >= 250 * k * k]
+    for i, a in enumerate(eyes):
+        for b in eyes[i + 1:]:
+            if 45 * k < abs(a[0] - b[0]) < 110 * k and abs(a[1] - b[1]) < 20 * k:
+                return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    return None
+
+
 # The overview camera isn't quite straight down: the game stops it 10 degrees
 # short. Taking it for straight down put things near the edges of the window up
 # to 15% (6-8 studs) out, so looks never fitted together (roam3, Dec 21; matched
