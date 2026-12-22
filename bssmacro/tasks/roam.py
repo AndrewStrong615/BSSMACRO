@@ -289,6 +289,8 @@ class Roamer:
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
+    CLOSED_IN = 2.0         # zoomed in this far there may be no flowers to see (a giant mushroom's cap)
+    DIM = 6.0               # studs round where the camera closed in and we lost our place to keep off
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
     CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
@@ -353,6 +355,9 @@ class Roamer:
         self.slow = 0                               # looks that say a drop in speed is real
         self.pace = 1.0                             # how fast we really walk, to how fast we should
         self.newest: np.ndarray | None = None       # the last look's picture
+        self.closed_at = float("-inf")              # when the camera was last pushed in close
+        self.lost_from: tuple | None = None         # where we were when we last lost our place
+        self.dim: list[tuple[float, float]] = []    # where that's down to the camera
         self.lost_way = 0                           # spots walked to, not knowing our place
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
@@ -698,6 +703,7 @@ class Roamer:
                   (now - look.at) * 1000, self.pace)
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
+        self._dims(look.zoom, pose, now)
         self._lost(look.red, self.tracked, now)
         self._feet(look.off, now)
         self._walls(now)
@@ -707,10 +713,32 @@ class Roamer:
         if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.CLOSE:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
 
+    def _dims(self, zoom: float, pose: tuple[float, float], now: float) -> None:
+        """Remember where tall plants pushed the camera so close that we lost
+        our place: nearly every loss on mushroom and cactus (cmbb, Dec 22)."""
+        if zoom > self.CLOSED_IN:
+            self.closed_at = now
+        if self.tracked:
+            self.lost_from = None
+        elif self.lost_from is None:
+            self.lost_from = (*pose, now)
+        elif now - self.lost_from[2] > self.LOST_WAY > now - self.closed_at:
+            x, z, _at = self.lost_from
+            self.lost_from = (x, z, float("inf"))       # once for each time
+            if not self._is_dim(x, z):
+                self.dim.append((x, z))
+                log.debug("Can't see our place at (%.0f, %.0f); keeping off it.", x, z)
+
+    def _is_dim(self, x: float, z: float) -> bool:
+        return any(math.hypot(x - a, z - b) < self.DIM for a, b in self.dim)
+
     def _lost(self, sign: float | None, located: bool, now: float) -> None:
         """Dead and back at the hive, or fallen into the field below (clover
         sits above blue flower): nothing to gather here, so end the trip."""
         from .gather import OFF_FIELD_REASON, LeaveField
+        # Under a cap there's nothing but the cap: mushroom's trips ended there
+        # while we stood on the field. The middle, where we're heading, is clear.
+        close = now - self.closed_at < 2.0
         if self.map.flower_share >= 0.2:
             self.flowerless = None
             self.had_flowers = True
@@ -718,10 +746,10 @@ class Roamer:
             pass                        # can't read this field's flowers: no telling
         elif self.flowerless is None:
             self.flowerless = now
-        elif now - self.flowerless > self.LOST_SECONDS:
+        elif now - self.flowerless > self.LOST_SECONDS * (2 if close else 1):
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        patience = self.LOST_PLACE * (2 if self.map.flower_share >= 0.2 else 1)
+        patience = self.LOST_PLACE * (2 if close or self.map.flower_share >= 0.2 else 1)
         if self.had_flowers and now - self.tracked_at > patience:
             log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
@@ -948,7 +976,7 @@ class Roamer:
             # A third of what the finder reports isn't in the same spot a look
             # later, however sure it was: a bee flying by (stump film, Dec 21).
             # Turning for those cost us real tokens.
-            if d > reach or s.tries >= 3 or s.hits < 2:
+            if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
                 continue
             near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
         near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
@@ -1016,6 +1044,7 @@ class Roamer:
                      (hx + (ux + dx) / 2, hz + (uz + dz) / 2), (x, z)]
             score = sum(c.grown(*c.cell(*s), now) for s in spots) / 4 + 0.03 * self.rng.random()
             score -= 0.03 * max(0.0, near - d)      # short hops only if there's nothing else
+            score -= 0.3 * sum(self._is_dim(*s) for s in spots)
             if any(going) and diag + abs(dx) + abs(dz) > 0:
                 first = (dx, dz) if diag < 1.0 else (ux, uz)
                 n = math.hypot(*first) * math.hypot(*going)

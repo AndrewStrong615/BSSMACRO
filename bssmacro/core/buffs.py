@@ -6,8 +6,8 @@ up to twice as far as planned and drifts off the field. Like Natro's
 DetectMovespeed, we read the buff bar at the top left while walking and
 scale the walk by the current speed.
 
-Read here: the haste buff (a grey running man; its stack count "x2".."x10"
-in the corner, none for one stack) and coconut haste (a second running man,
+Read here: the haste buff (a grey, see-through running man; its
+stack count "x2".."x10" in the corner, none for one stack) and coconut haste (a second running man,
 +10 base speed). Each haste stack adds 10%.
 """
 
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .buff_glyphs import DIGITS, HASTE_ICON
+from .buff_glyphs import HASTE_EDGES, STACKS
 
 log = logging.getLogger(__name__)
 
@@ -27,15 +27,20 @@ log = logging.getLogger(__name__)
 REF_HEIGHT = 1529
 TILE = 38  # one buff tile, px
 TILE_TOP = 57  # top of the buff row, px from the window's top
-MATCH = 0.45  # icon overlap needed to call a tile haste (others <0.4 live)
+BAR = 1200  # studied width of the buff row, px
+# How well a tile's edges must match the icon's. The tile is see-through, so
+# matching the runner's grey missed it over grey, blue or yellow ground: in 340
+# of 1090 live pictures with haste. That sent us wrong in the field and on
+# walks home. Its edges stay: 0.5 and up there, 0.43 at most with no runner.
+MATCH = 0.46
+# ... and its corner a stack count's: 0.67 and up live, 0.48 at most with none.
+# Judging whole digits by how white they are read every "x10" as one stack.
+COUNTED = 0.58
 
-
-def _mask(rows) -> np.ndarray:
-    return np.array([[c == "#" for c in r] for r in rows], dtype=bool)
-
-
-_ICON = _mask(HASTE_ICON)
-_DIGITS = [(d, _mask(g)) for d, shapes in DIGITS.items() for g in shapes]
+_LOOKED = np.array([[c != "." for c in r] for r in HASTE_EDGES], dtype=np.float32)
+_EDGES = np.array([[max(0, ord(c) - 97) * 3.2 for c in r] for r in HASTE_EDGES], dtype=np.float32)
+_STACKS = {n: np.array([[(ord(c) - 109) / 8 for c in r] for r in rows], dtype=np.float32)
+           for n, rows in STACKS.items()}
 
 
 @dataclass
@@ -49,10 +54,10 @@ class SpeedBuffs:
         return base / walkspeed * (1.0 + 0.1 * self.haste)
 
 
-def _grey(region: np.ndarray) -> np.ndarray:
-    r, g, b = (region[..., i].astype(np.int16) for i in range(3))
-    lum = (r + g + b) / 3
-    return (np.abs(r - g) < 14) & (np.abs(g - b) < 14) & (lum > 95) & (lum < 200)
+def _edges(light: np.ndarray) -> np.ndarray:
+    """How sharply the picture changes at each pixel, whichever way."""
+    return np.minimum(np.hypot(cv2.Sobel(light, cv2.CV_32F, 1, 0, ksize=3),
+                               cv2.Sobel(light, cv2.CV_32F, 0, 1, ksize=3)), 80.0)
 
 
 def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
@@ -60,72 +65,50 @@ def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
     h = frame.shape[0]
     scale = h / REF_HEIGHT
     tile = max(8, round(TILE * scale))
-    icon = (
-        _ICON
-        if tile == TILE
-        else cv2.resize(
-            _ICON.astype(np.uint8), (tile, tile), interpolation=cv2.INTER_NEAREST
-        ).astype(bool)
-    )
     top = round(TILE_TOP * scale)
     pad = max(2, tile // 10)
-    band = frame[max(0, top - pad) : top + tile + pad]
+    band = frame[max(0, top - pad) : top + tile + pad, : round(BAR * scale)]
     if band.shape[0] < tile or band.shape[1] < tile:
         return []
-    m = _grey(band).astype(np.float32)
-    k = icon.astype(np.float32)
-    inter = cv2.matchTemplate(m, k, cv2.TM_CCORR)
-    ones = np.ones_like(k)
-    count = cv2.matchTemplate(m, ones, cv2.TM_CCORR)
-    iou = inter / np.maximum(k.sum() + count - inter, 1.0)
+    light = band.astype(np.float32).mean(axis=2)
+    if tile != TILE:
+        light = cv2.resize(light, None, fx=TILE / tile, fy=TILE / tile,
+                           interpolation=cv2.INTER_AREA)
+        if light.shape[0] < TILE or light.shape[1] < TILE:
+            return []
+    match = cv2.matchTemplate(_edges(light), _EDGES, cv2.TM_CCOEFF_NORMED, mask=_LOOKED)
+    match[~np.isfinite(match)] = 0.0        # a plain wall
     # best row offset for each x, then peaks at least a tile apart
-    best = iou.max(axis=0)
-    rows = iou.argmax(axis=0)
+    best = match.max(axis=0)
+    rows = match.argmax(axis=0)
     found = []
     for x in np.argsort(-best):
         if best[x] < MATCH:
             break
-        if all(abs(int(x) - fx) >= tile * 0.8 for fx, _, _ in found):
-            found.append((int(x), max(0, top - pad) + int(rows[x]), tile))
-    return sorted(found)
+        if all(abs(int(x) - fx) >= TILE * 0.8 for fx, _ in found):
+            found.append((int(x), int(rows[x])))
+    k = tile / TILE
+    return sorted((round(x * k), max(0, top - pad) + round(y * k), tile) for x, y in found)
 
 
 def read_stacks(frame: np.ndarray, x: int, top: int, tile: int) -> int:
     """The "xN" stack count in a buff tile's corner; 1 if none is shown."""
-    scale = tile / TILE
-    y0, y1 = top + round(17 * scale), min(frame.shape[0], top + tile + round(2 * scale))
-    x0, x1 = x + round(6 * scale), min(frame.shape[1], x + tile + round(2 * scale))
-    region = frame[y0:y1, x0:x1]
-    if region.size == 0:
+    k = tile / TILE
+    y0, x0 = top + round(18 * k), x + round(6 * k)
+    region = frame[y0 : y0 + round(24 * k), x0 : x0 + round(36 * k)]
+    if region.shape[0] < 20 * k or region.shape[1] < 32 * k:
         return 1
-    white = (region.min(axis=2) >= 225).astype(np.uint8)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(white)
-    digits = []
-    for i in range(1, n):
-        gx, gy, gw, gh, area = stats[i]
-        if not (
-            9 * scale <= gh <= 14 * scale
-            and 2 * scale <= gw <= 10 * scale
-            and area >= 6
-        ):
-            continue  # the "x" (shorter) and specks
-        glyph = lab[gy : gy + gh, gx : gx + gw] == i
-        best, best_d = 0.0, None
-        for d, ref in _DIGITS:
-            g = cv2.resize(
-                glyph.astype(np.uint8),
-                (ref.shape[1], ref.shape[0]),
-                interpolation=cv2.INTER_NEAREST,
-            ).astype(bool)
-            score = (g & ref).sum() / max((g | ref).sum(), 1)
-            if score > best:
-                best, best_d = score, d
-        if best_d is not None and best >= 0.5:
-            digits.append((gx, best_d))
-    if not digits:
-        return 1
-    value = int("".join(str(d) for _, d in sorted(digits)))
-    return max(1, min(10, value))
+    light = region.astype(np.float32).mean(axis=2)
+    if tile != TILE:
+        light = cv2.resize(light, (36, 24), interpolation=cv2.INTER_AREA)
+    # The screen goes red or dark when we're hurt: only what's lighter than
+    # its surroundings counts, not how light it is.
+    light = light - cv2.GaussianBlur(light, (0, 0), 2.0)
+    light /= np.percentile(np.abs(light), 95) + 2
+    match = {n: float(np.nan_to_num(cv2.matchTemplate(light, t, cv2.TM_CCOEFF_NORMED)).max())
+             for n, t in _STACKS.items()}
+    n = max(match, key=match.get)
+    return n if match[n] >= COUNTED else 1
 
 
 def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:

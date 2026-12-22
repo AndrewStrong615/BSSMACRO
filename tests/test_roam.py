@@ -235,7 +235,7 @@ def _lost(looks):
     from types import SimpleNamespace
 
     r = SimpleNamespace(
-        flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
         LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
         mover=SimpleNamespace(offset=(0, 0)),
         map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
@@ -711,3 +711,49 @@ def test_a_drop_in_haste_is_believed_when_the_walking_shows_it():
     assert r._slowed(0.55) and r._slowed(0.6) and said == [1]
     speed.doubt = None
     assert not r._slowed(0.5)
+
+
+def _dim_roamer():
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    r.tracked, r.tracked_at, r.closed_at, r.lost_from, r.dim = True, 0.0, float("-inf"), None, []
+    r.flowerless, r.had_flowers, r.signs, r.first_signs = None, True, [], []
+    r.map = SimpleNamespace(flower_share=0.0)
+    return r
+
+
+def test_a_spot_where_the_camera_closes_in_and_loses_us_is_kept_off():
+    r = _dim_roamer()
+    for i in range(20):                         # close, but we still know our place
+        r._dims(3.0, (5.0, 5.0), i * 0.1)
+    assert not r.dim
+    r.tracked = False
+    for i in range(20, 60):
+        r._dims(3.0, (i - 20.0, 5.0), i * 0.1)
+    assert r.dim == [(0.0, 5.0)] and r._is_dim(3, 5) and not r._is_dim(9, 5)
+    r = _dim_roamer()
+    r.tracked = False
+    for i in range(40):                         # lost with the camera where it should be
+        r._dims(1.0, (0.0, 0.0), i * 0.1)
+    assert not r.dim
+
+
+def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
+    # Mushroom, Dec 22: ended twice in three trips, one of them on the field.
+    from bssmacro.tasks.gather import LeaveField
+
+    def ends(zoom):
+        r, t = _dim_roamer(), 0.0
+        r.tracked = False
+        while t < 30:
+            r._dims(zoom, (0.0, 0.0), t)
+            try:
+                r._lost(None, False, t)
+            except LeaveField:
+                return t
+            t += 0.1
+        return None
+
+    assert 5.0 <= ends(1.0) < 5.3
+    assert 10.0 <= ends(3.4) < 10.3

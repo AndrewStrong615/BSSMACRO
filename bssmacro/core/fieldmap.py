@@ -51,7 +51,7 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
-    SPARE = 8.0         # studs a field may look bigger than it's said to be
+    SPARE = 4.0         # studs a field may look bigger than it's said to be
     TWIN = 150          # squares of flowers that make a field of their own
 
     def __init__(self, size: tuple[float, float], margin: int | None = None,
