@@ -589,3 +589,22 @@ def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
     r.middles.append((18.0, -26.0))
     assert r._by_the_rim(SimpleNamespace(middle=None)) is None
     assert r._by_the_rim(SimpleNamespace(middle=(28.0, 14.0))) == (-10.0, -40.0)
+
+
+def test_the_crab_is_only_dodged_when_asked():
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    def on(field, ask):
+        cfg = Config()
+        assert cfg.ai.dodge_crab is False
+        cfg.ai.dodge_crab = ask
+        game = SimpleNamespace(cfg=cfg, inp=None, control=SimpleNamespace(now=lambda: 0.0),
+                               mover=SimpleNamespace(offset=(0.0, 0.0)))
+        r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
+        return r.crabby, r.map.margin
+
+    assert on("coconut", False) == (False, 1)
+    assert on("coconut", True) == (True, 2)
+    assert on("clover", True) == (False, 3)
