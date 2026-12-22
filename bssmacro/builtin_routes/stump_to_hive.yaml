@@ -14,8 +14,11 @@ steps:
   tiles: 22.5
 - go: [d]
   tiles: 13
+# a 6 in Natro's path; live (Dec 22) the walk up then ended against the dark
+# block left of the ramp to the yellow cannon, 4 times in 4. A little less
+# to the left puts it on the ramp.
 - go: [a]
-  tiles: 6
+  tiles: 2.5
 - go: [w]
   tiles: 40.5
 - go: [s]
