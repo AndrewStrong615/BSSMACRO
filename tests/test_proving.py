@@ -125,6 +125,12 @@ def test_the_worst_comes_first():
         ("cactus", 1, 1), ("clover", 1, 2), ("rose", 1, 1)]
 
 
+def test_travel_and_staying_in_come_before_tokens_however_rare():
+    lines = trip("rose", 0, tokens=10) + [line for n in range(9) for line in trip("clover", 4 * n + 4)] \
+        + trip("clover", 50, arrive=["Didn't reach clover (x); walking there instead."])
+    assert [p.check for p in score_log(lines).problems] == ["arrive", "tokens"]
+
+
 def full_round(**changes) -> list[str]:
     return [line for i, f in enumerate(constants.FIELDS)
             for line in trip(f, 3 * i, **changes.get(f.replace(" ", "_"), {}))]

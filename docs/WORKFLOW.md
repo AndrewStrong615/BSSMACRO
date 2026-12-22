@@ -43,8 +43,9 @@ live round that has it. The board also only knows what the log says, and the log
 
 ## 2. Worst first
 
-Under the table is the list of problems, worst first: falls and deaths, then lost walks home and
-missed fields, then getting stuck, then tokens, each weighed by how often it happened. Take the first
+Under the table is the list of problems, worst first: getting there, staying in and getting home, then
+getting stuck, and tokens last (andrew: more honey comes later). Within each step, what costs more and
+happens more often leads. Take the first
 one that nobody is on, and fix one cause per pull request, so the next round shows what each fix did.
 
 ## 3. Replay before live

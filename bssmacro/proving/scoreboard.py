@@ -38,9 +38,11 @@ SHORT_TRIP = 20.0       # seconds: no trip should be this short, or can be judge
 STILL_A_MINUTE = 5.0    # seconds a minute stood still before it counts as stuck
 BUMPS, BUMP_SECONDS = 4, 15.0   # this many walls within this long is being stuck too
 
-# What each failure costs, to put the worst first: a fall or a lost walk home
-# throws the whole bag away, too few tokens only makes the trip slower.
-COST = {"stay": 5, "home": 4, "arrive": 4, "moving": 2, "tokens": 1}
+# What gets fixed first: getting there, staying in and getting home. More tokens
+# comes later (andrew, Dec 22). Within a step, what costs more and happens more
+# often leads: a fall loses the whole bag and the rest of the trip.
+STEP = {"arrive": 1, "stay": 1, "home": 1, "moving": 2, "tokens": 3}
+COST = {"stay": 5, "home": 4, "arrive": 4, "moving": 1, "tokens": 1}
 
 
 @dataclass
@@ -280,7 +282,7 @@ class Scoreboard:
                 found.setdefault((f.field, f.check, f.cause), []).append(f.at)
         visits = Counter(v.field for v in self.visits)
         return sorted((Problem(*key, len(at), visits[key[0]], at) for key, at in found.items()),
-                      key=lambda p: (-p.weight, CHECKS.index(p.check), p.field))
+                      key=lambda p: (STEP[p.check], -p.weight, CHECKS.index(p.check), p.field))
 
     @property
     def untested(self) -> list[tuple[str, str]]:
