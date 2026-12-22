@@ -1,0 +1,92 @@
+# How a fix gets into the macro
+
+There is one PC to test on and a round of all 17 fields takes about 90 minutes, so the PC only
+gets fixes that already pass offline, and andrew's version only gets what has passed on the PC.
+
+```
+live round -> scoreboard -> worst problem -> replay test -> fix -> short live round -> test
+   ^                                                                                    |
+   +---------------------------- all 17 fields overnight <------------------------------+
+                                        | clean
+                                        v
+                                main (andrew's version)
+```
+
+## The two versions
+
+| Branch | Who runs it | What goes in |
+|---|---|---|
+| `main` | andrew. His copy installs the newest `main` every time it opens. | Only `test`, after a clean round of all 17 fields on that very code |
+| `test` | The PC's test folder | Every fix that passes the tests and its short live round |
+
+Keep the test folder apart from the one andrew opens. Only andrew can decide to skip the clean round.
+
+## 1. Scoreboard
+
+`python -m bssmacro scoreboard <log or round folder>` gives every field a pass or fail on five checks:
+
+| Check | Fails when |
+|---|---|
+| Arrives | the first try doesn't land in the field, even if the second does |
+| Stays in | it steps off the edge, falls, dies, or leaves within 20 seconds with a "full" bag |
+| Tokens | it picks up fewer than 30 a minute. Shown as "slow"; doesn't fail the field for now |
+| Never stuck | it gets stuck, stands still over 5 s a minute, or hits 4 obstacles within 15 s |
+| Gets home | the walk home misses the hive and the bag is lost |
+
+Dying to the Coconut Crab doesn't count (andrew: nobody should macro Coconut while it's there). A
+dash means the check never got its turn, which isn't a pass. The log's count of tokens *seen* takes
+one token for several, so tokens a minute stands in for "takes what it sees". Newer logs also count
+separate tokens; the board shows the share of them taken, and gets a pass mark for it after the first
+live round that has it. The board also only knows what the log says, and the log has been wrong about where we were
+(stump, round 11), so look at the pictures too before believing a surprising pass. 30 is about three quarters of a usual trip on Dec 22. The limits are at the top of
+`bssmacro/proving/scoreboard.py`.
+
+## 2. Worst first
+
+Under the table is the list of problems, worst first: getting there, staying in and getting home, then
+getting stuck, and tokens last (andrew: more honey comes later). Within each step, what costs more and
+happens more often leads. Take the first
+one that nobody is on, and fix one cause per pull request, so the next round shows what each fix did.
+
+## 3. Replay before live
+
+`tests/live/cases.yaml` lists the live failures. After a round:
+
+1. Push the round's folder to `rounds/<name>/` on the `claude/live-frames` branch (black out the chat
+   in the pictures first: the repository is public).
+2. `python -m bssmacro cases --add data/rounds/<name>` puts its failures on the list as `open`.
+3. Write a test that fails the same way and mark it `@pytest.mark.live_case("<id>")`.
+   `tests/live/film.py` plays the saved pictures through the real gatherer. While a case is open its
+   test is expected to fail, so the suite stays green.
+4. Fix it and set `state: fixed` in the same pull request. From then on the test must pass.
+
+`python -m bssmacro cases cactus` runs the replays of a field and says what each case still needs. A
+fix goes to the PC once its case says `ok`. Get the pictures with
+`git fetch --filter=blob:none origin +claude/live-frames:refs/remotes/origin/claude/live-frames`.
+
+## 4. Short live rounds, all 17 overnight
+
+On the PC, in the test folder, on a commit (not on edited files):
+
+```
+python -m bssmacro round cactus stump            # 3 trips each, about 5 minutes a trip
+python -m bssmacro round --all                   # all 17 once, about 90 minutes
+python -m bssmacro round --all --laps 3          # overnight
+```
+
+Only gathering runs, and it stops by itself. `data/rounds/<date>-<commit>/` then has the log, the
+score, and for every failure the pictures and the log of the 45 seconds before it. A fix is good when its
+fields pass every trip of a short round; then merge it into `test`.
+
+## 5. Into andrew's version
+
+After a round of all 17 fields where each one passes (slow tokens don't hold it back for now):
+
+```
+python -m bssmacro release data/rounds/<name>
+```
+
+It scores the log again and checks that nothing that plays a part has changed since the round. If all
+is well it writes `proof/`: commit that to `test` and open a pull request from `test` to `main`, with
+`proof/SCOREBOARD.md` in its description. The `release` check on that pull request looks at the proof
+again. Merge it with a merge commit, so that `test` and `main` keep the same history.

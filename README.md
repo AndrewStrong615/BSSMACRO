@@ -114,6 +114,12 @@ reliable (see the README there).
 | `python -m bssmacro synth-tokens` | Make labelled frames from token icons pasted on screenshots |
 | `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
 | `python -m bssmacro replay` | Score AI gather offline: token finder on labelled screenshots, walking on a pretend field |
+| `python -m bssmacro round FIELD... / --all` | Play a live test round that stops by itself, and score it |
+| `python -m bssmacro scoreboard LOG` | Pass or fail per field from a round's log, worst problem first |
+| `python -m bssmacro cases [FIELD...]` | Replay the live failures on the list |
+| `python -m bssmacro release ROUND` | Check whether the test version may become the main one |
+
+How changes are tested: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 Use `--preset path.yaml` with any command to pick a preset (default
 `data/presets/default.yaml`).
