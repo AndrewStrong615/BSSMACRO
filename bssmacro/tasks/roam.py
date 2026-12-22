@@ -391,6 +391,11 @@ class Roamer:
             break
         if not self.path:
             self.replan = True
+            if self.goal is not None:
+                # As near as the edge lets us and still not picked up: without
+                # this we stood there until the token went away.
+                self.goal.tries += 1
+                self.goal = None
             if self.held and not self._clear_ahead(6.0):
                 self._keys(set())       # better a short stop than over the edge
             return

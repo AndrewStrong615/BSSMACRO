@@ -390,3 +390,9 @@ def test_trips_leave_nothing_behind(monkeypatch):
         assert threading.active_count() == before
     gc.collect()
     assert len(made) == 8 and not any(r() for r in made)
+
+
+def test_it_doesnt_wait_by_a_token_it_cant_reach():
+    world = sim.World(signs=5, hidden=0.5, speed_error=0.1)
+    score = sim.run_trip("pine tree", world=world, minutes=0.7, seed=3)
+    assert score.standing < 4       # it stood by one past the edge for 8 seconds
