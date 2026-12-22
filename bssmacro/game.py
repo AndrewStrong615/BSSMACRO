@@ -529,33 +529,38 @@ class Game:
         return False
 
     def _sweep_row_from_ramp_end(self) -> bool:
-        """Line up on the hive wall and the ramp end, then walk the pads.
+        """Line up on the hive wall, step out onto the pads, walk every pad.
 
-        The way the hive claim finds hives (checked live from the spawn pad):
-        into the hive wall until it stops us, along the wall until the ramp
-        end stops us (level with hive 1), out onto the pads, then along every
-        pad watching for our "Make Honey". Walks home end a few tiles off
-        (live, Dec 22: mushroom at the red cannon, clover by pad 6), and the
-        solid stops take out that error.
+        Walks home end a few tiles off (live, Dec 22: mushroom at the red
+        cannon, clover by pad 6). Into the hive wall until it stops us takes
+        out the depth error; then along the pads one way to past the ramp end
+        and all the way back, watching for our "Make Honey". Live (dandelion,
+        Dec 22) walking along the wall itself was blocked by a hive's side
+        short of the ramp end, so the sweep runs on the pads, both ways, and
+        relies on no stop along the row.
         """
         speed = self.cfg.character.walkspeed
 
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
+        def sweep(key: str, length: float) -> bool:
+            walked = 0.0
+            while walked <= length:
+                if vision.make_honey_prompt_visible(self.grab()):
+                    log.info("Found our hive walking the pads.")
+                    return True
+                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+                walked += HIVE_SCAN_STEP_TILES
+            return False
+
+        row = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
         self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
-        if vision.make_honey_prompt_visible(self.grab()):
-            return True
-        walk_to_ramp(self.mover, speed, HIVE_COUNT)   # overshoot: stops at the ramp end
-        self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
-        walked = 0.0
-        end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
-        while walked <= end:
-            if vision.make_honey_prompt_visible(self.grab()):
-                log.info("Found our hive along the row from the ramp end.")
+        for depth in (HIVE_PAD_TILES, HIVE_DEPTH_STEP_TILES):
+            self.mover.hold(["s"], tiles(depth))
+            if sweep("d", row) or sweep("a", 2 * row):
                 return True
-            self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
-            walked += HIVE_SCAN_STEP_TILES
+            self.mover.hold(["d"], tiles(row))   # back to the middle of the row
         return False
 
     # --------------------------------------------------------- gathering
