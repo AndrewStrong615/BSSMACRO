@@ -1,0 +1,71 @@
+{
+  "commit": "d612ec750f3c700fec4b1e339391114f498c5fc5",
+  "changed": false,
+  "started": "2026-12-22 15:03",
+  "fields": [
+    "cactus",
+    "pumpkin"
+  ],
+  "laps": 3,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "0 of 2 fields pass.",
+  "results": {
+    "cactus": {
+      "visits": 3,
+      "tokens_a_minute": 26.428571428571427,
+      "share_taken": 20.0,
+      "arrive": true,
+      "stay": false,
+      "tokens": false,
+      "moving": true,
+      "home": true
+    },
+    "pumpkin": {
+      "visits": 3,
+      "tokens_a_minute": 38.34586466165413,
+      "share_taken": 14.987080103359173,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": false
+    }
+  },
+  "problems": [
+    {
+      "field": "cactus",
+      "check": "stay",
+      "cause": "fell or lost its place",
+      "times": 2,
+      "visits": 3,
+      "at": [
+        "15:05:23",
+        "15:16:25"
+      ]
+    },
+    {
+      "field": "pumpkin",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 1,
+      "visits": 3,
+      "at": [
+        "15:12:05"
+      ]
+    },
+    {
+      "field": "cactus",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 3,
+      "visits": 3,
+      "at": [
+        "15:05:23",
+        "15:16:25",
+        "15:24:50"
+      ]
+    }
+  ]
+}
