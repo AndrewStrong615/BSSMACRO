@@ -15,6 +15,7 @@ from .core.screen import Screen
 from .game import Game
 from .scheduler import Scheduler
 from .state import State
+from .tasks.base import Task
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ class Engine:
         self.game: Game | None = None
         self.thread: threading.Thread | None = None
         self.on_status: Callable[[str], None] | None = None
+        self.on_task_done: Callable[[Task], None] | None = None     # after each finished task
         self.bot = None
         self.dashboard = None
         if game_factory is None:      # tests pass a factory and want no servers
@@ -135,6 +137,8 @@ class Engine:
                     task = sched.step()
                     if task is not None:
                         self._emit(game.stats.current_task)
+                        if self.on_task_done:
+                            self.on_task_done(task)
                     errors = 0
                 except StopRequested:
                     raise

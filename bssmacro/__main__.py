@@ -276,6 +276,73 @@ def cmd_replay(args) -> int:
     return 0
 
 
+def cmd_round(args) -> int:
+    """Play a live round that stops by itself, and score it."""
+    from . import constants
+    from .proving import rounds
+
+    fields = list(constants.FIELDS) if args.all else args.fields
+    laps = args.laps or (1 if args.all else 3)
+    try:
+        board = rounds.play(Config.load(args.preset), fields, laps, args.minutes, args.hours)
+    except ValueError as exc:
+        print(exc)
+        return 2
+    print("\n" + board.report())
+    return 0 if all(r.passed for r in board.rows) else 1
+
+
+def cmd_scoreboard(args) -> int:
+    """Score a round from its log: pass or fail per field, worst first."""
+    from .proving.scoreboard import score_log
+
+    path = Path(args.log)
+    path = path / "macro.log" if path.is_dir() else path
+    with path.open(encoding="utf-8", errors="replace") as lines:
+        board = score_log(lines, args.fields)
+    print(board.markdown() if args.markdown else board.report())
+    return 0
+
+
+def cmd_cases(args) -> int:
+    """Live failures: which have a test that replays them, which are fixed."""
+    from .proving import cases
+
+    known = cases.load()
+    if args.add:
+        for case in cases.add_round(Path(args.add), known):
+            print(f"{case.id}: {case.cause}, seen {len(case.seen)} times")
+        cases.save(known)
+        return 0
+    chosen = [c for c in known.values() if not args.fields or c.field in args.fields]
+    needs = cases.run_tests(chosen) if chosen else {}
+    print(cases.report(chosen, needs))
+    return 1 if any(needs.values()) else 0
+
+
+def cmd_release(args) -> int:
+    """Whether a round allows this code into andrew's version."""
+    from .proving import cases, release
+
+    folder = release.PROOF if args.check else Path(args.round or "")
+    if not (folder / "round.json").exists():
+        print(f"No round in {folder}. Play one with: python -m bssmacro round --all")
+        return 1
+    why = release.problems(folder)
+    if why:
+        print("Not ready:\n" + "\n".join(why))
+        return 1
+    if not args.check:
+        release.write_proof(folder)
+        print("Wrote proof/. Commit it and open the pull request from test to main.")
+    print("Ready: a clean round of all 17 fields on this very code.")
+    still = [c.id for c in cases.load().values() if c.state == "open"]
+    if still:
+        print("The round didn't show these older failures, but no test proves them fixed: "
+              + ", ".join(still))
+    return 0
+
+
 def cmd_training(args) -> int:
     from . import training
     from .training import dataset as ds
@@ -365,6 +432,24 @@ def main(argv: list[str] | None = None) -> int:
     rep.add_argument("--trips", type=int, default=2, help="pretend trips per field (0 = none)")
     rep.add_argument("--minutes", type=float, default=2.0)
     rep.add_argument("--workers", type=int, default=2)
+    rnd = sub.add_parser("round", help="play a live test round, score it, and stop")
+    rnd.add_argument("fields", nargs="*", help="only these fields")
+    rnd.add_argument("--all", action="store_true", help="all 17 fields")
+    rnd.add_argument("--laps", type=int, default=0,
+                     help="trips to each field (default 3, or 1 with --all)")
+    rnd.add_argument("--minutes", type=float, default=3.0, help="at most this long in a field")
+    rnd.add_argument("--hours", type=float, default=10.0, help="stop after this long at the latest")
+    sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
+    sco.add_argument("log", help="a log file, or a folder in data/rounds")
+    sco.add_argument("fields", nargs="*", help="the fields the round was for (default: all 17)")
+    sco.add_argument("--markdown", action="store_true", help="as a table for a pull request")
+    cas = sub.add_parser("cases", help="replay the live failures on the list")
+    cas.add_argument("fields", nargs="*", help="only these fields (default: all)")
+    cas.add_argument("--add", metavar="ROUND", default="",
+                     help="put the failures of this round's folder on the list")
+    rel = sub.add_parser("release", help="check whether the test version may become the main one")
+    rel.add_argument("round", nargs="?", help="folder of the clean 17-field round")
+    rel.add_argument("--check", action="store_true", help="check the proof in proof/")
     sub.add_parser("training", help="what the macro has learned so far")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
@@ -375,7 +460,8 @@ def main(argv: list[str] | None = None) -> int:
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
-                "replay": cmd_replay,
+                "replay": cmd_replay, "round": cmd_round, "scoreboard": cmd_scoreboard,
+                "cases": cmd_cases, "release": cmd_release,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 
