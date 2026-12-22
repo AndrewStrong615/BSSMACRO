@@ -575,6 +575,11 @@ class Game:
             if vision.make_honey_prompt_visible(self.grab()):
                 raise _AtOwnHive
 
+        # Live (Dec 22, mushroom) the gatherer left the camera pushed right in
+        # behind us, the walk home reached the hive row that way and the
+        # search along the pads never found ours: zoom out first, as after a
+        # reset.
+        self.standard_camera()
         old, self.mover.guard = self.mover.guard, watch
         try:
             return self.travel(f"{field}_to_hive", from_reset=False)
