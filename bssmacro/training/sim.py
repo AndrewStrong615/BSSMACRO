@@ -74,6 +74,7 @@ class World:
     walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
     signs: int = 0                  # things that look like tokens but can't be picked up
     hidden: float = 0.0             # chance that a look can't see the saturator
+    ring: float = 0.0               # studs out at which blue lights circle the saturator, 0 = none
     obstacle: float = 0.0           # radius of something solid in the field (the stump), 0 = none
 
 
@@ -293,6 +294,14 @@ class PretendField(TokenDetector):
         sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(gw, x0 + W), min(gh, y0 + H)
         if sx1 > sx0 and sy1 > sy0:
             out[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = self.ground[sy0:sy1, sx0:sx1]
+        if self.world.ring:
+            sx, sz = self._pixel(*self.home)
+            for n in range(3):
+                a = self.t * 1.7 + n * 2.1
+                bx = sx - x0 + int(math.cos(a) * self.world.ring / STUDS_PER_PIXEL)
+                by = sz - y0 + int(math.sin(a) * self.world.ring / STUDS_PER_PIXEL)
+                if 8 <= bx < W - 8 and 8 <= by < H - 8:
+                    out[by - 7:by + 7, bx - 5:bx + 5] = vision.SATURATOR_RGB
         out[:15] = 30
         if self.world.hidden and random.Random(int(self.t * 2)).random() < self.world.hidden:
             out[np.abs(out.astype(int) - vision.SATURATOR_RGB).max(axis=2) < 40] = 120

@@ -31,7 +31,7 @@ import numpy as np
 
 from .. import constants
 from ..core import vision
-from ..core.fieldmap import FieldMap
+from ..core.fieldmap import CELL, FieldMap
 from ..core.tokens import Token, priorities_for
 
 if TYPE_CHECKING:
@@ -39,8 +39,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# One side of these drops into another field, so stay a square farther in.
-LEDGE_FIELDS = ("clover", "mountain top")
+# One side of these drops into another field, so stay farther in.
+LEDGE_FIELDS = {"clover": 3, "mountain top": 2}      # squares to stay inside the edge
 
 
 class Looker:
@@ -157,7 +157,11 @@ class Roamer:
     KEY_STUDS = 16.0        # ... or until we're this far from where it was taken
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
-    SNAIL_REACH = 15.0      # studs to keep from the stump snail's head; its hit kills
+    SNAIL_REACH = 24.0      # studs to keep from the stump snail's head; its hit kills
+    ASIDE = 2.0             # studs beside a corner or token that still count as on the way
+    TURN = 0.8              # seconds a token half behind us is put back
+    HOLD = 0.3              # seconds a heading is kept before a mere correction
+    SWITCH = 1.5            # how much better another token must be to turn off for it
     ARRIVE = 1.2            # studs from a corner that counts as there
     PLAN_TOKENS = 6         # tokens the walk is planned over at once
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
@@ -175,7 +179,7 @@ class Roamer:
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
-        self.map = FieldMap((w * k, d * k), 2 if field in LEDGE_FIELDS else None)
+        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.memory = TokenMemory()
@@ -184,6 +188,8 @@ class Roamer:
         self.path: list[tuple[float, float]] = []
         self.goal: Spot | None = None
         self.held: set[str] = set()
+        self.heading = (0, 0)                       # right/left, up/down: -1, 0 or 1
+        self.turned = float("-inf")                 # when it last changed
         now = self.now()
         self.last_step = self.last_seen = now
         self.last_look = float("-inf")
@@ -200,7 +206,9 @@ class Roamer:
         self.card_at = float("-inf")
         self.off_since: float | None = None
         self.off_looks = 0
-        self.odd_fixes: list = []
+        self.fixes: deque = deque(maxlen=11)         # where the saturator seemed off by
+        self.beside: deque = deque(maxlen=4)        # how far looks lay beside the map
+        self.edge: float | None = None              # studs to the edge we're walking at
         self.fixed_at = now
         self.replan = True
         self.look_cost = 0.1                        # how long a look takes, as measured
@@ -231,22 +239,65 @@ class Roamer:
             self.mover.moved(self.held, dt * factor)
 
     def _steer(self) -> None:
-        """Hold the keys that lead to the next corner of the path."""
+        """Hold one of the eight headings until it has taken us where it can.
+
+        Live, Dec 21, aiming anew at every tick meant 6-7 key changes a
+        second. A heading now stays until its leg is walked, and being a stud
+        or so to the side of a corner is close enough: tokens are picked up
+        from 2.5 studs away.
+        """
         x, z = self.mover.offset
-        while self.path and math.hypot(self.path[0][0] - x, self.path[0][1] - z) <= self.ARRIVE:
-            self.path.pop(0)
+        while self.path:
+            dx, dz = self.path[0][0] - x, self.path[0][1] - z
+            hx, hz = self.heading
+            n = math.hypot(hx, hz)
+            ahead = (dx * hx + dz * hz) / n if n else math.inf
+            aside = abs(dx * hz - dz * hx) / n if n else math.inf
+            if math.hypot(dx, dz) <= self.ARRIVE or (ahead <= 0.3 and aside <= self.ASIDE):
+                self.path.pop(0)
+                continue
+            if n and ahead > 0 and aside <= self.ASIDE:
+                break                                   # this heading gets us there
+            if n and hx and hz and dx * hx > self.ASIDE and dz * hz > self.ASIDE:
+                break                                   # the diagonal still helps both ways
+            want = (0 if abs(dx) <= self.ASIDE else int(math.copysign(1, dx)),
+                    0 if abs(dz) <= self.ASIDE else int(math.copysign(1, dz)))
+            if want == (0, 0):
+                want = (int(math.copysign(1, dx)), 0) if abs(dx) > abs(dz) \
+                    else (0, int(math.copysign(1, dz)))
+            if want != self.heading:
+                # A correction can wait a moment; leaving the field can't.
+                if n and self.now() - self.turned < self.HOLD and self._clear_ahead():
+                    break
+                self.heading, self.turned = want, self.now()
+            break
         if not self.path:
             self.replan = True
             return
-        dx, dz = self.path[0][0] - x, self.path[0][1] - z
-        want = set()
-        # Walk the diagonal while both ways still matter, then the rest.
-        small = self.ARRIVE * 0.6
-        if abs(dx) > small:
-            want.add("d" if dx > 0 else "a")
-        if abs(dz) > small:
-            want.add("w" if dz > 0 else "s")
-        self._keys(want)
+        hx, hz = self.heading
+        self._keys({k for k, on in (("d", hx > 0), ("a", hx < 0), ("w", hz > 0), ("s", hz < 0))
+                    if on})
+
+    def _clear_ahead(self, studs: float = 9.0) -> bool:
+        """Whether the way we're heading stays inside the field that far."""
+        x, z = self.mover.offset
+        n = math.hypot(*self.heading) or 1.0
+        return all(self.map.is_safe(x + self.heading[0] / n * d, z + self.heading[1] / n * d)
+                   for d in (studs / 3, studs * 2 / 3, studs))
+
+    def _way_is_safe(self) -> bool:
+        """Whether the next part of the path is still inside the field."""
+        at, left = self.mover.offset, 16.0
+        for p in self.path:
+            d = math.hypot(p[0] - at[0], p[1] - at[1])
+            part = min(1.0, left / d) if d else 1.0
+            if not self.map.clear(at, (at[0] + (p[0] - at[0]) * part, at[1] + (p[1] - at[1]) * part)):
+                return False
+            left -= d
+            at = p
+            if left <= 0:
+                break
+        return True
 
     # ------------------------------------------------------------- looking
     def _locate(self, frame) -> bool:
@@ -263,24 +314,39 @@ class Roamer:
         if hit is None:
             return False
         sx, sz = (ax * w - hit[0]) * per_px, (hit[1] - ay * h) * per_px / v["vscale"]
-        off = math.hypot(sx - x, sz - z)
-        if off > 8.0:
-            # Another player's saturator, a bee... or we really are elsewhere.
-            # Believe it once it stays put while we walk.
-            if self.odd_fixes and math.hypot(sx - x - self.odd_fixes[-1][0],
-                                             sz - z - self.odd_fixes[-1][1]) > 3.0:
-                self.odd_fixes = []
-            self.odd_fixes.append((sx - x, sz - z))
-            if len(self.odd_fixes) < 8:
-                return False
-        self.odd_fixes = []
-        k = 1.0 if off > 8.0 else 0.6
-        self.mover.x, self.mover.z = x + (sx - x) * k, z + (sz - z) * k
-        if self.key is not None:
-            view, (kx, kz), at = self.key
-            self.key = view, (kx + (sx - x) * k, kz + (sz - z) * k), at
+        # Ability rings and bubbles glow the same blue and circle the saturator
+        # a few studs out (stump, Dec 21), and each look may pick another one.
+        # Only what stays put as we walk is it.
+        self.fixes.append((sx - x, sz - z))
+        mid = np.median(self.fixes, axis=0)
+        close = [f for f in self.fixes if math.hypot(f[0] - mid[0], f[1] - mid[1]) < 1.5]
+        off = math.hypot(*mid)
+        if len(close) < (8 if off > 8.0 else 4) or math.hypot(sx - x - mid[0], sz - z - mid[1]) > 1.5:
+            return False
+        k = 1.0 if off > 8.0 else 0.3
+        self._shift(mid[0] * k, mid[1] * k)
         self.fixed_at = self.now()
         return True
+
+    def _shift(self, dx: float, dz: float) -> None:
+        """We're really (dx, dz) studs from where we thought."""
+        self.mover.x += dx
+        self.mover.z += dz
+        self.fixes = deque(((a - dx, b - dz) for a, b in self.fixes), maxlen=self.fixes.maxlen)
+        if self.key is not None:
+            view, (kx, kz), at = self.key
+            self.key = view, (kx + dx, kz + dz), at
+
+    def _line_up(self, now: float) -> None:
+        """With the saturator out of sight, put the look back on the map: on
+        clover we were 17 studs from where we thought, and walked off it."""
+        self.beside.append(self.map.off_by)
+        if now - self.fixed_at < 2.0 or len(self.beside) < 4 or not all(any(b) for b in self.beside):
+            return
+        mid = np.median(self.beside, axis=0)
+        if all(math.hypot(b[0] - mid[0], b[1] - mid[1]) <= 4.5 for b in self.beside):
+            self._shift(mid[0] * 0.6, mid[1] * 0.6)
+            self.beside.clear()
 
     def _look(self) -> None:
         begun = self.now()
@@ -297,12 +363,20 @@ class Roamer:
         pose = self.mover.offset
         restarts = self.map.restarts
         fits = self.map.observe(frame, pose, now)
+        self._line_up(now)
+        self._brake()
+        log.debug("Roam at (%.1f, %.1f) heading %s, %s%s, map off by %s%s", *pose, self.heading,
+                  "ground followed" if self.followed else "keys only",
+                  ", saturator" if located else "", tuple(self.map.off_by),
+                  "" if self.edge is None else f", edge in {self.edge:.0f}")
         if self.map.restarts > restarts:
             log.info("The ground doesn't fit the map any more; reading the field again.")
         self._lost(frame, located, now)
         self._feet(frame, now)
         self._walls(now)
         self._dangers(frame, now)
+        if self.path and not self._way_is_safe():
+            self.replan = True
         if self.looker.idle and fits:
             self.looker.start(full, (pose, full.shape[:2], now))
         done = self.looker.poll()
@@ -319,6 +393,7 @@ class Roamer:
         keys = tuple(sorted(self.held))
         same_way, self.look_keys = bool(keys) and keys == self.look_keys, keys
         self.step_seen = None
+        self.followed = False
         view = vision.ground_view(frame)
         if view is None:
             return
@@ -334,6 +409,7 @@ class Roamer:
             moved = vision.ground_shift(pic, view, mid, reach)
             if moved is not None:
                 self.mover.x, self.mover.z = kx + moved[0], kz + moved[1]
+                self.followed = True
                 if same_way:
                     self.step_seen = (self.mover.x - lx, self.mover.z - lz), should
                     far = math.hypot(*should)
@@ -383,7 +459,7 @@ class Roamer:
             for sx, sy in vision.mob_bars(frame):
                 self.map.avoid(x + (sx - v["player"][0] * w) * per_px,
                                z + (v["player"][1] * h - sy) * per_px / v["vscale"],
-                               self.SNAIL_REACH, 4.0)
+                               self.SNAIL_REACH, 10.0)
                 self.replan = True
         if now - self.card_at > 3.0:
             spot = vision.info_card(frame)
@@ -391,6 +467,21 @@ class Roamer:
                 self.card_at = now
                 k = self.game.screen.rect.width / frame.shape[1]
                 self.game.click_in_window(spot[0] * k, spot[1] * k)
+
+    def _brake(self) -> None:
+        """Flowers end right ahead in this very picture: don't walk on,
+        whatever the map says."""
+        reach = 7.0 + 0.3 * self.mover.walkspeed
+        self.edge = self.map.edge_ahead(self.heading, reach) if self.held else None
+        if self.edge is None or self.off_since is not None:
+            return
+        n = math.hypot(*self.heading)
+        x, z = self.mover.offset
+        d = max(0.0, self.edge - CELL)
+        self.map.block(x + self.heading[0] / n * d, z + self.heading[1] / n * d,
+                       self.held, seconds=6.0)
+        if not self._clear_ahead(min(9.0, self.edge)):
+            self.replan = True
 
     def _look_due(self) -> bool:
         """Keys can't change while we look, so don't start one just before a corner."""
@@ -484,6 +575,15 @@ class Roamer:
             self.replan = True
 
     # ------------------------------------------------------------ planning
+    def _turn(self, s: Spot) -> float:
+        """Seconds a token is put back for lying behind the way we're going."""
+        if self.heading == (0, 0):
+            return 0.0
+        dx, dz = s.x - self.mover.offset[0], s.z - self.mover.offset[1]
+        n = math.hypot(dx, dz) * math.hypot(*self.heading)
+        return 0.0 if n < 1e-6 else \
+            self.TURN * (1 - (dx * self.heading[0] + dz * self.heading[1]) / n)
+
     def _worth(self, s: Spot) -> float:
         prio = self.prio.get(s.kind, self.prio.get("generic", 10))
         return max(prio, 1) * s.conf / (1 + s.tries)
@@ -508,21 +608,30 @@ class Roamer:
                 continue
             near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
         near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
-        best, order = 0.0, ()
+        if self.goal is not None and not any(s is self.goal for s in near):
+            if any(s is self.goal for s in self.memory.spots) and self.goal.tries < 3:
+                near.append(self.goal)
+        best, order, going_on = 0.0, (), 0.0
         for n in range(1, min(4, len(near)) + 1):
             for perm in itertools.permutations(near, n):
-                t, at, value = 0.0, here, 0.0
+                # Turning round costs time and looks restless.
+                t, at, value = self._turn(perm[0]), here, 0.0
                 for s in perm:
                     t += math.hypot(s.x - at[0], s.z - at[1]) / speed
                     value += self._worth(s) * math.exp(-t / self.HURRY)
                     at = (s.x, s.z)
                 if perm[0] is self.goal:
-                    value *= 1.15       # don't dither between two equal ones
+                    going_on = max(going_on, value)
                 if value > best:
                     best, order = value, perm
+        if self.goal is not None and self.path and best < self.SWITCH * going_on \
+                and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
+                        for p in self.path) and self._way_is_safe():
+            return                      # what we're doing is about as good: keep to it
         for i, s in enumerate(order):
             path = self.map.route(here if i == 0 else self.path[-1],
-                                  self.map.nearest_safe(s.x, s.z))
+                                  self.map.nearest_safe(s.x, s.z),
+                                  self.heading if i == 0 else (0, 0))
             if path is None:
                 if i == 0:
                     s.tries += 1
@@ -536,7 +645,7 @@ class Roamer:
         if order and self.path:
             return
         had_goal, self.goal = self.goal, None
-        if had_goal is None and self.path and all(self.map.is_safe(*p) for p in self.path):
+        if had_goal is None and self.path and self._way_is_safe():
             return                      # keep on to the flowers we were walking to
         self.path = self._flowers(here)
 
@@ -546,7 +655,7 @@ class Roamer:
         they don't wait for them or fidget in one spot (andrew, Dec 21)."""
         now, best, best_score = self.now(), None, -math.inf
         c, (hx, hz) = self.coverage, here
-        going = ("d" in self.held) - ("a" in self.held), ("w" in self.held) - ("s" in self.held)
+        going = self.heading
         near, far = self.SWEEP
         rows, cols = self.map.safe.nonzero()
         pick = self.rng.randrange(5)
@@ -569,7 +678,7 @@ class Roamer:
                 score += 0.12 * (first[0] * going[0] + first[1] * going[1]) / max(n, 1e-6)
             if score > best_score:
                 best, best_score = (x, z), score
-        path = self.map.route(here, best) if best is not None else None
+        path = self.map.route(here, best, self.heading) if best is not None else None
         return path or [self.map.middle]
 
     # ---------------------------------------------------------------- loop

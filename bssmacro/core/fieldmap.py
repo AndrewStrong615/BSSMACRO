@@ -61,9 +61,12 @@ class FieldMap:
         self.votes = np.zeros((SIZE, SIZE), np.float32)     # + flowers, - not, 0 not seen yet
         self.blocked = np.zeros((SIZE, SIZE), np.float32)   # until when to keep off a square
         self.now = 0.0
+        self.plain = np.zeros((SIZE, SIZE), np.float32)     # how often each square was plain
         self.looks = 0
         self.odd_looks = 0
         self.restarts = 0
+        self.view = None                    # the last look's ground, as it was on screen
+        self.off_by = (0.0, 0.0)            # studs the last look lay beside the map
         self._safe: np.ndarray | None = None
         self._field: np.ndarray | None = None
 
@@ -88,6 +91,7 @@ class FieldMap:
         """
         self.now = now
         ground, xs, ys = vision.ground_grid(frame)
+        self.view = ground, xs, ys, frame.shape
         self.flower_share = float((ground > 0).mean())
         h, w = frame.shape[:2]
         v = vision.view()
@@ -95,6 +99,7 @@ class FieldMap:
         cols = np.round((pose[0] + (xs - v["player"][0] * w) * per_px) / CELL).astype(int) + HALF
         rows = np.round((pose[1] - (ys - v["player"][1] * h) * per_px / v["vscale"]) / CELL
                         ).astype(int) + HALF
+        self.off_by = self._mismatch(ground, rows, cols)
         rr, cc = np.meshgrid(rows, cols, indexing="ij")
         ok = (rr >= 0) & (rr < SIZE) & (cc >= 0) & (cc < SIZE) & (ground != 0)
         flat = rr[ok] * SIZE + cc[ok]
@@ -112,16 +117,74 @@ class FieldMap:
                 if self.odd_looks < self.ODD_LOOKS:
                     return False
                 self.votes[:] = 0.0
+                self.plain[:] = 0.0
                 self.home = self.cell(*pose)
                 self.restarts += 1
         self.odd_looks = 0
         # Bees, bubbles and light hide the ground for a moment: average over looks.
-        self.votes[seen] = np.clip(self.votes[seen] * 0.85 + mean[seen] * 0.5, -3.0, 3.0)
+        # Plain ground seen again and again is a rim or a path, whatever shows
+        # beside it later: flowers win it back slowly (clover's rim is only
+        # two squares wide, with blue flower's flowers right past it).
+        rim = (self.plain >= 6) & (mean > 0)
+        gain = np.where(rim, 0.12, 0.5)
+        self.votes[seen] = np.clip(self.votes[seen] * 0.85 + (mean * gain)[seen], -3.0, 3.0)
+        self.plain[seen & (mean < -0.5)] += 1
+        self.plain[seen & (mean > 0.5)] -= 0.25
+        np.clip(self.plain, 0, 20, out=self.plain)
         self.looks += 1
         self._safe = self._field = None
         return True
 
-    def block(self, x: float, z: float, keys, reach: float = 6.0) -> None:
+    def _mismatch(self, ground, rows, cols, most: int = 6) -> tuple[float, float]:
+        """How far (right, up) the look would have to be moved to lie on the
+        map best, up to ``most`` squares; (0, 0) unless that's plainly better."""
+        if self.looks < 8 or vision.cv2 is None:
+            return 0.0, 0.0
+        near = _grow(self.field, 6)
+        known = np.where(near & (np.abs(self.votes) > 1.0), np.sign(self.votes), 0.0)
+        look = np.zeros((SIZE + 2 * most, SIZE + 2 * most), np.float32)
+        r, c = rows + most, cols + most
+        ok_r, ok_c = (r >= 0) & (r < look.shape[0]), (c >= 0) & (c < look.shape[1])
+        look[np.ix_(r[ok_r], c[ok_c])] = ground[np.ix_(ok_r, ok_c)]
+        # match[i, j]: how well the look fits when read i, j squares farther on.
+        match = vision.cv2.matchTemplate(look, known.astype(np.float32), vision.cv2.TM_CCORR)
+        i, j = np.unravel_index(int(match.argmax()), match.shape)
+        here, best = float(match[most, most]), float(match[i, j])
+        total = float(np.abs(known).sum())
+        if best < 0.25 * total or best - here < 0.03 * total:
+            return 0.0, 0.0
+        return (most - j) * CELL, (most - i) * CELL
+
+    def edge_ahead(self, heading: tuple[int, int], reach: float) -> float | None:
+        """Studs from us to where the flowers end that way, in the last look
+        itself, or None within ``reach``. This holds even when our position on
+        the map is wrong."""
+        if self.view is None or not any(heading):
+            return None
+        ground, xs, ys, (h, w) = self.view[0], self.view[1], self.view[2], self.view[3][:2]
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        n = math.hypot(*heading)
+        ux, uz = heading[0] / n, heading[1] / n
+        size = xs[1] - xs[0]
+        bare = 0
+        d = 3.0
+        while d <= reach:
+            plain = 0
+            for side in (-CELL, 0.0, CELL):
+                px = v["player"][0] * w + (ux * d - uz * side) / per_px
+                py = v["player"][1] * h - (uz * d + ux * side) / per_px * v["vscale"]
+                j, i = int((px - xs[0]) / size + 0.5), int((py - ys[0]) / size + 0.5)
+                if 0 <= i < len(ys) and 0 <= j < len(xs):
+                    plain += ground[i, j] < 0
+            bare = bare + 1 if plain >= 2 else 0
+            if bare == 2:
+                return d - 2 * CELL     # the first bare square shows a little late
+            d += CELL
+        return None
+
+    def block(self, x: float, z: float, keys, reach: float = 6.0,
+              seconds: float = BLOCK_SECONDS) -> None:
         """Something stopped us at (x, z) walking ``keys``: go round it for a while."""
         dx = ("d" in keys) - ("a" in keys)
         dz = ("w" in keys) - ("s" in keys)
@@ -133,7 +196,7 @@ class FieldMap:
         while d <= reach:
             for side in (-CELL, 0.0, CELL):
                 r, c = self.cell(x + dx * d - dz * side, z + dz * d + dx * side)
-                self.blocked[r, c] = self.now + self.BLOCK_SECONDS
+                self.blocked[r, c] = max(self.blocked[r, c], self.now + seconds)
             d += CELL
         self._safe = None
 
@@ -226,23 +289,29 @@ class FieldMap:
         return self.centre(rows[i], cols[i])
 
     # --------------------------------------------------------------- routes
-    def _clear(self, a, b) -> bool:
+    def clear(self, a, b) -> bool:
         n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.75)))
         return all(self.is_safe(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
                    for i in range(1, n + 1))
 
-    def route(self, a: tuple[float, float], b: tuple[float, float]) -> list[tuple[float, float]] | None:
+    def route(self, a: tuple[float, float], b: tuple[float, float],
+              going: tuple[int, int] = (0, 0)) -> list[tuple[float, float]] | None:
         """Corners to walk through from ``a`` to ``b``, or None if there's no safe way.
 
         Each part runs along one of the eight ways the keys walk. Usually
-        that's one diagonal and one straight part, whichever order is clear.
+        that's one diagonal and one straight part, whichever order is clear;
+        if both are, the one that carries on the way we're ``going``.
         """
         dx, dz = b[0] - a[0], b[1] - a[1]
         diag = min(abs(dx), abs(dz))
         ux, uz = math.copysign(diag, dx), math.copysign(diag, dz)
         start = a if self.is_safe(*a) else self.nearest_safe(*a)
-        for corner in ((a[0] + ux, a[1] + uz), (b[0] - ux, b[1] - uz)):
-            if start is a and self._clear(a, corner) and self._clear(corner, b):
+        corners = [(a[0] + ux, a[1] + uz), (b[0] - ux, b[1] - uz)]
+        if any(going):
+            corners.sort(key=lambda c: -((c[0] - a[0]) * going[0] + (c[1] - a[1]) * going[1])
+                         / max(1e-6, math.hypot(c[0] - a[0], c[1] - a[1])))
+        for corner in corners:
+            if start is a and self.clear(a, corner) and self.clear(corner, b):
                 return [corner, b]
         path = self._search(self.cell(*start), self.cell(*b))
         if path is None:

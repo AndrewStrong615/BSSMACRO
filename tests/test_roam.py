@@ -219,3 +219,24 @@ def test_it_keeps_walking_when_there_are_no_tokens(caplog):
     said = [r.getMessage() for r in caplog.records if "standing still" in r.getMessage()]
     assert float(said[0].split("standing still ")[1].split()[0]) < 1.5      # just the start
     assert score.turns < 110        # long sweeps, not fidgeting
+
+
+def test_a_wrong_position_shows_against_the_map():
+    m = seen(field_frame(), looks=9)
+    assert m.off_by == (0.0, 0.0)
+    m.observe(field_frame(), (8.0, -6.0), 0.0)      # we aren't there: same picture
+    assert m.off_by == pytest.approx((-8.0, 6.0), abs=2.0)
+
+
+def test_the_picture_itself_shows_the_edge_ahead():
+    m = FieldMap((104, 104))
+    m.observe(field_frame(right=10), (40.0, 40.0), 0.0)     # whatever we think our position is
+    assert m.edge_ahead((1, 0), 16.0) == pytest.approx(10, abs=2.5)
+    assert m.edge_ahead((-1, 0), 16.0) is None and m.edge_ahead((0, 1), 12.0) is None
+
+
+def test_blue_lights_round_the_saturator_dont_move_us():
+    score = sim.run_trip("clover", world=sim.World(ring=5.0, grab_seconds=0.05, look_seconds=0.05),
+                         minutes=0.7, seed=4)
+    assert score.lost == 0 and score.off_field_share < 0.5
+    assert score.turns / score.seconds * 60 < 170       # it was over 200 while it re-aimed all the time
