@@ -1125,3 +1125,16 @@ def test_refused_sprinkler_mid_landing_tries_again(make_game, monkeypatch):
     resets = []
     monkeypatch.setattr(game, "reset_character", lambda: resets.append(1))
     assert not game.go_to_field("cactus", sprinklers=True)
+
+
+def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "travel", lambda route, walk=False: True)
+    monkeypatch.setattr(game, "field_colour", lambda name: None)
+    monkeypatch.setattr(game, "in_a_field", lambda: True)
+    monkeypatch.setattr(game, "reset_character", lambda: None)
+    monkeypatch.setattr(game, "_on_flowers", lambda name: False)
+    assert game.go_to_field("cactus") is False
+    monkeypatch.setattr(game, "_on_flowers", lambda name: True)
+    assert game.go_to_field("cactus") is True
+    assert "o" in game.inp.pressed_keys()  # zoomed out before looking

@@ -46,6 +46,7 @@ CANNON_GIVE_UP = 3
 
 
 HIVE_COUNT = 6
+FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 CANNON_TO_RAMP_TILES = 3.0      # from the red cannon back to the top of the ramp
 ROUTE_SPEED_STEADY_SECONDS = 3.0  # a haste change must hold this long mid-route
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
@@ -391,7 +392,15 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             if not self.travel(route, walk=walk):
                 return False
+            # Live (Dec 22, cactus) the camera was still zoomed in 2.4-3.1x on
+            # arrival, no cactus flowers were in view and the check passed
+            # anyway; zoom out first and, where we know the field's mix of
+            # flowers, insist on seeing it.
+            self.standard_camera()
             colour = self.field_colour(field_name)
+            if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
+                log.warning("No %s flowers in sight after the route.", field_name)
+                colour = False
             if colour is False:
                 log.warning("The flowers here aren't %s's after the route.", field_name)
             elif colour or self.in_a_field() or self._in_a_field_after_landing():

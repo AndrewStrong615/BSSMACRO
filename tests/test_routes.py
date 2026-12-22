@@ -206,6 +206,7 @@ def test_gather_trip_on_builtin_route(make_game, field):
     cfg.convert.balloon_wait = 0
     cfg.convert.convert_timeout = 3
     game = make_game(cfg, frame, builtin_routes=True)
+    game._on_flowers = lambda name: True  # the blank test frames show no flowers
     GatherTask().run(game)
     assert game.stats.counters["gather trips"] == 1
     assert game.stats.counters.get("missing routes", 0) == 0
