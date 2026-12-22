@@ -5,10 +5,12 @@ name: clover_to_hive
 units: tiles
 start: field
 steps:
+# BSSMacro: the routes into clover end 4 tiles further in (w and d, see
+# hive_to_clover), so the first two legs are 4 tiles shorter (were 18, 36).
 - go: [w]
-  tiles: 18
+  tiles: 14
 - go: [d]
-  tiles: 36
+  tiles: 32
 - go: [s]
   tiles: 4.5
 - go: [d]

@@ -455,7 +455,7 @@ def test_gather_trip_tilts_and_levels_the_camera(make_game):
     game.cfg.ai.camera_tilt = 2
     game.cfg.ai.overview = False
     game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
-    game.go_to_field = lambda name: True
+    game.go_to_field = lambda name, **_k: True
     game.return_to_hive = lambda method: None
     game.convert = lambda: None
     GatherTask().run(game)
@@ -886,7 +886,7 @@ def test_overview_camera_looks_straight_down_then_restores_the_reset_pitch(make_
     game.cfg.ai.overview_pitch = 10
     game.cfg.character.camera_pitch = 4
     game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
-    game.go_to_field = lambda name: True
+    game.go_to_field = lambda name, **_k: True
     game.return_to_hive = lambda method: None
     game.convert = lambda: None
     GatherTask().run(game)
@@ -922,3 +922,42 @@ def test_tokens_on_grass_are_not_targets():
     f[100:200, 100:200] = (80, 140, 55)
     assert vision.on_plain_ground(f, 150, 150)
     assert not vision.on_plain_ground(f, 400, 400)
+
+
+def test_go_to_field_counts_a_refused_sprinkler_as_a_miss(make_game):
+    cfg = Config()
+    cfg.gather.sprinkler = "basic"
+    game = make_game(cfg)
+    save_route(game, "hive_to_rose")
+    resets = []
+    game.reset_character = lambda *a, **k: resets.append(1)
+    game.read_text = lambda image: "You must be standing in a field to build a Sprinkler."
+    assert not game.go_to_field("rose", sprinklers=True)
+    assert game.current_field is None
+    game.read_text = lambda image: "+3,807 Honey (from Rose Field)"
+    assert game.go_to_field("rose", sprinklers=True)
+    assert game.current_field == "rose"
+
+
+def test_field_colour_check():
+    from bssmacro.core import vision
+
+    assert vision.field_colour_check((0.0, 25.0, 2.0), "blue") is True
+    assert vision.field_colour_check((7.0, 0.0, 2.9), "blue") is False      # mushroom
+    assert vision.field_colour_check((16.0, 0.0, 3.0), "red") is True
+    assert vision.field_colour_check((0.0, 12.0, 1.5), "red") is False      # bamboo
+    assert vision.field_colour_check((1.8, 2.6, 8.3), "blue") is None       # sunflower-ish
+    assert vision.field_colour_check((0.0, 25.0, 2.0), "white") is None
+
+
+def test_go_to_field_trusts_the_flowers_over_the_counter(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game(Config(), frame_fn=lambda: _counter_text(blank_frame()))
+    save_route(game, "hive_to_bamboo")
+    game.reset_character = lambda *a, **k: None
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (0.0, 20.0, 2.0))
+    assert game.go_to_field("bamboo")            # counter never moves, but it's plainly bamboo
+    monkeypatch.setattr(vision, "flower_signature", lambda frame: (7.0, 0.0, 2.0))
+    game.in_a_field = lambda: True
+    assert not game.go_to_field("bamboo")        # counter moves, but these are mushroom's flowers
