@@ -151,3 +151,20 @@ def test_hold_lets_go_sooner_under_haste():
     m = Mover(inp, clock, 30.0, speed=lambda: 1.2)
     m.hold(["w"], 1.2)
     assert inp.log[1][1] - inp.log[0][1] == pytest.approx(1.0, abs=0.02)
+
+
+def test_speed_reader_on_a_route_waits_for_a_steady_change(clock):
+    control = Control(clock=clock.now, sleeper=clock.sleep)
+    none = np.full((1529, 1200, 3), 90, np.uint8)
+    frames = [_frame_with_haste(7), none, none, _frame_with_haste(7)] + [none] * 8
+    r = buffs.SpeedReader(lambda: frames.pop(0), control, 30, every=0.5)
+    assert abs(r() - 1.7) < 1e-9
+    r.steady = 3.0  # a route starts
+    for _ in range(3):  # no haste for two reads, then back: ignored
+        clock.sleep(0.5)
+        assert abs(r() - 1.7) < 1e-9
+    for _ in range(6):  # haste really gone: not yet believed
+        clock.sleep(0.5)
+        assert abs(r() - 1.7) < 1e-9
+    clock.sleep(0.5)  # 3 s of no haste
+    assert r() == 1.0

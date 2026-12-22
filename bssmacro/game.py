@@ -40,6 +40,7 @@ CANNON_GIVE_UP = 3
 
 
 HIVE_COUNT = 6
+ROUTE_SPEED_STEADY_SECONDS = 3.0  # a haste change must hold this long mid-route
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
@@ -270,12 +271,18 @@ class Game:
         return True
 
     def _play(self, route) -> None:
+        reader = self.mover.speed
+        steady = getattr(reader, "steady", None)
+        if steady is not None:
+            reader.steady = ROUTE_SPEED_STEADY_SECONDS
         try:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt})
         finally:
+            if steady is not None:
+                reader.steady = steady
             self.at_hive = False
             self.mover.reset_origin()
 

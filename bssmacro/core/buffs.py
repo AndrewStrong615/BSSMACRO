@@ -148,6 +148,13 @@ class SpeedReader:
         self._factor = 1.0
         self._missed = False
         self.buffs = SpeedBuffs()
+        # Seconds a new reading must hold before it's believed (0: the
+        # two-miss rule only). Routes set it: live (Dec 22) the haste count
+        # jumped 7 -> 0 -> 7 and 10 -> 0 for a read or two mid-route, the walk
+        # went that much too far or too short, and the walk home was lost.
+        self.steady = 0.0
+        self._pending = None
+        self._pending_at = 0.0
 
     def __call__(self) -> float:
         now = self.control.now()
@@ -155,7 +162,9 @@ class SpeedReader:
             self._at = now
             try:
                 buffs = read_speed_buffs(self.grab())
-                if buffs.haste == 0 and self.buffs.haste and not self._missed:
+                if self.steady > 0:
+                    buffs = self._held(buffs, now)
+                elif buffs.haste == 0 and self.buffs.haste and not self._missed:
                     # The icon can drop out for one read (seen live while the
                     # bar shifts); believe it's gone on the second miss.
                     self._missed = True
@@ -174,3 +183,16 @@ class SpeedReader:
             except Exception:  # noqa: BLE001 - never let a bad read stop the walk
                 self._factor = 1.0  # can't see the bar: walk as before
         return self._factor
+
+    def _held(self, buffs: SpeedBuffs, now: float) -> SpeedBuffs:
+        """Keep the old reading until a new one has held for ``steady`` s."""
+        if buffs == self.buffs:
+            self._pending = None
+            return buffs
+        if buffs != self._pending:
+            self._pending, self._pending_at = buffs, now
+            return self.buffs
+        if now - self._pending_at >= self.steady:
+            self._pending = None
+            return buffs
+        return self.buffs
