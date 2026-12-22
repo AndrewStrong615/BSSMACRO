@@ -1080,6 +1080,9 @@ def _around(a: np.ndarray) -> np.ndarray:
 
 
 ZOOM_WIDTH = 640        # pixels across the picture the zoom is read from
+ZOOM_STEPS = 1.0, 1.45, 2.1, 3.05      # how much smaller to make it, to suit bigger flowers
+
+FLOWER_STEPS = 112      # how far, in those pixels, to look for the next flowers
 
 
 def zooms(flat: np.ndarray) -> list[float]:
@@ -1088,46 +1091,89 @@ def zooms(flat: np.ndarray) -> list[float]:
     all is as usual or they can't be told.
 
     Beside tall plants, walls and overhangs the game pushes the camera in
-    close, up to 3 times, for a second or more (sunflower and blue flower,
-    live, Dec 22). Looks taken then didn't fit anything we knew.
+    close, up to 5 times, for a second or more (sunflower, blue flower and
+    mushroom, live, Dec 22). Looks taken then didn't fit anything we knew.
     """
     if cv2 is None:
         return [1.0]
-    s = cv2.resize(flat[..., :3], (ZOOM_WIDTH, ZOOM_WIDTH * flat.shape[0] // flat.shape[1]),
-                   interpolation=cv2.INTER_AREA).astype(np.float32)
+    found: list[tuple[float, float]] = []       # (how plainly, zoom)
+    usual = 0.0
+    for step in ZOOM_STEPS:
+        found += [(c, z * step) for c, z in _flower_steps(flat, int(ZOOM_WIDTH / step))]
+        if step == 1.0:
+            usual = max((c for c, z in found if abs(z - 1.0) < 0.06), default=0.0)
+            if usual >= 0.08 and usual >= 0.9 * max(found)[0]:
+                return [1.0]
+    # Closer still there's too little ground in sight to tell where it is.
+    found = sorted((f for f in found if 1.05 <= f[1] <= 4.0), reverse=True)
+    most = found[0][0] if found else 0.0
+    if most < 0.04:
+        return [1.0]
+    out = [1.0] if usual >= 0.6 * most else []
+    for plain, z in found:
+        # Every second or third flower lines up as well.
+        if len(out) < 2 and plain >= 0.5 * most \
+                and all(abs(z / o - round(z / o)) > 0.04 for o in out):
+            out.append(float(z))
+    return out if 1.0 in out else out + [1.0]
+
+
+def _flower_steps(flat: np.ndarray, width: int) -> list[tuple[float, float]]:
+    """How far apart alike things are both ways in ``flat`` made ``width``
+    pixels wide: (how plainly, times the usual distance between flowers)."""
+    s = cv2.resize(flat[..., :3], (width, width * flat.shape[0] // flat.shape[1]),
+                   interpolation=cv2.INTER_AREA)
     s = s[int(0.09 * len(s)):int(0.9 * len(s))]
-    r, g, b = s[..., 0], s[..., 1], s[..., 2]
-    p = np.clip((r + b) / 2 / (cv2.GaussianBlur(g, (0, 0), 12) + 10), 0, 1.5)
-    p = np.clip(p - cv2.GaussianBlur(p, (0, 0), 6), -0.3, 0.3)
-
-    def itself(m):              # how alike it is to itself, moved by every step
-        size = cv2.getOptimalDFTSize(m.shape[0] + 121), cv2.getOptimalDFTSize(m.shape[1] + 121)
-        return np.fft.irfft2(np.abs(np.fft.rfft2(m, size)) ** 2, size)
-
-    alike = itself(p) / np.maximum(itself(np.ones_like(p)), 1.0)
+    r, g, b = (s[..., i].astype(np.float32) for i in range(3))
+    p = np.minimum((r + b) / 2 / (_wide_blur(g, 12, 4) + 10), 1.5)
+    p = np.clip(p - _wide_blur(p, 6, 2), -0.3, 0.3)
+    alike = _moved_over_itself(p) / _overlap(p.shape)
     alike /= max(float(alike[0, 0]), 1e-9)
-    steps = np.arange(120)
-    line = np.max([np.roll(alike, k, 0)[0, steps] for k in (-1, 0, 1)], axis=0) \
-        + np.max([np.roll(alike, k, 1)[steps, 0] for k in (-1, 0, 1)], axis=0)
-    peaks = [i for i in range(10, 119) if line[i] >= line[i - 1] and line[i] > line[i + 1]]
-    if not peaks:
-        return [1.0]
-    most = max(line[i] for i in peaks)
-    if most < 0.15:
-        return [1.0]
-    normal = 4.0 / (view()["studs_per_pixel"] * 2560 / ZOOM_WIDTH)
-    usual = max((line[i] for i in peaks if abs(i - normal) <= 1.5), default=0.0)
-    if usual >= 0.6 * most:
-        return [1.0]
-    at = next(i for i in peaks if line[i] >= 0.6 * most)
-    bend = line[at - 1] - 2 * line[at] + line[at + 1]
-    part = 0.5 * (line[at - 1] - line[at + 1]) / bend if bend < 0 else 0.0
-    close = float((at + part) / normal)
-    if close < 1.05:
-        return [1.0]            # it never goes farther off
-    # Where red and white take turns, every second flower looks more alike
-    # than neighbours do, just as if the camera were twice as close.
-    return [1.0, close] if usual >= 0.25 * most else [close, 1.0]
+    steps = np.arange(FLOWER_STEPS)
+    # Both ways at once, as flowers are; a fence or a ladder is one way only.
+    line = np.minimum(np.max([np.roll(alike, k, 0)[0, steps] for k in (-1, 0, 1)], axis=0),
+                      np.max([np.roll(alike, k, 1)[steps, 0] for k in (-1, 0, 1)], axis=0))
+    normal = 0.996 * 4.0 / (view()["studs_per_pixel"] * 2560 / ZOOM_WIDTH)      # as measured live
+    out = []
+    for i in range(14, 26):
+        if line[i - 1] <= line[i] > line[i + 1]:
+            half = max(float(line[i // 2]), float(line[(i + 1) // 2]), 0.0)
+            step = _peak(line, i)
+            for n in (2, 3, 4):         # several flowers on, it's measured more finely
+                j = round(n * step)
+                j = max(range(j - 2, j + 3), key=lambda k: line[k])
+                if line[j - 1] <= line[j] >= line[j + 1] and line[j] > 0.02 \
+                        and abs(j - n * step) <= 2:
+                    step = _peak(line, j) / n
+            out.append((float(line[i]) - 0.5 * half, step / normal))
+    return out
+
+
+def _wide_blur(m: np.ndarray, sigma: float, k: int) -> np.ndarray:
+    """A Gaussian blur worked out on a picture ``k`` times smaller."""
+    h, w = m.shape
+    small = cv2.resize(m, (max(1, w // k), max(1, h // k)), interpolation=cv2.INTER_AREA)
+    return cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma / k), (w, h))
+
+
+def _peak(line: np.ndarray, i: int) -> float:
+    bend = float(line[i - 1] - 2 * line[i] + line[i + 1])
+    return i + (0.5 * float(line[i - 1] - line[i + 1]) / bend if bend < 0 else 0.0)
+
+
+def _moved_over_itself(m: np.ndarray) -> np.ndarray:
+    h, w = m.shape
+    room = np.zeros((cv2.getOptimalDFTSize(h + FLOWER_STEPS),
+                     2 * cv2.getOptimalDFTSize((w + FLOWER_STEPS + 1) // 2)), np.float32)
+    room[:h, :w] = m
+    waves = cv2.dft(room, nonzeroRows=h)
+    return cv2.idft(cv2.mulSpectrums(waves, waves, 0, conjB=True),
+                    flags=cv2.DFT_SCALE | cv2.DFT_REAL_OUTPUT)
+
+
+@lru_cache(maxsize=16)
+def _overlap(shape: tuple[int, int]) -> np.ndarray:
+    return np.maximum(_moved_over_itself(np.ones(shape, np.float32)), 1.0)
 
 
 def shrink(flat: np.ndarray, times: float) -> np.ndarray:
@@ -1166,32 +1212,40 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     per = len(inside)
     rows = y0 + (np.arange(ny)[:, None] * block + inside).ravel()
     cols = (np.arange(nx)[:, None] * block + inside).ravel()
-    reg = frame[rows][:, cols, :3].astype(np.float32)
+    # One colour at a time, with whole rows in one piece: this runs on every
+    # look, and the plain way took twice as long.
+    few = frame[rows].take(cols, axis=1)
+    r, g, b = (few[..., i].astype(np.float32) for i in range(3))
 
     def share(mask):
-        return mask.reshape(ny, per, nx, per).mean(axis=(1, 3))
+        down = np.add.reduceat(mask, np.arange(0, ny * per, per), axis=0, dtype=np.float32)
+        return down.reshape(ny, nx, per).sum(axis=2) / (per * per)
 
-    std = reg.reshape(ny, per, nx, per, 3).std(axis=(1, 3)).max(axis=2)
-    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    means = share(r), share(g), share(b)
+    std = np.sqrt(np.maximum(np.max([share(c * c) - m * m for c, m in zip((r, g, b), means)],
+                                    axis=0), 0.0))
     grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
     path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
     most = np.maximum(r, b)
-    green = _around(share(g > 1.15 * most))
     leaf = g > 1.15 * most
-    level = float(np.median(g[leaf])) if leaf.any() else 255.0      # how light it is (night, day)
+    green = _around(share(leaf))
+    # How light it is (night, day): the middle one of the leaves' greens.
+    many = np.bincount(few[..., 1][leaf], minlength=256).cumsum()
+    level = float(np.searchsorted(many, (many[-1] + 1) // 2)) if many[-1] else 255.0
     low = np.minimum(np.minimum(r, g), b)
     white = (low > 0.75 * np.maximum(most, g)) & (most > 1.15 * level)
     # Brown planks and grey rock are neither white nor this red or blue.
     petals = _around(share(white | (r > 1.7 * g) | ((b > 1.2 * g) & (b > 1.2 * r))))
+    plain = share(grass | path)
     ground = np.zeros((ny, nx), np.float32)
     ground[(std >= BUSY_STD) & (green >= 0.25) & (petals >= 0.05)] = 1.0
-    ground[(std <= FLAT_STD) | (share(grass | path) >= 0.5)] = -1.0
+    ground[(std <= FLAT_STD) | (plain >= 0.5)] = -1.0
     # Flowers gathered to nothing leave a dark, flat, bluish-green dip that is
     # still field ((64, 107, 62) on pine tree); grass is lighter or yellower.
     # At night grass can look the same, so call it unknown, not flowers.
-    mr, mg, mb = share(r), share(g), share(b)
+    mr, mg, mb = means
     dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
-        & (mr < 0.75 * mg) & (share(grass | path) < 0.5)
+        & (mr < 0.75 * mg) & (plain < 0.5)
     # On stump they're near black instead.
     dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
         & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
