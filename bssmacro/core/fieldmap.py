@@ -51,7 +51,16 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
-    def __init__(self, size: tuple[float, float], margin: int | None = None):
+    TWIN = 150          # squares of flowers that make a field of their own
+
+    def __init__(self, size: tuple[float, float], margin: int | None = None,
+                 white: bool | None = None):
+        # Two fields can lie side by side with a strip of grass between, one
+        # with more white flowers than the other (pumpkin and cactus). Is ours
+        # the whiter one? None: there's only one.
+        self.white = white
+        self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
+        self.other: np.ndarray | None = None                # the other field's squares
         self.margin = self.MARGIN if margin is None else margin
         self.home = HALF, HALF              # the square the field is joined to
         self.flower_share = 1.0             # how much of the last look was flowers
@@ -135,12 +144,57 @@ class FieldMap:
         np.clip(self.plain, 0, 20, out=self.plain)
         self.looks += 1
         self._safe = self._field = None
+        if self.white is not None:
+            self._pick_twin(frame, xs, ys, flat, ok)
         return True
+
+    def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
+        """With two fields in sight, make sure ours is the one we're in.
+
+        The route to cactus stops on the grass between it and pumpkin, and
+        the nearest flowers were now one's, now the other's: we stood between
+        them for 10 of 18 seconds (Dec 22)."""
+        if vision.cv2 is None:
+            return
+        size = int(xs[1] - xs[0])
+        top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
+        part = frame[top:top + size * len(ys), left:left + size * len(xs), :3]
+        low = part.min(axis=2) > 0.7 * part.max(axis=2)     # white or grey, not green
+        light = low & (part.max(axis=2) > 140)
+        share = vision.cv2.resize(light.astype(np.float32), (len(xs), len(ys)),
+                                  interpolation=vision.cv2.INTER_AREA)
+        count = np.bincount(flat, minlength=SIZE * SIZE).reshape(SIZE, SIZE)
+        now = np.bincount(flat, weights=share[ok], minlength=SIZE * SIZE).reshape(SIZE, SIZE)
+        seen = count > 0
+        self.pale[seen] = 0.8 * self.pale[seen] + 0.2 * now[seen] / count[seen]
+        beds = ~_grow(~(self.votes > 0.2), self.NECK // 2)
+        n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(beds.astype(np.uint8),
+                                                                   connectivity=4)
+        big = [i for i in range(1, n) if stats[i, vision.cv2.CC_STAT_AREA] >= self.TWIN]
+        if len(big) < 2:
+            return
+        # The two nearest; others are farther off than the strip is wide.
+        rows, cols = np.nonzero(beds)
+        far = (rows - self.home[0]) ** 2 + (cols - self.home[1]) ** 2
+        big.sort(key=lambda i: far[lab[rows, cols] == i].min())
+        white = {i: float(self.pale[lab == i].mean()) for i in big[:2]}
+        ours = max(white, key=white.get) if self.white else min(white, key=white.get)
+        if min(white.values()) > 0.7 * max(white.values()):
+            return                          # too alike to tell
+        self.other = _grow(np.isin(lab, [i for i in big[:2] if i != ours]), self.NECK // 2)
+        if lab[self.home] == ours:
+            return
+        mine = lab[rows, cols] == ours
+        i = int(np.argmin(np.where(mine, far, np.inf)))
+        self.home = int(rows[i]), int(cols[i])
+        self._safe = self._field = None
 
     def restart(self, pose: tuple[float, float]) -> None:
         """Forget the ground: read the field round ``pose`` afresh."""
         self.votes[:] = 0.0
         self.plain[:] = 0.0
+        self.pale[:] = 0.0
+        self.other = None
         self.home = self.cell(*pose)
         self.restarts += 1
         self._safe = self._field = None
@@ -220,6 +274,8 @@ class FieldMap:
             # Before the first look, and round the spot the route left us on.
             start = (np.abs(along)[None, :] <= 2) & (np.abs(down)[:, None] <= 2)
             flowers |= start & (self.votes > -1.5)
+            if self.other is not None:
+                flowers &= ~self.other
             # Close one-square holes (a bee, a glow), then keep what's joined to us.
             flowers = ~_grow(~_grow(flowers, 1), 1) | flowers
             flowers &= self.votes > -1.5
@@ -233,7 +289,8 @@ class FieldMap:
                 field = _grow(_joined(core, begin), self.NECK // 2) & flowers
             else:
                 field = _joined(flowers, self._start(flowers))
-            self._field = field | _dips(field, self.votes)
+            field |= _dips(field, self.votes)
+            self._field = field if self.other is None else field & ~self.other
         return self._field
 
     def _start(self, flowers: np.ndarray) -> tuple[int, int]:

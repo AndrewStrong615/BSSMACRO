@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
 LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3}      # squares to stay inside the edge
+WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
 class Worker:
@@ -240,7 +241,7 @@ class Roamer:
 
     TICK = 0.03
     LOOK_EVERY = 0.1
-    LOST_PLACE = 7.0        # seconds without knowing our place before giving up
+    LOST_PLACE = 7.0        # seconds without knowing our place before giving up (twice with flowers)
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
@@ -272,7 +273,7 @@ class Roamer:
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
-        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field))
+        self.map = FieldMap((w * k, d * k), LEDGE_FIELDS.get(field), WHITER.get(field))
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -299,6 +300,7 @@ class Roamer:
         self.keys_at = now                          # when the held keys last changed
         self.pace = 1.0                             # how fast we really walk, to how fast we should
         self.newest: np.ndarray | None = None       # the last look's picture
+        self.lost_way = 0                           # spots walked to, not knowing our place
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
         self.looked_before = now
@@ -408,7 +410,7 @@ class Roamer:
         # The older the last picture, the less we know where we are: with looks
         # a second apart we ran off clover's edge (Dec 22).
         old = self.now() - self.looked_before - 0.3
-        if old > 0 and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
+        if old > 0 and self.map.is_safe(x, z) and not self._clear_ahead(self.OLD * self.mover.walkspeed * old):
             self._keys(set())
             return
         hx, hz = self.heading
@@ -482,10 +484,10 @@ class Roamer:
         lost = now - self.tracked_at
         reach = min(80.0, 5.0 + 0.8 * far + 12.0 * max(0.0, lost - 0.6))
         guess = (x - should[0] / 3, z - should[1] / 3) if same_way else (x, z)
-        at = self.mosaic.find(look.picture, guess, reach)
+        at = self.mosaic.find(look.picture, guess, reach, look.zoom)
         for zoom, flat in look.others if at is None and self.mosaic.looks else ():
             picture = self.mosaic.picture(vision.shrink(flat, zoom) if zoom != 1.0 else flat)
-            at = self.mosaic.find(picture, guess, reach)
+            at = self.mosaic.find(picture, guess, reach, zoom)
             if at is not None:
                 look.zoom = zoom
                 (look.flat, look.picture, look.ground, look.brown, look.saturators,
@@ -493,7 +495,7 @@ class Roamer:
                 break
         spot = self._saturator(look, at or (x, z), anywhere=lost > self.LOST_WAY)
         if at is None and spot is not None and lost > self.LOST_WAY:
-            at = self.mosaic.find(look.picture, spot, 8.0)      # the flowers there agree
+            at = self.mosaic.find(look.picture, spot, 8.0, look.zoom)      # the flowers there agree
         if at is not None and spot is not None \
                 and math.hypot(at[0] - spot[0], at[1] - spot[1]) > self._slack(at):
             # Tiles look much alike on stump, and a wrong match a few tiles
@@ -617,7 +619,8 @@ class Roamer:
         elif now - self.flowerless > self.LOST_SECONDS:
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
-        if self.had_flowers and now - self.tracked_at > self.LOST_PLACE:
+        patience = self.LOST_PLACE * (2 if self.map.flower_share >= 0.2 else 1)
+        if self.had_flowers and now - self.tracked_at > patience:
             log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
         if sign is not None:
@@ -778,6 +781,9 @@ class Roamer:
         prio = self.prio.get(s.kind, self.prio.get("generic", 10))
         return max(prio, 1) * s.conf / (1 + s.tries)
 
+    def _way_lost(self) -> bool:
+        return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
+
     def _plan(self) -> None:
         """Pick the next tokens to walk through, or a patch of flowers."""
         self.replan = False
@@ -786,18 +792,25 @@ class Roamer:
             self.goal = None
             self.path = [self.map.nearest_safe(*here), self.map.middle]
             return
-        if self.homing:
+        if self.homing and not self._way_lost():
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
             self.goal, self.path = None, self.map.route(here, start, self.heading) or [start]
             return
-        if self.start is not None and self.now() - self.tracked_at > self.LOST_WAY:
+        if self._way_lost():
             # Going on for tokens on a guess took us farther and farther off
             # (sunflower, Dec 22). The middle is the best place to be found.
-            self.goal, self.path = None, []
-            if math.hypot(here[0] - self.map.middle[0], here[1] - self.map.middle[1]) > 4.0:
-                self.path = self.map.route(here, self.map.middle, self.heading) \
-                    or [self.map.middle]
+            # Round it, not on it: under a giant mushroom the camera stays close.
+            mx, mz = self.map.middle
+            if self.goal is None and self.path and self.lost_way and self._way_is_safe():
+                return
+            for _ in range(5):
+                n = self.lost_way = self.lost_way + 1
+                to = self.map.nearest_safe(mx + (0, 12, 0, -12)[n % 4], mz + (12, 0, -12, 0)[n % 4])
+                if math.hypot(to[0] - here[0], to[1] - here[1]) > 4.0:
+                    break
+            self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]
             return
+        self.lost_way = 0
         speed = max(1.0, self.mover.walkspeed)
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near = []
@@ -942,10 +955,12 @@ class Roamer:
         and the route home then started a level too low (Dec 21)."""
         self.homing = self.replan = True
         until = self.now() + self.HOME_SECONDS
-        start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
         while self.now() < until:
             x, z = self.mover.offset
-            if math.hypot(x - start[0], z - start[1]) <= 2.5:
+            # Worked out anew each time, as _plan does: on cactus the map
+            # changed, and we stood at the new spot waiting to be at the old.
+            start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
+            if not self._way_lost() and math.hypot(x - start[0], z - start[1]) <= 2.5:
                 return
             self.step()
         log.info("Couldn't get back to the start of the walk home in time.")

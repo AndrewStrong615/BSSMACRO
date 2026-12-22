@@ -70,6 +70,37 @@ def test_a_close_up_look_doesnt_spoil_the_map():
     assert (m.votes == before).all()
 
 
+def two_beds(h=764, w=1280, up_white=0.1, down_white=0.9, strip=(-7, 4)):
+    """Cactus above and pumpkin below, with grass between, from the player."""
+    k = 2560 / w * 0.057
+    xx, zz = np.meshgrid((np.arange(w) - w / 2) * k, (h / 2 - np.arange(h)) * k)
+    img = field_frame(left=-50, right=50, up=34, down=-34)
+    rng = np.random.default_rng(1)
+    white = rng.random((40, 60))[((zz + 80) // 4).astype(int), ((xx + 100) // 4).astype(int)] \
+        < np.where(zz > 0, up_white, down_white)
+    img[(img[..., 0] == 230) & ~white] = (215, 45, 40)
+    img[(zz > strip[0]) & (zz < strip[1])] = (90, 170, 97)
+    return img
+
+
+@pytest.mark.parametrize("white", (False, True))
+def test_of_two_fields_side_by_side_ours_is_told_by_its_flowers(white):
+    # Landing on the grass between them, on cactus, the nearest flowers were
+    # now one field's and now the other's (Dec 22).
+    m = seen(two_beds(), m=FieldMap((144, 72), None, white))
+    ours, other = ((0, -20), (0, 20)) if white else ((0, 20), (0, -20))
+    assert m.is_safe(*ours) and not m.on_field(*other)
+    assert (m.middle[1] < 0) == white
+    x, z = m.nearest_safe(*other)
+    assert (z < 0) == white
+
+
+def test_one_field_alone_is_ours_whatever_its_flowers():
+    for white in (False, True):
+        m = seen(field_frame(), m=FieldMap((104, 104), None, white))
+        assert m.is_safe(0, 0) and m.is_safe(-16, 0)
+
+
 def test_routes_go_round_the_stump():
     m = seen(field_frame(hole=(4, 0, 5)))
     assert not m.is_safe(4, 0)
@@ -406,7 +437,7 @@ def closer(img, times):
     return cv2.warpAffine(img, move, (w, h))
 
 
-@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6])
+@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5])
 def test_a_camera_pushed_in_close_is_noticed(times):
     flat = field_frame(-80, 80, 80, -80)
     seen_as = vision.zooms(closer(flat, times))[0]
@@ -458,3 +489,23 @@ def test_one_wrong_reading_of_a_full_bag_doesnt_end_the_trip(make_game, monkeypa
             trip.check()
             game.control.sleep(0.1)
     assert game.control.now() - trip.start > 4
+
+
+def test_going_back_to_the_start_follows_the_map():
+    # On cactus the map changed on the way back. We went to the new spot and
+    # stood there for 7 seconds, waiting to be at the old one (Dec 22).
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    clock = [0.0]
+    r.now, r.start, r.tracked_at = lambda: clock[0], None, 0.0
+    r.mover = SimpleNamespace(offset=(10.0, -20.0))
+    r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0))
+
+    def step():
+        clock[0] += 0.1
+        r.mover.offset = r.map.nearest_safe(0, 0) if clock[0] > 1.5 else (10.0, -20.0)
+
+    r.step = step
+    r._go_home()
+    assert clock[0] < 3.0

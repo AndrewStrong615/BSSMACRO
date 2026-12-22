@@ -46,10 +46,18 @@ class GroundMosaic:
         s = cv2.resize(flat[..., :3], size, interpolation=cv2.INTER_AREA).astype(np.float32)
         r, g, b = s[..., 0], s[..., 1], s[..., 2]
         light = s.mean(axis=2)
-        level = cv2.GaussianBlur(light, (0, 0), 8) + 12
+        # The black round what's in sight mustn't darken the ground beside it.
+        there = (light > 4).astype(np.float32)
+
+        def round_about(img, size):
+            much = np.maximum(cv2.GaussianBlur(there, (0, 0), size), 0.05)
+            return cv2.GaussianBlur(img * (there if img.ndim == 2 else there[..., None]),
+                                    (0, 0), size) / (much if img.ndim == 2 else much[..., None])
+
+        level = round_about(light, 8) + 12
         parts = np.stack([(r - g) / level, (b - g) / level, light / level], axis=2)
-        parts = np.clip(parts - cv2.GaussianBlur(parts, (0, 0), 5), -0.5, 0.5)
-        counts = cv2.erode((light > 4).astype(np.uint8), np.ones((9, 9))).astype(np.float32)
+        parts = np.clip(parts - round_about(parts, 5), -0.5, 0.5)
+        counts = cv2.erode(there, np.ones((9, 9)))
         us = vision.view()["player"]
         counts[int((us[1] - 0.07) * size[1]):int((us[1] + 0.09) * size[1]),
                int((us[0] - 0.035) * WIDTH):int((us[0] + 0.035) * WIDTH)] = 0
@@ -76,9 +84,11 @@ class GroundMosaic:
         self.looks += 1
 
     def find(self, picture, guess: tuple[float, float],
-             reach: float) -> tuple[float, float] | None:
+             reach: float, zoom: float = 1.0) -> tuple[float, float] | None:
         """Where the look was taken, within ``reach`` studs of ``guess``, or
-        None if the mosaic doesn't show it plainly."""
+        None if the mosaic doesn't show it plainly. A look the camera was
+        ``zoom`` times too close for shows less ground, which looks like more
+        places, so in a wide search it must fit one more plainly."""
         if not self.looks:
             return None
         cv2 = vision.cv2
@@ -109,7 +119,10 @@ class GroundMosaic:
         k = int(round(self.TILE / self.per_px))
         rest = lean.copy()
         rest[max(0, i - k):i + k + 1, max(0, j - k):j + k + 1] = 0
-        if float(alike[i, j]) < self.MATCH or best < self.CLEAR * float(rest.max()):
+        clear = self.CLEAR
+        if alike[i, j] < 0.6:
+            clear += 0.15 * (zoom - 1.0) * min(1.0, max(0.0, reach - 8.0) / 20.0)
+        if float(alike[i, j]) < self.MATCH or best < clear * float(rest.max()):
             return None
 
         def between(lo, mid, hi):
