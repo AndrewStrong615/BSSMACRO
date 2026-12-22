@@ -1,0 +1,170 @@
+19:53:39 INFO    Live view: http://localhost:8765/
+19:53:40 INFO    Resetting to hive
+19:53:52 INFO    Facing the hive (hive score 0.39 before turning, 0.05 after)
+19:53:56 INFO    Saved <home>\BSSMACRO-dev\data\debug\hive_check.png for diagnosis.
+19:53:56 INFO    Looking for a free hive
+19:53:56 INFO    Resetting to hive
+19:54:07 INFO    Facing the hive (hive score 0.38 before turning, 0.10 after)
+19:54:28 INFO    No free hive to claim; assuming you already have hive 5.
+19:54:28 INFO    Resetting to hive
+19:54:39 INFO    Facing the hive (hive score 0.38 before turning, 0.05 after)
+19:54:40 INFO    Resetting to hive
+19:54:52 INFO    Facing the hive (hive score 0.39 before turning, 0.15 after)
+19:54:52 INFO    Travelling: hive_to_clover (cannon)
+19:55:00 INFO    At the cannon (try 1).
+19:55:09 INFO    Gathering in clover (AI smart)
+19:55:24 INFO    Blocked at (40, 20) walking a+w; going round.
+19:55:25 INFO    Blocked at (33, 30) walking a+w; going round.
+19:55:29 INFO    Blocked at (29, 42) walking d+w; going round.
+19:55:35 INFO    Blocked at (22, 23) walking a+w; going round.
+19:55:37 INFO    Blocked at (-6, 26) walking a+s; going round.
+19:55:39 INFO    Blocked at (6, 52) walking d+w; going round.
+19:55:42 INFO    Blocked at (16, 40) walking a+s; going round.
+19:55:44 INFO    Blocked at (12, -6) walking s; going round.
+19:55:49 INFO    Everything around us changed and our saturator is gone: we're in another field.
+19:55:50 DEBUG   Drift: saturator out of sight (first seen: None)
+19:55:53 INFO    Leaving clover: walked off the field
+19:55:53 INFO    Trip check clover: tokens taken {'honey': 29, 'inspire': 2, 'red boost': 3, 'precise mark': 1, 'focus': 3, 'generic': 1, 'target practice': 1}; seen {'red boost': 7, 'honey': 86, 'generic': 32, 'inspire': 4, 'precise mark': 1, 'focus': 7, 'bomb': 1, 'treat': 4, 'baby love': 1, 'target practice': 1, 'blue boost': 1}; skipped {'off the field': 18}; off-field stops 0, wall stops 8, edge turnarounds 0
+19:55:53 INFO    Trip: clover ai:smart made 28.2% of a bag of honey per minute (28.2%/min in the field)
+19:55:53 INFO    Resetting to hive
+19:56:05 INFO    Facing the hive (hive score 0.38 before turning, 0.11 after)
+19:56:05 INFO    Resetting to hive
+19:56:17 INFO    Facing the hive (hive score 0.39 before turning, 0.09 after)
+19:56:17 INFO    Travelling: hive_to_stump (cannon)
+19:56:25 INFO    At the cannon (try 1).
+19:56:36 INFO    Gathering in stump (AI smart)
+19:56:42 INFO    Blocked at (13, -30) walking s; going round.
+19:56:44 INFO    Blocked at (-3, -33) walking a; going round.
+19:56:45 INFO    Blocked at (-23, -35) walking a; going round.
+19:56:47 DEBUG   Drift: target isn't getting closer ((0.148, -0.306) -> 0.139, -0.347); not the saturator, stopping
+19:56:50 INFO    Leaving stump: backpack 95%
+19:56:50 INFO    Trip check stump: tokens taken {}; seen {'focus': 1, 'generic': 1}; skipped {'off the field': 1}; off-field stops 0, wall stops 3, edge turnarounds 0
+19:56:50 INFO    Travelling: stump_to_hive
+19:57:28 INFO    Converting honey
+19:57:30 INFO    Waiting for balloon
+19:57:50 INFO    Trip: stump ai:smart made 54.3% of a bag of honey per minute (78.6%/min in the field)
+19:57:50 INFO    Resetting to hive
+19:58:02 INFO    Facing the hive (hive score 0.39 before turning, 0.05 after)
+19:58:02 INFO    Travelling: hive_to_pine tree (cannon)
+19:58:10 INFO    At the cannon (try 1).
+19:58:21 INFO    Gathering in pine tree (AI smart)
+19:58:31 INFO    Blocked at (23, -11) walking a+w; going round.
+19:58:31 INFO    Blocked at (3, 8) walking a+w; going round.
+19:58:34 INFO    Blocked at (-16, -24) walking a+s; going round.
+19:58:38 INFO    Blocked at (3, -33) walking a+s; going round.
+19:58:42 INFO    Blocked at (14, 9) walking d+w; going round.
+19:58:48 INFO    Blocked at (-7, -49) walking d+s; going round.
+19:58:55 INFO    Blocked at (9, -22) walking s; going round.
+19:59:01 INFO    Blocked at (15, -45) walking d+s; going round.
+19:59:15 INFO    Blocked at (-3, -7) walking d+w; going round.
+19:59:21 INFO    Blocked at (29, -43) walking d+s; going round.
+19:59:24 INFO    Blocked at (10, -10) walking a+s; going round.
+19:59:25 INFO    Blocked at (-2, -21) walking a+s; going round.
+19:59:27 INFO    Blocked at (-15, -40) walking a+s; going round.
+19:59:28 INFO    Blocked at (-20, -56) walking d+s; going round.
+19:59:40 INFO    Blocked at (28, -41) walking a+w; going round.
+19:59:45 INFO    Blocked at (-19, -76) walking d+s; going round.
+19:59:46 INFO    Blocked at (-2, -58) walking d+w; going round.
+19:59:56 INFO    Blocked at (-4, -25) walking d+s; going round.
+19:59:56 INFO    Blocked at (9, -37) walking d+s; going round.
+19:59:58 INFO    Blocked at (27, -33) walking d+w; going round.
+20:00:04 INFO    Blocked at (-0, -18) walking d; going round.
+20:00:10 INFO    Blocked at (2, -31) walking a+s; going round.
+20:00:17 INFO    Blocked at (7, -29) walking a+s; going round.
+20:00:18 INFO    Blocked at (-5, -48) walking a+s; going round.
+20:00:24 INFO    Blocked at (23, -19) walking a+s; going round.
+20:00:41 INFO    Blocked at (-8, -29) walking w; going round.
+20:00:56 INFO    Blocked at (-12, -29) walking d+w; going round.
+20:00:59 INFO    Blocked at (19, -44) walking a+s; going round.
+20:01:00 INFO    Blocked at (12, -63) walking d+s; going round.
+20:01:00 INFO    Blocked at (23, -74) walking d+s; going round.
+20:01:05 DEBUG   Drift: saturator out of sight (first seen: (-0.306, -0.272))
+20:01:07 INFO    Leaving pine tree: backpack 100%
+20:01:07 INFO    Trip check pine tree: tokens taken {'honey': 59, 'melody': 4, 'generic': 36, 'focus': 7, 'baby love': 1, 'bomb': 6, 'treat': 3, 'token link': 4, 'red boost': 10, 'target practice': 7, 'precise mark': 5, 'inspire': 5}; seen {'honey': 146, 'melody': 4, 'bear morph': 1, 'generic': 305, 'focus': 12, 'baby love': 4, 'bomb': 16, 'treat': 11, 'token link': 4, 'inspire': 8, 'red boost': 16, 'target practice': 21, 'precise mark': 11}; skipped {'off the field': 23}; off-field stops 0, wall stops 30, edge turnarounds 0
+20:01:07 INFO    Travelling: pine tree_to_hive
+20:01:51 INFO    Converting honey
+20:02:08 INFO    Waiting for balloon
+20:02:28 INFO    Trip: pine tree ai:smart made 21.6% of a bag of honey per minute (24.5%/min in the field)
+20:02:29 INFO    Resetting to hive
+20:02:40 INFO    Facing the hive (hive score 0.35 before turning, 0.05 after)
+20:02:41 INFO    Travelling: dispenser_glue dispenser (cannon)
+20:02:48 INFO    At the cannon (try 1).
+20:03:02 INFO    Collecting glue dispenser
+20:03:05 INFO    Resetting to hive
+20:03:17 INFO    Facing the hive (hive score 0.35 before turning, 0.09 after)
+20:03:17 INFO    Resetting to hive
+20:03:29 INFO    Facing the hive (hive score 0.35 before turning, 0.09 after)
+20:03:29 INFO    Travelling: hive_to_clover (cannon)
+20:03:36 INFO    At the cannon (try 1).
+20:03:45 INFO    Gathering in clover (AI smart)
+20:03:56 INFO    Blocked at (16, -17) walking s; going round.
+20:04:05 INFO    Blocked at (40, 19) walking w; going round.
+20:04:07 INFO    Blocked at (20, -7) walking a+s; going round.
+20:04:10 INFO    Blocked at (32, 7) walking d+w; going round.
+20:04:14 INFO    Blocked at (43, -5) walking s; going round.
+20:04:20 INFO    Blocked at (59, 21) walking a+w; going round.
+20:04:21 INFO    Blocked at (33, 14) walking a+s; going round.
+20:04:40 INFO    Blocked at (45, 49) walking d; going round.
+20:04:40 INFO    Blocked at (35, 33) walking a+s; going round.
+20:04:47 INFO    Blocked at (60, 37) walking d; going round.
+20:04:47 INFO    Everything around us changed and our saturator is gone: we're in another field.
+20:04:49 DEBUG   Drift: saturator out of sight (first seen: None)
+20:04:52 INFO    Leaving clover: walked off the field
+20:04:52 INFO    Trip check clover: tokens taken {'honey': 38, 'focus': 5, 'treat': 2, 'generic': 5, 'bomb': 2, 'target practice': 9, 'red boost': 5, 'precise mark': 2, 'inspire': 1, 'melody': 1}; seen {'generic': 61, 'honey': 172, 'focus': 7, 'treat': 21, 'target practice': 11, 'bomb': 5, 'red boost': 8, 'melody': 2, 'precise mark': 5, 'baby love': 1, 'inspire': 1}; skipped {'off the field': 23}; off-field stops 0, wall stops 10, edge turnarounds 0
+20:04:52 INFO    Trip: clover ai:smart made 13.9% of a bag of honey per minute (13.9%/min in the field)
+20:04:52 INFO    Resetting to hive
+20:05:04 INFO    Facing the hive (hive score 0.36 before turning, 0.11 after)
+20:05:04 INFO    Resetting to hive
+20:05:16 INFO    Facing the hive (hive score 0.36 before turning, 0.06 after)
+20:05:16 INFO    Travelling: hive_to_stump (cannon)
+20:05:24 INFO    At the cannon (try 1).
+20:05:35 INFO    Gathering in stump (AI smart)
+20:05:42 INFO    Blocked at (39, -9) walking a+s; going round.
+20:05:48 INFO    Blocked at (48, -15) walking a+s; going round.
+20:05:50 INFO    Blocked at (37, -26) walking d+s; going round.
+20:05:53 INFO    Blocked at (46, -13) walking d+s; going round.
+20:06:01 INFO    Blocked at (3, 16) walking d+s; going round.
+20:06:01 INFO    Blocked at (3, 14) walking d+s; going round.
+20:06:02 INFO    Blocked at (23, -6) walking d+s; going round.
+20:06:02 INFO    Blocked at (40, -23) walking d+s; going round.
+20:06:03 INFO    Blocked at (3, 15) walking d+s; going round.
+20:06:03 INFO    Blocked at (-18, -24) walking d+s; going round.
+20:06:04 INFO    Blocked at (-10, -8) walking d+s; going round.
+20:06:04 INFO    Blocked at (-6, -22) walking d+s; going round.
+20:06:05 INFO    Blocked at (4, 16) walking d+s; going round.
+20:06:05 INFO    Blocked at (3, 16) walking d+s; going round.
+20:06:06 INFO    Blocked at (-17, 10) walking d+s; going round.
+20:06:10 INFO    Blocked at (-19, 15) walking a+w; going round.
+20:06:13 INFO    Blocked at (-10, 9) walking a+w; going round.
+20:06:13 INFO    Blocked at (-4, -29) walking a+w; going round.
+20:06:19 INFO    Blocked at (-2, 20) walking a; going round.
+20:06:22 INFO    Blocked at (-8, 28) walking w; going round.
+20:06:33 INFO    Blocked at (4, 10) walking a+w; going round.
+20:06:34 INFO    Blocked at (-3, -2) walking s; going round.
+20:06:36 INFO    Blocked at (1, 5) walking a+w; going round.
+20:06:57 INFO    Blocked at (26, -13) walking a+s; going round.
+20:07:05 INFO    Blocked at (-26, -1) walking a+s; going round.
+20:07:09 INFO    Blocked at (25, -10) walking d; going round.
+20:07:11 INFO    Blocked at (-11, 10) walking a; going round.
+20:07:16 INFO    Blocked at (-18, 20) walking a+w; going round.
+20:07:16 INFO    Blocked at (-14, 17) walking d+s; going round.
+20:07:23 INFO    Blocked at (-6, -7) walking d+w; going round.
+20:07:30 INFO    Blocked at (-0, 15) walking w; going round.
+20:07:33 INFO    Blocked at (-20, 26) walking a+w; going round.
+20:07:36 INFO    Blocked at (-23, 31) walking a+w; going round.
+20:07:41 INFO    Blocked at (-18, 62) walking w; going round.
+20:07:47 INFO    Blocked at (-19, 72) walking w; going round.
+20:07:49 INFO    Blocked at (-19, 27) walking a+w; going round.
+20:07:58 INFO    Blocked at (-17, 51) walking a+w; going round.
+20:08:10 INFO    Blocked at (-14, 32) walking w; going round.
+20:08:11 INFO    Blocked at (-14, 62) walking w; going round.
+20:08:18 INFO    Blocked at (-21, 83) walking w; going round.
+20:08:19 INFO    Blocked at (-23, -7) walking s; going round.
+20:08:26 INFO    Blocked at (10, 12) walking a+s; going round.
+20:08:27 INFO    Blocked at (15, 11) walking d+w; going round.
+20:08:38 DEBUG   Drift: target isn't getting closer ((0.225, 0.164) -> 0.186, 0.270); not the saturator, stopping
+20:08:39 INFO    Leaving stump: time limit
+20:08:39 INFO    Trip check stump: tokens taken {'focus': 4, 'treat': 1, 'bomb': 2, 'red boost': 1, 'honey': 3, 'generic': 6}; seen {'focus': 4, 'treat': 7, 'target practice': 1, 'honey': 7, 'bomb': 4, 'red boost': 3, 'generic': 9, 'inspire': 1}; skipped {'off the field': 93, 'no way there': 4}; off-field stops 0, wall stops 43, edge turnarounds 0
+20:08:39 INFO    Trip: stump ai:smart made 0.0% of a bag of honey per minute (0.0%/min in the field)
+20:08:39 INFO    Stopped by user
+stopped after 901 s

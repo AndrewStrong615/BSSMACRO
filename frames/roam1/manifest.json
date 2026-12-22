@@ -1,0 +1,271 @@
+{
+ "commit": "76cbdc9 (roam)",
+ "note": "clover_false_fall: the fall check fired (\"we are in another field\") while still on clover; an Exhausted Bee info card under the mouse stays on screen all trip",
+ "frames": [
+  {
+   "file": "clover_false_fall_1_195540_473.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195540"
+  },
+  {
+   "file": "clover_false_fall_1_195541_631.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195541"
+  },
+  {
+   "file": "clover_false_fall_1_195542_905.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195542"
+  },
+  {
+   "file": "clover_false_fall_1_195544_163.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195544"
+  },
+  {
+   "file": "clover_false_fall_1_195545_337.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195545"
+  },
+  {
+   "file": "clover_false_fall_1_195546_562.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195546"
+  },
+  {
+   "file": "clover_false_fall_1_195547_717.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195547"
+  },
+  {
+   "file": "clover_false_fall_1_195548_848.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195548"
+  },
+  {
+   "file": "clover_false_fall_1_195550_220.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195550"
+  },
+  {
+   "file": "clover_false_fall_1_195551_341.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195551"
+  },
+  {
+   "file": "clover_false_fall_1_195552_484.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195552"
+  },
+  {
+   "file": "clover_false_fall_1_195553_550.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195553"
+  },
+  {
+   "file": "clover_false_fall_1_195554_637.jpg",
+   "group": "clover_false_fall_1",
+   "time": "195554"
+  },
+  {
+   "file": "clover_false_fall_2_200438_630.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200438"
+  },
+  {
+   "file": "clover_false_fall_2_200439_750.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200439"
+  },
+  {
+   "file": "clover_false_fall_2_200441_023.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200441"
+  },
+  {
+   "file": "clover_false_fall_2_200442_343.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200442"
+  },
+  {
+   "file": "clover_false_fall_2_200443_667.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200443"
+  },
+  {
+   "file": "clover_false_fall_2_200444_785.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200444"
+  },
+  {
+   "file": "clover_false_fall_2_200445_938.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200445"
+  },
+  {
+   "file": "clover_false_fall_2_200447_101.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200447"
+  },
+  {
+   "file": "clover_false_fall_2_200448_227.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200448"
+  },
+  {
+   "file": "clover_false_fall_2_200449_337.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200449"
+  },
+  {
+   "file": "clover_false_fall_2_200450_424.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200450"
+  },
+  {
+   "file": "clover_false_fall_2_200451_510.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200451"
+  },
+  {
+   "file": "clover_false_fall_2_200452_563.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200452"
+  },
+  {
+   "file": "clover_false_fall_2_200453_633.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200453"
+  },
+  {
+   "file": "clover_false_fall_2_200454_714.jpg",
+   "group": "clover_false_fall_2",
+   "time": "200454"
+  },
+  {
+   "file": "stump_wall_stops_200500_270.jpg",
+   "group": "stump_wall_stops",
+   "time": "200500"
+  },
+  {
+   "file": "stump_wall_stops_200513_570.jpg",
+   "group": "stump_wall_stops",
+   "time": "200513"
+  },
+  {
+   "file": "stump_wall_stops_200526_756.jpg",
+   "group": "stump_wall_stops",
+   "time": "200526"
+  },
+  {
+   "file": "stump_wall_stops_200540_100.jpg",
+   "group": "stump_wall_stops",
+   "time": "200540"
+  },
+  {
+   "file": "stump_wall_stops_200554_599.jpg",
+   "group": "stump_wall_stops",
+   "time": "200554"
+  },
+  {
+   "file": "stump_wall_stops_200608_858.jpg",
+   "group": "stump_wall_stops",
+   "time": "200608"
+  },
+  {
+   "file": "stump_wall_stops_200622_790.jpg",
+   "group": "stump_wall_stops",
+   "time": "200622"
+  },
+  {
+   "file": "stump_wall_stops_200637_005.jpg",
+   "group": "stump_wall_stops",
+   "time": "200637"
+  },
+  {
+   "file": "stump_wall_stops_200651_389.jpg",
+   "group": "stump_wall_stops",
+   "time": "200651"
+  },
+  {
+   "file": "stump_wall_stops_200705_630.jpg",
+   "group": "stump_wall_stops",
+   "time": "200705"
+  },
+  {
+   "file": "stump_wall_stops_200719_764.jpg",
+   "group": "stump_wall_stops",
+   "time": "200719"
+  },
+  {
+   "file": "stump_wall_stops_200734_003.jpg",
+   "group": "stump_wall_stops",
+   "time": "200734"
+  },
+  {
+   "file": "stump_wall_stops_200748_105.jpg",
+   "group": "stump_wall_stops",
+   "time": "200748"
+  },
+  {
+   "file": "stump_wall_stops_200801_893.jpg",
+   "group": "stump_wall_stops",
+   "time": "200801"
+  },
+  {
+   "file": "stump_wall_stops_200815_814.jpg",
+   "group": "stump_wall_stops",
+   "time": "200815"
+  },
+  {
+   "file": "stump_wall_stops_200830_069.jpg",
+   "group": "stump_wall_stops",
+   "time": "200830"
+  },
+  {
+   "file": "pine_tree_195701_093.jpg",
+   "group": "pine_tree",
+   "time": "195701"
+  },
+  {
+   "file": "pine_tree_195727_987.jpg",
+   "group": "pine_tree",
+   "time": "195727"
+  },
+  {
+   "file": "pine_tree_195754_798.jpg",
+   "group": "pine_tree",
+   "time": "195754"
+  },
+  {
+   "file": "pine_tree_195821_328.jpg",
+   "group": "pine_tree",
+   "time": "195821"
+  },
+  {
+   "file": "pine_tree_195851_071.jpg",
+   "group": "pine_tree",
+   "time": "195851"
+  },
+  {
+   "file": "pine_tree_195920_022.jpg",
+   "group": "pine_tree",
+   "time": "195920"
+  },
+  {
+   "file": "pine_tree_195950_074.jpg",
+   "group": "pine_tree",
+   "time": "195950"
+  },
+  {
+   "file": "pine_tree_200019_801.jpg",
+   "group": "pine_tree",
+   "time": "200019"
+  },
+  {
+   "file": "pine_tree_200051_061.jpg",
+   "group": "pine_tree",
+   "time": "200051"
+  }
+ ]
+}
