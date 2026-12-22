@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+import weakref
 from typing import Callable
 
 from .config import Config
@@ -19,6 +20,9 @@ from .tasks.base import Task
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
+
+# Engines that may hold keys down, for the crash hook (weakly: old ones go).
+_LIVE_ENGINES: weakref.WeakSet[Engine] = weakref.WeakSet()
 
 
 class Engine:
@@ -84,6 +88,7 @@ class Engine:
         self.control.reset()
         self.game = self._factory(self.cfg, self.control)
         self.control.on_pause = self._on_pause
+        self._hook_thread_crashes()
         self.thread = threading.Thread(target=self._run, name="bssmacro", daemon=True)
         self.thread.start()
 
@@ -116,6 +121,30 @@ class Engine:
                 pass
 
     # --------------------------------------------------------------- run
+    def _hook_thread_crashes(self) -> None:
+        """Let go of every key when any thread of the macro dies of an error.
+
+        Live (Dec 22) a helper thread died of a full disk while the walk home
+        held keys down, and the character walked into a wall for minutes.
+        """
+        _LIVE_ENGINES.add(self)
+        if getattr(threading.excepthook, "_bssmacro", False):
+            return
+        before = threading.excepthook
+
+        def release_on_crash(args) -> None:
+            for engine in list(_LIVE_ENGINES):
+                game = engine.game
+                if game is not None:
+                    try:
+                        game.inp.release_all()
+                    except Exception:  # noqa: BLE001, S110
+                        pass
+            before(args)
+
+        release_on_crash._bssmacro = True  # type: ignore[attr-defined]
+        threading.excepthook = release_on_crash
+
     def _run(self) -> None:
         game = self.game
         assert game is not None
@@ -162,6 +191,12 @@ class Engine:
             log.info("Stopped by user")
         finally:
             game.inp.release_all()
-            game.state.save()
-            game.notify("Macro stopped", game.stats.summary(), "warn")
-            self._emit("Stopped")
+            # Saving or reporting can fail too (a full disk, no network): the
+            # keys are already up, and the rest mustn't hide the first error.
+            for last in (game.state.save,
+                         lambda: game.notify("Macro stopped", game.stats.summary(), "warn"),
+                         lambda: self._emit("Stopped")):
+                try:
+                    last()
+                except Exception:
+                    log.exception("While stopping")
