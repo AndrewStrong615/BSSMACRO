@@ -26,7 +26,9 @@
   cause: stepped off the edge
   seen:
   - final17 06:50:00
-  state: open
+  state: fixed
+  note: No pictures. Replayed in the simulator with the cause the log shows, haste that goes unseen;
+    not run live since.
 - id: bamboo-home-1222
   field: bamboo
   check: home

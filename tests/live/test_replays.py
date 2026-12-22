@@ -49,3 +49,16 @@ def test_e_waits_for_the_portal_in_blue_hq(make_game, monkeypatch, field):
         looks.count("portal")))
     game.travel(f"{field}_to_hive", from_reset=False)
     assert 6 in pressed
+
+
+@pytest.mark.live_case("pumpkin-stay-1222")
+def test_haste_that_goes_unseen_doesnt_take_us_over_the_edge():
+    # With 8 stacks the log said none for a second or so, again and again: we
+    # walked 60 studs a second and counted 33. Before the fix this very trip
+    # left the field, and so did 8 of 32 like it on pumpkin and cactus.
+    from bssmacro.training import sim
+
+    world = sim.World(haste=8, haste_unseen=0.4, tokens_per_minute=60, walls="")
+    score = sim.run_trip("pumpkin", None, world, minutes=1.0, seed=2)
+    assert score.seconds > 50 and score.lost == 0
+    assert score.off_field == 0
