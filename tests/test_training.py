@@ -563,3 +563,38 @@ def test_the_built_in_token_model_loads_and_looks():
     det = tokens.create_detector("", "blue")
     assert isinstance(det, tokens.OnnxTokenDetector) and det.classes == CLASSES
     assert det.detect(np.full((764, 1280, 3), 90, np.uint8)) == []
+
+
+@pytest.mark.builtin_model
+@pytest.mark.parametrize("trouble", ["broken install", "fails on a picture"])
+def test_the_token_finder_falls_back_to_opencv(monkeypatch, trouble):
+    pytest.importorskip("cv2")
+    import sys
+    import types
+
+    from bssmacro.core import tokens
+
+    class Session:
+        def get_providers(self):
+            return ["DmlExecutionProvider"]
+
+        def get_inputs(self):
+            return [types.SimpleNamespace(name="images")]
+
+        def run(self, *_):
+            raise RuntimeError("device removed")
+
+    if trouble == "broken install":     # what two runtime packages leave behind
+        monkeypatch.setitem(sys.modules, "onnxruntime", types.ModuleType("onnxruntime"))
+    else:
+        monkeypatch.setattr(tokens, "_ort_session", lambda _p: Session())
+    det = tokens.create_detector("", "blue")
+    assert det.detect(np.full((764, 1280, 3), 90, np.uint8)) == []
+    assert det.session is None and det.net is not None
+
+
+def test_only_one_onnx_runtime_is_ever_required():
+    from pathlib import Path
+    lines = (Path(__file__).parent.parent / "requirements.txt").read_text().splitlines()
+    names = [ln.split(">")[0] for ln in lines if ln.startswith("onnxruntime")]
+    assert names == ["onnxruntime-directml"]

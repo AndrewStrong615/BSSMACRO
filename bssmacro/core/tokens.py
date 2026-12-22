@@ -139,6 +139,7 @@ class OnnxTokenDetector(TokenDetector):
                  conf_threshold: float = 0.35, nms_threshold: float = 0.45):
         if cv2 is None:
             raise RuntimeError("OpenCV is required for the ONNX token model")
+        self.model_path = model_path
         self.session = _ort_session(model_path)
         self.net = cv2.dnn.readNetFromONNX(model_path) if self.session is None else None
         self.classes: list[str] = []
@@ -178,9 +179,14 @@ class OnnxTokenDetector(TokenDetector):
         # Frames are RGB already, which is what Ultralytics trains on.
         blob = cv2.dnn.blobFromImage(img, 1 / 255.0, self._input_hw()[::-1],
                                      swapRB=False)
+        out = None
         if self.session is not None:
-            out = self.session.run(None, {self.session.get_inputs()[0].name: blob})[0]
-        else:
+            try:
+                out = self.session.run(None, {self.session.get_inputs()[0].name: blob})[0]
+            except Exception as exc:  # noqa: BLE001 - a graphics driver that can't, after all
+                log.warning("ONNX Runtime failed (%s); using OpenCV from now on", exc)
+                self.session, self.net = None, cv2.dnn.readNetFromONNX(self.model_path)
+        if out is None:
             self.net.setInput(blob)
             out = self.net.forward()
         preds = out[0].T if out.shape[1] < out.shape[2] else out[0]
