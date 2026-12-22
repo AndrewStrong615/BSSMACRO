@@ -1,0 +1,805 @@
+{
+ "commit": "144ff14",
+ "frames": [
+  {
+   "file": "clover_fall_1_213845_111.jpg",
+   "group": "clover_fall_1",
+   "time": "213845_111"
+  },
+  {
+   "file": "clover_fall_1_213846_280.jpg",
+   "group": "clover_fall_1",
+   "time": "213846_280"
+  },
+  {
+   "file": "clover_fall_1_213847_413.jpg",
+   "group": "clover_fall_1",
+   "time": "213847_413"
+  },
+  {
+   "file": "clover_fall_1_213848_674.jpg",
+   "group": "clover_fall_1",
+   "time": "213848_674"
+  },
+  {
+   "file": "clover_fall_1_213849_851.jpg",
+   "group": "clover_fall_1",
+   "time": "213849_851"
+  },
+  {
+   "file": "clover_fall_1_213851_047.jpg",
+   "group": "clover_fall_1",
+   "time": "213851_047"
+  },
+  {
+   "file": "clover_fall_1_213852_262.jpg",
+   "group": "clover_fall_1",
+   "time": "213852_262"
+  },
+  {
+   "file": "clover_fall_1_213853_412.jpg",
+   "group": "clover_fall_1",
+   "time": "213853_412"
+  },
+  {
+   "file": "clover_fall_1_213854_653.jpg",
+   "group": "clover_fall_1",
+   "time": "213854_653"
+  },
+  {
+   "file": "clover_fall_1_213855_828.jpg",
+   "group": "clover_fall_1",
+   "time": "213855_828"
+  },
+  {
+   "file": "clover_fall_1_213856_969.jpg",
+   "group": "clover_fall_1",
+   "time": "213856_969"
+  },
+  {
+   "file": "clover_fall_1_213858_098.jpg",
+   "group": "clover_fall_1",
+   "time": "213858_098"
+  },
+  {
+   "file": "clover_fall_1_213859_226.jpg",
+   "group": "clover_fall_1",
+   "time": "213859_226"
+  },
+  {
+   "file": "clover_fall_1_213900_383.jpg",
+   "group": "clover_fall_1",
+   "time": "213900_383"
+  },
+  {
+   "file": "clover_fall_1_213901_531.jpg",
+   "group": "clover_fall_1",
+   "time": "213901_531"
+  },
+  {
+   "file": "clover_fall_1_213902_666.jpg",
+   "group": "clover_fall_1",
+   "time": "213902_666"
+  },
+  {
+   "file": "clover_fall_1_213903_769.jpg",
+   "group": "clover_fall_1",
+   "time": "213903_769"
+  },
+  {
+   "file": "clover_fall_1_213904_892.jpg",
+   "group": "clover_fall_1",
+   "time": "213904_892"
+  },
+  {
+   "file": "clover_fall_1_213905_991.jpg",
+   "group": "clover_fall_1",
+   "time": "213905_991"
+  },
+  {
+   "file": "clover_fall_1_213907_109.jpg",
+   "group": "clover_fall_1",
+   "time": "213907_109"
+  },
+  {
+   "file": "clover_fall_1_213908_285.jpg",
+   "group": "clover_fall_1",
+   "time": "213908_285"
+  },
+  {
+   "file": "clover_fall_1_213909_446.jpg",
+   "group": "clover_fall_1",
+   "time": "213909_446"
+  },
+  {
+   "file": "clover_fall_1_213910_565.jpg",
+   "group": "clover_fall_1",
+   "time": "213910_565"
+  },
+  {
+   "file": "clover_fall_1_213911_667.jpg",
+   "group": "clover_fall_1",
+   "time": "213911_667"
+  },
+  {
+   "file": "stump_walk_home_fail_214244_706.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214244_706"
+  },
+  {
+   "file": "stump_walk_home_fail_214245_816.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214245_816"
+  },
+  {
+   "file": "stump_walk_home_fail_214246_910.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214246_910"
+  },
+  {
+   "file": "stump_walk_home_fail_214248_005.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214248_005"
+  },
+  {
+   "file": "stump_walk_home_fail_214249_128.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214249_128"
+  },
+  {
+   "file": "stump_walk_home_fail_214250_229.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214250_229"
+  },
+  {
+   "file": "stump_walk_home_fail_214251_329.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214251_329"
+  },
+  {
+   "file": "stump_walk_home_fail_214252_433.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214252_433"
+  },
+  {
+   "file": "stump_walk_home_fail_214253_557.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214253_557"
+  },
+  {
+   "file": "stump_walk_home_fail_214254_665.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214254_665"
+  },
+  {
+   "file": "stump_walk_home_fail_214255_827.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214255_827"
+  },
+  {
+   "file": "stump_walk_home_fail_214256_950.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214256_950"
+  },
+  {
+   "file": "stump_walk_home_fail_214258_035.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214258_035"
+  },
+  {
+   "file": "stump_walk_home_fail_214259_200.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214259_200"
+  },
+  {
+   "file": "stump_walk_home_fail_214300_432.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214300_432"
+  },
+  {
+   "file": "stump_walk_home_fail_214301_536.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214301_536"
+  },
+  {
+   "file": "stump_walk_home_fail_214302_756.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214302_756"
+  },
+  {
+   "file": "stump_walk_home_fail_214303_885.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214303_885"
+  },
+  {
+   "file": "stump_walk_home_fail_214305_008.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214305_008"
+  },
+  {
+   "file": "stump_walk_home_fail_214306_197.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214306_197"
+  },
+  {
+   "file": "stump_walk_home_fail_214307_529.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214307_529"
+  },
+  {
+   "file": "stump_walk_home_fail_214308_718.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214308_718"
+  },
+  {
+   "file": "stump_walk_home_fail_214309_890.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214309_890"
+  },
+  {
+   "file": "stump_walk_home_fail_214310_993.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214310_993"
+  },
+  {
+   "file": "stump_walk_home_fail_214312_129.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214312_129"
+  },
+  {
+   "file": "stump_walk_home_fail_214313_290.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214313_290"
+  },
+  {
+   "file": "stump_walk_home_fail_214314_404.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214314_404"
+  },
+  {
+   "file": "stump_walk_home_fail_214315_519.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214315_519"
+  },
+  {
+   "file": "stump_walk_home_fail_214316_700.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214316_700"
+  },
+  {
+   "file": "stump_walk_home_fail_214317_827.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214317_827"
+  },
+  {
+   "file": "stump_walk_home_fail_214318_934.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214318_934"
+  },
+  {
+   "file": "stump_walk_home_fail_214320_106.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214320_106"
+  },
+  {
+   "file": "stump_walk_home_fail_214321_274.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214321_274"
+  },
+  {
+   "file": "stump_walk_home_fail_214322_470.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214322_470"
+  },
+  {
+   "file": "stump_walk_home_fail_214323_631.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214323_631"
+  },
+  {
+   "file": "stump_walk_home_fail_214324_713.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214324_713"
+  },
+  {
+   "file": "stump_walk_home_fail_214325_782.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214325_782"
+  },
+  {
+   "file": "stump_walk_home_fail_214326_909.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214326_909"
+  },
+  {
+   "file": "stump_walk_home_fail_214328_004.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214328_004"
+  },
+  {
+   "file": "stump_walk_home_fail_214329_081.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214329_081"
+  },
+  {
+   "file": "stump_walk_home_fail_214330_169.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214330_169"
+  },
+  {
+   "file": "stump_walk_home_fail_214331_301.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214331_301"
+  },
+  {
+   "file": "stump_walk_home_fail_214332_400.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214332_400"
+  },
+  {
+   "file": "stump_walk_home_fail_214333_540.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214333_540"
+  },
+  {
+   "file": "stump_walk_home_fail_214334_696.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214334_696"
+  },
+  {
+   "file": "stump_walk_home_fail_214335_842.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214335_842"
+  },
+  {
+   "file": "stump_walk_home_fail_214336_959.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214336_959"
+  },
+  {
+   "file": "stump_walk_home_fail_214338_114.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214338_114"
+  },
+  {
+   "file": "stump_walk_home_fail_214339_216.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214339_216"
+  },
+  {
+   "file": "stump_walk_home_fail_214340_342.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214340_342"
+  },
+  {
+   "file": "stump_walk_home_fail_214341_518.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214341_518"
+  },
+  {
+   "file": "stump_walk_home_fail_214342_605.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214342_605"
+  },
+  {
+   "file": "stump_walk_home_fail_214343_720.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214343_720"
+  },
+  {
+   "file": "stump_walk_home_fail_214344_837.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214344_837"
+  },
+  {
+   "file": "stump_walk_home_fail_214345_968.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214345_968"
+  },
+  {
+   "file": "stump_walk_home_fail_214347_076.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214347_076"
+  },
+  {
+   "file": "stump_walk_home_fail_214348_192.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214348_192"
+  },
+  {
+   "file": "stump_walk_home_fail_214349_281.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214349_281"
+  },
+  {
+   "file": "stump_walk_home_fail_214350_386.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214350_386"
+  },
+  {
+   "file": "stump_walk_home_fail_214351_553.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214351_553"
+  },
+  {
+   "file": "stump_walk_home_fail_214352_641.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214352_641"
+  },
+  {
+   "file": "stump_walk_home_fail_214353_792.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214353_792"
+  },
+  {
+   "file": "stump_walk_home_fail_214354_905.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214354_905"
+  },
+  {
+   "file": "stump_walk_home_fail_214355_972.jpg",
+   "group": "stump_walk_home_fail",
+   "time": "214355_972"
+  },
+  {
+   "file": "clover_fall_2_214531_488.jpg",
+   "group": "clover_fall_2",
+   "time": "214531_488"
+  },
+  {
+   "file": "clover_fall_2_214532_684.jpg",
+   "group": "clover_fall_2",
+   "time": "214532_684"
+  },
+  {
+   "file": "clover_fall_2_214533_841.jpg",
+   "group": "clover_fall_2",
+   "time": "214533_841"
+  },
+  {
+   "file": "clover_fall_2_214535_039.jpg",
+   "group": "clover_fall_2",
+   "time": "214535_039"
+  },
+  {
+   "file": "clover_fall_2_214536_291.jpg",
+   "group": "clover_fall_2",
+   "time": "214536_291"
+  },
+  {
+   "file": "clover_fall_2_214537_446.jpg",
+   "group": "clover_fall_2",
+   "time": "214537_446"
+  },
+  {
+   "file": "clover_fall_2_214538_568.jpg",
+   "group": "clover_fall_2",
+   "time": "214538_568"
+  },
+  {
+   "file": "clover_fall_2_214539_751.jpg",
+   "group": "clover_fall_2",
+   "time": "214539_751"
+  },
+  {
+   "file": "clover_fall_2_214540_855.jpg",
+   "group": "clover_fall_2",
+   "time": "214540_855"
+  },
+  {
+   "file": "clover_fall_2_214542_004.jpg",
+   "group": "clover_fall_2",
+   "time": "214542_004"
+  },
+  {
+   "file": "clover_fall_2_214543_199.jpg",
+   "group": "clover_fall_2",
+   "time": "214543_199"
+  },
+  {
+   "file": "clover_fall_2_214544_536.jpg",
+   "group": "clover_fall_2",
+   "time": "214544_536"
+  },
+  {
+   "file": "clover_fall_2_214545_737.jpg",
+   "group": "clover_fall_2",
+   "time": "214545_737"
+  },
+  {
+   "file": "clover_fall_2_214546_954.jpg",
+   "group": "clover_fall_2",
+   "time": "214546_954"
+  },
+  {
+   "file": "clover_fall_2_214548_139.jpg",
+   "group": "clover_fall_2",
+   "time": "214548_139"
+  },
+  {
+   "file": "clover_fall_2_214549_244.jpg",
+   "group": "clover_fall_2",
+   "time": "214549_244"
+  },
+  {
+   "file": "clover_fall_2_214550_351.jpg",
+   "group": "clover_fall_2",
+   "time": "214550_351"
+  },
+  {
+   "file": "clover_fall_2_214551_477.jpg",
+   "group": "clover_fall_2",
+   "time": "214551_477"
+  },
+  {
+   "file": "clover_fall_2_214552_619.jpg",
+   "group": "clover_fall_2",
+   "time": "214552_619"
+  },
+  {
+   "file": "clover_fall_2_214553_781.jpg",
+   "group": "clover_fall_2",
+   "time": "214553_781"
+  },
+  {
+   "file": "clover_fall_2_214554_882.jpg",
+   "group": "clover_fall_2",
+   "time": "214554_882"
+  },
+  {
+   "file": "clover_fall_2_214556_025.jpg",
+   "group": "clover_fall_2",
+   "time": "214556_025"
+  },
+  {
+   "file": "clover_fall_2_214557_161.jpg",
+   "group": "clover_fall_2",
+   "time": "214557_161"
+  },
+  {
+   "file": "clover_fall_2_214558_320.jpg",
+   "group": "clover_fall_2",
+   "time": "214558_320"
+  },
+  {
+   "file": "stump_wrong_field_214923_451.jpg",
+   "group": "stump_wrong_field",
+   "time": "214923_451"
+  },
+  {
+   "file": "stump_wrong_field_214924_703.jpg",
+   "group": "stump_wrong_field",
+   "time": "214924_703"
+  },
+  {
+   "file": "stump_wrong_field_214925_917.jpg",
+   "group": "stump_wrong_field",
+   "time": "214925_917"
+  },
+  {
+   "file": "stump_wrong_field_214927_193.jpg",
+   "group": "stump_wrong_field",
+   "time": "214927_193"
+  },
+  {
+   "file": "stump_wrong_field_214928_396.jpg",
+   "group": "stump_wrong_field",
+   "time": "214928_396"
+  },
+  {
+   "file": "stump_wrong_field_214929_697.jpg",
+   "group": "stump_wrong_field",
+   "time": "214929_697"
+  },
+  {
+   "file": "stump_wrong_field_214930_907.jpg",
+   "group": "stump_wrong_field",
+   "time": "214930_907"
+  },
+  {
+   "file": "stump_wrong_field_214932_235.jpg",
+   "group": "stump_wrong_field",
+   "time": "214932_235"
+  },
+  {
+   "file": "stump_wrong_field_214933_509.jpg",
+   "group": "stump_wrong_field",
+   "time": "214933_509"
+  },
+  {
+   "file": "stump_wrong_field_214934_672.jpg",
+   "group": "stump_wrong_field",
+   "time": "214934_672"
+  },
+  {
+   "file": "stump_wrong_field_214935_983.jpg",
+   "group": "stump_wrong_field",
+   "time": "214935_983"
+  },
+  {
+   "file": "stump_wrong_field_214937_178.jpg",
+   "group": "stump_wrong_field",
+   "time": "214937_178"
+  },
+  {
+   "file": "stump_wrong_field_214938_517.jpg",
+   "group": "stump_wrong_field",
+   "time": "214938_517"
+  },
+  {
+   "file": "stump_wrong_field_214939_752.jpg",
+   "group": "stump_wrong_field",
+   "time": "214939_752"
+  },
+  {
+   "file": "stump_wrong_field_214941_023.jpg",
+   "group": "stump_wrong_field",
+   "time": "214941_023"
+  },
+  {
+   "file": "stump_wrong_field_214942_226.jpg",
+   "group": "stump_wrong_field",
+   "time": "214942_226"
+  },
+  {
+   "file": "stump_wrong_field_214943_519.jpg",
+   "group": "stump_wrong_field",
+   "time": "214943_519"
+  },
+  {
+   "file": "stump_wrong_field_214944_714.jpg",
+   "group": "stump_wrong_field",
+   "time": "214944_714"
+  },
+  {
+   "file": "stump_wrong_field_214945_968.jpg",
+   "group": "stump_wrong_field",
+   "time": "214945_968"
+  },
+  {
+   "file": "stump_wrong_field_214947_155.jpg",
+   "group": "stump_wrong_field",
+   "time": "214947_155"
+  },
+  {
+   "file": "stump_wrong_field_214948_411.jpg",
+   "group": "stump_wrong_field",
+   "time": "214948_411"
+  },
+  {
+   "file": "stump_wrong_field_214949_603.jpg",
+   "group": "stump_wrong_field",
+   "time": "214949_603"
+  },
+  {
+   "file": "stump_wrong_field_214950_834.jpg",
+   "group": "stump_wrong_field",
+   "time": "214950_834"
+  },
+  {
+   "file": "stump_no_flowers_215610_113.jpg",
+   "group": "stump_no_flowers",
+   "time": "215610_113"
+  },
+  {
+   "file": "stump_no_flowers_215611_172.jpg",
+   "group": "stump_no_flowers",
+   "time": "215611_172"
+  },
+  {
+   "file": "stump_no_flowers_215612_312.jpg",
+   "group": "stump_no_flowers",
+   "time": "215612_312"
+  },
+  {
+   "file": "stump_no_flowers_215613_481.jpg",
+   "group": "stump_no_flowers",
+   "time": "215613_481"
+  },
+  {
+   "file": "stump_no_flowers_215614_629.jpg",
+   "group": "stump_no_flowers",
+   "time": "215614_629"
+  },
+  {
+   "file": "stump_no_flowers_215615_751.jpg",
+   "group": "stump_no_flowers",
+   "time": "215615_751"
+  },
+  {
+   "file": "stump_no_flowers_215616_903.jpg",
+   "group": "stump_no_flowers",
+   "time": "215616_903"
+  },
+  {
+   "file": "stump_no_flowers_215618_034.jpg",
+   "group": "stump_no_flowers",
+   "time": "215618_034"
+  },
+  {
+   "file": "stump_no_flowers_215619_167.jpg",
+   "group": "stump_no_flowers",
+   "time": "215619_167"
+  },
+  {
+   "file": "stump_no_flowers_215620_412.jpg",
+   "group": "stump_no_flowers",
+   "time": "215620_412"
+  },
+  {
+   "file": "stump_no_flowers_215621_528.jpg",
+   "group": "stump_no_flowers",
+   "time": "215621_528"
+  },
+  {
+   "file": "stump_no_flowers_215622_652.jpg",
+   "group": "stump_no_flowers",
+   "time": "215622_652"
+  },
+  {
+   "file": "stump_no_flowers_215623_920.jpg",
+   "group": "stump_no_flowers",
+   "time": "215623_920"
+  },
+  {
+   "file": "stump_no_flowers_215625_119.jpg",
+   "group": "stump_no_flowers",
+   "time": "215625_119"
+  },
+  {
+   "file": "stump_no_flowers_215626_249.jpg",
+   "group": "stump_no_flowers",
+   "time": "215626_249"
+  },
+  {
+   "file": "stump_no_flowers_215627_507.jpg",
+   "group": "stump_no_flowers",
+   "time": "215627_507"
+  },
+  {
+   "file": "stump_no_flowers_215628_618.jpg",
+   "group": "stump_no_flowers",
+   "time": "215628_618"
+  },
+  {
+   "file": "stump_no_flowers_215629_748.jpg",
+   "group": "stump_no_flowers",
+   "time": "215629_748"
+  },
+  {
+   "file": "stump_no_flowers_215630_858.jpg",
+   "group": "stump_no_flowers",
+   "time": "215630_858"
+  },
+  {
+   "file": "stump_no_flowers_215631_929.jpg",
+   "group": "stump_no_flowers",
+   "time": "215631_929"
+  },
+  {
+   "file": "stump_no_flowers_215633_005.jpg",
+   "group": "stump_no_flowers",
+   "time": "215633_005"
+  },
+  {
+   "file": "stump_no_flowers_215634_171.jpg",
+   "group": "stump_no_flowers",
+   "time": "215634_171"
+  },
+  {
+   "file": "stump_no_flowers_215635_265.jpg",
+   "group": "stump_no_flowers",
+   "time": "215635_265"
+  },
+  {
+   "file": "stump_no_flowers_215636_357.jpg",
+   "group": "stump_no_flowers",
+   "time": "215636_357"
+  },
+  {
+   "file": "stump_no_flowers_215637_412.jpg",
+   "group": "stump_no_flowers",
+   "time": "215637_412"
+  }
+ ]
+}
