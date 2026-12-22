@@ -48,6 +48,7 @@ class GatherTrip:
         self._last_pct = -1
         self._last_change = self.start
         self._last_counter = None
+        self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
@@ -96,7 +97,13 @@ class GatherTrip:
             if vision.counter_changed(self._last_counter, counter, unknown=True):  # digits move
                 self._last_change = now
             self._last_counter = counter
-            if pct >= self.slot.max_backpack:
+            self._full = self._full + 1 if pct >= self.slot.max_backpack else 0
+            if self._full == 1 and not force:
+                # One look can be wrong: 3 seconds into a trip with an empty
+                # bag it said 100% (mushroom, live, Dec 22). Look again soon.
+                self._last_check = now - self.CHECK_EVERY + 0.4
+                return
+            if self._full:
                 raise LeaveField(f"backpack {pct}%")
             if convert_due(g, pct, minutes):
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
