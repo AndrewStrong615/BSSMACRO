@@ -1059,3 +1059,15 @@ def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
     assert game.find_own_hive() is True
     keys = game.inp.pressed_keys()
     assert keys[0] == "w" and keys.index("s") < keys.index("d")
+
+
+def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
+    from bssmacro.core import vision
+
+    game = make_game()
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
+    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: True)
+    monkeypatch.setattr(game, "read_text", lambda img: "To Make Honey, Collect Pollen\nFrom Flower Fields")
+    assert game.at_own_hive()
+    monkeypatch.setattr(game, "read_text", lambda img: "Send Trade Request to\nsomeone")
+    assert not game.at_own_hive()
