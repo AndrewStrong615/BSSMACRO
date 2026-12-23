@@ -1,0 +1,88 @@
+"""The traced fields: what the real gatherer meets on them, without Roblox."""
+
+import dataclasses
+
+import pytest
+
+from bssmacro.config import Config
+from bssmacro.core import vision
+from bssmacro.training import land, lands, sim
+
+pytestmark = pytest.mark.skipif(vision.cv2 is None, reason="needs OpenCV")
+
+
+def stand(name: str, x: float, z: float, **world) -> land.LandField:
+    p = land.LandField(name, Config(), sim.World.live(night=0.0, storm=0.0, haste=0, **world), 0)
+    p.inp = sim._SimInput(p)
+    p.x, p.z = x, z
+    p.level = float(p._at(p.high, x, z))
+    return p
+
+
+def walk(p: land.LandField, key: str, seconds: float) -> None:
+    p.inp.key_down(key)
+    p.sleep(seconds)
+    p.inp.key_up(key)
+    p.sleep(0.2)
+
+
+@pytest.mark.parametrize("name", lands.LANDS)
+def test_every_field_is_there_and_shows_its_flowers(name):
+    before = next(n for n, v in vision.VIEWS.items() if v is vision.view())
+    vision.set_view("overview")
+    try:
+        p = stand(name, 0.0, 0.0)
+        assert p.on_field(*p.home) and p.level == 0.0
+        ground, _xs, _ys = vision.ground_grid(vision.flatten(p.frame()))
+        assert (ground > 0).mean() > 0.3
+    finally:
+        vision.set_view(before)
+
+
+def test_walking_off_cactus_top_is_a_fall_into_strawberry():
+    p = stand("cactus", -30.0, 30.0)
+    walk(p, "w", 1.0)
+    assert p.level == lands.DROP and p.score.left == 1 and "fell" in p.score.story[0]
+    walk(p, "s", 2.0)
+    assert not p.on_field(p.x, p.z)     # and there's no way back up
+
+
+def test_spider_is_too_high_to_walk_onto_but_not_to_jump():
+    p = stand("spider", 0.0, -60.0)
+    walk(p, "w", 1.0)
+    assert not p.on_field(p.x, p.z)
+    p.inp.key_down("w")
+    p.inp.press("space")
+    p.sleep(0.5)
+    assert p.on_field(p.x, p.z)
+
+
+def test_something_overhead_brings_the_camera_in():
+    p = stand("mushroom", -52.0, -30.0)
+    p.sleep(0.2)
+    p.frame()
+    assert p.zoom > 2.0
+    p = stand("mushroom", 20.0, -20.0)
+    p.sleep(0.2)
+    p.frame()
+    assert p.zoom == 1.0
+
+
+@pytest.mark.parametrize("name, seed, minutes, why", [
+    ("cactus", 103, 0.35, "by night no flower counted as white, and cactus as pumpkin"),
+    ("strawberry", 3, 0.4, "haste took us past the turn, over an edge too high to walk back up"),
+])
+def test_stays_on_and_keeps_moving(name, seed, minutes, why):
+    score = sim.run_trip(name, world=sim.World.live(), minutes=minutes, seed=seed)
+    assert not score.left and not score.false_alarms and not score.astray, (why, score.story)
+    assert score.standing < 0.25 * score.seconds, why
+
+
+def test_walks_out_from_under_a_plant_it_landed_beneath(monkeypatch):
+    bamboo = lands.LANDS["bamboo"]
+    x, z = bamboo.start
+    over = lands._plant(x + 1, z - 6, 9, lands.LEAF, 22, 7)
+    monkeypatch.setitem(lands.LANDS, "bamboo", dataclasses.replace(bamboo, things=(*bamboo.things, over)))
+    for seed in (100, 101):
+        score = sim.run_trip("bamboo", world=sim.World.live(), minutes=0.35, seed=seed)
+        assert not score.left and not score.false_alarms, score.story

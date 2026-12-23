@@ -171,7 +171,7 @@ LANDS: dict[str, Land] = {
         (18, 39), BAMBOO, YELLOW,
         things=(Thing(-150, -90, -39, 120, HILL, 30), Thing(-60, 82, 90, 120, BLUE, 34),
                 Thing(16, 72, 90, 84, BLUE, 34), Thing(60, 5, 110, 40, EARTH, 12),
-                _plant(-36, -20, 9, LEAF, 22, 7), _plant(-34, 48, 8, LEAF, 22, 7),
+                _plant(-34, -20, 8, LEAF, 22, 7), _plant(-30, 74, 7, LEAF, 22, 7),
                 _rock(74, -58, 9, WHITE, 1)),
         start=(-26, 58)),
     "pineapple": Land(

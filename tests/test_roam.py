@@ -254,6 +254,13 @@ def test_waking_up_at_the_hive_ends_the_trip():
         _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
 
 
+def test_few_flowers_where_we_know_our_place_is_not_the_hive():
+    # Used up round us, by night, on blue flower (simulator, Dec 22).
+    _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(100)])
+    with pytest.raises(LeaveField):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(150)])
+
+
 def test_falling_into_another_field_ends_the_trip():
     here = [(t / 5, 0.5, CLOVER, False, True) for t in range(50)]
     _lost(here + [(t / 5, 0.5, CLOVER, False, False) for t in range(50, 150)])    # ours, badly placed
@@ -545,7 +552,7 @@ def test_going_back_to_the_start_follows_the_map():
         clock[0] += 0.1
         r.mover.offset = r.map.nearest_safe(0, 0) if clock[0] > 1.5 else (10.0, -20.0)
 
-    r.step = step
+    r.step, r._settle = step, lambda: None
     r._go_home()
     assert clock[0] < 3.0
 
@@ -584,7 +591,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
         k = min(1.0, 3.0 / max(d, 1e-6))
         r.mover.offset = x + (to[0] - x) * k, z + (to[1] - z) * k
 
-    r.step = step
+    r.step, r._settle = step, lambda: None
     r._go_home()
     assert math.hypot(*r.mover.offset) <= 2.5 and near[0] is False and r.dash
     assert clock[0] < 5.0

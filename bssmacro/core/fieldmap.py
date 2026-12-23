@@ -172,7 +172,13 @@ class FieldMap:
         top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
         part = frame[top:top + size * len(ys), left:left + size * len(xs), :3]
         low = part.min(axis=2) > 0.7 * part.max(axis=2)     # white or grey, not green
-        light = low & (part.max(axis=2) > 140)
+        # White is lighter than the leaves, by night too: judged by day's light
+        # no field had any, so ours counted as the other one and we stood at
+        # its edge all trip (simulator, Dec 22).
+        most = part.max(axis=2)
+        leaf = part[..., 1] > 1.15 * np.maximum(part[..., 0], part[..., 2])
+        light = low & (most > (min(140.0, 1.1 * float(np.median(part[..., 1][leaf])))
+                               if leaf.any() else 140.0))
         share = vision.cv2.resize(light.astype(np.float32), (len(xs), len(ys)),
                                   interpolation=vision.cv2.INTER_AREA)
         count = np.bincount(flat, minlength=SIZE * SIZE).reshape(SIZE, SIZE)
@@ -195,7 +201,7 @@ class FieldMap:
             return
         white = {i: float(self.pale[lab == i].mean()) for i in big[:2]}
         ours = max(white, key=white.get) if self.white else min(white, key=white.get)
-        if min(white.values()) > 0.7 * max(white.values()):
+        if min(white.values()) >= 0.7 * max(white.values()):
             return                          # too alike to tell
         self.other = _grow(np.isin(lab, [i for i in big[:2] if i != ours]), self.NECK // 2)
         if lab[self.home] == ours:
@@ -215,9 +221,11 @@ class FieldMap:
         mine = float(self.pale[lab == ours].mean())
         others = []
         for i in big:
+            if i == ours:
+                continue
             its = float(self.pale[lab == i].mean())
             low, high = (its, mine) if self.white else (mine, its)
-            if low <= 0.7 * high:
+            if low < 0.7 * high:
                 others.append(i)
         self.other = _grow(np.isin(lab, others), self.NECK // 2)
 

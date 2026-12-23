@@ -50,6 +50,7 @@ log = logging.getLogger(__name__)
 W, H = 640, 382                 # the pretend window: small, so looks are cheap
 STUDS_PER_PIXEL = 0.057 * 4     # the overview camera's scale at this width
 ANCHOR = vision.VIEWS["overview"]["player"]
+ASTRAY = 6.0                    # studs beside its start from which a walk home misses the hive row
 VALUABLE = 70                   # priority from which a token counts as one it must take
 
 # What drops, by weight: mostly honey and treats, some boosts and marks.
@@ -148,6 +149,7 @@ class Score:
     rings: int = 0                  # rings we were on
     stack_seconds: float = 0.0      # stacks of Precision times how long we had them
     ten_seconds: float = 0.0        # seconds with all ten
+    astray: int = 0                 # walks home begun from the wrong spot
     story: list = field(default_factory=list)       # what went wrong, trip by trip
 
     def add(self, other: "Score") -> None:
@@ -613,13 +615,22 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     def leave(*_a, **_k):
         pretend.gathering = False
 
+    def go_home(*_a, **_k):
+        leave()
+        # The route home is walked blind from where the route here ended.
+        off = math.dist((pretend.x, pretend.z), pretend.home)
+        if off > ASTRAY and pretend.world.land:
+            pretend.score.astray = 1
+            pretend.score.story.append(f"began the way home {off:.0f} studs from its start, "
+                                       f"at ({pretend.x:.0f}, {pretend.z:.0f})")
+
     with tempfile.TemporaryDirectory() as tmp:
         game = Game(cfg=cfg, inp=inp, screen=FakeScreen(pretend.frame, (W, H)), control=control,
                     state=State(Path(tmp) / "state.json", clock=pretend.now),
                     routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
         game.go_to_field = lambda *_a, **_k: True
         game.place_sprinklers = lambda *_a, **_k: None
-        game.return_to_hive = leave
+        game.return_to_hive = go_home
         game.convert = lambda *_a, **_k: None
         game.reset_character = lambda *_a, **_k: (left.append(1), leave())
         # Gather draws its own random numbers; seed them so runs can be compared.
@@ -701,11 +712,11 @@ def gathering(scores: dict[str, Score]) -> str:
 
 def ranking(scores: dict[str, Score]) -> str:
     """The traced fields, the ones that are lost most often first."""
-    lines = [f"{'':14s} trips  left  given up  off field  walls/min  takes  still"]
-    order = sorted(scores.items(), key=lambda k: (-(k[1].left + k[1].false_alarms) / max(k[1].trips, 1),
+    lines = [f"{'':14s} trips  left  given up  home astray  off field  walls/min  takes  still"]
+    order = sorted(scores.items(), key=lambda k: (-(k[1].left + k[1].false_alarms + k[1].astray) / max(k[1].trips, 1),
                                                   -k[1].off_field_share))
     for n, s in [*order, ("all", total(scores))]:
-        lines.append(f"{n:14s} {s.trips:5d} {s.left:5d} {s.false_alarms:9d} {s.off_field_share:9.1f}% "
+        lines.append(f"{n:14s} {s.trips:5d} {s.left:5d} {s.false_alarms:9d} {s.astray:12d} {s.off_field_share:9.1f}% "
                      f"{s.walls_per_minute:10.2f} {s.takes:5.0f}% "
                      f"{s._share(s.standing, s.seconds):5.1f}%")
     lines += [f"  {n}, {what}" for n, s in order for what in s.story]
