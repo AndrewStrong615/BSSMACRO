@@ -24,6 +24,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
+from .core.blocked import BlockWatch
 from .core.control import Control
 from .core.input import InputBackend
 from .core.buffs import SpeedReader
@@ -82,6 +83,7 @@ class Game:
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
+    watch_blocks: bool = True              # routes notice a wall in the way (core/blocked.py)
 
     def __post_init__(self):
         if self.reset_wait is None:
@@ -287,7 +289,9 @@ class Game:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
-                       hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt})
+                       hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
+                              "watch": (lambda: BlockWatch(self.grab, self.control.now))
+                              if self.watch_blocks else None})
         finally:
             if steady is not None:
                 reader.patience = steady
