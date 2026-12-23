@@ -472,7 +472,8 @@ def test_ensure_hive_finds_own_hive_on_a_second_look(make_game):
     slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
     assert game.inp.pressed_keys().count("e") == 0
-    assert game.cfg.reconnect.hive_slot == slot
+    assert 1 <= game.cfg.reconnect.hive_slot <= 6     # the slot it found, not the setting
+    del slot
 
 
 def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
@@ -485,7 +486,8 @@ def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
     slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
     assert "e" not in game.inp.pressed_keys()
-    assert game.cfg.reconnect.hive_slot == slot
+    assert 1 <= game.cfg.reconnect.hive_slot <= 6     # the slot it found, not the setting
+    del slot
     assert (game.debug_dir / "hive_check.png").exists()
 
 
@@ -1010,3 +1012,45 @@ def test_the_landing_rescue_is_played_once_then_the_walk(make_game, monkeypatch)
     assert game.go_to_field("bamboo") is False
     assert played.count("hive_to_bamboo_cannon_rescue") == 1
     assert "hive_to_bamboo" in played
+
+
+def test_an_owned_hive_in_another_slot_is_found_and_used(make_game):
+    """Live (Dec 23) a new server put our hive in slot 2 while the preset
+    said 5: start-up now walks the row and takes the slot it finds."""
+    from bssmacro.core import vision
+    from bssmacro.game import (
+        HIVE_FIRST_STEP_TILES,
+        HIVE_SCAN_STEP_TILES,
+        HIVE_SPACING_TILES,
+    )
+
+    own = {"at": None}
+    steps = {"n": 0}
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 0)
+        walked = steps["n"] * HIVE_SCAN_STEP_TILES
+        here = round((walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1
+        if own["at"] is None or here == 2:      # the reset check, then hive 2's pad
+            return vision.draw_hive_prompt(f, claim=False, make=True)
+        return vision.draw_hive_prompt(f, claim=True)   # free hives: never claim
+    game = _hive_game(make_game, frames)
+    game.cfg.reconnect.hive_slot = 5
+    hold = game.mover.hold
+
+    def counting_hold(keys, secs):
+        if keys == ["a"] and own["at"] is not None:
+            steps["n"] += 1
+        return hold(keys, secs)
+    game.mover.hold = counting_hold
+    owns = game.owns_hive_here
+
+    def owns_once(*a, **k):
+        r = owns(*a, **k)
+        own["at"] = True
+        return r
+    game.owns_hive_here = owns_once
+    assert game.ensure_hive()
+    assert game.cfg.reconnect.hive_slot == 2
+    assert "e" not in game.inp.pressed_keys()
+    assert not game.inp.held

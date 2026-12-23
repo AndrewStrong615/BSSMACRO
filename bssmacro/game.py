@@ -1260,16 +1260,19 @@ class Game:
         found, in which case the configured hive slot is kept.
         """
         self.reset_character()
-        if self.owns_hive_here():
-            log.info("Already have a hive.")
-            self.reset_character()
-            return True
+        owned = self.owns_hive_here()
+        if owned:
+            # Which slot it is depends on the server: a new server put
+            # andrew's hive in slot 2 while the preset said 5, and every
+            # route from the hive started in the wrong place (live, Dec 23).
+            # Walk the row once to find it, so any hive works without a setting.
+            log.info("Already have a hive; finding which one along the row.")
         speed = self.cfg.character.walkspeed
 
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
-        self.status("Looking for a free hive")
+        self.status("Finding our hive" if owned else "Looking for a free hive")
         self.reset_character()
         # Without a hive you respawn on the spawn pad, further out from the
         # hive wall than a hive's own pad. Natro's ramp walk (5 tiles in) then
@@ -1291,11 +1294,15 @@ class Game:
             slot = min(HIVE_COUNT, max(1, round(
                 (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
             if vision.make_honey_prompt_visible(frame):
-                log.info("Found your own hive (about hive %d); keeping hive slot %d.",
-                         slot, self.cfg.reconnect.hive_slot)
+                if slot != self.cfg.reconnect.hive_slot:
+                    log.info("Found our own hive at hive %d (the setting said %d); using %d.",
+                             slot, self.cfg.reconnect.hive_slot, slot)
+                else:
+                    log.info("Found our own hive at hive %d.", slot)
+                self.cfg.reconnect.hive_slot = slot
                 self.reset_character()
                 return True
-            if vision.claim_prompt_visible(frame):
+            if vision.claim_prompt_visible(frame) and not owned:
                 self.inp.press("e")
                 self.control.sleep(2.0)
                 if vision.claim_prompt_visible(self.grab()):
@@ -1310,6 +1317,11 @@ class Game:
                     return True
             self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
             walked += HIVE_SCAN_STEP_TILES
+        if owned:
+            log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
+                        self.cfg.reconnect.hive_slot)
+            self.reset_character()
+            return True
         log.info("No free hive to claim; assuming you already have hive %d.",
                  self.cfg.reconnect.hive_slot)
         self.reset_character()
