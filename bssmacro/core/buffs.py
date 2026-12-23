@@ -184,6 +184,24 @@ class SpeedReader:
         self.patience = 0.0
         self.doubt: SpeedBuffs | None = None
         self._doubted = 0.0
+        # While a route plays, a drop that's believed late is paid back: the
+        # walk counted the doubted seconds at the old speed and would stop that
+        # much short (Pine Tree and Strawberry's walks home began with old
+        # haste and ended in the flower fields, Dec 23). ``owed`` is in
+        # seconds of walking at x1; the mover adds it to what's left.
+        self.repay = False
+        self.owed = 0.0
+        self._since = 0.0
+
+    def start_route(self) -> None:
+        """A route begins: read afresh, and count a doubt only from now."""
+        self._at = None
+        self.owed = 0.0
+        self._since = self._doubted = self.control.now()
+
+    def take_owed(self) -> float:
+        owed, self.owed = self.owed, 0.0
+        return owed
 
     def believe(self) -> None:
         """The slower reading in doubt is right after all."""
@@ -195,6 +213,12 @@ class SpeedReader:
         self._doubted = self.control.now()
 
     def _take(self, buffs: SpeedBuffs) -> None:
+        if self.doubt is not None and self.repay:
+            new = buffs.factor(self.walkspeed)
+            lost = (self._factor - new) * (self.control.now() - self._since)
+            if lost > 0:
+                self.owed += lost
+                log.debug("Haste drop believed late: walking %.2f s longer", lost)
         self.doubt = None
         if buffs != self.buffs:
             log.debug(
@@ -215,7 +239,7 @@ class SpeedReader:
                 slower = buffs.factor(self.walkspeed) < self._factor - 0.15
                 if self.patience and slower:
                     if self.doubt is None:
-                        self._doubted = now
+                        self._doubted = self._since = now
                     self.doubt = buffs
                     if now - self._doubted < self.patience:
                         return self._factor
