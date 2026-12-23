@@ -47,7 +47,8 @@ LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "cactus": 3}      # 
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
-CLOSE = 1.25        # zoomed in more than this, tokens look too big to be found
+SHRINK = 1.5        # zoomed in more than this, tokens look too big to be found: below that the model
+                    # found 94% as they are, and 91% in the picture shrunk (real pictures)
 
 
 class Worker:
@@ -106,7 +107,7 @@ class Looker(Worker):
     def _run(self, frame, tag) -> None:
         try:
             zoom = tag[3]
-            if zoom <= CLOSE:
+            if zoom <= SHRINK:
                 self._done = (self.detector.detect(frame), tag)
                 return
             # Too close, tokens look too big to be found: look at them from the
@@ -345,9 +346,14 @@ class Roamer:
     STALE = 0.15            # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
+<<<<<<< Updated upstream
     CLOSE = CLOSE
     FIND = 1.7              # ... and more than this, too little is in sight to look for them
     RINGS = 1.5             # ... and more than this for the precise rings: seen well at 1.45
+=======
+    CLOSE = 1.25            # zoomed in more than this, something stands over the camera
+    FIND = 1.7              # ... and more than this, too little is in sight to look for tokens
+>>>>>>> Stashed changes
     NOT_OUT = 1.05          # the camera isn't zoomed out all the way if every look is this close
     ZOOM_LOOKS = 6          # ... for this many in a row, all alike (a plant pushes it in and out)
     ZOOM_SECONDS = 1.0      # then zoom out for so long
@@ -435,6 +441,8 @@ class Roamer:
         self.tracked = False                        # whether the last look showed our place
         self.tracked_at = now
         self.start: tuple[float, float] | None = None   # where the saturator stands
+        self.arrive = constants.FIELDS.get(field, {}).get("arrive")
+        self.usual: tuple[float, float] | None = None   # where the route usually leaves us
         self.gone = (0.0, 0.0)                      # all our steps added up, never corrected
         self.trail: deque = deque([(now, 0.0, 0.0)], maxlen=80)     # ... and when
         self.gone_then = (0.0, 0.0)                 # as of the last look
@@ -1661,7 +1669,26 @@ class Roamer:
         """Where in the field to go for the way home: the start of it, or, if
         that's beside the field, where we first came in from there."""
         return self.map.nearest_safe(*(self.way_back[0] if self.way_back
-                                       else self.start or (0.0, 0.0)))
+                                       else self.usual or self.start or (0.0, 0.0)))
+
+    def _usual(self) -> tuple[float, float] | None:
+        """Where the route into this field usually leaves us. The way home is
+        made for that spot, but live we landed up to 30 studs apart from trip
+        to trip, and walked home from wherever that was (Dec 22-23)."""
+        if self.arrive is None:
+            return None
+        landed = self.start or (0.0, 0.0)
+        lies = self.map.lies()
+        spot = tuple(at if m is None else m + a for m, a, at in zip(lies, self.arrive, landed))
+        x, z = landed[0] - spot[0], landed[1] - spot[1]
+        log.info("Landed (%s, %s) from the usual spot.", *(
+            "?" if m is None else f"{off:.0f}" for m, off in zip(lies, (x, z))))
+        # An edge we didn't see leaves that way as it is, but not if we landed
+        # beside the field: then only the way we came leads back there.
+        if None in lies and (self.way_back or lies == (None, None)):
+            return None
+        self.way_back = []
+        return spot
 
     def _go_home(self) -> None:
         """Walk back to where the route into the field ended, still watching
@@ -1669,6 +1696,7 @@ class Roamer:
         and the route home then started a level too low (Dec 21)."""
         self.homing = self.replan = True
         self.way_back = way_out(self.came, self.map.is_safe)
+        self.usual = self._usual()
         until = self.now() + self.HOME_SECONDS
         short: tuple[float, float] | None = None        # where we stood short of it before
         while self.now() < until:
@@ -1755,19 +1783,19 @@ class Roamer:
                 self._go_home()
                 self._walk_out()
             x, z = self.mover.offset
-            sx, sz = self.start or (0.0, 0.0)
+            sx, sz = self.usual or self.start or (0.0, 0.0)
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
-                     "the saturator" if self.start else "where we landed",
+                     "the usual spot" if self.usual else "the saturator" if self.start
+                     else "where we landed",
                      "known" if self.now() - self.tracked_at < 1.0 else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
-                and (self.start is not None or not self.drifted) \
+                and (self.usual is not None or self.start is not None or not self.drifted) \
                 and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
             self.trip.apart = self.memory.apart
-            if self.start is not None:      # from here on the saturator is (0, 0) again
-                self.mover.x -= self.start[0]
-                self.mover.z -= self.start[1]
+            self.mover.x -= sx          # from here on that's (0, 0)
+            self.mover.z -= sz
             raise
         finally:
             if own is not None:

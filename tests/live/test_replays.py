@@ -182,3 +182,16 @@ def test_a_fall_from_cactus_into_strawberry_is_noticed(make_game, clock, caplog)
                                    folder + "macro.log", since="005710", until="005755"):
             pass
     assert "another field" in caplog.text
+
+
+@pytest.mark.parametrize("field, folder", (
+    ("bamboo", "20261222-1407-e680d12/failures/143829-bamboo-moving"),
+    ("pumpkin", "20261222-1753-f5e8e21/failures/180505-pumpkin-tokens")))
+def test_the_fields_edges_say_the_same_all_trip(make_game, clock, field, folder):
+    # The way home is counted from the field's middle. A film's own places are
+    # only good to its first picture, so all it can show is that nothing moves.
+    said = [r.map.lies() for n, (_, r) in enumerate(film.play(
+        make_game(), clock, field, f"rounds/{folder}", f"rounds/{folder.split('/')[0]}/macro.log"))
+        if n in (45, 65, 85, 105, 125)]
+    for way in zip(*said):
+        assert len(said) == 5 and None not in way and max(way) - min(way) <= 4.0
