@@ -10,6 +10,9 @@ from bssmacro.training import land, lands, sim
 
 pytestmark = pytest.mark.skipif(vision.cv2 is None, reason="needs OpenCV")
 
+# Fewer looks a second than live has, some of them late, and landings farther off.
+SLOW = dict(see_seconds=0.3, picture_lag=0.08, hiccups=0.03, haste_unseen=0.25, arrival_error=14.0)
+
 
 def stand(name: str, x: float, z: float, **world) -> land.LandField:
     p = land.LandField(name, Config(), sim.World.live(night=0.0, storm=0.0, haste=0, **world), 0)
@@ -129,3 +132,27 @@ def test_rings_glow_at_night():
     finally:
         vision.set_view("tilted")
     assert found
+
+
+@pytest.mark.parametrize("name, seed, minutes, world, why", [
+    ("spider", 902, 1.0, {}, "the flowers all look alike there, and it didn't know its place for 15 s"),
+    ("pine tree", 912, 0.15, SLOW, "ran on by a place reckoned while the last look had shown the edge"),
+    ("pine tree", 914, 0.15, SLOW, "the same, over the top edge"),
+])
+def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
+    score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
+    assert not score.left and not score.false_alarms, (why, score.story)
+
+
+def test_gets_back_on_from_just_below_an_edge():
+    # Stood just below strawberry's left edge and took itself for 52 studs
+    # farther right, until the trip was given up.
+    score = sim.run_trip("strawberry", world=sim.World.live(**SLOW), minutes=0.6, seed=940)
+    assert score.off_field_share < 25, score.story      # 31% before
+
+
+def test_settles_where_the_way_home_starts():
+    # Going by where it was, not by where it would come to rest, it rocked to and
+    # fro over the spot at 45 studs a second and began the way home 7 studs off.
+    score = sim.run_trip("mountain top", world=sim.World.live(), minutes=1.0, seed=906)
+    assert not score.astray, score.story

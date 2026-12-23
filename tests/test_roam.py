@@ -58,6 +58,19 @@ def test_the_map_finds_the_fields_edges():
         assert not m.is_safe(x, z), (x, z)
 
 
+def test_an_edge_tells_how_far_across_we_are():
+    # Held up a stud past an edge, most of the ground in sight was new to the
+    # map, and one side alone fits all along it: we never found ourselves again.
+    m = seen(field_frame(left=-40, right=40, up=30, down=-30))
+    look = field_frame(left=-90, right=0, up=30, down=-30)      # from x = 40, on the right side
+    ground, xs, ys = vision.ground_grid(vision.flatten(look))
+    x, _ = m.place((ground, xs, ys), look.shape, (0.0, 0.0), 60.0)
+    assert abs(x - 40) <= 3
+    look = field_frame(left=-90, right=90, up=90, down=-90)     # flowers all round: could be anywhere
+    ground, xs, ys = vision.ground_grid(vision.flatten(look))
+    assert m.place((ground, xs, ys), look.shape, (0.0, 0.0), 60.0) is None
+
+
 def test_the_map_is_kept_where_the_saturator_is():
     # Seen from 10 studs to the right, the same edges are 10 studs nearer or farther.
     m = seen(field_frame(left=-30, right=14), pose=(10.0, 0.0))
@@ -144,10 +157,12 @@ def test_the_log_counts_the_tokens_we_really_took(caplog):
     # us after a turn. A quarter of the tokens taken were noticed, twice as many
     # tokens looked like as few as before, and we turned back for the rest.
     caplog.set_level("INFO")
-    real = sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=3000).taken
-    line = next(r.getMessage() for r in caplog.records if "Trip check" in r.getMessage())
-    logged = int(re.search(r"separate tokens \d+, taken (\d+)", line)[1])
-    assert real >= 25 and 0.55 * real <= logged <= 1.1 * real
+    # One trip alone swings between 48% and 77% with the seed, so three together.
+    real = sum(sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s).taken
+               for s in (3000, 3001, 3002))
+    lines = [r.getMessage() for r in caplog.records if "Trip check" in r.getMessage()]
+    logged = sum(int(re.search(r"separate tokens \d+, taken (\d+)", line)[1]) for line in lines)
+    assert len(lines) == 3 and real >= 75 and 0.55 * real <= logged <= 1.1 * real
 
 
 def test_a_token_counts_once_and_a_fake_is_dropped():
@@ -595,7 +610,7 @@ def test_going_back_to_the_start_follows_the_map():
         clock[0] += 0.1
         r.mover.offset = r.map.nearest_safe(0, 0) if clock[0] > 1.5 else (10.0, -20.0)
 
-    r.step, r._settle = step, lambda: None
+    r.step, r._settle, r._run_on = step, lambda: None, lambda: r.mover.offset
     r._go_home()
     assert clock[0] < 3.0
 
@@ -634,7 +649,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
         k = min(1.0, 3.0 / max(d, 1e-6))
         r.mover.offset = x + (to[0] - x) * k, z + (to[1] - z) * k
 
-    r.step, r._settle = step, lambda: None
+    r.step, r._settle, r._run_on = step, lambda: None, lambda: r.mover.offset
     r._go_home()
     assert math.hypot(*r.mover.offset) <= 2.5 and near[0] is False and r.dash
     assert clock[0] < 5.0
@@ -970,5 +985,7 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
 
     monkeypatch.setattr(Roamer, "_seen", _seen)
     monkeypatch.setattr(Precision, "look", _look)
-    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    # The field's edges would tell it its place, and this is about not knowing it.
+    monkeypatch.setattr(FieldMap, "place", lambda self, *a: None)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3006)
     assert lost and not any(lost)

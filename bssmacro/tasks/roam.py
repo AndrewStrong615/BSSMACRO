@@ -312,6 +312,7 @@ class Roamer:
     ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
     BARE = 0.04             # share of flowers under which a look can't tell our place
     ASIDE = 12.0            # studs from the middle of the flowers in sight that mean we're near an edge
+    BY_EDGES = 0.5          # seconds lost before the field's edges will do to tell our place
     HIVES = 0.1             # honey-gold in the upper screen when we stand by the hives
     NO_USE = 4              # goes at walking out from under a leaf before another way is tried
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
@@ -323,6 +324,7 @@ class Roamer:
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
+    NEAR = 4.0              # studs from the start of the way home that will do to begin it
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     BACK = 30.0             # studs from there that are still walked when we know our place: cactus'
                             # route ends beside the field, and we stop inside its edge
@@ -531,6 +533,16 @@ class Roamer:
                 and not self._clear_ahead(self.OLD * max(self.mover.walkspeed, self._speed()) * old):
             self._keys(set())
             return
+        # The last look didn't tell our place, but shows an edge that way: held up
+        # by a rock we thought ourselves 26 studs on, turned round, and walked off
+        # spider (simulator). Wait for a look that tells, or make for the flowers.
+        if not self.tracked and self.good_looks >= self.GOOD_LOOKS and self.map.flower_share >= self.BARE \
+                and self.map.edge_ahead(self.heading, 7.0 + 0.3 * self._speed()) is not None:
+            self._keys(set())
+            way = self._flowers_way() if self.now() - self.tracked_at > self.LOST_WAY else None
+            if way is not None:
+                self.goal, self.path = None, [(x + way[0] * 14.0, z + way[1] * 14.0)]
+            return
         hx, hz = self.heading
         self._keys({k for k, on in (("d", hx > 0), ("a", hx < 0), ("w", hz > 0), ("s", hz < 0))
                     if on})
@@ -543,7 +555,11 @@ class Roamer:
         # We count our steps from the moment a key goes down. The last picture
         # showed us without the steps the game still owed us then.
         x, z = self.mover.offset
-        now, then = self._gone_at(self.looked_before), self._gone_at(self.looked_before - self.late)
+        # That's the last one that told our place: by a later one that didn't, a
+        # turn just before it counted twice, and we took ourselves for 8 studs
+        # short of where we were and ran over spider's edge (simulator).
+        seen = self.looked_before if self.fix is None else self.fix[0]
+        now, then = self._gone_at(seen), self._gone_at(seen - self.late)
         return x + now[0] - then[0], z + now[1] - then[1]
 
     def _how_late(self, now: float, at: tuple[float, float]) -> None:
@@ -685,6 +701,13 @@ class Roamer:
             self.strange += 1
             if self.strange >= 2:
                 at, self.strange = spot, 0
+        if at is None and rim is None and lost > self.BY_EDGES and look.ground is not None \
+                and self.good_looks >= self.GOOD_LOOKS and look.zoom < self.CLOSE:
+            by = self.map.place(look.ground, look.flat.shape, guess, 60.0)
+            if by is not None:
+                at = self.mosaic.find(look.picture, by, 6.0, look.zoom)
+                if at is None:
+                    at, guessed = by, True
         self.odd = 0 if odd is None or at is not None else self.odd + 1
         if self.odd >= self.map.ODD_LOOKS:
             # Again and again: then it's the map that is wrong.
@@ -1011,7 +1034,9 @@ class Roamer:
         """Flowers end right ahead in this very picture: don't walk on,
         whatever the map says."""
         fast = self._speed()
-        self.map.keep_off(self.margin + (fast > self.FAST))
+        # A step farther still while the last look didn't tell our place: at 3 to 4
+        # looks a second we were 3 studs off then, and over spider's edge (simulator).
+        self.map.keep_off(self.margin + (fast > self.FAST) + (not self.tracked))
         if self.map.flower_share < self.BARE and not self.tracked:
             # A leaf over us looks like bare ground all round: we stood still
             # under a pine tree until the trip was given up (simulator).
@@ -1405,7 +1430,10 @@ class Roamer:
         self.homing = self.replan = True
         until = self.now() + self.HOME_SECONDS
         while self.now() < until:
-            x, z = self.mover.offset
+            # Where we'd stand if we let go now: going by where we are, we rocked
+            # to and fro over the spot at 45 studs a second until the time was
+            # up (mountain top, simulator).
+            x, z = self._run_on()
             # Worked out anew each time, as _plan does: on cactus the map
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
@@ -1413,7 +1441,11 @@ class Roamer:
             sure = self.start is None or self.now() - self.tracked_at < self.SURE
             if there and sure and not self._way_lost() and not self.map.avoiding:
                 self._settle()
-                return
+                x, z = self.mover.offset
+                if math.hypot(x - start[0], z - start[1]) <= self.NEAR:
+                    return
+                self.replan = True
+                continue
             if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):
                 # A mob stands by the start. The way home is worked out from
                 # that very spot, so run there past it as the last thing.
