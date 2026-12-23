@@ -483,6 +483,7 @@ class Roamer:
         self.zoomed = 1.0, 0                        # how close the camera is, and for how many looks
         self.zooming: float | None = None           # since when we zoom out
         self.zoom_outs = 0
+        self.wrong_size = False                     # was the map drawn from too close by?
         self.fallen: tuple | None = None            # since when they are another field's, looks, places known
         self.card_at = float("-inf")
         self.off_since: float | None = None
@@ -824,7 +825,7 @@ class Roamer:
                     or any(zoom < 0.8 or zoom >= self.CLOSE for zoom, _ in look.others)
                 self.mosaic.add(look.picture, (x, z))       # where the route left us
                 self.tracked, self.tracked_at = True, now
-            elif far >= 3.0 and before is not None and before[1] == look.zoom \
+            elif far >= 3.0 and before is not None and abs(before[1] - look.zoom) < 0.02 \
                     and self._flowers_in(look) >= self.BARE \
                     and self.mosaic.alike(before[0], look.picture) > self.UNMOVED:
                 # The same picture as before: something holds us. Counting the
@@ -1010,6 +1011,7 @@ class Roamer:
             # We stood still, so we know our place as well as before.
             self.tracked_at += now - self.look_done
         self.look_done, self.blind = now, False
+        read = look.zoom                # by the flowers; the map may say otherwise
         self._track(look)
         self.looked_before, self.newest = look.at, look.full
         pose = self.mover.x - self.since[0], self.mover.z - self.since[1]
@@ -1045,11 +1047,11 @@ class Roamer:
         self._dangers(look, pose, now)
         if self.path and not self._way_is_safe():
             self.replan = True
-        self._zoom_out(look.zoom, now)
+        self._zoom_out(look.zoom, now, read)
         if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.FIND:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
 
-    def _zoom_out(self, zoom: float, now: float) -> None:
+    def _zoom_out(self, zoom: float, now: float, read: float) -> None:
         """Finish zooming out if the setup before the trip didn't: on cactus
         the camera stood 1.29 times too close all trip, so no token was looked
         for, and we took none (live, Dec 23)."""
@@ -1057,7 +1059,19 @@ class Roamer:
             if now - self.zooming >= self.ZOOM_SECONDS:
                 self.inp.key_up("o")
                 self.zooming = None
+                if self.wrong_size:
+                    log.debug("The map was drawn from too close by; starting it afresh.")
+                    self.wrong_size, self.drifted, self.came = False, True, []
+                    self.good_looks = 0
+                    self.mosaic.clear()
+                    self.map.restart(self.mover.offset)
             return
+        # Beside clover, blue flower in the same first looks hid that we were 1.2
+        # times too close. Drawn like that, the map fitted no other size all trip,
+        # and the way home began 16 studs off (simulator).
+        wrong = self.tracked and self.NOT_OUT < read < self.CLOSED_IN and abs(zoom - 1.0) < 0.03
+        if wrong:
+            zoom = read
         # Landing under a plant with the camera like that, we never found our place:
         # only a look from the usual height starts the map afresh (bamboo, simulator).
         known = self.tracked or now - self.tracked_at > self.LITTLE
@@ -1067,6 +1081,7 @@ class Roamer:
             log.info("The camera is %.2f times too close; zooming out.", zoom)
             self.zoomed, self.zooming = (zoom, 0), now
             self.zoom_outs += 1
+            self.wrong_size = wrong
             self.inp.key_down("o")
 
     def _in_reach(self, x: float, z: float) -> bool:
@@ -1715,6 +1730,10 @@ class Roamer:
             if there and sure and not self._way_lost() and not self.map.avoiding:
                 self._settle()
                 x, z = self.mover.offset
+                # The look from here may show more of the field: on blue flower
+                # the usual spot lay past what we'd seen, and we stopped 32 studs
+                # short, where the map had ended (simulator).
+                start = self._home_start()
                 if math.hypot(x - start[0], z - start[1]) <= self.NEAR:
                     return
                 if short is not None and self.tracked and math.dist(short, (x, z)) < 2.0:
