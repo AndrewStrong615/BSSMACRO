@@ -92,7 +92,7 @@ def test_stands_still_until_it_has_looked():
     # Landed on stump's rim, 4 studs wide: a step before the first look took
     # it down the side of the tree, for good.
     score = sim.run_trip("stump", world=sim.World.live(beside=20.0), minutes=0.15, seed=603)
-    assert score.off_field_share < 40       # 80 and more in the field next to it or at the wall
+    assert not score.left and score.off_field_share < 40
 
 
 @pytest.mark.parametrize("name, seed", [
