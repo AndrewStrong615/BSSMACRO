@@ -18,22 +18,24 @@ second and only ever changes which keys are held:
 
 from __future__ import annotations
 
-import itertools
 import logging
 import math
 import queue
 import threading
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from .. import constants
 from ..core import vision
+from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
+from ..core.rings import find_rings, studs_from_us
 from ..core.tokens import Token, priorities_for
+from .choose import Precision, Tours
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -136,6 +138,8 @@ class View:
     off: float
     middle: tuple | None = None # studs from us to the middle of stump's round field
     crab: tuple | None = None   # between the Coconut Crab's eyes
+    rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
+    stacks: int | None = None   # of Precision, by the buff bar; None if not looked at
 
 
 class Eyes(Worker):
@@ -300,13 +304,11 @@ class Roamer:
     CRAB_CLAWS = 12.0       # studs from its eyes to the middle of what it reaches
     SHELL = 25              # brown blocks on the flowers that make a snail
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
-    TURN = 0.8              # seconds a token half behind us is put back
+    BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
     HOLD = 0.3              # seconds a heading is kept before a mere correction
     SWITCH = 1.5            # how much better another token must be to turn off for it
     ARRIVE = 1.2            # studs from a corner that counts as there
-    PLAN_TOKENS = 6         # tokens the walk is planned over at once
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
-    HURRY = 5.0             # seconds in which a waiting token loses two thirds of its worth
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     SURE = 0.7              # ... and be there only if we knew our place this short ago
@@ -334,6 +336,13 @@ class Roamer:
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
         self.memory = TokenMemory()
+        self.precision = getattr(game, "precision", None) or Precision()    # stacks outlast a trip
+        self.precision.throws.clear()
+        game.precision = self.precision
+        self.tours = Tours()
+        self.targets: list = []                     # rings we're walking to
+        self.barred = -math.inf                     # when we last read the buff bar's stacks
+        self.was = self.mover.offset
         self.prio = priorities_for(self.ai)
         self.counters = counters
         self.path: list[tuple[float, float]] = []
@@ -409,6 +418,8 @@ class Roamer:
         dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
         if not self.held:
             self.trip.idle += dt
+        elif self.goal is None and not self.targets and not self.homing:
+            self.trip.aimless += dt
         if self.held and dt > 0:
             speed = self.mover.speed
             factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
@@ -548,9 +559,16 @@ class Roamer:
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
         flat = vision.clear_haze(vision.flatten(frame))
         zoom, *others = vision.zooms(flat)
-        return View(at, full, vision.info_card(frame),
+        view = View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom))
+        if self.ai.precise and zoom < self.CLOSE:
+            view.rings = [(*studs_from_us(r, flat.shape[:2], zoom), r.colour)
+                          for r in find_rings(flat, zoom)]
+            if begun - self.barred >= self.BAR_EVERY:
+                self.barred = begun
+                view.stacks = read_precision(full)
+        return view
 
     def _read(self, flat: np.ndarray, zoom: float) -> tuple:
         """The rest of a View, for a camera that was ``zoom`` times too close."""
@@ -746,6 +764,11 @@ class Roamer:
         self._dims(look.zoom, pose, now)
         if self.tracked and look.zoom < self.CLOSE:
             self.clear = [c for c in self.clear if math.dist(c, pose) >= 8.0][-7:] + [pose]
+        if look.stacks is not None:
+            self.precision.bar(look.stacks, look.at)
+        if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings], look.at) \
+                or self.precision.throws:
+            self.replan = True
         self._lost(look.red, self.tracked, now)
         self._feet(look.off, now)
         self._walls(now)
@@ -898,6 +921,8 @@ class Roamer:
                 continue        # the game's own buttons and bars
             if math.hypot((t.x - ax) * per_px, (t.y - ay) * per_px) < 2.5:
                 continue        # the buff disc over our head goes wherever we go
+            if t.kind == "precise mark" and self.ai.precise:
+                continue        # the rings are looked for apart, see _go_for_rings
             tx, ty = vision.flat_point(t.x, t.y, (h, w))
             x, z = px + (tx - ax) * per_px, pz + (ay - ty) * per_px / v["vscale"]
             sx, sz = self.map.nearest_safe(x, z)
@@ -985,25 +1010,16 @@ class Roamer:
         return True
 
     # ------------------------------------------------------------ planning
-    def _turn(self, s: Spot) -> float:
-        """Seconds a token is put back for lying behind the way we're going."""
-        if self.heading == (0, 0):
-            return 0.0
-        dx, dz = s.x - self.mover.offset[0], s.z - self.mover.offset[1]
-        n = math.hypot(dx, dz) * math.hypot(*self.heading)
-        return 0.0 if n < 1e-6 else \
-            self.TURN * (1 - (dx * self.heading[0] + dz * self.heading[1]) / n)
-
     def _worth(self, s: Spot) -> float:
         prio = self.prio.get(s.kind, self.prio.get("generic", 10))
-        return max(prio, 1) * s.conf / (1 + s.tries)
+        return self.tours.worth(prio) * s.conf / (1 + s.tries)
 
     def _way_lost(self) -> bool:
         return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
 
     def _plan(self) -> None:
         """Pick the next tokens to walk through, or a patch of flowers."""
-        self.replan = False
+        self.replan, self.targets = False, []
         here = self.mover.offset
         if not self.map.is_safe(*here) and not self.map.on_field(*here):
             self.goal = None
@@ -1032,7 +1048,9 @@ class Roamer:
             self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]
             return
         self.lost_way = 0
-        speed = max(1.0, self.mover.walkspeed)
+        speed = self._speed()
+        if self._go_for_rings(here):
+            return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near = []
         for s in self.memory.spots:
@@ -1044,25 +1062,16 @@ class Roamer:
             # Turning for those cost us real tokens.
             if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
                 continue
-            near.append((self._worth(s) * math.exp(-d / speed / self.HURRY), s))
-        near = [s for _v, s in sorted(near, key=lambda n: -n[0])[:self.PLAN_TOKENS]]
-        if self.goal is not None and not any(s is self.goal for s in near):
-            if any(s is self.goal for s in self.memory.spots) and self.goal.tries < 3:
-                near.append(self.goal)
-        best, order, going_on = 0.0, (), 0.0
-        for n in range(1, min(4, len(near)) + 1):
-            for perm in itertools.permutations(near, n):
-                # Turning round costs time and looks restless.
-                t, at, value = self._turn(perm[0]), here, 0.0
-                for s in perm:
-                    t += math.hypot(s.x - at[0], s.z - at[1]) / speed
-                    value += self._worth(s) * math.exp(-t / self.HURRY)
-                    at = (s.x, s.z)
-                if perm[0] is self.goal:
-                    going_on = max(going_on, value)
-                if value > best:
-                    best, order = value, perm
-        if self.goal is not None and self.path and best < self.SWITCH * going_on \
+            near.append((s, s.x, s.z, self._worth(s)))
+        going_on = 0.0
+        if self.goal is not None and self.goal.tries < 3 \
+                and any(s is self.goal for s in self.memory.spots):
+            if not any(t[0] is self.goal for t in near):
+                near.append((self.goal, self.goal.x, self.goal.z, self._worth(self.goal)))
+            going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal).worth
+        tour = self.tours.plan(near, here, self.heading, speed)
+        order = tour.order
+        if self.goal is not None and self.path and tour.worth < self.SWITCH * going_on \
                 and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
                         for p in self.path) and self._way_is_safe():
             return                      # what we're doing is about as good: keep to it
@@ -1086,6 +1095,24 @@ class Roamer:
         if had_goal is None and self.path and self._way_is_safe():
             return                      # keep on to the flowers we were walking to
         self.path = self._flowers(here)
+
+    def _go_for_rings(self, here) -> bool:
+        """Walk over the Precise Bee's targets while they last."""
+        self.targets = self.precision.plan(here, self.heading, self._speed(), self.now())
+        path: list = []
+        for r in self.targets:
+            to = self.map.nearest_safe(r.x, r.z)
+            if math.hypot(to[0] - r.x, to[1] - r.z) > 3.0:
+                break                           # past the edge
+            leg = self.map.route(path[-1] if path else here, to, (0, 0) if path else self.heading)
+            if leg is None:
+                break
+            path += leg
+        if not path:
+            self.targets = []
+            return False
+        self.goal, self.path = None, path
+        return True
 
     def _flowers(self, here) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
@@ -1162,6 +1189,10 @@ class Roamer:
             if s is self.goal:
                 self.goal = None
             self.replan = True
+        for r in self.precision.walked(self.was, *self.mover.offset, self.now()):
+            self.trip.rings[r.colour] += 1
+            self.replan = True
+        self.was = self.mover.offset
         self.coverage.visit(*self.mover.offset, self.now())
         if self.replan:
             self._plan()

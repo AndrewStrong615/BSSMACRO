@@ -11,15 +11,24 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from ..config import Config
 from ..core import vision
+from ..core.tokens import Token
 from . import lands
 from .sim import ANCHOR, H, STUDS_PER_PIXEL, W, PretendField, World
+from .sim import DROPS as sim_drops
 
 cv2 = vision.cv2
+
+# What bees drop with a Precise Bee among them. Its rings aren't tokens: they
+# come with each Target Practice token taken.
+DROPS = {**{k: n for k, n in sim_drops.items() if k != "precise mark"}, "target practice": 7}
+ON_RING = 4.2                   # studs from a ring's middle that count as on it
+STACK_SECONDS = 60.0            # Precision lasts this long after the last stack
 
 TILE = 18                       # pixels a flower's tile is painted with
 STUDS = 4.0                     # and how wide it is
@@ -80,9 +89,28 @@ class _Flowers:
         self.picture[i * TILE:(i + 1) * TILE, j * TILE:(j + 1) * TILE] = tile
 
 
+@dataclass
+class _Ring:
+    x: float
+    z: float
+    colour: str
+    born: float
+    dies: float
+    on: bool = False
+
+
+@dataclass
+class _Set:
+    rings: list[_Ring] = field(default_factory=list)
+
+
 class LandField(PretendField):
+    DROPS = DROPS
+
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.name, self.land = name, lands.LANDS[name]
+        if not world.precise:
+            self.DROPS = sim_drops
         super().__init__(name, cfg, world, seed)
         rng, e = self.rng, world.arrival_error
         self.hx, self.hz = lands.half_size(name)
@@ -102,6 +130,8 @@ class LandField(PretendField):
         self.been: deque = deque([(self.t, self.x, self.z, 0.0)], maxlen=80)
         self.trail: list[tuple[float, float, float]] = []       # once a second or so, for reports
         self.next_use = self.t
+        self.thrown: list[_Set] = []
+        self.stacks, self.stacked_at = 0, -math.inf
         self.rings = [(rng.uniform(-30, 30), rng.uniform(-25, 25), rng.uniform(8, 18)) for _ in range(3)]
 
     # --------------------------------------------------------- the map
@@ -205,6 +235,8 @@ class LandField(PretendField):
             if was - self.level > FALL:
                 self.went_off(f"fell {was - self.level:.0f} studs")
             self._use_up()
+            if self.world.precise:
+                self._precision(dt)
 
     def _walk(self, dx: int, dz: int, dt: float) -> bool:
         """Walk, unless something is in the way; then slide along it."""
@@ -246,6 +278,64 @@ class LandField(PretendField):
                     for j in range(max(0, j0 - 1), min(wide, j0 + 3)):
                         f.goo[i, j] = kind
                         f.paint(i, j)
+
+    # -------------------------------------------------- the Precise Bee
+    def _throw(self) -> None:
+        """Three rings, the nearest first; the farthest is the purple one."""
+        rng, world, spots = self.rng, self.world, []
+        mx, mz = self.x + rng.gauss(0, world.ring_throw), self.z + rng.gauss(0, world.ring_throw)
+        for _ in range(200):
+            if len(spots) == 3:
+                break
+            x, z = mx + rng.gauss(0, world.ring_apart), mz + rng.gauss(0, world.ring_apart)
+            if self.on_field(x, z):
+                spots.append((math.hypot(x - self.x, z - self.z), x, z))
+        if len(spots) < 3:
+            return
+        self.thrown.append(_Set([
+            _Ring(x, z, "purple" if n == 2 else "orange", self.t + 0.3 + n * world.ring_gap,
+                  self.t + 0.3 + n * world.ring_gap + world.ring_life)
+            for n, (_d, x, z) in enumerate(sorted(spots))]))
+        self.score.sets += 1
+
+    def _precision(self, dt: float) -> None:
+        for d in self.drops:
+            if d.taken and d.kind == "target practice" and d.dies < math.inf:
+                d.dies = math.inf
+                self._throw()
+        for s in list(self.thrown):
+            for r in s.rings:
+                if not r.on and r.born <= self.t < r.dies \
+                        and math.hypot(r.x - self.x, r.z - self.z) <= ON_RING:
+                    r.on = True
+                    self.score.rings += 1
+            if self.t < s.rings[-1].dies:
+                continue
+            self.thrown.remove(s)
+            on = [r.on for r in s.rings]
+            if all(on):
+                self.score.full_sets += 1
+                self.stacks, self.stacked_at = min(10, self.stacks + 1), self.t
+            self.score.marks += on == [False, False, True]
+        if self.t - self.stacked_at > STACK_SECONDS:
+            self.stacks = 0
+        self.score.stack_seconds += self.stacks * dt
+        self.score.ten_seconds += dt * (self.stacks == 10)
+
+    def _lying(self) -> list[_Ring]:
+        """The rings still in their own colours: they turn green when we're on them."""
+        return [r for s in self.thrown for r in s.rings if r.born <= self.t < r.dies and not r.on]
+
+    def detect(self, frame):
+        """The token finder takes the rings for tokens that lie on the ground."""
+        out = super().detect(frame)
+        for r in self._lying():
+            sx, sy = self._on_screen((r.x - self.x) * self.zoom / STUDS_PER_PIXEL + ANCHOR[0] * W,
+                                     ANCHOR[1] * H - (r.z - self.z) * self.zoom / STUDS_PER_PIXEL)
+            if 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
+                    and self.rng.random() < self.world.recall:
+                out.append(Token(int(sx), int(sy), 18, "precise mark", 0.8))
+        return out
 
     # ------------------------------------------------------ the camera
     def _closer(self, x: float, z: float, level: float) -> float:
@@ -343,6 +433,14 @@ class LandField(PretendField):
                 (225, 240, 225), line=1)
         for high in (0.0, 2.0, 4.0):
             dot(*self.home, 1.6, vision.SATURATOR_RGB, high)
+        for r in self._lying():
+            u, v = at(r.x, r.z, 0.0)
+            if -50 < u < W + 50 and -50 < v < H + 50:
+                size = int(3.45 * zoom / STUDS_PER_PIXEL)
+                for n in range(4):
+                    cv2.ellipse(out, (int(u), int(v)), (size, size), self.t * 60 + n * 90, 0, 62,
+                                (253, 201, 113) if r.colour == "orange" else (253, 130, 253),
+                                max(2, int(1.5 * zoom / STUDS_PER_PIXEL)))
         for d in self.drops:
             if not d.taken and d.born <= self.t < d.dies:
                 dot(d.x, d.z, 1.7, (235, 190, 60) if d.kind == "honey" else (240, 240, 240), 2.0)

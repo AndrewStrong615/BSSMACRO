@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .buff_glyphs import HASTE_EDGES, STACKS
+from .buff_glyphs import HASTE_EDGES, PRECISION, STACKS
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,12 @@ _LOOKED = np.array([[c != "." for c in r] for r in HASTE_EDGES], dtype=np.float3
 _EDGES = np.array([[max(0, ord(c) - 97) * 3.2 for c in r] for r in HASTE_EDGES], dtype=np.float32)
 _STACKS = {n: np.array([[(ord(c) - 109) / 8 for c in r] for r in rows], dtype=np.float32)
            for n, rows in STACKS.items()}
+
+_PICK = np.array([[(ord(c) - 97) * 6.0 for c in r] for r in PRECISION], dtype=np.float32)
+_PICK = cv2.resize(_PICK, (TILE, TILE), interpolation=cv2.INTER_LINEAR)
+_PICKED = np.zeros((TILE, TILE), np.float32)    # not its rim, nor where the stack count sits
+_PICKED[2:24, 2:-2] = 1.0
+PICK_MATCH = 0.8
 
 
 @dataclass
@@ -89,6 +95,36 @@ def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
             found.append((int(x), int(rows[x])))
     k = tile / TILE
     return sorted((round(x * k), max(0, top - pad) + round(y * k), tile) for x, y in found)
+
+
+def read_precision(frame: np.ndarray) -> int:
+    """Stacks of Precision (the Precise Bee's rings) the buff bar shows; 0 if none.
+
+    It has no place of its own: the row moves up when a buff before it ends."""
+    k = frame.shape[0] / REF_HEIGHT
+    tile, top = max(8, round(TILE * k)), round(TILE_TOP * k)
+    pad = max(2, tile // 10)
+    band = frame[max(0, top - pad) : top + tile + pad, : round(BAR * k)]
+    if band.shape[0] < tile or band.shape[1] < tile:
+        return 0
+    if tile != TILE:
+        band = cv2.resize(band, None, fx=TILE / tile, fy=TILE / tile, interpolation=cv2.INTER_LINEAR)
+        if band.shape[0] < TILE or band.shape[1] < TILE:
+            return 0
+    light = band.astype(np.float32).mean(axis=2)
+    match = cv2.matchTemplate(light, _PICK, cv2.TM_CCOEFF_NORMED, mask=_PICKED)
+    match[~np.isfinite(match)] = 0.0
+    for at in np.argsort(-match, axis=None)[:5]:
+        y, x = divmod(int(at), match.shape[1])
+        if match[y, x] < PICK_MATCH:
+            break
+        # The same dark shape on another colour is another buff.
+        sides = [np.median(band[y + 13 : y + 20, x + i : x + i + 8].reshape(-1, 3), axis=0)
+                 for i in (4, 26)]
+        if all(b > 1.3 * g and r > 1.15 * g for r, g, b in sides):
+            return read_stacks(frame, round(x / TILE * tile),
+                               max(0, top - pad) + round(y / TILE * tile), tile)
+    return 0
 
 
 def read_stacks(frame: np.ndarray, x: int, top: int, tile: int) -> int:

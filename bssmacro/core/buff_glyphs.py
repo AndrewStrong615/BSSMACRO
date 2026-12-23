@@ -248,3 +248,27 @@ STACKS = {
         "iiijjjjjjjjjjjjjjjjjjjjjjjjjjjjj",
     ),
 }
+
+# How light the Precision buff's tile is ("a" black, each letter 6 more), at half
+# size: a dark pick on purple. Read off a compressed film of an official video.
+PRECISION = (
+    "sstttsrnkjklqrssttt",
+    "ttttqliggffgglrtuvu",
+    "ttsokhgfffgghhiosss",
+    "srohhiiggghlnljipuu",
+    "rojmstrjgghptsrnjou",
+    "pmptvvuqiggpuvutrlp",
+    "nquwxwvsjghqvvvvuut",
+    "rtvwwvurighquvwvuuu",
+    "tvwwwvtohghquvwwvvu",
+    "tvvwvvskfghquwwwwvv",
+    "tvvvvvtkgfhquvwwwwv",
+    "uvvvvvtlgfhqvvwwwwv",
+    "vvvwwvulgghrvvvvvvu",
+    "vuvwwwulgghrvvvvvvu",
+    "vuwwwwvlgghsvvvvvvu",
+    "vuvwwwvrigkuvvvvvvu",
+    "uuvvvwvvkiowwwwwvuu",
+    "uuuuvvvuoksvvvvvvuu",
+    "ttutttttrptuutttuuu",
+)

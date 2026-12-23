@@ -89,13 +89,19 @@ class World:
     hiccups: float = 0.0            # share of looks that take up to a second longer
     night: float = 0.0              # share of trips in the dark
     storm: float = 0.0              # share of trips with a honeystorm's haze for a while
+    precise: bool = False           # a gifted Precise Bee: Target Practice tokens throw rings
+    # Rings as filmed (Revolution's IntelliPepper video of Dec 3, ten pictures a second).
+    ring_life: float = 2.5          # seconds each ring stays
+    ring_gap: float = 0.1           # seconds between one ring and the next
+    ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
+    ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
 
     @classmethod
     def live(cls, **changes) -> "World":
         """As close to the live rounds of Dec 22 as we know how."""
         return dataclasses.replace(
             cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
-                grab_seconds=0.0, see_seconds=0.12, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05,
+                grab_seconds=0.0, see_seconds=0.12, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
                 key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1), **changes)
 
 
@@ -125,6 +131,7 @@ class Score:
     standing: float = 0.0           # seconds not moving
     stops: int = 0                  # times all walking keys came up
     turns: int = 0                  # changes of direction
+    backs: int = 0                  # ... that turned us back the way we came
     in_view: int = 0
     seen: int = 0
     taken: int = 0
@@ -133,6 +140,14 @@ class Score:
     missed: Counter = field(default_factory=Counter)
     left: int = 0                   # trips that fell off, or were off the field for 2 s on end
     false_alarms: int = 0           # trips given up while still on the field
+    points: float = 0.0             # priority of every token taken, added up, in hundreds
+    aimless: float = 0.0            # seconds walking without a token or ring to go to
+    sets: int = 0                   # times three rings were thrown
+    full_sets: int = 0              # ... and we were on all three: a stack of Precision
+    marks: int = 0                  # ... and only on the purple one: a Precise Mark
+    rings: int = 0                  # rings we were on
+    stack_seconds: float = 0.0      # stacks of Precision times how long we had them
+    ten_seconds: float = 0.0        # seconds with all ten
     story: list = field(default_factory=list)       # what went wrong, trip by trip
 
     def add(self, other: "Score") -> None:
@@ -163,6 +178,16 @@ class Score:
     def walls_per_minute(self) -> float:
         return self.walls_hit / (self.seconds / 60) if self.seconds else 0.0
 
+    def purpose(self) -> str:
+        """How well it went for the best things, for :func:`gathering`."""
+        minutes = max(self.seconds / 60, 1e-9)
+        return (f"{self.points / minutes:10.1f} {self.taken / minutes:10.1f} {self.right_tokens:5.0f}% "
+                f"{self._share(self.aimless, self.seconds):7.0f}% "
+                f"{self.turns / minutes:9.0f} {self.backs / minutes:9.0f} {self.sets / minutes:8.1f} "
+                f"{self._share(self.full_sets, self.sets):8.0f}% {self._share(self.marks, self.sets):5.0f}% "
+                f"{self.stack_seconds / max(self.seconds, 1e-9):10.1f} "
+                f"{self._share(self.ten_seconds, self.seconds):6.0f}%")
+
     def line(self) -> str:
         return (f"{self.right_tokens:5.0f}% {self.sees:5.0f}% {self.takes:5.0f}% "
                 f"{self.off_field_share:6.1f}% {self.walls_per_minute:6.2f} {self.lost:5d} "
@@ -175,6 +200,8 @@ HEADER = f"{'':22s} right  sees takes offfield walls/min lost still stops/min"
 
 class PretendField(TokenDetector):
     """The world, the clock, the screen and the token finder in one."""
+
+    DROPS = DROPS
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.cfg, self.world, self.rng = cfg, world, random.Random(seed)
@@ -196,7 +223,7 @@ class PretendField(TokenDetector):
         a, far = rng.uniform(0, math.tau), world.obstacle + 6.0
         self.solid = (self.home[0] + far * math.cos(a), self.home[1] + far * math.sin(a))
         self._was: tuple[float, float] | None = None
-        self._way = (0, 0)
+        self._way = self._going = (0, 0)
         self.t = 1000.0
         self.yaw = 0
         self.roaming = False
@@ -238,6 +265,8 @@ class PretendField(TokenDetector):
         if way != self._way:
             s.stops += way == (0, 0)
             s.turns += 1
+            s.backs += way[0] * self._going[0] + way[1] * self._going[1] < 0
+            self._going = way if way != (0, 0) else self._going
             self._way = way
         s.seconds += dt
         if blocked:
@@ -302,7 +331,7 @@ class PretendField(TokenDetector):
             x = self.x + rng.gauss(0, world.token_spread)
             z = self.z + rng.gauss(0, world.token_spread)
             if self.on_field(x, z):
-                kind = rng.choices(list(DROPS), DROPS.values())[0]
+                kind = rng.choices(list(self.DROPS), self.DROPS.values())[0]
                 self.drops.append(_Drop(x, z, kind, self.t, self.t + rng.uniform(*world.token_life)))
 
     # ------------------------------------------------------- the screen
@@ -443,6 +472,8 @@ class PretendField(TokenDetector):
     def finish(self) -> Score:
         s = self.score
         prios = priorities_for(self.cfg.ai)
+        s.points = sum(prios.get("generic" if d.kind == "other" else d.kind, 10)
+                       for d in self.drops if d.taken) / 100
         floor = self.cfg.ai.min_priority
         for d in self.drops:
             if d.dies > self.t and not d.taken:
@@ -593,12 +624,20 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         game.reset_character = lambda *_a, **_k: (left.append(1), leave())
         # Gather draws its own random numbers; seed them so runs can be compared.
         dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
+        visits: list = []
+
+        def visit(*args):
+            visits.append(trip(*args))
+            return visits[-1]
+
+        trip = gather.GatherTrip
         with _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
-                _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
+                _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)
     score = pretend.finish()
+    score.aimless = sum(t.aimless for t in visits)
     score.lost = len(left)
     if left and not score.left:
         score.false_alarms = 1
@@ -648,6 +687,15 @@ def report(scores: dict[str, Score]) -> str:
     if n:
         lines.append("Seen but not taken: " + ", ".join(
             f"{why} {100 * c / n:.0f}%" for why, c in t.missed.most_common()))
+    return "\n".join(lines)
+
+
+def gathering(scores: dict[str, Score]) -> str:
+    """What it picked up, and how well it kept to the best of it. ``points``
+    weighs every token by its priority."""
+    lines = [f"{'':14s} points/min tokens/min  best aimless turns/min backs/min sets/min all three  mark avg stacks at ten"]
+    for n, s in [*scores.items(), ("all", total(scores))]:
+        lines.append(f"{n:14s} {s.purpose()}")
     return "\n".join(lines)
 
 

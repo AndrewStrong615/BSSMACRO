@@ -87,6 +87,9 @@ class AIGatherSettings:
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
     overview: bool = True           # look straight down while gathering: most of the field in view, no look-arounds
     overview_pitch: int = 10        # PageUp presses for the overview (10 reaches the top-down limit)
+    # Walk over the Precise Bee's rings: all three for a stack of Precision, up
+    # to ten; then only the purple one, for a Precise Mark.
+    precise: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
