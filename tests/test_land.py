@@ -146,6 +146,8 @@ def test_rings_glow_at_night():
     ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
     ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
     ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
+    ("cactus", 2030, 0.3, dict(beside=20.0), "a blue field 90 studs off became ours after 13 s on cactus"),
+    ("cactus", 2050, 0.3, dict(beside=20.0), "home moved into the field, and strawberry came within its size"),
     ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
