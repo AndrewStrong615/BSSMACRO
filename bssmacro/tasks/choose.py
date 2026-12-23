@@ -7,10 +7,16 @@ worth walking to.
 rings on the flowers for about 2.5 seconds (see core/rings.py). All three
 walked over give a stack of Precision (+2% super-crit, ten at most, gone a
 minute after the last one: each new one renews them all, seen in films of
-Revolution at ten stacks). With a gifted bee, only the purple one walked over
+Revolution at ten stacks) and collect every ability token on the field, as a
+Token Link does. With a gifted bee, only the purple one walked over
 gives a Precise Mark instead: +7% crit and super-crit while we stand by it. So
 we collect stacks until there are ten, then go for the marks, with a full set
 in between in time to keep the ten (andrew, Dec 22).
+
+They come before everything else, Token Links too, and a set once begun is
+finished: until Dec 23 a ring covered for 0.6 seconds passed for gone, and we
+turned off for some token right before the last one. At the last ring we stay
+for a second (andrew, Dec 23).
 
 **Tokens.** On Dec 22 the walk turned 150 times a minute, 50 of them right
 round, because any new token beside us was worth turning for. That looks
@@ -44,6 +50,7 @@ class Target:
     hits: int = 1
     on: float | None = None     # when we walked over it
     off: float = 0.0            # studs from us when we first saw it
+    misses: int = 0             # looks in a row that should have shown it and didn't
 
 
 @dataclass
@@ -69,7 +76,13 @@ class Precision:
     TOGETHER = 2.2      # rings that show within this many seconds belong to one throw: they come at
                         # once, but one of them often lands out of sight (live, Dec 22)
     SETTLED = 1.4       # seconds a throw is waited for at least before it's counted
-    GONE = 0.6          # seconds out of sight after which a ring isn't there any more
+    GONE = 0.6          # seconds out of sight after which a throw may be counted
+    MISSES = 4          # looks in a row at its place without it: it isn't there any more. Bees, light
+                        # and numbers cover rings: of 78 sets that lacked one ring live (Dec 23),
+                        # most had lost it from sight a second or more before its time was up
+    OVERTIME = 0.6      # seconds past LIFE by which a ring is surely gone: we don't know to the
+                        # tenth when it landed, so one we'd reach a little late is still tried
+    STAY = 1.0          # seconds to stay at the last ring
     FULL = 10           # stacks there can be
     LASTS = 60.0        # seconds the stacks last after the last one
     RENEW = 35.0        # with ten stacks, seconds before they run out to go for a set again: about
@@ -89,6 +102,7 @@ class Precision:
         self.sets = self.marks = self.thrown = 0
         self.here: Point = 0.0, 0.0
         self.due = -math.inf                    # when we last picked up Target Practice
+        self.last: tuple[float, float, float] = 0.0, 0.0, -math.inf     # ring that ended a set, and when
 
     def landing(self, now: float) -> bool:
         """Are there rings of a throw still to come into sight?"""
@@ -129,16 +143,24 @@ class Precision:
         """Ten stacks that will last a while: go for the purple rings alone."""
         return self.have(now) >= self.FULL and now - self.stacked_at < self.LASTS - self.RENEW
 
-    def look(self, found: list[tuple[float, float, str]], now: float) -> bool:
-        """``found``: (x, z, colour) of the rings in a look. True if there's a new one."""
+    def lying(self, r: Target, now: float) -> bool:
+        """Is this ring still there to be walked over, as far as we know?"""
+        return r.on is None and r.misses < self.MISSES and now < r.first + self.LIFE + self.OVERTIME
+
+    def look(self, found: list[tuple[float, float, str]], now: float, in_view=None) -> bool:
+        """``found``: (x, z, colour) of the rings in a look. True if there's a new one.
+        ``in_view(x, z)``: would the look have shown a ring there?"""
         new = False
         rings = [r for t in self.throws for r in t.rings]
+        if in_view is not None:
+            for r in rings:
+                r.misses += in_view(r.x, r.z)       # those we find start from 0 again
         for x, z, colour in found:
             near = min((r for r in rings if r.colour == colour),
                        key=lambda r: math.hypot(r.x - x, r.z - z), default=None)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 near.x, near.z = x, z
-                near.last, near.hits = now, near.hits + 1
+                near.last, near.hits, near.misses = now, near.hits + 1, 0
                 if near.on is not None and now - near.on > self.GREEN:
                     near.on = None      # it would have turned green: we ran past it
                 continue
@@ -159,16 +181,29 @@ class Precision:
         got, self.here = [], (x, z)
         for t in self.throws:
             for r in t.rings:
-                if r.on is None and now - r.last < self.GONE \
-                        and beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
+                if self.lying(r, now) and beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
                     r.on = now
                     got.append(r)
+                    if sum(o.on is not None for o in t.rings) == 3 \
+                            or r.colour == "purple" and self.marks_only(now):
+                        self.last = r.x, r.z, now
         return got
+
+    def staying(self, now: float) -> Point | None:
+        """The last ring of a set, for as long as we stay there."""
+        x, z, at = self.last
+        return (x, z) if now - at < self.STAY else None
+
+    def missing(self, now: float) -> bool:
+        """Have we been on all the rings we saw of a throw, with one still to be found?"""
+        return any(len(t.rings) < 3 and now - t.at < self.LIFE and all(r.on is not None for r in t.rings)
+                   for t in self.throws) and not self.marks_only(now)
 
     def _settle(self, now: float) -> None:
         """Count what a throw gave once its rings are gone."""
         for t in list(self.throws):
-            if now - max(r.last for r in t.rings) < self.GONE or now - t.at < self.SETTLED:
+            if now - max(r.last for r in t.rings) < self.GONE or now - t.at < self.SETTLED \
+                    or any(self.lying(r, now) for r in t.rings):
                 continue
             self.throws.remove(t)
             on = [r.colour for r in t.rings if r.on is not None]
@@ -188,7 +223,7 @@ class Precision:
         best, order = 0.0, []
         only = self.marks_only(now)
         for t in self.throws:
-            lying = [r for r in t.rings if r.on is None and now - r.last < self.GONE]
+            lying = [r for r in t.rings if self.lying(r, now)]
             open_ = [r for r in lying if beside((r.x, r.z), self.here, here) > self.SURE]
             on = sum(r.on is not None for r in t.rings) + len(lying) - len(open_)
             if only:
@@ -201,21 +236,22 @@ class Precision:
         return order
 
     def _value(self, perm, on: int, only: bool, seen: int, here, heading, speed, now) -> float:
-        t, at, way = now + self.LATE, here, heading
+        t, at, way, sure = now + self.LATE, here, heading, 1.0
         for r in perm:
             t += max(0.0, walk(at, (r.x, r.z)) - self.TOUCH) / max(speed, 1.0)
             new = _toward(at, (r.x, r.z))
             t += self.TURN * (new != way)
-            if t > r.first + self.LIFE:
+            sure = min(sure, 1 - (t - r.first - self.LIFE) / self.OVERTIME)
+            if sure <= 0:
                 return 0.0
             at, way = (r.x, r.z), new
         if only:
-            return 3.0
+            return 3.0 * sure
         # One ring is a Focus token; the third is what the walk is for. While
         # some haven't shown yet, what we've got may still become a set.
         done = on + len(perm)
         lost = seen - done
-        return done * 1.0 + (3.0 if done >= 3 else 0.8 if not lost else 0.0) - 0.1 * (t - now)
+        return sure * (done + (3.0 if done >= 3 else 0.8 if not lost else 0.0)) - 0.1 * (t - now)
 
 
 @dataclass

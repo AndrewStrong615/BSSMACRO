@@ -382,7 +382,10 @@ class Roamer:
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
     HOLD = 0.3              # seconds a heading is kept before a mere correction
+    BY_RING = 8.0           # studs from the last ring of a set within which to take tokens before going on
+    ON_IT = 5.0             # this near its middle is on it, when we stand there
     SWITCH = 1.5            # how much better another token must be to turn off for it
+    FIRST_RATE = 100        # tokens with a priority over this are worth turning off for at once
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
@@ -552,6 +555,14 @@ class Roamer:
         x, z = self._gone_at(when - max(0.0, self.late - self.PICTURE))
         return self.mover.x + self.behind[0] + x - self.gone[0], \
             self.mover.z + self.behind[1] + z - self.gone[1]
+
+    def _go(self) -> None:
+        if not self.path and self.out is None and not self.homing and self.ai.precise \
+                and self.precision.staying(self.now()):
+            self._keys(set())
+            self.replan = True      # until the second is over
+        else:
+            self._steer()
 
     def _steer(self) -> None:
         """Hold one of the eight headings until it has taken us where it can.
@@ -1042,7 +1053,13 @@ class Roamer:
             self.precision.bar(*look.stacks, look.at)
         # Not knowing our place, we'd put them 10 studs off and run after nothing.
         rings = [(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings] if self.tracked else []
-        if self.precision.look([r for r in rings if self._in_reach(*r[:2])], look.at) \
+        wide, high = self._sight(look)
+
+        def in_view(x: float, z: float) -> bool:
+            return abs(x - pose[0]) < wide and abs(z - pose[1]) < high
+
+        if self.precision.look([r for r in rings if self._in_reach(*r[:2])], look.at,
+                               in_view if self.tracked and look.zoom < self.RINGS else None) \
                 or self.precision.throws:
             self.replan = True
         if self.tracked:
@@ -1096,6 +1113,13 @@ class Roamer:
             self.zoom_outs += 1
             self.wrong_size = wrong
             self.inp.key_down("o")
+
+    @staticmethod
+    def _sight(look) -> tuple[float, float]:
+        """How far to the sides and up and down of us a look surely shows a ring, in studs."""
+        v, (h, w) = vision.view(), look.full.shape[:2]
+        per_px = v["studs_per_pixel"] * 2560 / w / look.zoom
+        return 0.46 * w * per_px, 0.40 * h * per_px / v["vscale"]
 
     def _in_reach(self, x: float, z: float) -> bool:
         """Can a ring be stepped on from inside the field? Those thrown past its
@@ -1461,7 +1485,7 @@ class Roamer:
             return
         self.lost_way = 0
         speed = self._speed()
-        if self._go_for_rings(here) or self._await_rings(here):
+        if self._go_for_rings(here) or self._stay(here) or self._await_rings(here):
             return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near = []
@@ -1483,7 +1507,10 @@ class Roamer:
             going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal).worth
         tour = self.tours.plan(near, here, self.heading, speed)
         order = tour.order
-        if self.goal is not None and self.path and tour.worth < self.SWITCH * going_on \
+        # For Target Practice or a link we turn off at once, whatever we were after.
+        better = bool(order) and self.goal is not None \
+            and self.prio.get(order[0].kind, 0) > max(self.FIRST_RATE, self.prio.get(self.goal.kind, 0))
+        if self.goal is not None and self.path and not better and tour.worth < self.SWITCH * going_on \
                 and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
                         for p in self.path) and self._way_is_safe():
             return                      # what we're doing is about as good: keep to it
@@ -1529,11 +1556,28 @@ class Roamer:
         self.goal, self.path = None, path
         return True
 
+    def _stay(self, here) -> bool:
+        """A second at the last ring of a set (andrew, Dec 23): take the tokens
+        that lie right there, or else stand on it."""
+        ring = self.precision.staying(self.now()) if self.ai.precise else None
+        if ring is None:
+            return False
+        near = [s for s in self.memory.spots if s.hits >= 2 and s.tries < 3
+                and math.dist((s.x, s.z), ring) <= self.BY_RING]
+        to = min(near, key=lambda s: math.dist((s.x, s.z), here), default=None)
+        spot = self.map.nearest_safe(*(ring if to is None else (to.x, to.z)))
+        self.goal = to
+        # We run on a few studs after letting go, and that's still by the ring.
+        self.path = [] if to is None and math.dist(self._run_on(), spot) <= self.ON_IT \
+            else self.map.route(here, spot, self.heading) or [spot]
+        return True
+
     def _await_rings(self, here) -> bool:
         """Make for the middle while the rings we've just set off are landing:
         they come down up to 45 studs away, and running on to the next token
         took us away from half of them."""
-        if not self.ai.precise or not self.precision.landing(self.now()):
+        if not self.ai.precise or not (self.precision.landing(self.now())
+                                       or self.precision.missing(self.now())):
             return False
         to = self.map.nearest_safe(*self.map.middle)
         if math.dist(here, to) < 6.0:
@@ -1706,10 +1750,10 @@ class Roamer:
             self.came.append(here)
         if self.replan:
             self._plan()
-        self._steer()
+        self._go()
         if self.replan and not self.path:       # got there: straight on to the next thing
             self._plan()
-            self._steer()
+            self._go()
         self.game.control.sleep(self.TICK)
 
     def _home_start(self) -> tuple[float, float]:
@@ -1805,11 +1849,15 @@ class Roamer:
         (simulator, Dec 22)."""
         self._keys(set())
         still, until = self.now() + self.STOPPED, self.now() + 1.0
-        while self.now() < until:
+        seen = False
+        # With the screen stalled there's nothing to go by yet: spider's walk home
+        # began 8 studs off as it stalled right then (simulator).
+        while self.now() < until or not seen and self.now() < until + 1.5:
             look = self.eyes.poll()
             if look is not None:
                 self._seen(look)
-                if self.tracked and look.at >= still:
+                seen = look.at >= still
+                if self.tracked and seen:
                     return
             if self.eyes.idle:
                 self.eyes.start(self._see)
@@ -1845,6 +1893,8 @@ class Roamer:
                 and (self.usual is not None or self.start is not None or not self.drifted) \
                 and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
+            self.trip.saturator_at_start = \
+                math.dist((sx, sz), self.start or (0.0, 0.0)) <= self.NEAR
             self.trip.apart = self.memory.apart
             self.mover.x -= sx          # from here on that's (0, 0)
             self.mover.z -= sz

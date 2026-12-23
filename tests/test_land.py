@@ -239,11 +239,22 @@ def test_zooms_out_after_landing_under_a_plant():
     ("blue flower", 6402),  # the usual spot lay past the part of the field we had seen
     ("spider", 6401),       # held by the field's side; the zoom read a hair different each look
     ("coconut", 6401),      # stood under a palm, and up close one red flower looked like another field
+    ("cactus", 6800),       # landed on pumpkin with but a strip of cactus in sight
+    ("pumpkin", 6803),      # went for the saturator, 40 studs from where the way home starts
 ])
 def test_everything_hard_at_once(field, seed):
     world = sim.World.live(beside=20.0, near=1.2, haste_every=4.0, haste=9, haste_unseen=0.2,
                            see_seconds=0.27, picture_lag=0.06, hiccups=0.02)
     score = sim.run_trip(field, world=world, minutes=0.6, seed=seed)
+    assert not score.left and not score.astray, score.story
+
+
+def test_waits_for_the_screen_before_the_walk_home():
+    # In a honeystorm the screen stalled for a second just as we stopped there.
+    world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
+                           haste_unseen=0.2, see_seconds=0.27, picture_lag=0.06, hiccups=0.02,
+                           storm=1.0)
+    score = sim.run_trip("spider", world=world, minutes=0.6, seed=7300)
     assert not score.left and not score.astray, score.story
 
 
