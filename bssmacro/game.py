@@ -31,6 +31,7 @@ from .core.input import InputBackend
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
+    Route,
     RouteBlocked,
     RouteBook,
     RouteError,
@@ -448,13 +449,19 @@ class Game:
         # pine tree) the cannon missed, then the walk was blocked, and the
         # field was given up without another walk.
         tries, attempt, blocked_extra = 2, 0, False
+        rescue, rescued = None, False
         while attempt < tries:
             attempt += 1
             # A cannon landing that misses the field (live: clover's lands
             # against the hedge) won't do better the second time: walk.
             walk = field_name in self.cannon_missed_fields
             try:
-                travelled = self.travel(route, walk=walk)
+                if rescue is not None:
+                    played, rescue = rescue, None   # once, even if it's blocked
+                    self._play(played)
+                    travelled = True
+                else:
+                    travelled = self.travel(route, walk=walk)
             except RouteBlocked as exc:
                 log.warning("%s.", exc)
                 self.stats.add("blocked routes")
@@ -499,6 +506,14 @@ class Game:
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
                            and self.routes.get(f"{route}_cannon") is not None
                            and self.routes.get(route) is not None)
+            cannon_route = self.routes.get(f"{route}_cannon") if cannon_used else None
+            if cannon_route is not None and getattr(cannon_route, "rescue", None) and not rescued:
+                log.warning("The cannon landing missed %s; trying the landing rescue.", field_name)
+                self.stats.add("landing rescues")
+                rescued, attempt = True, attempt - 1
+                rescue = Route(name=f"{cannon_route.name}_rescue", steps=cannon_route.rescue,
+                               units=cannon_route.units, start="field", builtin=cannon_route.builtin)
+                continue
             retry = "; trying again"
             if cannon_used:
                 self.cannon_missed_fields.add(field_name)
