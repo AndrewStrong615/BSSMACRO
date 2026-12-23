@@ -1210,3 +1210,24 @@ def test_a_lost_hive_search_gives_up_in_time(make_game, monkeypatch, caplog):
     assert "Couldn't find our hive in 30 s; resetting." in caplog.text
     assert game.control.now() - start < game_module.HIVE_SEARCH_SECONDS + 15
     assert game._hive_search_ends is None
+
+
+def test_an_amulet_popup_is_closed_with_keep_old(make_game):
+    """Live (round all9) a Stick Bug amulet popup sat mid-screen for the
+    rest of the round; the search walked past our pad under it."""
+    from bssmacro.core import vision
+
+    plain = blank_frame(w=2560, h=1600, value=60)
+    assert vision.amulet_keep_old(plain) is None
+    popup = vision.draw_amulet_popup(plain)
+    x, y = vision.amulet_keep_old(popup)
+    assert 0.45 * 2560 < x < 0.53 * 2560 and 0.50 * 1600 < y < 0.53 * 1600
+    game = make_game(frame_fn=lambda: popup)
+    clicks = []
+    game.click_in_window = lambda cx, cy: clicks.append((cx, cy))
+    game.read_text = lambda img: "+175,000 Capacity +50,000 Capacity"
+    assert game.close_reward_popup(popup)
+    assert clicks == [(x, y)]
+    game.cfg.character.amulet_popup = "leave"
+    assert not game.close_reward_popup(popup)
+    assert clicks == [(x, y)]

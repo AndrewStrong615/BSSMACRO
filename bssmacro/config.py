@@ -277,6 +277,7 @@ class CharacterSettings:
     has_glider: bool = False
     shift_lock: bool = False
     key_delay: float = 0.03
+    amulet_popup: str = "keep_old"  # keep_old: close amulet reward popups with Keep Old; leave
 
 
 @dataclass
@@ -352,6 +353,8 @@ class Config:
             problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
         if self.ai.style not in AI_STYLES:
             problems.append(f"AI style must be smart or hop, not '{self.ai.style}'.")
+        if self.character.amulet_popup not in ("keep_old", "leave"):
+            problems.append("character.amulet_popup must be keep_old or leave.")
         if self.character.move_method not in ("cannon", "walk"):
             problems.append("Move method must be cannon or walk.")
         for p in self.planters.planters:
