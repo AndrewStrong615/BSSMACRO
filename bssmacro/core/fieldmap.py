@@ -59,6 +59,7 @@ class FieldMap:
     STOOD = 15          # looks in a row on one, with no other near, that settle it too
     SETTLING = 60       # looks after which the field we're on is ours, whatever its colour
     EDGE_SEEN = 0.4     # share of an edge that must show for a field's middle to be known
+    DARK = 8            # looks that could not tell what a square is, and it is no flowers
     EDGE_WORTH = 5.0    # squares of flowers that one of its edge is worth
     PLAIN_IN = 0.4      # ... and how much one of plain ground in it counts against a box
     AS_GOOD = 100.0     # ... and by how many one box must suit better than those elsewhere
@@ -91,6 +92,7 @@ class FieldMap:
         self.now = 0.0
         self._mob: np.ndarray | None = None     # squares kept clear of a mob
         self.plain = np.zeros((SIZE, SIZE), np.float32)     # how often each square was plain
+        self.dark = np.zeros((SIZE, SIZE), np.float32)      # and how often nothing could tell
         self.looks = 0
         self.odd_looks = 0
         self.restarts = 0
@@ -153,6 +155,9 @@ class FieldMap:
         self.plain[seen & (mean < -0.5)] += 1
         self.plain[seen & (mean > 0.5)] -= 0.25
         np.clip(self.plain, 0, 20, out=self.plain)
+        self.dark[self._spread((np.where(ground == 0, 1.0, 0.0), *self.view[1:]), pose)[3]] += 1
+        self.dark[seen & (mean > 0.5)] -= 3
+        np.clip(self.dark, 0, 20, out=self.dark)
         self.looks += 1
         self._safe = self._field = None
         if self.white is not None:
@@ -433,6 +438,7 @@ class FieldMap:
         """Forget the ground: read the field round ``pose`` afresh."""
         self.votes[:] = 0.0
         self.plain[:] = 0.0
+        self.dark[:] = 0.0
         self.pale[:] = 0.0
         self.tint[:] = 0.0
         self.other = None
@@ -596,8 +602,12 @@ class FieldMap:
         """The middle of our field, from its edges and its size, each way None
         if we haven't seen enough edge to say. Unlike ``middle`` it doesn't
         shift with how much of the field we have seen."""
-        ours, plain = self.field, self.votes < -0.2
-        others = (self.votes > 0.2) & ~ours         # ``field`` may have been cut short
+        # By night nothing tells grass from flowers used up, but those were seen
+        # as flowers first. Blue flower's middle was 18 studs off for the strip
+        # of grass above it (simulator).
+        grass = (self.dark >= self.DARK) & (self.votes < 1.0)
+        ours, plain = self.field & ~grass, (self.votes < -0.2) | grass
+        others = (self.votes > 0.2) & ~ours & ~grass    # ``field`` may have been cut short
         if self.other is not None:
             others &= ~self.other
         b, a = (int(round(s / CELL)) for s in self.size)
@@ -642,7 +652,11 @@ class FieldMap:
             return home
         rows, cols = np.nonzero(flowers & (stats[lab, vision.cv2.CC_STAT_AREA] >= 60))
         far = (rows - home[0]) ** 2 + (cols - home[1]) ** 2
-        if not len(far) or far.min() > (30 / CELL) ** 2:
+        # A mushroom hid pepper's nearest flowers from us, and we stood beside the
+        # field all trip when 30 studs was as far as we looked (simulator). The
+        # first two looks may be from too close by, and 50 studs then are only 10.
+        reach = 50 if self.looks > 2 else 30
+        if not len(far) or far.min() > (reach / CELL) ** 2:
             return home
         i = int(np.argmin(far))
         return int(rows[i]), int(cols[i])
