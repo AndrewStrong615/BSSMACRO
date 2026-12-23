@@ -79,6 +79,7 @@ HIVE_SPACING_TILES = 9.2
 # the same distance forward after the diagonal, so the path ends where
 # Natro's does.
 RAMP_EXIT_BACK_TILES = 10.0
+RAMP_STEP_OFF_TILES = 3.0     # off the hive wall, round what blocks the walk to the ramp
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.USub: operator.neg, ast.UAdd: operator.pos,
@@ -129,10 +130,36 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
-def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int) -> None:
-    """Natro's ramp walk: into the hive wall, then along the row to the ramp."""
-    mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
-    mover.hold(["d"], (HIVE_SPACING_TILES * hive_slot - 4) * STUDS_PER_TILE / walkspeed)
+def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> None:
+    """Natro's ramp walk: into the hive wall, then along the row to the ramp.
+
+    With ``watch`` (a BlockWatch factory): live (Dec 22) the walk along the
+    row now and then stuck on the board in front of hive 1, short of the
+    ramp, and the cannon try failed. Blocked with tiles still to go, step
+    back off the wall, walk the rest, and press into the wall again.
+    """
+    tile = STUDS_PER_TILE / walkspeed
+    mover.hold(["w"], RAMP_FORWARD_TILES * tile)
+    along = (HIVE_SPACING_TILES * hive_slot - 4) * tile
+    if watch is None:
+        mover.hold(["d"], along)
+        return
+    guard, before = watch(), mover.guard
+    mover.guard = guard
+    try:
+        mover.hold(["d"], along)
+        return
+    except Blocked as stop:
+        left = max(0.0, along - stop.walked)
+    finally:
+        mover.guard = before
+    log.info("Blocked on the way to the ramp with %.1f tiles to go; stepping off the wall.",
+             left / tile)
+    if left / tile < 1.0:
+        return
+    mover.hold(["s"], RAMP_STEP_OFF_TILES * tile)
+    mover.hold(["d"], left)
+    mover.hold(["w"], RAMP_STEP_OFF_TILES * tile)
 
 
 class RouteError(RuntimeError):
@@ -265,7 +292,8 @@ class Route:
             control.check()
             self._step_no = getattr(self, "_step_no", 0) + 1
             if "ramp" in step:
-                walk_to_ramp(mover, walkspeed, names["hive_slot"])
+                walk_to_ramp(mover, walkspeed, names["hive_slot"],
+                             getattr(self, "_hooks", {}).get("watch"))
             elif "cannon" in step:
                 hook = getattr(self, "_hooks", {}).get("cannon")
                 if hook is None:

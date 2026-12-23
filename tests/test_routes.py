@@ -594,3 +594,18 @@ def test_block_watch_tells_walking_from_standing(clock):
         for _ in range(8):
             still()
             clock.sleep(0.25)
+
+
+def test_the_walk_to_the_ramp_steps_round_the_board_in_front_of_hive_1(clock, control, caplog):
+    from bssmacro.core.routes import walk_to_ramp
+
+    inp = FakeInput()
+    downs = []
+    real_down = inp.keys_down
+    inp.keys_down = lambda keys: (downs.append(tuple(keys)), real_down(keys))[1]
+    mover = Mover(inp, control, walkspeed=32)
+    with caplog.at_level(logging.INFO):
+        walk_to_ramp(mover, 32, 5, _watch_that_stands_still_after(clock, 2.0))
+    assert "Blocked on the way to the ramp" in caplog.text
+    assert downs[-3:] == [("s",), ("d",), ("w",)]
+    assert not inp.held
