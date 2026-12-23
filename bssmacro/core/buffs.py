@@ -44,7 +44,8 @@ _STACKS = {n: np.array([[(ord(c) - 109) / 8 for c in r] for r in rows], dtype=np
 
 _PICKED = np.array([[c != "." for c in r] for r in PRECISION], dtype=np.float32)
 _PICK = np.array([[max(0, ord(c) - 97) * 7.0 for c in r] for r in PRECISION], dtype=np.float32)
-PICK_MATCH = 0.8
+# In 487 pictures of a film with ten stacks 0.8 missed 32, 0.7 missed 8.
+PICK_MATCH = 0.7
 PICK_ROWS = 13          # from the top, where the pick hides how far the purple has drained
 
 
@@ -122,9 +123,10 @@ def read_precision(frame: np.ndarray) -> tuple[int, float]:
             break
         # The same dark shape on another colour is another buff.
         r, g, b = np.median(band[y : y + TILE, x + 3 : x + 9], axis=1).T
-        purple = (b > 1.3 * g) & (r > 1.15 * g)
-        if purple[-8:-3].all():
-            full = 8            # rows from the bottom that are still purple
+        # What shines through the drained part can be red: Pepper's big pepper.
+        purple = (b > 1.3 * g) & (r > 1.15 * g) & (b > 0.95 * r)
+        if purple[-6:-2].all():
+            full = 6            # rows from the bottom that are still purple
             while full < TILE and purple[-full - 1]:
                 full += 1
             left = 60.0 if full >= TILE - PICK_ROWS else 60.0 * full / TILE

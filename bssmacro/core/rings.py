@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
@@ -83,7 +84,8 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
     r = RADIUS * zoom / (VIEWS["overview"]["studs_per_pixel"] * 2560 / WIDTH)
     out: list[Ring] = []
     for colour, (low, high), least, fits in (
-            *((c, span, MATCH, _round) for c, span in COLOURS.items()),
+            ("orange", COLOURS["orange"], MATCH, _round),
+            ("purple", COLOURS["purple"], MATCH, partial(_round, seen=0.4)),
             ("orange", UNDER_LIGHT, CROSSED, _arcs)):
         mask = cv2.inRange(hsv, low, high)
         if k > 1:
@@ -94,7 +96,7 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
             continue
         mask = mask.astype(np.float32) / 255
         best, size = None, r
-        for part in (0.9, 1.0, 1.1) if fits is _round else (1.0,):
+        for part in (0.9, 1.0, 1.1) if fits is not _arcs else (1.0,):
             got = cv2.filter2D(mask, -1, _tools(r * part)[0], borderType=cv2.BORDER_CONSTANT)
             best = got if best is None else np.maximum(best, got)
         for _ in range(10):
@@ -109,9 +111,10 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
     return out
 
 
-def _round(mask: np.ndarray, x: int, y: int, r: float) -> bool:
+def _round(mask: np.ndarray, x: int, y: int, r: float, seen: float = 0.0) -> bool:
     """Whether there's colour all the way round and only there. One quarter
-    may be hidden: bees and rings of light fly over them."""
+    may be hidden: bees and rings of light fly over them. ``seen`` is how much of
+    that one must show: goo and balloons pass for purple rings without it."""
     _k, n, quarters, inside, around, parts = _tools(r)
     padded = cv2.copyMakeBorder(mask, n, n, n, n, cv2.BORDER_CONSTANT)
     part = padded[y:y + 2 * n + 1, x:x + 2 * n + 1]
@@ -120,7 +123,7 @@ def _round(mask: np.ndarray, x: int, y: int, r: float) -> bool:
     if sum(part[p].mean() < 0.35 for p in parts) < 3:
         return False                # no gaps between arcs: a coin, a mushroom
     shares = sorted(float(part[q].mean()) for q in quarters)
-    return shares[0] >= QUARTER * 0.4 and shares[1] >= QUARTER
+    return shares[0] >= QUARTER * seen and shares[1] >= QUARTER
 
 
 _turn = np.arange(72) * np.pi / 36

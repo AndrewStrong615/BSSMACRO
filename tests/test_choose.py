@@ -143,11 +143,24 @@ def test_a_full_looking_icon_does_not_make_the_stacks_last_longer():
     p = Precision()
     p.bar(9, 60.0, 0.0)
     p.bar(10, 60.0, 5.0)            # one more: a full set just now
-    for t in range(6, 36):
+    for t in range(6, 29):
         p.bar(10, 60.0, float(t))   # the red pepper shines through
-    assert p.marks_only(35.0) and not p.marks_only(41.0)
+    assert p.marks_only(29.0) and not p.marks_only(31.0)
     p.stacked_at = 41.0             # a full set of ours
     p.bar(10, 25.0, 41.5)           # the bar from before it
     assert p.marks_only(42.0)
     p.bar(10, 20.0, 50.0)           # it wasn't one after all
     assert p.have(50.0) == 10 and not p.marks_only(50.0)
+
+
+def test_one_misread_count_is_not_a_new_start():
+    p = Precision()
+    p.bar(9, 60.0, 0.0)
+    p.bar(10, 60.0, 5.0)
+    p.bar(1, 60.0, 20.0)
+    assert p.have(20.0) == 10
+    p.bar(10, 60.0, 21.0)
+    assert not p.marks_only(31.0)       # no new stack since 5.0
+    for t in (32.0, 33.0, 34.0):
+        p.bar(2, 60.0, t)
+    assert p.have(34.0) == 2            # said three times: so it is
