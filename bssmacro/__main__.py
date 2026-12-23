@@ -276,6 +276,20 @@ def cmd_replay(args) -> int:
     return 0
 
 
+def cmd_simulate(args) -> int:
+    """Walk the real gatherer on the traced fields, without Roblox."""
+    from .training import lands, sim
+
+    unknown = [f for f in args.fields if f not in lands.LANDS]
+    if unknown:
+        print(f"No such field: {', '.join(unknown)}. There are: {', '.join(lands.LANDS)}")
+        return 2
+    print(sim.ranking(sim.run_fields(args.fields or None, Config.load(args.preset),
+                                     sim.World.live(), args.minutes, args.trips, args.seed,
+                                     args.workers)))
+    return 0
+
+
 def cmd_round(args) -> int:
     """Play a live round that stops by itself, and score it."""
     from . import constants
@@ -432,6 +446,13 @@ def main(argv: list[str] | None = None) -> int:
     rep.add_argument("--trips", type=int, default=2, help="pretend trips per field (0 = none)")
     rep.add_argument("--minutes", type=float, default=2.0)
     rep.add_argument("--workers", type=int, default=2)
+    smu = sub.add_parser("simulate", help="walk all 17 fields without Roblox, and rank them by how "
+                                          "often the field is lost")
+    smu.add_argument("fields", nargs="*", help="only these fields")
+    smu.add_argument("--trips", type=int, default=4, help="trips per field")
+    smu.add_argument("--minutes", type=float, default=2.0, help="minutes in the field per trip")
+    smu.add_argument("--seed", type=int, default=0, help="another number gives other trips")
+    smu.add_argument("--workers", type=int, default=2, help="trips at a time")
     rnd = sub.add_parser("round", help="play a live test round, score it, and stop")
     rnd.add_argument("fields", nargs="*", help="only these fields")
     rnd.add_argument("--all", action="store_true", help="all 17 fields")
@@ -460,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
-                "replay": cmd_replay, "round": cmd_round, "scoreboard": cmd_scoreboard,
+                "replay": cmd_replay, "round": cmd_round, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
                 "cases": cmd_cases, "release": cmd_release,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)

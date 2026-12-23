@@ -6,6 +6,7 @@ from collections import deque
 import numpy as np
 import pytest
 
+from bssmacro.config import Config
 from bssmacro.core import vision
 from bssmacro.core.fieldmap import HALF, FieldMap
 from bssmacro.core.groundmosaic import GroundMosaic
@@ -254,6 +255,13 @@ def test_waking_up_at_the_hive_ends_the_trip():
         _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
 
 
+def test_few_flowers_where_we_know_our_place_is_not_the_hive():
+    # Used up round us, by night, on blue flower (simulator, Dec 22).
+    _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(100)])
+    with pytest.raises(LeaveField):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(150)])
+
+
 def test_falling_into_another_field_ends_the_trip():
     here = [(t / 5, 0.5, CLOVER, False, True) for t in range(50)]
     _lost(here + [(t / 5, 0.5, CLOVER, False, False) for t in range(50, 150)])    # ours, badly placed
@@ -471,8 +479,6 @@ def test_a_close_camera_shows_as_many_flowers():
 def test_not_knowing_its_place_it_goes_back_to_where_it_did():
     from types import SimpleNamespace
 
-    from bssmacro.config import Config
-
     game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
                            mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
     r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
@@ -488,6 +494,19 @@ def test_not_knowing_its_place_it_goes_back_to_where_it_did():
 
 def test_plain_ground_shows_no_zoom():
     assert vision.zooms(np.full((764, 1280, 3), (80, 140, 55), np.uint8)) == [1.0]
+
+
+def test_a_field_far_below_is_not_a_close_camera():
+    # Strawberry's flowers, seen from cactus, passed for ours from close by.
+    from bssmacro.training.land import LandField
+
+    cv2 = pytest.importorskip("cv2")
+    flat = vision.flatten(LandField("clover", Config(), sim.World.live(night=0.0, storm=0.0), 1).frame())
+    h, w = flat.shape[:2]
+    small = cv2.resize(flat, None, fx=0.56, fy=0.56, interpolation=cv2.INTER_AREA)
+    far = np.tile(small, (2, 2, 1))[:h, :w]
+    near, *others = vision.zooms(far)
+    assert near == 1.0 and others == [pytest.approx(0.56, abs=0.03)]
 
 
 def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
@@ -545,7 +564,7 @@ def test_going_back_to_the_start_follows_the_map():
         clock[0] += 0.1
         r.mover.offset = r.map.nearest_safe(0, 0) if clock[0] > 1.5 else (10.0, -20.0)
 
-    r.step = step
+    r.step, r._settle = step, lambda: None
     r._go_home()
     assert clock[0] < 3.0
 
@@ -584,7 +603,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
         k = min(1.0, 3.0 / max(d, 1e-6))
         r.mover.offset = x + (to[0] - x) * k, z + (to[1] - z) * k
 
-    r.step = step
+    r.step, r._settle = step, lambda: None
     r._go_home()
     assert math.hypot(*r.mover.offset) <= 2.5 and near[0] is False and r.dash
     assert clock[0] < 5.0
@@ -765,12 +784,13 @@ def test_a_drop_in_haste_is_believed_when_the_walking_shows_it():
 
     from bssmacro.core.buffs import SpeedBuffs
 
-    said = []
+    said, denied = [], []
     speed = SimpleNamespace(doubt=SpeedBuffs(0), buffs=SpeedBuffs(8), walkspeed=33.0,
-                            believe=lambda: said.append(1))
+                            believe=lambda: said.append(1), deny=lambda: denied.append(1))
     r = Roamer.__new__(Roamer)
     r.mover, r.slow = SimpleNamespace(speed=speed), 0
     assert r._slowed(1.0) and r._slowed(0.55) and r._slowed(0.95) and not said
+    assert len(denied) == 2             # as fast as ever: a misread
     assert r._slowed(0.55) and r._slowed(0.6) and said == [1]
     speed.doubt = None
     assert not r._slowed(0.5)
@@ -820,3 +840,53 @@ def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
 
     assert 5.0 <= ends(1.0) < 5.3
     assert 10.0 <= ends(3.4) < 10.3
+
+
+def _walker(clock, walkspeed=33.0):
+    """A walker on a wide open field whose clock and steps we set by hand."""
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
+    game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
+    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0), "mushroom", None, looker=object(), eyes=object())
+    seen(field_frame(-60, 60, 60, -60), m=r.map)
+    r.start, r.tracked_at = (0.0, 0.0), 0.0
+    return r
+
+
+def test_it_turns_where_the_leg_ends_however_short_the_leg_was():
+    clock = [10.0]
+    r = _walker(clock)
+    r._run_on = lambda: (0.0, 0.0)
+    # Just turned right, and the token beside us is now straight up: go up now,
+    # not once this heading has been held long enough.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(0.0, 12.0)]
+    r._steer()
+    assert r.heading == (0, 1)
+    # Still well to the right of us as well as up: that can wait a moment.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(8.0, 12.0)]
+    r._steer()
+    assert r.heading == (1, 0)
+
+
+@pytest.mark.parametrize("late", [0.0, 0.1, 0.16])
+def test_it_learns_how_late_the_picture_shows_a_key(late):
+    clock = [0.0]
+    r = _walker(clock)
+    steps, x, z = [(0.0, 0.0, 0.0)], 0.0, 0.0
+    for i in range(1, 600):                     # turn a corner every 0.4 s, for 18 s
+        t = i * 0.03
+        way = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(t / 0.4) % 4]
+        x, z = x + way[0] * 33 * 0.03, z + way[1] * 33 * 0.03
+        steps.append((t, x, z))
+        r.trail.append((t, x, z))
+        r.keys_at = t - t % 0.4
+        if i % 4 == 0:
+            then = min(steps, key=lambda s: abs(s[0] - (t - late)))
+            r._how_late(t, then[1:])
+    assert r.late == pytest.approx(late, abs=0.021)
