@@ -139,7 +139,7 @@ class View:
     middle: tuple | None = None # studs from us to the middle of stump's round field
     crab: tuple | None = None   # between the Coconut Crab's eyes
     rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
-    stacks: int | None = None   # of Precision, by the buff bar; None if not looked at
+    stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
 
 
 class Eyes(Worker):
@@ -791,7 +791,7 @@ class Roamer:
         if self.tracked and look.zoom < self.CLOSE:
             self.clear = [c for c in self.clear if math.dist(c, pose) >= 8.0][-7:] + [pose]
         if look.stacks is not None:
-            self.precision.bar(look.stacks, look.at)
+            self.precision.bar(*look.stacks, look.at)
         if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings], look.at) \
                 or self.precision.throws:
             self.replan = True

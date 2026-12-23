@@ -838,7 +838,7 @@ def _walker(clock, walkspeed=33.0):
     keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
     game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
                            mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
-    r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
+    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0), "mushroom", None, looker=object(), eyes=object())
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at = (0.0, 0.0), 0.0
     return r

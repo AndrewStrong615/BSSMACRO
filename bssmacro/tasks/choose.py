@@ -6,7 +6,8 @@ worth walking to.
 **Targets of the Precise Bee.** Taking a Target Practice token throws three
 rings on the flowers for about 2.5 seconds (see core/rings.py). All three
 walked over give a stack of Precision (+2% super-crit, ten at most, gone a
-minute after the last one). With a gifted bee, only the purple one walked over
+minute after the last one: each new one renews them all, seen in films of
+Revolution at ten stacks). With a gifted bee, only the purple one walked over
 gives a Precise Mark instead: +7% crit and super-crit while we stand by it. So
 we collect stacks until there are ten, then go for the marks, with a full set
 in between in time to keep the ten (andrew, Dec 22).
@@ -82,11 +83,12 @@ class Precision:
             self.stacks = 0
         return self.stacks
 
-    def bar(self, stacks: int, now: float) -> None:
-        """``stacks`` the buff bar shows; 0 if its icon isn't there."""
+    def bar(self, stacks: int, left: float, now: float) -> None:
+        """``stacks`` the buff bar shows, 0 if its icon isn't there, and the
+        seconds ``left`` of them, 60 for anything over 40."""
         if stacks:
-            if stacks > self.stacks:
-                self.stacked_at = now
+            since = now - self.LASTS + left
+            self.stacked_at = since if left < 40 else max(self.stacked_at, now - 20)
             self.stacks, self.shown_at = stacks, now
         elif self.shown_at is not None and now - max(self.shown_at, self.stacked_at) > self.HIDDEN:
             self.stacks = 0     # we can read it, and it's gone

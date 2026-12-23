@@ -125,14 +125,13 @@ def test_walking_goes_along_diagonals_and_straights():
 
 def test_the_buff_bar_has_the_last_word_on_stacks():
     p = Precision(stacks=3, at=0.0)
-    p.bar(0, 1.0)
+    p.bar(0, 0.0, 1.0)
     assert p.have(1.0) == 3         # never seen the icon: go by our count
-    p.bar(10, 2.0)
+    p.bar(10, 60.0, 2.0)
     assert p.have(2.0) == 10 and p.marks_only(2.0)
-    p.bar(0, 4.0)
+    p.bar(0, 0.0, 4.0)
     assert p.have(4.0) == 10        # the bar is shifting
-    p.bar(0, 8.0)
+    p.bar(0, 0.0, 8.0)
     assert p.have(8.0) == 0
-    p.bar(4, 9.0)
-    p.bar(4, 80.0)
-    assert p.have(80.0) == 4        # it's still there, whatever our clock says
+    p.bar(10, 20.0, 80.0)
+    assert p.have(80.0) == 10 and not p.marks_only(80.0)    # time for a full set again
