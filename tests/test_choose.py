@@ -195,3 +195,19 @@ def test_the_log_says_what_became_of_a_throw(caplog):
     _run(Precision(), RINGS, 0.0)
     line = next(r.getMessage() for r in caplog.records if "A throw of rings" in r.getMessage())
     assert "orange 10 studs off" in line and "purple 30 studs off" in line and "on it at" in line
+
+
+def test_a_ring_beside_the_hotbar_is_seen():
+    # The strip was black for the ground checks' sake, and one ring in 16 lay there (live, Dec 22).
+    from bssmacro.core.rings import find_rings
+
+    frame = _screen(0, at=(200, 610))
+    vision.set_view("overview")
+    try:
+        whole = vision.flatten(frame, whole=True)
+        assert [r.colour for r in find_rings(whole)] == ["orange"]
+        assert not find_rings(vision.above_hotbar(whole))
+        off = np.abs(vision.above_hotbar(whole).astype(int) - vision.flatten(frame)).max(axis=(1, 2))
+        assert np.count_nonzero(off) <= 1       # the ground checks get what they always got
+    finally:
+        vision.set_view("tilted")
