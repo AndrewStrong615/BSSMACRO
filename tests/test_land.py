@@ -227,6 +227,13 @@ def test_a_ledge_under_a_wall_is_no_field_by_night():
     assert not score.left, score.story
 
 
+def test_zooms_out_after_landing_under_a_plant():
+    world = sim.World.live(near=1.33, arrival_error=14, haste_every=4.0, haste=9, haste_unseen=0.15,
+                           see_seconds=0.24)
+    score = sim.run_trip("bamboo", world=world, minutes=0.4, seed=6105)
+    assert not score.left and not score.false_alarms, score.story
+
+
 def test_haste_that_builds_up_on_the_way():
     # Live, we arrive with none to three stacks and get one every ten seconds.
     world = sim.World.live(haste=9, haste_every=3.0, haste_unseen=0.15)
