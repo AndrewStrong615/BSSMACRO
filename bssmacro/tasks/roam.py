@@ -283,7 +283,8 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
-    LATE = 0.1              # seconds from a key press until the picture shows it: we run on meanwhile
+    LATE = 0.06             # seconds from a key press until the picture shows it, to begin with
+    LATES = tuple(n * 0.02 for n in range(11))      # ... and what it may turn out to be
     CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
@@ -358,6 +359,9 @@ class Roamer:
         self.trail: deque = deque([(now, 0.0, 0.0)], maxlen=80)     # ... and when
         self.gone_then = (0.0, 0.0)                 # as of the last look
         self.since = (0.0, 0.0)                     # how far we've come since the last look
+        self.late = self.LATE
+        self.lates = np.array([5.0 * abs(t - self.LATE) / 0.02 for t in self.LATES])
+        self.fix: tuple | None = None               # when and where a look last showed our place
         self.keys_at = now                          # when the held keys last changed
         self.slow = 0                               # looks that say a drop in speed is real
         self.pace = 1.0                             # how fast we really walk, to how fast we should
@@ -464,7 +468,11 @@ class Roamer:
                     else (0, int(math.copysign(1, dz)))
             if want != self.heading:
                 # A correction can wait a moment; leaving the field can't.
-                if n and self.now() - self.turned < self.HOLD and self._clear_ahead():
+                # So can't turning off where this leg ends: holding on ran us 15
+                # studs past a token in haste, and back, and past it again, 50
+                # times a minute live (Dec 22) and for 4 seconds round one token.
+                over = hx and dx * hx <= self.ASIDE or hz and dz * hz <= self.ASIDE
+                if n and not over and self.now() - self.turned < self.HOLD and self._clear_ahead():
                     break
                 self.heading, self.turned = want, self.now()
             break
@@ -494,12 +502,26 @@ class Roamer:
         more past where the last picture has us, and turning only once we were
         there took us over spider's edge (simulator, Dec 22) and 6 studs past
         the last safe square on cactus (live)."""
+        # We count our steps from the moment a key goes down. The last picture
+        # showed us without the steps the game still owed us then.
         x, z = self.mover.offset
-        n = math.hypot(*self.heading)
-        if not self.held or not n:
-            return x, z
-        far = self._speed() * self.LATE / n
-        return x + self.heading[0] * far, z + self.heading[1] * far
+        now, then = self._gone_at(self.looked_before), self._gone_at(self.looked_before - self.late)
+        return x + now[0] - then[0], z + now[1] - then[1]
+
+    def _how_late(self, now: float, at: tuple[float, float]) -> None:
+        """Learn how long the game takes to act on a key and show it: which
+        delay makes our steps fit the way the last two looks say we went. It
+        is different on every PC, and 0.04 s wrong costs a tenth of the tokens."""
+        was, self.fix = self.fix, (now, *at)
+        if was is None or not 0.0 < now - was[0] < 0.6 or now - self.keys_at > 1.0:
+            return
+        off = []
+        for late in self.LATES:
+            a, b = self._gone_at(was[0] - late), self._gone_at(now - late)
+            off.append(math.hypot(at[0] - was[1] - b[0] + a[0], at[1] - was[2] - b[1] + a[1]))
+        if max(off) - min(off) > 1.0:           # we turned: it shows
+            self.lates = self.lates * 0.97 + np.minimum(off, 8.0)
+            self.late = self.LATES[int(np.argmin(self.lates))]
 
     def _clear_ahead(self, studs: float = 9.0) -> bool:
         """Whether the way we're heading stays inside the field that far."""
@@ -628,6 +650,7 @@ class Roamer:
             return
         self.mover.x, self.mover.z = at[0] + self.since[0], at[1] + self.since[1]
         fresh = lost < 1.0
+        self._how_late(now, at)
         self.tracked, self.tracked_at = True, now
         if guessed:
             return
