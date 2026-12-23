@@ -100,7 +100,8 @@ def test_dying_to_the_coconut_crab_is_fine_but_nothing_else_is():
     def coconut(*walk, **more):
         return score_log(trip("coconut", 0, walk=walk, leaves="walked off the field", **more), ["coconut"])
 
-    for board in (coconut(died), coconut(crab, fell)):
+    hives = "Died: the hives are in sight, not the field."
+    for board in (coconut(died), coconut(hives), coconut(crab, fell)):
         assert board.rows[0].passed and not board.problems and not board.untested
         assert "Coconut Crab ended 1 trip;" in board.report()
     assert not coconut(fell).rows[0].passed

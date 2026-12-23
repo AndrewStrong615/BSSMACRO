@@ -202,3 +202,11 @@
   - 20261222-1820-7416d24 18:59:55
   frames: rounds/20261222-1820-7416d24/failures/185955-pineapple-stay
   state: fixed
+- id: coconut-stay-1222-2
+  field: coconut
+  check: stay
+  cause: the Coconut Crab killed us on arrival, logged as walking off the field
+  seen:
+  - 20261222-1935-85a49fe 20:42:37
+  frames: rounds/20261222-1935-85a49fe/film/coconut_off
+  state: fixed

@@ -479,7 +479,15 @@ def hive_score(frame: np.ndarray) -> float:
         if region.shape[0] >= tpl.shape[0] and region.shape[1] >= tpl.shape[1]:
             res = cv2.matchTemplate(region, tpl, cv2.TM_CCOEFF_NORMED)
             return float(max(0.0, res.max()))
-    hsv = to_hsv(region[::4, ::4])
+    return honey_gold(frame)
+
+
+def honey_gold(frame: np.ndarray) -> float:
+    """The share of honey-gold in the upper screen (0..1): 0.12-0.33 all round
+    the hives after a death on coconut, where there's none (live, Dec 22).
+    Yellow walls (bamboo) and a honeystorm have as much."""
+    h = frame.shape[0]
+    hsv = to_hsv(frame[int(h * 0.03):int(h * 0.35)][::4, ::4])
     gold = (hsv[..., 0] >= 28) & (hsv[..., 0] <= 55) & (hsv[..., 1] > 0.5) & (hsv[..., 2] > 0.55)
     return float(gold.mean())
 

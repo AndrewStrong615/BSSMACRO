@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import pytest
 
+from bssmacro.tasks.gather import LeaveField
+
 from . import film
 
 
@@ -144,3 +146,16 @@ def test_pineapple_goes_by_the_edges_it_sees(make_game, clock):
             assert r._flowers_way()[1] > 0.5
         if name in ("185949_146", "185955_392"):
             assert r.off_since is not None
+
+
+@pytest.mark.live_case("coconut-stay-1222-2")
+def test_coconut_calls_a_death_a_death(make_game, clock, caplog):
+    # The crab stood in the field when we arrived and killed us at 20:42:20.
+    folder = "rounds/20261222-1935-85a49fe/"
+    caplog.set_level("INFO")
+    with pytest.raises(LeaveField):
+        for name, r in film.play(make_game(), clock, "coconut", folder + "film/coconut_off",
+                                 folder + "macro.log", since="204219_9", until="204236_5"):
+            if name > "204224":
+                assert all(g > r.HIVES for g in r.golds), name     # by the hives, in every picture
+    assert "Died: the hives" in caplog.text or "No flowers in sight" in caplog.text
