@@ -798,7 +798,7 @@ class Game:
                 return True
         return False
 
-    def _scan_step(self, key: str, tiles) -> None:
+    def _scan_step(self, key: str, tiles, end_of_row: bool = False) -> bool:
         """One step of the pad search; off the wall when the steps go nowhere.
 
         Live (round all6, pineapple) the search spent its whole time pressed
@@ -823,6 +823,13 @@ class Game:
             self._scan_ref = (key, ref[1], steps)
             return
         change = float(np.abs(ref[1] - now).mean())
+        if change < SCAN_STILL and end_of_row:
+            # Live (round all14, spider) the d sweep reached hive 1's side by
+            # the red cannon; stepping round it led into the passage behind
+            # the cannon. Heading that way, blocked means the row's end.
+            log.info("The sweep reached the end of the row (change %.1f); sweeping back.", change)
+            self._scan_ref = None
+            return True
         if change < SCAN_STILL:
             # Live (round all10, spider) two of these left the search a
             # tile or two out from the pads; it then walked across our pad
@@ -976,7 +983,8 @@ class Game:
                     if line_up(depth):
                         return True
                     again += HIVE_SPACING_TILES
-                self._scan_step(key, tiles)
+                if self._scan_step(key, tiles, end_of_row=key == "d"):
+                    return False
                 walked += HIVE_SCAN_STEP_TILES
                 if getattr(self, "_scan_realign", False):
                     self._scan_realign = False

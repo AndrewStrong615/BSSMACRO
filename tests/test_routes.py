@@ -901,3 +901,23 @@ def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
     frame[800:848, 1000:1388] = big[..., None]
     game.grab = lambda: frame
     assert game._own_pad_in_view() is True
+
+
+def test_blocked_on_the_d_sweep_means_the_end_of_the_row(make_game, monkeypatch, caplog):
+    """Live (round all14, spider) the d sweep reached hive 1's side by the
+    red cannon, and stepping round it led into the passage behind it."""
+    import logging
+
+    game = make_game()          # a still view: every few steps look stuck
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    monkeypatch.setattr(game, "_off_the_hive_row", lambda: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
+    with caplog.at_level(logging.INFO):
+        game._sweep_row_from_ramp_end()
+    assert "reached the end of the row" in caplog.text
+    first_a = holds.index(("a",))
+    assert holds[:first_a].count(("d",)) <= 4
+    assert ("d", "space") not in holds[:first_a]
