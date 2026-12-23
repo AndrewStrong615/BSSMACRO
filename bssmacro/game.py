@@ -32,6 +32,7 @@ from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
     RAMP_FORWARD_TILES,
+    RouteBlocked,
     RouteBook,
     RouteError,
     walk_to_ramp,
@@ -439,40 +440,47 @@ class Game:
             # A cannon landing that misses the field (live: clover's lands
             # against the hedge) won't do better the second time: walk.
             walk = field_name in self.cannon_missed_fields
-            if not self.travel(route, walk=walk):
+            try:
+                travelled = self.travel(route, walk=walk)
+            except RouteBlocked as exc:
+                log.warning("%s.", exc)
+                self.stats.add("blocked routes")
+                travelled = None
+            if travelled is False:
                 return False
-            # Live (Dec 22, cactus) the camera was still zoomed in 2.4-3.1x on
-            # arrival, no cactus flowers were in view and the check passed
-            # anyway; zoom out first and, where we know the field's mix of
-            # flowers, insist on seeing it.
-            self.standard_camera()
-            colour = self.field_colour(field_name)
-            if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
-                log.warning("No %s flowers in sight after the route.", field_name)
-                colour = False
-            if colour is False:
-                log.warning("The flowers here aren't %s's after the route.", field_name)
-            elif colour or self.in_a_field() or self._in_a_field_after_landing():
-                if not sprinklers:
-                    self.current_field = field_name
-                    return True
-                self.place_sprinklers()
-                if not self.sprinkler_refused():
-                    self.current_field = field_name
-                    return True
-                # Live (Dec 22, cactus) a good cannon landing was refused:
-                # the sprinkler went down while we were still gliding. If a
-                # moment later we stand on flowers and collecting still
-                # fills the bag, we're there; place them again.
-                self.control.sleep(SPRINKLER_RETRY_SECONDS)
-                if self._on_flowers(field_name) and self.in_a_field():
-                    log.info("Sprinkler refused mid-landing; we're in %s, placing it again.",
-                             field_name)
+            if travelled:
+                # Live (Dec 22, cactus) the camera was still zoomed in 2.4-3.1x on
+                # arrival, no cactus flowers were in view and the check passed
+                # anyway; zoom out first and, where we know the field's mix of
+                # flowers, insist on seeing it.
+                self.standard_camera()
+                colour = self.field_colour(field_name)
+                if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
+                    log.warning("No %s flowers in sight after the route.", field_name)
+                    colour = False
+                if colour is False:
+                    log.warning("The flowers here aren't %s's after the route.", field_name)
+                elif colour or self.in_a_field() or self._in_a_field_after_landing():
+                    if not sprinklers:
+                        self.current_field = field_name
+                        return True
                     self.place_sprinklers()
-                    self.current_field = field_name
-                    return True
-                log.warning("The game says we're not in a field (sprinkler refused) after the "
-                            "route to %s.", field_name)
+                    if not self.sprinkler_refused():
+                        self.current_field = field_name
+                        return True
+                    # Live (Dec 22, cactus) a good cannon landing was refused:
+                    # the sprinkler went down while we were still gliding. If a
+                    # moment later we stand on flowers and collecting still
+                    # fills the bag, we're there; place them again.
+                    self.control.sleep(SPRINKLER_RETRY_SECONDS)
+                    if self._on_flowers(field_name) and self.in_a_field():
+                        log.info("Sprinkler refused mid-landing; we're in %s, placing it again.",
+                                 field_name)
+                        self.place_sprinklers()
+                        self.current_field = field_name
+                        return True
+                    log.warning("The game says we're not in a field (sprinkler refused) after the "
+                                "route to %s.", field_name)
             cannon_used = (not walk and self.cfg.character.move_method == "cannon"
                            and self.routes.get(f"{route}_cannon") is not None
                            and self.routes.get(route) is not None)

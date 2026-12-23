@@ -527,9 +527,9 @@ def test_late_landing_still_counts_as_arrived(make_game):
 
 
 # ------------------------------------------------------------- blocked
-def _blocking_route(tmp_path, tiles):
+def _blocking_route(tmp_path, tiles, name="into_a_wall"):
     from bssmacro.core.routes import Route
-    return Route.from_dict({"name": "into_a_wall", "units": "tiles",
+    return Route.from_dict({"name": name, "units": "tiles",
                             "steps": [{"go": ["w"], "tiles": tiles}, {"go": ["d"], "tiles": 2}]})
 
 
@@ -713,3 +713,54 @@ def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypat
     monkeypatch.setattr(game, "at_own_hive", lambda frame=None: state["walls"] >= 3)
     assert game._sweep_row_from_ramp_end()
     assert state["walls"] == 3
+
+
+def test_a_route_out_to_a_field_blocked_far_short_starts_over(tmp_path, clock, control):
+    """In 15 rounds' logs every block on a hive_to_ route with much of a leg
+    to go ended in a missed field (all11: 80 s "gathering" outside mushroom)."""
+    from bssmacro.core.routes import RouteBlocked
+    route = _blocking_route(tmp_path, 20, name="hive_to_mushroom")
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32)
+    with pytest.raises(RouteBlocked, match="10.0 of 20.0 tiles to go; starting over"):
+        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
+    assert not inp.held
+
+
+def test_a_route_out_blocked_near_the_end_presses_on(tmp_path, clock, control, caplog):
+    route = _blocking_route(tmp_path, 40, name="hive_to_mushroom")
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32)
+    with caplog.at_level(logging.INFO):
+        # stopped about 11 tiles short of 40: under a third of the leg
+        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 3.4)})
+    assert "pressing on" in caplog.text
+
+
+def test_a_walk_home_blocked_far_short_still_presses_on(tmp_path, clock, control, caplog):
+    route = _blocking_route(tmp_path, 20, name="mushroom_to_hive")
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32)
+    with caplog.at_level(logging.INFO):
+        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
+    assert "pressing on" in caplog.text
+
+
+def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, caplog):
+    from bssmacro.core.routes import RouteBlocked
+    game = make_game()
+    calls = []
+
+    def travel(route, walk=False):
+        calls.append(route)
+        if len(calls) == 1:
+            raise RouteBlocked("Blocked on route hive_to_clover step 3 (w) with 20.0 of 30.0 "
+                               "tiles to go; starting over")
+        return True
+
+    monkeypatch.setattr(game, "travel", travel)
+    monkeypatch.setattr(game, "field_colour", lambda f: True)
+    with caplog.at_level(logging.WARNING):
+        assert game.go_to_field("clover")
+    assert calls == ["hive_to_clover", "hive_to_clover"]
+    assert "starting over" in caplog.text
