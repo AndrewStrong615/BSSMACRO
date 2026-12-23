@@ -1204,16 +1204,21 @@ FLOWER_STEPS = 112      # how far, in those pixels, to look for the next flowers
 
 
 def zooms(flat: np.ndarray) -> list[float]:
+    """The first half of ``zooms_told``."""
+    return zooms_told(flat)[0]
+
+
+def zooms_told(flat: np.ndarray) -> tuple[list[float], bool]:
     """How much bigger the ground looks than it should, likeliest first, from
     how far apart the flowers are (they stand every 4 studs). ``[1.0]`` when
-    all is as usual or they can't be told.
+    all is as usual or they can't be told, and whether they could.
 
     Beside tall plants, walls and overhangs the game pushes the camera in
     close, up to 5 times, for a second or more (sunflower, blue flower and
     mushroom, live, Dec 22). Looks taken then didn't fit anything we knew.
     """
     if cv2 is None:
-        return [1.0]
+        return [1.0], True
     found: list[tuple[float, float]] = []       # (how plainly, zoom)
     usual = 0.0
     for step in ZOOM_STEPS:
@@ -1221,7 +1226,7 @@ def zooms(flat: np.ndarray) -> list[float]:
         if step == 1.0:
             usual = max((c for c, z in found if abs(z - 1.0) < 0.06), default=0.0)
             if usual >= 0.08 and usual >= 0.9 * max(found)[0]:
-                return [1.0]
+                return [1.0], True
     # Two or three steps between the flowers of a field far below us pass for
     # one of bigger flowers: strawberry's seen from cactus, and bamboo's from
     # the ledge the cannon dropped us on (Dec 22). The camera isn't close then.
@@ -1229,18 +1234,18 @@ def zooms(flat: np.ndarray) -> list[float]:
         below = max(((c, z * ZOOM_BELOW) for c, z in _flower_steps(flat, int(ZOOM_WIDTH / ZOOM_BELOW))),
                     default=(0.0, 1.0))
         if below[0] >= 0.08 and below[1] < 0.8 and below[0] >= max(c for c, _ in found + [(0.0, 1.0)]):
-            return [1.0, float(below[1])]
+            return [1.0, float(below[1])], True
     # Ours and one below it, side by side: their steps run into one shorter than
     # usual, and four of the lower one's passed for a camera three times too
     # close, so we walked off beside clover (simulator).
     both = max((c for c, z in found if 0.7 < z < 0.94), default=0.0)
     if both >= 0.2 and both >= 0.7 * max(found)[0]:
-        return [1.0]
+        return [1.0], True
     # Closer still there's too little ground in sight to tell where it is.
     found = sorted((f for f in found if 1.05 <= f[1] <= 4.0), reverse=True)
     most = found[0][0] if found else 0.0
     if most < 0.04:
-        return [1.0]
+        return [1.0], False
     out = [1.0] if usual >= 0.6 * most else []
     for plain, z in found:
         # Every second or third flower lines up as well.
@@ -1251,8 +1256,8 @@ def zooms(flat: np.ndarray) -> list[float]:
     # usual height come first then: thrice too close was taken for true on
     # clover, and put us 25 studs from where we were (simulator).
     if out[0] > 1.5 and abs(out[0] - round(out[0])) <= 0.06:
-        return [1.0] + [z for z in out if z != 1.0]
-    return out if 1.0 in out else out + [1.0]
+        return [1.0] + [z for z in out if z != 1.0], True
+    return (out if 1.0 in out else out + [1.0]), True
 
 
 def _flower_steps(flat: np.ndarray, width: int) -> list[tuple[float, float]]:
@@ -1401,9 +1406,10 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     mr, mg, mb = means
     dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
         & (mr < 0.75 * mg) & (plain < 0.5)
-    # On stump they're near black instead.
+    # On stump they're near black instead, and a little bluer by night once the
+    # haze of a honeystorm is taken off: (24, 37, 43) on strawberry (simulator).
     dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
-        & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
+        & (mr - mg < 10) & (mg - mr < 20) & (np.abs(mg - mb) < 10)
     dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
     ground[dip] = 0.0
     # Goo (see-through teal and pink squares) only ever lies on flowers.

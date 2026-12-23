@@ -252,6 +252,9 @@ def test_everything_hard_at_once(field, seed):
 @pytest.mark.parametrize("field, seed", [
     ("clover", 7700),       # landed under a leaf beside it, with only blue flower in sight
     ("blue flower", 7805),  # used up, by night: every second flower lined up better than every one
+    ("pineapple", 8104),    # used-up flowers in a honeystorm passed for bare ground
+    ("clover", 8101),       # the map was drawn 8 studs from where the saturator had been noted
+    ("bamboo", 8104),       # the last steps before the walk home, forgotten 2 s later
 ])
 def test_a_slow_screen_by_night(field, seed):
     world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
