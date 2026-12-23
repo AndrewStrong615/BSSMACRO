@@ -23,8 +23,11 @@ or when there is nothing better about.
 from __future__ import annotations
 
 import itertools
+import logging
 import math
 from dataclasses import dataclass, field
+
+log = logging.getLogger(__name__)
 
 Point = tuple[float, float]
 
@@ -40,6 +43,7 @@ class Target:
     last: float
     hits: int = 1
     on: float | None = None     # when we walked over it
+    off: float = 0.0            # studs from us when we first saw it
 
 
 @dataclass
@@ -80,6 +84,7 @@ class Precision:
         self.shown_at: float | None = None      # when the buff bar last showed them
         self.fewer = 0                          # looks in a row that it showed fewer
         self.sets = self.marks = self.thrown = 0
+        self.here: Point = 0.0, 0.0
 
     def have(self, now: float) -> int:
         """Stacks we have now: what the buff bar says, or else by our own count."""
@@ -133,7 +138,7 @@ class Precision:
                 throw = Throw(now)
                 self.throws.append(throw)
                 self.thrown += 1
-            ring = Target(x, z, colour, now, now)
+            ring = Target(x, z, colour, now, now, off=math.dist(self.here, (x, z)))
             throw.rings.append(ring)
             rings.append(ring)
             new = True
@@ -142,7 +147,7 @@ class Precision:
 
     def walked(self, was: Point, x: float, z: float, now: float) -> list[Target]:
         """Rings on the way from ``was`` to where we are: with haste a tick is 2 studs."""
-        got = []
+        got, self.here = [], (x, z)
         for t in self.throws:
             for r in t.rings:
                 if r.on is None and now - r.last < self.GONE \
@@ -158,6 +163,9 @@ class Precision:
                 continue
             self.throws.remove(t)
             on = [r.colour for r in t.rings if r.on is not None]
+            log.debug("A throw of rings: %s; %d stacks", ", ".join(
+                f"{r.colour} {r.off:.0f} studs off, seen {r.first - t.at:.1f} to {r.last - t.at:.1f} s, "
+                f"{'missed' if r.on is None else f'on it at {r.on - t.at:.1f}'}" for r in t.rings), self.stacks)
             if len(on) == 3:
                 self.sets += 1
                 self.stacks = min(self.FULL, self.have(now) + 1)

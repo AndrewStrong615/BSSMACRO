@@ -859,7 +859,9 @@ class Roamer:
             self.clear = [c for c in self.clear if math.dist(c, pose) >= 8.0][-7:] + [pose]
         if look.stacks is not None:
             self.precision.bar(*look.stacks, look.at)
-        if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings], look.at) \
+        # Not knowing our place, we'd put them 10 studs off and run after nothing.
+        rings = look.rings if self.tracked else []
+        if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in rings], look.at) \
                 or self.precision.throws:
             self.replan = True
         if self.tracked:
