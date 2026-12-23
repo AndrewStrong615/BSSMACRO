@@ -10,6 +10,7 @@ so gathering can stay inside the field without seeing the player.
 
 from __future__ import annotations
 
+import logging
 import math
 
 from .control import Control
@@ -17,6 +18,8 @@ from .input import InputBackend
 
 SQRT2 = math.sqrt(2.0)
 
+
+log = logging.getLogger(__name__)
 
 class Mover:
     def __init__(self, inp: InputBackend, control: Control, walkspeed: float, speed=None):
@@ -167,17 +170,26 @@ class Mover:
         put the safe box and the way back in the wrong place.
         """
         left = [secs]
+        self._factors: list[float] = []
         try:
             self._walk_until(left, start)
             left[0] = 0.0
         finally:
             self.moved(keys, secs - left[0])
+            f = self._factors
+            # Live (pine tree, rounds all11/all16) haste built 0->3 over the
+            # long w legs of the walk home; say when a leg's speed changed.
+            if f and max(f) - min(f) > 0.05 and secs >= 1.0:
+                log.info("Speed changed during a %.1f s leg (x%.2f to x%.2f); held %.1f s.",
+                         secs, f[0], f[-1], self.control.now() - start)
 
     def _walk_until(self, left: list[float], start: float) -> None:
         """Count ``left[0]`` seconds of walking down to nothing."""
         last = start
         while True:
             factor = 1.0 if self.speed is None else max(0.25, min(4.0, float(self.speed())))
+            if self.speed is not None and (not self._factors or self._factors[-1] != factor):
+                self._factors.append(factor)
             now = self.control.now()
             left[0] -= (now - last) * factor
             last = now

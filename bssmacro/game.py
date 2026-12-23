@@ -506,7 +506,7 @@ class Game:
                            and self.routes.get(f"{route}_cannon") is not None
                            and self.routes.get(route) is not None)
             cannon_route = self.routes.get(f"{route}_cannon") if cannon_used else None
-            if cannon_route is not None and cannon_route.rescue and not rescued:
+            if cannon_route is not None and getattr(cannon_route, "rescue", None) and not rescued:
                 log.warning("The cannon landing missed %s; trying the landing rescue.", field_name)
                 self.stats.add("landing rescues")
                 rescued, attempt = True, attempt - 1
