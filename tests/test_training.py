@@ -285,12 +285,15 @@ def test_rate_counts_the_whole_cycle():
     assert r.fill_rate == pytest.approx(10.0) and r.rate == pytest.approx(5.0)
 
 
-def test_logged_trip_has_cycle_time(make_game):
+def test_logged_trip_has_cycle_time(make_game, clock):
     game = make_game(_gather_cfg(), _filling_frame())
     save_route(game, "hive_to_pine tree")
+    # Live, the walk home and the honey making counted as time in the field.
+    game.return_to_hive = lambda method: setattr(clock, "t", clock.t + 500)
+    game.convert = lambda: None
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
-    assert trip.cycle_seconds > trip.seconds
+    assert trip.seconds < 500 < trip.cycle_seconds
 
 
 # ------------------------------------------------------- pro boost (hop) AI

@@ -582,6 +582,23 @@ def test_convert_keeps_going_while_the_digits_count_down(make_game, clock):
     assert count["n"] >= 30                             # ran until the bag emptied
 
 
+def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog):
+    game = make_game()
+    reads = iter(["171,000,000,000", "171,300,000,000", "", "17,300,000,000",
+                  "171,900,000,000", "172,000,000,000"])
+    game.read_text = lambda image: next(reads)
+    with caplog.at_level("INFO"):
+        for _ in range(6):
+            game.count_honey()
+            clock.t += 300
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Honey:")]
+    assert lines == [
+        "Honey: 171,000,000,000",
+        "Honey: 171,300,000,000, 300,000,000 more than 5.0 minutes ago (60.0 million a minute)",
+        # nothing read, then one misread: neither gives a figure
+        "Honey: 172,000,000,000, 100,000,000 more than 5.0 minutes ago (20.0 million a minute)"]
+
+
 def test_booster_reads_the_boosted_field_and_gathers_there(make_game, tmp_path):
     from bssmacro.tasks.collect import BoosterTask
     from bssmacro.tasks.gather import GatherTask

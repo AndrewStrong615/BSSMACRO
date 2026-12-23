@@ -387,6 +387,22 @@ def test_prompt_box_over_the_counter_hides_it():
     assert (m == vision.COUNTER_HIDDEN).any()
 
 
+def test_honey_total_reads_only_whole_numbers():
+    assert vision.honey_total("224,746,703,716") == 224_746_703_716
+    assert vision.honey_total("171.926, 004,308 (+74,820/sec)") == 171_926_004_308
+    assert vision.honey_total("171,926,04,308") is None        # a digit got lost
+    assert vision.honey_total("l7l (+74,820/sec)") is None     # the rate isn't the total
+    assert vision.honey_total("") is None
+
+
+def test_honey_box_holds_the_number_and_not_the_pollen():
+    f = np.zeros((1529, 2560, 3), dtype=np.uint8)
+    f[30:46, 1280 - 237:1280 - 90] = 255       # where the digits are, live
+    f[25:54, 1280 + 40:1280 + 290] = 128       # the pollen box
+    box = vision.honey_box(f)
+    assert (box == 255).all(axis=2).sum() == 16 * 147 and not (box == 128).any()
+
+
 _METER_DIR = Path(__file__).parent / "data" / "meter"
 
 
