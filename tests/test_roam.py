@@ -602,9 +602,10 @@ def test_going_back_to_the_start_follows_the_map():
     r = Roamer.__new__(Roamer)
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
+    r.came = []
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
-                            avoiding=False)
+                            is_safe=lambda x, z: True, avoiding=False)
 
     def step():
         clock[0] += 0.1
@@ -650,6 +651,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
+    r.came = []
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
@@ -719,11 +721,38 @@ def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
 
     asked, walked = [], []
     monkeypatch.setattr(gather, "correct_drift", lambda game: asked.append(1))
-    mover = SimpleNamespace(offset=(1.5, -7.0), walk_to=lambda x, z: walked.append((x, z)))
+    mover = SimpleNamespace(offset=(1.5, -7.0), jump=lambda: None,
+                            walk_to=lambda x, z: walked.append((x, z)))
     gather._back_to_start(SimpleNamespace(mover=mover), None, True)
     assert walked == [(0, 0)] and not asked
     gather._back_to_start(SimpleNamespace(mover=mover), None, False)
     assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
+
+
+def test_the_way_out_is_the_way_in_backwards():
+    from bssmacro.tasks.roam import way_out
+
+    # In round a rock: 12 studs along its side first, then across.
+    came = [(0.0, float(z)) for z in range(13)] + [(-float(x), 12.0) for x in range(1, 31)]
+    out = way_out(came, lambda x, z: x <= -20.0)
+    assert out[0] == (-20.0, 12.0) and out[-1] == (0.0, 0.0)
+    assert len(out) == 3 and max(abs(out[1][0]), abs(out[1][1] - 12.0)) <= 1.5
+    ring = came[:13] + [(4.0, 12.0), (8.0, 8.0), (4.0, 4.0), (1.0, 7.0)] + came[8:]
+    assert way_out(ring, lambda x, z: x <= -20.0) == out        # not round it again
+    assert way_out(came, lambda x, z: True) == []               # landed in the field
+    assert way_out(came[:5] + came[25:], lambda x, z: x <= -20.0) == []     # our place jumped
+
+
+def test_jumps_on_the_way_back_to_a_landing_beside_the_field():
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    walked, jumps = [], []
+    mover = SimpleNamespace(offset=(-21.0, 12.0), jump=lambda: jumps.append(1),
+                            walk_to=lambda x, z: walked.append((x, z)))
+    gather._back_to_start(SimpleNamespace(mover=mover), None, True)
+    assert walked == [(-10.5, 6.0), (0.0, 0.0)] and len(jumps) == 2
 
 
 def test_the_crab_is_only_dodged_when_asked():

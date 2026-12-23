@@ -172,6 +172,16 @@ def test_is_back_at_the_start_of_the_way_home_in_time(name, seed, minutes, why, 
     assert "in time" not in caplog.text, why
 
 
+@pytest.mark.parametrize("name, seed, why", [
+    ("cactus", 2100, "a plant stood between it and the landing spot"),
+    ("pumpkin", 2102, "the landing spot is higher than the field's edge"),
+    ("clover", 2103, "ended across a giant leaf from it, 52 studs off"),
+])
+def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
+    score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.3, seed=seed)
+    assert not score.astray and not score.left, (why, score.story)
+
+
 def test_settles_where_the_way_home_starts():
     # Going by where it was, not by where it would come to rest, it rocked to and
     # fro over the spot at 45 studs a second and began the way home 7 studs off.

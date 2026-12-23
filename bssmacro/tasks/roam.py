@@ -284,6 +284,38 @@ class TokenMemory:
         return got
 
 
+def way_out(came: list[tuple[float, float]], is_safe) -> list[tuple[float, float]]:
+    """The corners of the way we ``came`` into the field, backwards: from the
+    first safe spot in it to where we landed. Empty if we landed on a safe
+    spot, or if our place jumped on the way, so we can't say how we came.
+
+    Straight back from the nearest edge, a rock or a plant beside the field
+    held us and the way home began up to 50 studs off (simulator)."""
+    into = next((i for i, p in enumerate(came) if is_safe(*p)), 0)
+    way = came[into::-1] if into else []
+    if any(math.dist(a, b) > 12.5 for a, b in zip(way, way[1:])):
+        return []
+    i, points = 0, way[:1]
+    while i < len(way) - 1:         # leave out where we went round in a ring
+        i = max((j for j in range(i + 1, len(way)) if math.dist(way[i], way[j]) < 2.5),
+                default=i + 1)
+        points.append(way[i])
+    return _corners(points)
+
+
+def _corners(points: list[tuple[float, float]], off: float = 1.5) -> list[tuple[float, float]]:
+    """``points`` without those that lie within ``off`` of the line between others."""
+    if len(points) < 3:
+        return points
+    (ax, az), (bx, bz) = points[0], points[-1]
+    long = math.hypot(bx - ax, bz - az) or 1.0
+    away = [abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long for x, z in points]
+    k = max(range(1, len(points) - 1), key=away.__getitem__)
+    if away[k] <= off:
+        return [points[0], points[-1]]
+    return _corners(points[:k + 1], off)[:-1] + _corners(points[k:], off)
+
+
 class Roamer:
     """One field visit's continuous walk (see the module notes)."""
 
@@ -331,6 +363,8 @@ class Roamer:
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
+    CAME = 15.0             # seconds from the first step that the way into the field is remembered
+    OUT_SECONDS = 6.0       # ... and this long at most walking it back out
     NEAR = 4.0              # studs from the start of the way home that will do to begin it
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     BACK = 30.0             # studs from there that are still walked when we know our place: cactus'
@@ -433,6 +467,9 @@ class Roamer:
         self.edge: float | None = None              # studs to the edge we're walking at
         self.replan = True
         self.homing = False                         # the trip is over: back to the start
+        self.came: list[tuple[float, float]] = []   # the way we walked in from where we landed
+        self.way_back: list[tuple[float, float]] = []   # ... out again, if that's beside the field
+        self.out: list[tuple[float, float]] | None = None   # ... what's left of it, walking it
         self.dash = False                           # ... whatever stands there
         self.elsewhere: float | None = None         # since when nothing fits our map
         self.anchor = (now, *self.mover.offset)     # where we were when we last got anywhere
@@ -549,7 +586,8 @@ class Roamer:
         # The last look didn't tell our place, but shows an edge that way: held up
         # by a rock we thought ourselves 26 studs on, turned round, and walked off
         # spider (simulator). Wait for a look that tells, or make for the flowers.
-        if not self.tracked and self.good_looks >= self.GOOD_LOOKS and self.map.flower_share >= self.BARE \
+        if self.out is None and not self.tracked and self.good_looks >= self.GOOD_LOOKS \
+                and self.map.flower_share >= self.BARE \
                 and self.map.edge_ahead(self.heading, 7.0 + 0.3 * self._speed()) is not None:
             self._keys(set())
             way = self._flowers_way() if self.now() - self.tracked_at > self.LOST_WAY else None
@@ -965,8 +1003,9 @@ class Roamer:
             self.golds.clear()
         else:
             self.golds.append(vision.honey_gold(look.full))
-        self._lost(look.red, self.tracked, now)
-        self._feet(look.off, now)
+        if self.out is None:            # else we're off the field because we mean to be
+            self._lost(look.red, self.tracked, now)
+            self._feet(look.off, now)
         self._walls(now)
         self._dangers(look, pose, now)
         if self.path and not self._way_is_safe():
@@ -1210,6 +1249,11 @@ class Roamer:
         x, z = self.mover.offset
         # Judged from where the look saw us: our steps ran on into the field while
         # its side held us, and jumping onto strawberry took 7 seconds (simulator).
+        if self.out is not None:
+            if max(self.still, self.sliding) >= 2:
+                self.still = self.sliding = 0
+                self.mover.jump()       # we came down here: up it again
+            return
         if max(self.still, self.sliding) >= 2 and self._climb(x - self.since[0], z - self.since[1]):
             self.still = self.sliding = 0
         elif self.still >= 2 and not self.tracked and not self.hopped and self._flowers_ahead():
@@ -1266,6 +1310,9 @@ class Roamer:
     def _plan(self) -> None:
         """Pick the next tokens to walk through, or a patch of flowers."""
         self.replan, self.targets = False, []
+        if self.out is not None:
+            self.goal, self.path = None, self.out       # the one list: _steer takes corners off it
+            return
         here = self.mover.offset
         out = self._from_under(here)
         if out:
@@ -1287,7 +1334,7 @@ class Roamer:
             self.path = [self.map.nearest_safe(*here), self.map.middle]
             return
         if self.homing and not self._way_lost():
-            start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
+            start = self._home_start()
             self.goal, self.path = None, self.map.route(here, start, self.heading) or [start]
             return
         if self._way_lost():
@@ -1550,6 +1597,9 @@ class Roamer:
             self.trip.rings[r.colour] += 1
             self.replan = True
         self.coverage.visit(*self.mover.offset, self.now())
+        if not self.homing and self.now() - self.begun < self.CAME and \
+                (not self.came or math.dist(self.came[-1], here) >= 1.0):
+            self.came.append(here)
         if self.replan:
             self._plan()
         self._steer()
@@ -1558,11 +1608,18 @@ class Roamer:
             self._steer()
         self.game.control.sleep(self.TICK)
 
+    def _home_start(self) -> tuple[float, float]:
+        """Where in the field to go for the way home: the start of it, or, if
+        that's beside the field, where we first came in from there."""
+        return self.map.nearest_safe(*(self.way_back[0] if self.way_back
+                                       else self.start or (0.0, 0.0)))
+
     def _go_home(self) -> None:
         """Walk back to where the route into the field ended, still watching
         the map and the edges. Walking there blind took us off clover's edge
         and the route home then started a level too low (Dec 21)."""
         self.homing = self.replan = True
+        self.way_back = way_out(self.came, self.map.is_safe)
         until = self.now() + self.HOME_SECONDS
         short: tuple[float, float] | None = None        # where we stood short of it before
         while self.now() < until:
@@ -1572,7 +1629,7 @@ class Roamer:
             x, z = self._run_on()
             # Worked out anew each time, as _plan does: on cactus the map
             # changed, and we stood at the new spot waiting to be at the old.
-            start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
+            start = self._home_start()
             # Once we've let go, a stud farther off will do: having walked just
             # past the spot is there too for _steer, and with 3 studs between
             # them we stood waiting until the time was up (mushroom, simulator).
@@ -1598,6 +1655,20 @@ class Roamer:
                 self.map.unavoid()
             self.step()
         log.info("Couldn't get back to the start of the walk home in time.")
+
+    def _walk_out(self) -> None:
+        """Out of the field to where we landed beside it, by the way we came
+        in. The map has nothing there, so go by our place alone, and not by
+        keys only: over 60 studs that took us 10 too far, off pepper's cliff
+        (simulator)."""
+        if not self.way_back or math.dist(self.way_back[0], self.mover.offset) > 2 * self.NEAR:
+            return
+        self.out, self.trip.walking_out = list(self.way_back[1:]), True
+        self.replan, until = True, self.now() + self.OUT_SECONDS
+        while self.out and self.now() < until:
+            self.step()
+        self._settle()
+        self.out = None
 
     def _settle(self) -> None:
         """Stand still and see where we are. With haste we run on 4 to 6 studs
@@ -1633,6 +1704,7 @@ class Roamer:
         except LeaveField as leave:
             if leave.reason not in (OFF_FIELD_REASON, "disconnected"):
                 self._go_home()
+                self._walk_out()
             x, z = self.mover.offset
             sx, sz = self.start or (0.0, 0.0)
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
