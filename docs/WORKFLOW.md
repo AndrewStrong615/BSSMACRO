@@ -64,6 +64,15 @@ one that nobody is on, and fix one cause per pull request, so the next round sho
 fix goes to the PC once its case says `ok`. Get the pictures with
 `git fetch --filter=blob:none origin +claude/live-frames:refs/remotes/origin/claude/live-frames`.
 
+### Without a live failure
+
+`python -m bssmacro simulate` walks the real gatherer over all 17 fields as traced from live pictures
+(ledges, walls, plants in front of the camera, haste, night) and ranks them by how often the field is
+lost. `simulate cactus --trips 12 --seed 100` tries one field; the same seed gives the same trip.
+Use it to compare two versions, before the PC gets the better one. Its fields are only as good as the
+pictures they were traced from (`bssmacro/training/lands.py`): when a live round loses a field in a way
+the simulator can't, correct the field there first.
+
 ## 4. Short live rounds, all 17 overnight
 
 On the PC, in the test folder, on a commit (not on edited files):

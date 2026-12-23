@@ -285,6 +285,7 @@ class Roamer:
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
     LATE = 0.06             # seconds from a key press until the picture shows it, to begin with
     LATES = tuple(n * 0.02 for n in range(11))      # ... and what it may turn out to be
+    STOPPED = 0.2           # seconds after letting go of the keys by which we surely stand still
     CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
@@ -665,7 +666,7 @@ class Roamer:
                 self.trip.idle += now - self.looked_before     # pressed against something
             # The game follows a key a moment late: a look right after a turn
             # shows less than we walked, and the pace crept down to 0.7 of the truth.
-            elif same_way and far >= 4.0 and self.keys_at <= then_looked - self.LATE:
+            elif same_way and far >= 4.0 and self.keys_at <= then_looked - self.late:
                 k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
                 if self._slowed(k):
                     return
@@ -1265,7 +1266,7 @@ class Roamer:
         after the keys come up, and the way home is walked blind from here
         (simulator, Dec 22)."""
         self._keys(set())
-        still, until = self.now() + 2 * self.LATE, self.now() + 1.0
+        still, until = self.now() + self.STOPPED, self.now() + 1.0
         while self.now() < until:
             look = self.eyes.poll()
             if look is not None:

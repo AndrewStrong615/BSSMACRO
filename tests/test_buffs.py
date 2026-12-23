@@ -189,6 +189,10 @@ def test_in_the_field_a_drop_in_haste_must_last(clock):
     shown[0] = bare
     clock.sleep(0.5)
     r()
+    for _ in range(9):
+        r.deny()                        # we walk as fast as ever
+        clock.sleep(0.5)
+        assert abs(r() - 1.5) < 1e-9
     r.believe()                         # the walking says so too
     assert r() == 1.0
     shown[0] = _frame_with_haste(5)

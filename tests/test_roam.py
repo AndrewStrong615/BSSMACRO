@@ -6,6 +6,7 @@ from collections import deque
 import numpy as np
 import pytest
 
+from bssmacro.config import Config
 from bssmacro.core import vision
 from bssmacro.core.fieldmap import HALF, FieldMap
 from bssmacro.core.groundmosaic import GroundMosaic
@@ -478,8 +479,6 @@ def test_a_close_camera_shows_as_many_flowers():
 def test_not_knowing_its_place_it_goes_back_to_where_it_did():
     from types import SimpleNamespace
 
-    from bssmacro.config import Config
-
     game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
                            mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
     r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
@@ -495,6 +494,19 @@ def test_not_knowing_its_place_it_goes_back_to_where_it_did():
 
 def test_plain_ground_shows_no_zoom():
     assert vision.zooms(np.full((764, 1280, 3), (80, 140, 55), np.uint8)) == [1.0]
+
+
+def test_a_field_far_below_is_not_a_close_camera():
+    # Strawberry's flowers, seen from cactus, passed for ours from close by.
+    from bssmacro.training.land import LandField
+
+    cv2 = pytest.importorskip("cv2")
+    flat = vision.flatten(LandField("clover", Config(), sim.World.live(night=0.0, storm=0.0), 1).frame())
+    h, w = flat.shape[:2]
+    small = cv2.resize(flat, None, fx=0.56, fy=0.56, interpolation=cv2.INTER_AREA)
+    far = np.tile(small, (2, 2, 1))[:h, :w]
+    near, *others = vision.zooms(far)
+    assert near == 1.0 and others == [pytest.approx(0.56, abs=0.03)]
 
 
 def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
@@ -772,12 +784,13 @@ def test_a_drop_in_haste_is_believed_when_the_walking_shows_it():
 
     from bssmacro.core.buffs import SpeedBuffs
 
-    said = []
+    said, denied = [], []
     speed = SimpleNamespace(doubt=SpeedBuffs(0), buffs=SpeedBuffs(8), walkspeed=33.0,
-                            believe=lambda: said.append(1))
+                            believe=lambda: said.append(1), deny=lambda: denied.append(1))
     r = Roamer.__new__(Roamer)
     r.mover, r.slow = SimpleNamespace(speed=speed), 0
     assert r._slowed(1.0) and r._slowed(0.55) and r._slowed(0.95) and not said
+    assert len(denied) == 2             # as fast as ever: a misread
     assert r._slowed(0.55) and r._slowed(0.6) and said == [1]
     speed.doubt = None
     assert not r._slowed(0.5)
