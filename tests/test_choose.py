@@ -1,0 +1,137 @@
+"""Where the walk goes: the Precise Bee's rings, and rounds through the tokens."""
+
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from bssmacro.core import vision
+from bssmacro.tasks.choose import Precision, Tours, walk
+
+cv2 = pytest.importorskip("cv2")
+
+PIECE = 140
+# Cut from the live rounds of Dec 22: five rings, then a balloon, goo twice and
+# a pink mushroom, which have the purple ring's colour.
+PIECES = ["orange", "purple", "purple", "purple", "orange", None, None, None, None]
+
+
+def _screen(n: int, at=(500, 300)) -> np.ndarray:
+    strip = cv2.imread(str(Path(__file__).parent / "data" / "rings.png"))[:, :, ::-1]
+    frame = np.full((764, 1280, 3), (60, 150, 75), np.uint8)
+    x, y = at
+    frame[y:y + PIECE, x:x + PIECE] = strip[:, n * PIECE:(n + 1) * PIECE]
+    return frame
+
+
+@pytest.mark.parametrize("n", range(len(PIECES)))
+def test_live_rings_are_told_from_goo_and_balloons(n):
+    from bssmacro.core.rings import find_rings
+
+    found = find_rings(_screen(n))
+    assert [r.colour for r in found] == ([PIECES[n]] if PIECES[n] else [])
+    for r in found:
+        assert math.hypot(r.x - 570, r.y - 370) < 6
+
+
+def test_a_ring_is_placed_by_the_overview_cameras_scale(monkeypatch):
+    from bssmacro.core.rings import Ring, studs_from_us
+
+    v = vision.VIEWS["overview"]
+    per_px = v["studs_per_pixel"] * 2
+    right, up = studs_from_us(Ring(740, 282, "orange", 0.5), (764, 1280))
+    assert (right, up) == pytest.approx((100 * per_px, 100 * per_px))
+
+
+RINGS = [(10.0, 0.0, "orange"), (20.0, 10.0, "orange"), (30.0, 0.0, "purple")]
+
+
+def _run(p: Precision, rings, now: float, speed: float = 50.0) -> float:
+    """See ``rings``, walk over what's planned, and let them go."""
+    here, seen, left = (0.0, 0.0), now, list(rings)
+    while now < seen + 2.4:
+        p.look(left, now)
+        plan = p.plan(here, (0, 0), speed, now)
+        if plan:
+            to = plan[0].x, plan[0].z
+            d = math.dist(here, to)
+            step = min(d, speed * 0.05)
+            new = (here[0] + (to[0] - here[0]) * step / d, here[1] + (to[1] - here[1]) * step / d)
+        else:
+            new = here
+        now += 0.05
+        for r in p.walked(here, *new, now):
+            left.remove((r.x, r.z, r.colour))       # it turns green
+        here = new
+    now += 1.0
+    p.look([], now)
+    return now
+
+
+def test_all_three_rings_give_a_stack():
+    p = Precision()
+    now = _run(p, RINGS, 100.0)
+    assert (p.have(now), p.sets, p.marks) == (1, 1, 0)
+
+
+def test_with_ten_stacks_only_the_purple_ring_is_walked_over():
+    p = Precision(stacks=10, at=100.0)
+    now = _run(p, [(0.0, 12.0, "orange"), (20.0, 10.0, "orange"), (30.0, 0.0, "purple")], 110.0)
+    assert (p.have(now), p.sets, p.marks) == (10, 0, 1)
+
+
+def test_ten_stacks_are_renewed_before_they_run_out():
+    p = Precision(stacks=10, at=100.0)
+    now = _run(p, RINGS, 145.0)
+    assert (p.have(now), p.sets, p.marks) == (10, 1, 0)
+    assert p.have(now + 55) == 10
+    assert p.have(now + 61) == 0
+
+
+def test_a_ring_that_keeps_its_colour_wasnt_walked_over():
+    """We were a few studs off where we thought: go back for it."""
+    p = Precision()
+    p.look(RINGS[:1], 10.0)
+    assert p.walked((8.0, 0.0), 11.0, 0.0, 10.1)
+    p.look([(16.0, 0.0, "orange")], 10.2)
+    assert p.plan((11.0, 0.0), (0, 0), 50.0, 10.2) == []        # the picture may be from before
+    p.look([(16.0, 0.0, "orange")], 10.4)
+    assert [r.x for r in p.plan((11.0, 0.0), (0, 0), 50.0, 10.4)] == [16.0]
+
+
+def test_rings_out_of_reach_are_left():
+    p = Precision()
+    p.look([(90.0, 0.0, "orange"), (100.0, 0.0, "orange"), (110.0, 0.0, "purple")], 10.0)
+    assert p.plan((0.0, 0.0), (0, 0), 30.0, 10.0) == []
+
+
+def test_a_tour_takes_the_best_token_first_and_cheap_ones_on_the_way():
+    t = Tours()
+    tokens = [("honey", 10.0, 0.0, t.worth(40)), ("boost", 20.0, 0.0, t.worth(100)),
+              ("treat", -8.0, 0.0, t.worth(35))]
+    assert t.plan(tokens, (0.0, 0.0), (1, 0), 40.0).order == ["honey", "boost", "treat"]
+
+
+def test_a_cheap_token_behind_us_isnt_worth_turning_round_for():
+    t = Tours()
+    tokens = [("honey", -6.0, 0.0, t.worth(40)), ("boost", 25.0, 0.0, t.worth(100))]
+    assert t.plan(tokens, (0.0, 0.0), (1, 0), 40.0).order[0] == "boost"
+
+
+def test_walking_goes_along_diagonals_and_straights():
+    assert walk((0, 0), (3, 10)) == pytest.approx(7 + 3 * math.sqrt(2))
+
+
+def test_the_buff_bar_has_the_last_word_on_stacks():
+    p = Precision(stacks=3, at=0.0)
+    p.bar(0, 0.0, 1.0)
+    assert p.have(1.0) == 3         # never seen the icon: go by our count
+    p.bar(10, 60.0, 2.0)
+    assert p.have(2.0) == 10 and p.marks_only(2.0)
+    p.bar(0, 0.0, 4.0)
+    assert p.have(4.0) == 10        # the bar is shifting
+    p.bar(0, 0.0, 8.0)
+    assert p.have(8.0) == 0
+    p.bar(10, 20.0, 80.0)
+    assert p.have(80.0) == 10 and not p.marks_only(80.0)    # time for a full set again

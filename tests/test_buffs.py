@@ -31,6 +31,38 @@ def _frame_with_haste(stacks=None, x=190, second_x=None, h=1529, w=1200):
     return f
 
 
+def _frame_with_precision(stacks=1, x=342, colour=(1, 1, 1), gone=0):
+    f = _frame_with_haste(4)
+    n, y = buffs.TILE, buffs.TILE_TOP
+    pick = np.where(buffs._PICKED > 0, buffs._PICK, 120)[:, :, None] / 137
+    f[y : y + n, x : x + n] = np.array((150, 82, 180)) * colour * pick
+    f[y : y + gone, x : x + n] = np.array((130, 140, 142)) * pick[:gone]
+    if stacks > 1:      # the count looks the same on every buff
+        count = _picture("haste_tiles.png")[24:, (stacks - 1) * n + 10 : stacks * n]
+        f[y + 24 : y + n, x + 10 : x + n] = count
+    return f
+
+
+@pytest.mark.parametrize("stacks", range(1, 11))
+def test_precision_stacks_are_read_wherever_the_icon_sits(stacks):
+    for x in (0, 76, 342, 532):
+        f = _frame_with_precision(stacks, x)
+        assert buffs.read_precision(f) == (stacks, 60.0)
+        assert buffs.read_precision((f * 0.6).astype(np.uint8)) == (stacks, 60.0)
+
+
+def test_the_time_precision_lasts_is_read_from_its_purple():
+    for gone in (15, 19, 27):
+        stacks, left = buffs.read_precision(_frame_with_precision(10, gone=gone))
+        assert stacks == 10 and left == pytest.approx(60 * (38 - gone) / 38)
+
+
+def test_no_precision_without_its_icon():
+    assert buffs.read_precision(_frame_with_haste(3)) == (0, 0.0)
+    # The same shape on green is not Precision.
+    assert buffs.read_precision(_frame_with_precision(colour=(0.6, 2.0, 0.4))) == (0, 0.0)
+
+
 def test_no_haste_reads_zero():
     f = np.full((1529, 1200, 3), (70, 120, 180), np.uint8)
     assert buffs.read_speed_buffs(f) == buffs.SpeedBuffs()
