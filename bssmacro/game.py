@@ -61,6 +61,15 @@ SPRINKLER_RETRY_SECONDS = 2.0
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 
 
+
+# A lost hive search sweeps the whole row at several depths (up to ~16 min
+# live, round all3): past this, reset instead (reset ends at the hive).
+HIVE_SEARCH_SECONDS = 90.0
+
+
+class _HiveSearchTimeout(Exception):
+    """The hive search ran past HIVE_SEARCH_SECONDS."""
+
 @dataclass
 class Game:
     cfg: Config
@@ -630,6 +639,17 @@ class Game:
             return n * 4.0 / speed
 
         self._saw_cannon = False
+        self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
+        try:
+            return self._search_for_hive(tiles)
+        except _HiveSearchTimeout:
+            log.warning("Couldn't find our hive in %.0f s; resetting.", HIVE_SEARCH_SECONDS)
+            self.stats.add("hive searches timed out")
+            return False
+        finally:
+            self._hive_search_ends = None
+
+    def _search_for_hive(self, tiles) -> bool:
         if self.at_own_hive():
             return True
         if self._sweep_row_from_ramp_end():
@@ -695,6 +715,9 @@ class Game:
         blue prompt box is read (OCR, ~2 s) and kept if it mentions making
         honey; trade requests and dispensers along the row don't.
         """
+        ends = getattr(self, "_hive_search_ends", None)
+        if ends is not None and self.control.now() > ends:
+            raise _HiveSearchTimeout
         frame = self.grab() if frame is None else frame
         if vision.cannon_prompt_visible(frame):
             self._saw_cannon = True
