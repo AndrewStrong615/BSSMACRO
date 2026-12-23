@@ -210,6 +210,8 @@ class LandField(PretendField):
         n = 2 * REACH
         return grid[min(n - 1, max(0, i)), min(n - 1, max(0, j))]
 
+    BRINK = 5       # studs from a drop that a landing beside the field keeps
+
     def _landing(self, rng, beside: float) -> tuple[float, float]:
         """A spot up to ``beside`` studs outside the field from which we can
         walk or jump onto it."""
@@ -229,6 +231,10 @@ class LandField(PretendField):
             ok = wide
         ok &= ~ours & (np.hypot(np.maximum(np.abs(xx) - self.hx, 0),
                                 np.maximum(np.abs(zz) - self.hz, 0)) >= 4)
+        # Nor on the very brink: at the end the walk home starts from there.
+        r = self.BRINK
+        for dj, di in ((dj, di) for dj in range(-r, r + 1) for di in range(-r, r + 1)):
+            ok &= np.roll(self.high, (di, dj), (0, 1)) > self.high - JUMP_UP
         spots = np.argwhere(ok)
         if not len(spots):
             return self.home

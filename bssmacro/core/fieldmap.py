@@ -64,7 +64,7 @@ class FieldMap:
         self.white = white
         # Red fields have no blue flowers and blue ones no red: enough to tell
         # ours from the one next to it when the route left us between the two.
-        self.colour = colour if colour in ("red", "blue") and white is None else None
+        self.colour = colour if colour in ("red", "blue", "white") and white is None else None
         self.tint = np.zeros((SIZE, SIZE, 3), np.float32)   # red, blue, any flower pixels per square
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
@@ -267,7 +267,7 @@ class FieldMap:
 
     def _pick_colour(self, frame, xs, ys, flat, ok) -> None:
         """Of two fields near where we landed, ours is the one with flowers of
-        its colour and none of the other. Beside mushroom we walked into
+        its colour and none of the other, or if it's white, few of either. Beside mushroom we walked into
         clover, and beside strawberry into the white field (simulator)."""
         if vision.cv2 is None:
             return
@@ -294,6 +294,10 @@ class FieldMap:
         fit = []
         for i in big:
             reds, blues, all_ = self.tint[lab == i].sum(axis=0)
+            if self.colour == "white":
+                # Live: 5% of either where white fields are; 14% and more by them.
+                fit.append(max(reds, blues) < 0.12 * all_)
+                continue
             its, not_its = (reds, blues) if self.colour == "red" else (blues, reds)
             # Live, Dec 21-22: 8% and more of its own, 3% at most of the other.
             fit.append(its >= 0.06 * all_ and not_its < 0.04 * all_)
