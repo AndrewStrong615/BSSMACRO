@@ -677,3 +677,39 @@ def test_a_search_that_moves_slowly_is_not_stuck(make_game):
     for _ in range(12):
         game._scan_step("a", tiles)
     assert "s" not in game.inp.pressed_keys()
+
+def test_the_pad_sweep_lines_up_on_the_hive_wall_again(make_game, monkeypatch):
+    """Live (round all11, spider) the first line-up was against the red
+    cannon's platform, some 10 studs out from the hive wall, and the whole
+    sweep then ran clear of the pads, past our hive. It lines up again a
+    little way in and then every hive."""
+    from bssmacro import game as game_mod
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
+    assert not game._sweep_row_from_ramp_end()
+    walls = holds.count(("w",))
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    per_pass = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1 \
+        + int((2 * row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
+    assert walls >= 1 + 2 * per_pass - 2       # the first line-up, then again in every sweep
+
+
+def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypatch):
+    game = make_game()
+    state = {"walls": 0}
+    real = game.mover.hold
+
+    def hold(keys, s):
+        if tuple(keys) == ("w",):
+            state["walls"] += 1
+        return real(keys, s)
+
+    monkeypatch.setattr(game.mover, "hold", hold)
+    # On our pad once we have lined up for the third time (the first is the
+    # line-up before the sweeps), as if the first two were in the wrong lane.
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: state["walls"] >= 3)
+    assert game._sweep_row_from_ramp_end()
+    assert state["walls"] == 3

@@ -55,6 +55,7 @@ HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
 HIVE_SCAN_STEP_TILES = 0.75
 HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
+HIVE_REALIGN_FIRST_TILES = 6.0  # along the pads before lining up on the hive wall again
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
@@ -840,12 +841,34 @@ class Game:
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
-        def sweep(key: str, length: float) -> bool:
-            walked = 0.0
+        def found() -> bool:
+            if self.at_own_hive():
+                log.info("Found our hive walking the pads.")
+                return True
+            return False
+
+        def line_up(depth: float) -> bool:
+            """Into the hive wall until it stops us, then out onto the pads."""
+            self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
+            if found():
+                return True
+            self.mover.hold(["s"], tiles(depth))
+            return False
+
+        def sweep(key: str, length: float, depth: float) -> bool:
+            # Live (round all11, spider) the first line-up was against the
+            # front of the red cannon's platform, some 10 studs out from the
+            # hive wall, and the whole sweep then ran in that lane, clear of
+            # the pads, past our hive. Line up again a little way in and then
+            # every hive, so a wrong line-up costs one pad, not the row.
+            walked, again = 0.0, HIVE_REALIGN_FIRST_TILES
             while walked <= length:
-                if self.at_own_hive():
-                    log.info("Found our hive walking the pads.")
+                if found():
                     return True
+                if walked >= again:
+                    if line_up(depth):
+                        return True
+                    again += HIVE_SPACING_TILES
                 self._scan_step(key, tiles)
                 walked += HIVE_SCAN_STEP_TILES
             return False
@@ -854,7 +877,7 @@ class Game:
         self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
         for depth in (HIVE_PAD_TILES, HIVE_DEPTH_STEP_TILES):
             self.mover.hold(["s"], tiles(depth))
-            if sweep("d", row) or sweep("a", 2 * row):
+            if sweep("d", row, depth) or sweep("a", 2 * row, depth):
                 return True
             self.mover.hold(["d"], tiles(row))   # back to the middle of the row
         return False
