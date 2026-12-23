@@ -347,6 +347,7 @@ class Roamer:
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = CLOSE
     FIND = 1.7              # ... and more than this, too little is in sight to look for them
+    RINGS = 1.5             # ... and more than this for the precise rings: seen well at 1.45
     NOT_OUT = 1.05          # the camera isn't zoomed out all the way if every look is this close
     ZOOM_LOOKS = 6          # ... for this many in a row, all alike (a plant pushes it in and out)
     ZOOM_SECONDS = 1.0      # then zoom out for so long
@@ -691,7 +692,7 @@ class Roamer:
         view = View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom))
-        if self.ai.precise and zoom < self.CLOSE:
+        if self.ai.precise and zoom < self.RINGS:
             view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour)
                           for r in find_rings(whole, zoom)]
             if begun - self.barred >= self.BAR_EVERY:
