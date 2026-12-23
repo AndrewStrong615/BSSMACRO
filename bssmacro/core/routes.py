@@ -61,12 +61,15 @@ from typing import Any, Callable
 import yaml
 
 from ..config import ROUTE_DIR
+from .blocked import MOVE_KEYS, Blocked
 from .movement import Mover
 
 log = logging.getLogger(__name__)
 
 BUILTIN_ROUTE_DIR = Path(__file__).resolve().parent.parent / "builtin_routes"
 STUDS_PER_TILE = 4.0
+BLOCKED_RETRY_TILES = 16.0    # a block with more of the step left than this is a wrong turn
+_OPPOSITE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 # Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
 RAMP_FORWARD_TILES = 5.0
 HIVE_SPACING_TILES = 9.2
@@ -76,6 +79,7 @@ HIVE_SPACING_TILES = 9.2
 # the same distance forward after the diagonal, so the path ends where
 # Natro's does.
 RAMP_EXIT_BACK_TILES = 10.0
+RAMP_STEP_OFF_TILES = 3.0     # off the hive wall, round what blocks the walk to the ramp
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.USub: operator.neg, ast.UAdd: operator.pos,
@@ -126,10 +130,36 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
-def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int) -> None:
-    """Natro's ramp walk: into the hive wall, then along the row to the ramp."""
-    mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
-    mover.hold(["d"], (HIVE_SPACING_TILES * hive_slot - 4) * STUDS_PER_TILE / walkspeed)
+def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> None:
+    """Natro's ramp walk: into the hive wall, then along the row to the ramp.
+
+    With ``watch`` (a BlockWatch factory): live (Dec 22) the walk along the
+    row now and then stuck on the board in front of hive 1, short of the
+    ramp, and the cannon try failed. Blocked with tiles still to go, step
+    back off the wall, walk the rest, and press into the wall again.
+    """
+    tile = STUDS_PER_TILE / walkspeed
+    mover.hold(["w"], RAMP_FORWARD_TILES * tile)
+    along = (HIVE_SPACING_TILES * hive_slot - 4) * tile
+    if watch is None:
+        mover.hold(["d"], along)
+        return
+    guard, before = watch(), mover.guard
+    mover.guard = guard
+    try:
+        mover.hold(["d"], along)
+        return
+    except Blocked as stop:
+        left = max(0.0, along - stop.walked)
+    finally:
+        mover.guard = before
+    log.info("Blocked on the way to the ramp with %.1f tiles to go; stepping off the wall.",
+             left / tile)
+    if left / tile < 1.0:
+        return
+    mover.hold(["s"], RAMP_STEP_OFF_TILES * tile)
+    mover.hold(["d"], left)
+    mover.hold(["w"], RAMP_STEP_OFF_TILES * tile)
 
 
 class RouteError(RuntimeError):
@@ -202,6 +232,7 @@ class Route:
         if self.units != "tiles" and hive_slot and self.hive_slot \
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
+        self._step_no = 0
         try:
             self._run_steps(_clear_ramp_exit(self.steps), mover, walkspeed, scale, names)
         finally:
@@ -210,13 +241,59 @@ class Route:
     def _tile_seconds(self, tiles: Any, walkspeed: float, names: dict) -> float:
         return float(safe_eval(tiles, names)) * STUDS_PER_TILE / walkspeed
 
+    def _go(self, keys: list[str], secs: float, mover: Mover, walkspeed: float) -> None:
+        """Hold ``keys`` for ``secs`` of walking, watching for a wall in the way.
+
+        With a ``watch`` hook (the game's :class:`~.blocked.BlockWatch`), a
+        walk whose view stands still for a second is blocked. Most routes
+        press into walls on purpose to line up, so a block near the end of
+        a step just ends it. With more than ``BLOCKED_RETRY_TILES`` still to
+        go, back off a tile, step a tile sideways and walk the rest; blocked
+        again that far out and the route is lost: stop it (RouteError) so the
+        trip can start over instead of walking blind.
+        """
+        watch = getattr(self, "_hooks", {}).get("watch")
+        if watch is None or not MOVE_KEYS & {k.lower() for k in keys}:
+            mover.hold(keys, secs)
+            return
+        tile = STUDS_PER_TILE / walkspeed
+        left = secs
+        for attempt in (1, 2):
+            guard, before = watch(), mover.guard
+
+            def both(guard=guard, before=before) -> None:
+                if before is not None:
+                    before()
+                guard()
+
+            mover.guard = both
+            try:
+                mover.hold(keys, left)
+                return
+            except Blocked as stop:
+                left = max(0.0, left - stop.walked)
+            finally:
+                mover.guard = before
+            to_go = left / tile
+            log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go.",
+                     self.name, self._step_no, "+".join(keys), to_go, secs / tile)
+            if to_go < BLOCKED_RETRY_TILES:
+                return
+            if attempt == 2:
+                raise RouteError(f"Blocked twice on route {self.name} step {self._step_no}")
+            mover.hold([_OPPOSITE[k.lower()] for k in keys if k.lower() in MOVE_KEYS], tile)
+            side = "d" if {"w", "s"} & {k.lower() for k in keys} else "w"
+            mover.hold([side], tile)
+
     def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
                    names: dict) -> None:
         inp, control = mover.inp, mover.control
         for step in steps:
             control.check()
+            self._step_no = getattr(self, "_step_no", 0) + 1
             if "ramp" in step:
-                walk_to_ramp(mover, walkspeed, names["hive_slot"])
+                walk_to_ramp(mover, walkspeed, names["hive_slot"],
+                             getattr(self, "_hooks", {}).get("watch"))
             elif "cannon" in step:
                 hook = getattr(self, "_hooks", {}).get("cannon")
                 if hook is None:
@@ -228,7 +305,8 @@ class Route:
             elif "go" in step:
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
-                mover.hold(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names))
+                self._go(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names),
+                         mover, walkspeed)
             elif "tiles" in step:
                 control.sleep(self._tile_seconds(step["tiles"], walkspeed, names))
             elif "down" in step:
