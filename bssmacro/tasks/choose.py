@@ -59,7 +59,9 @@ class Precision:
     SAME = 6.0          # studs apart that still count as the same ring: we run while we look
     TOUCH = 3.4         # this near its middle we're on it (it reaches 4.2)
     LIFE = 2.2          # seconds a ring stays after we first see it, to be safe
-    TOGETHER = 0.7      # rings that show within this many seconds belong to one throw
+    TOGETHER = 2.2      # rings that show within this many seconds belong to one throw: they come at
+                        # once, but one of them often lands out of sight (live, Dec 22)
+    SETTLED = 1.4       # seconds a throw is waited for at least before it's counted
     GONE = 0.6          # seconds out of sight after which a ring isn't there any more
     FULL = 10           # stacks there can be
     LASTS = 60.0        # seconds the stacks last after the last one
@@ -126,7 +128,7 @@ class Precision:
                 if near.on is not None and now - near.on > self.GREEN:
                     near.on = None      # it would have turned green: we ran past it
                 continue
-            throw = next((t for t in self.throws if now - t.at < self.TOGETHER and t.room(colour)), None)
+            throw = next((t for t in reversed(self.throws) if now - t.at < self.TOGETHER and t.room(colour)), None)
             if throw is None:
                 throw = Throw(now)
                 self.throws.append(throw)
@@ -144,7 +146,7 @@ class Precision:
         for t in self.throws:
             for r in t.rings:
                 if r.on is None and now - r.last < self.GONE \
-                        and _beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
+                        and beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
                     r.on = now
                     got.append(r)
         return got
@@ -152,7 +154,7 @@ class Precision:
     def _settle(self, now: float) -> None:
         """Count what a throw gave once its rings are gone."""
         for t in list(self.throws):
-            if now - max(r.last for r in t.rings) < self.GONE or now - t.at < 2 * self.TOGETHER:
+            if now - max(r.last for r in t.rings) < self.GONE or now - t.at < self.SETTLED:
                 continue
             self.throws.remove(t)
             on = [r.colour for r in t.rings if r.on is not None]
@@ -266,7 +268,7 @@ def _toward(a: Point, b: Point) -> tuple[int, int]:
             0 if abs(dz) < 2 else int(math.copysign(1, dz)))
 
 
-def _beside(p: Point, a: Point, b: Point) -> float:
+def beside(p: Point, a: Point, b: Point) -> float:
     """Studs from ``p`` to the line from ``a`` to ``b``."""
     dx, dz = b[0] - a[0], b[1] - a[1]
     n = dx * dx + dz * dz

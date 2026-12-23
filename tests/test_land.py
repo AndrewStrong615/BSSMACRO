@@ -113,3 +113,19 @@ def test_finds_its_place_again_after_landing_under_a_plant():
                            haste_unseen=0.25, arrival_error=14)
     score = sim.run_trip("bamboo", world=world, minutes=0.4, seed=712)
     assert not score.left and not score.false_alarms and score.takes
+
+
+def test_rings_glow_at_night():
+    # Live they're as bright as by day; here they were dimmed, and no trip by
+    # night ever tried the way we walk over them.
+    from bssmacro.core.rings import find_rings
+
+    p = land.LandField("spider", Config(), sim.World.live(night=1.0, storm=0.0), 0)
+    p._throw()
+    p.sleep(0.6)
+    vision.set_view("overview")
+    try:
+        found = find_rings(vision.flatten(p.frame()))
+    finally:
+        vision.set_view("tilted")
+    assert found

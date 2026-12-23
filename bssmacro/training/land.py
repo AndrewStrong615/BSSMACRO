@@ -27,6 +27,7 @@ cv2 = vision.cv2
 # What bees drop with a Precise Bee among them. Its rings aren't tokens: they
 # come with each Target Practice token taken.
 DROPS = {**{k: n for k, n in sim_drops.items() if k != "precise mark"}, "target practice": 7}
+RING = {"orange": (253, 201, 113), "purple": (253, 130, 253)}
 ON_RING = 4.2                   # studs from a ring's middle that count as on it
 STACK_SECONDS = 60.0            # Precision lasts this long after the last stack
 
@@ -447,7 +448,10 @@ class LandField(PretendField):
             cv2.fillConvexPoly(out, cv2.convexHull(both[:len(roof)]).astype(np.int32), t.colour)
         cv2.circle(out, (int(ox), int(oy)), int(2.2 * zoom / STUDS_PER_PIXEL), (95, 65, 50), -1)
         if self.dark < 1:
+            lit = [(c, cv2.inRange(out, c, c)) for c in RING.values()]
             out = cv2.convertScaleAbs(out, alpha=self.dark)
+            for c, there in lit:            # they glow: live they're as bright at night
+                out[there > 0] = c
         if self.hazy[0] <= self.t <= self.hazy[1]:
             out = cv2.convertScaleAbs(out, alpha=0.5)
             out = cv2.add(out, np.full_like(out, (118, 105, 30)))
@@ -475,7 +479,7 @@ class LandField(PretendField):
                 size = int(3.45 * zoom / STUDS_PER_PIXEL)
                 for n in range(4):
                     cv2.ellipse(out, (int(u), int(v)), (size, size), self.t * 60 + n * 90, 0, 62,
-                                (253, 201, 113) if r.colour == "orange" else (253, 130, 253),
+                                RING[r.colour],
                                 max(2, int(1.5 * zoom / STUDS_PER_PIXEL)))
         for d in self.drops:
             if not d.taken and d.born <= self.t < d.dies:
