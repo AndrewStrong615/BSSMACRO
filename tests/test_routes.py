@@ -921,3 +921,26 @@ def test_blocked_on_the_d_sweep_means_the_end_of_the_row(make_game, monkeypatch,
     first_a = holds.index(("a",))
     assert holds[:first_a].count(("d",)) <= 4
     assert ("d", "space") not in holds[:first_a]
+
+
+def test_blocked_past_the_row_on_the_a_sweep_ends_it(make_game, monkeypatch):
+    """Past the row the a sweep is at the shop end: stop there, don't step round."""
+    from bssmacro import game as game_mod
+    game = make_game()
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    calls = []
+    real = game._scan_step
+
+    def scan(key, tiles, end_of_row=False):
+        calls.append((key, end_of_row))
+        return False
+
+    monkeypatch.setattr(game, "_scan_step", scan)
+    game._sweep_row_from_ramp_end()
+    a_calls = [e for k, e in calls if k == "a"]
+    steps_on_row = int(row // game_mod.HIVE_SCAN_STEP_TILES) + 1
+    first = a_calls[:int(2 * row // game_mod.HIVE_SCAN_STEP_TILES)]
+    assert not any(first[:steps_on_row - 1]) and all(first[steps_on_row + 1:])
+    assert real

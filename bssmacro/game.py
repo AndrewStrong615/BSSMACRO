@@ -983,7 +983,8 @@ class Game:
                     if line_up(depth):
                         return True
                     again += HIVE_SPACING_TILES
-                if self._scan_step(key, tiles, end_of_row=key == "d"):
+                # Past the row on the a sweep a still view is the shop end.
+                if self._scan_step(key, tiles, end_of_row=key == "d" or walked > row):
                     return False
                 walked += HIVE_SCAN_STEP_TILES
                 if getattr(self, "_scan_realign", False):
