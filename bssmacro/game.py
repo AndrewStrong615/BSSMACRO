@@ -31,7 +31,6 @@ from .core.input import InputBackend
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
-    RAMP_FORWARD_TILES,
     RouteBlocked,
     RouteBook,
     RouteError,
@@ -50,7 +49,6 @@ CANNON_GIVE_UP = 3
 
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
-CANNON_TO_RAMP_TILES = 3.0      # from the red cannon back to the top of the ramp
 ROUTE_SPEED_STEADY_SECONDS = 3.0  # a haste change must hold this long mid-route
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
@@ -722,10 +720,6 @@ class Game:
             self.stats.add("walks home maybe off the row")
         if self._sweep_row_from_ramp_end():
             return True
-        if self._saw_cannon and not self._cannon_walk_tried:
-            self._cannon_walk_tried = True
-            if self._from_cannon_to_hive():
-                return True
         # Natro's walk paths end at one end of the hive row and it then walks
         # along the row (nm_findHiveSlot). Our dead reckoning ends a little
         # nearer or farther from the pads, so sweep the row at three depths.
@@ -866,40 +860,6 @@ class Game:
         else:
             self._scan_ref = (key, now, 0)
 
-    def _from_cannon_to_hive(self) -> bool:
-        """From by the red cannon, go down the ramp and along to our hive.
-
-        Live (Dec 22) the walk home from blue flower and bamboo through Blue
-        HQ's portal ended by the red cannon about half the time, past the
-        end of the hive row, and the sweep along the pads was blocked there
-        by hive 1's side. The hive-to-cannon walk is well known (ramp, then
-        right up to the cannon), so walk it backwards: onto the cannon,
-        back down the ramp, into the hive wall and left along the row to
-        our slot, watching for our "Make Honey".
-        """
-        speed = self.cfg.character.walkspeed
-
-        def tiles(n: float) -> float:
-            return n * 4.0 / speed
-
-        log.info("Ended by the red cannon; going down the ramp to our hive.")
-        self.inp.keys_down(["d"])
-        seen = self._wait_for(lambda f: vision.cannon_prompt_visible(f), 6.0)
-        self.inp.keys_up(["d"])
-        if not seen:
-            return False
-        self.mover.hold(["a"], tiles(CANNON_TO_RAMP_TILES))
-        self.mover.hold(["s", "a"], tiles(1.5))
-        self.mover.hold(["a"], tiles(2.0))
-        self.mover.hold(["w"], tiles(RAMP_FORWARD_TILES))
-        # Live (bamboo, Dec 22) the first version swept from here without
-        # lining up on the hive wall, walked past our hive a step out from
-        # the pads and never saw "Make Honey": use the usual row sweep.
-        if self._sweep_row_from_ramp_end():
-            log.info("Found our hive from the cannon.")
-            return True
-        return False
-
     def at_own_hive(self, frame=None) -> bool:
         """True when our hive's prompt shows: "Make Honey", full bag or empty.
 
@@ -960,13 +920,15 @@ class Game:
                 return True
             # Live (round all13, pine tree) the sweep climbed onto the red
             # cannon's platform and then wandered behind it for two minutes.
-            # The cannon's prompt says exactly where we are: take the
-            # cannon-to-hive walk straight away (once a search; if that fails
-            # the sweep carries on).
+            # The cannon's prompt says we are at the ramp end. Live (round
+            # all14, rose) the old cannon-to-hive walk from there ended in the
+            # shop, so: back off, line up on the hive wall once and sweep the
+            # row from this end (once a search; then the sweep carries on).
             if getattr(self, "_saw_cannon", False) and not getattr(self, "_cannon_walk_tried", True):
                 self._cannon_walk_tried = True
-                log.info("The sweep reached the red cannon; taking the walk from there.")
-                return self._from_cannon_to_hive()
+                log.info("The sweep reached the red cannon; sweeping the row from the ramp end.")
+                self.mover.hold(["s"], tiles(2.0))
+                return line_up(HIVE_PAD_TILES) or sweep("a", row, HIVE_PAD_TILES)
             return False
 
         def line_up(depth: float) -> bool:

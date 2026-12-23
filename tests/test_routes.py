@@ -844,27 +844,23 @@ def _cannon_on_call(game, monkeypatch, n, walk_ok):
         return walk_ok
 
     monkeypatch.setattr(game, "at_own_hive", at_own_hive)
-    monkeypatch.setattr(game, "_from_cannon_to_hive", walk)
+    game._from_cannon_to_hive = walk   # gone (round all14, rose): must not be called
     return calls
 
 
-def test_the_sweep_takes_the_cannon_walk_as_soon_as_it_sees_the_cannon(make_game, monkeypatch):
+def test_at_the_cannon_the_sweep_restarts_from_the_ramp_end(make_game, monkeypatch, caplog):
     """Live (round all13, pine tree) the sweep climbed onto the red cannon's
-    platform, showed "Fire the Red Cannon", then wandered behind it for two
-    minutes before the whole sweep failed and the cannon walk was tried."""
+    platform and wandered behind it; (all14, rose) the old cannon-to-hive
+    walk from there ended in the shop. Back off, line up and sweep instead,
+    once a search."""
+    import logging
+
     game = make_game()
     calls = _cannon_on_call(game, monkeypatch, 4, True)
-    assert game.find_own_hive() is True
-    assert calls["walk"] == 1
-    assert calls["look"] <= 5
-
-
-def test_a_failed_cannon_walk_is_tried_once_and_the_sweep_goes_on(make_game, monkeypatch):
-    game = make_game()
-    calls = _cannon_on_call(game, monkeypatch, 4, False)
-    game.find_own_hive()
-    assert calls["walk"] == 1
-    assert calls["look"] > 10
+    with caplog.at_level(logging.INFO):
+        game.find_own_hive()
+    assert calls["walk"] == 0
+    assert caplog.text.count("sweeping the row from the ramp end") == 1
 
 
 def test_our_pad_name_in_view_starts_a_slow_look_round(make_game, monkeypatch):
