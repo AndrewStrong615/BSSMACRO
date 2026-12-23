@@ -89,6 +89,7 @@ class World:
     land: bool = False              # the real fields with what lies round them, see lands.py
     key_lag: float = 0.0            # time from a key press until the game moves us
     beside: float = 0.0             # land this far outside the field at most, where a way in is
+    missed: str = ""                # the field the route really ends in, if it isn't the right one
     picture_lag: float = 0.0        # how old a screenshot is when we get it
     near: float = 1.0               # how many times too close the camera stands until we zoom out
     hiccups: float = 0.0            # share of looks that take up to a second longer
@@ -630,7 +631,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     world = world or World()
     if world.land:
         from .land import LandField
-        pretend = LandField(name, cfg, world, seed)
+        pretend = LandField(world.missed or name, cfg, world, seed)
     else:
         pretend = PretendField(name, cfg, world, seed)
     control = Control(clock=pretend.now, sleeper=pretend.sleep)

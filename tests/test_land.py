@@ -246,6 +246,18 @@ def test_everything_hard_at_once(field, seed):
     assert not score.left and not score.astray, score.story
 
 
+@pytest.mark.parametrize("field, ended_in, seed", [
+    ("mushroom", "clover", 7), ("strawberry", "spider", 9), ("rose", "bamboo", 12),
+    ("blue flower", "strawberry", 8)])
+def test_notices_that_the_way_here_ended_in_another_field(field, ended_in, seed, caplog):
+    # Blocked on its way to mushroom, it gathered elsewhere for 80 seconds (live, Dec 23).
+    caplog.set_level("INFO")
+    world = sim.World.live(missed=ended_in, night=0.0)
+    score = sim.run_trip(field, world=world, minutes=0.5, seed=seed)
+    assert score.lost and score.seconds < 12.0
+    assert "the way here ended in another field" in caplog.text
+
+
 def test_haste_that_builds_up_on_the_way():
     # Live, we arrive with none to three stacks and get one every ten seconds.
     world = sim.World.live(haste=9, haste_every=3.0, haste_unseen=0.15)
