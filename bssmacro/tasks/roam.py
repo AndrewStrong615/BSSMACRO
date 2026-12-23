@@ -289,6 +289,7 @@ class Roamer:
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
     LATE = 0.06             # seconds from a key press until the picture shows it, to begin with
     LATES = tuple(n * 0.02 for n in range(11))      # ... and what it may turn out to be
+    FIRST = 1.0             # seconds to wait for the first look before walking all the same
     STOPPED = 0.2           # seconds after letting go of the keys by which we surely stand still
     CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
     OLD = 0.3               # share of the way walked since the last picture we may be off by
@@ -316,7 +317,7 @@ class Roamer:
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
-    BACK = 14.0             # studs from there that are still walked when we know our place: cactus'
+    BACK = 30.0             # studs from there that are still walked when we know our place: cactus'
                             # route ends beside the field, and we stop inside its edge
     SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
@@ -338,7 +339,8 @@ class Roamer:
         # Squares to stay inside the edge: a step of 2 studs was too little
         # for how well we know our place (pumpkin and cactus, Dec 22).
         self.margin = LEDGE_FIELDS.get(field, 2)
-        self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field))
+        self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field),
+                            constants.FIELDS[field]["color"] if field in constants.FIELDS else None)
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()
@@ -358,7 +360,7 @@ class Roamer:
         self.heading = (0, 0)                       # right/left, up/down: -1, 0 or 1
         self.turned = float("-inf")                 # when it last changed
         now = self.now()
-        self.last_step = self.last_seen = now
+        self.last_step = self.last_seen = self.begun = now
         self.last_look = float("-inf")
         self.mosaic = GroundMosaic()                # the field's pattern, to tell where we are
         self.middles: deque = deque(maxlen=25)      # where stump's middle was seen
@@ -909,7 +911,9 @@ class Roamer:
         """Keep away from the stump snail, and close a bee's info card."""
         if self.dash:
             pass                # the last few studs to the start of the way home
-        elif look.brown is not None and self.tracked:
+        # Beside the field the tree's own bark passed for the snail and sent us
+        # down off the rim (simulator).
+        elif look.brown is not None and self.tracked and self.map.is_safe(*pose):
             self._snail(look, pose, now)
         elif look.crab is not None and self.tracked:
             self._crab(look, pose, now)
@@ -1045,7 +1049,9 @@ class Roamer:
         elif not keys:
             self.still = 0
         x, z = self.mover.offset
-        if self.still >= 2 and self._climb(x, z):
+        # Judged from where the look saw us: our steps ran on into the field while
+        # its side held us, and jumping onto strawberry took 7 seconds (simulator).
+        if self.still >= 2 and self._climb(x - self.since[0], z - self.since[1]):
             self.still = 0
         elif self.still >= 2:
             self.still = 0
@@ -1202,7 +1208,9 @@ class Roamer:
         """The way out from under a leaf or a cap, when we landed there and
         know nothing of the field yet: towards the flowers in sight. Bamboo's
         trips ended there, going to and fro on two squares (simulator)."""
-        if self.now() - self.closed_at > 1.0 or self.map.safe.sum() >= self.ROOM:
+        # With nothing but leaves in sight there's no telling how close the camera is.
+        close = self.now() - self.closed_at <= 1.0 or self.map.flower_share < self.BARE
+        if not close or self.map.safe.sum() >= self.ROOM:
             self.under = None
             return []
         if self.under is None or math.dist(here, self.under) < 3.0:
@@ -1289,7 +1297,10 @@ class Roamer:
             self.last_look = self.now()
             self.eyes.start(self._see)
         self._count()
-        if self._blind():
+        # Not a step before the first look: we may have landed on a rim or beside
+        # an edge, and a step the wrong way is one we can't take back.
+        first = self.newest is None and self.now() - self.begun < self.FIRST
+        if self._blind() or first:
             self.game.control.sleep(self.TICK)
             return
         for s in self.memory.touched(*self.mover.offset, self.now()):
