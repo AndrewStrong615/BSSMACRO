@@ -148,6 +148,11 @@ def test_rings_glow_at_night():
     ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
     ("cactus", 2030, 0.3, dict(beside=20.0), "a blue field 90 studs off became ours after 13 s on cactus"),
     ("cactus", 2050, 0.3, dict(beside=20.0), "home moved into the field, and strawberry came within its size"),
+    ("mushroom", 2203, 0.3, dict(beside=20.0), "stood under a cap for 5 s with gathered flowers beside it"),
+    ("cactus", 2324, 0.3, dict(beside=20.0), "pine tree next door passed for it, having less white"),
+    ("clover", 2322, 0.3, dict(beside=20.0), "110 studs from where it landed it was off its own map"),
+    ("sunflower", 2322, 0.3, dict(beside=20.0), "a corner of it had too much red to be a white field's"),
+    ("blue flower", 2401, 0.6, SLOW, "at night the top of the blue wall passed for flowers"),
     ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
@@ -180,6 +185,13 @@ def test_is_back_at_the_start_of_the_way_home_in_time(name, seed, minutes, why, 
 def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.3, seed=seed)
     assert not score.astray and not score.left, (why, score.story)
+
+
+def test_zooms_out_when_the_setup_didnt():
+    # Cactus, live, Dec 23: 1.29 times too close all trip, and not one token.
+    score = sim.run_trip("cactus", world=sim.World.live(near=1.29), minutes=0.4, seed=4)
+    plain = sim.run_trip("cactus", world=sim.World.live(), minutes=0.4, seed=4)
+    assert not score.left and score.taken >= 0.7 * plain.taken > 3
 
 
 def test_settles_where_the_way_home_starts():

@@ -89,6 +89,7 @@ class World:
     key_lag: float = 0.0            # time from a key press until the game moves us
     beside: float = 0.0             # land this far outside the field at most, where a way in is
     picture_lag: float = 0.0        # how old a screenshot is when we get it
+    near: float = 1.0               # how many times too close the camera stands until we zoom out
     hiccups: float = 0.0            # share of looks that take up to a second longer
     night: float = 0.0              # share of trips in the dark
     storm: float = 0.0              # share of trips with a honeystorm's haze for a while
@@ -234,6 +235,7 @@ class PretendField(TokenDetector):
         self.t = 1000.0
         self.yaw = 0
         self.roaming = False
+        self.near = world.near          # ... because the setup didn't zoom out all the way
         self.zoom = 1.0                 # how many times closer the camera is than it should be
         self.off_since: float | None = None
         self.drops: list[_Drop] = []

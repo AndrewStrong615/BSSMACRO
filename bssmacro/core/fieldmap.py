@@ -24,7 +24,8 @@ import numpy as np
 from . import vision
 
 CELL = 2.0          # studs per square
-HALF = 56           # squares from the origin to the map's edge (112 studs)
+HALF = 84           # squares from the origin to the map's edge (168 studs): the farthest end of a field
+                    # is 136 from where the route stops (bamboo)
 SIZE = 2 * HALF + 1
 
 _STEPS = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
@@ -285,7 +286,13 @@ class FieldMap:
         if self.agreed >= self.SETTLED:
             self._part_twin(lab, big)
             return
-        big = self._nearest(lab, big)
+        self._count_tints(frame, xs, ys, flat, ok)
+        near = self._nearest(lab, big)
+        # Pine tree next door has less white than cactus: we left cactus for it
+        # 3 seconds into a trip (simulator).
+        big = [i for i in near if not self._third(lab == i)]
+        if len(big) == 1 and len(near) > 1 and here == big[0]:
+            self._settle(lab, here, near)
         if len(big) < 2:
             return
         white = {i: float(self.pale[lab == i].mean()) for i in big[:2]}
@@ -338,6 +345,29 @@ class FieldMap:
         beside strawberry into the white field (simulator)."""
         if vision.cv2 is None:
             return
+        self._count_tints(frame, xs, ys, flat, ok)
+        # Ours may be but a strip at the top of the picture yet, or a piece at
+        # its side: beside clover we took blue flower, 10 studs nearer (simulator).
+        lab, big = self._beds(self.TWIN // 4, first=True)
+        near = self._nearest(lab, big)[:3]
+        ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if not ours and near:
+            near = self._nearest(lab, big, 2 * self.BESIDE)[:4]
+            ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if not ours and self.colour == "white" and len(near) >= 2:
+            # One corner of a white field can have more of a colour than the
+            # whole: beside sunflower's (13% red) we took mushroom's (55%) for
+            # it, being nearer, and went to and fro between them (simulator).
+            tints = [self.tint[lab == i].sum(axis=0) for i in near]
+            least, i = min((max(t[:2]) / max(t[2], 1e-6), i) for t, i in zip(tints, near))
+            if least < 0.2 and all(max(t[:2]) > 2.5 * least * t[2]
+                                   for t, j in zip(tints, near) if j != i):
+                ours = [i]
+        if len(near) >= 2 and len(ours) == 1:
+            self._settle(lab, ours[0], near)
+
+    def _count_tints(self, frame, xs, ys, flat, ok) -> None:
+        """Add the red, the blue and all flower pixels of a look to the squares."""
         size = int(xs[1] - xs[0])
         top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
         part = frame[top:top + size * len(ys), left:left + size * len(xs), :3].astype(np.float32)
@@ -353,16 +383,13 @@ class FieldMap:
                                       interpolation=vision.cv2.INTER_AREA)
             self.tint[..., n] += np.bincount(flat, weights=share[ok],
                                              minlength=SIZE * SIZE).reshape(SIZE, SIZE)
-        # Ours may be but a strip at the top of the picture yet, or a piece at
-        # its side: beside clover we took blue flower, 10 studs nearer (simulator).
-        lab, big = self._beds(self.TWIN // 4, first=True)
-        near = self._nearest(lab, big)[:3]
-        ours = [i for i in near if self._ours_by_colour(lab == i)]
-        if not ours and near:
-            near = self._nearest(lab, big, 2 * self.BESIDE)[:4]
-            ours = [i for i in near if self._ours_by_colour(lab == i)]
-        if len(near) >= 2 and len(ours) == 1:
-            self._settle(lab, ours[0], near)
+
+    def _third(self, bed: np.ndarray) -> bool:
+        """Are these squares neither cactus nor pumpkin? Those have flowers of
+        both colours or few of either; pine tree beside them has 30% blue
+        and no red (live), strawberry red and no blue."""
+        reds, blues, all_ = self.tint[bed].sum(axis=0)
+        return max(reds, blues) >= 0.2 * all_ > 0 and min(reds, blues) < 0.1 * max(reds, blues)
 
     def _ours_by_colour(self, bed: np.ndarray) -> bool:
         """Do these squares have the flowers of our field?"""
@@ -401,7 +428,7 @@ class FieldMap:
         self.pale[:] = 0.0
         self.tint[:] = 0.0
         self.other = None
-        self.agreed = 0
+        self.agreed = self.stood = 0
         self.home = self.cell(*pose)
         self.restarts += 1
         self._safe = self._field = None

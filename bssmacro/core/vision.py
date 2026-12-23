@@ -1405,4 +1405,13 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \
         | ((r > 105) & (b > 135) & (g < 0.86 * b) & (r > 0.65 * b) & (r < 1.02 * b) & (g > 70))
     ground[share(goo) >= 0.6] = 1.0
+    # By night the top of a blue wall over grass passes for flowers, and the
+    # grass itself is unknown: that made it field up to the wall, and we walked
+    # 12 studs off blue flower (simulator). No flower fills 7 by 7 blocks,
+    # however close the camera is pushed in.
+    if cv2 is not None and level < 110:
+        wall = (std <= FLAT_STD) & (np.maximum(mr, mb) > 1.2 * np.maximum(mg, np.minimum(mr, mb)))
+        wall = cv2.morphologyEx(wall.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        beside = cv2.dilate(wall, np.ones((3, 3), np.uint8)) > 0
+        ground[beside & (ground > 0)] = -1.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block

@@ -94,6 +94,7 @@ def two_beds(h=764, w=1280, up_white=0.1, down_white=0.9, strip=(-7, 4)):
     white = rng.random((40, 60))[((zz + 80) // 4).astype(int), ((xx + 100) // 4).astype(int)] \
         < np.where(zz > 0, up_white, down_white)
     img[(img[..., 0] == 230) & ~white] = (215, 45, 40)
+    img[(img[..., 0] == 215) & (xx // 4 % 2 == 0)] = (60, 90, 215)      # they have both
     img[(zz > strip[0]) & (zz < strip[1])] = (90, 170, 97)
     return img
 
@@ -829,10 +830,11 @@ def test_once_settled_ours_isnt_swapped_for_a_field_farther_off():
     # Cactus' flowers were used up and in pieces, so two other fields were
     # compared, and we walked over the grass to one of them (Dec 22).
     m = seen(two_beds(), looks=12, m=FieldMap((144, 72), None, False))
-    assert m.home[0] > 56 and m.is_safe(0, 20)
-    home, left = m.home, m.votes[60:71, 51:62].copy()
-    m.votes[:71] = -1.0                         # all but one patch, which is too small
-    m.votes[60:71, 51:62] = left                # to pass for a field
+    assert m.home[0] > HALF and m.is_safe(0, 20)
+    patch = slice(HALF + 4, HALF + 15), slice(HALF - 5, HALF + 6)
+    home, left = m.home, m.votes[patch].copy()
+    m.votes[:HALF + 15] = -1.0                  # all but one patch, which is too small
+    m.votes[patch] = left                       # to pass for a field
     for _ in range(12):
         m.observe(two_beds(up_white=0.2, down_white=0.95), (0.0, 75.0), 0.0)
     assert m.home == home and m.is_safe(0, 20) and not m.on_field(0, 95)
@@ -843,9 +845,10 @@ def test_the_edge_shows_on_one_side_when_a_plant_hides_it_on_the_other():
     # right, and the box slid up to take in strawberry's first row (Dec 22).
     m = FieldMap((132, 72), 3)
     m.votes[:] = -1.0
-    m.votes[54:110, 26:93] = 1.0                    # bottom at -4, strawberry joined on top
-    m.votes[90:93, 60:93] = -1.0                    # the strip, where it shows: from 68 up
-    m.votes[54:57, 26:60] = 0.0                     # used up, or under a glow
+    o = HALF
+    m.votes[o - 2:o + 54, o - 30:o + 37] = 1.0      # bottom at -4, strawberry joined on top
+    m.votes[o + 34:o + 37, o + 4:o + 37] = -1.0     # the strip, where it shows: from 68 up
+    m.votes[o - 2:o + 1, o - 30:o + 4] = 0.0        # used up, or under a glow
     assert m.is_safe(0, 58) and not m.on_field(-20, 72) and not m.is_safe(-20, 66)
 
 
@@ -1113,3 +1116,13 @@ def test_the_way_to_a_ring_starts_where_a_key_takes_hold(monkeypatch):
     monkeypatch.setattr(Precision, "plan", _plan)
     sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
     assert off and max(off) < 0.01
+
+
+def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
+    # Even when zooming out does nothing.
+    from bssmacro.training import land
+
+    closer = land.LandField._closer
+    monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
+    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6000)
+    assert score.taken >= 15 and not score.left
