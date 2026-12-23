@@ -772,6 +772,19 @@ def test_the_next_fields_flowers_are_left_out():
     assert not m.on_field(0, 30) and not m.on_field(-20, 28)
 
 
+def test_a_place_must_fit_the_edges_in_sight():
+    m = FieldMap((120, 100))
+    f = field_frame(left=-30, right=60, up=40, down=-10)
+    for _ in range(8):
+        m.observe(f, (0.0, 0.0), 0.0)
+    ground = vision.ground_grid(f)
+    assert m.agrees(ground, f.shape, (0.0, 0.0)) > 0.9
+    assert m.agrees(ground, f.shape, (2.0, -2.0)) > 0.9      # give or take a little
+    assert m.agrees(ground, f.shape, (0.0, 34.0)) < 0.55
+    inside = vision.ground_grid(field_frame(left=-90, right=90, up=60, down=-60))
+    assert m.agrees(inside, f.shape, (15.0, 15.0)) > 0.55     # no edge in sight: can't tell
+
+
 def test_fast_walking_keeps_farther_from_the_edge():
     m = seen(field_frame())
     before = m.safe.sum()

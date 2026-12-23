@@ -1187,6 +1187,11 @@ def zooms(flat: np.ndarray) -> list[float]:
         if len(out) < 2 and plain >= 0.5 * most \
                 and all(abs(z / o - round(z / o)) > 0.04 for o in out):
             out.append(float(z))
+    # ... and does so more plainly where we've used many up. Our own from the
+    # usual height come first then: thrice too close was taken for true on
+    # clover, and put us 25 studs from where we were (simulator).
+    if out[0] > 1.5 and abs(out[0] - round(out[0])) <= 0.06:
+        return [1.0] + [z for z in out if z != 1.0]
     return out if 1.0 in out else out + [1.0]
 
 

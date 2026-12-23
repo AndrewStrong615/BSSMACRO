@@ -300,6 +300,7 @@ class Roamer:
     CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
     CRAB_CLAWS = 12.0       # studs from its eyes to the middle of what it reaches
     SHELL = 25              # brown blocks on the flowers that make a snail
+    ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
     BARE = 0.04             # share of flowers under which a look can't tell our place
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
     ROOM = 60               # squares of field we must know to walk about on it
@@ -375,6 +376,7 @@ class Roamer:
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
         self.lost_way = 0                           # spots walked to, not knowing our place
         self.clear: list[tuple[float, float]] = []  # places we knew, with nothing over the camera
+        self.odd = 0                                # looks in a row that fit the flowers but not the map
         self.strange = 0                            # looks in a row the saturator disagreed
         self.snail_at = float("-inf")
         self.looked_before = now
@@ -596,6 +598,9 @@ class Roamer:
         # A leaf right over us goes nowhere when we do, so it isn't a place.
         at = self.mosaic.find(look.picture, guess, reach, look.zoom) \
             if self._flowers_in(look) >= self.BARE else None
+        odd = None              # where the flowers put us, but not the edges
+        if at is not None and not self._fits(look, at):
+            at, odd = None, at
         for zoom, flat in look.others if at is None and self.mosaic.looks else ():
             picture = self.mosaic.picture(vision.shrink(flat, zoom) if zoom != 1.0 else flat)
             at = self.mosaic.find(picture, guess, reach, zoom)
@@ -603,7 +608,9 @@ class Roamer:
                 look.zoom = zoom
                 (look.flat, look.picture, look.ground, look.brown, look.saturators,
                  look.red, look.off, look.middle, look.crab) = self._read(flat, zoom)
-                break
+                if self._fits(look, at):
+                    break
+                at, odd = None, at
         rim = self._by_the_rim(look)
         guessed = False         # known to a few studs only
         if rim is not None and (at is None or math.hypot(at[0] - rim[0], at[1] - rim[1]) > 7.0):
@@ -614,6 +621,8 @@ class Roamer:
         if rim is not None and spot is not None \
                 and math.hypot(spot[0] - rim[0], spot[1] - rim[1]) > 8.0:
             spot = None         # some other glow: a ring, a bubble
+        if spot is not None and not self._fits(look, spot):
+            spot = None
         if at is None and spot is not None and lost > self.LOST_WAY:
             at = self.mosaic.find(look.picture, spot, 8.0, look.zoom)      # the flowers there agree
         if at is not None and spot is not None \
@@ -633,6 +642,11 @@ class Roamer:
             self.strange += 1
             if self.strange >= 2:
                 at, self.strange = spot, 0
+        self.odd = 0 if odd is None or at is not None else self.odd + 1
+        if self.odd >= self.map.ODD_LOOKS:
+            # Again and again: then it's the map that is wrong.
+            self.map.restart(odd)
+            at, self.odd = odd, 0
         if at is None:
             if self.began_under and self.good_looks < self.GOOD_LOOKS and lost > 1.0 and \
                     look.zoom < self.CLOSE and self._flowers_in(look) >= 0.2 and self.mosaic.looks:
@@ -703,6 +717,10 @@ class Roamer:
         speed = self.mover.speed
         factor = 1.0 if speed is None else max(0.25, min(4.0, float(speed())))
         return self.mover.walkspeed * factor * self.pace
+
+    def _fits(self, look: View, at: tuple[float, float]) -> bool:
+        """Do the field's edges in the look lie where the map has them?"""
+        return look.ground is None or self.map.agrees(look.ground, look.flat.shape, at) >= self.ELSEWHERE
 
     def _by_the_rim(self, look: View) -> tuple[float, float] | None:
         """Where the look was taken, to a few studs, from the round rim of
@@ -958,8 +976,10 @@ class Roamer:
 
     def _feet(self, score: float, now: float) -> None:
         """Are we off the field? The path back is just the next path."""
+        # Where the map has us counts only if we know our place: on pineapple
+        # we walked about on the grass, sure to be in the field (Dec 22).
         off = score >= vision.OFF_FIELD_SCORE \
-            and not self.map.on_field(*self.mover.offset)
+            and not (self.tracked and self.map.on_field(*self.mover.offset))
         self.off_looks = self.off_looks + 1 if off else 0
         if self.off_looks < 2:
             if not off:
@@ -1051,6 +1071,11 @@ class Roamer:
         if out:
             self.goal, self.path = None, out
             return
+        if self.off_since is not None and not self.tracked:
+            way = self._flowers_way()
+            if way is not None:         # go by the picture, not by a place we aren't at
+                self.goal, self.path = None, [(here[0] + way[0] * 14.0, here[1] + way[1] * 14.0)]
+                return
         if not self.map.is_safe(*here) and not self.map.on_field(*here):
             self.goal = None
             self.path = [self.map.nearest_safe(*here), self.map.middle]
@@ -1141,17 +1166,23 @@ class Roamer:
             self.under = None
             return []
         if self.under is None or math.dist(here, self.under) < 3.0:
-            ground, xs, ys, (h, w) = (*self.map.view[:3], self.map.view[3][:2])
-            v = vision.view()
-            i, j = np.nonzero(ground > 0)
-            dx = (xs[j] - v["player"][0] * w).mean() if len(j) else 0.0
-            dz = (v["player"][1] * h - ys[i]).mean() if len(i) else 0.0
-            n = math.hypot(dx, dz)
-            if n < 1.0:         # nothing in sight, or all round: any way will do
+            way = self._flowers_way()
+            if way is None:     # nothing in sight, or all round: any way will do
                 a = self.rng.uniform(0.0, math.tau)
-                dx, dz, n = math.cos(a), math.sin(a), 1.0
-            self.under = here[0] + dx / n * 14.0, here[1] + dz / n * 14.0
+                way = math.cos(a), math.sin(a)
+            self.under = here[0] + way[0] * 14.0, here[1] + way[1] * 14.0
         return [self.under]
+
+    def _flowers_way(self) -> tuple[float, float] | None:
+        """Which way most of the flowers in the last look lie, if there is one."""
+        ground, xs, ys, (h, w) = (*self.map.view[:3], self.map.view[3][:2])
+        v = vision.view()
+        i, j = np.nonzero(ground > 0)
+        if not len(i):
+            return None
+        dx, dz = (xs[j] - v["player"][0] * w).mean(), (v["player"][1] * h - ys[i]).mean()
+        n = math.hypot(dx, dz)
+        return None if n < 1.0 else (float(dx / n), float(dz / n))
 
     def _flowers(self, here) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
