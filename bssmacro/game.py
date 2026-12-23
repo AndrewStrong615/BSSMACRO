@@ -69,6 +69,7 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
+OFF_ROW_GOLD = 0.03  # honey-gold share under which no hive is in sight
 SCAN_STILL = 2.0    # mean grey change under which the search went nowhere
 SCAN_STILL_STEPS = 3  # steps (of HIVE_SCAN_STEP_TILES) the view must stay the same
 
@@ -702,6 +703,10 @@ class Game:
     def _search_for_hive(self, tiles) -> bool:
         if self.at_own_hive():
             return True
+        if self._off_the_hive_row():
+            log.warning("The walk home ended off the hive row; resetting.")
+            self.stats.add("walks home ended off the row")
+            return False
         if self._sweep_row_from_ramp_end():
             return True
         if self._saw_cannon and self._from_cannon_to_hive():
@@ -721,6 +726,24 @@ class Game:
                 self._scan_step(key, tiles)
                 walked += HIVE_SCAN_STEP_TILES
         return False
+
+    def _off_the_hive_row(self) -> bool:
+        """True when no hive is in sight at all where the walk home ended.
+
+        Live (round all11) pineapple's walk home ended among the rocks by
+        pad 1 (honey-gold 0.002 of the upper screen all search) and
+        bamboo's in the blue flower field (0.02); searches on the hive row
+        read 0.13-0.29, clover's at its lowest 0.05. Rather than search
+        there for 180 s, give up at once.
+        """
+        if not self.watch_blocks:
+            return False
+        best = 0.0
+        for i in range(3):
+            if i:
+                self.control.sleep(0.3)
+            best = max(best, vision.honey_gold(self.grab()))
+        return best < OFF_ROW_GOLD
 
     def _scan_step(self, key: str, tiles) -> None:
         """One step of the pad search; off the wall when the steps go nowhere.
