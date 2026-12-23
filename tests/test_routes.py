@@ -764,3 +764,65 @@ def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, c
         assert game.go_to_field("clover")
     assert calls == ["hive_to_clover", "hive_to_clover"]
     assert "starting over" in caplog.text
+
+
+def test_a_search_stuck_again_and_again_escalates(make_game):
+    """Live (round all13, pine tree) one corner caught the search 21 times in
+    2.5 min: the same step round walked straight back into it. A second
+    stuck soon after jumps and goes round wider; a third in 30 s gives up on
+    the corner and lines up on the hive wall further along."""
+    game = make_game()
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+
+    def stuck_once():
+        game.inp.reset() if hasattr(game.inp, "reset") else None
+        start = len(game.inp.pressed_keys())
+        for _ in range(4):
+            game._scan_step("a", tiles)
+        return game.inp.pressed_keys()[start:]
+
+    first = stuck_once()
+    assert "space" not in first
+    second = stuck_once()
+    assert "space" in second
+    assert not getattr(game, "_scan_realign", False)
+    stuck_once()
+    assert game._scan_realign is True
+
+
+def _cannon_on_call(game, monkeypatch, n, walk_ok):
+    calls = {"look": 0, "walk": 0}
+
+    def at_own_hive(frame=None):
+        calls["look"] += 1
+        if calls["look"] >= n:
+            game._saw_cannon = True
+        return False
+
+    def walk():
+        calls["walk"] += 1
+        return walk_ok
+
+    monkeypatch.setattr(game, "at_own_hive", at_own_hive)
+    monkeypatch.setattr(game, "_from_cannon_to_hive", walk)
+    return calls
+
+
+def test_the_sweep_takes_the_cannon_walk_as_soon_as_it_sees_the_cannon(make_game, monkeypatch):
+    """Live (round all13, pine tree) the sweep climbed onto the red cannon's
+    platform, showed "Fire the Red Cannon", then wandered behind it for two
+    minutes before the whole sweep failed and the cannon walk was tried."""
+    game = make_game()
+    calls = _cannon_on_call(game, monkeypatch, 4, True)
+    assert game.find_own_hive() is True
+    assert calls["walk"] == 1
+    assert calls["look"] <= 5
+
+
+def test_a_failed_cannon_walk_is_tried_once_and_the_sweep_goes_on(make_game, monkeypatch):
+    game = make_game()
+    calls = _cannon_on_call(game, monkeypatch, 4, False)
+    game.find_own_hive()
+    assert calls["walk"] == 1
+    assert calls["look"] > 10
