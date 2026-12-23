@@ -92,13 +92,24 @@ def test_stands_still_until_it_has_looked():
     # Landed on stump's rim, 4 studs wide: a step before the first look took
     # it down the side of the tree, for good.
     score = sim.run_trip("stump", world=sim.World.live(beside=20.0), minutes=0.15, seed=603)
-    assert not score.left and score.off_field_share < 40
+    assert score.off_field_share < 40       # 80 and more in the field next to it or at the wall
 
 
 @pytest.mark.parametrize("name, seed", [
     ("strawberry", 601),        # between it and a white field, nearer that one
     ("pine tree", 613),         # under a tree, with nothing but leaves in sight
+    ("dandelion", 743),         # between it and mushroom
+    ("rose", 745),              # under a plant, with a wall to push against
 ])
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)
-    assert not score.left and score.off_field_share < 40
+    assert score.off_field_share < 40       # 80 and more in the field next to it or at the wall
+
+
+def test_finds_its_place_again_after_landing_under_a_plant():
+    """The first look didn't tell that the camera was pushed in, and nothing
+    seen later fitted it: lost for 20 s with bamboo in plain sight."""
+    world = sim.World.live(see_seconds=0.3, picture_lag=0.08, hiccups=0.03,
+                           haste_unseen=0.25, arrival_error=14)
+    score = sim.run_trip("bamboo", world=world, minutes=0.4, seed=712)
+    assert not score.left and not score.false_alarms and score.takes

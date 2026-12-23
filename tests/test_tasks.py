@@ -1026,6 +1026,21 @@ def test_resets_when_it_left_the_field_for_somewhere_unknown(make_game):
     assert not homes and resets
 
 
+def test_walks_home_when_it_had_landed_beside_the_field(make_game, monkeypatch):
+    """No flowers under us at the end is no reason to reset, and lose the bag,
+    if there were none where we landed and the walk knew its way back there."""
+    from bssmacro.tasks import gather
+
+    class Beside(gather.GatherTrip):
+        def __init__(self, *args):
+            super().__init__(*args)
+            self.place_known = self.start_outside = True
+
+    monkeypatch.setattr(gather, "GatherTrip", Beside)
+    homes, resets = _gather_once(make_game(), "clover", None)
+    assert homes == ["clover"] and not resets
+
+
 def test_walks_home_as_usual_from_its_own_field(make_game):
     homes, resets = _gather_once(make_game(), "clover", "clover")
     assert homes == ["clover"] and not resets

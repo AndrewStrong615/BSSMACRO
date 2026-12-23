@@ -56,6 +56,7 @@ class GatherTrip:
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
         self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
         self.place_known = False            # the overview walk ended where it meant to
+        self.start_outside = False          # and that is beside the field, or right at its edge
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.aimless = 0.0                  # ... and walked with no token or ring to go to
         self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
@@ -240,6 +241,8 @@ class GatherTask(Task):
         here = game.field_we_are_in(slot.name) if slot.name in constants.FIELDS else slot.name
         if reason == OFF_FIELD_REASON and here == slot.name:
             here = None          # the guard saw us leave; the flowers can't say where to
+        elif here is None and trip.place_known and trip.start_outside:
+            here = slot.name     # no flowers under us, but none were there when we came either
         if here != slot.name:
             if here is None or slot.return_method != "walk":
                 self._log_trip(game, slot, trip, OFF_FIELD_REASON, 0.0)
