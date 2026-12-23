@@ -332,7 +332,9 @@ class Roamer:
     STALE = 0.15            # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
-    CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
+    CLOSE = 1.5             # zoomed in more than this, we don't look for tokens or rings. At 1.25 a
+                            # camera one step short of all the way out hid every token on cactus for
+                            # a whole trip (live, Dec 23). At 1.45, 94% were still found (real pictures)
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
