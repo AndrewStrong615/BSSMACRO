@@ -136,24 +136,6 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
     return None
 
 
-def honey_box(frame: np.ndarray) -> np.ndarray:
-    """The part of the picture with the "Honey 224,412,371,810" counter's
-    number, left of the pollen box, for :meth:`Game.count_honey` to read."""
-    h, w = frame.shape[:2]
-    cx = w // 2
-    return frame[int(h * 0.01):max(1, int(h * 0.036)), cx - int(w * 0.095):cx - int(w * 0.006)]
-
-
-def honey_total(text: str) -> int | None:
-    """The honey in the counter's ``text``, or None if it can't be read.
-
-    Only whole groups of three digits count, so a number with a digit lost by
-    the text reader is thrown away and not taken for a smaller one.
-    """
-    m = re.search(r"(?<![\d,.+])\d{1,3}(?:\s?[,.]\s?\d{3})+(?![\d,.])", text)
-    return int(re.sub(r"\D", "", m[0])) if m else None
-
-
 def pollen_counter(frame: np.ndarray) -> np.ndarray:
     """The white digits of the "Pollen 1,234/36,699,961" counter, as a mask.
 

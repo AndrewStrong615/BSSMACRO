@@ -23,7 +23,7 @@ import numpy as np
 
 from . import constants
 from .config import DATA_DIR, Config
-from .core import vision
+from .core import honey, vision
 from .core.blocked import Blocked, BlockWatch, small_grey
 from .core.buffs import SpeedReader
 from .core.control import Control
@@ -1104,6 +1104,7 @@ class Game:
         self.stats.add("conversions")
         self.count_honey()
 
+    HONEY_LOOKS = 6    # looks at the honey counter before giving up
     MOST_HONEY = 0.1   # a visit that adds more than this share of all our honey is a misreading
 
     def count_honey(self) -> None:
@@ -1114,12 +1115,20 @@ class Game:
         changes with the buffs of the moment (50 to 71 million within one trip,
         103 million in another, live, Dec 23), and honey tokens go past it.
         """
-        text = self.read_text(vision.honey_box(self.grab()))
-        have = vision.honey_total(text)
+        have = last = None
+        for _ in range(self.HONEY_LOOKS):
+            frame = self.grab()
+            seen = honey.honey_total(frame)
+            # A digit can be hidden for a moment: two looks must agree (the
+            # last of the honey may still be coming in).
+            if None not in (seen, last) and 0 <= seen - last <= last * 0.001:
+                have = seen
+                break
+            last = seen
+            self.control.sleep(0.3)
         now = self.control.now()
         if have is None:
-            if text:
-                log.debug("Couldn't read the honey counter: %r", text)
+            log.debug("Couldn't read the honey counter: %r", honey.honey_text(frame))
             return
         if self._honey is not None:
             before, then = self._honey
