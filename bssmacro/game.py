@@ -64,7 +64,9 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 
 # A lost hive search sweeps the whole row at several depths (up to ~16 min
 # live, round all3): past this, reset instead (reset ends at the hive).
-HIVE_SEARCH_SECONDS = 90.0
+# 90 s was too short: in round all4 it cut off the walks home from blue
+# flower, mushroom and stump, whose searches took up to ~2 min in all3.
+HIVE_SEARCH_SECONDS = 180.0
 
 
 class _HiveSearchTimeout(Exception):
