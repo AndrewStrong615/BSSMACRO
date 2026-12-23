@@ -724,7 +724,8 @@ class Roamer:
         return (flat, self.mosaic.picture(flat) if vision.cv2 is not None else None,
                 ground, vision.brown_blocks(flat, *ground[1:]) if snail else None,
                 vision.saturator_spots(flat) if self.game.cfg.gather.sprinkler == "supreme" else [],
-                vision.red_share(flat, ground), vision.off_field_score(flat),
+                vision.red_share(flat, ground),
+                vision.off_field_score(flat, close=zoom >= self.CLOSE),
                 vision.stump_middle(flat) if snail else None,
                 vision.crab_eyes(flat) if self.field == "coconut" else None)
 
