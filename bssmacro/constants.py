@@ -8,28 +8,29 @@ PLACE_ID = 1537690962  # Bee Swarm Simulator
 BASE_WALKSPEED = 16.0
 
 # Every field the macro knows about. ``size`` is the size in
-# flowers (1 flower = 4 studs). ``color`` is the dominant pollen color.
+# flowers (1 flower = 4 studs), across and up as the camera sees it when we get
+# there. ``color`` is the dominant pollen color.
 # ``arrive`` is where the route there usually ends, in studs right of and up from
 # the field's middle as the camera sees it: the median of 5 to 10 live trips each
 # (Dec 22-23), good to some 4 studs. The way home is worked out from there. When
 # the end of a route into a field is moved, so must this be.
 FIELDS: dict[str, dict] = {
     "sunflower":    {"size": (33, 20), "color": "white", "zone": 0, "arrive": (7, 8)},
-    "dandelion":    {"size": (36, 18), "color": "white", "zone": 0, "arrive": (14, 1)},
+    "dandelion":    {"size": (18, 36), "color": "white", "zone": 0, "arrive": (14, 1)},
     "mushroom":     {"size": (32, 23), "color": "red",   "zone": 0, "arrive": (-11, -4)},
-    "blue flower":  {"size": (43, 17), "color": "blue",  "zone": 0, "arrive": (-23, 23)},
-    "clover":       {"size": (29, 26), "color": "mixed", "zone": 0, "arrive": (-22, -2)},
-    "strawberry":   {"size": (22, 26), "color": "red",   "zone": 5, "arrive": (22, -3)},
+    "blue flower":  {"size": (17, 43), "color": "blue",  "zone": 0, "arrive": (-23, 23)},
+    "clover":       {"size": (26, 29), "color": "mixed", "zone": 0, "arrive": (-22, -2)},
+    "strawberry":   {"size": (26, 22), "color": "red",   "zone": 5, "arrive": (22, -3)},
     "spider":       {"size": (28, 26), "color": "white", "zone": 5, "arrive": (-15, 1)},
-    "bamboo":       {"size": (39, 18), "color": "blue",  "zone": 5, "arrive": (-27, 50)},
+    "bamboo":       {"size": (18, 39), "color": "blue",  "zone": 5, "arrive": (-27, 50)},
     "pineapple":    {"size": (33, 23), "color": "white", "zone": 10, "arrive": (37, 21)},
     "stump":        {"size": (27, 27), "color": "mixed", "zone": 10, "arrive": (-17, 24)},
     "cactus":       {"size": (33, 18), "color": "mixed", "zone": 15, "arrive": (-3, -36)},
     "pumpkin":      {"size": (33, 17), "color": "white", "zone": 15, "arrive": (1, 14)},
     "pine tree":    {"size": (23, 31), "color": "blue",  "zone": 15, "arrive": (0, 43)},
-    "rose":         {"size": (31, 20), "color": "red",   "zone": 15, "arrive": (10, 8)},
+    "rose":         {"size": (20, 31), "color": "red",   "zone": 15, "arrive": (10, 8)},
     "mountain top": {"size": (24, 28), "color": "mixed", "zone": 25, "arrive": (8, 4)},
-    "pepper":       {"size": (21, 27), "color": "red",   "zone": 35, "arrive": (5, 5)},
+    "pepper":       {"size": (27, 21), "color": "red",   "zone": 35, "arrive": (5, 5)},
     "coconut":      {"size": (30, 21), "color": "white", "zone": 35},
 }
 

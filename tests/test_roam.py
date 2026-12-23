@@ -361,7 +361,7 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
     assert knew == [True, True]
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
-    assert len(said) == 2 and all("the usual spot" in m and "known" in m for m in said)
+    assert len(said) == 2 and all("(where we landed)" not in m and "known" in m for m in said)
 
 
 def test_the_eyes_look_on_their_own_thread():

@@ -105,6 +105,8 @@ def test_stands_still_until_it_has_looked():
     ("rose", 745),              # under a plant, with a wall to push against
     ("clover", 1016),           # between it and blue flower, which is 10 studs nearer
     ("clover", 1023),           # the same, with a tree in sight: took the camera for too close
+    ("pumpkin", 5102),          # between it and pine tree
+    ("pumpkin", 5105),          # the same
     ("mushroom", 1301),         # below it, with clover's flowers nearer
     ("pine tree", 1304),        # under a tree, and its first map was drawn from a look pushed in
 ])

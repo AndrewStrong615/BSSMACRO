@@ -3,10 +3,11 @@
 Traced from pictures of the live game (Dec 21-22, 2026), as the overview
 camera sees each field after its route: x is studs right of the field's
 middle, z studs up from it, and a level is studs above the field. Cactus,
-stump, blue flower, bamboo and mushroom were stitched together from whole
-films, clover, sunflower, pine tree, pumpkin, mountain top and coconut come
+stump, blue flower, bamboo, mushroom, clover, dandelion and rose were stitched
+together from whole films, sunflower, pine tree, pumpkin, mountain top and coconut come
 from single pictures from above, and the others from pictures taken at a slant,
-so their distances are rougher.
+so their distances are rougher. Which way strawberry and pepper lie comes from
+how far the live walks went each way.
 """
 
 from __future__ import annotations
@@ -117,14 +118,15 @@ LANDS: dict[str, Land] = {
                 _plant(58, 38, 8, YELLOW, 18, 12), Thing(-100, -45, -78, -42, WHITE, 5)),
         start=(-10, 12)),
     "dandelion": Land(
-        (36, 18), DANDELION, LAWN,
-        patches=(Patch(-190, -60, -100, 15, MUSHROOM, 1.0),
-                 *(Patch(x, 42, x + 12, 49, WOOD, -0.8) for x in range(-60, 60, 24))),
-        things=(Thing(-70, -44, 20, -42, WHITE, 6), Thing(95, -50, 130, 60, HILL, 14),
-                Thing(-120, 62, 20, 90, YELLOW, 20),
-                *(_plant(x, -40, 5, WHITE, 20, 14) for x in (-60, -20, 25)),
-                _plant(45, 38, 5, WHITE, 20, 14)),
-        start=(-15, 5)),
+        (18, 36), DANDELION, LAWN,
+        patches=(Patch(-97, 8, -57, 52, YELLOW, 0.0), Patch(-120, -90, -65, 5, MUSHROOM, 1.0),
+                 *(Patch(-54, z, -42, z + 6, WOOD, -0.8) for z in (-27, -15, 2, 27, 43)),
+                 *(Patch(58, z, 80, z + 10, SLATE, -0.8) for z in (0, 20, 36, 50, 64))),
+        things=(Thing(36, 15, 40, 100, WHITE, 6), Thing(43, 12, 62, 32, YELLOW, 8),
+                Thing(-120, 92, 90, 130, HILL, 20),
+                _plant(28, 45, 6, WHITE, 20, 14), _plant(28, 12, 5, WHITE, 20, 14),
+                _plant(-38, -20, 6, WHITE, 20, 14)),
+        start=(14, 1)),
     "mushroom": Land(
         (32, 23), MUSHROOM, LAWN,
         patches=(Patch(-60, -200, 72, -78, SUNFLOWER, 1.0),
@@ -145,20 +147,20 @@ LANDS: dict[str, Land] = {
                 _plant(28, -55, 6, NIGHT_BLUE, 9, 5), Thing(-40, 104, 60, 130, BLUE, 24)),
         start=(-22, 32)),
     "clover": Land(
-        (29, 26), CLOVER, GRASS,
+        (26, 29), CLOVER, GRASS,
         patches=(Patch(-110, -140, -88, 100, HILL, DROP), Patch(-160, -160, -92, 60, BLUE_FLOWER, DROP),
-                 Patch(-60, -120, 75, -72, BLUE_FLOWER, DROP)),
-        things=(_plant(10, 32, 13, LEAF, 14, 8), _plant(-52, -20, 11, LEAF, 10, 5),
-                Thing(30, 48, 80, 75, PINE, 18), Thing(70, -60, 100, 60, YELLOW, 22),
-                _plant(40, 30, 6, WOOD, 16, 12)),
-        start=(-20, 10)),
+                 Patch(-60, -120, 75, -78, BLUE_FLOWER, DROP)),
+        things=(_plant(10, 34, 13, LEAF, 14, 8), _plant(-51, -5, 11, LEAF, 10, 5),
+                Thing(30, 48, 75, 75, PINE, 18), Thing(70, -60, 100, 40, YELLOW, 22),
+                _plant(40, 36, 6, WOOD, 16, 12)),
+        start=(-22, -2)),
     "strawberry": Land(
-        (22, 26), STRAWBERRY, YELLOW, -3.0,
-        patches=(Patch(-190, -60, -78, 44, SPIDER, 0.0),),
-        things=(Thing(-120, 56, 80, 90, BLUE, 34), Thing(47, -70, 80, 90, HILL, 34),
-                _rock(36, 46, 11, RED, 18), _rock(40, -46, 10, RED, 18),
-                _plant(46, -14, 10, LEAF, 12, 7)),
-        start=(8, 0)),
+        (26, 22), STRAWBERRY, YELLOW, -3.0,
+        patches=(Patch(-200, -52, -88, 38, SPIDER, 0.0),),
+        things=(Thing(-140, 48, 95, 90, BLUE, 34), Thing(56, -60, 95, 90, HILL, 34),
+                _rock(42, 38, 11, RED, 18), _rock(47, -38, 10, RED, 18),
+                _plant(54, -12, 10, LEAF, 12, 7)),
+        start=(22, -3)),
     "spider": Land(
         (28, 26), SPIDER, YELLOW, -3.0,
         patches=(Patch(-190, -50, -96, 54, STRAWBERRY, 0.0),),
@@ -216,11 +218,13 @@ LANDS: dict[str, Land] = {
                 _plant(30, -66, 14, PINE, 32, 10)),
         start=(0, 40)),
     "rose": Land(
-        (31, 20), ROSE, YELLOW,
-        things=(Thing(72, -60, 120, 60, SLATE, 30), Thing(-70, 50, 130, 90, HILL, 18),
-                Thing(-130, -60, -84, 90, BLUE, 26), _plant(-50, 44, 9, RED, 16, 9),
-                _plant(56, 40, 8, RED, 16, 9)),
-        start=(20, 0)),
+        (20, 31), ROSE, YELLOW,
+        patches=(Patch(-90, -140, 20, -78, SUNFLOWER, 1.0),),
+        things=(Thing(-110, -50, -46, 90, RED, 20), Thing(-26, -76, 90, -66, SLATE, 12),
+                Thing(43, -140, 110, -10, SLATE, 30), Thing(55, -10, 110, 60, HILL, 18),
+                _plant(-32, 38, 13, RED, 16, 9), _plant(-8, 48, 9, RED, 16, 9),
+                _plant(-34, -54, 7, RED, 16, 9), _plant(32, -52, 8, RED, 16, 9)),
+        start=(10, 8)),
     "mountain top": Land(
         (24, 28), MOUNTAIN_TOP, SLATE,
         patches=(Patch(-140, 0, -50, 120, GREY, DROP), Patch(-120, -110, -62, 0, GREY, -3.0),
@@ -229,13 +233,13 @@ LANDS: dict[str, Land] = {
                 Thing(22, 62, 60, 80, SLATE, 9)),
         start=(4, 12)),
     "pepper": Land(
-        (21, 27), PEPPER, HILL,
-        patches=(Patch(-160, 64, 70, 140, SKY, VOID), Patch(-160, -60, -62, 90, SKY, VOID),
-                 Patch(-100, -140, 40, -84, HILL, DROP), Patch(40, -140, 120, -70, GREY, -4.0)),
-        things=(Thing(58, -40, 110, 70, HILL, 20), Thing(-50, 10, -40, 48, RED, 20, 3, turn=-20),
-                _plant(-38, 52, 9, YELLOW, 14, 4), Thing(10, 52, 38, 60, RED, 8, 0),
-                _rock(48, -44, 6, RED, 15), _plant(-50, -42, 9, YELLOW, 10, 3)),
-        start=(6, 5)),
+        (27, 21), PEPPER, HILL,
+        patches=(Patch(-180, 50, 90, 120, SKY, VOID), Patch(-180, -47, -80, 70, SKY, VOID),
+                 Patch(-120, -120, 50, -66, HILL, DROP), Patch(50, -120, 150, -55, GREY, -4.0)),
+        things=(Thing(75, -31, 140, 55, HILL, 20), Thing(-64, 8, -52, 38, RED, 20, 3, turn=-20),
+                _plant(-49, 41, 9, YELLOW, 14, 4), Thing(13, 44, 49, 52, RED, 8, 0),
+                _rock(62, -34, 6, RED, 15), _plant(-64, -33, 9, YELLOW, 10, 3)),
+        start=(5, 5)),
     "coconut": Land(
         (30, 21), COCONUT, GRASS,
         patches=(Patch(-150, 48, 150, 130, SKY, VOID), Patch(-150, -80, -66, 60, SKY, VOID),

@@ -813,7 +813,8 @@ class Roamer:
                 # looks: those few didn't show it again, and we walked round
                 # spider until the trip was given up (simulator).
                 log.debug("A clear view at last; starting the map afresh.")
-                self.drifted = self.drifted or not self.began_under
+                if not self.began_under:
+                    self.drifted, self.came = True, []      # nor do we know how we came
                 self.mosaic.clear()
                 self.map.restart((x, z))
             if not self.mosaic.looks:
@@ -1680,7 +1681,8 @@ class Roamer:
             "?" if m is None else f"{off:.0f}" for m, off in zip(lies, (x, z))))
         # An edge we didn't see leaves that way as it is, but not if we landed
         # beside the field: then only the way we came leads back there.
-        if None in lies and (self.way_back or lies == (None, None)):
+        if None in lies and (self.way_back or lies == (None, None)
+                             or self.drifted and self.start is None):
             return None
         self.way_back = []
         return spot
