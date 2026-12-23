@@ -582,21 +582,32 @@ def test_convert_keeps_going_while_the_digits_count_down(make_game, clock):
     assert count["n"] >= 30                             # ran until the bag emptied
 
 
-def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog):
+def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog, monkeypatch):
+    from bssmacro.core import honey
+
+    looks = []
+    monkeypatch.setattr(honey, "honey_total", lambda frame: looks.pop(0) if looks else None)
     game = make_game()
-    reads = iter(["171,000,000,000", "171,300,000,000", "", "17,300,000,000",
-                  "171,900,000,000", "172,000,000,000"])
-    game.read_text = lambda image: next(reads)
-    with caplog.at_level("INFO"):
-        for _ in range(6):
+    visits = [[171_000_000_000] * 2,
+              [None, 171_299_000_000, 171_300_000_000],   # hidden, then still coming in
+              [],                                         # nothing readable
+              [17_300_000_000, 171_600_000_000, 171_600_000_000],   # one look misread
+              [172_000_000] * 2,                          # both misread: no figure
+              [171_900_000_000] * 2, [172_000_000_000] * 2]
+    with caplog.at_level("DEBUG"):
+        for i, visit in enumerate(visits):
+            clock.t = 1000.0 + 300 * i
+            looks[:] = visit
             game.count_honey()
-            clock.t += 300
-    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Honey:")]
-    assert lines == [
+    said = [r.getMessage() for r in caplog.records if "oney" in r.getMessage()]
+    assert [m.split(" more")[0] for m in said] == [
         "Honey: 171,000,000,000",
-        "Honey: 171,300,000,000, 300,000,000 more than 5.0 minutes ago (60.0 million a minute)",
-        # nothing read, then one misread: neither gives a figure
-        "Honey: 172,000,000,000, 100,000,000 more than 5.0 minutes ago (20.0 million a minute)"]
+        "Honey: 171,300,000,000, 300,000,000",
+        "Couldn't read the honey counter: ''",
+        "Honey: 171,600,000,000, 300,000,000",
+        "Honey went from 171,600,000,000 to 172,000,000; not counted",
+        "Honey went from 172,000,000 to 171,900,000,000; not counted",
+        "Honey: 172,000,000,000, 100,000,000"]
 
 
 def test_booster_reads_the_boosted_field_and_gathers_there(make_game, tmp_path):
