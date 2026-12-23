@@ -324,3 +324,55 @@ def test_a_third_ring_we_havent_seen_is_looked_for():
     p.walked((8.0, 0.0), 12.0, 0.0, 10.2)
     p.walked((18.0, 8.0), 20.0, 10.0, 10.5)
     assert p.missing(10.6) and not p.missing(12.6)
+
+
+def _beams(name: str):
+    from bssmacro.core.rings import find_rings, purple_beam
+
+    picture = cv2.imread(str(Path(__file__).parent / "data" / "beams" / f"{name}.jpg"))[:, :, ::-1]
+    whole = vision.flatten(picture.copy(), whole=True)
+    rings = find_rings(whole)
+    assert {r.colour for r in rings} == {"orange"}
+    return purple_beam(whole, rings), purple_beam(whole, [])
+
+
+@pytest.mark.parametrize("name, at, way", [
+    ("covered", (1118, 231), (0.57, -0.82)),    # under a snail's shell on stump
+    ("above", (635, 110), (-0.50, -0.87)),      # half past the top edge on dandelion
+    ("edge", (1156, 350), (0.62, -0.78)),       # half past the right one on cactus
+])
+def test_a_beam_leads_to_the_purple_ring_that_isnt_in_sight(name, at, way, monkeypatch):
+    # From the live rounds of Dec 22: only orange rings show, and the third was never found.
+    monkeypatch.setitem(vision._VIEW, "name", "overview")
+    beam, without = _beams(name)
+    assert math.dist((beam.x, beam.y), at) < 12
+    assert beam.way == pytest.approx(way, abs=0.03)
+    assert without is None              # no telling the ring's end from the bee's
+
+
+def test_the_end_of_a_beam_is_gone_for_like_a_ring():
+    p = Precision()
+    p.look(RINGS[:2], 10.0)
+    p.beam(28.0, 1.0, False, 10.0)
+    assert [r.colour for r in p.plan((0.0, 0.0), (0, 0), 50.0, 10.0)].count("purple") == 1
+    p.look(RINGS, 10.2)                 # there it is itself: no second one
+    assert len(p.throws) == 1 and len(p.throws[0].rings) == 3
+    purple = p.throws[0].rings[2]
+    assert (purple.x, purple.z, purple.beam) == (30.0, 0.0, "")
+
+
+def test_where_a_beam_goes_out_of_sight_isnt_the_ring_yet():
+    p = Precision()
+    p.look(RINGS[:2], 10.0)
+    p.beam(20.0, 0.0, True, 10.0)
+    assert not p.walked((18.0, 0.0), 20.0, 0.0, 10.3)
+    assert not any(r.colour == "purple" for r in p.plan((20.0, 0.0), (0, 0), 50.0, 10.3))
+    p.look(RINGS[:2], 10.4)
+    p.beam(30.0, 0.0, False, 10.4)      # it leads on to there
+    assert p.walked((28.0, 0.0), 30.0, 0.0, 10.6)
+
+
+def test_a_beam_without_a_throw_is_nothing():
+    p = Precision()
+    p.beam(20.0, 0.0, False, 10.0)
+    assert not p.throws and not p.plan((0.0, 0.0), (0, 0), 50.0, 10.0)

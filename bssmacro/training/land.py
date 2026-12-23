@@ -30,8 +30,10 @@ cv2 = vision.cv2
 DROPS = {**{k: n for k, n in sim_drops.items() if k != "precise mark"}, "target practice": 7}
 RING = {"orange": (253, 201, 113), "purple": (253, 130, 253)}
 ON_RING = 4.2                   # studs from a ring's middle that count as on it
+BEAM = {"orange": (240, 190, 120), "purple": (205, 150, 255)}      # from the bee to each ring
 COVERED = 0.5                   # seconds something in front of a ring stays there
 PLAIN = ("honey", "treat")      # tokens that abilities don't collect
+BEE_OFF = 25.0                  # studs from us to the Precise Bee (std dev each way)
 STACK_SECONDS = 60.0            # Precision lasts this long after the last stack
 
 TILE = 18                       # pixels a flower's tile is painted with
@@ -111,6 +113,7 @@ class _Ring:
 @dataclass
 class _Set:
     rings: list[_Ring] = field(default_factory=list)
+    bee: tuple[float, float] = (0.0, 0.0)       # where the Precise Bee hovers
 
 
 class LandField(PretendField):
@@ -340,7 +343,9 @@ class LandField(PretendField):
             if len(spots) == 3:
                 break
             x, z = mx + rng.gauss(0, world.ring_apart), mz + rng.gauss(0, world.ring_apart)
-            if self.on_field(x, z):
+            # They land on stump's brown rim as well, the purple one most of all.
+            if self.on_field(x, z) or self.land.disc \
+                    and self._at(self.high, x, z) >= self._at(self.high, *self.home) - 2:
                 spots.append((math.hypot(x - self.x, z - self.z), x, z))
         if len(spots) < 3:
             return
@@ -348,7 +353,8 @@ class LandField(PretendField):
             _Ring(x, z, "purple" if n == 2 else "orange", self.t + 0.3 + n * world.ring_gap,
                   self.t + 0.3 + n * world.ring_gap + world.ring_life,
                   hidden=[rng.random() < world.ring_hidden for _ in range(int(world.ring_life / COVERED) + 1)])
-            for n, (_d, x, z) in enumerate(sorted(spots))]))
+            for n, (_d, x, z) in enumerate(sorted(spots))],
+            (self.x + rng.gauss(0, BEE_OFF), self.z + rng.gauss(0, BEE_OFF))))
         self.score.sets += 1
 
     def _precision(self, dt: float) -> None:
@@ -501,6 +507,12 @@ class LandField(PretendField):
                 (225, 240, 225), line=1)
         for high in (0.0, 2.0, 4.0):
             dot(*self.home, 1.6, vision.SATURATOR_RGB, high)
+        for s in self.thrown:
+            for r in s.rings:
+                if r.born <= self.t < r.dies and not r.on:
+                    (a, b), (u, v) = at(*s.bee, 0.0), at(r.x, r.z, 0.0)
+                    cv2.line(out, (int(a), int(b)), (int(u), int(v)), BEAM[r.colour],
+                             max(2, int(0.45 * zoom / STUDS_PER_PIXEL)), cv2.LINE_AA)
         for r in self._lying():
             u, v = at(r.x, r.z, 0.0)
             if -50 < u < W + 50 and -50 < v < H + 50:

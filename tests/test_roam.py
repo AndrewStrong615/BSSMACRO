@@ -527,6 +527,31 @@ def test_a_ring_past_the_edge_isnt_run_after():
     assert not r._in_reach(45.0, 0.0)
 
 
+def test_on_stump_it_steps_onto_the_rim_for_a_ring():
+    # Its purple rings mostly land there, and we left them (live, Dec 23).
+    clock = [10.0]
+    r = _walker(clock, "stump")
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    edge = max(x for x in range(0, 80) if r.map.on_field(float(x), 0.0))
+    assert r._in_reach(edge + 4.0, 0.0) and not r._in_reach(edge + 12.0, 0.0)
+    r.precision.look([(edge - 20.0, 0.0, "orange"), (edge - 10.0, 0.0, "orange"), (edge + 4.0, 0.0, "purple")],
+                     clock[0])
+    r.mover.offset = (edge - 24.0, 0.0)
+    r._plan()
+    x, z = r.path[-1]
+    assert r.precision.TOUCH > math.dist((x, z), (edge + 4.0, 0.0)) and x <= edge + r.rim
+    r.mover.offset = (edge + 1.0, 0.0)              # past the flowers on the way there
+    r._feet(1.0, clock[0])
+    r._feet(1.0, clock[0])
+    r._plan()
+    assert r.off_since is None and r.path[-1] == (x, z)
+    r.precision.throws.clear()
+    r._plan()
+    assert r.map.is_safe(*r.path[0])                # and straight back in
+    r.rim = 0.0                                     # other fields end in a drop or a wall
+    assert not r._in_reach(edge + 4.0, 0.0)
+
+
 def test_not_knowing_its_place_it_goes_back_to_where_it_did():
     from types import SimpleNamespace
 
@@ -979,7 +1004,7 @@ def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
     assert 10.0 <= ends(3.4) < 10.3
 
 
-def _walker(clock, walkspeed=33.0):
+def _walker(clock, field="mushroom", walkspeed=33.0):
     """A walker on a wide open field whose clock and steps we set by hand."""
     from types import SimpleNamespace
 
@@ -988,7 +1013,7 @@ def _walker(clock, walkspeed=33.0):
     keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
     game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
                            mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
-    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0), "mushroom", None, looker=object(), eyes=object())
+    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0, stayed=0.0), field, None, looker=object(), eyes=object())
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at = (0.0, 0.0), 0.0
     return r
@@ -1185,6 +1210,9 @@ def test_rings_come_before_a_token_link_and_the_last_one_gets_a_second():
     assert r.path == [] and r.goal is None
     r._go()
     assert held == [set()]                          # stands on it
+    r.held, r.last_step, r.trip.idle, r.trip.stayed = set(), clock[0] - 0.2, 0.0, 0.0
+    r._count()
+    assert r.trip.idle == 0.0 and r.trip.stayed == pytest.approx(0.2)       # as it means to
     honey = _lying(r, "honey", 28.0, 18.0)
     r._plan()
     assert r.goal is honey                          # or takes what lies right there
