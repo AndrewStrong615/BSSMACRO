@@ -210,3 +210,19 @@
   - 20261222-1935-85a49fe 20:42:37
   frames: rounds/20261222-1935-85a49fe/film/coconut_off
   state: fixed
+- id: cactus-stay-1223
+  field: cactus
+  check: stay
+  cause: with the camera pushed in at the top corner, strawberry's flowers below passed for ours, and in strawberry we walked about for a minute
+  seen:
+  - 20261223-0055-345aca5 00:57:44
+  frames: rounds/20261223-0055-345aca5/failures/005744-cactus-stay
+  state: fixed
+- id: cactus-home-1223
+  field: cactus
+  check: home
+  cause: walked home from strawberry, where it had been for a minute without noticing it had fallen
+  seen:
+  - 20261223-0055-345aca5 01:01:42
+  frames: rounds/20261223-0055-345aca5/film/cactus_off
+  state: fixed
