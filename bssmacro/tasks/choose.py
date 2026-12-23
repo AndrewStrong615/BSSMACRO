@@ -1,0 +1,258 @@
+"""Where the walk goes next: which tokens, which rings, which flowers.
+
+roam.py keeps us on the field and presses the keys; this decides what is
+worth walking to.
+
+**Targets of the Precise Bee.** Taking a Target Practice token throws three
+rings on the flowers for about 2.5 seconds (see core/rings.py). All three
+walked over give a stack of Precision (+2% super-crit, ten at most, gone a
+minute after the last one: each new one renews them all, seen in films of
+Revolution at ten stacks). With a gifted bee, only the purple one walked over
+gives a Precise Mark instead: +7% crit and super-crit while we stand by it. So
+we collect stacks until there are ten, then go for the marks, with a full set
+in between in time to keep the ten (andrew, Dec 22).
+
+**Tokens.** On Dec 22 the walk turned 150 times a minute, 50 of them right
+round, because any new token beside us was worth turning for. That looks
+random, and it is not what boosters do. So the best tokens count for much
+more than their priority says, every turn costs, and a plan is kept until
+another is clearly better: cheap tokens are picked up on the way to good ones,
+or when there is nothing better about.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from dataclasses import dataclass, field
+
+Point = tuple[float, float]
+
+
+@dataclass
+class Target:
+    """One ring on the ground (studs, as the tokens' places)."""
+
+    x: float
+    z: float
+    colour: str
+    first: float
+    last: float
+    hits: int = 1
+    on: float | None = None     # when we walked over it
+
+
+@dataclass
+class Throw:
+    """The rings of one Target Practice token."""
+
+    at: float
+    rings: list[Target] = field(default_factory=list)
+
+    def room(self, colour: str) -> bool:
+        return sum(r.colour == colour for r in self.rings) < (1 if colour == "purple" else 2)
+
+
+class Precision:
+    """Follows the rings, and the stacks we should have from them."""
+
+    SAME = 6.0          # studs apart that still count as the same ring: we run while we look
+    TOUCH = 3.4         # this near its middle we're on it (it reaches 4.2)
+    LIFE = 2.2          # seconds a ring stays after we first see it, to be safe
+    TOGETHER = 0.7      # rings that show within this many seconds belong to one throw
+    GONE = 0.6          # seconds out of sight after which a ring isn't there any more
+    FULL = 10           # stacks there can be
+    LASTS = 60.0        # seconds the stacks last after the last one
+    RENEW = 25.0        # with ten stacks, seconds before they run out to go for a set again
+    GREEN = 0.2         # seconds after which one we were on can't still be orange or purple
+    TURN = 0.12         # seconds a change of direction costs
+    LATE = 0.15         # seconds until the keys act on what we saw
+    HIDDEN = 4.0        # seconds the buff bar may be out of sight or shifting
+
+    def __init__(self, stacks: int = 0, at: float = -math.inf):
+        self.throws: list[Throw] = []
+        self.stacks = stacks
+        self.stacked_at = at
+        self.shown_at: float | None = None      # when the buff bar last showed them
+        self.sets = self.marks = self.thrown = 0
+
+    def have(self, now: float) -> int:
+        """Stacks we have now: what the buff bar says, or else by our own count."""
+        shown = self.shown_at is not None and now - self.shown_at <= self.HIDDEN
+        if now - self.stacked_at > self.LASTS and not shown:
+            self.stacks = 0
+        return self.stacks
+
+    def bar(self, stacks: int, left: float, now: float) -> None:
+        """``stacks`` the buff bar shows, 0 if its icon isn't there, and the
+        seconds ``left`` of them, 60 for anything over 40."""
+        if stacks:
+            since = now - self.LASTS + left
+            self.stacked_at = since if left < 40 else max(self.stacked_at, now - 20)
+            self.stacks, self.shown_at = stacks, now
+        elif self.shown_at is not None and now - max(self.shown_at, self.stacked_at) > self.HIDDEN:
+            self.stacks = 0     # we can read it, and it's gone
+
+    def marks_only(self, now: float) -> bool:
+        """Ten stacks that will last a while: go for the purple rings alone."""
+        return self.have(now) >= self.FULL and now - self.stacked_at < self.LASTS - self.RENEW
+
+    def look(self, found: list[tuple[float, float, str]], now: float) -> bool:
+        """``found``: (x, z, colour) of the rings in a look. True if there's a new one."""
+        new = False
+        rings = [r for t in self.throws for r in t.rings]
+        for x, z, colour in found:
+            near = min((r for r in rings if r.colour == colour),
+                       key=lambda r: math.hypot(r.x - x, r.z - z), default=None)
+            if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
+                near.x, near.z = x, z
+                near.last, near.hits = now, near.hits + 1
+                if near.on is not None and now - near.on > self.GREEN:
+                    near.on = None      # it would have turned green: we ran past it
+                continue
+            throw = next((t for t in self.throws if now - t.at < self.TOGETHER and t.room(colour)), None)
+            if throw is None:
+                throw = Throw(now)
+                self.throws.append(throw)
+                self.thrown += 1
+            ring = Target(x, z, colour, now, now)
+            throw.rings.append(ring)
+            rings.append(ring)
+            new = True
+        self._settle(now)
+        return new
+
+    def walked(self, was: Point, x: float, z: float, now: float) -> list[Target]:
+        """Rings on the way from ``was`` to where we are: with haste a tick is 2 studs."""
+        got = []
+        for t in self.throws:
+            for r in t.rings:
+                if r.on is None and now - r.last < self.GONE \
+                        and _beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
+                    r.on = now
+                    got.append(r)
+        return got
+
+    def _settle(self, now: float) -> None:
+        """Count what a throw gave once its rings are gone."""
+        for t in list(self.throws):
+            if now - max(r.last for r in t.rings) < self.GONE or now - t.at < 2 * self.TOGETHER:
+                continue
+            self.throws.remove(t)
+            on = [r.colour for r in t.rings if r.on is not None]
+            if len(on) == 3:
+                self.sets += 1
+                self.stacks = min(self.FULL, self.have(now) + 1)
+                self.stacked_at = now
+            elif on == ["purple"]:
+                self.marks += 1
+
+    def plan(self, here: Point, heading: tuple[int, int], speed: float, now: float) -> list[Target]:
+        """The rings to walk over next, in order; empty if none is in reach."""
+        best, order = 0.0, []
+        only = self.marks_only(now)
+        for t in self.throws:
+            open_ = [r for r in t.rings if r.on is None and now - r.last < self.GONE]
+            if only:
+                open_ = [r for r in open_ if r.colour == "purple"]
+            on = sum(r.on is not None for r in t.rings)
+            for n in range(1, len(open_) + 1):
+                for perm in itertools.permutations(open_, n):
+                    value = self._value(perm, on, only, len(t.rings), here, heading, speed, now)
+                    if value > best:
+                        best, order = value, list(perm)
+        return order
+
+    def _value(self, perm, on: int, only: bool, seen: int, here, heading, speed, now) -> float:
+        t, at, way = now + self.LATE, here, heading
+        for r in perm:
+            t += max(0.0, walk(at, (r.x, r.z)) - self.TOUCH) / max(speed, 1.0)
+            new = _toward(at, (r.x, r.z))
+            t += self.TURN * (new != way)
+            if t > r.first + self.LIFE:
+                return 0.0
+            at, way = (r.x, r.z), new
+        if only:
+            return 3.0
+        # One ring is a Focus token; the third is what the walk is for. While
+        # some haven't shown yet, what we've got may still become a set.
+        done = on + len(perm)
+        lost = seen - done
+        return done * 1.0 + (3.0 if done >= 3 else 0.8 if not lost else 0.0) - 0.1 * (t - now)
+
+
+@dataclass
+class Tour:
+    """Which tokens to walk through next, in order, and what that's worth."""
+
+    order: list = field(default_factory=list)
+    worth: float = 0.0
+
+
+class Tours:
+    """Plans a round through the tokens we know of."""
+
+    BEST = 2.0          # power of a token's priority: 100 counts for 6 times 40
+    HURRY = 4.0         # seconds in which a waiting token loses two thirds of its worth
+    TURN = 0.5          # seconds a turn right round is put at; it costs less, but looks restless
+    TOKENS = 9          # tokens a tour is planned over
+    DEEP = 5            # tokens in a tour
+    WIDE = 12           # half-made tours kept at each step
+
+    def worth(self, priority: float) -> float:
+        return (max(priority, 1.0) / 100) ** self.BEST
+
+    def plan(self, tokens: list[tuple[object, float, float, float]], here: Point,
+             heading: tuple[int, int], speed: float, first=None) -> Tour:
+        """The best tour through ``tokens``: (token, x, z, worth). ``first``: only
+        tours that start with this one."""
+        speed = max(speed, 1.0)
+        near = sorted(tokens, key=lambda t: -t[3] * math.exp(
+            -walk(here, (t[1], t[2])) / speed / self.HURRY))[:self.TOKENS]
+        if first is not None and not any(t[0] is first for t in near):
+            near += [t for t in tokens if t[0] is first]
+        best = Tour()
+        beam = [(0.0, 0.0, here, heading, ())]          # worth, seconds, place, heading, tokens
+        for step in range(self.DEEP):
+            grown = []
+            for value, t, at, way, order in beam:
+                for i, (token, x, z, w) in enumerate(near):
+                    if i in order or (step == 0 and first is not None and token is not first):
+                        continue
+                    new = _toward(at, (x, z))
+                    t2 = t + walk(at, (x, z)) / speed + self.TURN * _turn(way, new)
+                    grown.append((value + w * math.exp(-t2 / self.HURRY), t2, (x, z),
+                                  new if new != (0, 0) else way, (*order, i)))
+            if not grown:
+                break
+            grown.sort(key=lambda g: -g[0])
+            beam = grown[:self.WIDE]
+            if beam[0][0] > best.worth:
+                best = Tour([near[i][0] for i in beam[0][4]], beam[0][0])
+        return best
+
+
+def _turn(a: tuple[int, int], b: tuple[int, int]) -> float:
+    """How much of a turn right round it is from heading ``a`` to ``b``: 0 to 1."""
+    n = math.hypot(*a) * math.hypot(*b)
+    return 0.0 if n < 1e-9 else (1 - (a[0] * b[0] + a[1] * b[1]) / n) / 2
+
+
+def walk(a: Point, b: Point) -> float:
+    """Studs from ``a`` to ``b`` along diagonals and straights."""
+    dx, dz = abs(a[0] - b[0]), abs(a[1] - b[1])
+    return max(dx, dz) + (math.sqrt(2) - 1) * min(dx, dz)
+
+
+def _toward(a: Point, b: Point) -> tuple[int, int]:
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    return (0 if abs(dx) < 2 else int(math.copysign(1, dx)),
+            0 if abs(dz) < 2 else int(math.copysign(1, dz)))
+
+
+def _beside(p: Point, a: Point, b: Point) -> float:
+    """Studs from ``p`` to the line from ``a`` to ``b``."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dz * dz
+    k = 0.0 if n < 1e-9 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / n))
+    return math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dz)

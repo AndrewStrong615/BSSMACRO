@@ -57,6 +57,8 @@ class GatherTrip:
         self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
         self.place_known = False            # the overview walk ended where it meant to
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
+        self.aimless = 0.0                  # ... and walked with no token or ring to go to
+        self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
 
@@ -219,8 +221,14 @@ class GatherTask(Task):
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
                  gd.blocked if gd else 0, gd.ahead if gd else 0,
                  f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
+                 f", going nowhere in particular {trip.aimless / max(1.0, trip.elapsed()):.0%}"
                  if trip.idle is not None else "",
                  "; separate tokens %d, taken %d" % trip.apart if trip.apart else "")
+        precise = getattr(game, "precision", None)
+        if precise is not None and precise.thrown:
+            log.info("Precise rings: walked over %s; since the start %d of %d sets in full, "
+                     "%d marks; %d stacks now", dict(trip.rings), precise.sets,
+                     precise.thrown, precise.marks, precise.have(game.control.now()))
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)

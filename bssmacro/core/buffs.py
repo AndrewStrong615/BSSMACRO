@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .buff_glyphs import HASTE_EDGES, STACKS
+from .buff_glyphs import HASTE_EDGES, PRECISION, STACKS
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,11 @@ _LOOKED = np.array([[c != "." for c in r] for r in HASTE_EDGES], dtype=np.float3
 _EDGES = np.array([[max(0, ord(c) - 97) * 3.2 for c in r] for r in HASTE_EDGES], dtype=np.float32)
 _STACKS = {n: np.array([[(ord(c) - 109) / 8 for c in r] for r in rows], dtype=np.float32)
            for n, rows in STACKS.items()}
+
+_PICKED = np.array([[c != "." for c in r] for r in PRECISION], dtype=np.float32)
+_PICK = np.array([[max(0, ord(c) - 97) * 7.0 for c in r] for r in PRECISION], dtype=np.float32)
+PICK_MATCH = 0.8
+PICK_ROWS = 13          # from the top, where the pick hides how far the purple has drained
 
 
 @dataclass
@@ -91,8 +96,46 @@ def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
     return sorted((round(x * k), max(0, top - pad) + round(y * k), tile) for x, y in found)
 
 
-def read_stacks(frame: np.ndarray, x: int, top: int, tile: int) -> int:
-    """The "xN" stack count in a buff tile's corner; 1 if none is shown."""
+def read_precision(frame: np.ndarray) -> tuple[int, float]:
+    """Stacks of Precision (the Precise Bee's rings) the buff bar shows, and the
+    seconds they last; (0, 0) if there are none.
+
+    It has no place of its own: the row moves up when a buff before it ends.
+    Its purple drains from the top in the 60 seconds since the last full set.
+    The first third is behind the pick: until then the answer is 60."""
+    k = frame.shape[0] / REF_HEIGHT
+    tile, top = max(8, round(TILE * k)), round(TILE_TOP * k)
+    pad = max(2, tile // 10)
+    band = frame[max(0, top - pad) : top + tile + pad, : round(BAR * k)]
+    if band.shape[0] < tile or band.shape[1] < tile:
+        return 0, 0.0
+    if tile != TILE:
+        band = cv2.resize(band, None, fx=TILE / tile, fy=TILE / tile, interpolation=cv2.INTER_LINEAR)
+        if band.shape[0] < TILE or band.shape[1] < TILE:
+            return 0, 0.0
+    light = band.astype(np.float32).mean(axis=2)
+    match = cv2.matchTemplate(light, _PICK, cv2.TM_CCOEFF_NORMED, mask=_PICKED)
+    match[~np.isfinite(match)] = 0.0
+    for at in np.argsort(-match, axis=None)[:5]:
+        y, x = divmod(int(at), match.shape[1])
+        if match[y, x] < PICK_MATCH:
+            break
+        # The same dark shape on another colour is another buff.
+        r, g, b = np.median(band[y : y + TILE, x + 3 : x + 9], axis=1).T
+        purple = (b > 1.3 * g) & (r > 1.15 * g)
+        if purple[-8:-3].all():
+            full = 8            # rows from the bottom that are still purple
+            while full < TILE and purple[-full - 1]:
+                full += 1
+            left = 60.0 if full >= TILE - PICK_ROWS else 60.0 * full / TILE
+            return read_stacks(frame, round(x / TILE * tile),
+                               max(0, top - pad) + round(y / TILE * tile), tile, 0.45), left
+    return 0, 0.0
+
+
+def read_stacks(frame: np.ndarray, x: int, top: int, tile: int, sure: float = COUNTED) -> int:
+    """The "xN" stack count in a buff tile's corner; 1 if none is shown.
+    From ``sure`` to COUNTED it must match much better than any other."""
     k = tile / TILE
     y0, x0 = top + round(18 * k), x + round(6 * k)
     region = frame[y0 : y0 + round(24 * k), x0 : x0 + round(36 * k)]
@@ -107,8 +150,9 @@ def read_stacks(frame: np.ndarray, x: int, top: int, tile: int) -> int:
     light /= np.percentile(np.abs(light), 95) + 2
     match = {n: float(np.nan_to_num(cv2.matchTemplate(light, t, cv2.TM_CCOEFF_NORMED)).max())
              for n, t in _STACKS.items()}
-    n = max(match, key=match.get)
-    return n if match[n] >= COUNTED else 1
+    second, best = sorted(match.values())[-2:]
+    clear = best >= COUNTED or best >= sure and best > second + 0.2
+    return max(match, key=match.get) if clear else 1
 
 
 def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:
