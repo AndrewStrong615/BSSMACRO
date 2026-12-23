@@ -24,7 +24,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
-from .core.blocked import BlockWatch
+from .core.blocked import Blocked, BlockWatch
 from .core.control import Control
 from .core.input import InputBackend
 from .core.buffs import SpeedReader
@@ -317,7 +317,7 @@ class Game:
             self.mover.hold(["d"], tiles(2))
             self.mover.hold(["w", "d"], tiles(1.5))
             self.inp.keys_down(["d"])
-            seen = self._wait_for(lambda f: vision.cannon_prompt_visible(f), 10.0)
+            seen = self._wait_for(self._cannon_prompt_or_jump(), 10.0)
             self.inp.keys_up(["d"])
             if seen:
                 for _ in range(9):
@@ -333,6 +333,28 @@ class Game:
                              (lambda: BlockWatch(self.grab, self.control.now))
                              if self.watch_blocks else None)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
+
+    def _cannon_prompt_or_jump(self):
+        """The check for walking up to the cannon: is the prompt showing?
+
+        Live (Dec 22) the first try after a reset now and then stuck against
+        the foot of the ramp with d held, and ran out its 10 s there. When
+        the view stands still (core/blocked.py), jump, as a player would.
+        """
+        watch = BlockWatch(self.grab, self.control.now) if self.watch_blocks else None
+
+        def check(frame) -> bool:
+            if vision.cannon_prompt_visible(frame):
+                return True
+            if watch is not None:
+                try:
+                    watch()
+                except Blocked:
+                    log.info("Stuck on the way up to the cannon; jumping.")
+                    self.inp.press("space")
+                    watch.still_since = None
+            return False
+        return check
 
     def prompt_says(self, text: str) -> bool:
         """True when the blue "E" prompt shows at the top centre with ``text``.
