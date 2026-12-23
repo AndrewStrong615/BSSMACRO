@@ -235,3 +235,44 @@ def test_in_the_field_a_drop_in_haste_must_last(clock):
         clock.sleep(0.5)
         last = r()
     assert last == 1.0                  # it lasted
+
+
+def test_on_a_route_a_haste_drop_believed_late_is_walked_back(clock):
+    # Pine Tree and Strawberry (Dec 23): the walk home began with haste that
+    # ran out in the first leg; the 3 s doubt counted those seconds at the
+    # old speed and the leg ended short, in the flower fields.
+    control = Control(clock=clock.now, sleeper=clock.sleep)
+    bare, shown = np.full((1529, 1200, 3), 90, np.uint8), [_frame_with_haste(10)]
+    r = buffs.SpeedReader(lambda: shown[0], control, 30, every=0.5)
+    assert abs(r() - 2.0) < 1e-9
+    r.patience, r.repay = 3.0, True
+    r.start_route()
+
+    class Inp:
+        def keys_down(self, k):
+            shown[0] = bare             # the haste runs out as the leg begins
+
+        def keys_up(self, k):
+            pass
+
+    m = Mover(Inp(), control, 30.0, speed=r)
+    start = clock.now()
+    m.hold(["w"], 10.0)                 # 10 s at x1 (300 studs)
+    walked = clock.now() - start
+    # Without the payback: 3 s counted as 6, so 7 s. With it: about 10 s.
+    assert walked == pytest.approx(10.0, abs=0.6)
+    assert r.owed == 0.0
+
+
+def test_a_haste_flicker_on_a_route_owes_nothing(clock):
+    control = Control(clock=clock.now, sleeper=clock.sleep)
+    bare = np.full((1529, 1200, 3), 90, np.uint8)
+    frames = [_frame_with_haste(7), bare, bare] + [_frame_with_haste(7)] * 10
+    r = buffs.SpeedReader(lambda: frames.pop(0), control, 30, every=0.5)
+    r()
+    r.patience, r.repay = 3.0, True
+    r.start_route()
+    for _ in range(6):
+        clock.sleep(0.5)
+        assert abs(r() - 1.7) < 1e-9
+    assert r.owed == 0.0

@@ -192,6 +192,9 @@ class Mover:
                 self._factors.append(factor)
             now = self.control.now()
             left[0] -= (now - last) * factor
+            take = getattr(self.speed, "take_owed", None)
+            if take is not None:
+                left[0] += take()
             last = now
             if left[0] <= 1e-3:
                 return
