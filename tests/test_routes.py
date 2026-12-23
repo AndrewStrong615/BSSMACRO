@@ -623,3 +623,15 @@ def test_the_same_prompt_is_read_only_once(make_game):
     g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
     game.at_own_hive(g)
     assert len(reads) == 2
+
+
+def test_a_search_stuck_against_a_wall_steps_off_it(make_game):
+    """Live (round all6, pineapple) the pad search pressed against a block
+    by the end hive until its time ran out."""
+    game = make_game()
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+    game._scan_step("a", tiles)
+    assert "s" not in game.inp.pressed_keys()
+    game._scan_step("a", tiles)
+    assert "s" in game.inp.pressed_keys()

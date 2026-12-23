@@ -25,9 +25,9 @@ from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
 from .core.blocked import Blocked, BlockWatch, small_grey
+from .core.buffs import SpeedReader
 from .core.control import Control
 from .core.input import InputBackend
-from .core.buffs import SpeedReader
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
@@ -67,6 +67,7 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
+SCAN_STILL = 2.0    # mean grey change under which a search step went nowhere
 PROMPT_SAME = 4.0   # mean grey change under which a prompt box reads the same
 
 
@@ -248,9 +249,16 @@ class Game:
         self.control.sleep(0.2)
 
     def standard_camera(self) -> None:
-        """Zoom out the same amount every time."""
-        for _ in range(5):
+        """Zoom all the way out, wherever the camera started.
+
+        Five presses were relative to the starting zoom: live (round all7)
+        the first trip after launch looked from 1.29 times too close all
+        trip and the token finder skipped every look. Fifteen reach the
+        zoom limit from fully in.
+        """
+        for _ in range(15):
             self.inp.press("o")
+            self.control.sleep(0.03)
 
     def travel(self, route_name: str, from_reset: bool = True, walk: bool = False) -> bool:
         """Play a route. Returns False (and logs why) if it is missing.
@@ -671,9 +679,31 @@ class Game:
             while walked <= span:
                 if self.at_own_hive():
                     return True
-                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+                self._scan_step(key, tiles)
                 walked += HIVE_SCAN_STEP_TILES
         return False
+
+    def _scan_step(self, key: str, tiles) -> None:
+        """One step of the pad search; off the wall when the step went nowhere.
+
+        Live (round all6, pineapple) the search spent its whole time pressed
+        against a block by the end hive, the view never changing. Two steps
+        in a row that leave the view as it was: step a tile out from the
+        hive wall and go on.
+        """
+        if not self.watch_blocks:
+            self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+            return
+        before = small_grey(self.grab())
+        self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+        after = small_grey(self.grab())
+        still = before.shape == after.shape \
+            and float(np.abs(before - after).mean()) < SCAN_STILL
+        self._still_steps = getattr(self, "_still_steps", 0) + 1 if still else 0
+        if self._still_steps >= 2:
+            log.info("The search is stuck against something; stepping off the wall.")
+            self.mover.hold(["s"], tiles(1.0))
+            self._still_steps = 0
 
     def _from_cannon_to_hive(self) -> bool:
         """From by the red cannon, go down the ramp and along to our hive.
@@ -766,7 +796,7 @@ class Game:
                 if self.at_own_hive():
                     log.info("Found our hive walking the pads.")
                     return True
-                self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
+                self._scan_step(key, tiles)
                 walked += HIVE_SCAN_STEP_TILES
             return False
 

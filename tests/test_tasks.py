@@ -1149,6 +1149,7 @@ def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
     monkeypatch.setattr(game, "read_text", lambda img: "To Make Honey, Collect Pollen\nFrom Flower Fields")
     assert game.at_own_hive()
     monkeypatch.setattr(game, "read_text", lambda img: "Send Trade Request to\nsomeone")
+    game._last_prompt = None   # the same pixels are the same prompt; this one differs
     assert not game.at_own_hive()
 
 
