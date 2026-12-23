@@ -1193,18 +1193,19 @@ def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
     assert "o" in game.inp.pressed_keys()  # zoomed out before looking
 
 
-def test_a_lost_hive_search_gives_up_after_90_s(make_game, monkeypatch, caplog):
+def test_a_lost_hive_search_gives_up_in_time(make_game, monkeypatch, caplog):
     import logging
 
     from bssmacro import game as game_module
     from bssmacro.core import vision
 
     game = make_game()
+    monkeypatch.setattr(game_module, "HIVE_SEARCH_SECONDS", 30.0)   # shorter than a full sweep
     monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda frame: False)
     monkeypatch.setattr(game, "read_text", lambda frame: "")
     start = game.control.now()
     with caplog.at_level(logging.WARNING):
         assert game.find_own_hive() is False
-    assert "Couldn't find our hive in 90 s; resetting." in caplog.text
+    assert "Couldn't find our hive in 30 s; resetting." in caplog.text
     assert game.control.now() - start < game_module.HIVE_SEARCH_SECONDS + 15
     assert game._hive_search_ends is None
