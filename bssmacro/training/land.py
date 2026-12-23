@@ -30,6 +30,8 @@ cv2 = vision.cv2
 DROPS = {**{k: n for k, n in sim_drops.items() if k != "precise mark"}, "target practice": 7}
 RING = {"orange": (253, 201, 113), "purple": (253, 130, 253)}
 ON_RING = 4.2                   # studs from a ring's middle that count as on it
+COVERED = 0.5                   # seconds something in front of a ring stays there
+PLAIN = ("honey", "treat")      # tokens that abilities don't collect
 STACK_SECONDS = 60.0            # Precision lasts this long after the last stack
 
 TILE = 18                       # pixels a flower's tile is painted with
@@ -99,6 +101,11 @@ class _Ring:
     born: float
     dies: float
     on: bool = False
+    hidden: list[bool] = field(default_factory=list)    # by half seconds from when it landed
+
+    def shows(self, t: float) -> bool:
+        n = int((t - self.born) / COVERED)
+        return self.born <= t < self.dies and not self.on and not (0 <= n < len(self.hidden) and self.hidden[n])
 
 
 @dataclass
@@ -339,21 +346,27 @@ class LandField(PretendField):
             return
         self.thrown.append(_Set([
             _Ring(x, z, "purple" if n == 2 else "orange", self.t + 0.3 + n * world.ring_gap,
-                  self.t + 0.3 + n * world.ring_gap + world.ring_life)
+                  self.t + 0.3 + n * world.ring_gap + world.ring_life,
+                  hidden=[rng.random() < world.ring_hidden for _ in range(int(world.ring_life / COVERED) + 1)])
             for n, (_d, x, z) in enumerate(sorted(spots))]))
         self.score.sets += 1
 
     def _precision(self, dt: float) -> None:
-        for d in self.drops:
-            if d.taken and d.kind == "target practice" and d.dies < math.inf:
+        for d in list(self.drops):
+            if d.taken and d.dies < math.inf:
                 d.dies = math.inf
-                self._throw()
+                if d.kind == "target practice":
+                    self._throw()
+                elif d.kind == "token link":
+                    self._collect()
         for s in list(self.thrown):
             for r in s.rings:
                 if not r.on and r.born <= self.t < r.dies \
                         and math.hypot(r.x - self.x, r.z - self.z) <= ON_RING:
                     r.on = True
                     self.score.rings += 1
+                    if all(o.on for o in s.rings):
+                        self._collect()
             if self.t < s.rings[-1].dies:
                 continue
             self.thrown.remove(s)
@@ -367,9 +380,16 @@ class LandField(PretendField):
         self.score.stack_seconds += self.stacks * dt
         self.score.ten_seconds += dt * (self.stacks == 10)
 
+    def _collect(self) -> None:
+        """A Token Link, or the third ring of a set, takes every ability token
+        on the field (the game's wiki, Dec 2026), but no other links."""
+        for d in self.drops:
+            if not d.taken and d.born <= self.t < d.dies and d.kind not in (*PLAIN, "token link"):
+                d.taken = d.collected = True
+
     def _lying(self) -> list[_Ring]:
         """The rings still in their own colours: they turn green when we're on them."""
-        return [r for s in self.thrown for r in s.rings if r.born <= self.t < r.dies and not r.on]
+        return [r for s in self.thrown for r in s.rings if r.shows(self.t)]
 
     def detect(self, frame):
         """The token finder takes the rings for tokens that lie on the ground."""

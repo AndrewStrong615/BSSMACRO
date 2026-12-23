@@ -102,6 +102,7 @@ class World:
     ring_gap: float = 0.1           # seconds between one ring and the next
     ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
     ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
+    ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
 
     @classmethod
     def live(cls, **changes) -> "World":
@@ -110,7 +111,7 @@ class World:
             cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
                 grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
                 key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1,
-                ring_throw=22.0, ring_apart=22.0, ring_gap=0.25), **changes)
+                ring_throw=22.0, ring_apart=22.0, ring_gap=0.25, ring_hidden=0.25), **changes)
 
 
 @dataclass
@@ -124,6 +125,7 @@ class _Drop:
     seen: bool = False
     reach: bool = False
     taken: bool = False
+    collected: bool = False         # ... by a Token Link or a full set of rings, not walked to
 
 
 @dataclass
@@ -143,6 +145,7 @@ class Score:
     in_view: int = 0
     seen: int = 0
     taken: int = 0
+    collected: int = 0              # ... of them by a Token Link or a full set of rings, not walked to
     valuable_seen: int = 0
     valuable_taken: int = 0
     missed: Counter = field(default_factory=Counter)
@@ -515,6 +518,7 @@ class PretendField(TokenDetector):
             if not d.seen:
                 continue
             s.taken += d.taken
+            s.collected += d.collected
             if prio >= VALUABLE:
                 s.valuable_seen += 1
                 s.valuable_taken += d.taken

@@ -420,12 +420,26 @@ def test_colour_priorities():
     from bssmacro.core.tokens import priorities_for
     cfg = Config()
     cfg.ai.hive_color = "red"
-    assert priorities_for(cfg.ai)["precise mark"] == 100
+    assert priorities_for(cfg.ai)["flame"] == 70
     cfg.ai.hive_color = "blue"
     assert priorities_for(cfg.ai)["bubble"] == 80
     cfg.ai.color_priorities = False
     assert priorities_for(cfg.ai)["bubble"] == cfg.ai.token_priority["bubble"]
     assert set(cfg.ai.token_priority) >= set(CLASSES) - {"other"}
+
+
+def test_precise_then_links_come_first_for_every_hive_and_in_old_presets():
+    from bssmacro.core.tokens import priorities_for
+
+    old = {"target practice": 95, "precise mark": 98, "token link": 75, "honey": 55}
+    for ai in ({}, {"token_priority": old}, {"token_priority": {"precise mark": 98, "token link": 75}}):
+        for colour in ("red", "blue", "white", "mixed"):
+            p = priorities_for(Config.from_dict({"ai": {**ai, "hive_color": colour}}).ai)
+            rest = max(v for k, v in p.items() if k not in ("target practice", "precise mark", "token link"))
+            assert p["target practice"] == p["precise mark"] > p["token link"] > rest
+    assert Config.from_dict({"ai": {"token_priority": old}}).ai.token_priority["honey"] == 55
+    mine = Config.from_dict({"ai": {"token_priority": {**old, "token link": 20}}}).ai.token_priority
+    assert (mine["token link"], mine["target practice"]) == (20, 95)      # chosen: kept
 
 
 def test_synth_makes_labelled_frames_and_trains_with_them(tmp_path, monkeypatch):

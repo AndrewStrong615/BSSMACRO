@@ -159,8 +159,9 @@ def test_the_log_counts_the_tokens_we_really_took(caplog):
     # tokens looked like as few as before, and we turned back for the rest.
     caplog.set_level("INFO")
     # One trip alone swings between 48% and 77% with the seed, so three together.
-    real = sum(sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s).taken
-               for s in (3000, 3001, 3002))
+    trips = [sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s) for s in (3000, 3001, 3002)]
+    # What a Token Link or a full set of rings collects goes without us: the log can't know.
+    real = sum(t.taken - t.collected for t in trips)
     lines = [r.getMessage() for r in caplog.records if "Trip check" in r.getMessage()]
     logged = sum(int(re.search(r"separate tokens \d+, taken (\d+)", line)[1]) for line in lines)
     assert len(lines) == 3 and real >= 75 and 0.55 * real <= logged <= 1.1 * real
@@ -1087,10 +1088,11 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
         walk[:] = [self, view]
         seen(self, view)
 
-    def _look(self, found, now):
+    def _look(self, found, now, in_view=None):
         if walk[1].rings and not walk[0].tracked:
             lost.append(found)
-        return look(self, found, now)
+            assert in_view is None      # nor can we tell that one is gone
+        return look(self, found, now, in_view)
 
     monkeypatch.setattr(Roamer, "_seen", _seen)
     monkeypatch.setattr(Precision, "look", _look)
@@ -1150,3 +1152,58 @@ def test_the_fields_middle_shows_from_two_of_its_edges():
     m._field = None
     x, z = m.lies()
     assert x is None and abs(z + 20.0) <= 2.0
+
+
+def _lying(r, kind, x, z):
+    from bssmacro.tasks.roam import Spot
+
+    r.memory.spots.append(Spot(x, z, kind, 0.9, r.now(), r.now(), hits=3))
+    return r.memory.spots[-1]
+
+
+def test_rings_come_before_a_token_link_and_the_last_one_gets_a_second():
+    """andrew, Dec 23: finish the rings before anything else, stay a second at
+    the last one for the tokens there, and only then go on."""
+    clock = [10.0]
+    r = _walker(clock)
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    link = _lying(r, "token link", -20.0, 0.0)
+    r.precision.look([(12.0, 0.0, "orange"), (24.0, 0.0, "orange"), (24.0, 14.0, "purple")], clock[0])
+    r._plan()
+    assert len(r.targets) == 3 and r.goal is None
+    for was, here in (((0, 0), (12, 0)), ((12, 0), (24, 0)), ((24, 0), (24, 14))):
+        clock[0] += 0.4
+        assert r.precision.walked(was, *here, clock[0])
+    r.mover.offset, r.held = (24.0, 14.0), {"w"}
+    held = []
+    r._keys = held.append
+    r._plan()
+    assert r.path == [] and r.goal is None
+    r._go()
+    assert held == [set()]                          # stands on it
+    honey = _lying(r, "honey", 28.0, 18.0)
+    r._plan()
+    assert r.goal is honey                          # or takes what lies right there
+    clock[0] += 1.1
+    r.memory.spots.remove(honey)
+    r._plan()
+    assert r.goal is link
+
+
+def test_it_turns_off_for_target_practice_or_a_link_at_once():
+    r = _walker([10.0])
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    boost = _lying(r, "red boost", 14.0, 0.0)
+    r._plan()
+    assert r.goal is boost
+    _lying(r, "focus", -12.0, 0.0)
+    r._plan()
+    assert r.goal is boost                          # about as good: keep to it
+    link = _lying(r, "token link", -12.0, 4.0)
+    r._plan()
+    assert r.goal is link
+    target = _lying(r, "target practice", 0.0, 12.0)
+    r._plan()
+    assert r.goal is target

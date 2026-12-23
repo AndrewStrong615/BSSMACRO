@@ -333,16 +333,14 @@ def create_detector(model_path: str, hive_color: str, use_coins: bool = True) ->
 
 
 # What top boosters of each hive colour go for, read off their boost videos
-# (data/pro_footage/report.md): red and white live in precise marks, everyone
-# stands under falling coconuts, blue walks through bubble clusters.
+# (data/pro_footage/report.md): everyone stands under falling coconuts, blue
+# walks through bubble clusters. What comes first is the same for all of them:
+# Target Practice, then Token Links (andrew, Dec 23), see AIGatherSettings.
 HIVE_PRIORITY: dict[str, dict[str, int]] = {
-    "red": {"red boost": 100, "precise mark": 100, "target practice": 100, "coconut": 90,
-            "token link": 85, "flame": 70, "bubble": 20},
-    "blue": {"blue boost": 100, "coconut": 90, "token link": 85, "bubble": 80,
-             "precise mark": 70, "target practice": 70, "flame": 20},
-    "white": {"precise mark": 100, "target practice": 100, "focus": 98, "coconut": 90,
-              "token link": 85, "bubble": 40, "flame": 30},
-    "mixed": {"target practice": 95, "coconut": 90, "token link": 85, "bubble": 50, "flame": 45},
+    "red": {"red boost": 100, "coconut": 90, "flame": 70, "bubble": 20},
+    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20},
+    "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
+    "mixed": {"coconut": 90, "bubble": 50, "flame": 45},
 }
 
 

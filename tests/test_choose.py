@@ -124,8 +124,10 @@ def test_the_last_ring_is_gone_for_as_long_as_it_lies_there():
     for now in (10.0, 10.5, 11.0):
         p.look([(40.0, 0.0, "purple")], now)
     assert p.plan((0.0, 0.0), (1, 0), 40.0, 11.2)               # there at 12.3, gone at 12.5
-    p.look([(40.0, 0.0, "purple")], 11.5)
-    assert not p.plan((0.0, 0.0), (1, 0), 40.0, 11.6)
+    p.look([(40.0, 0.0, "purple")], 11.7)
+    assert p.plan((0.0, 0.0), (1, 0), 40.0, 11.7)               # a little late: it may still be there
+    p.look([(40.0, 0.0, "purple")], 12.1)
+    assert not p.plan((0.0, 0.0), (1, 0), 40.0, 12.1)
 
 
 def test_a_ring_the_keys_already_take_us_over_isnt_waited_for():
@@ -159,6 +161,17 @@ def test_a_cheap_token_behind_us_isnt_worth_turning_round_for():
     t = Tours()
     tokens = [("honey", -6.0, 0.0, t.worth(40)), ("boost", 25.0, 0.0, t.worth(100))]
     assert t.plan(tokens, (0.0, 0.0), (1, 0), 40.0).order[0] == "boost"
+
+
+def test_target_practice_comes_first_then_links_then_the_rest():
+    from bssmacro.config import Config
+    from bssmacro.core.tokens import priorities_for
+
+    t, prio = Tours(), priorities_for(Config().ai)
+    spots = {"red boost": (15.0, 0.0), "token link": (-20.0, 0.0), "target practice": (0.0, 25.0)}
+    tokens = [(k, *at, t.worth(prio[k])) for k, at in spots.items()]
+    assert t.plan(tokens, (0.0, 0.0), (0, 0), 40.0).order[0] == "target practice"
+    assert t.plan(tokens[:2], (0.0, 0.0), (0, 0), 40.0).order[0] == "token link"
 
 
 def test_walking_goes_along_diagonals_and_straights():
@@ -251,3 +264,63 @@ def test_a_ring_beside_the_hotbar_is_seen():
         assert np.count_nonzero(off) <= 1       # the ground checks get what they always got
     finally:
         vision.set_view("tilted")
+
+
+def test_a_ring_that_is_covered_for_a_moment_is_still_gone_for():
+    """Live, Dec 23: the last ring was out of sight for 0.6 seconds, passed for
+    gone, and we turned off for another token right before it."""
+    p = Precision()
+    p.look(RINGS, 10.0, lambda x, z: True)
+    p.walked((8.0, 0.0), 12.0, 2.0, 10.3)
+    p.walked((12.0, 2.0), 20.0, 10.0, 10.6)
+    for now in (10.3, 10.6, 10.9):
+        p.look([], now, lambda x, z: True)
+    assert [r.colour for r in p.plan((20.0, 10.0), (0, 0), 30.0, 11.0)] == ["purple"]
+    p.walked((20.0, 10.0), 30.0, 0.0, 11.5)
+    p.look([], 13.0)
+    assert p.sets == 1
+
+
+def test_a_ring_that_isnt_there_is_given_up():
+    p = Precision()
+    p.look(RINGS[2:], 10.0, lambda x, z: True)
+    for now in (10.2, 10.4, 10.6, 10.8):
+        assert p.plan((0.0, 0.0), (0, 0), 50.0, now)
+        p.look([], now, lambda x, z: True)
+    assert not p.plan((0.0, 0.0), (0, 0), 50.0, 10.8)
+
+
+def test_a_ring_off_the_screen_isnt_taken_for_gone():
+    p = Precision()
+    p.look(RINGS[2:], 10.0, lambda x, z: True)
+    for now in (10.2, 10.4, 10.6, 10.8, 11.0):
+        p.look([], now, lambda x, z: False)
+    assert p.plan((0.0, 0.0), (0, 0), 50.0, 11.0)
+
+
+def test_we_stay_a_second_at_the_last_ring_of_a_set_only():
+    p = Precision()
+    p.look(RINGS, 10.0)
+    p.walked((8.0, 0.0), 12.0, 0.0, 10.2)
+    p.walked((18.0, 8.0), 20.0, 10.0, 10.5)
+    assert p.staying(10.5) is None
+    p.walked((28.0, 2.0), 30.0, 0.0, 10.8)
+    assert p.staying(11.7) == (30.0, 0.0) and p.staying(11.9) is None
+
+
+def test_with_ten_stacks_we_stay_at_the_purple_ring():
+    p = Precision(stacks=10, at=5.0)
+    p.look(RINGS, 10.0)
+    p.walked((8.0, 0.0), 12.0, 0.0, 10.2)
+    assert p.staying(10.2) is None
+    p.walked((28.0, 0.0), 30.0, 0.0, 10.6)
+    assert p.staying(10.7) == (30.0, 0.0)
+
+
+def test_a_third_ring_we_havent_seen_is_looked_for():
+    p = Precision()
+    p.look(RINGS[:2], 10.0)
+    assert not p.missing(10.1)          # first the two that lie there
+    p.walked((8.0, 0.0), 12.0, 0.0, 10.2)
+    p.walked((18.0, 8.0), 20.0, 10.0, 10.5)
+    assert p.missing(10.6) and not p.missing(12.6)
