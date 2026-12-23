@@ -188,3 +188,10 @@ def test_matching_only_where_the_colour_is_misses_nothing():
     there = whole >= 0.2
     assert there.any() and np.allclose(quick[there], whole[there], atol=1e-4)
     assert (quick[~there] < 0.2001).all() and (quick == -1).any()
+
+
+def test_the_log_says_what_became_of_a_throw(caplog):
+    caplog.set_level("DEBUG")
+    _run(Precision(), RINGS, 0.0)
+    line = next(r.getMessage() for r in caplog.records if "A throw of rings" in r.getMessage())
+    assert "orange 10 studs off" in line and "purple 30 studs off" in line and "on it at" in line
