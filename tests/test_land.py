@@ -146,6 +146,7 @@ def test_rings_glow_at_night():
     ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
     ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
     ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
+    ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
     score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
