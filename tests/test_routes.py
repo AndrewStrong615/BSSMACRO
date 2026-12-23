@@ -524,3 +524,73 @@ def test_late_landing_still_counts_as_arrived(make_game):
     game.reset_character = lambda: calls.append("reset")
     assert game.go_to_field("mountain top")
     assert calls == [False]
+
+
+# ------------------------------------------------------------- blocked
+def _blocking_route(tmp_path, tiles):
+    from bssmacro.core.routes import Route
+    return Route.from_dict({"name": "into_a_wall", "units": "tiles",
+                            "steps": [{"go": ["w"], "tiles": tiles}, {"go": ["d"], "tiles": 2}]})
+
+
+def _watch_that_stands_still_after(clock, seconds):
+    import numpy as np
+    from bssmacro.core.blocked import BlockWatch
+
+    start = clock.now()
+
+    def grab():
+        t = clock.now() - start
+        frame = np.zeros((36, 64, 3), np.uint8)
+        if t < seconds:                       # walking: the view keeps changing
+            frame[:] = int(t * 40) % 250
+        return frame
+    return lambda: BlockWatch(grab, clock.now)
+
+
+def test_a_wall_at_the_end_of_a_step_just_ends_it(tmp_path, clock, control, caplog):
+    import logging
+    from bssmacro.core.movement import Mover
+
+
+    route = _blocking_route(tmp_path, 20)
+    mover = Mover(FakeInput(), control, walkspeed=32)
+    started = clock.now()
+    with caplog.at_level(logging.INFO):
+        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
+    # 20 tiles is 2.5 s; it stood still from about 1.25 s, 10 tiles to go,
+    # too few to be a wrong turn: the step ends there and the next one runs.
+    assert "Blocked on route into_a_wall step 1 (w) with 10.0 of 20.0" in caplog.text
+    assert "step 2" not in caplog.text
+    assert clock.now() - started < 2.5 + 0.25 + 0.1
+
+
+def test_a_wall_far_from_the_end_is_gone_round_then_given_up(tmp_path, clock, control, caplog):
+    import logging
+    from bssmacro.core.movement import Mover
+    from bssmacro.core.routes import RouteError
+
+
+    route = _blocking_route(tmp_path, 40)
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32)
+    with caplog.at_level(logging.INFO), pytest.raises(RouteError, match="Blocked twice"):
+        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.5)})
+    assert caplog.text.count("Blocked on route into_a_wall step 1") == 2
+    assert not inp.held
+
+
+def test_block_watch_tells_walking_from_standing(clock):
+    import numpy as np
+    from bssmacro.core.blocked import Blocked, BlockWatch
+
+    frames = iter([np.full((36, 64), v, np.uint8) for v in (0, 40, 80, 120, 160, 200)])
+    watch = BlockWatch(lambda: next(frames), clock.now)
+    for _ in range(6):
+        watch()
+        clock.sleep(0.25)
+    still = BlockWatch(lambda: np.zeros((36, 64), np.uint8), clock.now)
+    with pytest.raises(Blocked):
+        for _ in range(8):
+            still()
+            clock.sleep(0.25)
