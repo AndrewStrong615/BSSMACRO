@@ -210,6 +210,53 @@ def test_a_round_stops_by_itself_and_keeps_what_was_on_screen(make_game, tmp_pat
     assert logging.getLogger("bssmacro").level == before
 
 
+def test_a_round_stops_when_the_disk_fills(make_game, tmp_path, monkeypatch, caplog):
+    from bssmacro.engine import Engine
+    from bssmacro.tasks.gather import GatherTask
+
+    trips = []
+
+    def visit(self, game):
+        trips.append(1)
+        game.control.sleep(0.05)
+
+    monkeypatch.setattr(GatherTask, "run", visit)
+    monkeypatch.setattr(rounds, "DISK_CHECK_SECONDS", 0.05)
+    monkeypatch.setattr(rounds, "disk_full", lambda folder, min_free_gb=0: len(trips) >= 2)
+
+    def engine(cfg):
+        def factory(cfg, control):
+            game = make_game(cfg)
+            game.control = control
+            game.ensure_hive = lambda: True
+            return game
+        cfg.reconnect.enabled = False
+        return Engine(cfg, game_factory=factory)
+
+    with caplog.at_level(logging.ERROR):
+        rounds.play(Config(), ["rose"], laps=50, folder=tmp_path / "round", engine_factory=engine,
+                    hours=0.05)
+    assert 2 <= len(trips) < 50
+    assert "disk is nearly full" in caplog.text
+    info = json.loads((tmp_path / "round" / "round.json").read_text())
+    assert not info["finished"]
+
+
+def test_a_failure_that_cant_be_saved_doesnt_raise(tmp_path, monkeypatch, caplog):
+    film = rounds.Film()
+
+    def full(folder, with_leg=False):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(film, "save", full)
+    recorder = rounds.Recorder(tmp_path / "round", film)
+    failure = SimpleNamespace(at="17:36:57", field="pine tree", check="home")
+    with caplog.at_level(logging.WARNING):
+        recorder._save(failure, ["a line"])
+    assert "Couldn't save the pine tree failure" in caplog.text
+    recorder.close()
+
+
 def test_a_round_needs_real_fields():
     with pytest.raises(ValueError, match="rosé"):
         rounds.play(Config(), ["rosé"])
