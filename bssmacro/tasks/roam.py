@@ -557,7 +557,7 @@ class Roamer:
         self.step_seen, self.tracked = None, False
         if look.picture is None:
             return
-        now = look.at
+        now, then_looked = look.at, self.looked_before
         then = self._gone_at(now)
         self.since = self.gone[0] - then[0], self.gone[1] - then[1]
         x, z = self.mover.x - self.since[0], self.mover.z - self.since[1]
@@ -614,12 +614,15 @@ class Roamer:
             if self.began_under and self.good_looks < self.GOOD_LOOKS and lost > 1.0 and \
                     look.zoom < self.CLOSE and self._flowers_in(look) >= 0.2 and self.mosaic.looks:
                 # All we had seen was the underside of a plant we landed
-                # beneath, which fits nothing out here in the open.
+                # beneath, or the field from a ledge high above it, which fits
+                # nothing out here in the open.
                 log.debug("A clear view at last; starting the map afresh.")
                 self.mosaic.clear()
                 self.map.restart((x, z))
             if not self.mosaic.looks:
-                self.began_under = look.zoom >= self.CLOSE or self._flowers_in(look) < self.BARE
+                # Under a leaf, or on a ledge high above the field.
+                self.began_under = look.zoom >= self.CLOSE or self._flowers_in(look) < self.BARE \
+                    or any(zoom < 0.8 for zoom, _ in look.others)
                 self.mosaic.add(look.picture, (x, z))       # where the route left us
                 self.tracked, self.tracked_at = True, now
             return
@@ -637,7 +640,9 @@ class Roamer:
             self.step_seen = moved, should
             if math.hypot(*moved) < 0.25 * far:
                 self.trip.idle += now - self.looked_before     # pressed against something
-            elif same_way and far >= 4.0:
+            # The game follows a key a moment late: a look right after a turn
+            # shows less than we walked, and the pace crept down to 0.7 of the truth.
+            elif same_way and far >= 4.0 and self.keys_at <= then_looked - self.LATE:
                 k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
                 if self._slowed(k):
                     return
@@ -653,7 +658,8 @@ class Roamer:
 
     def _slowed(self, k: float) -> bool:
         """Is a drop in speed in doubt? Believe it once we've twice walked
-        ``k`` of the way we should have, and that suits the lower speed."""
+        ``k`` of the way we should have, and that suits the lower speed; as
+        long as we walk faster than that, it's a misread."""
         speed = self.mover.speed
         doubt = getattr(speed, "doubt", None)
         if doubt is None:
@@ -664,6 +670,8 @@ class Roamer:
         if self.slow >= 2:
             self.slow = 0
             speed.believe()
+        elif self.slow == 0:
+            speed.deny()
         return True
 
     def _speed(self) -> float:
