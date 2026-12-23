@@ -354,7 +354,7 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
 
     ends, knew = [], []
     monkeypatch.setattr(gather, "_back_to_start",
-                        lambda game, _slot, known: ends.append(game.mover.offset) or knew.append(known))
+                        lambda game, _slot, known, _sat: ends.append(game.mover.offset) or knew.append(known))
     for seed in (1, 2):
         score = sim.run_trip("clover", minutes=0.5, seed=seed)
         assert score.lost == 0
@@ -728,6 +728,11 @@ def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
     assert walked == [(0, 0)] and not asked
     gather._back_to_start(SimpleNamespace(mover=mover), None, False)
     assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
+    # We'd landed 40 studs from the usual spot, and put the saturator down there.
+    asked.clear()
+    mover.offset = (3.0, 1.0)
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False, False)
+    assert not asked and walked[-1] == (0, 0)
 
 
 def test_the_way_out_is_the_way_in_backwards():

@@ -1845,6 +1845,8 @@ class Roamer:
                 and (self.usual is not None or self.start is not None or not self.drifted) \
                 and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
+            self.trip.saturator_at_start = \
+                math.dist((sx, sz), self.start or (0.0, 0.0)) <= self.NEAR
             self.trip.apart = self.memory.apart
             self.mover.x -= sx          # from here on that's (0, 0)
             self.mover.z -= sz
