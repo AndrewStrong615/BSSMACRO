@@ -228,7 +228,7 @@ class LandField(PretendField):
         while self.t >= self.next_use:
             self.next_use += 0.1
             deep, wide = f.full.shape
-            for _ in range(2):
+            for _ in range(rng.random() < 0.8):      # live, blue flower keeps 3/4 of its flowers
                 x, z = self.x + rng.gauss(0, 6), self.z + rng.gauss(0, 6)
                 i, j = int((self.hz - z) / STUDS), int((x + self.hx) / STUDS)
                 if self.on_field(x, z) and 0 <= i < deep and 0 <= j < wide and f.left[i, j]:
