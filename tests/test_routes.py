@@ -535,6 +535,7 @@ def _blocking_route(tmp_path, tiles):
 
 def _watch_that_stands_still_after(clock, seconds):
     import numpy as np
+
     from bssmacro.core.blocked import BlockWatch
 
     start = clock.now()
@@ -550,6 +551,7 @@ def _watch_that_stands_still_after(clock, seconds):
 
 def test_a_wall_at_the_end_of_a_step_just_ends_it(tmp_path, clock, control, caplog):
     import logging
+
     from bssmacro.core.movement import Mover
 
 
@@ -565,23 +567,20 @@ def test_a_wall_at_the_end_of_a_step_just_ends_it(tmp_path, clock, control, capl
     assert clock.now() - started < 2.5 + 0.25 + 0.1
 
 
-def test_a_wall_far_from_the_end_is_gone_round_then_given_up(tmp_path, clock, control, caplog):
-    import logging
-    from bssmacro.core.movement import Mover
-    from bssmacro.core.routes import RouteError
-
-
+def test_a_wall_far_from_the_end_is_tried_round_once_then_pressed(tmp_path, clock, control, caplog):
     route = _blocking_route(tmp_path, 40)
     inp = FakeInput()
     mover = Mover(inp, control, walkspeed=32)
-    with caplog.at_level(logging.INFO), pytest.raises(RouteError, match="Blocked twice"):
+    with caplog.at_level(logging.INFO):
         route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.5)})
-    assert caplog.text.count("Blocked on route into_a_wall step 1") == 2
+    assert caplog.text.count("Blocked on route into_a_wall step 1") == 1
+    assert "Blocked again on route into_a_wall step 1; carrying on" in caplog.text
     assert not inp.held
 
 
 def test_block_watch_tells_walking_from_standing(clock):
     import numpy as np
+
     from bssmacro.core.blocked import Blocked, BlockWatch
 
     frames = iter([np.full((36, 64), v, np.uint8) for v in (0, 40, 80, 120, 160, 200)])
