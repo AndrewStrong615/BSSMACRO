@@ -10,6 +10,9 @@ from bssmacro.training import land, lands, sim
 
 pytestmark = pytest.mark.skipif(vision.cv2 is None, reason="needs OpenCV")
 
+# Fewer looks a second than live has, some of them late, and landings farther off.
+SLOW = dict(see_seconds=0.3, picture_lag=0.08, hiccups=0.03, haste_unseen=0.25, arrival_error=14.0)
+
 
 def stand(name: str, x: float, z: float, **world) -> land.LandField:
     p = land.LandField(name, Config(), sim.World.live(night=0.0, storm=0.0, haste=0, **world), 0)
@@ -100,6 +103,10 @@ def test_stands_still_until_it_has_looked():
     ("pine tree", 613),         # under a tree, with nothing but leaves in sight
     ("dandelion", 743),         # between it and mushroom
     ("rose", 745),              # under a plant, with a wall to push against
+    ("clover", 1016),           # between it and blue flower, which is 10 studs nearer
+    ("clover", 1023),           # the same, with a tree in sight: took the camera for too close
+    ("mushroom", 1301),         # below it, with clover's flowers nearer
+    ("pine tree", 1304),        # under a tree, and its first map was drawn from a look pushed in
 ])
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)
@@ -129,3 +136,42 @@ def test_rings_glow_at_night():
     finally:
         vision.set_view("tilted")
     assert found
+
+
+@pytest.mark.parametrize("name, seed, minutes, world, why", [
+    ("spider", 902, 1.0, {}, "the flowers all look alike there, and it didn't know its place for 15 s"),
+    ("pine tree", 912, 0.15, SLOW, "ran on by a place reckoned while the last look had shown the edge"),
+    ("pine tree", 914, 0.15, SLOW, "the same, over the top edge"),
+    ("pine tree", 2003, 0.15, SLOW, "didn't see its haste, and the first steps were twice as long as it thought"),
+    ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
+    ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
+    ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
+    ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
+])
+def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
+    score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
+    assert not score.left and not score.false_alarms, (why, score.story)
+
+
+def test_gets_back_on_from_just_below_an_edge():
+    # Stood just below strawberry's left edge and took itself for 52 studs
+    # farther right, until the trip was given up.
+    score = sim.run_trip("strawberry", world=sim.World.live(**SLOW), minutes=0.6, seed=940)
+    assert score.off_field_share < 25, score.story      # 31% before
+
+
+@pytest.mark.parametrize("name, seed, minutes, why", [
+    ("spider", 1629, 0.25, "stood under the field's side and pushed"),
+    ("mushroom", 1301, 0.35, "stopped 3 studs from the spot, too far to be there and too near to walk"),
+])
+def test_is_back_at_the_start_of_the_way_home_in_time(name, seed, minutes, why, caplog):
+    with caplog.at_level("INFO"):
+        sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=minutes, seed=seed)
+    assert "in time" not in caplog.text, why
+
+
+def test_settles_where_the_way_home_starts():
+    # Going by where it was, not by where it would come to rest, it rocked to and
+    # fro over the spot at 45 studs a second and began the way home 7 studs off.
+    score = sim.run_trip("mountain top", world=sim.World.live(), minutes=1.0, seed=906)
+    assert not score.astray, score.story

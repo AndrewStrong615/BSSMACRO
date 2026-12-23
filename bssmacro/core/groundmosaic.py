@@ -64,6 +64,18 @@ class GroundMosaic:
         y0, y1 = int(0.06 * size[1]), int(0.90 * size[1])
         return (parts * counts[..., None])[y0:y1], counts[y0:y1], y0 - size[1] // 2
 
+    @staticmethod
+    def alike(one, other) -> float:
+        """How alike two looks are laid right over each other: near 1 when we
+        haven't moved in between."""
+        (a, seen_a, top_a), (b, seen_b, top_b) = one, other
+        if a.shape != b.shape or top_a != top_b:
+            return 0.0
+        both = ((seen_a > 0) & (seen_b > 0))[..., None]
+        a, b = a * both, b * both
+        size = float((a * a).sum()) * float((b * b).sum())
+        return float((a * b).sum()) / math.sqrt(size) if size > 0 else 0.0
+
     def _corner(self, at: tuple[float, float], top: int) -> tuple[int, int]:
         return (int(round(SIZE / 2 + at[0] / self.per_px)) - WIDTH // 2,
                 int(round(SIZE / 2 - at[1] / self.per_px)) + top)

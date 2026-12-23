@@ -1025,17 +1025,34 @@ def _flat_matrix(w: int, h: int) -> np.ndarray:
     return np.linalg.inv(middle) @ tilt @ middle
 
 
-def flatten(frame: np.ndarray) -> np.ndarray:
+LOW = 0.87      # share of the window above the hotbar
+
+
+def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
     """An overview frame as if taken from straight above: every stud of ground
     is as many pixels everywhere. The game's bars and what's out of sight are
-    black, which the ground checks take for unknown."""
+    black, which the ground checks take for unknown. ``whole`` keeps the ground
+    to the left and right of the hotbar, for :func:`above_hotbar` to take off."""
     if cv2 is None:
         return frame
     h, w = frame.shape[:2]
     img = frame[..., :3].copy()
     img[:int(0.09 * h)] = 0
-    img[int(0.87 * h):] = 0
+    if whole:
+        img[int(LOW * h):, int(0.37 * w):int(0.69 * w)] = 0
+    else:
+        img[int(LOW * h):] = 0
     return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
+
+
+def above_hotbar(flat: np.ndarray) -> np.ndarray:
+    """A ``whole`` flattened picture without the strip beside the hotbar."""
+    if cv2 is None:
+        return flat
+    h, w = flat.shape[:2]
+    out = flat.copy()
+    out[math.ceil(flat_point(w / 2, int(LOW * h) - 1, (h, w))[1]):] = 0
+    return out
 
 
 def unflatten(flat: np.ndarray, fill=(80, 140, 55)) -> np.ndarray:
@@ -1184,6 +1201,12 @@ def zooms(flat: np.ndarray) -> list[float]:
                     default=(0.0, 1.0))
         if below[0] >= 0.08 and below[1] < 0.8 and below[0] >= max(c for c, _ in found + [(0.0, 1.0)]):
             return [1.0, float(below[1])]
+    # Ours and one below it, side by side: their steps run into one shorter than
+    # usual, and four of the lower one's passed for a camera three times too
+    # close, so we walked off beside clover (simulator).
+    both = max((c for c, z in found if 0.7 < z < 0.94), default=0.0)
+    if both >= 0.2 and both >= 0.7 * max(found)[0]:
+        return [1.0]
     # Closer still there's too little ground in sight to tell where it is.
     found = sorted((f for f in found if 1.05 <= f[1] <= 4.0), reverse=True)
     most = found[0][0] if found else 0.0

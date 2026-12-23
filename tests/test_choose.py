@@ -174,3 +174,40 @@ def test_a_ring_that_comes_into_view_late_is_of_the_same_throw():
         p.look(RINGS[:2], now)
     p.look(RINGS, 2.0)
     assert p.thrown == 1 and len(p.throws[0].rings) == 3
+
+
+def test_matching_only_where_the_colour_is_misses_nothing():
+    from bssmacro.core import rings
+
+    mask = np.random.default_rng(1).random((382, 640)).astype(np.float32)
+    mask[:, 200:] *= mask[:, 200:] > 0.9        # a crowded side and a nearly empty one
+    cv2.ellipse(mask, (500, 200), (17, 17), 0, 0, 300, 1.0, 5)
+    kernels = [rings._kernel(r, 6.0) for r in (16.0, 18.0, 20.0)]
+    whole = np.max([cv2.filter2D(mask, -1, k, borderType=cv2.BORDER_CONSTANT) for k in kernels], axis=0)
+    quick = rings._matches(mask, kernels, 0.2)
+    there = whole >= 0.2
+    assert there.any() and np.allclose(quick[there], whole[there], atol=1e-4)
+    assert (quick[~there] < 0.2001).all() and (quick == -1).any()
+
+
+def test_the_log_says_what_became_of_a_throw(caplog):
+    caplog.set_level("DEBUG")
+    _run(Precision(), RINGS, 0.0)
+    line = next(r.getMessage() for r in caplog.records if "A throw of rings" in r.getMessage())
+    assert "orange 10 studs off" in line and "purple 30 studs off" in line and "on it at" in line
+
+
+def test_a_ring_beside_the_hotbar_is_seen():
+    # The strip was black for the ground checks' sake, and one ring in 16 lay there (live, Dec 22).
+    from bssmacro.core.rings import find_rings
+
+    frame = _screen(0, at=(200, 610))
+    vision.set_view("overview")
+    try:
+        whole = vision.flatten(frame, whole=True)
+        assert [r.colour for r in find_rings(whole)] == ["orange"]
+        assert not find_rings(vision.above_hotbar(whole))
+        off = np.abs(vision.above_hotbar(whole).astype(int) - vision.flatten(frame)).max(axis=(1, 2))
+        assert np.count_nonzero(off) <= 1       # the ground checks get what they always got
+    finally:
+        vision.set_view("tilted")

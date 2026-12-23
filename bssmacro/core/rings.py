@@ -91,14 +91,12 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
         if k > 1:
             mask = cv2.resize(mask, (WIDTH, round(h / k)), interpolation=cv2.INTER_AREA)
         mask[:int(0.065 * mask.shape[0])] = 0           # the game's own bars
-        mask[int(0.905 * mask.shape[0]):] = 0
         if cv2.countNonZero(mask) < 40:
             continue
         mask = mask.astype(np.float32) / 255
-        best, size = None, r
-        for part in (0.9, 1.0, 1.1) if fits is not _arcs else (1.0,):
-            got = cv2.filter2D(mask, -1, _tools(r * part)[0], borderType=cv2.BORDER_CONSTANT)
-            best = got if best is None else np.maximum(best, got)
+        size = r
+        best = _matches(mask, [_tools(r * part)[0] for part in
+                               ((0.9, 1.0, 1.1) if fits is not _arcs else (1.0,))], least)
         for _ in range(10):
             _low, v, _at, (x, y) = cv2.minMaxLoc(best)
             if v < least:
@@ -109,6 +107,27 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
             if not known and fits(mask, x, y, size):
                 out.append(Ring(x * max(k, 1), y * max(k, 1), colour, float(v)))
     return out
+
+
+def _matches(mask: np.ndarray, kernels: list[np.ndarray], least: float) -> np.ndarray:
+    """The best match of the kernels at every pixel, or -1 where none can come
+    to ``least``: there's too little of the colour near. Matching the whole
+    picture took a quarter of the time of a look."""
+    fewest = min(int((k > 0).sum()) for k in kernels)
+    reach = max(int(np.argwhere(k > 0).max()) - k.shape[0] // 2 for k in kernels)
+    n = max(k.shape[0] // 2 for k in kernels)
+    near = cv2.boxFilter(mask, -1, (2 * reach + 1,) * 2, normalize=False,
+                         borderType=cv2.BORDER_CONSTANT)
+    hot = cv2.inRange(near, least * fewest - 0.01, math.inf)
+    best = np.full_like(mask, -1.0)
+    padded = cv2.copyMakeBorder(mask, n, n, n, n, cv2.BORDER_CONSTANT)
+    for x, y, w, h, _size in cv2.connectedComponentsWithStats(hot)[2][1:]:
+        part = padded[y:y + h + 2 * n, x:x + w + 2 * n]
+        for k in kernels:
+            got = cv2.filter2D(part, -1, k, borderType=cv2.BORDER_CONSTANT)[n:n + h, n:n + w]
+            there = best[y:y + h, x:x + w]
+            np.maximum(there, got, out=there)
+    return best
 
 
 def _round(mask: np.ndarray, x: int, y: int, r: float, seen: float = 0.0) -> bool:

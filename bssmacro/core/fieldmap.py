@@ -51,6 +51,8 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
+    PLAIN = 0.85        # share of a look that must fit the edges to tell our place by them
+    CLEAR = 0.04        # and how much better than anywhere else
     TWIN = 150          # squares of flowers that make a field of their own
     BESIDE = 30.0       # studs from where we landed to a field we may have meant
     SETTLING = 60       # looks after which the field we're on is ours, whatever its colour
@@ -64,7 +66,8 @@ class FieldMap:
         self.white = white
         # Red fields have no blue flowers and blue ones no red: enough to tell
         # ours from the one next to it when the route left us between the two.
-        self.colour = colour if colour in ("red", "blue", "white") and white is None else None
+        self.colour = colour \
+            if colour in ("red", "blue", "white", "mixed") and white is None else None
         self.tint = np.zeros((SIZE, SIZE, 3), np.float32)   # red, blue, any flower pixels per square
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
@@ -194,6 +197,50 @@ class FieldMap:
                 best = max(best, min(shares, default=1.0))
         return best
 
+    def place(self, ground, shape, near: tuple[float, float], reach: float) -> tuple[float, float] | None:
+        """Where a look within ``reach`` studs of ``near`` was taken, to a
+        square, going by the field's edges in it, or None if they don't tell.
+        For fields where the flowers all look alike: below spider's edge we
+        didn't know our place for 15 s, with three of its sides in sight
+        (simulator)."""
+        cv2 = vision.cv2
+        if cv2 is None:
+            return None
+        _, _, mean, seen = self._spread((*ground, shape), near)
+        plain = seen & (np.abs(mean) > 0.5)
+        if not plain.any():
+            return None
+        rows, cols = np.nonzero(plain.any(axis=1))[0], np.nonzero(plain.any(axis=0))[0]
+        part = slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)
+        n = max(3, int(reach / CELL))
+        votes = np.pad(self.votes, n)[rows[0]:rows[-1] + 1 + 2 * n, cols[0]:cols[-1] + 1 + 2 * n]
+        ups, downs = ((plain & (mean * sign > 0))[part].astype(np.float32) for sign in (1, -1))
+        known = [(votes * sign > 1.0).astype(np.float32) for sign in (1, -1)]
+        fits, seen_before = [], 0.0
+        for ours, right, wrong in ((ups, *known), (downs, *known[::-1])):
+            good, bad = (cv2.matchTemplate(k, ours, cv2.TM_CCORR) for k in (right, wrong))
+            many = good + bad >= max(60.0, 0.2 * float(ours.sum()))
+            fits.append(np.where(many, good / np.maximum(good + bad, 1.0), 0.0))
+            seen_before = seen_before + good + bad
+        # Just past an edge most of the ground below us is new to the map: asking
+        # for half of it, we didn't know ourselves below spider's (simulator).
+        fit = np.where(seen_before >= 0.4 * float(ups.sum() + downs.sum()), np.minimum(*fits), 0.0)
+        i, j = np.unravel_index(int(fit.argmax()), fit.shape)
+        best = float(fit[i, j])
+        if best < self.PLAIN:
+            return None
+        # One side of the field tells how far across we are and not how far along
+        # it: held up below strawberry's left side we took ourselves for 52 studs
+        # farther right (simulator). Along it, stay as near to the guess as fits.
+        rows, cols = np.nonzero(fit > best - self.CLEAR)
+        if np.ptp(rows) > 4 and np.ptp(cols) > 4:
+            return None
+        if np.ptp(rows) > 4:
+            i = int(rows[np.abs(rows - n).argmin()])
+        elif np.ptp(cols) > 4:
+            j = int(cols[np.abs(cols - n).argmin()])
+        return near[0] + (j - n) * CELL, near[1] + (i - n) * CELL
+
     def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
         """With two fields in sight, make sure ours is the one we're in.
 
@@ -237,21 +284,30 @@ class FieldMap:
             return                          # too alike to tell
         self._settle(lab, ours, big[:2])
 
-    def _beds(self, least: int = TWIN) -> tuple[np.ndarray, list[int]]:
-        """The flowers in pieces, numbered, and the numbers of the big ones."""
-        beds = ~_grow(~(self.votes > 0.2), self.NECK // 2)
+    def _beds(self, least: int = TWIN, first: bool = False) -> tuple[np.ndarray, list[int]]:
+        """The flowers in pieces, numbered, and the numbers of the big ones.
+        ``first``: from the first looks, so holes in them say nothing yet."""
+        up = self.votes > 0.2
+        # One look leaves a row or column out here and there, and squares between
+        # the flowers, and those cut both fields beside us into pieces too small
+        # to count: we set off for the nearer one, blue flower, not clover, and
+        # from mushroom for clover (simulator). Later the holes are flowers used
+        # up, and filling them joined cactus to the field next door (live).
+        filled = ~_grow(~_grow(up, 1), 1)
+        up = filled if first else up | filled & (np.abs(self.votes) <= 0.2)
+        beds = ~_grow(~up, self.NECK // 2)
         n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(beds.astype(np.uint8),
                                                                    connectivity=4)
         return lab, [i for i in range(1, n) if stats[i, vision.cv2.CC_STAT_AREA] >= least]
 
-    def _nearest(self, lab: np.ndarray, big: list[int]) -> list[int]:
+    def _nearest(self, lab: np.ndarray, big: list[int], reach: float = BESIDE) -> list[int]:
         """The pieces near where we landed, nearest first; others are farther
         off than the strip between two fields is wide."""
         off = {}
         for i in big:
             rows, cols = np.nonzero(lab == i)
             off[i] = ((rows - self.home[0]) ** 2 + (cols - self.home[1]) ** 2).min()
-        return sorted((i for i in big if off[i] <= (self.BESIDE / CELL) ** 2), key=off.get)
+        return sorted((i for i in big if off[i] <= (reach / CELL) ** 2), key=off.get)
 
     def _settle(self, lab: np.ndarray, ours: int, big: list[int]) -> None:
         """``ours`` is our field, the rest of ``big`` isn't."""
@@ -267,8 +323,9 @@ class FieldMap:
 
     def _pick_colour(self, frame, xs, ys, flat, ok) -> None:
         """Of two fields near where we landed, ours is the one with flowers of
-        its colour and none of the other, or if it's white, few of either. Beside mushroom we walked into
-        clover, and beside strawberry into the white field (simulator)."""
+        its colour and none of the other, or if it's white, few of either, or
+        if it's mixed, some of both. Beside mushroom we walked into clover, and
+        beside strawberry into the white field (simulator)."""
         if vision.cv2 is None:
             return
         size = int(xs[1] - xs[0])
@@ -286,23 +343,30 @@ class FieldMap:
                                       interpolation=vision.cv2.INTER_AREA)
             self.tint[..., n] += np.bincount(flat, weights=share[ok],
                                              minlength=SIZE * SIZE).reshape(SIZE, SIZE)
-        # Ours may be but a strip at the top of the picture yet.
-        lab, big = self._beds(self.TWIN // 4)
-        big = self._nearest(lab, big)[:3]
-        if len(big) < 2:
-            return
-        fit = []
-        for i in big:
-            reds, blues, all_ = self.tint[lab == i].sum(axis=0)
-            if self.colour == "white":
-                # Live: 5% of either where white fields are; 14% and more by them.
-                fit.append(max(reds, blues) < 0.12 * all_)
-                continue
-            its, not_its = (reds, blues) if self.colour == "red" else (blues, reds)
-            # Live, Dec 21-22: 8% and more of its own, 3% at most of the other.
-            fit.append(its >= 0.06 * all_ and not_its < 0.04 * all_)
-        if sum(fit) == 1:
-            self._settle(lab, big[fit.index(True)], big)
+        # Ours may be but a strip at the top of the picture yet, or a piece at
+        # its side: beside clover we took blue flower, 10 studs nearer (simulator).
+        lab, big = self._beds(self.TWIN // 4, first=True)
+        near = self._nearest(lab, big)[:3]
+        ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if not ours and near:
+            near = self._nearest(lab, big, 2 * self.BESIDE)[:4]
+            ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if len(near) >= 2 and len(ours) == 1:
+            self._settle(lab, ours[0], near)
+
+    def _ours_by_colour(self, bed: np.ndarray) -> bool:
+        """Do these squares have the flowers of our field?"""
+        reds, blues, all_ = self.tint[bed].sum(axis=0)
+        if self.colour == "white":
+            # Live: 5% of either where white fields are; 14% and more by them.
+            return max(reds, blues) < 0.12 * all_
+        if self.colour == "mixed":
+            # Clover, live: 15% red and 19% blue. Beside it blue flower has 1%
+            # red, and mushroom 1% blue.
+            return min(reds, blues) >= 0.03 * all_
+        its, not_its = (reds, blues) if self.colour == "red" else (blues, reds)
+        # Live, Dec 21-22: 8% and more of its own, 3% at most of the other.
+        return its >= 0.06 * all_ and not_its < 0.04 * all_
 
     def _part_twin(self, lab: np.ndarray, big: list[int]) -> None:
         """Keep the flowers of the other kind out of our field."""
