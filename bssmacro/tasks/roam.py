@@ -311,6 +311,8 @@ class Roamer:
     SHELL = 25              # brown blocks on the flowers that make a snail
     ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
     BARE = 0.04             # share of flowers under which a look can't tell our place
+    ASIDE = 12.0            # studs from the middle of the flowers in sight that mean we're near an edge
+    HIVES = 0.1             # honey-gold in the upper screen when we stand by the hives
     NO_USE = 4              # goes at walking out from under a leaf before another way is tried
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
     ROOM = 60               # squares of field we must know to walk about on it
@@ -389,6 +391,7 @@ class Roamer:
         self.dim: list[tuple[float, float]] = []    # where that's down to the camera
         self.began_under = False                    # did the first look have a leaf over it?
         self.good_looks = 0                         # clear ones that showed our place
+        self.golds: deque = deque(maxlen=12)            # honey-gold in each look without our place
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
         self.under_legs = 0                             # how often that has changed nothing in sight
         self.under_view: np.ndarray | None = None       # the flowers in sight when we set out
@@ -859,6 +862,10 @@ class Roamer:
         if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings], look.at) \
                 or self.precision.throws:
             self.replan = True
+        if self.tracked:
+            self.golds.clear()
+        else:
+            self.golds.append(vision.honey_gold(look.full))
         self._lost(look.red, self.tracked, now)
         self._feet(look.off, now)
         self._walls(now)
@@ -910,7 +917,12 @@ class Roamer:
         flowers = self.flowerless is None or now - self.flowerless < 3.0
         patience = self.LOST_PLACE * (1 + close + flowers)
         if self.had_flowers and now - self.tracked_at > patience:
-            log.info("Lost sight of the flowers we know: we fell, died or were moved.")
+            if len(self.golds) >= 5 and np.median(self.golds) > self.HIVES:
+                # The Coconut Crab killed us on arrival, and the round's board
+                # said we had walked off the field (live, Dec 22).
+                log.info("Died: the hives are in sight, not the field.")
+            else:
+                log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
         if sign is not None:
             self.signs.append(sign)
@@ -1128,9 +1140,15 @@ class Roamer:
         if out:
             self.goal, self.path = None, out
             return
-        if self.off_since is not None and not self.tracked:
-            way = self._flowers_way()
+        lost = not self.tracked and self.now() - self.tracked_at > self.LOST_WAY \
+            and self.now() - self.closed_at > 1.0
+        if not self.tracked and self.off_since is not None or lost:
+            # Lost in plain sight of the field: by keys only, spider's walk went
+            # on along the grass beside it and then away (simulator).
+            way = self._flowers_way(0.0 if self.off_since is not None else self.ASIDE)
             if way is not None:         # go by the picture, not by a place we aren't at
+                if lost and not self._on_flowers():
+                    self.mover.jump()   # still beside it: perhaps its side is too high to walk up
                 self.goal, self.path = None, [(here[0] + way[0] * 14.0, here[1] + way[1] * 14.0)]
                 return
         if not self.map.is_safe(*here) and not self.map.on_field(*here):
@@ -1256,8 +1274,18 @@ class Roamer:
             self.under = here[0] + way[0] * 14.0, here[1] + way[1] * 14.0
         return [self.under]
 
-    def _flowers_way(self) -> tuple[float, float] | None:
-        """Which way most of the flowers in the last look lie, if there is one."""
+    def _on_flowers(self) -> bool:
+        """Any flowers within some 4 studs of us in the last look?"""
+        ground, xs, ys, (h, w) = (*self.map.view[:3], self.map.view[3][:2])
+        v = vision.view()
+        j = int(np.argmin(np.abs(xs - v["player"][0] * w)))
+        i = int(np.argmin(np.abs(ys - v["player"][1] * h)))
+        n = max(1, round(4.0 / (v["studs_per_pixel"] * 2560 / w * (xs[1] - xs[0]))))
+        return bool((ground[max(0, i - n):i + n + 1, max(0, j - n):j + n + 1] > 0).any())
+
+    def _flowers_way(self, least: float = 0.0) -> tuple[float, float] | None:
+        """Which way most of the flowers in the last look lie, if there is one;
+        only if their middle is more than ``least`` studs away."""
         ground, xs, ys, (h, w) = (*self.map.view[:3], self.map.view[3][:2])
         v = vision.view()
         i, j = np.nonzero(ground > 0)
@@ -1265,7 +1293,9 @@ class Roamer:
             return None
         dx, dz = (xs[j] - v["player"][0] * w).mean(), (v["player"][1] * h - ys[i]).mean()
         n = math.hypot(dx, dz)
-        return None if n < 1.0 else (float(dx / n), float(dz / n))
+        if n < 1.0 or n * v["studs_per_pixel"] * 2560 / w < least:
+            return None
+        return float(dx / n), float(dz / n)
 
     def _flowers(self, here) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
