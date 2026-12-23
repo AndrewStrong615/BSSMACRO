@@ -142,3 +142,17 @@ def test_rings_glow_at_night():
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
     score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
     assert not score.left and not score.false_alarms, (why, score.story)
+
+
+def test_gets_back_on_from_just_below_an_edge():
+    # Stood just below strawberry's left edge and took itself for 52 studs
+    # farther right, until the trip was given up.
+    score = sim.run_trip("strawberry", world=sim.World.live(**SLOW), minutes=0.6, seed=940)
+    assert score.off_field_share < 25, score.story      # 31% before
+
+
+def test_settles_where_the_way_home_starts():
+    # Going by where it was, not by where it would come to rest, it rocked to and
+    # fro over the spot at 45 studs a second and began the way home 7 studs off.
+    score = sim.run_trip("mountain top", world=sim.World.live(), minutes=1.0, seed=906)
+    assert not score.astray, score.story

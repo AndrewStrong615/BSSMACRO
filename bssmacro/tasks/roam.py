@@ -324,6 +324,7 @@ class Roamer:
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
+    NEAR = 4.0              # studs from the start of the way home that will do to begin it
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
     BACK = 30.0             # studs from there that are still walked when we know our place: cactus'
                             # route ends beside the field, and we stop inside its edge
@@ -1422,7 +1423,10 @@ class Roamer:
         self.homing = self.replan = True
         until = self.now() + self.HOME_SECONDS
         while self.now() < until:
-            x, z = self.mover.offset
+            # Where we'd stand if we let go now: going by where we are, we rocked
+            # to and fro over the spot at 45 studs a second until the time was
+            # up (mountain top, simulator).
+            x, z = self._run_on()
             # Worked out anew each time, as _plan does: on cactus the map
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
@@ -1430,7 +1434,11 @@ class Roamer:
             sure = self.start is None or self.now() - self.tracked_at < self.SURE
             if there and sure and not self._way_lost() and not self.map.avoiding:
                 self._settle()
-                return
+                x, z = self.mover.offset
+                if math.hypot(x - start[0], z - start[1]) <= self.NEAR:
+                    return
+                self.replan = True
+                continue
             if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):
                 # A mob stands by the start. The way home is worked out from
                 # that very spot, so run there past it as the last thing.

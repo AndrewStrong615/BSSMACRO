@@ -198,9 +198,9 @@ class FieldMap:
 
     def place(self, ground, shape, near: tuple[float, float], reach: float) -> tuple[float, float] | None:
         """Where a look within ``reach`` studs of ``near`` was taken, to a
-        square, going by the field's edges in it, or None if several places
-        fit. For fields where the flowers all look alike: below spider's edge
-        we didn't know our place for 15 s, with three of its sides in sight
+        square, going by the field's edges in it, or None if they don't tell.
+        For fields where the flowers all look alike: below spider's edge we
+        didn't know our place for 15 s, with three of its sides in sight
         (simulator)."""
         cv2 = vision.cv2
         if cv2 is None:
@@ -215,18 +215,29 @@ class FieldMap:
         votes = np.pad(self.votes, n)[rows[0]:rows[-1] + 1 + 2 * n, cols[0]:cols[-1] + 1 + 2 * n]
         ups, downs = ((plain & (mean * sign > 0))[part].astype(np.float32) for sign in (1, -1))
         known = [(votes * sign > 1.0).astype(np.float32) for sign in (1, -1)]
-        fits = []
+        fits, seen_before = [], 0.0
         for ours, right, wrong in ((ups, *known), (downs, *known[::-1])):
             good, bad = (cv2.matchTemplate(k, ours, cv2.TM_CCORR) for k in (right, wrong))
-            many = good + bad >= max(60.0, 0.5 * float(ours.sum()))
+            many = good + bad >= max(60.0, 0.2 * float(ours.sum()))
             fits.append(np.where(many, good / np.maximum(good + bad, 1.0), 0.0))
-        fit = np.minimum(*fits)
+            seen_before = seen_before + good + bad
+        # Just past an edge most of the ground below us is new to the map: asking
+        # for half of it, we didn't know ourselves below spider's (simulator).
+        fit = np.where(seen_before >= 0.4 * float(ups.sum() + downs.sum()), np.minimum(*fits), 0.0)
         i, j = np.unravel_index(int(fit.argmax()), fit.shape)
         best = float(fit[i, j])
-        rest = fit.copy()
-        rest[max(0, i - 2):i + 3, max(0, j - 2):j + 3] = 0
-        if best < self.PLAIN or float(rest.max()) > best - self.CLEAR:
+        if best < self.PLAIN:
             return None
+        # One side of the field tells how far across we are and not how far along
+        # it: held up below strawberry's left side we took ourselves for 52 studs
+        # farther right (simulator). Along it, stay as near to the guess as fits.
+        rows, cols = np.nonzero(fit > best - self.CLEAR)
+        if np.ptp(rows) > 4 and np.ptp(cols) > 4:
+            return None
+        if np.ptp(rows) > 4:
+            i = int(rows[np.abs(rows - n).argmin()])
+        elif np.ptp(cols) > 4:
+            j = int(cols[np.abs(cols - n).argmin()])
         return near[0] + (j - n) * CELL, near[1] + (i - n) * CELL
 
     def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
