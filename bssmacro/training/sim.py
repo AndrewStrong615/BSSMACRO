@@ -89,6 +89,7 @@ class World:
     land: bool = False              # the real fields with what lies round them, see lands.py
     key_lag: float = 0.0            # time from a key press until the game moves us
     beside: float = 0.0             # land this far outside the field at most, where a way in is
+    about: float = 0.0              # ... and that near the route's usual end, if one is so near (live: 30)
     missed: str = ""                # the field the route really ends in, if it isn't the right one
     picture_lag: float = 0.0        # how old a screenshot is when we get it
     near: float = 1.0               # how many times too close the camera stands until we zoom out

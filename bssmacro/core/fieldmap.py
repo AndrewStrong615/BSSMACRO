@@ -284,7 +284,10 @@ class FieldMap:
         now = np.bincount(flat, weights=share[ok], minlength=SIZE * SIZE).reshape(SIZE, SIZE)
         seen = count > 0
         self.pale[seen] = 0.8 * self.pale[seen] + 0.2 * now[seen] / count[seen]
-        lab, big = self._beds()
+        # Until we know which is ours, a strip of the other at the picture's edge
+        # counts: 20 studs short of cactus we stood on pumpkin and took it for
+        # ours, the strip of cactus in sight being too small (simulator).
+        lab, big = self._beds(self.TWIN if self.agreed >= self.SETTLED else self.TWIN // 2)
         if self.agreed < self.SETTLED:
             self._count_tints(frame, xs, ys, flat, ok)
         # Landed beside it with no other field near, there was nothing to settle.

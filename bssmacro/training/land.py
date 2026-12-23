@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .. import constants
 from ..config import Config
 from ..core import vision
 from ..core.tokens import Token
@@ -121,7 +122,7 @@ class LandField(PretendField):
             if self.on_field(*self.home):
                 break
         if world.beside:
-            self.home = self._landing(rng, world.beside)
+            self.home = self._landing(rng, world.beside, world.about)
         self.arrived = self.on_field(*self.home)
         self.x, self.z = self.home
         self.walls = []
@@ -213,9 +214,10 @@ class LandField(PretendField):
 
     BRINK = 5       # studs from a drop that a landing beside the field keeps
 
-    def _landing(self, rng, beside: float) -> tuple[float, float]:
+    def _landing(self, rng, beside: float, about: float = 0.0) -> tuple[float, float]:
         """A spot up to ``beside`` studs outside the field from which we can
-        walk or jump onto it."""
+        walk or jump onto it, ``about`` studs from where the route usually
+        ends or, if all are farther off, among the nearest."""
         n = 2 * REACH
         xs = np.arange(n) - REACH + 0.5
         xx, zz = np.meshgrid(xs, xs)
@@ -239,6 +241,10 @@ class LandField(PretendField):
         spots = np.argwhere(ok)
         if not len(spots):
             return self.home
+        usual = constants.FIELDS.get(self.name, {}).get("arrive")
+        if about and usual:
+            off = np.hypot(xs[spots[:, 1]] - usual[0], xs[spots[:, 0]] - usual[1])
+            spots = spots[off <= max(about, off.min() + 10.0)]
         i, j = spots[rng.randrange(len(spots))]
         return float(xs[j]), float(xs[i])
 
