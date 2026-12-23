@@ -347,6 +347,7 @@ class Roamer:
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, something stands over the camera
+    PLAINER = 0.1           # how much better a look must fit for us to change our mind on that
     FIND = 1.7              # ... and more than this, too little is in sight to look for tokens
     RINGS = 1.5             # ... and more than this for the precise rings: seen well at 1.45
     NOT_OUT = 1.05          # the camera isn't zoomed out all the way if every look is this close
@@ -361,6 +362,7 @@ class Roamer:
     WRONG = 0.45            # red share this far from a red or blue field's own: we never got there
     DAY = 170               # how bright the brightest tenth of the ground is, or it's night
     ARRIVALS = 20           # clear looks by day that settle that
+    SURE_WAY = 15.0         # studs to where the field's middle should be that tell which way it is
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
     CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
@@ -777,6 +779,8 @@ class Roamer:
                 if self._fits(look, at):
                     break
                 at, odd = None, at
+        if at is not None and look.zoom >= self.CLOSE:
+            at = self._not_so_close(look, at, guess, reach)
         if at is not None:
             self.slid = {}
         elif self._flowers_in(look) >= self.BARE:
@@ -970,6 +974,25 @@ class Roamer:
         look alike, a place 26 studs off fitted by 0.72 (simulator)."""
         least = self.ELSEWHERE if look.at - self.tracked_at < 1.0 else self.LOST_FIT
         return look.ground is None or self.map.agrees(look.ground, look.flat.shape, at) >= least
+
+    def _not_so_close(self, look: View, at: tuple[float, float],
+                      guess: tuple[float, float], reach: float) -> tuple[float, float]:
+        """``at``, unless the look fits the mosaic better if the camera wasn't
+        close at all. On a used-up blue flower field by night every second
+        flower lined up better than every one. Taking the camera for twice as
+        close, we counted half our steps, and the walk home began 15 studs off
+        (simulator)."""
+        fit = self.mosaic.fit
+        flat = next((flat for zoom, flat in look.others if zoom == 1.0), None)
+        if flat is None:
+            return at
+        usual = self.mosaic.find(self.mosaic.picture(flat), guess, reach)
+        if usual is None or self.mosaic.fit < fit + self.PLAINER:
+            return at
+        look.zoom = 1.0
+        (look.flat, look.picture, look.ground, look.brown, look.saturators,
+         look.red, look.off, look.middle, look.crab) = self._read(flat, 1.0)
+        return usual
 
     def _by_the_rim(self, look: View) -> tuple[float, float] | None:
         """Where the look was taken, to a few studs, from the round rim of
@@ -1608,12 +1631,32 @@ class Roamer:
                 way = math.cos(a), math.sin(a)
             elif same and self.under_way != (0.0, 0.0):
                 way = self.under_way
+            elif self._off_course(way, here):
+                # From under a leaf beside clover only blue flower was in sight.
+                # We went there, off the ledge, and stayed all trip (simulator).
+                way = self._to_middle(here)
             elif way is None:   # nothing in sight, or all round: any way will do
                 a = self.rng.uniform(0.0, math.tau)
                 way = math.cos(a), math.sin(a)
             self.under_way = way
             self.under = here[0] + way[0] * 14.0, here[1] + way[1] * 14.0
         return [self.under]
+
+    def _to_middle(self, here) -> tuple[float, float] | None:
+        """Which way the field's middle should be, going by where the route
+        usually ends; None if it's so near that we may as well be past it.
+        Coconut's route ends by the middle, and landings differ by more than
+        that: the guess led off its edge with its flowers in sight (simulator)."""
+        if self.arrive is None or math.hypot(*self.arrive) < self.SURE_WAY:
+            return None
+        dx, dz = -self.arrive[0] - here[0], -self.arrive[1] - here[1]
+        n = math.hypot(dx, dz)
+        return (dx / n, dz / n) if n >= self.SURE_WAY else None
+
+    def _off_course(self, way: tuple[float, float] | None, here) -> bool:
+        """Does ``way`` lead off from where the field should be, or nowhere?"""
+        to = self._to_middle(here)
+        return to is not None and (way is None or way[0] * to[0] + way[1] * to[1] < 0.0)
 
     def _on_flowers(self, dx: float = 0.0, dz: float = 0.0) -> bool:
         """Any flowers within some 4 studs of us in the last look, or of a spot

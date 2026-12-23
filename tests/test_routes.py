@@ -944,3 +944,33 @@ def test_blocked_past_the_row_on_the_a_sweep_ends_it(make_game, monkeypatch):
     first = a_calls[:int(2 * row // game_mod.HIVE_SCAN_STEP_TILES)]
     assert not any(first[:steps_on_row - 1]) and all(first[steps_on_row + 1:])
     assert real
+
+
+def test_a_blocked_walk_after_a_cannon_miss_gets_one_more_try(make_game, monkeypatch):
+    """Live (round all14, pine tree) the cannon missed, the walk was blocked,
+    and the field was given up with no further walk."""
+    from bssmacro.core.routes import RouteBlocked
+    game = make_game()
+    calls = []
+
+    def travel(route, walk=False):
+        calls.append(walk)
+        if len(calls) == 2:
+            raise RouteBlocked("Blocked on route hive_to_pine_tree step 11 (a) with 25.4 of "
+                               "60.0 tiles to go; starting over")
+        return True
+
+    arrived = iter([False, True])
+    monkeypatch.setattr(game, "travel", travel)
+    monkeypatch.setattr(game, "field_colour", lambda f: next(arrived))
+    assert game.go_to_field("clover")
+    assert len(calls) == 3
+
+
+def test_two_plain_misses_still_give_up(make_game, monkeypatch):
+    game = make_game()
+    calls = []
+    monkeypatch.setattr(game, "travel", lambda route, walk=False: calls.append(1) or True)
+    monkeypatch.setattr(game, "field_colour", lambda f: False)
+    assert not game.go_to_field("clover")
+    assert len(calls) == 2

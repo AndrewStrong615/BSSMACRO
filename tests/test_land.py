@@ -249,6 +249,18 @@ def test_everything_hard_at_once(field, seed):
     assert not score.left and not score.astray, score.story
 
 
+@pytest.mark.parametrize("field, seed", [
+    ("clover", 7700),       # landed under a leaf beside it, with only blue flower in sight
+    ("blue flower", 7805),  # used up, by night: every second flower lined up better than every one
+])
+def test_a_slow_screen_by_night(field, seed):
+    world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
+                           haste_unseen=0.2, see_seconds=0.27, picture_lag=0.08, hiccups=0.03,
+                           night=0.5, storm=0.3)
+    score = sim.run_trip(field, world=world, minutes=0.6, seed=seed)
+    assert not score.left and not score.astray, score.story
+
+
 def test_waits_for_the_screen_before_the_walk_home():
     # In a honeystorm the screen stalled for a second just as we stopped there.
     world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,

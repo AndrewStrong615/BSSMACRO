@@ -443,7 +443,13 @@ class Game:
         check (bees still unloading) and the macro "gathered" there.
         """
         route = f"hive_to_{field_name}"
-        for attempt in (1, 2):
+        # A route blocked on the way (someone or a mob in the path) says little
+        # about the next try, so it earns one try more. Live (round all14,
+        # pine tree) the cannon missed, then the walk was blocked, and the
+        # field was given up without another walk.
+        tries, attempt, blocked_extra = 2, 0, False
+        while attempt < tries:
+            attempt += 1
             # A cannon landing that misses the field (live: clover's lands
             # against the hedge) won't do better the second time: walk.
             walk = field_name in self.cannon_missed_fields
@@ -453,6 +459,8 @@ class Game:
                 log.warning("%s.", exc)
                 self.stats.add("blocked routes")
                 travelled = None
+                if not blocked_extra:
+                    blocked_extra, tries = True, tries + 1
             if travelled is False:
                 return False
             if travelled:
@@ -501,7 +509,7 @@ class Game:
                 self.cannon_missed_fields.discard(field_name)
                 retry = "; trying the cannon again"
             log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
-                        retry if attempt == 1 else "")
+                        retry if attempt < tries else "")
             self.stats.add("missed fields")
             self.reset_character()
         return False
