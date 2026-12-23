@@ -1008,8 +1008,9 @@ class Game:
                 # Live (round all13: pepper, dandelion, pine tree) a line-up
                 # past hive 1, beside the red cannon, walked into the passage
                 # behind it and the search spent its time there. Line up on
-                # the row only.
-                if again <= walked <= row:
+                # the row only, and only on the a sweep: the d sweep heads for
+                # the ramp and cannon end and overshoots it from mid-row.
+                if key == "a" and again <= walked <= row:
                     if line_up(depth):
                         return True
                     again += HIVE_SPACING_TILES

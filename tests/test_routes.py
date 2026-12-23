@@ -695,8 +695,45 @@ def test_the_pad_sweep_lines_up_on_the_hive_wall_again(make_game, monkeypatch):
     # Each sweep lines up along the row only; live (round all13) a line-up
     # past hive 1, by the red cannon, walked into the passage behind it.
     per_sweep = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
-    per_pass = 2 * per_sweep
-    assert 1 + 2 * per_pass - 4 <= walls <= 1 + 2 * per_pass
+    assert 1 + 2 * per_sweep - 2 <= walls <= 1 + 2 * per_sweep   # a sweeps only
+
+
+def _sweep_holds(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append((tuple(keys), s)) or real(keys, s))
+    game._sweep_row_from_ramp_end()
+    return game, holds
+
+
+def test_the_d_sweep_never_lines_up(make_game, monkeypatch):
+    """Live (round all13) the d sweep overshot the ramp end and a line-up by
+    the red cannon walked into the passage behind it."""
+    _, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_s = keys.index(("s",))
+    first_a = keys.index(("a",))
+    assert ("w",) not in keys[first_s:first_a]
+
+
+def test_the_a_sweep_stops_lining_up_past_the_row(make_game, monkeypatch):
+    from bssmacro import game as game_mod
+    game, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_a = keys.index(("a",))
+    step = holds[first_a][1]
+    walked, last_wall = 0.0, None
+    for k, _ in holds[first_a:]:
+        if k == ("a",):
+            walked += game_mod.HIVE_SCAN_STEP_TILES
+        elif k == ("w",):
+            last_wall = walked
+        if k == ("d",):
+            break
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    assert step > 0 and last_wall is not None and last_wall <= row + game_mod.HIVE_SCAN_STEP_TILES
 
 
 def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypatch):
