@@ -1231,3 +1231,17 @@ def test_an_amulet_popup_is_closed_with_keep_old(make_game):
     game.cfg.character.amulet_popup = "leave"
     assert not game.close_reward_popup(popup)
     assert clicks == [(x, y)]
+
+
+def test_a_walk_home_that_ends_off_the_hive_row_gives_up_at_once(make_game, caplog):
+    """Live (round all11) pineapple's and bamboo's walks home ended with no
+    hive in sight and searched there for 180 s."""
+    import logging
+
+    game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
+    game.watch_blocks = True
+    started = game.control.now()
+    with caplog.at_level(logging.WARNING):
+        assert game.find_own_hive() is False
+    assert "ended off the hive row" in caplog.text
+    assert game.control.now() - started < 5.0
