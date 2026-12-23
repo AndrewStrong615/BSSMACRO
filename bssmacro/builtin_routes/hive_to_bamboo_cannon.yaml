@@ -19,3 +19,9 @@ steps:
 - {press: space}
 - {turn: -2}
 - {sleep: 2000}
+# Live (rounds all7, all12, all15) the glide landed short a third of the
+# time, on the Blue HQ entrance pad (the "10" bee gate) with the bamboo field
+# below it towards the camera: step off the pad into the field.
+rescue:
+- go: [s]
+  tiles: 5
