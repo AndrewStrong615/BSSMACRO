@@ -38,6 +38,7 @@ from .core.routes import (
     walk_to_ramp,
 )
 from .core.screen import Screen
+from .core.vision import cv2
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
@@ -69,6 +70,13 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
+PAD_HINT_EVERY = 3      # sweep steps between looks for our pad name
+PAD_HINT_QUIET = 8      # steps after a hint before the next
+PAD_HINT_SCORE = 0.68
+PAD_HINT_SETTLE = 0.3   # s for the prompt to show after a half step
+STUCK_AGAIN = 5.0     # s: a second stuck this soon jumps and goes round wider
+STUCK_WINDOW = 30.0   # s: a third stuck in this long lines up on the wall again
+STUCK_SKIP_TILES = 2.0
 OFF_ROW_GOLD = 0.03  # honey-gold share under which no hive is in sight
 SCAN_STILL = 2.0    # mean grey change under which the search went nowhere
 SCAN_STILL_STEPS = 3  # steps (of HIVE_SCAN_STEP_TILES) the view must stay the same
@@ -689,6 +697,7 @@ class Game:
             return n * 4.0 / speed
 
         self._saw_cannon = False
+        self._cannon_walk_tried = False
         self._scan_ref = None
         self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
         try:
@@ -703,14 +712,20 @@ class Game:
     def _search_for_hive(self, tiles) -> bool:
         if self.at_own_hive():
             return True
+        # Live (round all13, strawberry) the camera stood inside a grey wall
+        # by the shop, right by the hive row, and this called it lost; the
+        # reset threw away a walk home that was in the right place. Until it
+        # can tell those apart it only notes it and the search goes on.
         if self._off_the_hive_row():
-            log.warning("The walk home ended off the hive row; resetting.")
-            self.stats.add("walks home ended off the row")
-            return False
+            log.info("The walk home may have ended off the hive row (no hives in sight); "
+                     "searching anyway.")
+            self.stats.add("walks home maybe off the row")
         if self._sweep_row_from_ramp_end():
             return True
-        if self._saw_cannon and self._from_cannon_to_hive():
-            return True
+        if self._saw_cannon and not self._cannon_walk_tried:
+            self._cannon_walk_tried = True
+            if self._from_cannon_to_hive():
+                return True
         # Natro's walk paths end at one end of the hive row and it then walks
         # along the row (nm_findHiveSlot). Our dead reckoning ends a little
         # nearer or farther from the pads, so sweep the row at three depths.
@@ -738,12 +753,56 @@ class Game:
         """
         if not self.watch_blocks:
             return False
-        best = 0.0
-        for i in range(3):
-            if i:
-                self.control.sleep(0.3)
-            best = max(best, vision.honey_gold(self.grab()))
-        return best < OFF_ROW_GOLD
+        def looks() -> float:
+            best = 0.0
+            for i in range(3):
+                if i:
+                    self.control.sleep(0.3)
+                best = max(best, vision.honey_gold(self.grab()))
+            return best
+
+        first = looks()
+        if first >= OFF_ROW_GOLD:
+            return False
+        # A camera inside a wall (round all13, strawberry) usually clears
+        # once we step off it: look again a tile back, and log both.
+        self.mover.hold(["s"], 4.0 / self.cfg.character.walkspeed)
+        second = looks()
+        self.mover.hold(["w"], 4.0 / self.cfg.character.walkspeed)
+        log.info("Hives in sight where the walk home ended: honey-gold %.3f, %.3f a tile back.",
+                 first, second)
+        return second < OFF_ROW_GOLD
+
+    def _own_pad_in_view(self) -> bool:
+        """True when our hive's pad name (data/templates/own_pad.png, cut from
+        the player's own pad, not shipped) is in view.
+
+        Measured on films (rounds all11-all13): background scores 0.49-0.62,
+        our pad's name in view but not stood on 0.75-0.98. Stood on, the
+        player hides it, so this is a hint to look round, not a find.
+        A look at half size takes ~0.2 s, so it runs every few steps.
+        """
+        if not self.watch_blocks or cv2 is None:
+            return False
+        tpl = getattr(self, "_pad_tpl", False)
+        if tpl is False:
+            tpl = vision._load_template("own_pad") if vision.has_template("own_pad") else None
+            if tpl is not None and tpl.ndim == 3:
+                tpl = cv2.cvtColor(tpl, cv2.COLOR_RGB2GRAY)
+            self._pad_tpl = tpl
+        if tpl is None:
+            return False
+        frame = self.grab()
+        h, w = frame.shape[:2]
+        half = cv2.resize(frame, (w // 2, h // 2))
+        g = cv2.cvtColor(half[int(h * 0.175):int(h * 0.475)], cv2.COLOR_RGB2GRAY)
+        for k in (0.8, 1.0, 1.25):
+            t = cv2.resize(tpl, (max(4, int(tpl.shape[1] * k)), max(4, int(tpl.shape[0] * k))))
+            if t.shape[0] > g.shape[0] or t.shape[1] > g.shape[1]:
+                continue
+            if cv2.matchTemplate(g, t, cv2.TM_CCOEFF_NORMED).max() >= PAD_HINT_SCORE:
+                return True
+        return False
 
     def _scan_step(self, key: str, tiles) -> None:
         """One step of the pad search; off the wall when the steps go nowhere.
@@ -775,12 +834,35 @@ class Game:
             # tile or two out from the pads; it then walked across our pad
             # in front of where "Make Honey" shows. Step out round the
             # obstacle, go on past it and back in to the same depth.
-            log.info("The search is stuck against something; stepping round it "
-                     "(change %.1f).", change)
-            self.mover.hold(["s"], tiles(1.0))
-            self.mover.hold([key], tiles(2 * HIVE_SCAN_STEP_TILES))
-            self.mover.hold(["w"], tiles(1.0))
+            # Live (round all13, pine tree) one corner, a blue wall by a red
+            # slope, caught this 21 times in 2.5 min: the same step round
+            # walked back into it. Fires close together escalate.
+            now_t = self.control.now()
+            fires = [t for t in getattr(self, "_stuck_fires", []) if now_t - t < STUCK_WINDOW]
+            fires.append(now_t)
+            self._stuck_fires = fires
             self._scan_ref = None
+            if len(fires) >= 3:
+                log.info("The search is stuck against something again (%d times in %.0f s, "
+                         "change %.1f); lining up on the hive wall further along.",
+                         len(fires), STUCK_WINDOW, change)
+                self._stuck_fires = []
+                self.mover.hold(["s"], tiles(1.0))
+                self.mover.hold([key], tiles(STUCK_SKIP_TILES))
+                self._scan_realign = True
+            elif len(fires) == 2 and fires[-1] - fires[-2] < STUCK_AGAIN:
+                log.info("The search is stuck against something again; jumping, then "
+                         "round it wider (change %.1f).", change)
+                self.mover.hold([key, "space"], tiles(1.0))
+                self.mover.hold(["s"], tiles(2.0))
+                self.mover.hold([key], tiles(3 * HIVE_SCAN_STEP_TILES))
+                self.mover.hold(["w"], tiles(2.0))
+            else:
+                log.info("The search is stuck against something; stepping round it "
+                         "(change %.1f).", change)
+                self.mover.hold(["s"], tiles(1.0))
+                self.mover.hold([key], tiles(2 * HIVE_SCAN_STEP_TILES))
+                self.mover.hold(["w"], tiles(1.0))
         else:
             self._scan_ref = (key, now, 0)
 
@@ -876,6 +958,15 @@ class Game:
             if self.at_own_hive():
                 log.info("Found our hive walking the pads.")
                 return True
+            # Live (round all13, pine tree) the sweep climbed onto the red
+            # cannon's platform and then wandered behind it for two minutes.
+            # The cannon's prompt says exactly where we are: take the
+            # cannon-to-hive walk straight away (once a search; if that fails
+            # the sweep carries on).
+            if getattr(self, "_saw_cannon", False) and not getattr(self, "_cannon_walk_tried", True):
+                self._cannon_walk_tried = True
+                log.info("The sweep reached the red cannon; taking the walk from there.")
+                return self._from_cannon_to_hive()
             return False
 
         def line_up(depth: float) -> bool:
@@ -886,6 +977,17 @@ class Game:
             self.mover.hold(["s"], tiles(depth))
             return False
 
+        def near_pad(depth: float) -> bool:
+            """Our pad's name is in view: look round here slowly, half a tile
+            at a time with a pause for the prompt, then line up once."""
+            log.info("Our hive's pad is in view; looking round here slowly.")
+            for key in ("d", "d", "a", "a", "a", "a", "d", "d"):
+                self.mover.hold([key], tiles(0.5))
+                self.control.sleep(PAD_HINT_SETTLE)
+                if found():
+                    return True
+            return line_up(depth)
+
         def sweep(key: str, length: float, depth: float) -> bool:
             # Live (round all11, spider) the first line-up was against the
             # front of the red cannon's platform, some 10 studs out from the
@@ -893,15 +995,32 @@ class Game:
             # the pads, past our hive. Line up again a little way in and then
             # every hive, so a wrong line-up costs one pad, not the row.
             walked, again = 0.0, HIVE_REALIGN_FIRST_TILES
+            steps, quiet = 0, 0
             while walked <= length:
                 if found():
                     return True
-                if walked >= again:
+                steps += 1
+                quiet -= 1
+                if steps % PAD_HINT_EVERY == 0 and quiet <= 0 and self._own_pad_in_view():
+                    quiet = PAD_HINT_QUIET
+                    if near_pad(depth):
+                        return True
+                # Live (round all13: pepper, dandelion, pine tree) a line-up
+                # past hive 1, beside the red cannon, walked into the passage
+                # behind it and the search spent its time there. Line up on
+                # the row only, and only on the a sweep: the d sweep heads for
+                # the ramp and cannon end and overshoots it from mid-row.
+                if key == "a" and again <= walked <= row:
                     if line_up(depth):
                         return True
                     again += HIVE_SPACING_TILES
                 self._scan_step(key, tiles)
                 walked += HIVE_SCAN_STEP_TILES
+                if getattr(self, "_scan_realign", False):
+                    self._scan_realign = False
+                    walked += STUCK_SKIP_TILES
+                    if line_up(depth):
+                        return True
             return False
 
         row = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
