@@ -24,7 +24,6 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
-from .core.vision import cv2
 from .core.blocked import Blocked, BlockWatch, small_grey
 from .core.buffs import SpeedReader
 from .core.control import Control
@@ -39,6 +38,7 @@ from .core.routes import (
     walk_to_ramp,
 )
 from .core.screen import Screen
+from .core.vision import cv2
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
