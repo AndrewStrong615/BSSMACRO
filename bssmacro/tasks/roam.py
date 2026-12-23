@@ -1058,7 +1058,10 @@ class Roamer:
                 self.inp.key_up("o")
                 self.zooming = None
             return
-        same = self.tracked and self.NOT_OUT < zoom < self.CLOSED_IN and abs(zoom - self.zoomed[0]) < 0.04
+        # Landing under a plant with the camera like that, we never found our place:
+        # only a look from the usual height starts the map afresh (bamboo, simulator).
+        known = self.tracked or now - self.tracked_at > self.LITTLE
+        same = known and self.NOT_OUT < zoom < self.CLOSED_IN and abs(zoom - self.zoomed[0]) < 0.04
         self.zoomed = zoom, self.zoomed[1] + 1 if same else 0
         if self.zoomed[1] >= self.ZOOM_LOOKS and self.zoom_outs < 3:
             log.info("The camera is %.2f times too close; zooming out.", zoom)

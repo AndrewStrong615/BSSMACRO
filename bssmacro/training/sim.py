@@ -78,6 +78,7 @@ class World:
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
     haste: int = 0                  # stacks of haste we have all along
+    haste_every: float = 0.0        # ... or from none, a stack every so many seconds, then none again
     haste_unseen: float = 0.0       # share of the time the buff bar doesn't show it
     walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
     signs: int = 0                  # things that look like tokens but can't be picked up
@@ -223,8 +224,7 @@ class PretendField(TokenDetector):
         self.trip = None                # the gather task's own notes on the trip
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
-        self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
-        self.speed *= SpeedBuffs(world.haste).factor(cfg.character.walkspeed)
+        self.own_speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
         self.walls = (rng.sample("wasd", rng.randint(0, 2)) if world.walls == "random"
                       else list(world.walls))
         # Something solid stands a little way from where the route ends.
@@ -416,10 +416,23 @@ class PretendField(TokenDetector):
         return out
 
     # -------------------------------------------------- the token finder
+    @property
+    def hasty(self) -> int:
+        """Stacks of haste right now."""
+        most, every = self.world.haste, self.world.haste_every
+        if not every:
+            return most
+        return min(most, int((self.t - 1000.0) / every) % (most + 4))
+
+    @property
+    def speed(self) -> float:
+        """How many times our walkspeed we go."""
+        return self.own_speed * SpeedBuffs(self.hasty).factor(self.cfg.character.walkspeed)
+
     def read_speed_buffs(self, _frame) -> SpeedBuffs:
         """What the buff bar shows: now and then no haste for two seconds."""
         unseen = random.Random(f"{self.seed} {int(self.t / 2)}").random() < self.world.haste_unseen
-        return SpeedBuffs(0 if unseen else self.world.haste)
+        return SpeedBuffs(0 if unseen else self.hasty)
 
     def hiccup(self) -> float:
         """How much longer than usual a look takes: mostly not at all."""
