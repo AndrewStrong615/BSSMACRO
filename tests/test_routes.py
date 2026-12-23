@@ -608,3 +608,17 @@ def test_the_walk_to_the_ramp_steps_round_the_board_in_front_of_hive_1(clock, co
     assert "Blocked on the way to the ramp" in caplog.text
     assert downs[-3:] == [("s",), ("d",), ("w",)]
     assert not inp.held
+
+
+def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
+    import numpy as np
+
+    game = make_game(frame_fn=lambda: np.zeros((720, 1280, 3), np.uint8))
+    game.watch_blocks = True
+    pressed = []
+    game.inp.press = lambda key: pressed.append(key)
+    check = game._cannon_prompt_or_jump()
+    for _ in range(8):
+        assert not check(game.grab())
+        clock.sleep(0.25)
+    assert "space" in pressed
