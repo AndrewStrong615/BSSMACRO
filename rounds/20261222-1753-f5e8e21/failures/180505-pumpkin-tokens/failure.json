@@ -1,0 +1,6 @@
+{
+  "field": "pumpkin",
+  "check": "tokens",
+  "cause": "picked up too few tokens",
+  "at": "18:05:05"
+}
