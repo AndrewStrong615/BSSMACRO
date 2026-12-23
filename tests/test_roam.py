@@ -493,9 +493,12 @@ def test_a_camera_pushed_in_close_is_noticed(times):
         assert vision.zooms(vision.shrink(closer(flat, times), seen_as))[0] == 1.0
 
 
-def test_a_honeystorms_haze_is_taken_off():
+@pytest.mark.parametrize("dark", [True, False])
+def test_a_honeystorms_haze_is_taken_off(dark):
+    # With nothing dark in sight, the grass went with it (spider, simulator).
     clear = field_frame(-80, 80, 80, -80)
-    clear[500:600, 450:850] = 5             # something dark is always in sight
+    if dark:
+        clear[500:600, 450:850] = 5
     hazy = (clear * 0.5 + np.array([255, 245, 140]) * 0.5).astype(np.uint8)
     assert vision.clear_haze(clear) is clear
     back = vision.clear_haze(hazy)

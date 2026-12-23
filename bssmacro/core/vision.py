@@ -1318,6 +1318,11 @@ def _overlap(shape: tuple[int, int]) -> np.ndarray:
     return np.maximum(_moved_over_itself(np.ones(shape, np.float32)), 1.0)
 
 
+# What the haze makes of black where it's thickest (live, blue flower; the same
+# colour but thinner on mushroom, (102, 106, 63), and pine tree, (112, 103, 65)).
+HAZE = (122.0, 115.0, 69.0)
+
+
 def clear_haze(flat: np.ndarray) -> np.ndarray:
     """``flat`` without the yellow haze of a honeystorm, half as strong as the
     picture itself. Under it no colour looked like a flower's, and a trip was
@@ -1326,10 +1331,13 @@ def clear_haze(flat: np.ndarray) -> np.ndarray:
         return flat
     h, w = flat.shape[:2]
     some = flat[h // 6:h * 5 // 6:6, w // 3:w * 5 // 6:6].reshape(-1, 3)
-    # Something black is always in sight: what's left of it is the haze.
+    # Something black is mostly in sight: what's left of it is the haze.
     r, g, b = np.percentile(some[some.max(axis=1) > 0], 2, axis=0) if some.any() else (0, 0, 0)
     if min(r, g) < 70 or b > 0.75 * min(r, g):
         return flat
+    # With nothing black near (the middle of spider), grass was taken for haze and
+    # went black with it: no flower for 2 s, 7 studs out of place (simulator).
+    r, g, b = np.minimum((r, g, b), HAZE)
     left = max(0.3, 1.0 - r / 255.0)
     level = np.arange(256, dtype=np.float32)[:, None]
     table = np.clip((level - [r, g, b]) / left, 0, 255).astype(np.uint8)
@@ -1404,13 +1412,17 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # still field ((64, 107, 62) on pine tree); grass is lighter or yellower.
     # At night grass can look the same, so call it unknown, not flowers.
     mr, mg, mb = means
-    dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
+    # Then they're darker yet, and passed for grass in the middle of blue flower:
+    # that cut the map in two, 47 studs from where the way home starts (simulator).
+    dip = (ground < 0) & (mg > 25) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
         & (mr < 0.75 * mg) & (plain < 0.5)
     # On stump they're near black instead, and a little bluer by night once the
     # haze of a honeystorm is taken off: (24, 37, 43) on strawberry (simulator).
     dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
         & (mr - mg < 10) & (mg - mr < 20) & (np.abs(mg - mb) < 10)
     dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
+    if level < 110:         # pink goo by night, too dark to be told for sure below
+        dip |= (ground < 0) & (mb > 40) & (mr > 0.65 * mb) & (mr < 1.02 * mb) & (mg < 0.86 * mb)
     ground[dip] = 0.0
     # Goo (see-through teal and pink squares) only ever lies on flowers.
     goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \

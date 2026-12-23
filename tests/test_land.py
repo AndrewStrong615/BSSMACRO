@@ -255,11 +255,25 @@ def test_everything_hard_at_once(field, seed):
     ("pineapple", 8104),    # used-up flowers in a honeystorm passed for bare ground
     ("clover", 8101),       # the map was drawn 8 studs from where the saturator had been noted
     ("bamboo", 8104),       # the last steps before the walk home, forgotten 2 s later
+    ("blue flower", 8304),  # used-up flowers by night passed for grass and cut the map in two
 ])
 def test_a_slow_screen_by_night(field, seed):
     world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
                            haste_unseen=0.2, see_seconds=0.27, picture_lag=0.08, hiccups=0.03,
                            night=0.5, storm=0.3)
+    score = sim.run_trip(field, world=world, minutes=0.6, seed=seed)
+    assert not score.left and not score.astray, score.story
+
+
+@pytest.mark.parametrize("field, seed, night, storm", [
+    ("mushroom", 8501, 0.3, 1.0),   # planks below the field looked like its edge
+    ("dandelion", 8503, 0.3, 1.0),  # so did the end of the picture
+    ("cactus", 8508, 1.0, 0.5),     # stopped looking for its place after one look that didn't fit
+])
+def test_the_walk_home_begins_right_by_night(field, seed, night, storm):
+    world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
+                           haste_unseen=0.2, see_seconds=0.27, picture_lag=0.08, hiccups=0.03,
+                           night=night, storm=storm)
     score = sim.run_trip(field, world=world, minutes=0.6, seed=seed)
     assert not score.left and not score.astray, score.story
 
