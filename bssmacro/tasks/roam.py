@@ -154,6 +154,7 @@ class View:
     crab: tuple | None = None   # between the Coconut Crab's eyes
     rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
+    told: bool = True           # False: it doesn't show how close the camera was
 
 
 class Eyes(Worker):
@@ -633,9 +634,11 @@ class Roamer:
                 and self.map.flower_share >= self.BARE \
                 and self.map.edge_ahead(self.heading, 7.0 + 0.3 * self._speed()) is not None:
             way = self._flowers_way() if self.now() - self.tracked_at > self.LOST_WAY else None
+            far = 0.0
             if way is not None:
-                self.goal, self.path = None, [(x + way[0] * 14.0, z + way[1] * 14.0)]
-            if way is None or self.now() - self.closed_at > 1.0 \
+                self.goal, self.path = None, [self._on_from_look(way)]
+                far = (self.path[0][0] - x) * way[0] + (self.path[0][1] - z) * way[1]
+            if far <= 0.0 or self.now() - self.closed_at > 1.0 \
                     and self.now() - self.tracked_at < self.LOST_WAY + self.WAIT:
                 self._keys(set())
                 return
@@ -662,6 +665,11 @@ class Roamer:
         # turn just before it counted twice, and we took ourselves for 8 studs
         # short of where we were and ran over spider's edge (simulator).
         seen = self.looked_before if self.fix is None else self.fix[0]
+        if self.fix is not None and self.trail[0][0] > seen - self.late:
+            # Too long ago to look it up, but owed all the same: with no picture
+            # for 2 s we stood by strawberry's walk home and took ourselves for
+            # 5 studs off it, and bamboo's began 7 off (simulator).
+            return x + self.behind[0], z + self.behind[1]
         now, then = self._gone_at(seen), self._gone_at(seen - self.late)
         return x + now[0] - then[0], z + now[1] - then[1]
 
@@ -713,10 +721,10 @@ class Roamer:
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
         whole = vision.clear_haze(vision.flatten(frame, whole=True))
         flat = vision.above_hotbar(whole)
-        zoom, *others = vision.zooms(flat)
+        (zoom, *others), told = vision.zooms_told(flat)
         view = View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
-                    zoom, [(z, flat) for z in others], *self._read(flat, zoom))
+                    zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told)
         if self.ai.precise and zoom < self.RINGS:
             view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour)
                           for r in find_rings(whole, zoom)]
@@ -763,6 +771,11 @@ class Roamer:
             # a sudden: a bit of bamboo under a leaf fitted there (simulator).
             reach = min(reach, 5.0 + 0.8 * far)
         guess = (x - should[0] / 3, z - should[1] / 3) if same_way else (x, z)
+        if not look.told and now - self.closed_at < 1.0:
+            # Still up close, most likely. Drawn as if from the usual height, a
+            # few flowers under coconut's palm made a map that had nothing to do
+            # with the field, and we ran over its top (simulator).
+            return
         # A leaf right over us goes nowhere when we do, so it isn't a place.
         at = self.mosaic.find(look.picture, guess, reach, look.zoom) \
             if self._flowers_in(look) >= self.BARE else None
@@ -805,7 +818,11 @@ class Roamer:
             # off then fits its own mistakes. The saturator settles it, if it
             # says the same again: rings and bubbles don't.
             self.strange += 1
-            if self.strange >= 3:
+            if self.strange >= 3 and self._by_the_edges(look, at, spot):
+                self.start = self.start[0] + at[0] - spot[0], self.start[1] + at[1] - spot[1]
+                log.debug("The saturator stands at (%.1f, %.1f) on the map", *self.start)
+                self.strange = 0
+            elif self.strange >= 3:
                 log.debug("The saturator puts us at (%.1f, %.1f), not (%.1f, %.1f)", *spot, *at)
                 at, self.strange = spot, 0
             else:
@@ -974,6 +991,17 @@ class Roamer:
         look alike, a place 26 studs off fitted by 0.72 (simulator)."""
         least = self.ELSEWHERE if look.at - self.tracked_at < 1.0 else self.LOST_FIT
         return look.ground is None or self.map.agrees(look.ground, look.flat.shape, at) >= least
+
+    def _by_the_edges(self, look: View, at: tuple[float, float], spot: tuple[float, float]) -> bool:
+        """Do the field's edges fit better with us at ``at`` than at ``spot``,
+        where the saturator says? Beside clover we lost 8 studs right after
+        noting where it stood, and the whole map was drawn that far off. From
+        then on it kept pulling us out of the map again, and the walk home
+        began 8 studs from its start (simulator)."""
+        if look.ground is None:
+            return False
+        there, here = (self.map.agrees(look.ground, look.flat.shape, p, 1) for p in (spot, at))
+        return here >= there + self.PLAINER
 
     def _not_so_close(self, look: View, at: tuple[float, float],
                       guess: tuple[float, float], reach: float) -> tuple[float, float]:
@@ -1478,7 +1506,7 @@ class Roamer:
             if way is not None:         # go by the picture, not by a place we aren't at
                 if lost and not self._on_flowers():
                     self.mover.jump()   # still beside it: perhaps its side is too high to walk up
-                self.goal, self.path = None, [(here[0] + way[0] * 14.0, here[1] + way[1] * 14.0)]
+                self.goal, self.path = None, [self._on_from_look(way)]
                 return
         if not self.map.is_safe(*here) and not self.map.on_field(*here):
             self.goal = None
@@ -1702,6 +1730,14 @@ class Roamer:
             return None
         return float(dx / n), float(dz / n)
 
+    def _on_from_look(self, way: tuple[float, float]) -> tuple[float, float]:
+        """14 studs ``way`` from where the last look was taken. Planned anew at
+        each step from where we were by then, one look took us 30 studs, over
+        coconut's top (simulator)."""
+        x, z = self.mover.offset
+        then = self._gone_at(self.looked_before)
+        return x + then[0] - self.gone[0] + way[0] * 14.0, z + then[1] - self.gone[1] + way[1] * 14.0
+
     def _flowers(self, here) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
         already going: boosters cross the field and pick tokens up on the way,
@@ -1849,7 +1885,7 @@ class Roamer:
             sure = self.start is None or self.now() - self.tracked_at < self.SURE
             if there and sure and not self._way_lost() and not self.map.avoiding:
                 self._settle()
-                x, z = self.mover.offset
+                x, z = self._run_on()
                 # The look from here may show more of the field: on blue flower
                 # the usual spot lay past what we'd seen, and we stopped 32 studs
                 # short, where the map had ended (simulator).
@@ -1925,7 +1961,7 @@ class Roamer:
             if leave.reason not in (OFF_FIELD_REASON, "disconnected"):
                 self._go_home()
                 self._walk_out()
-            x, z = self.mover.offset
+            x, z = self._run_on()
             sx, sz = self.usual or self.start or (0.0, 0.0)
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
@@ -1939,8 +1975,7 @@ class Roamer:
             self.trip.saturator_at_start = \
                 math.dist((sx, sz), self.start or (0.0, 0.0)) <= self.NEAR
             self.trip.apart = self.memory.apart
-            self.mover.x -= sx          # from here on that's (0, 0)
-            self.mover.z -= sz
+            self.mover.x, self.mover.z = x - sx, z - sz     # from here on that's (0, 0)
             raise
         finally:
             if own is not None:
