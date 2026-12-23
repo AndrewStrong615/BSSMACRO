@@ -692,9 +692,48 @@ def test_the_pad_sweep_lines_up_on_the_hive_wall_again(make_game, monkeypatch):
     assert not game._sweep_row_from_ramp_end()
     walls = holds.count(("w",))
     row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
-    per_pass = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1 \
-        + int((2 * row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
-    assert walls >= 1 + 2 * per_pass - 2       # the first line-up, then again in every sweep
+    # Each sweep lines up along the row only; live (round all13) a line-up
+    # past hive 1, by the red cannon, walked into the passage behind it.
+    per_sweep = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
+    assert 1 + 2 * per_sweep - 2 <= walls <= 1 + 2 * per_sweep   # a sweeps only
+
+
+def _sweep_holds(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append((tuple(keys), s)) or real(keys, s))
+    game._sweep_row_from_ramp_end()
+    return game, holds
+
+
+def test_the_d_sweep_never_lines_up(make_game, monkeypatch):
+    """Live (round all13) the d sweep overshot the ramp end and a line-up by
+    the red cannon walked into the passage behind it."""
+    _, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_s = keys.index(("s",))
+    first_a = keys.index(("a",))
+    assert ("w",) not in keys[first_s:first_a]
+
+
+def test_the_a_sweep_stops_lining_up_past_the_row(make_game, monkeypatch):
+    from bssmacro import game as game_mod
+    game, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_a = keys.index(("a",))
+    step = holds[first_a][1]
+    walked, last_wall = 0.0, None
+    for k, _ in holds[first_a:]:
+        if k == ("a",):
+            walked += game_mod.HIVE_SCAN_STEP_TILES
+        elif k == ("w",):
+            last_wall = walked
+        if k == ("d",):
+            break
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    assert step > 0 and last_wall is not None and last_wall <= row + game_mod.HIVE_SCAN_STEP_TILES
 
 
 def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypatch):
@@ -764,3 +803,105 @@ def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, c
         assert game.go_to_field("clover")
     assert calls == ["hive_to_clover", "hive_to_clover"]
     assert "starting over" in caplog.text
+
+
+def test_a_search_stuck_again_and_again_escalates(make_game):
+    """Live (round all13, pine tree) one corner caught the search 21 times in
+    2.5 min: the same step round walked straight back into it. A second
+    stuck soon after jumps and goes round wider; a third in 30 s gives up on
+    the corner and lines up on the hive wall further along."""
+    game = make_game()
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+
+    def stuck_once():
+        game.inp.reset() if hasattr(game.inp, "reset") else None
+        start = len(game.inp.pressed_keys())
+        for _ in range(4):
+            game._scan_step("a", tiles)
+        return game.inp.pressed_keys()[start:]
+
+    first = stuck_once()
+    assert "space" not in first
+    second = stuck_once()
+    assert "space" in second
+    assert not getattr(game, "_scan_realign", False)
+    stuck_once()
+    assert game._scan_realign is True
+
+
+def _cannon_on_call(game, monkeypatch, n, walk_ok):
+    calls = {"look": 0, "walk": 0}
+
+    def at_own_hive(frame=None):
+        calls["look"] += 1
+        if calls["look"] >= n:
+            game._saw_cannon = True
+        return False
+
+    def walk():
+        calls["walk"] += 1
+        return walk_ok
+
+    monkeypatch.setattr(game, "at_own_hive", at_own_hive)
+    monkeypatch.setattr(game, "_from_cannon_to_hive", walk)
+    return calls
+
+
+def test_the_sweep_takes_the_cannon_walk_as_soon_as_it_sees_the_cannon(make_game, monkeypatch):
+    """Live (round all13, pine tree) the sweep climbed onto the red cannon's
+    platform, showed "Fire the Red Cannon", then wandered behind it for two
+    minutes before the whole sweep failed and the cannon walk was tried."""
+    game = make_game()
+    calls = _cannon_on_call(game, monkeypatch, 4, True)
+    assert game.find_own_hive() is True
+    assert calls["walk"] == 1
+    assert calls["look"] <= 5
+
+
+def test_a_failed_cannon_walk_is_tried_once_and_the_sweep_goes_on(make_game, monkeypatch):
+    game = make_game()
+    calls = _cannon_on_call(game, monkeypatch, 4, False)
+    game.find_own_hive()
+    assert calls["walk"] == 1
+    assert calls["look"] > 10
+
+
+def test_our_pad_name_in_view_starts_a_slow_look_round(make_game, monkeypatch):
+    """Live (round all13, sunflower) the sweep stood by our pad, its name in
+    plain view, and moved on before "Make Honey" showed."""
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: len(game.inp.pressed_keys()) > 40
+                        and seen["n"] > 0)
+    seen = {"n": 0}
+
+    def in_view():
+        seen["n"] += 1
+        return True
+
+    monkeypatch.setattr(game, "_own_pad_in_view", in_view)
+    assert game._sweep_row_from_ramp_end() is True
+    assert seen["n"] >= 1
+
+
+def test_no_pad_template_means_no_hint(make_game):
+    game = make_game()
+    game.watch_blocks = True
+    game._pad_tpl = None
+    assert game._own_pad_in_view() is False
+
+
+def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    tpl = rng.integers(0, 255, (24, 194), dtype=np.uint8)
+    game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
+    game.watch_blocks = True
+    game._pad_tpl = tpl
+    assert game._own_pad_in_view() is False
+    frame = blank_frame(w=2560, h=1529, value=60).copy()
+    big = np.kron(tpl, np.ones((2, 2), dtype=np.uint8))
+    frame[800:848, 1000:1388] = big[..., None]
+    game.grab = lambda: frame
+    assert game._own_pad_in_view() is True
