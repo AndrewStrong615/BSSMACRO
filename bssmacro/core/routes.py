@@ -68,8 +68,6 @@ log = logging.getLogger(__name__)
 
 BUILTIN_ROUTE_DIR = Path(__file__).resolve().parent.parent / "builtin_routes"
 STUDS_PER_TILE = 4.0
-BLOCKED_RETRY_TILES = 16.0    # a block with more of the step left than this is a wrong turn
-_OPPOSITE = {"w": "s", "s": "w", "a": "d", "d": "a"}
 # Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
 RAMP_FORWARD_TILES = 5.0
 HIVE_SPACING_TILES = 9.2
@@ -242,58 +240,39 @@ class Route:
         return float(safe_eval(tiles, names)) * STUDS_PER_TILE / walkspeed
 
     def _go(self, keys: list[str], secs: float, mover: Mover, walkspeed: float) -> None:
-        """Hold ``keys`` for ``secs`` of walking, watching for a wall in the way.
+        """Hold ``keys`` for ``secs`` of walking, noting a wall in the way.
 
         With a ``watch`` hook (the game's :class:`~.blocked.BlockWatch`), a
-        walk whose view stands still for a second is blocked. Natro's routes
-        press into walls on purpose to line up, often with tens of tiles to
-        spare (pine tree's walk home: 34 of 75 left), so a block never stops
-        the route. With more than ``BLOCKED_RETRY_TILES`` still to go it
-        backs off a tile, steps a tile sideways and walks the rest, in case
-        something small was in the way; blocked again, it steps back in line
-        and the step ends where pressing on would have left it.
+        walk whose view stands still for a second is logged with the route,
+        step and tiles left, then held on as before. Natro's routes press
+        into walls on purpose with tens of tiles to spare (pine tree's walk
+        home: 34 of 75 left; strawberry's: 61 of 95), and going round
+        (round all3, 19:55) left strawberry's walk home on the wrong side of
+        the fences by the shop: the routes stay as Natro wrote them.
         """
         watch = getattr(self, "_hooks", {}).get("watch")
         if watch is None or not MOVE_KEYS & {k.lower() for k in keys}:
             mover.hold(keys, secs)
             return
         tile = STUDS_PER_TILE / walkspeed
-        moves = [k.lower() for k in keys if k.lower() in MOVE_KEYS]
-        side = "d" if {"w", "s"} & set(moves) else "w"
-        left = secs
-        for attempt in (1, 2):
-            guard, before = watch(), mover.guard
+        guard, before = watch(), mover.guard
 
-            def both(guard=guard, before=before) -> None:
-                if before is not None:
-                    before()
-                guard()
+        def both() -> None:
+            if before is not None:
+                before()
+            guard()
 
-            mover.guard = both
-            try:
-                mover.hold(keys, left)
-                blocked = False
-            except Blocked as stop:
-                left = max(0.0, left - stop.walked)
-                blocked = True
-            finally:
-                mover.guard = before
-            if attempt == 2:
-                if blocked:
-                    log.info("Blocked again on route %s step %d; carrying on from here.",
-                             self.name, self._step_no)
-                mover.hold([_OPPOSITE[side]], tile)
-                return
-            if not blocked:
-                return
-            to_go = left / tile
-            log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go.",
-                     self.name, self._step_no, "+".join(keys), to_go, secs / tile)
-            if to_go < BLOCKED_RETRY_TILES:
-                return
-            mover.hold([_OPPOSITE[k] for k in moves], tile)
-            mover.hold([side], tile)
-            left += tile
+        mover.guard = both
+        try:
+            mover.hold(keys, secs)
+            return
+        except Blocked as stop:
+            left = max(0.0, secs - stop.walked)
+        finally:
+            mover.guard = before
+        log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go; pressing on.",
+                 self.name, self._step_no, "+".join(keys), left / tile, secs / tile)
+        mover.hold(keys, left)
 
     def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
                    names: dict) -> None:
