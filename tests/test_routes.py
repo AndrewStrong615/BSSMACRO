@@ -844,27 +844,23 @@ def _cannon_on_call(game, monkeypatch, n, walk_ok):
         return walk_ok
 
     monkeypatch.setattr(game, "at_own_hive", at_own_hive)
-    monkeypatch.setattr(game, "_from_cannon_to_hive", walk)
+    game._from_cannon_to_hive = walk   # gone (round all14, rose): must not be called
     return calls
 
 
-def test_the_sweep_takes_the_cannon_walk_as_soon_as_it_sees_the_cannon(make_game, monkeypatch):
+def test_at_the_cannon_the_sweep_restarts_from_the_ramp_end(make_game, monkeypatch, caplog):
     """Live (round all13, pine tree) the sweep climbed onto the red cannon's
-    platform, showed "Fire the Red Cannon", then wandered behind it for two
-    minutes before the whole sweep failed and the cannon walk was tried."""
+    platform and wandered behind it; (all14, rose) the old cannon-to-hive
+    walk from there ended in the shop. Back off, line up and sweep instead,
+    once a search."""
+    import logging
+
     game = make_game()
     calls = _cannon_on_call(game, monkeypatch, 4, True)
-    assert game.find_own_hive() is True
-    assert calls["walk"] == 1
-    assert calls["look"] <= 5
-
-
-def test_a_failed_cannon_walk_is_tried_once_and_the_sweep_goes_on(make_game, monkeypatch):
-    game = make_game()
-    calls = _cannon_on_call(game, monkeypatch, 4, False)
-    game.find_own_hive()
-    assert calls["walk"] == 1
-    assert calls["look"] > 10
+    with caplog.at_level(logging.INFO):
+        game.find_own_hive()
+    assert calls["walk"] == 0
+    assert caplog.text.count("sweeping the row from the ramp end") == 1
 
 
 def test_our_pad_name_in_view_starts_a_slow_look_round(make_game, monkeypatch):
@@ -905,6 +901,49 @@ def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
     frame[800:848, 1000:1388] = big[..., None]
     game.grab = lambda: frame
     assert game._own_pad_in_view() is True
+
+
+def test_blocked_on_the_d_sweep_means_the_end_of_the_row(make_game, monkeypatch, caplog):
+    """Live (round all14, spider) the d sweep reached hive 1's side by the
+    red cannon, and stepping round it led into the passage behind it."""
+    import logging
+
+    game = make_game()          # a still view: every few steps look stuck
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    monkeypatch.setattr(game, "_off_the_hive_row", lambda: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
+    with caplog.at_level(logging.INFO):
+        game._sweep_row_from_ramp_end()
+    assert "reached the end of the row" in caplog.text
+    first_a = holds.index(("a",))
+    assert holds[:first_a].count(("d",)) <= 4
+    assert ("d", "space") not in holds[:first_a]
+
+
+def test_blocked_past_the_row_on_the_a_sweep_ends_it(make_game, monkeypatch):
+    """Past the row the a sweep is at the shop end: stop there, don't step round."""
+    from bssmacro import game as game_mod
+    game = make_game()
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    calls = []
+    real = game._scan_step
+
+    def scan(key, tiles, end_of_row=False):
+        calls.append((key, end_of_row))
+        return False
+
+    monkeypatch.setattr(game, "_scan_step", scan)
+    game._sweep_row_from_ramp_end()
+    a_calls = [e for k, e in calls if k == "a"]
+    steps_on_row = int(row // game_mod.HIVE_SCAN_STEP_TILES) + 1
+    first = a_calls[:int(2 * row // game_mod.HIVE_SCAN_STEP_TILES)]
+    assert not any(first[:steps_on_row - 1]) and all(first[steps_on_row + 1:])
+    assert real
 
 
 def test_a_blocked_walk_after_a_cannon_miss_gets_one_more_try(make_game, monkeypatch):
