@@ -630,7 +630,11 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     def go_home(*_a, **_k):
         leave()
         # The route home is walked blind from where the route here ended.
-        off = math.dist((pretend.x, pretend.z), pretend.home)
+        # That's made for where the route usually ends. Which way we see no
+        # edge of the field, where this trip landed is the best we can do.
+        usual = pretend.land.start if pretend.world.land else pretend.home
+        off = math.hypot(*(min(abs(at - a), abs(at - b)) for at, a, b in
+                           zip((pretend.x, pretend.z), usual, pretend.home)))
         if off > ASTRAY and pretend.world.land:
             pretend.score.astray = 1
             pretend.score.story.append(f"began the way home {off:.0f} studs from its start, "
@@ -655,7 +659,11 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
             return visits[-1]
 
         trip = gather.GatherTrip
-        with _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
+        fields = dict(constants.FIELDS)
+        if world.land:
+            fields[name] = fields[name] | {"arrive": pretend.land.start}
+        with _patched(constants, FIELDS=fields), \
+                _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
                 _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):

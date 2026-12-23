@@ -187,6 +187,26 @@ def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
     assert not score.astray and not score.left, (why, score.story)
 
 
+@pytest.mark.parametrize("name, seed", (("clover", 2322), ("pine tree", 2321), ("strawberry", 51)))
+def test_the_way_home_starts_where_the_route_usually_ends(name, seed):
+    # Live, landings on one field lay up to 30 studs apart, and so did the
+    # starts of the way home (Dec 22-23). On pine tree we landed under the big
+    # tree, where nothing shows, and it began 87 studs off (simulator).
+    import math
+
+    from bssmacro.training import lands
+
+    ends = []
+    finish = land.LandField.finish
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(land.LandField, "finish",
+                      lambda self: ends.append((self.x, self.z, self.home)) or finish(self))
+        score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.3, seed=seed)
+    (x, z, landed), usual = ends[0], lands.LANDS[name].start
+    assert math.dist(landed, usual) > 15.0          # or this proves nothing
+    assert math.dist((x, z), usual) < 6.0 and not score.astray
+
+
 def test_zooms_out_when_the_setup_didnt():
     # Cactus, live, Dec 23: 1.29 times too close all trip, and not one token.
     score = sim.run_trip("cactus", world=sim.World.live(near=1.29), minutes=0.4, seed=4)

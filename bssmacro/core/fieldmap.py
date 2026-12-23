@@ -58,6 +58,10 @@ class FieldMap:
     BESIDE = 30.0       # studs from where we landed to a field we may have meant
     STOOD = 15          # looks in a row on one, with no other near, that settle it too
     SETTLING = 60       # looks after which the field we're on is ours, whatever its colour
+    EDGE_SEEN = 0.4     # share of an edge that must show for a field's middle to be known
+    EDGE_WORTH = 5.0    # squares of flowers that one of its edge is worth
+    PLAIN_IN = 0.4      # ... and how much one of plain ground in it counts against a box
+    AS_GOOD = 100.0     # ... and by how many one box must suit better than those elsewhere
     SETTLED = 10        # looks that must agree on which of two fields is ours
 
     def __init__(self, size: tuple[float, float], margin: int | None = None,
@@ -583,6 +587,49 @@ class FieldMap:
         out = np.zeros_like(field)
         out[r:r + a, c:c + b] = field[r:r + a, c:c + b]
         return out
+
+    def lies(self) -> tuple[float | None, float | None]:
+        """The middle of our field, from its edges and its size, each way None
+        if we haven't seen enough edge to say. Unlike ``middle`` it doesn't
+        shift with how much of the field we have seen."""
+        ours, plain = self.field, self.votes < -0.2
+        others = (self.votes > 0.2) & ~ours         # ``field`` may have been cut short
+        if self.other is not None:
+            others &= ~self.other
+        sides = [int(round(s / CELL)) for s in (self.long, self.short)]
+        pad = sides[1]                              # the field may lie partly off the map
+
+        def boxes(squares: np.ndarray, a: int, b: int) -> np.ndarray:
+            """The sum of every box of ``a`` rows and ``b`` columns."""
+            total = np.pad(np.pad(squares, pad).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+            return total[a:, b:] - total[:-a, b:] - total[a:, :-b] + total[:-a, :-b]
+
+        # What stands in a field hides its flowers, so plain ground inside
+        # says less against a box than flowers do for it.
+        inside = np.where(ours, 1.0, np.where(others, 0.5, np.where(plain, -self.PLAIN_IN, 0.0)))
+        # An edge is where flowers end and plain ground begins, to a square.
+        edges = []
+        for axis, way in ((0, -1), (0, 1), (1, -1), (1, 1)):
+            next_to = np.roll(plain, -way, axis) | np.roll(plain, -2 * way, axis)
+            edge = (ours | others) & next_to
+            edges.append((edge | np.roll(edge, 1, axis) | np.roll(edge, -1, axis)).astype(float))
+        best = None
+        for a, b in {(sides[0], sides[1]), (sides[1], sides[0])}:
+            down, across = boxes(edges[0], 1, b), boxes(edges[2], a, 1)
+            up, right = boxes(edges[1], 1, b), boxes(edges[3], a, 1)
+            lines = (down[:-a + 1], up[a - 1:], across[:, :-b + 1], right[:, b - 1:])
+            score = boxes(inside, a, b) + self.EDGE_WORTH * sum(lines)
+            i, j = np.unravel_index(int(score.argmax()), score.shape)
+            if best is None or score[i, j] > best[0]:
+                shown = [float(line[i, j]) / n for line, n in zip(lines, (b, b, a, a))]
+                best = float(score[i, j]), int(i), int(j), a, b, shown, score
+        most, i, j, a, b, shown, score = best
+        # A box farther off that suits as well: we can't say either.
+        rows, cols = np.nonzero(score >= most - self.AS_GOOD)
+        sure = max(abs(rows - i)) <= 3, max(abs(cols - j)) <= 3
+        x, z = self.centre(i - pad + (a - 1) / 2, j - pad + (b - 1) / 2)
+        return (x if sure[1] and max(shown[2:]) >= self.EDGE_SEEN else None,
+                z if sure[0] and max(shown[:2]) >= self.EDGE_SEEN else None)
 
     def _start(self, flowers: np.ndarray) -> tuple[int, int]:
         """The saturator's square, or if we landed beside the field, the

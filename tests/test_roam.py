@@ -361,7 +361,7 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
     assert knew == [True, True]
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
-    assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
+    assert len(said) == 2 and all("the usual spot" in m and "known" in m for m in said)
 
 
 def test_the_eyes_look_on_their_own_thread():
@@ -603,7 +603,7 @@ def test_going_back_to_the_start_follows_the_map():
     r = Roamer.__new__(Roamer)
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
-    r.came = []
+    r.came, r.arrive = [], None
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             is_safe=lambda x, z: True, avoiding=False)
@@ -652,7 +652,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
-    r.came = []
+    r.came, r.arrive = [], None
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
@@ -1126,3 +1126,22 @@ def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
     monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
     score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6000)
     assert score.taken >= 15 and score.rings >= 3 and not score.left
+
+
+def test_the_fields_middle_shows_from_two_of_its_edges():
+    m = FieldMap((80, 60))
+    row, col = m.cell(10.0, -20.0)          # its middle, in studs from where we landed
+    m.votes[row - 22:row + 23, col - 30:col + 31] = -1.0
+    m.home = row, col
+    m.votes[row - 15:row + 15, col - 20:col + 20] = 1.0
+    x, z = m.lies()
+    assert abs(x - 10.0) <= 2.0 and abs(z + 20.0) <= 2.0
+    m.votes[:, col + 5:] = 0.0              # the right and the upper part not seen
+    m.votes[row + 5:] = 0.0
+    m._field = None
+    x, z = m.lies()
+    assert abs(x - 10.0) <= 2.0 and abs(z + 20.0) <= 2.0
+    m.votes[:, :col - 15] = 0.0             # nor the left one: it could lie anywhere that way
+    m._field = None
+    x, z = m.lies()
+    assert x is None and abs(z + 20.0) <= 2.0
