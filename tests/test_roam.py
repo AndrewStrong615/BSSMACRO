@@ -270,10 +270,10 @@ def _lost(looks):
     from types import SimpleNamespace
 
     r = SimpleNamespace(
-        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
-        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, fallen=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS, FALLEN=Roamer.FALLEN,
         mover=SimpleNamespace(offset=(0, 0)),
-        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
+        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, colour="mixed", on_field=lambda x, z: on[0]))
     on = [True]
     for t, share, sign, located, on[0] in looks:
         r.map.flower_share, r.tracked_at = share, t
@@ -893,6 +893,29 @@ def test_a_spot_where_the_camera_closes_in_and_loses_us_is_kept_off():
     for i in range(40):                         # lost with the camera where it should be
         r._dims(1.0, (0.0, 0.0), i * 0.1)
     assert not r.dim
+
+
+def test_another_fields_flowers_end_the_trip_wherever_we_think_we_are():
+    # Cactus, Dec 23: in strawberry from 00:57:44 to 00:58:46, and every few
+    # seconds the place it took itself for lay on cactus' map again.
+    from collections import deque
+
+    from bssmacro.tasks.gather import LeaveField
+    r = _dim_roamer()
+    r.map.flower_share, r.map.restarts, r.map.on_field = 0.4, 0, lambda x, z: True
+    r.map.colour = "mixed"
+    r.signs, r.elsewhere, r.fallen, r.golds, r.field = deque(maxlen=9), None, None, [], "cactus"
+    r.mover = type("M", (), {"offset": (0.0, 0.0)})
+    for i in range(30):
+        r._lost(0.4, True, i * 0.3)
+    r.tracked_at = 9.0
+    for i in range(40):                     # one look here and there still says little
+        r._lost(0.98 if i % 3 == 0 else 0.4, False, 9.0 + i * 0.1)
+    with pytest.raises(LeaveField):
+        for i in range(40):
+            # Every tenth look seems to fit, and every fourth tells nothing.
+            r._lost(None if i % 4 == 0 else 0.98, i % 10 == 9, 13.0 + i * 0.3)
+    assert i * 0.3 < 8.0
 
 
 def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():

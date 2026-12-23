@@ -159,3 +159,26 @@ def test_coconut_calls_a_death_a_death(make_game, clock, caplog):
             if name > "204224":
                 assert all(g > r.HIVES for g in r.golds), name     # by the hives, in every picture
     assert "Died: the hives" in caplog.text or "No flowers in sight" in caplog.text
+
+
+@pytest.mark.live_case("cactus-stay-1223")
+def test_cactus_doesnt_walk_to_strawberrys_flowers(make_game, clock):
+    folder = "rounds/20261223-0055-345aca5/"
+    way = {}
+    for name, r in film.play(make_game(), clock, "cactus", folder + "failures/005744-cactus-stay",
+                             folder + "macro.log", since="005710"):
+        way[name] = r._flowers_way()
+    assert way["005738_752"] and way["005741_651"]                  # cactus' own
+    assert way["005743_168"] is None and way["005743_632"] is None  # only strawberry's left
+
+
+@pytest.mark.live_case("cactus-home-1223")
+def test_a_fall_from_cactus_into_strawberry_is_noticed(make_game, clock, caplog):
+    # In it from 00:57:44 until the bag was full at 00:58:46.
+    folder = "rounds/20261223-0055-345aca5/"
+    caplog.set_level("INFO")
+    with pytest.raises(LeaveField):
+        for _name, _r in film.play(make_game(), clock, "cactus", folder + "film/cactus_off",
+                                   folder + "macro.log", since="005710", until="005755"):
+            pass
+    assert "another field" in caplog.text

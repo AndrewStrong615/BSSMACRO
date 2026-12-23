@@ -312,6 +312,9 @@ class Roamer:
     CRAB_CLAWS = 12.0       # studs from its eyes to the middle of what it reaches
     SHELL = 25              # brown blocks on the flowers that make a snail
     ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
+    LOST_FIT = 0.8          # ... nor less than this, once we've been lost for a second
+    STRANGE = 0.35          # how much redder or bluer than ours flowers are that aren't ours
+    FALLEN = 0.45           # ... and by this much for seconds on end, we're in another field
     BARE = 0.04             # share of flowers under which a look can't tell our place
     LOPSIDED = 12.0         # studs from the middle of the flowers in sight that mean we're near an edge
     BY_EDGES = 0.5          # seconds lost before the field's edges will do to tell our place
@@ -422,6 +425,7 @@ class Roamer:
         self.had_flowers = False
         self.signs: deque = deque(maxlen=9)         # red share of the flowers, newest looks
         self.first_signs: list = []
+        self.fallen: tuple | None = None            # since when they are another field's, looks, places known
         self.card_at = float("-inf")
         self.off_since: float | None = None
         self.off_looks = 0
@@ -867,8 +871,11 @@ class Roamer:
         return found[0] if len(found) == 1 else None
 
     def _fits(self, look: View, at: tuple[float, float]) -> bool:
-        """Do the field's edges in the look lie where the map has them?"""
-        return look.ground is None or self.map.agrees(look.ground, look.flat.shape, at) >= self.ELSEWHERE
+        """Do the field's edges in the look lie where the map has them? The
+        longer we're lost the wider we look, and on spider, where all flowers
+        look alike, a place 26 studs off fitted by 0.72 (simulator)."""
+        least = self.ELSEWHERE if look.at - self.tracked_at < 1.0 else self.LOST_FIT
+        return look.ground is None or self.map.agrees(look.ground, look.flat.shape, at) >= least
 
     def _by_the_rim(self, look: View) -> tuple[float, float] | None:
         """Where the look was taken, to a few studs, from the round rim of
@@ -1028,8 +1035,19 @@ class Roamer:
                 self.first_signs.append(sign)
         if len(self.first_signs) < 25:
             return
-        other = sign is not None and not located \
-            and abs(np.median(self.first_signs) - np.median(self.signs)) > 0.25 \
+        apart = abs(np.median(self.first_signs) - np.median(self.signs))
+        # Where we take ourselves for says nothing once we're lost, and among
+        # strawberry's flowers a look now and then fits cactus' map by chance: we
+        # walked about there for a minute, and home from there (live, Dec 23).
+        if apart <= self.FALLEN or self.map.colour == "white":
+            self.fallen = None
+        else:
+            since, looks, known = self.fallen or (now, 0, 0)
+            self.fallen = since, looks + 1, known + (now - self.tracked_at < 0.5)
+            if now - since > self.ELSEWHERE_SECONDS and known < 0.3 * looks:
+                log.info("These aren't %s's flowers: we fell into another field.", self.field)
+                raise LeaveField(OFF_FIELD_REASON)
+        other = sign is not None and not located and apart > 0.25 \
             and (self.map.restarts > 0 or not self.map.on_field(*self.mover.offset))
         if not other:
             self.elsewhere = None
@@ -1398,6 +1416,17 @@ class Roamer:
         n = max(1, round(4.0 / (k * (xs[1] - xs[0]))))
         return bool((ground[max(0, i - n):i + n + 1, max(0, j - n):j + n + 1] > 0).any())
 
+    def _strangers(self) -> bool:
+        """Do the last two looks that tell show flowers of another field's
+        colours? In cactus' corner the camera was pushed in and saw little but
+        strawberry's, far below, and we walked to them over the edge (live,
+        Dec 23)."""
+        # White fields have too little of either colour to go by (pineapple, live).
+        if self.map.colour == "white" or len(self.first_signs) < 10 or len(self.signs) < 2:
+            return False
+        usual = float(np.median(self.first_signs))
+        return min(abs(s - usual) for s in list(self.signs)[-2:]) > self.STRANGE
+
     def _flowers_ahead(self) -> bool:
         """Any flowers within some 4 studs of a spot 6 studs ahead of us?"""
         n = math.hypot(*self.heading) or 1.0
@@ -1405,7 +1434,10 @@ class Roamer:
 
     def _flowers_way(self, least: float = 0.0) -> tuple[float, float] | None:
         """Which way most of the flowers in the last look lie, if there is one;
-        only if their middle is more than ``least`` studs away."""
+        only if their middle is more than ``least`` studs away, and only if they
+        are ours."""
+        if self._strangers():
+            return None
         ground, xs, ys, (h, w) = (*self.map.view[:3], self.map.view[3][:2])
         v = vision.view()
         i, j = np.nonzero(ground > 0)
