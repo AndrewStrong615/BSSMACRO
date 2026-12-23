@@ -55,6 +55,7 @@ class FieldMap:
     CLEAR = 0.04        # and how much better than anywhere else
     TWIN = 150          # squares of flowers that make a field of their own
     BESIDE = 30.0       # studs from where we landed to a field we may have meant
+    STOOD = 15          # looks in a row on one, with no other near, that settle it too
     SETTLING = 60       # looks after which the field we're on is ours, whatever its colour
     SETTLED = 10        # looks that must agree on which of two fields is ours
 
@@ -72,6 +73,7 @@ class FieldMap:
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
         self.agreed = 0                     # looks in a row that said ours is where we are
+        self.stood = 0                      # looks in a row we stood on a field
         self.margin = self.MARGIN if margin is None else margin
         self.home = HALF, HALF              # the square the field is joined to
         self.flower_share = 1.0             # how much of the last look was flowers
@@ -148,7 +150,7 @@ class FieldMap:
         self.looks += 1
         self._safe = self._field = None
         if self.white is not None:
-            self._pick_twin(frame, xs, ys, flat, ok)
+            self._pick_twin(frame, xs, ys, flat, ok, pose)
         elif self.colour and self.agreed < self.SETTLED and self.looks <= self.SETTLING:
             self._pick_colour(frame, xs, ys, flat, ok)
         return True
@@ -241,7 +243,7 @@ class FieldMap:
             j = int(cols[np.abs(cols - n).argmin()])
         return near[0] + (j - n) * CELL, near[1] + (i - n) * CELL
 
-    def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
+    def _pick_twin(self, frame, xs, ys, flat, ok, pose) -> None:
         """With two fields in sight, make sure ours is the one we're in.
 
         The route to cactus stops on the grass between it and pumpkin, and
@@ -272,6 +274,14 @@ class FieldMap:
         seen = count > 0
         self.pale[seen] = 0.8 * self.pale[seen] + 0.2 * now[seen] / count[seen]
         lab, big = self._beds()
+        # Landed beside it with no other field near, there was nothing to settle.
+        # Then the one we've walked about on is ours: 47 looks on, a blue field
+        # came into sight and had a little less white than cactus (simulator).
+        here = lab[self.cell(*pose)]
+        self.stood = self.stood + 1 if here in big else 0
+        if self.stood >= self.STOOD and not self.agreed and self.other is None:
+            self._settle(lab, here, big)
+            self.agreed = self.SETTLED
         if self.agreed >= self.SETTLED:
             self._part_twin(lab, big)
             return
@@ -315,7 +325,7 @@ class FieldMap:
         if lab[self.home] == ours:
             self.agreed += 1
             return
-        self.agreed = 0
+        self.agreed = self.stood = 0
         rows, cols = np.nonzero(lab == ours)
         i = int(np.argmin((rows - self.home[0]) ** 2 + (cols - self.home[1]) ** 2))
         self.home = int(rows[i]), int(cols[i])
