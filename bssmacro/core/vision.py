@@ -806,7 +806,7 @@ def view() -> dict:
     return VIEWS[_VIEW["name"]]
 
 
-def off_field_score(frame: np.ndarray) -> float:
+def off_field_score(frame: np.ndarray, close: bool = False) -> float:
     """How much of the ground round the player is plain grass or dirt path.
 
     Fields are flower tiles; round them is flat grass (~80,140,55) and dirt
@@ -814,12 +814,17 @@ def off_field_score(frame: np.ndarray) -> float:
     (live, clover, Dec 21). The player stands about the middle of the gather
     view, a little below centre; a wider box (down to 0.8 h) also took in
     the grass behind us while we were still on the field (pumpkin, Dec 21).
+
+    With the camera ``close``, what's brown there is the pack on our own back:
+    under a stalk of bamboo it made us "off the field" in mid-field (Dec 23).
     """
     h, w = frame.shape[:2]
     t, b_, l, r_ = view()["feet"]
     reg = frame[int(h * t):int(h * b_), int(w * l):int(w * r_), :3].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    if close:
+        return float(grass.mean())
     path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
     return float(grass.mean() + path.mean())
 
