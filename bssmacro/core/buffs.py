@@ -188,6 +188,10 @@ class SpeedReader:
         if self.doubt is not None:
             self._take(self.doubt)
 
+    def deny(self) -> None:
+        """We still walk too fast for it: doubt it for as long again."""
+        self._doubted = self.control.now()
+
     def _take(self, buffs: SpeedBuffs) -> None:
         self.doubt = None
         if buffs != self.buffs:
