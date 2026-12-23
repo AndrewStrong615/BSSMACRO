@@ -206,7 +206,7 @@ class PretendField(TokenDetector):
     DROPS = DROPS
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
-        self.cfg, self.world, self.rng = cfg, world, random.Random(seed)
+        self.cfg, self.world, self.rng, self.seed = cfg, world, random.Random(seed), seed
         rng = self.rng
         w, d = constants.FIELDS[name]["size"]
         if rng.random() < 0.5:          # routes face either way
@@ -410,7 +410,7 @@ class PretendField(TokenDetector):
     # -------------------------------------------------- the token finder
     def read_speed_buffs(self, _frame) -> SpeedBuffs:
         """What the buff bar shows: now and then no haste for two seconds."""
-        unseen = random.Random(int(self.t / 2)).random() < self.world.haste_unseen
+        unseen = random.Random(f"{self.seed} {int(self.t / 2)}").random() < self.world.haste_unseen
         return SpeedBuffs(0 if unseen else self.world.haste)
 
     def hiccup(self) -> float:
