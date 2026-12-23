@@ -296,6 +296,7 @@ class Roamer:
     FIRST = 1.0             # seconds to wait for the first look before walking all the same
     STOPPED = 0.2           # seconds after letting go of the keys by which we surely stand still
     CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
+    LATE = 0.15             # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
@@ -528,8 +529,10 @@ class Roamer:
             return
         # The older the last picture, the less we know where we are: with looks
         # a second apart we ran off clover's edge (Dec 22).
+        # Three to four a second is as fast as they come, and none of those is late:
+        # stopping for them, we stood still 7 seconds a minute on sunflower (simulator).
         old = self.now() - self.looked_before - 0.3
-        if old > 0 and self.map.is_safe(x, z) \
+        if old > self.LATE and self.map.is_safe(x, z) \
                 and not self._clear_ahead(self.OLD * max(self.mover.walkspeed, self._speed()) * old):
             self._keys(set())
             return

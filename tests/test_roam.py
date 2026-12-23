@@ -916,6 +916,22 @@ def _walker(clock, walkspeed=33.0):
     return r
 
 
+def test_only_a_late_picture_stops_us_near_an_edge():
+    # Any picture over 0.3 s old did, and at 3 to 4 a second they all get that
+    # old: 7 seconds a minute of standing still near sunflower's edges.
+    clock = [10.0]
+    r = _walker(clock)
+    r._run_on = lambda: (0.0, 0.0)
+    r.tracked = True
+    r.heading, r.turned = (1, 0), 9.0
+    r.path = [(12.0, 0.0)]
+    r._clear_ahead = lambda studs=9.0: studs < 0.5      # an edge right ahead
+    for old, held in ((0.4, {"d"}), (1.0, set())):
+        r.looked_before = clock[0] - old
+        r._steer()
+        assert r.held == held, old
+
+
 def test_it_turns_where_the_leg_ends_however_short_the_leg_was():
     clock = [10.0]
     r = _walker(clock)
