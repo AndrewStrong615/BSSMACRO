@@ -470,6 +470,7 @@ class Roamer:
         self.drifted = False                        # is where we landed no longer where we think?
         self.good_looks = 0                         # clear ones that showed our place
         self.by_edges: tuple[float, float] | None = None    # how far off its edges put us, last look
+        self.been_in = False                        # on the field, whether or not we landed on it
         self.no_bearings = now                      # when we last had enough of those
         self.fitting = 0.0                          # how well they usually fit the mosaic
         self.golds: deque = deque(maxlen=12)            # honey-gold in each look without our place
@@ -1434,8 +1435,10 @@ class Roamer:
         """Are we off the field? The path back is just the next path."""
         # Where the map has us counts only if we know our place: on pineapple
         # we walked about on the grass, sure to be in the field (Dec 22).
-        off = score >= vision.OFF_FIELD_SCORE \
-            and not (self.tracked and self.map.on_field(*self.mover.offset))
+        grass = score >= vision.OFF_FIELD_SCORE
+        on = self.tracked and self.map.on_field(*self.mover.offset)
+        off = grass and not on
+        self.been_in |= on and not grass
         self.off_looks = self.off_looks + 1 if off else 0
         if self.off_looks < 2:
             if not off:
@@ -1444,6 +1447,11 @@ class Roamer:
         if self.off_since is None:
             self.off_since = now
             self.replan = True
+            if not self.been_in:
+                # The way to cactus ends just below it, and going in from there
+                # was put down as a step off its edge (live, Dec 23).
+                log.info("Landed beside the field; walking in from (%.0f, %.0f).", *self.mover.offset)
+                return
             if self.counters is not None:
                 self.counters.trips += 1
             self.game.stats.add("off-field returns")
