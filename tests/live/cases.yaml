@@ -194,3 +194,11 @@
   - 20261222-1753-f5e8e21 18:08:23
   frames: rounds/20261222-1753-f5e8e21/failures/180823-bamboo-stay
   state: fixed
+- id: pineapple-stay-1222
+  field: pineapple
+  check: stay
+  cause: a glow passed for the saturator and put us 40 studs off, so it walked out over an edge in plain sight
+  seen:
+  - 20261222-1820-7416d24 18:59:55
+  frames: rounds/20261222-1820-7416d24/failures/185955-pineapple-stay
+  state: fixed

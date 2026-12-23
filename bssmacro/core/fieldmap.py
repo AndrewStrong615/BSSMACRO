@@ -115,19 +115,7 @@ class FieldMap:
         if not learn:
             self._safe = None
             return False
-        h, w = frame.shape[:2]
-        v = vision.view()
-        per_px = v["studs_per_pixel"] * 2560 / w
-        cols = np.round((pose[0] + (xs - v["player"][0] * w) * per_px) / CELL).astype(int) + HALF
-        rows = np.round((pose[1] - (ys - v["player"][1] * h) * per_px / v["vscale"]) / CELL
-                        ).astype(int) + HALF
-        rr, cc = np.meshgrid(rows, cols, indexing="ij")
-        ok = (rr >= 0) & (rr < SIZE) & (cc >= 0) & (cc < SIZE) & (ground != 0)
-        flat = rr[ok] * SIZE + cc[ok]
-        total = np.bincount(flat, weights=ground[ok], minlength=SIZE * SIZE)
-        count = np.bincount(flat, minlength=SIZE * SIZE)
-        seen = (count > 0).reshape(SIZE, SIZE)
-        mean = (total / np.maximum(count, 1)).reshape(SIZE, SIZE)
+        flat, ok, mean, seen = self._spread(self.view, pose)
         known = seen & (np.abs(self.votes) > 1.0) & (np.abs(mean) > 0.5)
         if known.sum() >= 60:
             same = np.sign(mean) == np.sign(self.votes)
@@ -154,6 +142,50 @@ class FieldMap:
         if self.white is not None:
             self._pick_twin(frame, xs, ys, flat, ok)
         return True
+
+    @staticmethod
+    def _spread(view, pose: tuple[float, float]) -> tuple:
+        """What a look taken at ``pose`` says of the map's squares: which
+        square each of its blocks lies in, which blocks count, and per square
+        their mean (+ flowers, - not) and whether any lies there."""
+        ground, xs, ys, (h, w) = (*view[:3], view[3][:2])
+        v = vision.view()
+        per_px = v["studs_per_pixel"] * 2560 / w
+        cols = np.round((pose[0] + (xs - v["player"][0] * w) * per_px) / CELL).astype(int) + HALF
+        rows = np.round((pose[1] - (ys - v["player"][1] * h) * per_px / v["vscale"]) / CELL
+                        ).astype(int) + HALF
+        rr, cc = np.meshgrid(rows, cols, indexing="ij")
+        ok = (rr >= 0) & (rr < SIZE) & (cc >= 0) & (cc < SIZE) & (ground != 0)
+        flat = rr[ok] * SIZE + cc[ok]
+        total = np.bincount(flat, weights=ground[ok], minlength=SIZE * SIZE)
+        count = np.bincount(flat, minlength=SIZE * SIZE)
+        mean = (total / np.maximum(count, 1)).reshape(SIZE, SIZE)
+        return flat, ok, mean, (count > 0).reshape(SIZE, SIZE)
+
+    def agrees(self, ground, shape, pose: tuple[float, float], slack: int = 2) -> float:
+        """How well a look taken at ``pose`` fits what we know of the field, 0
+        to 1: the share of its flowers, or of its bare ground if that's less,
+        that is so on the map too, give or take ``slack`` squares. 1.0 when it
+        shows too little of either to tell: used-up flowers pass for bare
+        ground here and there.
+
+        One patch of flowers looks much like another, the field's edges don't:
+        on pineapple we were taken for 40 studs from where we were and walked
+        out over an edge in plain sight (live, Dec 22)."""
+        _, _, mean, seen = self._spread((*ground, shape), pose)
+        i, j = np.nonzero(seen & (np.abs(mean) > 0.5))
+        inside = (i >= slack) & (i < SIZE - slack) & (j >= slack) & (j < SIZE - slack)
+        i, j = i[inside], j[inside]
+        up = mean[i, j] > 0
+        best = 0.0
+        for di in range(-slack, slack + 1):
+            for dj in range(-slack, slack + 1):
+                there = self.votes[i + di, j + dj]
+                known = np.abs(there) > 1.0
+                shares = [float((there[k] * sign > 0).mean()) for k, sign, least in
+                          ((up & known, 1, 40), (~up & known, -1, 100)) if k.sum() >= least]
+                best = max(best, min(shares, default=1.0))
+        return best
 
     def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
         """With two fields in sight, make sure ours is the one we're in.
