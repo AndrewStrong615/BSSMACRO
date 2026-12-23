@@ -1,0 +1,400 @@
+21:43:41 INFO    The screen can be read again after 1.4 s.
+21:43:41 DEBUG   Speed buffs: haste 4, walking x1.40
+21:43:41 DEBUG   Roam at (7.2, -11.2) heading (0, 1), tracked, 726 ms old, pace 1.00
+21:43:42 INFO    No look at the screen for 0.7 s; standing still.
+21:43:42 INFO    The screen can be read again after 0.9 s.
+21:43:42 DEBUG   Roam at (7.3, -10.8) heading (1, 1), tracked, 502 ms old, pace 1.00
+21:43:43 DEBUG   Roam at (7.9, -10.1) heading (0, -1), tracked, 269 ms old, pace 1.00
+21:43:44 INFO    No look at the screen for 0.7 s; standing still.
+21:43:44 INFO    The screen can be read again after 1.2 s.
+21:43:45 DEBUG   Roam at (13.2, -39.1) heading (1, 1), tracked, 591 ms old, pace 1.00
+21:43:45 INFO    No look at the screen for 0.8 s; standing still.
+21:43:45 INFO    The screen can be read again after 1.0 s.
+21:43:45 DEBUG   Roam at (20.3, -32.6) heading (-1, 1), tracked, 281 ms old, pace 1.00
+21:43:46 INFO    No look at the screen for 0.7 s; standing still.
+21:43:46 INFO    The screen can be read again after 1.1 s.
+21:43:47 DEBUG   Roam at (14.9, -27.2) heading (-1, 1), tracked, 570 ms old, pace 1.00
+21:43:47 INFO    No look at the screen for 0.9 s; standing still.
+21:43:48 INFO    The screen can be read again after 1.5 s.
+21:43:48 DEBUG   Roam at (3.2, -25.8) heading (-1, 1), tracked, 861 ms old, pace 1.00
+21:43:48 INFO    No look at the screen for 0.7 s; standing still.
+21:43:49 INFO    The screen can be read again after 1.5 s.
+21:43:49 DEBUG   Roam at (-9.4, -13.3) heading (1, -1), tracked, 694 ms old, pace 1.00
+21:43:50 INFO    No look at the screen for 0.7 s; standing still.
+21:43:51 INFO    The screen can be read again after 1.4 s.
+21:43:51 DEBUG   Roam at (-8.7, -14.0) heading (0, -1), tracked, 952 ms old, pace 1.00
+21:43:51 INFO    No look at the screen for 0.8 s; standing still.
+21:43:52 INFO    The screen can be read again after 1.7 s.
+21:43:53 DEBUG   Roam at (-7.6, -27.9) heading (0, -1), tracked, 776 ms old, pace 1.00
+21:43:53 INFO    No look at the screen for 0.7 s; standing still.
+21:43:53 INFO    The screen can be read again after 1.2 s.
+21:43:54 DEBUG   Roam at (-7.6, -27.8) heading (-1, -1), tracked, 507 ms old, pace 1.00
+21:43:54 INFO    No look at the screen for 0.7 s; standing still.
+21:43:55 INFO    The screen can be read again after 1.7 s.
+21:43:56 DEBUG   Roam at (-13.9, -34.2) heading (-1, 0), tracked, 1090 ms old, pace 1.00
+21:43:56 INFO    No look at the screen for 0.7 s; standing still.
+21:43:57 INFO    The screen can be read again after 1.6 s.
+21:43:57 DEBUG   Roam at (-22.2, -39.4) heading (-1, 0), tracked, 679 ms old, pace 1.00
+21:43:57 INFO    No look at the screen for 0.7 s; standing still.
+21:43:58 INFO    The screen can be read again after 1.2 s.
+21:43:59 DEBUG   Roam at (-22.2, -39.3) heading (-1, 0), tracked, 631 ms old, pace 1.00
+21:43:59 INFO    No look at the screen for 0.8 s; standing still.
+21:44:00 INFO    The screen can be read again after 2.6 s.
+21:44:01 DEBUG   Roam at (-34.7, -44.4) heading (-1, 0), tracked, 1529 ms old, pace 1.00
+21:44:01 INFO    No look at the screen for 0.7 s; standing still.
+21:44:01 INFO    The screen can be read again after 1.0 s.
+21:44:02 DEBUG   Roam at (-34.5, -44.2) heading (1, 0), tracked, 370 ms old, pace 1.00
+21:44:02 INFO    No look at the screen for 0.7 s; standing still.
+21:44:02 INFO    The screen can be read again after 0.8 s.
+21:44:02 DEBUG   Roam at (-29.6, -40.6) heading (1, 0), tracked, 466 ms old, pace 1.00
+21:44:03 INFO    No look at the screen for 0.7 s; standing still.
+21:44:03 INFO    The screen can be read again after 0.8 s.
+21:44:03 DEBUG   Roam at (-14.6, -40.6) heading (0, 1), tracked, 510 ms old, pace 1.00
+21:44:04 INFO    No look at the screen for 0.7 s; standing still.
+21:44:04 INFO    The screen can be read again after 1.3 s.
+21:44:05 DEBUG   Roam at (-9.8, -39.6) heading (1, -1), tracked, 701 ms old, pace 1.00
+21:44:05 INFO    No look at the screen for 0.8 s; standing still.
+21:44:05 INFO    The screen can be read again after 1.1 s.
+21:44:06 DEBUG   Roam at (-7.3, -36.8) heading (0, 1), tracked, 672 ms old, pace 1.00
+21:44:06 INFO    No look at the screen for 0.7 s; standing still.
+21:44:07 INFO    The screen can be read again after 1.6 s.
+21:44:07 DEBUG   Roam at (-4.9, -38.3) heading (1, -1), tracked, 767 ms old, pace 1.00
+21:44:08 INFO    No look at the screen for 0.7 s; standing still.
+21:44:08 INFO    The screen can be read again after 1.6 s.
+21:44:09 DEBUG   Roam at (-4.0, -39.3) heading (1, -1), tracked, 885 ms old, pace 1.00
+21:44:09 INFO    No look at the screen for 0.7 s; standing still.
+21:44:10 INFO    The screen can be read again after 1.4 s.
+21:44:10 DEBUG   Speed buffs: haste 1, walking x1.10
+21:44:10 DEBUG   Roam at (0.3, -42.9) heading (-1, 0), tracked, 745 ms old, pace 1.00
+21:44:11 INFO    No look at the screen for 0.7 s; standing still.
+21:44:11 INFO    The screen can be read again after 1.5 s.
+21:44:12 DEBUG   Roam at (-0.2, -36.8) heading (-1, 1), tracked, 846 ms old, pace 1.00
+21:44:12 INFO    No look at the screen for 0.8 s; standing still.
+21:44:13 INFO    The screen can be read again after 1.3 s.
+21:44:13 DEBUG   Roam at (-3.7, -33.2) heading (-1, -1), tracked, 554 ms old, pace 1.00
+21:44:13 INFO    No look at the screen for 0.7 s; standing still.
+21:44:14 INFO    The screen can be read again after 1.5 s.
+21:44:15 DEBUG   Roam at (-7.3, -36.8) heading (1, 0), tracked, 945 ms old, pace 1.00
+21:44:15 INFO    No look at the screen for 0.7 s; standing still.
+21:44:15 INFO    The screen can be read again after 1.4 s.
+21:44:16 DEBUG   Roam at (-3.5, -29.6) heading (-1, -1), tracked, 743 ms old, pace 1.00
+21:44:16 INFO    No look at the screen for 0.7 s; standing still.
+21:44:17 INFO    The screen can be read again after 2.0 s.
+21:44:18 DEBUG   Roam at (1.7, -28.7) heading (0, -1), tracked, 1516 ms old, pace 1.00
+21:44:18 INFO    No look at the screen for 0.8 s; standing still.
+21:44:19 INFO    The screen can be read again after 1.5 s.
+21:44:19 DEBUG   Roam at (0.5, -28.4) heading (0, 1), keys only, 848 ms old, pace 1.00
+21:44:20 INFO    No look at the screen for 0.7 s; standing still.
+21:44:20 INFO    The screen can be read again after 1.0 s.
+21:44:20 DEBUG   Roam at (0.3, -23.7) heading (-1, -1), tracked, 701 ms old, pace 1.00
+21:44:21 DEBUG   Roam at (-6.3, -45.3) heading (1, 0), tracked, 369 ms old, pace 1.00
+21:44:21 DEBUG   Roam at (15.9, -39.5) heading (-1, 1), tracked, 348 ms old, pace 1.00
+21:44:22 DEBUG   Roam at (12.5, -30.0) heading (-1, 1), tracked, 241 ms old, pace 0.99
+21:44:22 DEBUG   Roam at (9.6, -21.6) heading (0, -1), tracked, 276 ms old, pace 1.03
+21:44:23 DEBUG   Roam at (8.5, -37.6) heading (-1, 1), tracked, 377 ms old, pace 1.02
+21:44:23 INFO    No look at the screen for 0.7 s; standing still.
+21:44:24 INFO    The screen can be read again after 1.2 s.
+21:44:24 DEBUG   Roam at (-16.5, -29.9) heading (1, -1), tracked, 609 ms old, pace 1.02
+21:44:25 INFO    No look at the screen for 0.7 s; standing still.
+21:44:25 INFO    The screen can be read again after 0.9 s.
+21:44:25 DEBUG   Roam at (-9.2, -38.1) heading (1, -1), tracked, 453 ms old, pace 1.02
+21:44:26 INFO    No look at the screen for 0.7 s; standing still.
+21:44:27 INFO    The screen can be read again after 1.9 s.
+21:44:27 DEBUG   Roam at (3.1, -50.2) heading (1, -1), tracked, 1496 ms old, pace 1.02
+21:44:27 INFO    No look at the screen for 0.7 s; standing still.
+21:44:28 INFO    The screen can be read again after 1.2 s.
+21:44:28 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.43
+21:44:28 DEBUG   Roam at (-7.9, -49.5) heading (1, -1), tracked, 413 ms old, pace 1.02
+21:44:29 INFO    No look at the screen for 0.7 s; standing still.
+21:44:29 INFO    The screen can be read again after 0.9 s.
+21:44:29 DEBUG   Roam at (-7.8, -49.5) heading (1, 0), tracked, 478 ms old, pace 1.02
+21:44:30 INFO    No look at the screen for 0.8 s; standing still.
+21:44:31 INFO    The screen can be read again after 2.2 s.
+21:44:31 DEBUG   Roam at (5.0, -49.5) heading (-1, 0), tracked, 1717 ms old, pace 1.02
+21:44:32 INFO    No look at the screen for 0.7 s; standing still.
+21:44:32 INFO    The screen can be read again after 1.0 s.
+21:44:32 DEBUG   Roam at (-0.9, -43.2) heading (1, -1), tracked, 542 ms old, pace 1.02
+21:44:33 INFO    No look at the screen for 0.9 s; standing still.
+21:44:33 INFO    The screen can be read again after 1.2 s.
+21:44:34 DEBUG   Roam at (-0.9, -43.2) heading (-1, 0), tracked, 771 ms old, pace 1.02
+21:44:34 INFO    No look at the screen for 0.7 s; standing still.
+21:44:35 INFO    The screen can be read again after 1.3 s.
+21:44:35 DEBUG   Roam at (-15.8, -49.3) heading (-1, 0), tracked, 843 ms old, pace 1.02
+21:44:36 DEBUG   Roam at (-29.2, -50.4) heading (-1, 0), tracked, 267 ms old, pace 1.02
+21:44:36 INFO    No look at the screen for 0.7 s; standing still.
+21:44:36 INFO    The screen can be read again after 0.7 s.
+21:44:36 DEBUG   Roam at (-53.4, -52.3) heading (1, 0), tracked, 331 ms old, pace 1.02
+21:44:37 DEBUG   Roam at (-42.4, -52.2) heading (-1, 0), tracked, edge in 17, 407 ms old, pace 1.02
+21:44:37 INFO    No look at the screen for 0.7 s; standing still.
+21:44:37 INFO    The screen can be read again after 0.9 s.
+21:44:38 DEBUG   Speed buffs: haste 2, walking x1.20
+21:44:38 DEBUG   Roam at (-46.4, -47.2) heading (1, 1), tracked, 758 ms old, pace 1.02
+21:44:38 INFO    No look at the screen for 0.7 s; standing still.
+21:44:39 INFO    The screen can be read again after 1.1 s.
+21:44:39 DEBUG   Roam at (-34.5, -52.8) heading (1, 1), tracked, 906 ms old, pace 1.02
+21:44:39 INFO    No look at the screen for 0.7 s; standing still.
+21:44:39 INFO    The screen can be read again after 0.8 s.
+21:44:40 DEBUG   Roam at (-22.6, -32.8) heading (1, 1), tracked, 459 ms old, pace 1.02
+21:44:40 DEBUG   Speed buffs: haste 3, walking x1.30
+21:44:40 DEBUG   Roam at (-8.8, -19.1) heading (-1, 1), tracked, 445 ms old, pace 1.02
+21:44:41 INFO    No look at the screen for 0.7 s; standing still.
+21:44:41 INFO    The screen can be read again after 0.9 s.
+21:44:41 DEBUG   Roam at (2.1, -7.9) heading (1, 0), tracked, 690 ms old, pace 1.02
+21:44:42 INFO    No look at the screen for 0.7 s; standing still.
+21:44:42 INFO    The screen can be read again after 1.1 s.
+21:44:42 DEBUG   Roam at (15.5, -12.6) heading (1, 0), tracked, 868 ms old, pace 1.02
+21:44:43 INFO    No look at the screen for 0.7 s; standing still.
+21:44:43 INFO    The screen can be read again after 0.9 s.
+21:44:43 DEBUG   Roam at (30.4, -12.6) heading (-1, 0), tracked, 528 ms old, pace 1.02
+21:44:44 INFO    No look at the screen for 0.7 s; standing still.
+21:44:44 INFO    The screen can be read again after 0.8 s.
+21:44:44 DEBUG   Roam at (23.3, -25.4) heading (1, 1), keys only, 617 ms old, pace 1.02
+21:44:45 DEBUG   Roam at (37.0, -15.4) heading (-1, 1), keys only, 602 ms old, pace 1.02
+21:44:45 INFO    No look at the screen for 0.7 s; standing still.
+21:44:46 INFO    The screen can be read again after 1.7 s.
+21:44:46 DEBUG   Speed buffs: haste 4, walking x1.40
+21:44:46 DEBUG   Roam at (22.3, -11.1) heading (-1, 0), keys only, 1234 ms old, pace 1.02
+21:44:47 DEBUG   Roam at (16.5, -15.4) heading (-1, 1), tracked, 257 ms old, pace 1.02
+21:44:47 DEBUG   Roam at (16.5, -15.4) heading (-1, 0), tracked, 252 ms old, pace 1.02
+21:44:48 INFO    No look at the screen for 0.8 s; standing still.
+21:44:48 INFO    The screen can be read again after 0.9 s.
+21:44:48 DEBUG   Roam at (0.3, -8.6) heading (-1, 0), tracked, 622 ms old, pace 0.98
+21:44:49 INFO    No look at the screen for 0.7 s; standing still.
+21:44:49 INFO    The screen can be read again after 1.0 s.
+21:44:49 DEBUG   Roam at (-39.7, -8.7) heading (0, -1), tracked, 715 ms old, pace 0.98
+21:44:50 INFO    No look at the screen for 0.8 s; standing still.
+21:44:50 INFO    The screen can be read again after 1.2 s.
+21:44:50 DEBUG   Roam at (-65.2, -22.6) heading (1, -1), tracked, 795 ms old, pace 0.98
+21:44:51 DEBUG   Roam at (-47.3, -40.5) heading (1, -1), tracked, 515 ms old, pace 0.98
+21:44:52 INFO    No look at the screen for 0.7 s; standing still.
+21:44:52 INFO    The screen can be read again after 1.0 s.
+21:44:52 DEBUG   Roam at (-24.9, -62.9) heading (1, 0), tracked, 729 ms old, pace 0.98
+21:44:53 INFO    No look at the screen for 0.7 s; standing still.
+21:44:53 INFO    The screen can be read again after 1.0 s.
+21:44:53 DEBUG   Roam at (4.1, -62.9) heading (-1, 1), tracked, 734 ms old, pace 0.98
+21:44:54 INFO    No look at the screen for 0.7 s; standing still.
+21:44:54 INFO    The screen can be read again after 1.1 s.
+21:44:54 DEBUG   Roam at (-10.4, -42.9) heading (0, 1), tracked, 668 ms old, pace 0.98
+21:44:55 DEBUG   Roam at (-20.2, -27.8) heading (1, 0), tracked, 514 ms old, pace 0.98
+21:44:55 INFO    No look at the screen for 0.8 s; standing still.
+21:44:55 INFO    The screen can be read again after 0.9 s.
+21:44:56 DEBUG   Roam at (6.3, -15.9) heading (1, -1), tracked, 654 ms old, pace 0.98
+21:44:56 INFO    No look at the screen for 0.8 s; standing still.
+21:44:57 INFO    The screen can be read again after 1.2 s.
+21:44:57 DEBUG   Roam at (41.1, -24.7) heading (-1, 1), tracked, 883 ms old, pace 0.98
+21:44:57 INFO    No look at the screen for 0.7 s; standing still.
+21:44:58 INFO    The screen can be read again after 1.0 s.
+21:44:58 DEBUG   Roam at (29.1, -18.9) heading (1, -1), tracked, 539 ms old, pace 0.98
+21:44:58 INFO    No look at the screen for 0.7 s; standing still.
+21:44:58 INFO    The screen can be read again after 0.7 s.
+21:44:58 DEBUG   Roam at (20.5, -21.6) heading (-1, -1), tracked, 481 ms old, pace 0.98
+21:44:59 INFO    No look at the screen for 0.7 s; standing still.
+21:44:59 INFO    The screen can be read again after 0.8 s.
+21:44:59 DEBUG   Roam at (33.0, -43.6) heading (-1, 0), tracked, 634 ms old, pace 0.98
+21:45:00 INFO    No look at the screen for 0.7 s; standing still.
+21:45:01 INFO    The screen can be read again after 1.3 s.
+21:45:01 DEBUG   Roam at (5.0, -56.7) heading (0, 1), tracked, 970 ms old, pace 0.98
+21:45:01 INFO    No look at the screen for 0.7 s; standing still.
+21:45:01 INFO    The screen can be read again after 0.8 s.
+21:45:01 DEBUG   Roam at (-1.7, -33.9) heading (0, 1), tracked, 552 ms old, pace 0.98
+21:45:02 DEBUG   Roam at (-1.7, -8.3) heading (0, 1), tracked, 455 ms old, pace 0.98
+21:45:03 DEBUG   Roam at (1.0, 0.4) heading (1, 0), tracked, 581 ms old, pace 0.98
+21:45:03 INFO    End of trip at (1.0, 0.4), 0.3 studs from the start of the way home (the saturator), place guessed
+21:45:05 DEBUG   Drift: lined up (first seen at (-0.037, 0.006))
+21:45:05 INFO    Lined up on the saturator before heading home.
+21:45:06 INFO    Leaving pine tree: convert rule (80%, 8 min)
+21:45:06 INFO    Trip check pine tree: tokens taken {'generic': 5, 'honey': 9, 'inspire': 1, 'red boost': 1, 'treat': 2}; seen {'generic': 81, 'inspire': 2, 'honey': 38, 'haste': 3, 'bomb': 4, 'focus': 8, 'red boost': 10, 'baby love': 2, 'target practice': 5, 'treat': 2}; skipped {'off the field': 74}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 37.9 s a minute, going nowhere in particular 2%; separate tokens 153, taken 15
+21:45:06 INFO    Precise rings: walked over {}; since the start 0 of 15 sets in full, 0 marks; 0 stacks now
+21:45:08 INFO    Travelling: pine tree_to_hive
+21:45:12 DEBUG   Speed buffs: haste 0, walking x1.00
+21:45:15 INFO    Blocked on route pine tree_to_hive step 2 (d) with 53.1 of 75.0 tiles to go; pressing on.
+21:45:20 DEBUG   Speed buffs: haste 1, walking x1.10
+21:45:47 DEBUG   Speed buffs: haste 0, walking x1.00
+21:46:14 DEBUG   Speed buffs: haste 1, walking x1.10
+21:46:34 DEBUG   Speed buffs: haste 0, walking x1.00
+21:46:48 DEBUG   Speed buffs: haste 1, walking x1.10
+21:46:57 DEBUG   Speed buffs: haste 3, walking x1.30
+21:47:07 DEBUG   Speed buffs: haste 4, walking x1.40
+21:47:15 DEBUG   Speed buffs: haste 5, walking x1.50
+21:47:24 WARNING Couldn't find our hive in 90 s; resetting.
+21:47:24 WARNING Couldn't walk back to the hive from pine tree; resetting (the pollen in the bag is lost).
+21:47:24 INFO    Resetting to hive
+21:47:36 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:47:36 INFO    Converting honey
+21:47:38 INFO    Waiting for balloon
+21:47:58 INFO    Trip: pine tree ai:smart made 13.7% of a bag of honey per minute (16.5%/min in the field)
+21:47:58 DEBUG   Running <GatherTask gather>
+21:47:58 INFO    Resetting to hive
+21:48:10 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+21:48:11 INFO    Travelling: hive_to_rose (cannon)
+21:48:14 DEBUG   Speed buffs: haste 2, walking x1.20
+21:48:17 INFO    Stuck on the way up to the cannon; jumping.
+21:48:20 INFO    At the cannon (try 1).
+21:48:27 DEBUG   Speed buffs: haste 0, walking x1.00
+21:48:35 INFO    Gathering in rose (AI smart)
+21:48:37 INFO    No look at the screen for 0.7 s; standing still.
+21:48:37 INFO    The screen can be read again after 1.3 s.
+21:48:38 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 765 ms old, pace 1.00
+21:48:38 INFO    No look at the screen for 0.8 s; standing still.
+21:48:39 INFO    The screen can be read again after 1.3 s.
+21:48:39 DEBUG   Roam at (0.0, 0.0) heading (1, -1), tracked, 574 ms old, pace 1.00
+21:48:39 INFO    No look at the screen for 0.7 s; standing still.
+21:48:39 INFO    The screen can be read again after 0.8 s.
+21:48:40 DEBUG   Roam at (5.1, -5.1) heading (-1, 0), tracked, 410 ms old, pace 1.00
+21:48:40 DEBUG   Roam at (5.2, -0.6) heading (1, -1), tracked, 287 ms old, pace 1.00
+21:48:41 DEBUG   Roam at (15.6, -13.8) heading (0, -1), tracked, 203 ms old, pace 1.00
+21:48:41 DEBUG   Roam at (21.0, -24.2) heading (1, -1), tracked, 246 ms old, pace 0.99
+21:48:42 DEBUG   Roam at (31.6, -32.8) heading (-1, 1), tracked, 369 ms old, pace 1.00
+21:48:43 INFO    No look at the screen for 1.0 s; standing still.
+21:48:43 INFO    The screen can be read again after 1.4 s.
+21:48:44 DEBUG   Roam at (11.9, -13.2) heading (-1, 1), tracked, 649 ms old, pace 1.00
+21:48:44 INFO    No look at the screen for 0.7 s; standing still.
+21:48:44 INFO    The screen can be read again after 1.4 s.
+21:48:45 DEBUG   Roam at (0.4, -3.6) heading (-1, 1), tracked, 587 ms old, pace 1.00
+21:48:45 INFO    No look at the screen for 0.8 s; standing still.
+21:48:46 INFO    The screen can be read again after 1.7 s.
+21:48:46 DEBUG   Roam at (-1.6, -1.7) heading (-1, 1), tracked, 726 ms old, pace 1.00
+21:48:47 INFO    No look at the screen for 0.7 s; standing still.
+21:48:47 INFO    The screen can be read again after 1.0 s.
+21:48:48 DEBUG   Roam at (-1.5, -1.6) heading (1, 0), tracked, 691 ms old, pace 1.00
+21:48:48 INFO    No look at the screen for 0.7 s; standing still.
+21:48:49 INFO    The screen can be read again after 2.2 s.
+21:48:50 DEBUG   Roam at (8.7, 5.2) heading (1, 0), tracked, 1333 ms old, pace 1.00
+21:48:50 INFO    No look at the screen for 0.7 s; standing still.
+21:48:50 INFO    The screen can be read again after 1.1 s.
+21:48:51 DEBUG   Roam at (8.7, 5.1) heading (-1, -1), tracked, 347 ms old, pace 1.00
+21:48:51 DEBUG   Roam at (5.9, 2.4) heading (0, -1), tracked, 289 ms old, pace 1.00
+21:48:52 INFO    No look at the screen for 0.7 s; standing still.
+21:48:52 INFO    The screen can be read again after 0.8 s.
+21:48:52 DEBUG   Roam at (3.7, -12.1) heading (1, -1), tracked, 470 ms old, pace 0.99
+21:48:52 DEBUG   Speed buffs: haste 1, walking x1.10
+21:48:52 INFO    No look at the screen for 0.7 s; standing still.
+21:48:53 INFO    The screen can be read again after 1.2 s.
+21:48:54 DEBUG   Roam at (8.8, -9.0) heading (-1, 0), tracked, 874 ms old, pace 0.99
+21:48:54 INFO    No look at the screen for 0.7 s; standing still.
+21:48:54 INFO    The screen can be read again after 1.4 s.
+21:48:54 DEBUG   Roam at (7.7, -3.7) heading (-1, 0), tracked, 572 ms old, pace 0.99
+21:48:55 DEBUG   Roam at (7.7, -3.7) heading (-1, -1), tracked, 407 ms old, pace 0.99
+21:48:56 INFO    No look at the screen for 0.7 s; standing still.
+21:48:56 INFO    The screen can be read again after 1.0 s.
+21:48:57 DEBUG   Roam at (-14.2, -20.0) heading (0, 1), tracked, 526 ms old, pace 0.99
+21:48:57 INFO    No look at the screen for 0.7 s; standing still.
+21:48:57 INFO    The screen can be read again after 1.1 s.
+21:48:57 DEBUG   Roam at (-22.0, -25.5) heading (0, 1), tracked, 478 ms old, pace 0.99
+21:48:58 INFO    No look at the screen for 0.7 s; standing still.
+21:48:58 INFO    The screen can be read again after 1.1 s.
+21:48:59 DEBUG   Roam at (-22.0, -20.6) heading (0, 1), tracked, 695 ms old, pace 0.99
+21:48:59 INFO    No look at the screen for 0.7 s; standing still.
+21:48:59 INFO    The screen can be read again after 0.9 s.
+21:49:00 DEBUG   Roam at (-21.5, -6.3) heading (0, 1), tracked, 456 ms old, pace 0.99
+21:49:00 INFO    No look at the screen for 0.7 s; standing still.
+21:49:00 INFO    The screen can be read again after 1.0 s.
+21:49:00 DEBUG   Roam at (-18.7, 6.8) heading (1, 1), tracked, 429 ms old, pace 0.99
+21:49:01 DEBUG   Roam at (-12.7, 10.2) heading (1, 0), keys only, 329 ms old, pace 0.99
+21:49:02 DEBUG   Speed buffs: haste 0, walking x1.00
+21:49:02 INFO    No look at the screen for 0.7 s; standing still.
+21:49:02 INFO    The screen can be read again after 0.8 s.
+21:49:02 DEBUG   Roam at (2.6, 7.1) heading (-1, 0), keys only, 594 ms old, pace 0.99
+21:49:02 DEBUG   Roam at (0.7, 10.0) heading (-1, 0), tracked, 195 ms old, pace 0.99
+21:49:02 DEBUG   Roam at (-12.0, 8.6) heading (1, -1), keys only, 202 ms old, pace 0.99
+21:49:03 DEBUG   Roam at (-10.3, 3.7) heading (1, 0), tracked, 265 ms old, pace 0.99
+21:49:03 DEBUG   Roam at (4.5, 3.7) heading (1, -1), keys only, 233 ms old, pace 0.99
+21:49:04 DEBUG   Roam at (13.9, 1.8) heading (0, -1), tracked, 551 ms old, pace 0.99
+21:49:05 DEBUG   Roam at (27.0, -10.6) heading (-1, -1), tracked, 336 ms old, pace 0.99
+21:49:05 INFO    No look at the screen for 0.7 s; standing still.
+21:49:05 INFO    The screen can be read again after 0.8 s.
+21:49:05 DEBUG   Roam at (9.5, -34.7) heading (-1, -1), tracked, 195 ms old, pace 0.99
+21:49:06 DEBUG   Roam at (5.1, -39.2) heading (0, 1), tracked, 206 ms old, pace 1.03
+21:49:06 DEBUG   Roam at (3.5, -31.9) heading (1, -1), tracked, 212 ms old, pace 0.99
+21:49:06 DEBUG   Roam at (11.4, -31.4) heading (1, 0), tracked, 222 ms old, pace 0.99
+21:49:07 DEBUG   Roam at (24.3, -35.9) heading (-1, 1), tracked, 231 ms old, pace 0.99
+21:49:07 DEBUG   Roam at (19.4, -38.8) heading (-1, 1), tracked, 254 ms old, pace 0.96
+21:49:08 DEBUG   Roam at (8.9, -28.2) heading (-1, 1), tracked, 246 ms old, pace 0.96
+21:49:08 DEBUG   Roam at (-1.7, -17.6) heading (-1, 1), tracked, 237 ms old, pace 0.97
+21:49:09 DEBUG   Roam at (-12.4, -6.9) heading (1, 1), tracked, 204 ms old, pace 0.98
+21:49:09 DEBUG   Roam at (-5.3, 2.2) heading (0, -1), tracked, 250 ms old, pace 0.98
+21:49:09 DEBUG   Roam at (3.0, -2.1) heading (1, 0), tracked, 231 ms old, pace 0.99
+21:49:10 DEBUG   Roam at (6.6, -6.8) heading (1, 0), tracked, 206 ms old, pace 0.96
+21:49:10 DEBUG   Roam at (20.4, -6.8) heading (0, -1), tracked, 233 ms old, pace 0.97
+21:49:11 DEBUG   Roam at (23.7, -19.8) heading (0, -1), tracked, 240 ms old, pace 0.97
+21:49:11 DEBUG   Roam at (23.7, -34.7) heading (-1, -1), tracked, 463 ms old, pace 0.98
+21:49:12 DEBUG   Roam at (16.7, -54.5) heading (0, -1), tracked, 306 ms old, pace 0.98
+21:49:12 DEBUG   Roam at (5.6, -64.0) heading (1, 1), tracked, 214 ms old, pace 0.99
+21:49:13 DEBUG   Roam at (9.4, -59.2) heading (0, 1), tracked, 257 ms old, pace 0.98
+21:49:13 DEBUG   Roam at (14.1, -46.7) heading (0, 1), tracked, 231 ms old, pace 0.99
+21:49:14 DEBUG   Roam at (14.1, -32.1) heading (-1, 1), tracked, 265 ms old, pace 0.99
+21:49:14 DEBUG   Roam at (10.4, -19.3) heading (1, -1), tracked, 311 ms old, pace 0.99
+21:49:15 DEBUG   Roam at (16.1, -25.0) heading (0, -1), tracked, 268 ms old, pace 0.98
+21:49:15 DEBUG   Speed buffs: haste 1, walking x1.10
+21:49:15 DEBUG   Roam at (17.1, -40.5) heading (0, 1), tracked, 332 ms old, pace 1.00
+21:49:16 DEBUG   Roam at (17.0, -26.0) heading (0, 1), tracked, 345 ms old, pace 0.97
+21:49:17 DEBUG   Roam at (17.0, -2.4) heading (-1, 1), tracked, 321 ms old, pace 0.97
+21:49:17 INFO    No look at the screen for 0.9 s; standing still.
+21:49:17 INFO    The screen can be read again after 1.1 s.
+21:49:17 DEBUG   Roam at (4.2, 14.8) heading (1, -1), keys only, 487 ms old, pace 0.97
+21:49:18 DEBUG   Roam at (10.6, 11.0) heading (0, -1), keys only, 459 ms old, pace 0.97
+21:49:19 DEBUG   The saturator puts us at (-13.9, -8.2), not (-0.6, 13.7)
+21:49:19 DEBUG   Roam at (-13.9, -8.2) heading (0, -1), tracked, 463 ms old, pace 0.97
+21:49:19 DEBUG   Roam at (-7.4, -9.1) heading (1, 0), tracked, 251 ms old, pace 0.97
+21:49:20 DEBUG   Roam at (9.2, -11.7) heading (-1, -1), tracked, 299 ms old, pace 0.96
+21:49:20 DEBUG   Roam at (-0.4, -23.6) heading (0, -1), tracked, 261 ms old, pace 0.96
+21:49:21 DEBUG   Roam at (-3.0, -40.2) heading (1, 0), tracked, 438 ms old, pace 0.96
+21:49:22 DEBUG   Roam at (22.8, -41.3) heading (-1, -1), tracked, 326 ms old, pace 0.96
+21:49:22 DEBUG   Roam at (17.4, -42.0) heading (1, 1), tracked, 316 ms old, pace 0.96
+21:49:23 DEBUG   Roam at (15.2, -44.2) heading (-1, -1), tracked, 300 ms old, pace 0.96
+21:49:23 DEBUG   Roam at (15.8, -43.5) heading (1, 1), keys only, 278 ms old, pace 0.96
+21:49:24 DEBUG   Roam at (19.3, -36.6) heading (1, 1), tracked, 243 ms old, pace 0.96
+21:49:24 DEBUG   Roam at (27.9, -28.0) heading (-1, -1), tracked, 237 ms old, pace 0.96
+21:49:24 DEBUG   Roam at (22.4, -33.5) heading (-1, -1), tracked, 348 ms old, pace 0.92
+21:49:25 DEBUG   Roam at (10.3, -45.6) heading (-1, -1), tracked, 266 ms old, pace 0.93
+21:49:25 DEBUG   Roam at (-0.1, -56.1) heading (0, -1), tracked, 284 ms old, pace 0.96
+21:49:26 DEBUG   Roam at (-5.1, -67.8) heading (1, -1), tracked, 327 ms old, pace 0.97
+21:49:26 DEBUG   Roam at (-16.9, -67.1) heading (1, 0), tracked, 202 ms old, pace 0.99
+21:49:26 DEBUG   Roam at (-7.3, -67.8) heading (1, 0), tracked, 216 ms old, pace 0.99
+21:49:26 DEBUG   Roam at (3.2, -67.8) heading (1, 0), tracked, 232 ms old, pace 0.98
+21:49:27 DEBUG   Roam at (14.7, -67.8) heading (0, -1), tracked, edge in 7, 175 ms old, pace 0.99
+21:49:27 DEBUG   Roam at (13.8, -69.4) heading (-1, -1), tracked, edge in 11, 206 ms old, pace 0.99
+21:49:27 DEBUG   Roam at (13.5, -72.7) heading (-1, 0), tracked, 232 ms old, pace 0.99
+21:49:28 DEBUG   Roam at (-1.3, -75.2) heading (-1, 0), tracked, 246 ms old, pace 1.00
+21:49:28 DEBUG   Roam at (-13.6, -75.2) heading (-1, 0), tracked, 214 ms old, pace 1.00
+21:49:28 DEBUG   Roam at (-25.1, -75.2) heading (-1, 1), tracked, 174 ms old, pace 1.00
+21:49:29 DEBUG   Roam at (-35.6, -72.0) heading (0, 1), tracked, 243 ms old, pace 1.00
+21:49:29 DEBUG   Roam at (-36.6, -63.6) heading (1, -1), tracked, 237 ms old, pace 1.00
+21:49:29 DEBUG   Roam at (-35.5, -53.9) heading (1, -1), tracked, 216 ms old, pace 1.00
+21:49:30 DEBUG   Roam at (-28.2, -61.2) heading (1, 1), tracked, 194 ms old, pace 0.99
+21:49:30 DEBUG   Roam at (-20.8, -59.4) heading (1, 1), tracked, 202 ms old, pace 0.99
+21:49:30 DEBUG   Roam at (-13.7, -52.3) heading (1, 1), tracked, 225 ms old, pace 0.99
+21:49:31 DEBUG   Roam at (-5.8, -44.4) heading (1, 1), tracked, 183 ms old, pace 1.00
+21:49:31 DEBUG   Roam at (0.9, -37.6) heading (-1, -1), tracked, 283 ms old, pace 0.97
+21:49:31 DEBUG   Roam at (2.3, -36.3) heading (0, -1), keys only, 234 ms old, pace 0.97
+21:49:32 DEBUG   Roam at (6.7, -41.1) heading (1, 1), tracked, 237 ms old, pace 0.97
+21:49:32 DEBUG   Roam at (15.1, -39.2) heading (-1, -1), tracked, 206 ms old, pace 1.00
+21:49:32 DEBUG   Roam at (11.7, -29.9) heading (0, 1), tracked, 202 ms old, pace 1.05
+21:49:32 DEBUG   Roam at (10.0, -21.0) heading (0, 1), keys only, 236 ms old, pace 1.05
+21:49:33 DEBUG   Roam at (7.6, -11.6) heading (1, 1), tracked, 215 ms old, pace 1.10
+21:49:33 DEBUG   Roam at (9.2, -0.1) heading (-1, 0), tracked, 198 ms old, pace 1.09
+21:49:33 DEBUG   Roam at (7.8, 2.4) heading (-1, -1), tracked, 201 ms old, pace 1.09
+21:49:34 DEBUG   Roam at (-2.6, 0.6) heading (0, -1), tracked, 166 ms old, pace 1.09
+21:49:34 DEBUG   Roam at (-4.7, -8.4) heading (1, 0), keys only, 223 ms old, pace 1.09
+21:49:34 DEBUG   Roam at (0.5, -12.7) heading (1, 1), tracked, 242 ms old, pace 1.10
+21:49:35 DEBUG   Roam at (10.4, -7.0) heading (0, -1), tracked, 206 ms old, pace 1.09
+21:49:35 DEBUG   Speed buffs: haste 0, walking x1.00
+21:49:35 DEBUG   Roam at (5.2, -5.8) heading (-1, 0), tracked, 227 ms old, pace 1.09
+21:49:35 DEBUG   Roam at (-0.1, -13.1) heading (-1, 1), tracked, 234 ms old, pace 1.07
+21:49:35 DEBUG   Roam at (-10.5, -9.0) heading (-1, 1), keys only, 202 ms old, pace 1.07
+21:49:36 DEBUG   Roam at (-19.2, -3.0) heading (1, 1), tracked, 210 ms old, pace 1.07
+21:49:36 DEBUG   Roam at (-24.1, -0.1) heading (-1, -1), tracked, 229 ms old, pace 1.07
+21:49:36 DEBUG   Roam at (-22.9, 1.1) heading (1, 1), tracked, 232 ms old, pace 1.07
+21:49:37 DEBUG   Roam at (-16.5, 7.4) heading (1, -1), tracked, 168 ms old, pace 1.15
+21:49:37 DEBUG   Roam at (-9.8, 5.0) heading (1, -1), tracked, 186 ms old, pace 1.15
+21:49:37 DEBUG   Roam at (-3.2, -1.6) heading (1, 1), tracked, 175 ms old, pace 1.14
+21:49:37 DEBUG   Roam at (4.0, -0.4) heading (1, 1), tracked, 184 ms old, pace 1.15
+21:49:38 DEBUG   Roam at (10.8, 6.4) heading (1, 1), tracked, 224 ms old, pace 1.12
+21:49:38 DEBUG   Roam at (18.7, 14.4) heading (1, 1), keys only, 229 ms old, pace 1.12
+21:49:38 DEBUG   Roam at (25.6, 23.2) heading (0, -1), keys only, 267 ms old, pace 1.12
+21:49:39 DEBUG   The saturator puts us at (16.6, 7.8), not (28.3, 28.9)
+21:49:39 DEBUG   Roam at (16.6, 7.8) heading (0, 1), tracked, 293 ms old, pace 1.12
+21:49:39 DEBUG   Roam at (19.1, 8.2) heading (1, 1), keys only, 260 ms old, pace 1.12
+21:49:39 DEBUG   Roam at (35.2, 33.0) heading (0, 1), tracked, edge in 1, 239 ms old, pace 1.12
+21:49:40 DEBUG   Roam at (37.4, 40.4) heading (-1, -1), keys only, zoomed 2.86, 201 ms old, pace 1.12
+21:49:40 INFO    Off the field at (32, 35); walking back in.
