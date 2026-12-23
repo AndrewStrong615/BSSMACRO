@@ -1025,17 +1025,34 @@ def _flat_matrix(w: int, h: int) -> np.ndarray:
     return np.linalg.inv(middle) @ tilt @ middle
 
 
-def flatten(frame: np.ndarray) -> np.ndarray:
+LOW = 0.87      # share of the window above the hotbar
+
+
+def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
     """An overview frame as if taken from straight above: every stud of ground
     is as many pixels everywhere. The game's bars and what's out of sight are
-    black, which the ground checks take for unknown."""
+    black, which the ground checks take for unknown. ``whole`` keeps the ground
+    to the left and right of the hotbar, for :func:`above_hotbar` to take off."""
     if cv2 is None:
         return frame
     h, w = frame.shape[:2]
     img = frame[..., :3].copy()
     img[:int(0.09 * h)] = 0
-    img[int(0.87 * h):] = 0
+    if whole:
+        img[int(LOW * h):, int(0.37 * w):int(0.69 * w)] = 0
+    else:
+        img[int(LOW * h):] = 0
     return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
+
+
+def above_hotbar(flat: np.ndarray) -> np.ndarray:
+    """A ``whole`` flattened picture without the strip beside the hotbar."""
+    if cv2 is None:
+        return flat
+    h, w = flat.shape[:2]
+    out = flat.copy()
+    out[math.ceil(flat_point(w / 2, int(LOW * h) - 1, (h, w))[1]):] = 0
+    return out
 
 
 def unflatten(flat: np.ndarray, fill=(80, 140, 55)) -> np.ndarray:

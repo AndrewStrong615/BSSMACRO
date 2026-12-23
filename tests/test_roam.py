@@ -495,6 +495,18 @@ def test_a_close_camera_shows_as_many_flowers():
     assert m.flower_share == pytest.approx(usual, rel=0.2)
 
 
+def test_a_ring_past_the_edge_isnt_run_after():
+    # Live the yellow peppers beside pepper passed for orange rings, again and again.
+    from types import SimpleNamespace
+
+    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
+    r = Roamer(game, SimpleNamespace(), "pepper", None, looker=object(), eyes=object())
+    seen(field_frame(-30, 30, 30, -30), m=r.map)
+    assert r._in_reach(0.0, 10.0) and r._in_reach(28.0, 0.0)
+    assert not r._in_reach(45.0, 0.0)
+
+
 def test_not_knowing_its_place_it_goes_back_to_where_it_did():
     from types import SimpleNamespace
 

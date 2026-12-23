@@ -592,14 +592,15 @@ class Roamer:
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
-        flat = vision.clear_haze(vision.flatten(frame))
+        whole = vision.clear_haze(vision.flatten(frame, whole=True))
+        flat = vision.above_hotbar(whole)
         zoom, *others = vision.zooms(flat)
         view = View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom))
         if self.ai.precise and zoom < self.CLOSE:
-            view.rings = [(*studs_from_us(r, flat.shape[:2], zoom), r.colour)
-                          for r in find_rings(flat, zoom)]
+            view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour)
+                          for r in find_rings(whole, zoom)]
             if begun - self.barred >= self.BAR_EVERY:
                 self.barred = begun
                 view.stacks = read_precision(full)
@@ -860,8 +861,8 @@ class Roamer:
         if look.stacks is not None:
             self.precision.bar(*look.stacks, look.at)
         # Not knowing our place, we'd put them 10 studs off and run after nothing.
-        rings = look.rings if self.tracked else []
-        if self.precision.look([(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in rings], look.at) \
+        rings = [(pose[0] + dx, pose[1] + dz, c) for dx, dz, c in look.rings] if self.tracked else []
+        if self.precision.look([r for r in rings if self._in_reach(*r[:2])], look.at) \
                 or self.precision.throws:
             self.replan = True
         if self.tracked:
@@ -876,6 +877,12 @@ class Roamer:
             self.replan = True
         if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.CLOSE:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
+
+    def _in_reach(self, x: float, z: float) -> bool:
+        """Can a ring be stepped on from inside the field? Those thrown past its
+        edge can't, and the yellow peppers beside pepper pass for orange ones."""
+        near = self.map.nearest_safe(x, z)
+        return math.hypot(near[0] - x, near[1] - z) <= self.precision.TOUCH
 
     def _dims(self, zoom: float, pose: tuple[float, float], now: float) -> None:
         """Remember where tall plants pushed the camera so close that we lost
