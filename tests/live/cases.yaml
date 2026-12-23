@@ -226,3 +226,11 @@
   - 20261223-0055-345aca5 01:01:42
   frames: rounds/20261223-0055-345aca5/film/cactus_off
   state: fixed
+- id: bamboo-stay-1223
+  field: bamboo
+  check: stay
+  cause: under a stalk the camera came so close that the brown pack on our back passed for a dirt path, and we "walked back in" from mid-field
+  seen:
+  - 20261223-0538-ee41d1e 06:40:14
+  frames: rounds/20261223-0538-ee41d1e/failures/064014-bamboo-stay
+  state: fixed

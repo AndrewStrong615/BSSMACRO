@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from bssmacro.core import vision
 from bssmacro.tasks.gather import LeaveField
 
 from . import film
@@ -182,6 +183,20 @@ def test_a_fall_from_cactus_into_strawberry_is_noticed(make_game, clock, caplog)
                                    folder + "macro.log", since="005710", until="005755"):
             pass
     assert "another field" in caplog.text
+
+
+@pytest.mark.live_case("bamboo-stay-1223")
+def test_our_own_pack_isnt_a_dirt_path(make_game, clock):
+    folder = "rounds/20261223-0538-ee41d1e/"
+    scores = {}
+    for name, r in film.play(make_game(), clock, "bamboo", folder + "failures/064014-bamboo-stay",
+                             folder + "macro.log", since="064013_5"):
+        look = r._see()
+        for zoom, flat in look.others:      # what else the camera's distance may be
+            if zoom >= r.CLOSE:
+                scores[name, round(zoom, 2)] = r._read(flat, zoom)[6]
+    assert any(name == "064014_396" for name, _ in scores)          # under the stalk
+    assert max(scores.values()) < vision.OFF_FIELD_SCORE, scores
 
 
 @pytest.mark.parametrize("field, folder", (
