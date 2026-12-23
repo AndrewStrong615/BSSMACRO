@@ -546,9 +546,9 @@ def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
 
     looks = []
 
-    def close_for_a_while(frame):
+    def close_for_a_while(frame, **how):
         looks.append(1)
-        flat = flatten(frame)
+        flat = flatten(frame, **how)
         return closer(flat, 1.6) if 80 < len(looks) < 160 else flat
 
     track = Roamer._track
