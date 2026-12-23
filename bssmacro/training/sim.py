@@ -86,6 +86,7 @@ class World:
     # Only on the traced fields (``land``), from here on.
     land: bool = False              # the real fields with what lies round them, see lands.py
     key_lag: float = 0.0            # time from a key press until the game moves us
+    beside: float = 0.0             # land this far outside the field at most, where a way in is
     picture_lag: float = 0.0        # how old a screenshot is when we get it
     hiccups: float = 0.0            # share of looks that take up to a second longer
     night: float = 0.0              # share of trips in the dark
@@ -207,6 +208,7 @@ class PretendField(TokenDetector):
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.cfg, self.world, self.rng, self.seed = cfg, world, random.Random(seed), seed
+        self.arrived = True             # been on the field yet?
         rng = self.rng
         w, d = constants.FIELDS[name]["size"]
         if rng.random() < 0.5:          # routes face either way
@@ -322,7 +324,7 @@ class PretendField(TokenDetector):
 
     def went_off(self, how: str) -> None:
         """Note the first time a trip leaves its field."""
-        if not self.score.left:
+        if not self.score.left and self.arrived:
             self.score.left = 1
             self.score.story.append(f"{how} at ({self.x:.0f}, {self.z:.0f}) after {self.score.seconds:.0f} s")
 
@@ -473,6 +475,9 @@ class PretendField(TokenDetector):
     # ---------------------------------------------------------- scoring
     def finish(self) -> Score:
         s = self.score
+        if not self.arrived:
+            self.arrived = True
+            self.went_off("never got onto the field: ended")
         prios = priorities_for(self.cfg.ai)
         s.points = sum(prios.get("generic" if d.kind == "other" else d.kind, 10)
                        for d in self.drops if d.taken) / 100

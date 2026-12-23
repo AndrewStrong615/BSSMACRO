@@ -119,12 +119,15 @@ class LandField(PretendField):
             self.home = sx + rng.uniform(-e, e), sz + rng.uniform(-e, e)
             if self.on_field(*self.home):
                 break
+        if world.beside:
+            self.home = self._landing(rng, world.beside)
+        self.arrived = self.on_field(*self.home)
         self.x, self.z = self.home
         self.walls = []
         self.dark = 0.45 if rng.random() < world.night else 1.0
         start = self.t + rng.uniform(5, 60)
         self.hazy = (start, start + 25.0) if rng.random() < world.storm else (0.0, 0.0)
-        self.level = 0.0
+        self.level = float(self._at(self.high, *self.home))
         self.jumped = -9.0
         self.keys: deque = deque([(self.t, frozenset())], maxlen=200)
         self.been: deque = deque([(self.t, self.x, self.z, 0.0)], maxlen=80)
@@ -207,6 +210,31 @@ class LandField(PretendField):
         n = 2 * REACH
         return grid[min(n - 1, max(0, i)), min(n - 1, max(0, j))]
 
+    def _landing(self, rng, beside: float) -> tuple[float, float]:
+        """A spot up to ``beside`` studs outside the field from which we can
+        walk or jump onto it."""
+        n = 2 * REACH
+        xs = np.arange(n) - REACH + 0.5
+        xx, zz = np.meshgrid(xs, xs)
+        ours = (np.abs(xx) <= self.hx) & (np.abs(zz) <= self.hz)
+        if self.land.disc:
+            ours = np.hypot(xx, zz) <= self.hx + 1
+        ok = ours.copy()
+        high = np.where(self.solid_at & ~ours, 999.0, self.high)
+        for _ in range(int(beside) + 1):        # a stud farther out each time
+            wide = ok.copy()
+            for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                there = np.roll(ok, (di, dj), (0, 1)) & (np.roll(high, (di, dj), (0, 1)) - high <= JUMP_UP)
+                wide |= there & (high < 100)
+            ok = wide
+        ok &= ~ours & (np.hypot(np.maximum(np.abs(xx) - self.hx, 0),
+                                np.maximum(np.abs(zz) - self.hz, 0)) >= 4)
+        spots = np.argwhere(ok)
+        if not len(spots):
+            return self.home
+        i, j = spots[rng.randrange(len(spots))]
+        return float(xs[j]), float(xs[i])
+
     def on_field(self, x: float, z: float) -> bool:
         if self.land.disc:
             return math.hypot(x, z) <= self.hx + 1
@@ -232,7 +260,9 @@ class LandField(PretendField):
         if not self.trail or self.t - self.trail[-1][0] >= 0.5:
             self.trail.append((self.t, self.x, self.z))
         if self.gathering:
-            if was - self.level > FALL:
+            if not self.arrived and self.on_field(self.x, self.z):
+                self.arrived = True
+            if was - self.level > FALL and not self.on_field(self.x, self.z):
                 self.went_off(f"fell {was - self.level:.0f} studs")
             self._use_up()
             if self.world.precise:
