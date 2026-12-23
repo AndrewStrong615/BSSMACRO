@@ -87,8 +87,15 @@ class Precision:
         """``stacks`` the buff bar shows, 0 if its icon isn't there, and the
         seconds ``left`` of them, 60 for anything over 40."""
         if stacks:
-            since = now - self.LASTS + left
-            self.stacked_at = since if left < 40 else max(self.stacked_at, now - 20)
+            since = now - self.LASTS + left if left < 40 else now - 20
+            if stacks > self.stacks:
+                self.stacked_at = now if self.stacks else since
+            elif left < 40 and now - self.stacked_at > 1.0:
+                # Only ever less than we thought. The icon is see-through, and
+                # over Pepper's red pepper it looks full with 12 to 34 seconds
+                # left (films): believing that loses all ten, while a full set
+                # too early costs one mark.
+                self.stacked_at = min(self.stacked_at, since)
             self.stacks, self.shown_at = stacks, now
         elif self.shown_at is not None and now - max(self.shown_at, self.stacked_at) > self.HIDDEN:
             self.stacks = 0     # we can read it, and it's gone
