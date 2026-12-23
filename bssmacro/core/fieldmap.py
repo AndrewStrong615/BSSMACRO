@@ -82,8 +82,9 @@ class FieldMap:
         self.margin = self.MARGIN if margin is None else margin
         self.home = HALF, HALF              # the square the field is joined to
         self.flower_share = 1.0             # how much of the last look was flowers
-        # ``size`` is the field's (long or short, other) sides in studs. Routes
-        # face fields differently, so either side may run along x.
+        # ``size`` is how wide and how high the field is in the picture, in
+        # studs. Most of the map only minds the long side and the short one.
+        self.size = size
         self.long, self.short = max(size), min(size)
         self.votes = np.zeros((SIZE, SIZE), np.float32)     # + flowers, - not, 0 not seen yet
         self.blocked = np.zeros((SIZE, SIZE), np.float32)   # until when to keep off a square
@@ -279,24 +280,27 @@ class FieldMap:
         seen = count > 0
         self.pale[seen] = 0.8 * self.pale[seen] + 0.2 * now[seen] / count[seen]
         lab, big = self._beds()
+        if self.agreed < self.SETTLED:
+            self._count_tints(frame, xs, ys, flat, ok)
         # Landed beside it with no other field near, there was nothing to settle.
         # Then the one we've walked about on is ours: 47 looks on, a blue field
         # came into sight and had a little less white than cactus (simulator).
         here = lab[self.cell(*pose)]
         self.stood = self.stood + 1 if here in big else 0
-        if self.stood >= self.STOOD and not self.agreed and self.other is None:
+        if self.stood >= self.STOOD and not self.agreed and self.other is None \
+                and not self._third(lab == here):
             self._settle(lab, here, big)
             self.agreed = self.SETTLED
         if self.agreed >= self.SETTLED:
             self._part_twin(lab, big)
             return
-        self._count_tints(frame, xs, ys, flat, ok)
         near = self._nearest(lab, big)
         # Pine tree next door has less white than cactus: we left cactus for it
-        # 3 seconds into a trip (simulator).
+        # 3 seconds into a trip. And between it and pumpkin we walked onto it,
+        # as it was nearer, and stayed there all trip (simulator).
         big = [i for i in near if not self._third(lab == i)]
-        if len(big) == 1 and len(near) > 1 and here == big[0]:
-            self._settle(lab, here, near)
+        if len(big) == 1 and len(near) > 1:
+            self._settle(lab, big[0], near)
         if len(big) < 2:
             return
         white = {i: float(self.pale[lab == i].mean()) for i in big[:2]}
@@ -596,8 +600,8 @@ class FieldMap:
         others = (self.votes > 0.2) & ~ours         # ``field`` may have been cut short
         if self.other is not None:
             others &= ~self.other
-        sides = [int(round(s / CELL)) for s in (self.long, self.short)]
-        pad = sides[1]                              # the field may lie partly off the map
+        b, a = (int(round(s / CELL)) for s in self.size)
+        pad = min(a, b)                             # the field may lie partly off the map
 
         def boxes(squares: np.ndarray, a: int, b: int) -> np.ndarray:
             """The sum of every box of ``a`` rows and ``b`` columns."""
@@ -613,19 +617,14 @@ class FieldMap:
             next_to = np.roll(plain, -way, axis) | np.roll(plain, -2 * way, axis)
             edge = (ours | others) & next_to
             edges.append((edge | np.roll(edge, 1, axis) | np.roll(edge, -1, axis)).astype(float))
-        best = None
-        for a, b in {(sides[0], sides[1]), (sides[1], sides[0])}:
-            down, across = boxes(edges[0], 1, b), boxes(edges[2], a, 1)
-            up, right = boxes(edges[1], 1, b), boxes(edges[3], a, 1)
-            lines = (down[:-a + 1], up[a - 1:], across[:, :-b + 1], right[:, b - 1:])
-            score = boxes(inside, a, b) + self.EDGE_WORTH * sum(lines)
-            i, j = np.unravel_index(int(score.argmax()), score.shape)
-            if best is None or score[i, j] > best[0]:
-                shown = [float(line[i, j]) / n for line, n in zip(lines, (b, b, a, a))]
-                best = float(score[i, j]), int(i), int(j), a, b, shown, score
-        most, i, j, a, b, shown, score = best
+        down, across = boxes(edges[0], 1, b), boxes(edges[2], a, 1)
+        up, right = boxes(edges[1], 1, b), boxes(edges[3], a, 1)
+        lines = (down[:-a + 1], up[a - 1:], across[:, :-b + 1], right[:, b - 1:])
+        score = boxes(inside, a, b) + self.EDGE_WORTH * sum(lines)
+        i, j = np.unravel_index(int(score.argmax()), score.shape)
+        shown = [float(line[i, j]) / n for line, n in zip(lines, (b, b, a, a))]
         # A box farther off that suits as well: we can't say either.
-        rows, cols = np.nonzero(score >= most - self.AS_GOOD)
+        rows, cols = np.nonzero(score >= score[i, j] - self.AS_GOOD)
         sure = max(abs(rows - i)) <= 3, max(abs(cols - j)) <= 3
         x, z = self.centre(i - pad + (a - 1) / 2, j - pad + (b - 1) / 2)
         return (x if sure[1] and max(shown[2:]) >= self.EDGE_SEEN else None,
