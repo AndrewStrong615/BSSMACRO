@@ -290,13 +290,14 @@ class Roamer:
     TICK = 0.03
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
-    LATE = 0.06             # seconds from a key press until the picture shows it, to begin with
+    LATE = 0.15             # seconds from a key press until the picture shows it, to begin with: too long
+                            # costs a step, too short an edge (3 trips of 85 lost at 0.06, 1 at 0.15)
     PICTURE = 0.04          # ... of which this much is the picture's own way to us
     LATES = tuple(n * 0.02 for n in range(11))      # ... and what it may turn out to be
     FIRST = 1.0             # seconds to wait for the first look before walking all the same
     STOPPED = 0.2           # seconds after letting go of the keys by which we surely stand still
     CLIMBS = 3              # jumps at the edge of the field before it counts as a wall
-    LATE = 0.15             # seconds over 0.3 that a picture may be old before we mind the edge for it
+    STALE = 0.15            # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
@@ -312,7 +313,7 @@ class Roamer:
     SHELL = 25              # brown blocks on the flowers that make a snail
     ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
     BARE = 0.04             # share of flowers under which a look can't tell our place
-    ASIDE = 12.0            # studs from the middle of the flowers in sight that mean we're near an edge
+    LOPSIDED = 12.0         # studs from the middle of the flowers in sight that mean we're near an edge
     BY_EDGES = 0.5          # seconds lost before the field's edges will do to tell our place
     HIVES = 0.1             # honey-gold in the upper screen when we stand by the hives
     LITTLE = 2.5            # seconds lost before a map of a few looks is thrown away
@@ -387,6 +388,7 @@ class Roamer:
         self.behind = 0.0, 0.0          # what the last look didn't show yet of our steps
         self.lates = np.array([5.0 * abs(t - self.LATE) / 0.02 for t in self.LATES])
         self.fix: tuple | None = None               # when and where a look last showed our place
+        self.slid: dict[int, tuple] = {}            # where the last look puts us if held left/right (0), up/down (1)
         self.keys_at = now                          # when the held keys last changed
         self.slow = 0                               # looks that say a drop in speed is real
         self.unread = 1.0, 1.0, 0.0                 # haste shown, how much more our steps show, and the last did
@@ -536,7 +538,7 @@ class Roamer:
         # Three to four a second is as fast as they come, and none of those is late:
         # stopping for them, we stood still 7 seconds a minute on sunflower (simulator).
         old = self.now() - self.looked_before - 0.3
-        if old > self.LATE and self.map.is_safe(x, z) \
+        if old > self.STALE and self.map.is_safe(x, z) \
                 and not self._clear_ahead(self.OLD * max(self.mover.walkspeed, self._speed()) * old):
             self._keys(set())
             return
@@ -678,6 +680,10 @@ class Roamer:
                 if self._fits(look, at):
                     break
                 at, odd = None, at
+        if at is not None:
+            self.slid = {}
+        elif self._flowers_in(look) >= self.BARE:
+            at = self._held_back(look, (x, z), 5.0 + 0.4 * far)
         rim = self._by_the_rim(look)
         guessed = False         # known to a few studs only
         if rim is not None and (at is None or math.hypot(at[0] - rim[0], at[1] - rim[1]) > 7.0):
@@ -724,7 +730,7 @@ class Roamer:
         if at is None:
             if self.good_looks < self.GOOD_LOOKS and look.zoom < self.CLOSE and self.mosaic.looks \
                     and self._flowers_in(look) >= 0.2 \
-                    and lost > (1.0 if self.began_under else self.LITTLE):
+                    and lost > (0.2 if self.began_under else self.LITTLE):
                 # All we had seen was the underside of a plant we landed
                 # beneath, or the field from a ledge high above it, which fits
                 # nothing out here in the open. Or we lost our place in the first
@@ -839,6 +845,26 @@ class Roamer:
         else:
             self.unread = factor, min(2.5, more * min(k, before)), 0.0
         return k >= 1.3
+
+    def _held_back(self, look: View, at: tuple[float, float],
+                   reach: float) -> tuple[float, float] | None:
+        """Where the look was taken if, since we last knew our place, something
+        held us one way while we slid along it the other. Pressed against
+        spider's side we took ourselves for 100 studs on, and never looked for
+        the flowers where we stood (simulator)."""
+        before, self.slid = self.slid, {}
+        if self.fix is None or look.zoom >= self.CLOSE:
+            return None
+        for i, (x, z) in enumerate(((self.fix[1], at[1]), (at[0], self.fix[2]))):
+            if math.hypot(x - at[0], z - at[1]) < reach:
+                continue                    # already looked there
+            place = self.mosaic.find(look.picture, (x, z), reach, look.zoom)
+            if place is not None and self._fits(look, place):
+                self.slid[i] = place
+        # One look may fit by chance, 20 studs off on cactus (live); a wall is
+        # still there in the next.
+        found = [p for i, p in self.slid.items() if i in before and abs(p[i] - before[i][i]) < 2.0]
+        return found[0] if len(found) == 1 else None
 
     def _fits(self, look: View, at: tuple[float, float]) -> bool:
         """Do the field's edges in the look lie where the map has them?"""
@@ -1228,7 +1254,7 @@ class Roamer:
         if not self.tracked and self.off_since is not None or lost:
             # Lost in plain sight of the field: by keys only, spider's walk went
             # on along the grass beside it and then away (simulator).
-            way = self._flowers_way(0.0 if self.off_since is not None else self.ASIDE)
+            way = self._flowers_way(0.0 if self.off_since is not None else self.LOPSIDED)
             if way is not None:         # go by the picture, not by a place we aren't at
                 if lost and not self._on_flowers():
                     self.mover.jump()   # still beside it: perhaps its side is too high to walk up
@@ -1485,6 +1511,7 @@ class Roamer:
         and the route home then started a level too low (Dec 21)."""
         self.homing = self.replan = True
         until = self.now() + self.HOME_SECONDS
+        short: tuple[float, float] | None = None        # where we stood short of it before
         while self.now() < until:
             # Where we'd stand if we let go now: going by where we are, we rocked
             # to and fro over the spot at 45 studs a second until the time was
@@ -1493,13 +1520,22 @@ class Roamer:
             # Worked out anew each time, as _plan does: on cactus the map
             # changed, and we stood at the new spot waiting to be at the old.
             start = self.map.nearest_safe(*(self.start or (0.0, 0.0)))
-            there = math.hypot(x - start[0], z - start[1]) <= 2.5
+            # Once we've let go, a stud farther off will do: having walked just
+            # past the spot is there too for _steer, and with 3 studs between
+            # them we stood waiting until the time was up (mushroom, simulator).
+            there = math.hypot(x - start[0], z - start[1]) <= (2.5 if self.held else self.NEAR)
             sure = self.start is None or self.now() - self.tracked_at < self.SURE
             if there and sure and not self._way_lost() and not self.map.avoiding:
                 self._settle()
                 x, z = self.mover.offset
                 if math.hypot(x - start[0], z - start[1]) <= self.NEAR:
                     return
+                if short is not None and self.tracked and math.dist(short, (x, z)) < 2.0:
+                    # We go there and don't get on: the field's side holds us.
+                    # Under spider's we pushed until the time was up (simulator).
+                    log.info("Held up on the way back at (%.0f, %.0f); jumping.", x, z)
+                    self.mover.jump()
+                short = x, z
                 self.replan = True
                 continue
             if self.map.avoiding and (there or until - self.now() < self.DASH_SECONDS):

@@ -105,6 +105,8 @@ def test_stands_still_until_it_has_looked():
     ("rose", 745),              # under a plant, with a wall to push against
     ("clover", 1016),           # between it and blue flower, which is 10 studs nearer
     ("clover", 1023),           # the same, with a tree in sight: took the camera for too close
+    ("mushroom", 1301),         # below it, with clover's flowers nearer
+    ("pine tree", 1304),        # under a tree, and its first map was drawn from a look pushed in
 ])
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)
@@ -143,6 +145,7 @@ def test_rings_glow_at_night():
     ("pine tree", 2003, 0.15, SLOW, "didn't see its haste, and the first steps were twice as long as it thought"),
     ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
     ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
+    ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
     score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
@@ -154,6 +157,16 @@ def test_gets_back_on_from_just_below_an_edge():
     # farther right, until the trip was given up.
     score = sim.run_trip("strawberry", world=sim.World.live(**SLOW), minutes=0.6, seed=940)
     assert score.off_field_share < 25, score.story      # 31% before
+
+
+@pytest.mark.parametrize("name, seed, minutes, why", [
+    ("spider", 1629, 0.25, "stood under the field's side and pushed"),
+    ("mushroom", 1301, 0.35, "stopped 3 studs from the spot, too far to be there and too near to walk"),
+])
+def test_is_back_at_the_start_of_the_way_home_in_time(name, seed, minutes, why, caplog):
+    with caplog.at_level("INFO"):
+        sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=minutes, seed=seed)
+    assert "in time" not in caplog.text, why
 
 
 def test_settles_where_the_way_home_starts():

@@ -284,13 +284,17 @@ class FieldMap:
             return                          # too alike to tell
         self._settle(lab, ours, big[:2])
 
-    def _beds(self, least: int = TWIN) -> tuple[np.ndarray, list[int]]:
-        """The flowers in pieces, numbered, and the numbers of the big ones."""
+    def _beds(self, least: int = TWIN, first: bool = False) -> tuple[np.ndarray, list[int]]:
+        """The flowers in pieces, numbered, and the numbers of the big ones.
+        ``first``: from the first looks, so holes in them say nothing yet."""
         up = self.votes > 0.2
-        # One look leaves a row or column out here and there, and those cut both
-        # fields beside us into pieces too small to count: we set off for the
-        # nearer one, blue flower, not clover (simulator).
-        up |= (np.abs(self.votes) <= 0.2) & ~_grow(~_grow(up, 1), 1)
+        # One look leaves a row or column out here and there, and squares between
+        # the flowers, and those cut both fields beside us into pieces too small
+        # to count: we set off for the nearer one, blue flower, not clover, and
+        # from mushroom for clover (simulator). Later the holes are flowers used
+        # up, and filling them joined cactus to the field next door (live).
+        filled = ~_grow(~_grow(up, 1), 1)
+        up = filled if first else up | filled & (np.abs(self.votes) <= 0.2)
         beds = ~_grow(~up, self.NECK // 2)
         n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(beds.astype(np.uint8),
                                                                    connectivity=4)
@@ -341,7 +345,7 @@ class FieldMap:
                                              minlength=SIZE * SIZE).reshape(SIZE, SIZE)
         # Ours may be but a strip at the top of the picture yet, or a piece at
         # its side: beside clover we took blue flower, 10 studs nearer (simulator).
-        lab, big = self._beds(self.TWIN // 4)
+        lab, big = self._beds(self.TWIN // 4, first=True)
         near = self._nearest(lab, big)[:3]
         ours = [i for i in near if self._ours_by_colour(lab == i)]
         if not ours and near:

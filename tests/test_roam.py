@@ -601,7 +601,7 @@ def test_going_back_to_the_start_follows_the_map():
 
     r = Roamer.__new__(Roamer)
     clock = [0.0]
-    r.now, r.start, r.tracked_at = lambda: clock[0], None, 0.0
+    r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             avoiding=False)
@@ -613,6 +613,20 @@ def test_going_back_to_the_start_follows_the_map():
     r.step, r._settle, r._run_on = step, lambda: None, lambda: r.mover.offset
     r._go_home()
     assert clock[0] < 3.0
+
+
+def test_nothing_in_the_gatherer_is_defined_twice():
+    # The later one wins without a word: LATE and ASIDE each stood for two things.
+    import ast
+    from pathlib import Path
+
+    from bssmacro.tasks import roam
+    for c in ast.parse(Path(roam.__file__).read_text(encoding="utf-8")).body:
+        if isinstance(c, ast.ClassDef):
+            names = [t.id for n in c.body if isinstance(n, ast.Assign)
+                     for t in n.targets if isinstance(t, ast.Name)]
+            names += [f.name for f in c.body if isinstance(f, ast.FunctionDef)]
+            assert sorted(names) == sorted(set(names)), c.name
 
 
 def test_the_crab_is_known_by_its_eyes():
@@ -635,7 +649,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     assert m.avoiding and not m.is_safe(0, 0)
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
-    r.now, r.start, r.tracked_at = lambda: clock[0], (0.0, 0.0), 0.0
+    r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
