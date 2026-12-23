@@ -164,6 +164,23 @@ class RouteError(RuntimeError):
     """A route could not be played (for example, the cannon wasn't reached)."""
 
 
+class RouteBlocked(RuntimeError):
+    """A route to a field was stopped by something with much of a leg to go.
+
+    Not a :class:`RouteError`, so a cannon route stopped this way isn't
+    counted as a cannon miss and walked instead: the trip starts over.
+    """
+
+
+# A route out to a field (hive_to_*) stopped with at least this much of a leg
+# left gives up. In 15 rounds' logs (Dec 22-23) all 7 such blocks, 16.5 to
+# 28.6 tiles short and 33-83% of the leg, ended in a missed field, one of them
+# (all11, mushroom) in 80 s of "gathering" somewhere else. Walks home press on:
+# Natro's press into walls on purpose, and a reset would lose the pollen.
+GIVE_UP_MIN_TILES = 10.0
+GIVE_UP_SHARE = 1 / 3
+
+
 def _clear_ramp_exit(steps: list) -> list:
     """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
     if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
@@ -270,6 +287,11 @@ class Route:
             left = max(0.0, secs - stop.walked)
         finally:
             mover.guard = before
+        if self.name.startswith("hive_to_") and left / tile >= GIVE_UP_MIN_TILES \
+                and left >= GIVE_UP_SHARE * secs:
+            raise RouteBlocked(
+                f"Blocked on route {self.name} step {self._step_no} ({'+'.join(keys)}) "
+                f"with {left / tile:.1f} of {secs / tile:.1f} tiles to go; starting over")
         log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go; pressing on.",
                  self.name, self._step_no, "+".join(keys), left / tile, secs / tile)
         mover.hold(keys, left)
