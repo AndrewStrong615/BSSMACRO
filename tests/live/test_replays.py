@@ -129,3 +129,18 @@ def test_bamboo_finds_its_place_after_coming_down_from_the_ledge(make_game, cloc
     # they were, so a look here and there can't fit.
     assert longest <= 2
     assert r.map.safe.sum() > 900
+
+
+@pytest.mark.live_case("pineapple-stay-1222")
+def test_pineapple_goes_by_the_edges_it_sees(make_game, clock):
+    # From 18:59:48.7 to 18:59:50.5 and from 18:59:53 on it stood on the grass
+    # below the field, at places the map had well inside it.
+    folder = "rounds/20261222-1820-7416d24/"
+    for name, r in film.play(make_game(), clock, "pineapple", folder + "failures/185955-pineapple-stay",
+                             folder + "macro.log", since="185903", until="185957"):
+        out = "185948_9" < name < "185950_0" or name > "185953_5"
+        if out:
+            assert not (r.tracked and r.map.is_safe(*r.mover.offset)), name
+            assert r._flowers_way()[1] > 0.5
+        if name in ("185949_146", "185955_392"):
+            assert r.off_since is not None

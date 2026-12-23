@@ -63,7 +63,9 @@ class Precision:
     GONE = 0.6          # seconds out of sight after which a ring isn't there any more
     FULL = 10           # stacks there can be
     LASTS = 60.0        # seconds the stacks last after the last one
-    RENEW = 25.0        # with ten stacks, seconds before they run out to go for a set again
+    RENEW = 35.0        # with ten stacks, seconds before they run out to go for a set again: about
+                        # every second set is missed, and in films two came 53 seconds apart
+    FEWER = 3           # looks in a row that must show fewer stacks
     GREEN = 0.2         # seconds after which one we were on can't still be orange or purple
     TURN = 0.12         # seconds a change of direction costs
     LATE = 0.15         # seconds until the keys act on what we saw
@@ -74,6 +76,7 @@ class Precision:
         self.stacks = stacks
         self.stacked_at = at
         self.shown_at: float | None = None      # when the buff bar last showed them
+        self.fewer = 0                          # looks in a row that it showed fewer
         self.sets = self.marks = self.thrown = 0
 
     def have(self, now: float) -> int:
@@ -87,8 +90,21 @@ class Precision:
         """``stacks`` the buff bar shows, 0 if its icon isn't there, and the
         seconds ``left`` of them, 60 for anything over 40."""
         if stacks:
-            since = now - self.LASTS + left
-            self.stacked_at = since if left < 40 else max(self.stacked_at, now - 20)
+            # They all go at once, a minute after the last. One in 14 looks at
+            # ten read one, and the next ten then passed for a new stack.
+            self.fewer = self.fewer + 1 if stacks < self.have(now) else 0
+            if 0 < self.fewer < self.FEWER:
+                self.shown_at = now
+                stacks = self.stacks
+            since = now - self.LASTS + left if left < 40 else now - 20
+            if stacks > self.stacks:
+                self.stacked_at = now if self.stacks else since
+            elif left < 40 and now - self.stacked_at > 1.0:
+                # Only ever less than we thought. The icon is see-through, and
+                # over Pepper's red pepper it looks full with 12 to 34 seconds
+                # left (films): believing that loses all ten, while a full set
+                # too early costs one mark.
+                self.stacked_at = min(self.stacked_at, since)
             self.stacks, self.shown_at = stacks, now
         elif self.shown_at is not None and now - max(self.shown_at, self.stacked_at) > self.HIDDEN:
             self.stacks = 0     # we can read it, and it's gone
