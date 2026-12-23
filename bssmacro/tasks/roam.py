@@ -311,6 +311,7 @@ class Roamer:
     SHELL = 25              # brown blocks on the flowers that make a snail
     ELSEWHERE = 0.55         # a look that fits the map less than this wasn't taken there
     BARE = 0.04             # share of flowers under which a look can't tell our place
+    NO_USE = 4              # goes at walking out from under a leaf before another way is tried
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
     ROOM = 60               # squares of field we must know to walk about on it
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
@@ -389,6 +390,9 @@ class Roamer:
         self.began_under = False                    # did the first look have a leaf over it?
         self.good_looks = 0                         # clear ones that showed our place
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
+        self.under_legs = 0                             # how often that has changed nothing in sight
+        self.under_view: np.ndarray | None = None       # the flowers in sight when we set out
+        self.under_way = 0.0, 0.0                       # which way it was
         self.lost_way = 0                           # spots walked to, not knowing our place
         self.clear: list[tuple[float, float]] = []  # places we knew, with nothing over the camera
         self.odd = 0                                # looks in a row that fit the flowers but not the map
@@ -692,9 +696,10 @@ class Roamer:
                 self.mosaic.clear()
                 self.map.restart((x, z))
             if not self.mosaic.looks:
-                # Under a leaf, or on a ledge high above the field.
+                # Under a leaf, or on a ledge high above the field, or with the
+                # camera perhaps pushed in, and nothing yet to tell how far.
                 self.began_under = look.zoom >= self.CLOSE or self._flowers_in(look) < self.BARE \
-                    or any(zoom < 0.8 for zoom, _ in look.others)
+                    or any(zoom < 0.8 or zoom >= self.CLOSE for zoom, _ in look.others)
                 self.mosaic.add(look.picture, (x, z))       # where the route left us
                 self.tracked, self.tracked_at = True, now
             return
@@ -1232,9 +1237,22 @@ class Roamer:
             return []
         if self.under is None or math.dist(here, self.under) < 3.0:
             way = self._flowers_way()
-            if way is None:     # nothing in sight, or all round: any way will do
+            before, self.under_view = self.under_view, (self.map.view[0] > 0).copy()
+            same = before is not None and before.shape == self.under_view.shape \
+                and float((before != self.under_view).mean()) < 0.01
+            self.under_legs = self.under_legs + 1 if same else 0
+            if self.under_legs >= self.NO_USE:
+                # A leaf isn't this wide: we push against a wall. Beside rose
+                # that went on for the whole trip (simulator).
+                self.under_legs = 0
+                a = math.atan2(self.under_way[1], self.under_way[0]) + self.rng.uniform(0.5, 1.5) * math.pi
+                way = math.cos(a), math.sin(a)
+            elif same and self.under_way != (0.0, 0.0):
+                way = self.under_way
+            elif way is None:   # nothing in sight, or all round: any way will do
                 a = self.rng.uniform(0.0, math.tau)
                 way = math.cos(a), math.sin(a)
+            self.under_way = way
             self.under = here[0] + way[0] * 14.0, here[1] + way[1] * 14.0
         return [self.under]
 
@@ -1407,6 +1425,7 @@ class Roamer:
                      "known" if self.now() - self.tracked_at < 1.0 else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
                 and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= self.BACK
+            self.trip.start_outside = not self.map.is_safe(sx, sz)
             self.trip.apart = self.memory.apart
             if self.start is not None:      # from here on the saturator is (0, 0) again
                 self.mover.x -= self.start[0]
