@@ -346,14 +346,9 @@ class Roamer:
     STALE = 0.15            # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
-<<<<<<< Updated upstream
-    CLOSE = CLOSE
-    FIND = 1.7              # ... and more than this, too little is in sight to look for them
-    RINGS = 1.5             # ... and more than this for the precise rings: seen well at 1.45
-=======
     CLOSE = 1.25            # zoomed in more than this, something stands over the camera
     FIND = 1.7              # ... and more than this, too little is in sight to look for tokens
->>>>>>> Stashed changes
+    RINGS = 1.5             # ... and more than this for the precise rings: seen well at 1.45
     NOT_OUT = 1.05          # the camera isn't zoomed out all the way if every look is this close
     ZOOM_LOOKS = 6          # ... for this many in a row, all alike (a plant pushes it in and out)
     ZOOM_SECONDS = 1.0      # then zoom out for so long
