@@ -62,7 +62,10 @@ class Precision:
 
     SAME = 6.0          # studs apart that still count as the same ring: we run while we look
     TOUCH = 3.4         # this near its middle we're on it (it reaches 4.2)
-    LIFE = 2.2          # seconds a ring stays after we first see it, to be safe
+    SURE = 2.8          # this near the way the keys already take us, we'll be on it: turn for the next
+    LIFE = 2.5          # seconds a ring stays after we first see it. At a safe 2.2 we turned away
+                        # from the last ring of many a set we'd still have made
+    DUE = 1.2           # seconds after picking up Target Practice in which its rings land
     TOGETHER = 2.2      # rings that show within this many seconds belong to one throw: they come at
                         # once, but one of them often lands out of sight (live, Dec 22)
     SETTLED = 1.4       # seconds a throw is waited for at least before it's counted
@@ -85,6 +88,12 @@ class Precision:
         self.fewer = 0                          # looks in a row that it showed fewer
         self.sets = self.marks = self.thrown = 0
         self.here: Point = 0.0, 0.0
+        self.due = -math.inf                    # when we last picked up Target Practice
+
+    def landing(self, now: float) -> bool:
+        """Are there rings of a throw still to come into sight?"""
+        return now - self.due < self.DUE \
+            and sum(len(t.rings) for t in self.throws if t.at >= self.due) < 3
 
     def have(self, now: float) -> int:
         """Stacks we have now: what the buff bar says, or else by our own count."""
@@ -174,14 +183,16 @@ class Precision:
                 self.marks += 1
 
     def plan(self, here: Point, heading: tuple[int, int], speed: float, now: float) -> list[Target]:
-        """The rings to walk over next, in order; empty if none is in reach."""
+        """The rings to walk over next, in order; empty if none is in reach.
+        ``here`` is where a key pressed now takes hold, not where we are."""
         best, order = 0.0, []
         only = self.marks_only(now)
         for t in self.throws:
-            open_ = [r for r in t.rings if r.on is None and now - r.last < self.GONE]
+            lying = [r for r in t.rings if r.on is None and now - r.last < self.GONE]
+            open_ = [r for r in lying if beside((r.x, r.z), self.here, here) > self.SURE]
+            on = sum(r.on is not None for r in t.rings) + len(lying) - len(open_)
             if only:
                 open_ = [r for r in open_ if r.colour == "purple"]
-            on = sum(r.on is not None for r in t.rings)
             for n in range(1, len(open_) + 1):
                 for perm in itertools.permutations(open_, n):
                     value = self._value(perm, on, only, len(t.rings), here, heading, speed, now)

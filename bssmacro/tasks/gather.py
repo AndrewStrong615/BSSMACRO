@@ -57,6 +57,7 @@ class GatherTrip:
         self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
         self.place_known = False            # the overview walk ended where it meant to
         self.start_outside = False          # and that is beside the field, or right at its edge
+        self.walking_out = False            # the trip is over: on the way back out to there
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
         self.aimless = 0.0                  # ... and walked with no token or ring to go to
         self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
@@ -456,6 +457,10 @@ def create_eyes():
     return Eyes()
 
 
+HOP = 6.0            # studs from the start of the way home that we jump, not just walk
+HOP_EVERY = 16.0     # ... once for every so many: a jump lasts 0.7 s
+
+
 def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
@@ -470,6 +475,10 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False) -> None:
     are, to a stud or two. The saturator check calls up to 6 studs off lined
     up, and in 9 of 17 trips it walked at something that got no closer
     (Dec 22), so it could only make that worse.
+
+    More than ``HOP`` studs off, we landed beside the field and the walk
+    didn't get back there. The field's side can be too high to walk up, and we
+    stayed under it (simulator), so jump on the way.
     """
     if known:
         log.info("Going to the start of the way home from (%.1f, %.1f).", *game.mover.offset)
@@ -479,6 +488,13 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False) -> None:
         # The walk has just looked for the way back and didn't get there;
         # going straight for it unseen can lead over an edge.
         log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)
+        return
+    if known and math.hypot(*game.mover.offset) > HOP:
+        x, z = game.mover.offset
+        hops = math.ceil(math.hypot(x, z) / HOP_EVERY)
+        for i in range(hops - 1, -1, -1):
+            game.mover.jump()
+            game.mover.walk_to(x * i / hops, z * i / hops)
         return
     game.mover.walk_to(0, 0)
 

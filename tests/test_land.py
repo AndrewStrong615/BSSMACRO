@@ -146,6 +146,8 @@ def test_rings_glow_at_night():
     ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
     ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
     ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
+    ("cactus", 2030, 0.3, dict(beside=20.0), "a blue field 90 studs off became ours after 13 s on cactus"),
+    ("cactus", 2050, 0.3, dict(beside=20.0), "home moved into the field, and strawberry came within its size"),
     ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
@@ -168,6 +170,16 @@ def test_is_back_at_the_start_of_the_way_home_in_time(name, seed, minutes, why, 
     with caplog.at_level("INFO"):
         sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=minutes, seed=seed)
     assert "in time" not in caplog.text, why
+
+
+@pytest.mark.parametrize("name, seed, why", [
+    ("cactus", 2100, "a plant stood between it and the landing spot"),
+    ("pumpkin", 2102, "the landing spot is higher than the field's edge"),
+    ("clover", 2103, "ended across a giant leaf from it, 52 studs off"),
+])
+def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
+    score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.3, seed=seed)
+    assert not score.astray and not score.left, (why, score.story)
 
 
 def test_settles_where_the_way_home_starts():

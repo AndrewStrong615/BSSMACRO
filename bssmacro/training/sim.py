@@ -105,7 +105,8 @@ class World:
         return dataclasses.replace(
             cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
                 grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
-                key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1), **changes)
+                key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1,
+                ring_throw=22.0, ring_apart=22.0, ring_gap=0.25), **changes)
 
 
 @dataclass
@@ -218,6 +219,7 @@ class PretendField(TokenDetector):
         e = world.arrival_error
         # The true position is measured from the field's middle; the macro
         # counts from wherever it arrived, which is where the saturator is.
+        self.trip = None                # the gather task's own notes on the trip
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
         self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
@@ -278,12 +280,13 @@ class PretendField(TokenDetector):
             s.wall_seconds += dt
             s.walls_hit += not self.at_wall
         self.at_wall = blocked
-        if self.on_field(self.x, self.z):
+        if self.on_field(self.x, self.z) or getattr(self.trip, "walking_out", False):
             self.off_since = None
         else:
             s.off_field += dt
             self.off_since = self.t if self.off_since is None else self.off_since
-            if self.t - self.off_since > 2.0:
+            # Back at a landing beside the field we're where the way home starts.
+            if self.t - self.off_since > 2.0 and math.dist((self.x, self.z), self.home) > ASTRAY:
                 self.went_off("off the field")
         self._drop_tokens()
         for d in self.drops:
@@ -646,6 +649,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
 
         def visit(*args):
             visits.append(trip(*args))
+            pretend.trip = visits[-1]
             return visits[-1]
 
         trip = gather.GatherTrip

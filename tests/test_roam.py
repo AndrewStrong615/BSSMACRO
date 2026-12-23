@@ -270,10 +270,10 @@ def _lost(looks):
     from types import SimpleNamespace
 
     r = SimpleNamespace(
-        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
-        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, fallen=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS, FALLEN=Roamer.FALLEN,
         mover=SimpleNamespace(offset=(0, 0)),
-        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
+        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, colour="mixed", on_field=lambda x, z: on[0]))
     on = [True]
     for t, share, sign, located, on[0] in looks:
         r.map.flower_share, r.tracked_at = share, t
@@ -602,9 +602,10 @@ def test_going_back_to_the_start_follows_the_map():
     r = Roamer.__new__(Roamer)
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
+    r.came = []
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
-                            avoiding=False)
+                            is_safe=lambda x, z: True, avoiding=False)
 
     def step():
         clock[0] += 0.1
@@ -650,6 +651,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
+    r.came = []
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
@@ -719,11 +721,38 @@ def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
 
     asked, walked = [], []
     monkeypatch.setattr(gather, "correct_drift", lambda game: asked.append(1))
-    mover = SimpleNamespace(offset=(1.5, -7.0), walk_to=lambda x, z: walked.append((x, z)))
+    mover = SimpleNamespace(offset=(1.5, -7.0), jump=lambda: None,
+                            walk_to=lambda x, z: walked.append((x, z)))
     gather._back_to_start(SimpleNamespace(mover=mover), None, True)
     assert walked == [(0, 0)] and not asked
     gather._back_to_start(SimpleNamespace(mover=mover), None, False)
     assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
+
+
+def test_the_way_out_is_the_way_in_backwards():
+    from bssmacro.tasks.roam import way_out
+
+    # In round a rock: 12 studs along its side first, then across.
+    came = [(0.0, float(z)) for z in range(13)] + [(-float(x), 12.0) for x in range(1, 31)]
+    out = way_out(came, lambda x, z: x <= -20.0)
+    assert out[0] == (-20.0, 12.0) and out[-1] == (0.0, 0.0)
+    assert len(out) == 3 and max(abs(out[1][0]), abs(out[1][1] - 12.0)) <= 1.5
+    ring = came[:13] + [(4.0, 12.0), (8.0, 8.0), (4.0, 4.0), (1.0, 7.0)] + came[8:]
+    assert way_out(ring, lambda x, z: x <= -20.0) == out        # not round it again
+    assert way_out(came, lambda x, z: True) == []               # landed in the field
+    assert way_out(came[:5] + came[25:], lambda x, z: x <= -20.0) == []     # our place jumped
+
+
+def test_jumps_on_the_way_back_to_a_landing_beside_the_field():
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    walked, jumps = [], []
+    mover = SimpleNamespace(offset=(-21.0, 12.0), jump=lambda: jumps.append(1),
+                            walk_to=lambda x, z: walked.append((x, z)))
+    gather._back_to_start(SimpleNamespace(mover=mover), None, True)
+    assert walked == [(-10.5, 6.0), (0.0, 0.0)] and len(jumps) == 2
 
 
 def test_the_crab_is_only_dodged_when_asked():
@@ -895,6 +924,29 @@ def test_a_spot_where_the_camera_closes_in_and_loses_us_is_kept_off():
     assert not r.dim
 
 
+def test_another_fields_flowers_end_the_trip_wherever_we_think_we_are():
+    # Cactus, Dec 23: in strawberry from 00:57:44 to 00:58:46, and every few
+    # seconds the place it took itself for lay on cactus' map again.
+    from collections import deque
+
+    from bssmacro.tasks.gather import LeaveField
+    r = _dim_roamer()
+    r.map.flower_share, r.map.restarts, r.map.on_field = 0.4, 0, lambda x, z: True
+    r.map.colour = "mixed"
+    r.signs, r.elsewhere, r.fallen, r.golds, r.field = deque(maxlen=9), None, None, [], "cactus"
+    r.mover = type("M", (), {"offset": (0.0, 0.0)})
+    for i in range(30):
+        r._lost(0.4, True, i * 0.3)
+    r.tracked_at = 9.0
+    for i in range(40):                     # one look here and there still says little
+        r._lost(0.98 if i % 3 == 0 else 0.4, False, 9.0 + i * 0.1)
+    with pytest.raises(LeaveField):
+        for i in range(40):
+            # Every tenth look seems to fit, and every fourth tells nothing.
+            r._lost(None if i % 4 == 0 else 0.98, i % 10 == 9, 13.0 + i * 0.3)
+    assert i * 0.3 < 8.0
+
+
 def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
     # Mushroom, Dec 22: ended twice in three trips, one of them on the field.
     from bssmacro.tasks.gather import LeaveField
@@ -1037,3 +1089,27 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
     monkeypatch.setattr(Roamer, "_track", _track)
     sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
     assert lost and not any(lost)
+
+
+def test_the_way_to_a_ring_starts_where_a_key_takes_hold(monkeypatch):
+    # Planned from where we were, its first corner lay behind us by the time the
+    # game acted on it, and we zigzagged to every ring (simulator, Dec 23).
+    from bssmacro.tasks.choose import Precision
+
+    walk, off = [], []
+    go, plan = Roamer._go_for_rings, Precision.plan
+
+    def _go(self, here):
+        walk[:] = [self]
+        return go(self, here)
+
+    def _plan(self, here, *rest):
+        order = plan(self, here, *rest)
+        if order:
+            off.append(math.dist(here, walk[0]._run_on()))
+        return order
+
+    monkeypatch.setattr(Roamer, "_go_for_rings", _go)
+    monkeypatch.setattr(Precision, "plan", _plan)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    assert off and max(off) < 0.01
