@@ -185,6 +185,8 @@ LANDS: dict[str, Land] = {
     "stump": Land(
         (27, 27), STUMP, EARTH, DROP, disc=True,
         patches=(Patch(-88, -84, 88, 84, EARTH, -12.0, round=True),
+                 # The bark round it is as high: rings lie flat on it (live, Dec 22).
+                 Patch(-67, -64, 67, 64, EARTH, -1.0, round=True),
                  Patch(-61, -58, 61, 58, SAND, -1.0, round=True),
                  Patch(78, -60, 160, 120, SKY, VOID), Patch(-100, -50, -64, 60, GRASS, -14.0)),
         things=(Thing(-26, 58, -10, 90, SLATE, 26), Thing(14, 58, 34, 90, SLATE, 26),

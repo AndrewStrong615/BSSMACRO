@@ -60,6 +60,7 @@ class GatherTrip:
         self.start_outside = False          # and that is beside the field, or right at its edge
         self.walking_out = False            # the trip is over: on the way back out to there
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
+        self.stayed = 0.0                   # ... and by the last ring of a set, as we mean to
         self.aimless = 0.0                  # ... and walked with no token or ring to go to
         self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
         self.haste: list[int] = []          # haste stacks seen at each check
@@ -224,6 +225,7 @@ class GatherTask(Task):
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
                  gd.blocked if gd else 0, gd.ahead if gd else 0,
                  f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
+                 f" and by the last ring {trip.stayed * 60 / max(1.0, trip.elapsed()):.1f} s"
                  f", going nowhere in particular {trip.aimless / max(1.0, trip.elapsed()):.0%}"
                  if trip.idle is not None else "",
                  "; separate tokens %d, taken %d" % trip.apart if trip.apart else "")

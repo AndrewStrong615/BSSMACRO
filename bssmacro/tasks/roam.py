@@ -33,7 +33,7 @@ from ..core import vision
 from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
-from ..core.rings import find_rings, studs_from_us
+from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import Token, priorities_for
 from .choose import Precision, Tours, beside
 
@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 
 # One side of these drops into another field, so stay farther in.
 LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "cactus": 3}      # squares to stay inside the edge
+RIMS = {"stump": 4.0}           # studs of solid ground past the flowers that we may step on for a ring
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
 
 
@@ -153,6 +154,7 @@ class View:
     middle: tuple | None = None # studs from us to the middle of stump's round field
     crab: tuple | None = None   # between the Coconut Crab's eyes
     rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
+    beam: tuple | None = None   # (right, up, way, cut off) of the purple ring's beam, if only that shows
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
     told: bool = True           # False: it doesn't show how close the camera was
 
@@ -386,6 +388,10 @@ class Roamer:
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
     HOLD = 0.3              # seconds a heading is kept before a mere correction
     BY_RING = 8.0           # studs from the last ring of a set within which to take tokens before going on
+    RIM_SECONDS = 1.5       # a step onto the rim takes less
+    BRAKING = 6.0           # studs we run on after a key comes up, with haste
+    STEP_IN = 2.0           # studs from its middle to walk to on such a ring
+    BEYOND = 8.0            # studs past where a ring's beam goes out of sight at which to look for it
     ON_IT = 5.0             # this near its middle is on it, when we stand there
     SWITCH = 1.5            # how much better another token must be to turn off for it
     FIRST_RATE = 100        # tokens with a priority over this are worth turning off for at once
@@ -418,6 +424,8 @@ class Roamer:
         # Squares to stay inside the edge: a step of 2 studs was too little
         # for how well we know our place (pumpkin and cactus, Dec 22).
         self.margin = LEDGE_FIELDS.get(field, 2)
+        self.rim = RIMS.get(field, 0.0)
+        self.rimmed = -math.inf                     # when we last meant to step on it
         self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field),
                             constants.FIELDS[field]["color"] if field in constants.FIELDS else None)
         self.coverage = coverage
@@ -528,7 +536,9 @@ class Roamer:
         """Add the walking since the last count to our position."""
         now = self.now()
         dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
-        if not self.held:
+        if not self.held and self.ai.precise and self.precision.staying(now):
+            self.trip.stayed += dt      # we mean to: that isn't being stuck
+        elif not self.held:
             self.trip.idle += dt
         elif self.goal is None and not self.targets and not self.homing:
             self.trip.aimless += dt
@@ -726,8 +736,12 @@ class Roamer:
                     vision.health(full) if self.field == "stump" else None,
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told)
         if self.ai.precise and zoom < self.RINGS:
-            view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour)
-                          for r in find_rings(whole, zoom)]
+            rings = find_rings(whole, zoom)
+            view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour) for r in rings]
+            if not any(r.colour == "purple" for r in rings):
+                beam = purple_beam(whole, rings)
+                if beam is not None:
+                    view.beam = (*studs_from_us(beam, whole.shape[:2], zoom), beam.way, beam.cut)
             if begun - self.barred >= self.BAR_EVERY:
                 self.barred = begun
                 view.stacks = read_precision(full)
@@ -1113,6 +1127,8 @@ class Roamer:
                                in_view if self.tracked and look.zoom < self.RINGS else None) \
                 or self.precision.throws:
             self.replan = True
+        if look.beam is not None and self.tracked:
+            self._along_beam(look, pose)
         if self.tracked:
             self.golds.clear()
         else:
@@ -1176,7 +1192,37 @@ class Roamer:
         """Can a ring be stepped on from inside the field? Those thrown past its
         edge can't, and the yellow peppers beside pepper pass for orange ones."""
         near = self.map.nearest_safe(x, z)
-        return math.hypot(near[0] - x, near[1] - z) <= self.precision.TOUCH
+        return math.hypot(near[0] - x, near[1] - z) <= self.precision.TOUCH or self._from_rim(x, z) is not None
+
+    def _from_rim(self, x: float, z: float) -> tuple[float, float] | None:
+        """Where on the ground past the flowers to step on a ring out there.
+        Stump's purple ones land on its brown rim: leaving those out, we saw
+        3 in 87 throws there, and one in three before (live, Dec 23)."""
+        if not self.rim or not self.tracked:
+            return None
+        fx, fz = self.map.nearest_flower(x, z)
+        d = math.hypot(x - fx, z - fz)
+        past = max(0.0, d - self.STEP_IN)
+        if past > self.rim:
+            return None
+        return (fx + (x - fx) * past / d, fz + (z - fz) * past / d) if d else (x, z)
+
+    def _on_rim(self) -> bool:
+        """Are we past the flowers because we went for a ring there?"""
+        x, z = self.mover.offset
+        return self.tracked and self.now() - self.rimmed < self.RIM_SECONDS \
+            and math.dist(self.map.nearest_flower(x, z), (x, z)) <= self.rim + self.BRAKING
+
+    def _along_beam(self, look: View, pose: tuple[float, float]) -> None:
+        """Only its beam tells where the purple ring lies. In 91 of 297 throws
+        we were on every ring we saw and never saw the third (live, Dec 23)."""
+        dx, dz, way, cut = look.beam
+        x, z = pose[0] + dx, pose[1] + dz
+        for on in (self.BEYOND, self.BEYOND / 2, 0.0) if cut else (0.0,):
+            to = x + way[0] * on, z - way[1] * on
+            if self._in_reach(*to):
+                self.precision.beam(*to, cut, look.at)
+                return
 
     def _dims(self, zoom: float, pose: tuple[float, float], now: float) -> None:
         """Remember where tall plants pushed the camera so close that we lost
@@ -1394,7 +1440,7 @@ class Roamer:
         # Where the map has us counts only if we know our place: on pineapple
         # we walked about on the grass, sure to be in the field (Dec 22).
         off = score >= vision.OFF_FIELD_SCORE \
-            and not (self.tracked and self.map.on_field(*self.mover.offset))
+            and not (self.tracked and self.map.on_field(*self.mover.offset)) and not self._on_rim()
         self.off_looks = self.off_looks + 1 if off else 0
         if self.off_looks < 2:
             if not off:
@@ -1509,8 +1555,12 @@ class Roamer:
                 self.goal, self.path = None, [self._on_from_look(way)]
                 return
         if not self.map.is_safe(*here) and not self.map.on_field(*here):
+            if self._on_rim() and self._go_for_rings(here):
+                return
             self.goal = None
             self.path = [self.map.nearest_safe(*here), self.map.middle]
+            if self.ai.precise and self.precision.staying(self.now()):
+                self.path.pop()         # its second by the last ring, back on the flowers
             return
         if self.homing and not self._way_lost():
             start = self._home_start()
@@ -1601,6 +1651,9 @@ class Roamer:
             if leg is None:
                 break
             path += leg
+            if math.dist(to, (r.x, r.z)) > self.precision.TOUCH:
+                path.append(self._from_rim(r.x, r.z) or to)
+                self.rimmed = self.now()
         if not path:
             self.targets = []
             return False

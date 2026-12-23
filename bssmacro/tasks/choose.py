@@ -51,6 +51,7 @@ class Target:
     on: float | None = None     # when we walked over it
     off: float = 0.0            # studs from us when we first saw it
     misses: int = 0             # looks in a row that should have shown it and didn't
+    beam: str = ""              # not seen itself: where its beam "ends", or is "cut" off from view
 
 
 @dataclass
@@ -72,6 +73,7 @@ class Precision:
     SURE = 2.8          # this near the way the keys already take us, we'll be on it: turn for the next
     LIFE = 2.5          # seconds a ring stays after we first see it. At a safe 2.2 we turned away
                         # from the last ring of many a set we'd still have made
+    LAST_LANDS = 0.5    # seconds after the first ring of a throw in which the purple one lands
     DUE = 1.2           # seconds after picking up Target Practice in which its rings land
     TOGETHER = 2.2      # rings that show within this many seconds belong to one throw: they come at
                         # once, but one of them often lands out of sight (live, Dec 22)
@@ -154,15 +156,23 @@ class Precision:
         rings = [r for t in self.throws for r in t.rings]
         if in_view is not None:
             for r in rings:
-                r.misses += in_view(r.x, r.z)       # those we find start from 0 again
+                if not r.beam:
+                    r.misses += in_view(r.x, r.z)   # those we find start from 0 again
         for x, z, colour in found:
             near = min((r for r in rings if r.colour == colour),
                        key=lambda r: math.hypot(r.x - x, r.z - z), default=None)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 near.x, near.z = x, z
-                near.last, near.hits, near.misses = now, near.hits + 1, 0
+                near.last, near.hits, near.misses, near.beam = now, near.hits + 1, 0, ""
                 if near.on is not None and now - near.on > self.GREEN:
                     near.on = None      # it would have turned green: we ran past it
+                continue
+            hidden = next((r for t in reversed(self.throws) for r in t.rings
+                           if r.beam and r.colour == colour and now < r.first + self.LIFE + self.OVERTIME), None)
+            if hidden is not None:      # there's the one we knew of only by its beam
+                hidden.x, hidden.z, hidden.beam, hidden.on = x, z, "", None
+                hidden.last, hidden.hits, hidden.misses = now, hidden.hits + 1, 0
+                new = True
                 continue
             throw = next((t for t in reversed(self.throws) if now - t.at < self.TOGETHER and t.room(colour)), None)
             if throw is None:
@@ -176,12 +186,30 @@ class Precision:
         self._settle(now)
         return new
 
+    def beam(self, x: float, z: float, cut: bool, now: float) -> None:
+        """The beam to a purple ring that isn't in sight ends at (x, z), or is
+        ``cut`` off from view there and leads farther that way."""
+        for t in reversed(self.throws):
+            r = next((r for r in t.rings if r.beam), None)
+            if r is None and now - t.at < self.TOGETHER and t.room("purple") \
+                    and any(o.last == now for o in t.rings):
+                # It landed half a second after the first at the latest.
+                r = Target(x, z, "purple", min(now, t.at + self.LAST_LANDS), now, off=math.dist(self.here, (x, z)))
+                t.rings.append(r)
+            if r is not None:
+                if r.on is None:
+                    r.x, r.z, r.beam, r.last, r.misses = x, z, "cut" if cut else "ends", now, 0
+                return
+
     def walked(self, was: Point, x: float, z: float, now: float) -> list[Target]:
         """Rings on the way from ``was`` to where we are: with haste a tick is 2 studs."""
         got, self.here = [], (x, z)
         for t in self.throws:
             for r in t.rings:
                 if self.lying(r, now) and beside((r.x, r.z), was, (x, z)) <= self.TOUCH:
+                    if r.beam == "cut":
+                        r.misses = self.MISSES      # it's farther on, if the beam still shows
+                        continue
                     r.on = now
                     got.append(r)
                     if sum(o.on is not None for o in t.rings) == 3 \
@@ -209,7 +237,8 @@ class Precision:
             on = [r.colour for r in t.rings if r.on is not None]
             log.debug("A throw of rings: %s; %d stacks", ", ".join(
                 f"{r.colour} {r.off:.0f} studs off, seen {r.first - t.at:.1f} to {r.last - t.at:.1f} s, "
-                f"{'missed' if r.on is None else f'on it at {r.on - t.at:.1f}'}" for r in t.rings), self.stacks)
+                f"{'missed' if r.on is None else f'on it at {r.on - t.at:.1f}'}"
+                f"{' by its beam' if r.beam else ''}" for r in t.rings), self.stacks)
             if len(on) == 3:
                 self.sets += 1
                 self.stacks = min(self.FULL, self.have(now) + 1)
