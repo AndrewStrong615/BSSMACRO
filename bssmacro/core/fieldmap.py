@@ -714,6 +714,14 @@ class FieldMap:
     def is_safe(self, x: float, z: float) -> bool:
         return bool(self.safe[self.cell(x, z)])
 
+    def nearest_flower(self, x: float, z: float) -> tuple[float, float]:
+        """The nearest spot of our field, right up to its edge."""
+        rows, cols = np.nonzero(self.field)
+        if not len(rows) or self.on_field(x, z):
+            return x, z
+        i = np.argmin(((cols - HALF) * CELL - x) ** 2 + ((rows - HALF) * CELL - z) ** 2)
+        return self.centre(rows[i], cols[i])
+
     def nearest_safe(self, x: float, z: float) -> tuple[float, float]:
         if self.is_safe(x, z):
             return x, z

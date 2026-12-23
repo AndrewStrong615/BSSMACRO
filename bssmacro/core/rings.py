@@ -8,6 +8,10 @@ look of the walk, not by the slower token finder.
 
 Measured on live overview pictures of Dec 22 (1280 px wide): the arcs are
 RGB (253, 201, 113) and (253, 130, 253) by day and by night, 72 px across.
+
+A straight beam in a ring's colour runs from the bee to its middle for as
+long as it lies there. That tells where the purple one is when a mushroom's
+cap covers it or it's out of sight.
 """
 
 from __future__ import annotations
@@ -33,6 +37,10 @@ EMPTY = 0.2             # ... and at most this much inside or round it: not a ba
 # Hue, saturation and value (OpenCV's scales) of the arcs.
 COLOURS = {"orange": ((16, 105, 215), (24, 170, 255)),
            "purple": ((143, 90, 225), (156, 165, 255))}
+BEAM = 28               # how much more of its colour a beam has than what's beside it
+FAINT = 150             # least red of a beam
+SHORTEST = 100          # pixels of a beam (at 1280 across): goo makes shorter purple lines
+COVERED = 45            # pixels of a beam that bees may cover
 UNDER_LIGHT = (12, 70, 190), (28, 200, 255)     # orange under those beams, but tan ground too
 
 
@@ -42,6 +50,16 @@ class Ring:
     y: float
     colour: str         # orange or purple
     match: float
+
+
+@dataclass
+class Beam:
+    """The purple ring's end of its beam, as far as it can be seen."""
+
+    x: float            # pixels in the picture that was given
+    y: float
+    way: tuple[float, float]    # the direction it runs in there, from the bee
+    cut: bool           # it goes on where nothing can be seen
 
 
 def _kernel(r: float, band: float) -> np.ndarray:
@@ -107,6 +125,89 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
             if not known and fits(mask, x, y, size):
                 out.append(Ring(x * max(k, 1), y * max(k, 1), colour, float(v)))
     return out
+
+
+def purple_beam(frame: np.ndarray, rings: list[Ring]) -> Beam | None:
+    """Where the beam to a purple ring leads that isn't in sight itself. One end
+    is the ring, the other the bee, and that's where the beams of the orange
+    ``rings`` meet it. On 64 live pictures with both colours in sight, 46 ends lay
+    within 5 studs of the purple ring, and most others led to one of a second
+    bee's (Dec 23)."""
+    if cv2 is None or not rings:
+        return None
+    if frame.shape[1] < 2 * WIDTH:      # the simulator's: too thin a line there
+        k = 2 * WIDTH / frame.shape[1]
+        beam = purple_beam(cv2.resize(frame, None, fx=k, fy=k),
+                           [Ring(r.x * k, r.y * k, r.colour, r.match) for r in rings])
+        return beam and Beam(beam.x / k, beam.y / k, beam.way, beam.cut)
+    h, w = frame.shape[:2]
+    red, green, blue = cv2.split(frame)
+    low = np.ones((9, 9), np.uint8)
+
+    def thin(colour: np.ndarray) -> np.ndarray:
+        lines = cv2.subtract(colour, cv2.morphologyEx(colour, cv2.MORPH_OPEN, low))
+        return cv2.bitwise_and(cv2.inRange(lines, BEAM + 1, 255), cv2.inRange(red, FAINT + 1, 255))
+
+    purple = thin(cv2.subtract(cv2.min(red, blue), green))
+    purple[:int(0.065 * h)] = 0
+    lines = cv2.HoughLinesP(purple, 1, math.pi / 360, 45, minLineLength=70, maxLineGap=30)
+    if lines is None or not len(lines):
+        return None
+    orange = thin(cv2.subtract(red, blue))
+    to_bee = [(r.x, r.y, way) for r in rings for way in [_ray(orange, r.x, r.y)] if way is not None]
+    for line in sorted(lines.reshape(-1, 4).tolist(), key=lambda q: -math.dist(q[:2], q[2:]))[:4]:
+        n = math.dist(line[:2], line[2:])
+        ux, uy = (line[2] - line[0]) / n, (line[3] - line[1]) / n
+        ends = _beam_end(purple, line[:2], (-ux, -uy)), _beam_end(purple, line[2:], (ux, uy))
+        long = math.dist(*ends)
+        if long < SHORTEST:
+            continue
+        bee = set()             # which end that is, going by each orange beam
+        for x, y, (vx, vy) in to_bee:
+            cross = ux * vy - uy * vx
+            dx, dy = x - ends[0][0], y - ends[0][1]
+            if abs(cross) < 0.06 or (dx * uy - dy * ux) / cross < 30:
+                continue        # side by side, or they meet behind the ring
+            at = (dx * vy - dy * vx) / cross / long
+            if not 0.3 <= at <= 0.7:
+                bee.add(int(at > 0.5))
+        if len(bee) != 1:
+            continue
+        (x, y), way = (ends[1], (ux, uy)) if bee == {0} else (ends[0], (-ux, -uy))
+        px, py = int(x + way[0] * 22), int(y + way[1] * 22)
+        cut = not (0 <= px < w and 0.07 * h <= py < h) or not frame[py, px].any()
+        return Beam(x, y, way, cut)
+    return None
+
+
+def _ray(mask: np.ndarray, x: float, y: float) -> tuple[float, float] | None:
+    """Which way a beam runs from the ring at (x, y): 82 in 100 orange rings
+    of live pictures show theirs that clearly."""
+    turned = cv2.warpPolar(mask, (260, 720), (x, y), 260, cv2.WARP_POLAR_LINEAR)[:, 52:]
+    share = (cv2.dilate(turned, np.ones((3, 1), np.uint8)) > 100).mean(axis=1)
+    i = int(np.argmax(share))
+    a = i * math.pi / 360
+    return (math.cos(a), math.sin(a)) if share[i] > 0.45 else None
+
+
+def _beam_end(mask: np.ndarray, at, way: tuple[float, float], far: int = 900) -> tuple[float, float]:
+    """How far a beam goes on past ``at``, also behind bees."""
+    # The line may have run on into the ring's far side: start before that.
+    at = at[0] - way[0] * 68, at[1] - way[1] * 68
+    t, aside = np.arange(0.0, far, 2.0), np.arange(-2, 3)[:, None]
+    on = cv2.remap(mask, (at[0] + way[0] * t - way[1] * aside).astype(np.float32),
+                   (at[1] + way[1] * t + way[0] * aside).astype(np.float32),
+                   cv2.INTER_NEAREST).max(axis=0) > 0
+    last = piece = before = 0
+    for i in np.flatnonzero(on).tolist():
+        if (i - last) * 2 > COVERED:
+            break
+        if (i - last) * 2 > 14:
+            before, piece = last, i
+        last = i
+    if piece and (last - piece) * 2 < 22:
+        last = before           # that was an arc of the ring, not the beam
+    return at[0] + way[0] * last * 2, at[1] + way[1] * last * 2
 
 
 def _matches(mask: np.ndarray, kernels: list[np.ndarray], least: float) -> np.ndarray:

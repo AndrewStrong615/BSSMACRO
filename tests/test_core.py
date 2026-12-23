@@ -421,3 +421,27 @@ def test_pineapple_sky_round_the_counter_is_not_a_prompt():
         masks.append(vision.pollen_counter(f))
     assert not (masks[0] == vision.COUNTER_HIDDEN).any()
     assert vision.counter_changed(masks[0], masks[1])
+
+
+def test_a_leg_whose_speed_changes_is_shortened_and_logged(control, clock, caplog):
+    """Live (pine tree, rounds all11/all16) haste built 0->3 during the long
+    w legs of the walk home. The leg counts distance as it goes and says so."""
+    import logging
+
+    t0 = clock.t
+    mover = Mover(FakeInput(), control, walkspeed=28,
+                  speed=lambda: 1.0 if clock.t - t0 < 5.0 else 1.3)
+    with caplog.at_level(logging.INFO):
+        mover.hold(["w"], 10.0)
+    held = clock.t - t0
+    assert 5.0 + 5.0 / 1.3 - 0.2 <= held <= 5.0 + 5.0 / 1.3 + 0.2
+    assert "Speed changed during a 10.0 s leg (x1.00 to x1.30)" in caplog.text
+
+
+def test_a_steady_leg_says_nothing(control, caplog):
+    import logging
+
+    mover = Mover(FakeInput(), control, walkspeed=28, speed=lambda: 1.2)
+    with caplog.at_level(logging.INFO):
+        mover.hold(["w"], 6.0)
+    assert "Speed changed" not in caplog.text
