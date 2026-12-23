@@ -245,18 +245,21 @@ class Route:
         """Hold ``keys`` for ``secs`` of walking, watching for a wall in the way.
 
         With a ``watch`` hook (the game's :class:`~.blocked.BlockWatch`), a
-        walk whose view stands still for a second is blocked. Most routes
-        press into walls on purpose to line up, so a block near the end of
-        a step just ends it. With more than ``BLOCKED_RETRY_TILES`` still to
-        go, back off a tile, step a tile sideways and walk the rest; blocked
-        again that far out and the route is lost: stop it (RouteError) so the
-        trip can start over instead of walking blind.
+        walk whose view stands still for a second is blocked. Natro's routes
+        press into walls on purpose to line up, often with tens of tiles to
+        spare (pine tree's walk home: 34 of 75 left), so a block never stops
+        the route. With more than ``BLOCKED_RETRY_TILES`` still to go it
+        backs off a tile, steps a tile sideways and walks the rest, in case
+        something small was in the way; blocked again, it steps back in line
+        and the step ends where pressing on would have left it.
         """
         watch = getattr(self, "_hooks", {}).get("watch")
         if watch is None or not MOVE_KEYS & {k.lower() for k in keys}:
             mover.hold(keys, secs)
             return
         tile = STUDS_PER_TILE / walkspeed
+        moves = [k.lower() for k in keys if k.lower() in MOVE_KEYS]
+        side = "d" if {"w", "s"} & set(moves) else "w"
         left = secs
         for attempt in (1, 2):
             guard, before = watch(), mover.guard
@@ -269,21 +272,28 @@ class Route:
             mover.guard = both
             try:
                 mover.hold(keys, left)
-                return
+                blocked = False
             except Blocked as stop:
                 left = max(0.0, left - stop.walked)
+                blocked = True
             finally:
                 mover.guard = before
+            if attempt == 2:
+                if blocked:
+                    log.info("Blocked again on route %s step %d; carrying on from here.",
+                             self.name, self._step_no)
+                mover.hold([_OPPOSITE[side]], tile)
+                return
+            if not blocked:
+                return
             to_go = left / tile
             log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go.",
                      self.name, self._step_no, "+".join(keys), to_go, secs / tile)
             if to_go < BLOCKED_RETRY_TILES:
                 return
-            if attempt == 2:
-                raise RouteError(f"Blocked twice on route {self.name} step {self._step_no}")
-            mover.hold([_OPPOSITE[k.lower()] for k in keys if k.lower() in MOVE_KEYS], tile)
-            side = "d" if {"w", "s"} & {k.lower() for k in keys} else "w"
+            mover.hold([_OPPOSITE[k] for k in moves], tile)
             mover.hold([side], tile)
+            left += tile
 
     def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
                    names: dict) -> None:
