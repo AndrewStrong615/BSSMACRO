@@ -238,12 +238,25 @@ def test_zooms_out_after_landing_under_a_plant():
     ("clover", 6300),       # blue flower's flowers in the first looks hid that we were too close
     ("blue flower", 6402),  # the usual spot lay past the part of the field we had seen
     ("spider", 6401),       # held by the field's side; the zoom read a hair different each look
+    ("coconut", 6401),      # stood under a palm, and up close one red flower looked like another field
 ])
 def test_everything_hard_at_once(field, seed):
     world = sim.World.live(beside=20.0, near=1.2, haste_every=4.0, haste=9, haste_unseen=0.2,
                            see_seconds=0.27, picture_lag=0.06, hiccups=0.02)
     score = sim.run_trip(field, world=world, minutes=0.6, seed=seed)
     assert not score.left and not score.astray, score.story
+
+
+@pytest.mark.parametrize("field, ended_in, seed", [
+    ("mushroom", "clover", 7), ("strawberry", "spider", 9), ("rose", "bamboo", 12),
+    ("blue flower", "strawberry", 8)])
+def test_notices_that_the_way_here_ended_in_another_field(field, ended_in, seed, caplog):
+    # Blocked on its way to mushroom, it gathered elsewhere for 80 seconds (live, Dec 23).
+    caplog.set_level("INFO")
+    world = sim.World.live(missed=ended_in, night=0.0)
+    score = sim.run_trip(field, world=world, minutes=0.5, seed=seed)
+    assert score.lost and score.seconds < 12.0
+    assert "the way here ended in another field" in caplog.text
 
 
 def test_haste_that_builds_up_on_the_way():

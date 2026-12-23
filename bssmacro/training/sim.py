@@ -89,6 +89,7 @@ class World:
     land: bool = False              # the real fields with what lies round them, see lands.py
     key_lag: float = 0.0            # time from a key press until the game moves us
     beside: float = 0.0             # land this far outside the field at most, where a way in is
+    missed: str = ""                # the field the route really ends in, if it isn't the right one
     picture_lag: float = 0.0        # how old a screenshot is when we get it
     near: float = 1.0               # how many times too close the camera stands until we zoom out
     hiccups: float = 0.0            # share of looks that take up to a second longer
@@ -215,6 +216,7 @@ class PretendField(TokenDetector):
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.cfg, self.world, self.rng, self.seed = cfg, world, random.Random(seed), seed
+        self.name = name
         self.arrived = True             # been on the field yet?
         rng = self.rng
         w, d = constants.FIELDS[name]["size"]
@@ -359,7 +361,9 @@ class PretendField(TokenDetector):
         m = int(self.margin / STUDS_PER_PIXEL)
         fz, fx = nz - 2 * m, nx - 2 * m
         tile = constants.STUDS_PER_FLOWER / STUDS_PER_PIXEL
-        petals = np.array([(230, 235, 225), (60, 85, 215), (215, 45, 40)], np.uint8)
+        white, blue, red = (230, 235, 225), (60, 85, 215), (215, 45, 40)
+        petals = np.array({"red": (white, red, red), "blue": (white, blue, blue)}.get(
+            constants.FIELDS[self.name]["color"], (white, blue, red)), np.uint8)
         colour = petals[rng.integers(0, 3, (int(fz // tile) + 1, int(fx // tile) + 1))]
         field = np.empty((fz, fx, 3), np.uint8)
         field[:] = (58, 150, 72)
@@ -634,7 +638,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     world = world or World()
     if world.land:
         from .land import LandField
-        pretend = LandField(name, cfg, world, seed)
+        pretend = LandField(world.missed or name, cfg, world, seed)
     else:
         pretend = PretendField(name, cfg, world, seed)
     control = Control(clock=pretend.now, sleeper=pretend.sleep)
