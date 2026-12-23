@@ -347,7 +347,7 @@ class Roamer:
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
     CLOSE = CLOSE
     FIND = 1.7              # ... and more than this, too little is in sight to look for them
-    NOT_OUT = 1.1           # the camera isn't zoomed out all the way if every look is this close
+    NOT_OUT = 1.05          # the camera isn't zoomed out all the way if every look is this close
     ZOOM_LOOKS = 6          # ... for this many in a row, all alike (a plant pushes it in and out)
     ZOOM_SECONDS = 1.0      # then zoom out for so long
     BLIND = 0.7             # seconds without a look before we stop and wait for one

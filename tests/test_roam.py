@@ -1116,3 +1116,13 @@ def test_the_way_to_a_ring_starts_where_a_key_takes_hold(monkeypatch):
     monkeypatch.setattr(Precision, "plan", _plan)
     sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
     assert off and max(off) < 0.01
+
+
+def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
+    # Even when zooming out does nothing.
+    from bssmacro.training import land
+
+    closer = land.LandField._closer
+    monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
+    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6000)
+    assert score.taken >= 15 and not score.left
