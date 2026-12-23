@@ -144,10 +144,12 @@ def test_the_log_counts_the_tokens_we_really_took(caplog):
     # us after a turn. A quarter of the tokens taken were noticed, twice as many
     # tokens looked like as few as before, and we turned back for the rest.
     caplog.set_level("INFO")
-    real = sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=3000).taken
-    line = next(r.getMessage() for r in caplog.records if "Trip check" in r.getMessage())
-    logged = int(re.search(r"separate tokens \d+, taken (\d+)", line)[1])
-    assert real >= 25 and 0.55 * real <= logged <= 1.1 * real
+    # One trip alone swings between 48% and 77% with the seed, so three together.
+    real = sum(sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s).taken
+               for s in (3000, 3001, 3002))
+    lines = [r.getMessage() for r in caplog.records if "Trip check" in r.getMessage()]
+    logged = sum(int(re.search(r"separate tokens \d+, taken (\d+)", line)[1]) for line in lines)
+    assert len(lines) == 3 and real >= 75 and 0.55 * real <= logged <= 1.1 * real
 
 
 def test_a_token_counts_once_and_a_fake_is_dropped():

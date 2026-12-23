@@ -51,6 +51,8 @@ class FieldMap:
     BLOCK_SECONDS = 60.0
     ODD_LOOKS = 20      # looks in a row (about 2 s) that don't fit before starting over
 
+    PLAIN = 0.85        # share of a look that must fit the edges to tell our place by them
+    CLEAR = 0.04        # and how much better than anywhere else
     TWIN = 150          # squares of flowers that make a field of their own
     BESIDE = 30.0       # studs from where we landed to a field we may have meant
     SETTLING = 60       # looks after which the field we're on is ours, whatever its colour
@@ -193,6 +195,39 @@ class FieldMap:
                           ((up & known, 1, 40), (~up & known, -1, 100)) if k.sum() >= least]
                 best = max(best, min(shares, default=1.0))
         return best
+
+    def place(self, ground, shape, near: tuple[float, float], reach: float) -> tuple[float, float] | None:
+        """Where a look within ``reach`` studs of ``near`` was taken, to a
+        square, going by the field's edges in it, or None if several places
+        fit. For fields where the flowers all look alike: below spider's edge
+        we didn't know our place for 15 s, with three of its sides in sight
+        (simulator)."""
+        cv2 = vision.cv2
+        if cv2 is None:
+            return None
+        _, _, mean, seen = self._spread((*ground, shape), near)
+        plain = seen & (np.abs(mean) > 0.5)
+        if not plain.any():
+            return None
+        rows, cols = np.nonzero(plain.any(axis=1))[0], np.nonzero(plain.any(axis=0))[0]
+        part = slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)
+        n = max(3, int(reach / CELL))
+        votes = np.pad(self.votes, n)[rows[0]:rows[-1] + 1 + 2 * n, cols[0]:cols[-1] + 1 + 2 * n]
+        ups, downs = ((plain & (mean * sign > 0))[part].astype(np.float32) for sign in (1, -1))
+        known = [(votes * sign > 1.0).astype(np.float32) for sign in (1, -1)]
+        fits = []
+        for ours, right, wrong in ((ups, *known), (downs, *known[::-1])):
+            good, bad = (cv2.matchTemplate(k, ours, cv2.TM_CCORR) for k in (right, wrong))
+            many = good + bad >= max(60.0, 0.5 * float(ours.sum()))
+            fits.append(np.where(many, good / np.maximum(good + bad, 1.0), 0.0))
+        fit = np.minimum(*fits)
+        i, j = np.unravel_index(int(fit.argmax()), fit.shape)
+        best = float(fit[i, j])
+        rest = fit.copy()
+        rest[max(0, i - 2):i + 3, max(0, j - 2):j + 3] = 0
+        if best < self.PLAIN or float(rest.max()) > best - self.CLEAR:
+            return None
+        return near[0] + (j - n) * CELL, near[1] + (i - n) * CELL
 
     def _pick_twin(self, frame, xs, ys, flat, ok) -> None:
         """With two fields in sight, make sure ours is the one we're in.
