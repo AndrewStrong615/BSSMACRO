@@ -1232,15 +1232,16 @@ def test_an_amulet_popup_is_closed_with_keep_old(make_game):
     assert clicks == [(x, y)]
 
 
-def test_a_walk_home_that_ends_off_the_hive_row_gives_up_at_once(make_game, caplog):
-    """Live (round all11) pineapple's and bamboo's walks home ended with no
-    hive in sight and searched there for 180 s."""
+def test_a_walk_home_with_no_hives_in_sight_is_noted_but_still_searched(make_game, caplog, monkeypatch):
+    """Live (round all13, strawberry) a camera inside a grey wall by the shop
+    read as off the row; resetting then threw away a good walk home."""
     import logging
 
     game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
     game.watch_blocks = True
-    started = game.control.now()
-    with caplog.at_level(logging.WARNING):
-        assert game.find_own_hive() is False
-    assert "ended off the hive row" in caplog.text
-    assert game.control.now() - started < 5.0
+    swept = []
+    monkeypatch.setattr(game, "_sweep_row_from_ramp_end", lambda: swept.append(1) or True)
+    with caplog.at_level(logging.INFO):
+        assert game.find_own_hive() is True
+    assert "may have ended off the hive row" in caplog.text
+    assert swept

@@ -707,10 +707,14 @@ class Game:
     def _search_for_hive(self, tiles) -> bool:
         if self.at_own_hive():
             return True
+        # Live (round all13, strawberry) the camera stood inside a grey wall
+        # by the shop, right by the hive row, and this called it lost; the
+        # reset threw away a walk home that was in the right place. Until it
+        # can tell those apart it only notes it and the search goes on.
         if self._off_the_hive_row():
-            log.warning("The walk home ended off the hive row; resetting.")
-            self.stats.add("walks home ended off the row")
-            return False
+            log.info("The walk home may have ended off the hive row (no hives in sight); "
+                     "searching anyway.")
+            self.stats.add("walks home maybe off the row")
         if self._sweep_row_from_ramp_end():
             return True
         if self._saw_cannon and not self._cannon_walk_tried:
