@@ -692,9 +692,11 @@ def test_the_pad_sweep_lines_up_on_the_hive_wall_again(make_game, monkeypatch):
     assert not game._sweep_row_from_ramp_end()
     walls = holds.count(("w",))
     row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
-    per_pass = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1 \
-        + int((2 * row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
-    assert walls >= 1 + 2 * per_pass - 2       # the first line-up, then again in every sweep
+    # Each sweep lines up along the row only; live (round all13) a line-up
+    # past hive 1, by the red cannon, walked into the passage behind it.
+    per_sweep = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
+    per_pass = 2 * per_sweep
+    assert 1 + 2 * per_pass - 4 <= walls <= 1 + 2 * per_pass
 
 
 def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypatch):

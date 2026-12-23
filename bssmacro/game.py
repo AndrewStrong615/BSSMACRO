@@ -1005,7 +1005,11 @@ class Game:
                     quiet = PAD_HINT_QUIET
                     if near_pad(depth):
                         return True
-                if walked >= again:
+                # Live (round all13: pepper, dandelion, pine tree) a line-up
+                # past hive 1, beside the red cannon, walked into the passage
+                # behind it and the search spent its time there. Line up on
+                # the row only.
+                if again <= walked <= row:
                     if line_up(depth):
                         return True
                     again += HIVE_SPACING_TILES
