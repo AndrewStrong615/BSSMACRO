@@ -1217,6 +1217,7 @@ def _around(a: np.ndarray) -> np.ndarray:
 
 ZOOM_WIDTH = 640        # pixels across the picture the zoom is read from
 ZOOM_STEPS = 1.0, 1.45, 2.1, 3.05      # how much smaller to make it, to suit bigger flowers
+ZOOM_FARTHEST = 4.4     # ... as close as the camera ever gets
 ZOOM_BELOW = 0.5        # ... and how much bigger, for a field far below us
 
 FLOWER_STEPS = 112      # how far, in those pixels, to look for the next flowers
@@ -1246,6 +1247,13 @@ def zooms_told(flat: np.ndarray) -> tuple[list[float], bool]:
             usual = max((c for c, z in found if abs(z - 1.0) < 0.06), default=0.0)
             if usual >= 0.08 and usual >= 0.9 * max(found)[0]:
                 return [1.0], True
+    # Right under a palm the camera is five times too close. Not looked for, it
+    # passed for as usual, and all in sight for coconut's field (simulator).
+    if not usual:
+        c, z = max(((c, z * ZOOM_FARTHEST) for c, z in _flower_steps(flat, int(ZOOM_WIDTH / ZOOM_FARTHEST))),
+                   default=(0.0, 1.0))
+        if c >= 0.25 and 4.0 < z < 5.7 and c >= 1.3 * max([q for q, y in found if y <= 4.0], default=0.0):
+            return [float(z)], True
     # Two or three steps between the flowers of a field far below us pass for
     # one of bigger flowers: strawberry's seen from cactus, and bamboo's from
     # the ledge the cannon dropped us on (Dec 22). The camera isn't close then.

@@ -109,7 +109,7 @@ _HOME = re.compile(r"Travelling: .+_to_hive(?: \(cannon\))?$")
 _CHECK = re.compile(r"Trip check .+?: tokens taken (\{.*?\});(?:.*standing still ([\d.]+) s)?")
 _SEPARATE = re.compile(r"; separate tokens (\d+), taken (\d+)")
 _DIED = "died or was thrown out of the field"
-_WHY_LOST = (("No flowers in sight", _DIED), ("Died: ", _DIED),
+_WHY_LOST = (("No flowers in sight", _DIED), ("Died: ", _DIED), ("Never found our place", _DIED),
              ("Lost sight of the flowers", "fell or lost its place"),
              ("we're in another field", "fell into another field"),
              ("Can't read the screen", "couldn't read the screen"))

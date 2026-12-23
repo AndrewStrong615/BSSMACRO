@@ -359,6 +359,7 @@ class Roamer:
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
+    LEANING = 2.0           # flowers whose middle is nearer than this many studs lie all round us
     CLOSED_IN = 2.0         # zoomed in this far there may be no flowers to see (a giant mushroom's cap)
     DIM = 6.0               # studs round where the camera closed in and we lost our place to keep off
     WAIT = 1.5              # seconds we stand waiting for a look that tells our place
@@ -383,6 +384,7 @@ class Roamer:
     UNMOVED = 0.9           # how alike two looks in a row are when nothing moved
     NO_USE = 4              # goes at walking out from under a leaf before another way is tried
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
+    BEARINGS = 20.0         # seconds without that many: this isn't the field (at most 11, simulator)
     ROOM = 60               # squares of field we must know to walk about on it
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
@@ -407,7 +409,7 @@ class Roamer:
     SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
     PATIENCE = 8.0          # seconds a drop in haste is doubted, unless the walking shows it
-    FAST = 50.0             # studs a second from which we keep another square off the edge
+    FAST = 40.0             # studs a second from which we keep another square off the edge
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
@@ -476,6 +478,11 @@ class Roamer:
         self.began_under = False                    # did the first look have a leaf over it?
         self.drifted = False                        # is where we landed no longer where we think?
         self.good_looks = 0                         # clear ones that showed our place
+        self.placed_looks = 0                       # ... those with the camera a step too close as well
+        self.by_edges: tuple[float, float] | None = None    # how far off its edges put us, last look
+        self.been_in = False                        # on the field, whether or not we landed on it
+        self.no_bearings = now                      # when we last had enough of those
+        self.fitting = 0.0                          # how well they usually fit the mosaic
         self.golds: deque = deque(maxlen=12)            # honey-gold in each look without our place
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
         self.under_legs = 0                             # how often that has changed nothing in sight
@@ -793,6 +800,16 @@ class Roamer:
         # A leaf right over us goes nowhere when we do, so it isn't a place.
         at = self.mosaic.find(look.picture, guess, reach, look.zoom) \
             if self._flowers_in(look) >= self.BARE else None
+        fit = self.mosaic.fit
+        if look.zoom < self.CLOSE and fit < self.fitting - 0.25 \
+                and self._flowers_in(look) >= self.BARE:
+            # Every look fits by 0.9 and this one by 0.5: we're somewhere else.
+            # On mountain top two tiles off was past where we looked, and the
+            # walk home began there (simulator).
+            wide = self.mosaic.find(look.picture, guess, reach + 8.0, look.zoom)
+            if wide is not None and self.mosaic.fit >= self.fitting - 0.1 \
+                    and self._fits(look, wide):
+                at, fit = wide, self.mosaic.fit
         odd = None              # where the flowers put us, but not the edges
         if at is not None and not self._fits(look, at):
             at, odd = None, at
@@ -852,8 +869,18 @@ class Roamer:
             by = self.map.place(look.ground, look.flat.shape, guess, 60.0)
             if by is not None:
                 at = self.mosaic.find(look.picture, by, 6.0, look.zoom)
-                if at is None:
+                # Far off and with other flowers than there, one look won't do: a
+                # bee's star lay over pumpkin's, we took ourselves for 40 studs up
+                # the field, and walked off its lower edge (live, Dec 23).
+                off = by[0] - x, by[1] - z
+                before, self.by_edges = self.by_edges, off
+                if at is None and (math.hypot(*off) < 12.0 or before is not None
+                                   and math.dist(before, off) < 6.0):
                     at, guessed = by, True
+            else:
+                self.by_edges = None
+        else:
+            self.by_edges = None
         self.odd = 0 if odd is None or at is not None else self.odd + 1
         if self.odd >= self.map.ODD_LOOKS:
             # Again and again: then it's the map that is wrong.
@@ -900,7 +927,11 @@ class Roamer:
         if guessed:
             return
         self.mosaic.add(look.picture, at)
-        self.good_looks += look.zoom < self.CLOSE and self._flowers_in(look) >= 0.2
+        if look.zoom < self.CLOSE and fit >= self.mosaic.MATCH:
+            self.fitting += 0.2 * (fit - self.fitting)
+        flowers = self._flowers_in(look) >= 0.2
+        self.good_looks += look.zoom < self.CLOSE and flowers
+        self.placed_looks += look.zoom < self.CLOSED_IN and flowers
         if look.middle is not None and len(self.middles) < 25:
             self.middles.append((at[0] + look.middle[0], at[1] + look.middle[1]))
         if far >= 1.5 and fresh and (same_way or far >= 5.0):
@@ -1139,6 +1170,7 @@ class Roamer:
             # among them made it another field: we left coconut for it (simulator).
             sign = None if self.map.colour == "white" and look.zoom >= self.CLOSE else look.red
             self._lost(sign, self.tracked, now)
+            self._get_bearings(now)
             self._feet(look.off, now)
         self._walls(now)
         self._dangers(look, pose, now)
@@ -1261,6 +1293,17 @@ class Roamer:
         if len(shown) < self.ARRIVALS / 4 or abs(np.median(shown) - usual) > self.WRONG:
             from .gather import OFF_FIELD_REASON, LeaveField
             log.info("These aren't %s's flowers: the way here ended in another field.", self.field)
+            raise LeaveField(OFF_FIELD_REASON)
+
+    def _get_bearings(self, now: float) -> None:
+        """Killed as we landed on coconut, we walked about between the hives for
+        three minutes: the pads and leaves there passed for flowers, and a look
+        now and then for a place we knew (live, Dec 23)."""
+        if self.placed_looks >= self.GOOD_LOOKS or not self.had_flowers:   # none read at all: no telling
+            self.no_bearings = now
+        elif now - self.no_bearings > self.BEARINGS:
+            from .gather import OFF_FIELD_REASON, LeaveField
+            log.info("Never found our place here: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
 
     def _lost(self, sign: float | None, located: bool, now: float) -> None:
@@ -1439,8 +1482,10 @@ class Roamer:
         """Are we off the field? The path back is just the next path."""
         # Where the map has us counts only if we know our place: on pineapple
         # we walked about on the grass, sure to be in the field (Dec 22).
-        off = score >= vision.OFF_FIELD_SCORE \
-            and not (self.tracked and self.map.on_field(*self.mover.offset)) and not self._on_rim()
+        grass = score >= vision.OFF_FIELD_SCORE
+        on = self.tracked and self.map.on_field(*self.mover.offset)
+        off = grass and not on and not self._on_rim()
+        self.been_in |= on and not grass
         self.off_looks = self.off_looks + 1 if off else 0
         if self.off_looks < 2:
             if not off:
@@ -1449,6 +1494,11 @@ class Roamer:
         if self.off_since is None:
             self.off_since = now
             self.replan = True
+            if not self.been_in:
+                # The way to cactus ends just below it, and going in from there
+                # was put down as a step off its edge (live, Dec 23).
+                log.info("Landed beside the field; walking in from (%.0f, %.0f).", *self.mover.offset)
+                return
             if self.counters is not None:
                 self.counters.trips += 1
             self.game.stats.add("off-field returns")
@@ -1699,7 +1749,8 @@ class Roamer:
             self.under = None
             return []
         if self.under is None or math.dist(here, self.under) < 3.0:
-            way = self._flowers_way()
+            # On our way out we turn only for flowers that plainly lie to one side.
+            way = self._flowers_way(self.LEANING if self.under_way != (0.0, 0.0) else 0.0)
             before, self.under_view = self.under_view, (self.map.view[0] > 0).copy()
             same = before is not None and before.shape == self.under_view.shape \
                 and float((before != self.under_view).mean()) < 0.01
@@ -1716,6 +1767,10 @@ class Roamer:
                 # From under a leaf beside clover only blue flower was in sight.
                 # We went there, off the ledge, and stayed all trip (simulator).
                 way = self._to_middle(here)
+            elif way is None and self.under_way != (0.0, 0.0):
+                # Flowers all round now: straight on gets us out soonest. Any way
+                # at all led back, and off coconut's edge (simulator).
+                way = self.under_way
             elif way is None:   # nothing in sight, or all round: any way will do
                 a = self.rng.uniform(0.0, math.tau)
                 way = math.cos(a), math.sin(a)

@@ -482,7 +482,7 @@ def closer(img, times):
     return cv2.warpAffine(img, move, (w, h))
 
 
-@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5])
+@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5, 5.0])
 def test_a_camera_pushed_in_close_is_noticed(times):
     flat = field_frame(-80, 80, 80, -80)
     seen_as = vision.zooms(closer(flat, times))[0]
@@ -1017,6 +1017,30 @@ def _walker(clock, field="mushroom", walkspeed=33.0):
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at = (0.0, 0.0), 0.0
     return r
+
+
+def test_walking_in_from_beside_the_field_is_no_step_off_it(caplog):
+    from types import SimpleNamespace
+
+    from bssmacro.core import vision
+
+    caplog.set_level("INFO")
+    r = _walker([0.0])
+    r.game.stats = SimpleNamespace(add=lambda what: None)
+    r.counters = SimpleNamespace(trips=0)
+    grass, flowers = vision.OFF_FIELD_SCORE + 1, 0.0
+
+    def feet(at, *scores):
+        r.mover.offset, r.tracked = at, True
+        for s in scores:
+            r._feet(s, 0.0)
+
+    feet((0.0, 75.0), grass, grass)         # the way there ended below the field
+    assert "Landed beside the field" in caplog.text and "Off the field" not in caplog.text
+    assert r.counters.trips == 0 and r.replan
+    feet((0.0, 0.0), flowers, flowers)
+    feet((0.0, 75.0), grass, grass)         # and this time we did walk off it
+    assert "Off the field at (0, 75)" in caplog.text and r.counters.trips == 1
 
 
 def test_haste_the_buff_bar_doesnt_show_is_seen_in_our_steps():
