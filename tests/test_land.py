@@ -138,6 +138,9 @@ def test_rings_glow_at_night():
     ("spider", 902, 1.0, {}, "the flowers all look alike there, and it didn't know its place for 15 s"),
     ("pine tree", 912, 0.15, SLOW, "ran on by a place reckoned while the last look had shown the edge"),
     ("pine tree", 914, 0.15, SLOW, "the same, over the top edge"),
+    ("pine tree", 2003, 0.15, SLOW, "didn't see its haste, and the first steps were twice as long as it thought"),
+    ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
+    ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
     score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
