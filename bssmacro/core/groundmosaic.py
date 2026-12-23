@@ -30,6 +30,7 @@ class GroundMosaic:
     TILE = 2.5          # studs round the best place that count as the same place
 
     def __init__(self) -> None:
+        self.fit = 0.0              # how well the last look we searched for fitted, 1 = the same
         self.per_px = vision.view()["studs_per_pixel"] * 2560 / WIDTH
         self.clear()
 
@@ -135,6 +136,7 @@ class GroundMosaic:
         clear = self.CLEAR
         if alike[i, j] < 0.6:
             clear += 0.15 * (zoom - 1.0) * min(1.0, max(0.0, reach - 8.0) / 20.0)
+        self.fit = float(alike[i, j])
         if float(alike[i, j]) < self.MATCH or best < clear * float(rest.max()):
             return None
 
