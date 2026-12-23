@@ -355,6 +355,30 @@ def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
     return bool(text.sum() >= min_text)
 
 
+def prompt_text_mask(frame: np.ndarray) -> np.ndarray | None:
+    """The white text pixels of the prompt box at full size, or None.
+
+    Two looks at the same prompt give the same mask; another prompt's words
+    give another. A small grey copy of the area can't tell them apart: its
+    sparse samples mostly miss the thin letters.
+    """
+    region = _prompt_region(frame)
+    box = _prompt_box(region) if region.size else None
+    if box is None:
+        return None
+    y0, y1, x0, x1, _ = box
+    return _text_mask(region[y0:y1 + 1, x0:x1 + 1])
+
+
+def same_prompt_text(a: np.ndarray | None, b: np.ndarray | None,
+                     tolerance: float = 0.1) -> bool:
+    """True when two prompt text masks hold the same words."""
+    if a is None or b is None or a.shape != b.shape:
+        return False
+    letters = max(int(a.sum()), int(b.sum()), 1)
+    return int(np.logical_xor(a, b).sum()) <= tolerance * letters
+
+
 def _text_mask(region: np.ndarray, tolerance: int = 6) -> np.ndarray:
     return (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
             <= tolerance)
@@ -1381,4 +1405,13 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \
         | ((r > 105) & (b > 135) & (g < 0.86 * b) & (r > 0.65 * b) & (r < 1.02 * b) & (g > 70))
     ground[share(goo) >= 0.6] = 1.0
+    # By night the top of a blue wall over grass passes for flowers, and the
+    # grass itself is unknown: that made it field up to the wall, and we walked
+    # 12 studs off blue flower (simulator). No flower fills 7 by 7 blocks,
+    # however close the camera is pushed in.
+    if cv2 is not None and level < 110:
+        wall = (std <= FLAT_STD) & (np.maximum(mr, mb) > 1.2 * np.maximum(mg, np.minimum(mr, mb)))
+        wall = cv2.morphologyEx(wall.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        beside = cv2.dilate(wall, np.ones((3, 3), np.uint8)) > 0
+        ground[beside & (ground > 0)] = -1.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block

@@ -37,6 +37,17 @@ def test_live_rings_are_told_from_goo_and_balloons(n):
         assert math.hypot(r.x - 570, r.y - 370) < 6
 
 
+@pytest.mark.parametrize("zoom", [1.08, 1.29, 1.45])
+def test_rings_are_found_with_the_camera_too_close(zoom):
+    # Live it stayed 1.29 times too close for a whole trip on cactus (Dec 23).
+    from bssmacro.core.rings import find_rings
+
+    move = np.float32([[zoom, 0, 570 * (1 - zoom)], [0, zoom, 370 * (1 - zoom)]])
+    for n, colour in enumerate(PIECES):
+        close = cv2.warpAffine(_screen(n), move, (1280, 764), flags=cv2.INTER_CUBIC)
+        assert [r.colour for r in find_rings(close, zoom)] == ([colour] if colour else []), n
+
+
 def test_a_ring_is_placed_by_the_overview_cameras_scale(monkeypatch):
     from bssmacro.core.rings import Ring, studs_from_us
 

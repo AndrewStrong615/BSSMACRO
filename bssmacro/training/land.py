@@ -263,6 +263,8 @@ class LandField(PretendField):
     def _step(self, dt: float) -> None:
         was = self.level
         super()._step(dt)
+        if "o" in self._held():
+            self.near = max(1.0, self.near - dt)
         self.been.append((self.t, self.x, self.z, self.level))
         if not self.trail or self.t - self.trail[-1][0] >= 0.5:
             self.trail.append((self.t, self.x, self.z))
@@ -389,7 +391,7 @@ class LandField(PretendField):
         # The screenshot shows a moment ago.
         _t, x, z, level = next((b for b in reversed(self.been)
                                 if b[0] <= self.t - self.world.picture_lag), self.been[0])
-        self.zoom = zoom = self._closer(x, z, level)
+        self.zoom = zoom = max(self.near, self._closer(x, z, level))
         cam = CAMERA / zoom
         fx, fz = x, z - cam * vision.OVERVIEW_TILT      # what's right below the camera
         ox, oy = ANCHOR[0] * W, ANCHOR[1] * H

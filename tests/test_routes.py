@@ -607,3 +607,50 @@ def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
         assert not check(game.grab())
         clock.sleep(0.25)
     assert "space" in pressed
+
+
+def test_the_same_prompt_is_read_only_once(make_game):
+    """Live (round all5) the hive search read the Black Bear's prompt at
+    every step and ran out of time; the same prompt box is read once."""
+    from bssmacro.core import vision
+    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
+    game = make_game(frame_fn=lambda: f)
+    reads = []
+    game.read_text = lambda img: reads.append(1) or "Talk to Black Bear"
+    assert not game.at_own_hive(f)
+    assert not game.at_own_hive(f.copy())
+    assert len(reads) == 1
+    # The same words over other scenery are the same prompt.
+    g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
+    assert not game.at_own_hive(g)
+    assert len(reads) == 1
+
+
+def test_a_new_prompt_over_the_same_scenery_is_read(make_game, monkeypatch):
+    """A small grey copy of the box can't tell "Claim Hive" from "Make
+    Honey" over the same hive wall; a cache keyed on it would walk past our
+    own hive when the template misses."""
+    from bssmacro.core import vision
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
+    claim = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
+    make = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=False, make=True)
+    game = make_game(frame_fn=lambda: claim)
+    frames = []
+    game.read_text = lambda img: frames.pop()
+    frames.append("Claim Hive")
+    assert not game.at_own_hive(claim)
+    frames.append("Make Honey")
+    assert game.at_own_hive(make)
+    assert not frames
+
+
+def test_a_search_stuck_against_a_wall_steps_off_it(make_game):
+    """Live (round all6, pineapple) the pad search pressed against a block
+    by the end hive until its time ran out."""
+    game = make_game()
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+    game._scan_step("a", tiles)
+    assert "s" not in game.inp.pressed_keys()
+    game._scan_step("a", tiles)
+    assert "s" in game.inp.pressed_keys()
