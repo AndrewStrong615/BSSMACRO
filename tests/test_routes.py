@@ -974,3 +974,39 @@ def test_two_plain_misses_still_give_up(make_game, monkeypatch):
     monkeypatch.setattr(game, "field_colour", lambda f: False)
     assert not game.go_to_field("clover")
     assert len(calls) == 2
+
+
+def _bamboo_rescue_game(make_game, monkeypatch, in_field_after_rescue):
+    game = _cannon_game(make_game, {"on": True})
+    played = []
+    real_play = game._play
+
+    def play(route):
+        played.append(route.name)
+        return real_play(route)
+
+    monkeypatch.setattr(game, "_play", play)
+    monkeypatch.setattr(game, "field_colour", lambda name: None)
+    monkeypatch.setattr(game, "_on_flowers", lambda name: True)
+    monkeypatch.setattr(game, "_in_a_field_after_landing", lambda: False)
+    monkeypatch.setattr(game, "in_a_field",
+                        lambda: in_field_after_rescue and any(n.endswith("_rescue") for n in played))
+    resets = []
+    monkeypatch.setattr(game, "reset_character", lambda *a, **k: resets.append(1))
+    return game, played, resets
+
+
+def test_a_short_bamboo_cannon_landing_is_rescued(make_game, monkeypatch):
+    """Live (rounds all7, all12, all15) bamboo's glide landed short on the
+    Blue HQ pad; a step off the pad reaches the field without a reset."""
+    game, played, resets = _bamboo_rescue_game(make_game, monkeypatch, True)
+    assert game.go_to_field("bamboo") is True
+    assert played == ["hive_to_bamboo_cannon", "hive_to_bamboo_cannon_rescue"]
+    assert len(resets) <= 1     # only the reset before the trip
+
+
+def test_the_landing_rescue_is_played_once_then_the_walk(make_game, monkeypatch):
+    game, played, resets = _bamboo_rescue_game(make_game, monkeypatch, False)
+    assert game.go_to_field("bamboo") is False
+    assert played.count("hive_to_bamboo_cannon_rescue") == 1
+    assert "hive_to_bamboo" in played
