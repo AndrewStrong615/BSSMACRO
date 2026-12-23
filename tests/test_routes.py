@@ -692,9 +692,48 @@ def test_the_pad_sweep_lines_up_on_the_hive_wall_again(make_game, monkeypatch):
     assert not game._sweep_row_from_ramp_end()
     walls = holds.count(("w",))
     row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
-    per_pass = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1 \
-        + int((2 * row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
-    assert walls >= 1 + 2 * per_pass - 2       # the first line-up, then again in every sweep
+    # Each sweep lines up along the row only; live (round all13) a line-up
+    # past hive 1, by the red cannon, walked into the passage behind it.
+    per_sweep = int((row - game_mod.HIVE_REALIGN_FIRST_TILES) // game_mod.HIVE_SPACING_TILES) + 1
+    assert 1 + 2 * per_sweep - 2 <= walls <= 1 + 2 * per_sweep   # a sweeps only
+
+
+def _sweep_holds(make_game, monkeypatch):
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append((tuple(keys), s)) or real(keys, s))
+    game._sweep_row_from_ramp_end()
+    return game, holds
+
+
+def test_the_d_sweep_never_lines_up(make_game, monkeypatch):
+    """Live (round all13) the d sweep overshot the ramp end and a line-up by
+    the red cannon walked into the passage behind it."""
+    _, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_s = keys.index(("s",))
+    first_a = keys.index(("a",))
+    assert ("w",) not in keys[first_s:first_a]
+
+
+def test_the_a_sweep_stops_lining_up_past_the_row(make_game, monkeypatch):
+    from bssmacro import game as game_mod
+    game, holds = _sweep_holds(make_game, monkeypatch)
+    keys = [k for k, _ in holds]
+    first_a = keys.index(("a",))
+    step = holds[first_a][1]
+    walked, last_wall = 0.0, None
+    for k, _ in holds[first_a:]:
+        if k == ("a",):
+            walked += game_mod.HIVE_SCAN_STEP_TILES
+        elif k == ("w",):
+            last_wall = walked
+        if k == ("d",):
+            break
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    assert step > 0 and last_wall is not None and last_wall <= row + game_mod.HIVE_SCAN_STEP_TILES
 
 
 def test_the_pad_sweep_finds_our_hive_right_after_lining_up(make_game, monkeypatch):
@@ -764,3 +803,174 @@ def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, c
         assert game.go_to_field("clover")
     assert calls == ["hive_to_clover", "hive_to_clover"]
     assert "starting over" in caplog.text
+
+
+def test_a_search_stuck_again_and_again_escalates(make_game):
+    """Live (round all13, pine tree) one corner caught the search 21 times in
+    2.5 min: the same step round walked straight back into it. A second
+    stuck soon after jumps and goes round wider; a third in 30 s gives up on
+    the corner and lines up on the hive wall further along."""
+    game = make_game()
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+
+    def stuck_once():
+        game.inp.reset() if hasattr(game.inp, "reset") else None
+        start = len(game.inp.pressed_keys())
+        for _ in range(4):
+            game._scan_step("a", tiles)
+        return game.inp.pressed_keys()[start:]
+
+    first = stuck_once()
+    assert "space" not in first
+    second = stuck_once()
+    assert "space" in second
+    assert not getattr(game, "_scan_realign", False)
+    stuck_once()
+    assert game._scan_realign is True
+
+
+def _cannon_on_call(game, monkeypatch, n, walk_ok):
+    calls = {"look": 0, "walk": 0}
+
+    def at_own_hive(frame=None):
+        calls["look"] += 1
+        if calls["look"] >= n:
+            game._saw_cannon = True
+        return False
+
+    def walk():
+        calls["walk"] += 1
+        return walk_ok
+
+    monkeypatch.setattr(game, "at_own_hive", at_own_hive)
+    game._from_cannon_to_hive = walk   # gone (round all14, rose): must not be called
+    return calls
+
+
+def test_at_the_cannon_the_sweep_restarts_from_the_ramp_end(make_game, monkeypatch, caplog):
+    """Live (round all13, pine tree) the sweep climbed onto the red cannon's
+    platform and wandered behind it; (all14, rose) the old cannon-to-hive
+    walk from there ended in the shop. Back off, line up and sweep instead,
+    once a search."""
+    import logging
+
+    game = make_game()
+    calls = _cannon_on_call(game, monkeypatch, 4, True)
+    with caplog.at_level(logging.INFO):
+        game.find_own_hive()
+    assert calls["walk"] == 0
+    assert caplog.text.count("sweeping the row from the ramp end") == 1
+
+
+def test_our_pad_name_in_view_starts_a_slow_look_round(make_game, monkeypatch):
+    """Live (round all13, sunflower) the sweep stood by our pad, its name in
+    plain view, and moved on before "Make Honey" showed."""
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: len(game.inp.pressed_keys()) > 40
+                        and seen["n"] > 0)
+    seen = {"n": 0}
+
+    def in_view():
+        seen["n"] += 1
+        return True
+
+    monkeypatch.setattr(game, "_own_pad_in_view", in_view)
+    assert game._sweep_row_from_ramp_end() is True
+    assert seen["n"] >= 1
+
+
+def test_no_pad_template_means_no_hint(make_game):
+    game = make_game()
+    game.watch_blocks = True
+    game._pad_tpl = None
+    assert game._own_pad_in_view() is False
+
+
+def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    tpl = rng.integers(0, 255, (24, 194), dtype=np.uint8)
+    game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
+    game.watch_blocks = True
+    game._pad_tpl = tpl
+    assert game._own_pad_in_view() is False
+    frame = blank_frame(w=2560, h=1529, value=60).copy()
+    big = np.kron(tpl, np.ones((2, 2), dtype=np.uint8))
+    frame[800:848, 1000:1388] = big[..., None]
+    game.grab = lambda: frame
+    assert game._own_pad_in_view() is True
+
+
+def test_blocked_on_the_d_sweep_means_the_end_of_the_row(make_game, monkeypatch, caplog):
+    """Live (round all14, spider) the d sweep reached hive 1's side by the
+    red cannon, and stepping round it led into the passage behind it."""
+    import logging
+
+    game = make_game()          # a still view: every few steps look stuck
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    monkeypatch.setattr(game, "_off_the_hive_row", lambda: False)
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
+    with caplog.at_level(logging.INFO):
+        game._sweep_row_from_ramp_end()
+    assert "reached the end of the row" in caplog.text
+    first_a = holds.index(("a",))
+    assert holds[:first_a].count(("d",)) <= 4
+    assert ("d", "space") not in holds[:first_a]
+
+
+def test_blocked_past_the_row_on_the_a_sweep_ends_it(make_game, monkeypatch):
+    """Past the row the a sweep is at the shop end: stop there, don't step round."""
+    from bssmacro import game as game_mod
+    game = make_game()
+    game.watch_blocks = True
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: False)
+    row = game_mod.HIVE_SPACING_TILES * game_mod.HIVE_COUNT + 3.0
+    calls = []
+    real = game._scan_step
+
+    def scan(key, tiles, end_of_row=False):
+        calls.append((key, end_of_row))
+        return False
+
+    monkeypatch.setattr(game, "_scan_step", scan)
+    game._sweep_row_from_ramp_end()
+    a_calls = [e for k, e in calls if k == "a"]
+    steps_on_row = int(row // game_mod.HIVE_SCAN_STEP_TILES) + 1
+    first = a_calls[:int(2 * row // game_mod.HIVE_SCAN_STEP_TILES)]
+    assert not any(first[:steps_on_row - 1]) and all(first[steps_on_row + 1:])
+    assert real
+
+
+def test_a_blocked_walk_after_a_cannon_miss_gets_one_more_try(make_game, monkeypatch):
+    """Live (round all14, pine tree) the cannon missed, the walk was blocked,
+    and the field was given up with no further walk."""
+    from bssmacro.core.routes import RouteBlocked
+    game = make_game()
+    calls = []
+
+    def travel(route, walk=False):
+        calls.append(walk)
+        if len(calls) == 2:
+            raise RouteBlocked("Blocked on route hive_to_pine_tree step 11 (a) with 25.4 of "
+                               "60.0 tiles to go; starting over")
+        return True
+
+    arrived = iter([False, True])
+    monkeypatch.setattr(game, "travel", travel)
+    monkeypatch.setattr(game, "field_colour", lambda f: next(arrived))
+    assert game.go_to_field("clover")
+    assert len(calls) == 3
+
+
+def test_two_plain_misses_still_give_up(make_game, monkeypatch):
+    game = make_game()
+    calls = []
+    monkeypatch.setattr(game, "travel", lambda route, walk=False: calls.append(1) or True)
+    monkeypatch.setattr(game, "field_colour", lambda f: False)
+    assert not game.go_to_field("clover")
+    assert len(calls) == 2

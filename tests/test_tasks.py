@@ -1112,34 +1112,6 @@ def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
     assert keys[0] == "w" and keys.index("s") < keys.index("d")
 
 
-def test_find_own_hive_from_by_the_red_cannon(make_game, monkeypatch):
-    from bssmacro.core import vision
-
-    game = make_game()
-    state = {"down": False}
-    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: False)
-    monkeypatch.setattr(vision, "cannon_prompt_visible", lambda f: True)
-    real_sweep = game._sweep_row_from_ramp_end
-
-    def sweep():
-        if not state["down"]:   # the walk home's own sweep, before the cannon
-            assert real_sweep() is False
-            return False
-        return real_sweep()     # the cannon fallback reuses it
-
-    game._sweep_row_from_ramp_end = sweep
-    real_from_cannon = game._from_cannon_to_hive
-
-    def from_cannon():
-        state["down"] = True
-        return real_from_cannon()
-
-    game._from_cannon_to_hive = from_cannon
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: state["down"])
-    assert game.find_own_hive() is True
-    assert state["down"]
-
-
 def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
     from bssmacro.core import vision
 
@@ -1233,15 +1205,16 @@ def test_an_amulet_popup_is_closed_with_keep_old(make_game):
     assert clicks == [(x, y)]
 
 
-def test_a_walk_home_that_ends_off_the_hive_row_gives_up_at_once(make_game, caplog):
-    """Live (round all11) pineapple's and bamboo's walks home ended with no
-    hive in sight and searched there for 180 s."""
+def test_a_walk_home_with_no_hives_in_sight_is_noted_but_still_searched(make_game, caplog, monkeypatch):
+    """Live (round all13, strawberry) a camera inside a grey wall by the shop
+    read as off the row; resetting then threw away a good walk home."""
     import logging
 
     game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
     game.watch_blocks = True
-    started = game.control.now()
-    with caplog.at_level(logging.WARNING):
-        assert game.find_own_hive() is False
-    assert "ended off the hive row" in caplog.text
-    assert game.control.now() - started < 5.0
+    swept = []
+    monkeypatch.setattr(game, "_sweep_row_from_ramp_end", lambda: swept.append(1) or True)
+    with caplog.at_level(logging.INFO):
+        assert game.find_own_hive() is True
+    assert "may have ended off the hive row" in caplog.text
+    assert swept
