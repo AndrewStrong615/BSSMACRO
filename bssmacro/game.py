@@ -748,12 +748,25 @@ class Game:
         """
         if not self.watch_blocks:
             return False
-        best = 0.0
-        for i in range(3):
-            if i:
-                self.control.sleep(0.3)
-            best = max(best, vision.honey_gold(self.grab()))
-        return best < OFF_ROW_GOLD
+        def looks() -> float:
+            best = 0.0
+            for i in range(3):
+                if i:
+                    self.control.sleep(0.3)
+                best = max(best, vision.honey_gold(self.grab()))
+            return best
+
+        first = looks()
+        if first >= OFF_ROW_GOLD:
+            return False
+        # A camera inside a wall (round all13, strawberry) usually clears
+        # once we step off it: look again a tile back, and log both.
+        self.mover.hold(["s"], 4.0 / self.cfg.character.walkspeed)
+        second = looks()
+        self.mover.hold(["w"], 4.0 / self.cfg.character.walkspeed)
+        log.info("Hives in sight where the walk home ended: honey-gold %.3f, %.3f a tile back.",
+                 first, second)
+        return second < OFF_ROW_GOLD
 
     def _scan_step(self, key: str, tiles) -> None:
         """One step of the pad search; off the wall when the steps go nowhere.
