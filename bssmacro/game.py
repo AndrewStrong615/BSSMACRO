@@ -329,7 +329,9 @@ class Game:
             log.info("Didn't reach the cannon (try %d of %d).", attempt, tries)
             if attempt < tries:
                 self.reset_character()
-                walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
+                walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot,
+                             (lambda: BlockWatch(self.grab, self.control.now))
+                             if self.watch_blocks else None)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
 
     def prompt_says(self, text: str) -> bool:
