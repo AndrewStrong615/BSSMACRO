@@ -1310,7 +1310,7 @@ class Roamer:
             return
         self.lost_way = 0
         speed = self._speed()
-        if self._go_for_rings(here):
+        if self._go_for_rings(here) or self._await_rings(here):
             return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near = []
@@ -1359,12 +1359,15 @@ class Roamer:
 
     def _go_for_rings(self, here) -> bool:
         """Walk over the Precise Bee's targets while they last."""
+        # From where a key pressed now takes hold: planned from where we are, the
+        # first corner lay behind us by then, and we zigzagged to every ring.
+        here = self._run_on()
         self.targets = self.precision.plan(here, self.heading, self._speed(), self.now())
         path: list = []
         for r in self.targets:
+            if not self._in_reach(r.x, r.z):
+                continue                        # past the edge
             to = self.map.nearest_safe(r.x, r.z)
-            if math.hypot(to[0] - r.x, to[1] - r.z) > 3.0:
-                break                           # past the edge
             leg = self.map.route(path[-1] if path else here, to, (0, 0) if path else self.heading)
             if leg is None:
                 break
@@ -1373,6 +1376,18 @@ class Roamer:
             self.targets = []
             return False
         self.goal, self.path = None, path
+        return True
+
+    def _await_rings(self, here) -> bool:
+        """Make for the middle while the rings we've just set off are landing:
+        they come down up to 45 studs away, and running on to the next token
+        took us away from half of them."""
+        if not self.ai.precise or not self.precision.landing(self.now()):
+            return False
+        to = self.map.nearest_safe(*self.map.middle)
+        if math.dist(here, to) < 6.0:
+            return False
+        self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]
         return True
 
     def _from_under(self, here) -> list[tuple[float, float]]:
@@ -1528,6 +1543,8 @@ class Roamer:
                 self.game.stats.add(f"tokens: {s.kind}")
             if s is self.goal:
                 self.goal = None
+            if s.kind == "target practice":
+                self.precision.due = self.now()
             self.replan = True
         for r in self.precision.walked(was, *here, self.now()):
             self.trip.rings[r.colour] += 1

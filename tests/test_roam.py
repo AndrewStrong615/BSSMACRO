@@ -1060,3 +1060,27 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
     monkeypatch.setattr(Roamer, "_track", _track)
     sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
     assert lost and not any(lost)
+
+
+def test_the_way_to_a_ring_starts_where_a_key_takes_hold(monkeypatch):
+    # Planned from where we were, its first corner lay behind us by the time the
+    # game acted on it, and we zigzagged to every ring (simulator, Dec 23).
+    from bssmacro.tasks.choose import Precision
+
+    walk, off = [], []
+    go, plan = Roamer._go_for_rings, Precision.plan
+
+    def _go(self, here):
+        walk[:] = [self]
+        return go(self, here)
+
+    def _plan(self, here, *rest):
+        order = plan(self, here, *rest)
+        if order:
+            off.append(math.dist(here, walk[0]._run_on()))
+        return order
+
+    monkeypatch.setattr(Roamer, "_go_for_rings", _go)
+    monkeypatch.setattr(Precision, "plan", _plan)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    assert off and max(off) < 0.01

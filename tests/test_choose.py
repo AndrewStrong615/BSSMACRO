@@ -108,6 +108,35 @@ def test_rings_out_of_reach_are_left():
     assert p.plan((0.0, 0.0), (0, 0), 30.0, 10.0) == []
 
 
+def test_the_last_ring_is_gone_for_as_long_as_it_lies_there():
+    p = Precision()
+    for now in (10.0, 10.5, 11.0):
+        p.look([(40.0, 0.0, "purple")], now)
+    assert p.plan((0.0, 0.0), (1, 0), 40.0, 11.2)               # there at 12.3, gone at 12.5
+    p.look([(40.0, 0.0, "purple")], 11.5)
+    assert not p.plan((0.0, 0.0), (1, 0), 40.0, 11.6)
+
+
+def test_a_ring_the_keys_already_take_us_over_isnt_waited_for():
+    p = Precision()
+    p.look([(10.0, 0.0, "orange"), (10.0, 20.0, "orange")], 10.0)
+    p.walked((0.0, 0.0), 5.0, 0.0, 10.1)
+    assert [r.z for r in p.plan((8.0, 0.0), (1, 0), 40.0, 10.1)] == [20.0]
+    assert [r.z for r in p.plan((6.0, 0.0), (1, 0), 40.0, 10.1)] == [0.0, 20.0]
+
+
+def test_rings_land_a_moment_after_target_practice_is_picked_up():
+    p = Precision()
+    assert not p.landing(10.0)
+    p.due = 10.0
+    p.look(RINGS[:2], 10.4)
+    assert p.landing(10.5)              # one is still to come
+    p.look(RINGS, 10.6)
+    assert not p.landing(10.7)
+    p.due = 20.0
+    assert p.landing(21.0) and not p.landing(21.3)
+
+
 def test_a_tour_takes_the_best_token_first_and_cheap_ones_on_the_way():
     t = Tours()
     tokens = [("honey", 10.0, 0.0, t.worth(40)), ("boost", 20.0, 0.0, t.worth(100)),
