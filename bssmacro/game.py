@@ -24,6 +24,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
+from .core.vision import cv2
 from .core.blocked import Blocked, BlockWatch, small_grey
 from .core.buffs import SpeedReader
 from .core.control import Control
@@ -69,6 +70,10 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
+PAD_HINT_EVERY = 3      # sweep steps between looks for our pad name
+PAD_HINT_QUIET = 8      # steps after a hint before the next
+PAD_HINT_SCORE = 0.68
+PAD_HINT_SETTLE = 0.3   # s for the prompt to show after a half step
 STUCK_AGAIN = 5.0     # s: a second stuck this soon jumps and goes round wider
 STUCK_WINDOW = 30.0   # s: a third stuck in this long lines up on the wall again
 STUCK_SKIP_TILES = 2.0
@@ -768,6 +773,37 @@ class Game:
                  first, second)
         return second < OFF_ROW_GOLD
 
+    def _own_pad_in_view(self) -> bool:
+        """True when our hive's pad name (data/templates/own_pad.png, cut from
+        the player's own pad, not shipped) is in view.
+
+        Measured on films (rounds all11-all13): background scores 0.49-0.62,
+        our pad's name in view but not stood on 0.75-0.98. Stood on, the
+        player hides it, so this is a hint to look round, not a find.
+        A look at half size takes ~0.2 s, so it runs every few steps.
+        """
+        if not self.watch_blocks or cv2 is None:
+            return False
+        tpl = getattr(self, "_pad_tpl", False)
+        if tpl is False:
+            tpl = vision._load_template("own_pad") if vision.has_template("own_pad") else None
+            if tpl is not None and tpl.ndim == 3:
+                tpl = cv2.cvtColor(tpl, cv2.COLOR_RGB2GRAY)
+            self._pad_tpl = tpl
+        if tpl is None:
+            return False
+        frame = self.grab()
+        h, w = frame.shape[:2]
+        half = cv2.resize(frame, (w // 2, h // 2))
+        g = cv2.cvtColor(half[int(h * 0.175):int(h * 0.475)], cv2.COLOR_RGB2GRAY)
+        for k in (0.8, 1.0, 1.25):
+            t = cv2.resize(tpl, (max(4, int(tpl.shape[1] * k)), max(4, int(tpl.shape[0] * k))))
+            if t.shape[0] > g.shape[0] or t.shape[1] > g.shape[1]:
+                continue
+            if cv2.matchTemplate(g, t, cv2.TM_CCOEFF_NORMED).max() >= PAD_HINT_SCORE:
+                return True
+        return False
+
     def _scan_step(self, key: str, tiles) -> None:
         """One step of the pad search; off the wall when the steps go nowhere.
 
@@ -941,6 +977,17 @@ class Game:
             self.mover.hold(["s"], tiles(depth))
             return False
 
+        def near_pad(depth: float) -> bool:
+            """Our pad's name is in view: look round here slowly, half a tile
+            at a time with a pause for the prompt, then line up once."""
+            log.info("Our hive's pad is in view; looking round here slowly.")
+            for key in ("d", "d", "a", "a", "a", "a", "d", "d"):
+                self.mover.hold([key], tiles(0.5))
+                self.control.sleep(PAD_HINT_SETTLE)
+                if found():
+                    return True
+            return line_up(depth)
+
         def sweep(key: str, length: float, depth: float) -> bool:
             # Live (round all11, spider) the first line-up was against the
             # front of the red cannon's platform, some 10 studs out from the
@@ -948,9 +995,16 @@ class Game:
             # the pads, past our hive. Line up again a little way in and then
             # every hive, so a wrong line-up costs one pad, not the row.
             walked, again = 0.0, HIVE_REALIGN_FIRST_TILES
+            steps, quiet = 0, 0
             while walked <= length:
                 if found():
                     return True
+                steps += 1
+                quiet -= 1
+                if steps % PAD_HINT_EVERY == 0 and quiet <= 0 and self._own_pad_in_view():
+                    quiet = PAD_HINT_QUIET
+                    if near_pad(depth):
+                        return True
                 if walked >= again:
                     if line_up(depth):
                         return True

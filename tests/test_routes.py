@@ -826,3 +826,43 @@ def test_a_failed_cannon_walk_is_tried_once_and_the_sweep_goes_on(make_game, mon
     game.find_own_hive()
     assert calls["walk"] == 1
     assert calls["look"] > 10
+
+
+def test_our_pad_name_in_view_starts_a_slow_look_round(make_game, monkeypatch):
+    """Live (round all13, sunflower) the sweep stood by our pad, its name in
+    plain view, and moved on before "Make Honey" showed."""
+    game = make_game()
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: len(game.inp.pressed_keys()) > 40
+                        and seen["n"] > 0)
+    seen = {"n": 0}
+
+    def in_view():
+        seen["n"] += 1
+        return True
+
+    monkeypatch.setattr(game, "_own_pad_in_view", in_view)
+    assert game._sweep_row_from_ramp_end() is True
+    assert seen["n"] >= 1
+
+
+def test_no_pad_template_means_no_hint(make_game):
+    game = make_game()
+    game.watch_blocks = True
+    game._pad_tpl = None
+    assert game._own_pad_in_view() is False
+
+
+def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    tpl = rng.integers(0, 255, (24, 194), dtype=np.uint8)
+    game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
+    game.watch_blocks = True
+    game._pad_tpl = tpl
+    assert game._own_pad_in_view() is False
+    frame = blank_frame(w=2560, h=1529, value=60).copy()
+    big = np.kron(tpl, np.ones((2, 2), dtype=np.uint8))
+    frame[800:848, 1000:1388] = big[..., None]
+    game.grab = lambda: frame
+    assert game._own_pad_in_view() is True
