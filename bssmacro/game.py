@@ -316,6 +316,8 @@ class Game:
         steady = getattr(reader, "patience", None)
         if steady is not None:
             reader.patience = max(steady, ROUTE_SPEED_STEADY_SECONDS)
+            reader.repay = True
+            reader.start_route()
         try:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
@@ -326,6 +328,8 @@ class Game:
         finally:
             if steady is not None:
                 reader.patience = steady
+                reader.repay = False
+                reader.owed = 0.0
             self.at_hive = False
             self.mover.reset_origin()
 
