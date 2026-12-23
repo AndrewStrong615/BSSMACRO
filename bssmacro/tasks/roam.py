@@ -1805,11 +1805,15 @@ class Roamer:
         (simulator, Dec 22)."""
         self._keys(set())
         still, until = self.now() + self.STOPPED, self.now() + 1.0
-        while self.now() < until:
+        seen = False
+        # With the screen stalled there's nothing to go by yet: spider's walk home
+        # began 8 studs off as it stalled right then (simulator).
+        while self.now() < until or not seen and self.now() < until + 1.5:
             look = self.eyes.poll()
             if look is not None:
                 self._seen(look)
-                if self.tracked and look.at >= still:
+                seen = look.at >= still
+                if self.tracked and seen:
                     return
             if self.eyes.idle:
                 self.eyes.start(self._see)

@@ -249,6 +249,15 @@ def test_everything_hard_at_once(field, seed):
     assert not score.left and not score.astray, score.story
 
 
+def test_waits_for_the_screen_before_the_walk_home():
+    # In a honeystorm the screen stalled for a second just as we stopped there.
+    world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,
+                           haste_unseen=0.2, see_seconds=0.27, picture_lag=0.06, hiccups=0.02,
+                           storm=1.0)
+    score = sim.run_trip("spider", world=world, minutes=0.6, seed=7300)
+    assert not score.left and not score.astray, score.story
+
+
 @pytest.mark.parametrize("field, ended_in, seed", [
     ("mushroom", "clover", 7), ("strawberry", "spider", 9), ("rose", "bamboo", 12),
     ("blue flower", "strawberry", 8)])
