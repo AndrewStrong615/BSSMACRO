@@ -103,6 +103,8 @@ def test_stands_still_until_it_has_looked():
     ("pine tree", 613),         # under a tree, with nothing but leaves in sight
     ("dandelion", 743),         # between it and mushroom
     ("rose", 745),              # under a plant, with a wall to push against
+    ("clover", 1016),           # between it and blue flower, which is 10 studs nearer
+    ("clover", 1023),           # the same, with a tree in sight: took the camera for too close
 ])
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)

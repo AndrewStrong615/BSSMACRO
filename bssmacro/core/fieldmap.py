@@ -66,7 +66,8 @@ class FieldMap:
         self.white = white
         # Red fields have no blue flowers and blue ones no red: enough to tell
         # ours from the one next to it when the route left us between the two.
-        self.colour = colour if colour in ("red", "blue", "white") and white is None else None
+        self.colour = colour \
+            if colour in ("red", "blue", "white", "mixed") and white is None else None
         self.tint = np.zeros((SIZE, SIZE, 3), np.float32)   # red, blue, any flower pixels per square
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
@@ -285,19 +286,24 @@ class FieldMap:
 
     def _beds(self, least: int = TWIN) -> tuple[np.ndarray, list[int]]:
         """The flowers in pieces, numbered, and the numbers of the big ones."""
-        beds = ~_grow(~(self.votes > 0.2), self.NECK // 2)
+        up = self.votes > 0.2
+        # One look leaves a row or column out here and there, and those cut both
+        # fields beside us into pieces too small to count: we set off for the
+        # nearer one, blue flower, not clover (simulator).
+        up |= (np.abs(self.votes) <= 0.2) & ~_grow(~_grow(up, 1), 1)
+        beds = ~_grow(~up, self.NECK // 2)
         n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(beds.astype(np.uint8),
                                                                    connectivity=4)
         return lab, [i for i in range(1, n) if stats[i, vision.cv2.CC_STAT_AREA] >= least]
 
-    def _nearest(self, lab: np.ndarray, big: list[int]) -> list[int]:
+    def _nearest(self, lab: np.ndarray, big: list[int], reach: float = BESIDE) -> list[int]:
         """The pieces near where we landed, nearest first; others are farther
         off than the strip between two fields is wide."""
         off = {}
         for i in big:
             rows, cols = np.nonzero(lab == i)
             off[i] = ((rows - self.home[0]) ** 2 + (cols - self.home[1]) ** 2).min()
-        return sorted((i for i in big if off[i] <= (self.BESIDE / CELL) ** 2), key=off.get)
+        return sorted((i for i in big if off[i] <= (reach / CELL) ** 2), key=off.get)
 
     def _settle(self, lab: np.ndarray, ours: int, big: list[int]) -> None:
         """``ours`` is our field, the rest of ``big`` isn't."""
@@ -313,8 +319,9 @@ class FieldMap:
 
     def _pick_colour(self, frame, xs, ys, flat, ok) -> None:
         """Of two fields near where we landed, ours is the one with flowers of
-        its colour and none of the other, or if it's white, few of either. Beside mushroom we walked into
-        clover, and beside strawberry into the white field (simulator)."""
+        its colour and none of the other, or if it's white, few of either, or
+        if it's mixed, some of both. Beside mushroom we walked into clover, and
+        beside strawberry into the white field (simulator)."""
         if vision.cv2 is None:
             return
         size = int(xs[1] - xs[0])
@@ -332,23 +339,30 @@ class FieldMap:
                                       interpolation=vision.cv2.INTER_AREA)
             self.tint[..., n] += np.bincount(flat, weights=share[ok],
                                              minlength=SIZE * SIZE).reshape(SIZE, SIZE)
-        # Ours may be but a strip at the top of the picture yet.
+        # Ours may be but a strip at the top of the picture yet, or a piece at
+        # its side: beside clover we took blue flower, 10 studs nearer (simulator).
         lab, big = self._beds(self.TWIN // 4)
-        big = self._nearest(lab, big)[:3]
-        if len(big) < 2:
-            return
-        fit = []
-        for i in big:
-            reds, blues, all_ = self.tint[lab == i].sum(axis=0)
-            if self.colour == "white":
-                # Live: 5% of either where white fields are; 14% and more by them.
-                fit.append(max(reds, blues) < 0.12 * all_)
-                continue
-            its, not_its = (reds, blues) if self.colour == "red" else (blues, reds)
-            # Live, Dec 21-22: 8% and more of its own, 3% at most of the other.
-            fit.append(its >= 0.06 * all_ and not_its < 0.04 * all_)
-        if sum(fit) == 1:
-            self._settle(lab, big[fit.index(True)], big)
+        near = self._nearest(lab, big)[:3]
+        ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if not ours and near:
+            near = self._nearest(lab, big, 2 * self.BESIDE)[:4]
+            ours = [i for i in near if self._ours_by_colour(lab == i)]
+        if len(near) >= 2 and len(ours) == 1:
+            self._settle(lab, ours[0], near)
+
+    def _ours_by_colour(self, bed: np.ndarray) -> bool:
+        """Do these squares have the flowers of our field?"""
+        reds, blues, all_ = self.tint[bed].sum(axis=0)
+        if self.colour == "white":
+            # Live: 5% of either where white fields are; 14% and more by them.
+            return max(reds, blues) < 0.12 * all_
+        if self.colour == "mixed":
+            # Clover, live: 15% red and 19% blue. Beside it blue flower has 1%
+            # red, and mushroom 1% blue.
+            return min(reds, blues) >= 0.03 * all_
+        its, not_its = (reds, blues) if self.colour == "red" else (blues, reds)
+        # Live, Dec 21-22: 8% and more of its own, 3% at most of the other.
+        return its >= 0.06 * all_ and not_its < 0.04 * all_
 
     def _part_twin(self, lab: np.ndarray, big: list[int]) -> None:
         """Keep the flowers of the other kind out of our field."""

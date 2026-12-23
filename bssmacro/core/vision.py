@@ -1201,6 +1201,12 @@ def zooms(flat: np.ndarray) -> list[float]:
                     default=(0.0, 1.0))
         if below[0] >= 0.08 and below[1] < 0.8 and below[0] >= max(c for c, _ in found + [(0.0, 1.0)]):
             return [1.0, float(below[1])]
+    # Ours and one below it, side by side: their steps run into one shorter than
+    # usual, and four of the lower one's passed for a camera three times too
+    # close, so we walked off beside clover (simulator).
+    both = max((c for c, z in found if 0.7 < z < 0.94), default=0.0)
+    if both >= 0.2 and both >= 0.7 * max(found)[0]:
+        return [1.0]
     # Closer still there's too little ground in sight to tell where it is.
     found = sorted((f for f in found if 1.05 <= f[1] <= 4.0), reverse=True)
     most = found[0][0] if found else 0.0
