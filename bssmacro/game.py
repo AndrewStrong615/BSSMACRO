@@ -457,8 +457,9 @@ class Game:
             walk = field_name in self.cannon_missed_fields
             try:
                 if rescue is not None:
-                    self._play(rescue)
-                    rescue, travelled = None, True
+                    played, rescue = rescue, None   # once, even if it's blocked
+                    self._play(played)
+                    travelled = True
                 else:
                     travelled = self.travel(route, walk=walk)
             except RouteBlocked as exc:
