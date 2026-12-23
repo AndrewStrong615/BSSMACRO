@@ -1,0 +1,28 @@
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+sunflower                 -            -            -            -            -                  
+dandelion                 -            -            -            -            -                  
+mushroom                  -            -            -            -            -                  
+blue flower               -            -            -            -            -                  
+clover                    -            -            -            -            -                  
+strawberry             pass            -            -            -            -                  
+spider                 pass         pass         pass         pass         FAIL       49       20
+bamboo                    -            -            -            -            -                  
+pineapple                 -            -            -            -            -                  
+stump                     -            -            -            -            -                  
+cactus                 pass         pass         pass         FAIL         pass       30       24
+pumpkin                   -            -            -            -            -                  
+pine tree              FAIL            -            -            -            -                  
+rose                   pass         pass         pass         pass         FAIL       34       18
+mountain top              -            -            -            -            -                  
+pepper                    -            -            -            -            -                  
+coconut                   -            -            -            -            -                  
+
+0 of 17 fields pass.
+
+Fix in this order, one at a time:
+  1. pine tree: missed the field (1 of 1 visits, at 12:15:51)
+  2. rose: walk home missed the hive (1 of 1 visits, at 12:22:25)
+  3. spider: walk home missed the hive (1 of 1 visits, at 12:29:07)
+  4. cactus: stood still (1 of 1 visits, at 12:12:46)
+
+Untested: sunflower (arrives), sunflower (stays in), sunflower (never stuck), sunflower (gets home), dandelion (arrives), dandelion (stays in), dandelion (never stuck), dandelion (gets home), mushroom (arrives), mushroom (stays in), mushroom (never stuck), mushroom (gets home), blue flower (arrives), blue flower (stays in), blue flower (never stuck), blue flower (gets home), clover (arrives), clover (stays in), clover (never stuck), clover (gets home), strawberry (stays in), strawberry (never stuck), strawberry (gets home), bamboo (arrives), bamboo (stays in), bamboo (never stuck), bamboo (gets home), pineapple (arrives), pineapple (stays in), pineapple (never stuck), pineapple (gets home), stump (arrives), stump (stays in), stump (never stuck), stump (gets home), pumpkin (arrives), pumpkin (stays in), pumpkin (never stuck), pumpkin (gets home), pine tree (stays in), pine tree (never stuck), pine tree (gets home), mountain top (arrives), mountain top (stays in), mountain top (never stuck), mountain top (gets home), pepper (arrives), pepper (stays in), pepper (never stuck), pepper (gets home), coconut (arrives), coconut (stays in), coconut (never stuck), coconut (gets home)
