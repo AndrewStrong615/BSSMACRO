@@ -905,3 +905,33 @@ def test_the_pad_hint_finds_a_cut_name_and_not_a_blank(make_game):
     frame[800:848, 1000:1388] = big[..., None]
     game.grab = lambda: frame
     assert game._own_pad_in_view() is True
+
+
+def test_a_blocked_walk_after_a_cannon_miss_gets_one_more_try(make_game, monkeypatch):
+    """Live (round all14, pine tree) the cannon missed, the walk was blocked,
+    and the field was given up with no further walk."""
+    from bssmacro.core.routes import RouteBlocked
+    game = make_game()
+    calls = []
+
+    def travel(route, walk=False):
+        calls.append(walk)
+        if len(calls) == 2:
+            raise RouteBlocked("Blocked on route hive_to_pine_tree step 11 (a) with 25.4 of "
+                               "60.0 tiles to go; starting over")
+        return True
+
+    arrived = iter([False, True])
+    monkeypatch.setattr(game, "travel", travel)
+    monkeypatch.setattr(game, "field_colour", lambda f: next(arrived))
+    assert game.go_to_field("clover")
+    assert len(calls) == 3
+
+
+def test_two_plain_misses_still_give_up(make_game, monkeypatch):
+    game = make_game()
+    calls = []
+    monkeypatch.setattr(game, "travel", lambda route, walk=False: calls.append(1) or True)
+    monkeypatch.setattr(game, "field_colour", lambda f: False)
+    assert not game.go_to_field("clover")
+    assert len(calls) == 2
