@@ -13,9 +13,12 @@ steps:
 - down: [a]
 - {sleep: 1250}
 - {press: space, times: 2}
-- {sleep: 1000}
+# Live (Dec 22, short run 1753 at 18:08) this landed ~20 studs too far up
+# and left, on the grass ledge by the 10-bee gate: glide left and forward
+# for less time.
+- {sleep: 650}
 - up: [a]
-- {sleep: 1200}
+- {sleep: 850}
 - {press: space}
 - {turn: -2}
 - {sleep: 2000}
