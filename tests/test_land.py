@@ -269,6 +269,7 @@ def test_a_slow_screen_by_night(field, seed):
     ("mushroom", 8501, 0.3, 1.0),   # planks below the field looked like its edge
     ("dandelion", 8503, 0.3, 1.0),  # so did the end of the picture
     ("cactus", 8508, 1.0, 0.5),     # stopped looking for its place after one look that didn't fit
+    ("mountain top", 8603, 0.5, 0.3),   # two flower tiles off, past where we looked
 ])
 def test_the_walk_home_begins_right_by_night(field, seed, night, storm):
     world = sim.World.live(beside=20.0, about=30.0, near=1.2, haste_every=4.0, haste=9,

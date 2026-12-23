@@ -468,6 +468,7 @@ class Roamer:
         self.began_under = False                    # did the first look have a leaf over it?
         self.drifted = False                        # is where we landed no longer where we think?
         self.good_looks = 0                         # clear ones that showed our place
+        self.fitting = 0.0                          # how well they usually fit the mosaic
         self.golds: deque = deque(maxlen=12)            # honey-gold in each look without our place
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
         self.under_legs = 0                             # how often that has changed nothing in sight
@@ -779,6 +780,16 @@ class Roamer:
         # A leaf right over us goes nowhere when we do, so it isn't a place.
         at = self.mosaic.find(look.picture, guess, reach, look.zoom) \
             if self._flowers_in(look) >= self.BARE else None
+        fit = self.mosaic.fit
+        if look.zoom < self.CLOSE and fit < self.fitting - 0.25 \
+                and self._flowers_in(look) >= self.BARE:
+            # Every look fits by 0.9 and this one by 0.5: we're somewhere else.
+            # On mountain top two tiles off was past where we looked, and the
+            # walk home began there (simulator).
+            wide = self.mosaic.find(look.picture, guess, reach + 8.0, look.zoom)
+            if wide is not None and self.mosaic.fit >= self.fitting - 0.1 \
+                    and self._fits(look, wide):
+                at, fit = wide, self.mosaic.fit
         odd = None              # where the flowers put us, but not the edges
         if at is not None and not self._fits(look, at):
             at, odd = None, at
@@ -886,6 +897,8 @@ class Roamer:
         if guessed:
             return
         self.mosaic.add(look.picture, at)
+        if look.zoom < self.CLOSE and fit >= self.mosaic.MATCH:
+            self.fitting += 0.2 * (fit - self.fitting)
         self.good_looks += look.zoom < self.CLOSE and self._flowers_in(look) >= 0.2
         if look.middle is not None and len(self.middles) < 25:
             self.middles.append((at[0] + look.middle[0], at[1] + look.middle[1]))
