@@ -44,6 +44,7 @@ class GatherTrip:
         self.game = game
         self.slot = slot
         self.start = game.control.now()
+        self.end: float | None = None       # when we left the field
         self._last_check = float("-inf")
         self._last_pct = -1
         self._last_change = self.start
@@ -67,7 +68,8 @@ class GatherTrip:
         self.recorder: FrameRecorder | None = None
 
     def elapsed(self) -> float:
-        return self.game.control.now() - self.start
+        """Seconds in the field (the walk home and the hive don't count)."""
+        return (self.game.control.now() if self.end is None else self.end) - self.start
 
     def check(self, force: bool = False, frame=None) -> None:
         """Raise LeaveField when any leave condition is met (``frame``: a
@@ -217,6 +219,7 @@ class GatherTask(Task):
                     game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
                 log.debug("Leaving the field stopped early", exc_info=True)
+            trip.end = game.control.now()
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard

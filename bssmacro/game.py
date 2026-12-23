@@ -124,6 +124,7 @@ class Game:
         # Fields the cannon route didn't land us in this session: walk there.
         self.cannon_missed_fields: set[str] = set()
         self.last_convert = self.control.now()
+        self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
@@ -1101,6 +1102,38 @@ class Game:
             self.control.sleep(c.balloon_wait)
         self.last_convert = self.control.now()
         self.stats.add("conversions")
+        self.count_honey()
+
+    MOST_HONEY = 0.1   # a visit that adds more than this share of all our honey is a misreading
+
+    def count_honey(self) -> None:
+        """Log the honey the game says we have, and what we earned since the
+        last visit to the hive.
+
+        How fast the bag fills doesn't tell how much honey we make: its size
+        changes with the buffs of the moment (50 to 71 million within one trip,
+        103 million in another, live, Dec 23), and honey tokens go past it.
+        """
+        text = self.read_text(vision.honey_box(self.grab()))
+        have = vision.honey_total(text)
+        now = self.control.now()
+        if have is None:
+            if text:
+                log.debug("Couldn't read the honey counter: %r", text)
+            return
+        if self._honey is not None:
+            before, then = self._honey
+            earned = have - before
+            if not 0 <= earned <= before * self.MOST_HONEY:
+                # One of the two is misread, or honey was spent: start afresh.
+                log.debug("Honey went from %s to %s; not counted", f"{before:,}", f"{have:,}")
+            else:
+                minutes = max(now - then, 1.0) / 60
+                log.info("Honey: %s, %s more than %.1f minutes ago (%.1f million a minute)",
+                         f"{have:,}", f"{earned:,}", minutes, earned / 1e6 / minutes)
+        else:
+            log.info("Honey: %s", f"{have:,}")
+        self._honey = (have, now)
 
     # -------------------------------------------------------- reconnect
     def launch_url(self, url: str) -> None:

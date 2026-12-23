@@ -293,6 +293,17 @@ def test_logged_trip_has_cycle_time(make_game):
     assert trip.cycle_seconds > trip.seconds
 
 
+def test_time_in_the_field_stops_when_we_leave_it(make_game, clock):
+    """Live, the walk home and the honey making counted as time in the field."""
+    game = make_game(_gather_cfg(), _filling_frame())
+    save_route(game, "hive_to_pine tree")
+    game.return_to_hive = lambda method: setattr(clock, "t", clock.t + 500)
+    game.convert = lambda: None
+    GatherTask().run(game)
+    (trip,) = TripLog(training.TRIP_LOG).read()
+    assert trip.seconds < 500 < trip.cycle_seconds
+
+
 # ------------------------------------------------------- pro boost (hop) AI
 def test_pick_target_maps_a_turned_view_back():
     from bssmacro.core.tokens import pick_target
