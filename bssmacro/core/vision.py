@@ -1411,9 +1411,20 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # however close the camera is pushed in.
     if cv2 is not None and level < 110:
         wall = (std <= FLAT_STD) & (np.maximum(mr, mb) > 1.2 * np.maximum(mg, np.minimum(mr, mb)))
-        wall = cv2.morphologyEx(wall.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+        # Nor 3 by 15: often only a strip of the wall is in sight, and strawberry's
+        # ledge below it passed for 3 studs more of field.
+        wall = np.maximum.reduce([
+            cv2.morphologyEx(wall.astype(np.uint8), cv2.MORPH_OPEN, np.ones(size, np.uint8))
+            for size in ((7, 7), (3, 15), (15, 3))])
         beside = cv2.dilate(wall, np.ones((3, 3), np.uint8)) > 0
         ground[beside & (ground > 0)] = -1.0
+        # Nor does a bee or a light ever cross flowers alone: over the unknown
+        # grass they did, and each left some field behind. In a field at least
+        # 16 of 49 blocks show flowers, however many are missed.
+        flowers = (ground > 0).astype(np.uint8)
+        many = cv2.boxFilter(flowers, -1, (7, 7), normalize=False, borderType=cv2.BORDER_CONSTANT)
+        real = cv2.dilate((many >= 16).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        ground[(ground > 0) & ~real] = 0.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block
 
 

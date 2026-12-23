@@ -805,7 +805,7 @@ class Roamer:
             at, self.odd = odd, 0
         if at is None:
             if self.good_looks < self.GOOD_LOOKS and look.zoom < self.CLOSE and self.mosaic.looks \
-                    and self._flowers_in(look) >= 0.2 \
+                    and self._flowers_in(look) >= (self.BARE if self.began_under else 0.2) \
                     and lost > (0.2 if self.began_under else self.LITTLE):
                 # All we had seen was the underside of a plant we landed
                 # beneath, or the field from a ledge high above it, which fits

@@ -109,6 +109,9 @@ def test_stands_still_until_it_has_looked():
     ("pumpkin", 5105),          # the same
     ("mushroom", 1301),         # below it, with clover's flowers nearer
     ("pine tree", 1304),        # under a tree, and its first map was drawn from a look pushed in
+    ("pine tree", 5405),        # under a tree, and only a corner of the field shows from beside it
+    ("pepper", 2320),           # a mushroom hides the nearest flowers
+    ("pepper", 5410),           # the same, on a ledge
 ])
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)
@@ -189,8 +192,10 @@ def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
     assert not score.astray and not score.left, (why, score.story)
 
 
-@pytest.mark.parametrize("name, seed", (("clover", 2322), ("pine tree", 2321), ("strawberry", 51)))
-def test_the_way_home_starts_where_the_route_usually_ends(name, seed):
+@pytest.mark.parametrize("name, seed, minutes", (
+    ("clover", 2322, 0.3), ("pine tree", 2321, 0.3), ("strawberry", 51, 0.3),
+    ("blue flower", 5103, 0.5), ("sunflower", 5404, 0.5)))      # by night, when grass tells little
+def test_the_way_home_starts_where_the_route_usually_ends(name, seed, minutes):
     # Live, landings on one field lay up to 30 studs apart, and so did the
     # starts of the way home (Dec 22-23). On pine tree we landed under the big
     # tree, where nothing shows, and it began 87 studs off (simulator).
@@ -203,7 +208,7 @@ def test_the_way_home_starts_where_the_route_usually_ends(name, seed):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(land.LandField, "finish",
                       lambda self: ends.append((self.x, self.z, self.home)) or finish(self))
-        score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.3, seed=seed)
+        score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=minutes, seed=seed)
     (x, z, landed), usual = ends[0], lands.LANDS[name].start
     assert math.dist(landed, usual) > 15.0          # or this proves nothing
     assert math.dist((x, z), usual) < 6.0 and not score.astray
@@ -214,6 +219,12 @@ def test_zooms_out_when_the_setup_didnt():
     score = sim.run_trip("cactus", world=sim.World.live(near=1.29), minutes=0.4, seed=4)
     plain = sim.run_trip("cactus", world=sim.World.live(), minutes=0.4, seed=4)
     assert not score.left and score.taken >= 0.7 * plain.taken > 3
+
+
+def test_a_ledge_under_a_wall_is_no_field_by_night():
+    # Only a strip of the wall showed, and strawberry's top edge lay 3 studs too high.
+    score = sim.run_trip("strawberry", world=sim.World.live(beside=20.0), minutes=0.3, seed=5302)
+    assert not score.left, score.story
 
 
 def test_settles_where_the_way_home_starts():
