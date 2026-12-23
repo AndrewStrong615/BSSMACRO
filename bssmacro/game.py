@@ -24,7 +24,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import vision
-from .core.blocked import Blocked, BlockWatch
+from .core.blocked import Blocked, BlockWatch, small_grey
 from .core.control import Control
 from .core.input import InputBackend
 from .core.buffs import SpeedReader
@@ -67,6 +67,7 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
+PROMPT_SAME = 4.0   # mean grey change under which a prompt box reads the same
 
 
 class _HiveSearchTimeout(Exception):
@@ -728,8 +729,20 @@ class Game:
         if not vision.prompt_box_visible(frame):
             return False
         h, w = frame.shape[:2]
-        text = self.read_text(frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)])
-        return "make honey" in text.lower().replace("\n", " ")
+        box = frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)]
+        # Live (round all5) the search walked past the Black Bear and the
+        # shop with their prompts up, reading the same words (~2 s of OCR)
+        # at every step, and ran out its time. The same prompt again is
+        # the same answer.
+        look = small_grey(box)
+        seen = getattr(self, "_last_prompt", None)
+        if seen is not None and seen[0].shape == look.shape \
+                and float(np.abs(seen[0] - look).mean()) < PROMPT_SAME:
+            return seen[1]
+        text = self.read_text(box)
+        ours = "make honey" in text.lower().replace("\n", " ")
+        self._last_prompt = (look, ours)
+        return ours
 
     def _sweep_row_from_ramp_end(self) -> bool:
         """Line up on the hive wall, step out onto the pads, walk every pad.

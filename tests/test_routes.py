@@ -607,3 +607,19 @@ def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
         assert not check(game.grab())
         clock.sleep(0.25)
     assert "space" in pressed
+
+
+def test_the_same_prompt_is_read_only_once(make_game):
+    """Live (round all5) the hive search read the Black Bear's prompt at
+    every step and ran out of time; the same prompt box is read once."""
+    from bssmacro.core import vision
+    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
+    game = make_game(frame_fn=lambda: f)
+    reads = []
+    game.read_text = lambda img: reads.append(1) or "Talk to Black Bear"
+    assert not game.at_own_hive(f)
+    assert not game.at_own_hive(f.copy())
+    assert len(reads) == 1
+    g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
+    game.at_own_hive(g)
+    assert len(reads) == 2
