@@ -1009,6 +1009,7 @@ class Game:
                     again += HIVE_SPACING_TILES
                 # Past the row on the a sweep a still view is the shop end.
                 if self._scan_step(key, tiles, end_of_row=key == "d" or walked > row):
+                    at_end[0] = key == "d"
                     return False
                 walked += HIVE_SCAN_STEP_TILES
                 if getattr(self, "_scan_realign", False):
@@ -1018,11 +1019,34 @@ class Game:
                         return True
             return False
 
+        def straight_to_our_pad(depth: float) -> bool:
+            """From the ramp end, walk straight to our slot's pad and look
+            round it, before sweeping the row pad by pad (any slot, the same
+            few seconds). Then back to the ramp end for the sweep."""
+            slot = self.cfg.reconnect.hive_slot
+            along = max(0.0, HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (slot - 1) - 1.5)
+            log.info("At the ramp end; walking straight to hive %d's pad.", slot)
+            self.mover.hold(["a"], tiles(along))
+            if line_up(depth):
+                return True
+            for key in ("a", "a", "a", "a", "a", "a"):
+                self.mover.hold([key], tiles(0.5))
+                self.control.sleep(PAD_HINT_SETTLE)
+                if found():
+                    return True
+            self.mover.hold(["d"], tiles(along + 3.0))
+            return False
+
         row = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
+        at_end = [False]
         self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
         for depth in (HIVE_PAD_TILES, HIVE_DEPTH_STEP_TILES):
             self.mover.hold(["s"], tiles(depth))
-            if sweep("d", row, depth) or sweep("a", 2 * row, depth):
+            if sweep("d", row, depth):
+                return True
+            if at_end[0] and depth == HIVE_PAD_TILES and straight_to_our_pad(depth):
+                return True
+            if sweep("a", 2 * row, depth):
                 return True
             self.mover.hold(["d"], tiles(row))   # back to the middle of the row
         return False

@@ -1054,3 +1054,40 @@ def test_an_owned_hive_in_another_slot_is_found_and_used(make_game):
     assert game.cfg.reconnect.hive_slot == 2
     assert "e" not in game.inp.pressed_keys()
     assert not game.inp.held
+
+
+@pytest.mark.parametrize("slot", [1, 2, 3, 4, 5, 6])
+def test_the_walk_home_goes_straight_to_our_pad_from_any_slot(make_game, slot, caplog):
+    """andrew (Dec 23): the hive's position must not change how well the
+    macro does. From the ramp end the search walks straight to our slot's
+    pad; the fake row shows "Make Honey" only on that pad."""
+    import logging
+
+    from bssmacro.core import vision
+    from bssmacro.core.routes import HIVE_SPACING_TILES
+    from bssmacro.game import HIVE_FIRST_STEP_TILES
+
+    world = {"ref": None}
+    centre = (HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (slot - 1)) * 4.0
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 50)
+        if world["ref"] is not None and abs(world["ref"] - game.mover.x - centre) <= 4.0:
+            return vision.draw_hive_prompt(f, claim=False, make=True)
+        return f
+    game = _hive_game(make_game, frames)
+    game.watch_blocks = True                    # a still view ends the d sweep at the ramp end
+    game.cfg.reconnect.hive_slot = slot
+    hold = game.mover.hold
+
+    def watching_hold(keys, secs):
+        if keys == ["a"] and world["ref"] is None and secs * game.cfg.character.walkspeed > 4.0:
+            world["ref"] = game.mover.x            # the ramp end, where the d sweep stopped
+        return hold(keys, secs)
+    game.mover.hold = watching_hold
+    with caplog.at_level(logging.INFO):
+        assert game._sweep_row_from_ramp_end()
+    assert f"walking straight to hive {slot}'s pad" in caplog.text
+    assert "Found our hive walking the pads." in caplog.text
+    assert abs(world["ref"] - game.mover.x - centre) <= 4.0
+    assert not game.inp.held
