@@ -549,32 +549,17 @@ def _watch_that_stands_still_after(clock, seconds):
     return lambda: BlockWatch(grab, clock.now)
 
 
-def test_a_wall_at_the_end_of_a_step_just_ends_it(tmp_path, clock, control, caplog):
-    import logging
-
-    from bssmacro.core.movement import Mover
-
-
+def test_a_wall_in_the_way_is_logged_and_pressed_on(tmp_path, clock, control, caplog):
     route = _blocking_route(tmp_path, 20)
-    mover = Mover(FakeInput(), control, walkspeed=32)
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32)
     started = clock.now()
     with caplog.at_level(logging.INFO):
         route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
-    # 20 tiles is 2.5 s; it stood still from about 1.25 s, 10 tiles to go,
-    # too few to be a wrong turn: the step ends there and the next one runs.
-    assert "Blocked on route into_a_wall step 1 (w) with 10.0 of 20.0" in caplog.text
+    assert "Blocked on route into_a_wall step 1 (w) with 10.0 of 20.0 tiles to go" in caplog.text
     assert "step 2" not in caplog.text
-    assert clock.now() - started < 2.5 + 0.25 + 0.1
-
-
-def test_a_wall_far_from_the_end_is_tried_round_once_then_pressed(tmp_path, clock, control, caplog):
-    route = _blocking_route(tmp_path, 40)
-    inp = FakeInput()
-    mover = Mover(inp, control, walkspeed=32)
-    with caplog.at_level(logging.INFO):
-        route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.5)})
-    assert caplog.text.count("Blocked on route into_a_wall step 1") == 1
-    assert "Blocked again on route into_a_wall step 1; carrying on" in caplog.text
+    # the whole step is held as Natro wrote it, then the next step
+    assert clock.now() - started >= 2.5 + 0.25
     assert not inp.held
 
 
