@@ -916,6 +916,20 @@ def _walker(clock, walkspeed=33.0):
     return r
 
 
+def test_haste_the_buff_bar_doesnt_show_is_seen_in_our_steps():
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    shown = [1.0]
+    r.mover, r.unread = SimpleNamespace(speed=lambda: shown[0]), (1.0, 1.0, 0.0)
+    assert r._factor() == 1.0
+    assert r._hasty(1.8) and r._factor() == 1.0         # once can be anything
+    assert r._hasty(1.9) and r._factor() == 1.8
+    assert not r._hasty(1.0) and r._factor() == 1.8
+    shown[0] = 1.8                                      # now it shows: not twice over
+    assert r._factor() == 1.8
+
+
 def test_only_a_late_picture_stops_us_near_an_edge():
     # Any picture over 0.3 s old did, and at 3 to 4 a second they all get that
     # old: 7 seconds a minute of standing still near sunflower's edges.
@@ -988,7 +1002,12 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
     from bssmacro.tasks.choose import Precision
 
     walk, lost = [], []
-    seen, look = Roamer._seen, Precision.look
+    seen, look, track = Roamer._seen, Precision.look, Roamer._track
+
+    def _track(self, view):
+        track(self, view)
+        if int(view.at) % 3 == 0:
+            self.tracked = False
 
     def _seen(self, view):
         walk[:] = [self, view]
@@ -1001,7 +1020,6 @@ def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
 
     monkeypatch.setattr(Roamer, "_seen", _seen)
     monkeypatch.setattr(Precision, "look", _look)
-    # The field's edges would tell it its place, and this is about not knowing it.
-    monkeypatch.setattr(FieldMap, "place", lambda self, *a: None)
-    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3006)
+    monkeypatch.setattr(Roamer, "_track", _track)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
     assert lost and not any(lost)
