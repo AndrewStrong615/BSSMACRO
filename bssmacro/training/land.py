@@ -379,7 +379,7 @@ class LandField(PretendField):
         on the field (the game's wiki, Dec 2026), but no other links."""
         for d in self.drops:
             if not d.taken and d.born <= self.t < d.dies and d.kind not in (*PLAIN, "token link"):
-                d.taken = True
+                d.taken = d.collected = True
 
     def _lying(self) -> list[_Ring]:
         """The rings still in their own colours: they turn green when we're on them."""

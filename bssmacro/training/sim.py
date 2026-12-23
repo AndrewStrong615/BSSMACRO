@@ -123,6 +123,7 @@ class _Drop:
     seen: bool = False
     reach: bool = False
     taken: bool = False
+    collected: bool = False         # ... by a Token Link or a full set of rings, not walked to
 
 
 @dataclass
@@ -142,6 +143,7 @@ class Score:
     in_view: int = 0
     seen: int = 0
     taken: int = 0
+    collected: int = 0              # ... of them by a Token Link or a full set of rings, not walked to
     valuable_seen: int = 0
     valuable_taken: int = 0
     missed: Counter = field(default_factory=Counter)
@@ -511,6 +513,7 @@ class PretendField(TokenDetector):
             if not d.seen:
                 continue
             s.taken += d.taken
+            s.collected += d.collected
             if prio >= VALUABLE:
                 s.valuable_seen += 1
                 s.valuable_taken += d.taken

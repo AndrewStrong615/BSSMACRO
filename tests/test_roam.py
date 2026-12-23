@@ -159,8 +159,9 @@ def test_the_log_counts_the_tokens_we_really_took(caplog):
     # tokens looked like as few as before, and we turned back for the rest.
     caplog.set_level("INFO")
     # One trip alone swings between 48% and 77% with the seed, so three together.
-    real = sum(sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s).taken
-               for s in (3000, 3001, 3002))
+    trips = [sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s) for s in (3000, 3001, 3002)]
+    # What a Token Link or a full set of rings collects goes without us: the log can't know.
+    real = sum(t.taken - t.collected for t in trips)
     lines = [r.getMessage() for r in caplog.records if "Trip check" in r.getMessage()]
     logged = sum(int(re.search(r"separate tokens \d+, taken (\d+)", line)[1]) for line in lines)
     assert len(lines) == 3 and real >= 75 and 0.55 * real <= logged <= 1.1 * real
