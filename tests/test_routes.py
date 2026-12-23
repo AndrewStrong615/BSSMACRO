@@ -650,7 +650,25 @@ def test_a_search_stuck_against_a_wall_steps_off_it(make_game):
     game = make_game()
     game.watch_blocks = True
     tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
-    game._scan_step("a", tiles)
+    for _ in range(3):
+        game._scan_step("a", tiles)
     assert "s" not in game.inp.pressed_keys()
     game._scan_step("a", tiles)
     assert "s" in game.inp.pressed_keys()
+
+
+def test_a_search_that_moves_slowly_is_not_stuck(make_game):
+    """Live (round all8) comparing one 0.1 s step's before and after called
+    every walk home stuck. Small changes a step that add up are moving."""
+    shade = [60.0]
+
+    def frame():
+        shade[0] += 1.0                     # each look a little different
+        return blank_frame(w=2560, h=1529, value=int(shade[0]))
+
+    game = make_game(frame_fn=frame)
+    game.watch_blocks = True
+    tiles = lambda n: n * 4.0 / game.cfg.character.walkspeed
+    for _ in range(12):
+        game._scan_step("a", tiles)
+    assert "s" not in game.inp.pressed_keys()

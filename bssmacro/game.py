@@ -67,7 +67,8 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # 90 s was too short: in round all4 it cut off the walks home from blue
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
-SCAN_STILL = 2.0    # mean grey change under which a search step went nowhere
+SCAN_STILL = 2.0    # mean grey change under which the search went nowhere
+SCAN_STILL_STEPS = 3  # steps (of HIVE_SCAN_STEP_TILES) the view must stay the same
 
 
 class _HiveSearchTimeout(Exception):
@@ -649,6 +650,7 @@ class Game:
             return n * 4.0 / speed
 
         self._saw_cannon = False
+        self._scan_ref = None
         self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
         try:
             return self._search_for_hive(tiles)
@@ -683,26 +685,35 @@ class Game:
         return False
 
     def _scan_step(self, key: str, tiles) -> None:
-        """One step of the pad search; off the wall when the step went nowhere.
+        """One step of the pad search; off the wall when the steps go nowhere.
 
         Live (round all6, pineapple) the search spent its whole time pressed
-        against a block by the end hive, the view never changing. Two steps
-        in a row that leave the view as it was: step a tile out from the
-        hive wall and go on.
+        against a block by the end hive, the view never changing. When the
+        view is the same as it was SCAN_STILL_STEPS steps ago (3 studs a
+        step, ~9 in all), step a tile out from the hive wall and go on.
+
+        Comparing one step's before and after fired on every walk home in
+        round all8, 1-3 times in the first 40 s: a step is a 0.1 s hold, and
+        the frame taken right after it can still be from before it.
         """
-        if not self.watch_blocks:
-            self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
-            return
-        before = small_grey(self.grab())
         self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
-        after = small_grey(self.grab())
-        still = before.shape == after.shape \
-            and float(np.abs(before - after).mean()) < SCAN_STILL
-        self._still_steps = getattr(self, "_still_steps", 0) + 1 if still else 0
-        if self._still_steps >= 2:
+        if not self.watch_blocks:
+            return
+        now = small_grey(self.grab())
+        ref = getattr(self, "_scan_ref", None)
+        if ref is None or ref[0] != key or ref[1].shape != now.shape:
+            self._scan_ref = (key, now, 0)
+            return
+        steps = ref[2] + 1
+        if steps < SCAN_STILL_STEPS:
+            self._scan_ref = (key, ref[1], steps)
+            return
+        if float(np.abs(ref[1] - now).mean()) < SCAN_STILL:
             log.info("The search is stuck against something; stepping off the wall.")
             self.mover.hold(["s"], tiles(1.0))
-            self._still_steps = 0
+            self._scan_ref = None
+        else:
+            self._scan_ref = (key, now, 0)
 
     def _from_cannon_to_hive(self) -> bool:
         """From by the red cannon, go down the ramp and along to our hive.
