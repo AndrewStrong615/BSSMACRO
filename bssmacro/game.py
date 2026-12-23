@@ -68,7 +68,6 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # flower, mushroom and stump, whose searches took up to ~2 min in all3.
 HIVE_SEARCH_SECONDS = 180.0
 SCAN_STILL = 2.0    # mean grey change under which a search step went nowhere
-PROMPT_SAME = 4.0   # mean grey change under which a prompt box reads the same
 
 
 class _HiveSearchTimeout(Exception):
@@ -763,11 +762,12 @@ class Game:
         # Live (round all5) the search walked past the Black Bear and the
         # shop with their prompts up, reading the same words (~2 s of OCR)
         # at every step, and ran out its time. The same prompt again is
-        # the same answer.
-        look = small_grey(box)
+        # the same answer. Compare the box's letters at full size: a small
+        # grey copy can't tell "Claim Hive" from "Make Honey" (its samples
+        # miss the thin letters) and would walk us past our own hive.
+        look = vision.prompt_text_mask(frame)
         seen = getattr(self, "_last_prompt", None)
-        if seen is not None and seen[0].shape == look.shape \
-                and float(np.abs(seen[0] - look).mean()) < PROMPT_SAME:
+        if seen is not None and look is not None and vision.same_prompt_text(seen[0], look):
             return seen[1]
         text = self.read_text(box)
         ours = "make honey" in text.lower().replace("\n", " ")

@@ -620,9 +620,28 @@ def test_the_same_prompt_is_read_only_once(make_game):
     assert not game.at_own_hive(f)
     assert not game.at_own_hive(f.copy())
     assert len(reads) == 1
+    # The same words over other scenery are the same prompt.
     g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
-    game.at_own_hive(g)
-    assert len(reads) == 2
+    assert not game.at_own_hive(g)
+    assert len(reads) == 1
+
+
+def test_a_new_prompt_over_the_same_scenery_is_read(make_game, monkeypatch):
+    """A small grey copy of the box can't tell "Claim Hive" from "Make
+    Honey" over the same hive wall; a cache keyed on it would walk past our
+    own hive when the template misses."""
+    from bssmacro.core import vision
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
+    claim = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
+    make = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=False, make=True)
+    game = make_game(frame_fn=lambda: claim)
+    frames = []
+    game.read_text = lambda img: frames.pop()
+    frames.append("Claim Hive")
+    assert not game.at_own_hive(claim)
+    frames.append("Make Honey")
+    assert game.at_own_hive(make)
+    assert not frames
 
 
 def test_a_search_stuck_against_a_wall_steps_off_it(make_game):
