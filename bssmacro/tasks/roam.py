@@ -1927,16 +1927,16 @@ class Roamer:
         after the keys come up, and the way home is walked blind from here
         (simulator, Dec 22)."""
         self._keys(set())
-        still, until = self.now() + self.STOPPED, self.now() + 1.0
-        seen = False
+        still, until = self.now() + self.STOPPED, self.now() + 2.5
         # With the screen stalled there's nothing to go by yet: spider's walk home
-        # began 8 studs off as it stalled right then (simulator).
-        while self.now() < until or not seen and self.now() < until + 1.5:
+        # began 8 studs off as it stalled right then (simulator). Nor is one look
+        # enough that doesn't fit: the next one looks wider, and without our place
+        # the last 13 studs out of cactus aren't walked (simulator).
+        while self.now() < until:
             look = self.eyes.poll()
             if look is not None:
                 self._seen(look)
-                seen = look.at >= still
-                if self.tracked and seen:
+                if self.tracked and look.at >= still:
                     return
             if self.eyes.idle:
                 self.eyes.start(self._see)

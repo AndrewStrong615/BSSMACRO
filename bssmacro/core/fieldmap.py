@@ -61,6 +61,7 @@ class FieldMap:
     EDGE_SEEN = 0.4     # share of an edge that must show for a field's middle to be known
     DARK = 8            # looks that could not tell what a square is, and it is no flowers
     EDGE_WORTH = 5.0    # squares of flowers that one of its edge is worth
+    PATCH = 60          # squares of flowers that can be part of a field, not just a thing
     PLAIN_IN = 0.4      # ... and how much one of plain ground in it counts against a box
     AS_GOOD = 100.0     # ... and by how many one box must suit better than those elsewhere
     SETTLED = 10        # looks that must agree on which of two fields is ours
@@ -155,7 +156,13 @@ class FieldMap:
         self.plain[seen & (mean < -0.5)] += 1
         self.plain[seen & (mean > 0.5)] -= 0.25
         np.clip(self.plain, 0, 20, out=self.plain)
-        self.dark[self._spread((np.where(ground == 0, 1.0, 0.0), *self.view[1:]), pose)[3]] += 1
+        # Black is what's out of sight. Counted in, the strip where the picture ends
+        # passed for an edge of dandelion, 27 studs too high (simulator).
+        half = max(1, int(xs[1] - xs[0]) // 3)
+        shown = np.any([frame[np.ix_((ys + dy).astype(int), (xs + dx).astype(int))].any(axis=-1)
+                        for dx in (-half, 0, half) for dy in (-half, 0, half)], axis=0)
+        untold = np.where((ground == 0) & shown, 1.0, 0.0)
+        self.dark[self._spread((untold, *self.view[1:]), pose)[3]] += 1
         self.dark[seen & (mean > 0.5)] -= 3
         np.clip(self.dark, 0, 20, out=self.dark)
         self.looks += 1
@@ -613,6 +620,13 @@ class FieldMap:
         others = (self.votes > 0.2) & ~ours & ~grass    # ``field`` may have been cut short
         if self.other is not None:
             others &= ~self.other
+        if vision.cv2 is not None:
+            # By night the outlines of the planks below mushroom pass for flowers,
+            # and that row looked as good an edge as the field's own, 17 studs
+            # farther up (simulator).
+            _n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(others.astype(np.uint8),
+                                                                        connectivity=4)
+            others &= stats[lab, vision.cv2.CC_STAT_AREA] >= self.PATCH
         b, a = (int(round(s / CELL)) for s in self.size)
         pad = min(a, b)                             # the field may lie partly off the map
 
@@ -651,9 +665,9 @@ class FieldMap:
             return home
         _n, lab, stats, _ = vision.cv2.connectedComponentsWithStats(flowers.astype(np.uint8),
                                                                     connectivity=4)
-        if flowers[home] and stats[lab[home], vision.cv2.CC_STAT_AREA] >= 60:
+        if flowers[home] and stats[lab[home], vision.cv2.CC_STAT_AREA] >= self.PATCH:
             return home
-        rows, cols = np.nonzero(flowers & (stats[lab, vision.cv2.CC_STAT_AREA] >= 60))
+        rows, cols = np.nonzero(flowers & (stats[lab, vision.cv2.CC_STAT_AREA] >= self.PATCH))
         far = (rows - home[0]) ** 2 + (cols - home[1]) ** 2
         # A mushroom hid pepper's nearest flowers from us, and we stood beside the
         # field all trip when 30 studs was as far as we looked (simulator). The

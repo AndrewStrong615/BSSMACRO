@@ -482,7 +482,7 @@ class LandField(PretendField):
                 out[there > 0] = c
         if self.hazy[0] <= self.t <= self.hazy[1]:
             out = cv2.convertScaleAbs(out, alpha=0.5)
-            out = cv2.add(out, np.full_like(out, (118, 105, 30)))
+            out = cv2.add(out, np.full_like(out, (118, 106, 65)))
         if vision.view() is vision.VIEWS["overview"]:
             out = vision.unflatten(out, fill=(0, 0, 0))
         return out, x, z
