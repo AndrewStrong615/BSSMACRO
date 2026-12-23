@@ -320,7 +320,7 @@ class Roamer:
                             # route ends beside the field, and we stop inside its edge
     SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
-    PATIENCE = 3.0          # seconds a drop in haste is doubted, unless the walking shows it
+    PATIENCE = 8.0          # seconds a drop in haste is doubted, unless the walking shows it
     FAST = 50.0             # studs a second from which we keep another square off the edge
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
@@ -600,7 +600,7 @@ class Roamer:
         self.step_seen, self.tracked = None, False
         if look.picture is None:
             return
-        now, then_looked = look.at, self.looked_before
+        now = look.at
         then = self._gone_at(now)
         self.since = self.gone[0] - then[0], self.gone[1] - then[1]
         x, z = self.mover.x - self.since[0], self.mover.z - self.since[1]
@@ -683,6 +683,7 @@ class Roamer:
             return
         self.mover.x, self.mover.z = at[0] + self.since[0], at[1] + self.since[1]
         fresh = lost < 1.0
+        was = self.fix
         self._how_late(now, at)
         self.tracked, self.tracked_at = True, now
         if guessed:
@@ -696,14 +697,26 @@ class Roamer:
             self.step_seen = moved, should
             if math.hypot(*moved) < 0.25 * far:
                 self.trip.idle += now - self.looked_before     # pressed against something
-            # The game follows a key a moment late: a look right after a turn
-            # shows less than we walked, and the pace crept down to 0.7 of the truth.
-            elif same_way and far >= 4.0 and self.keys_at <= then_looked - self.late:
-                k = (moved[0] * should[0] + moved[1] * should[1]) / far ** 2
-                if self._slowed(k):
-                    return
-                if 0.6 < k < 1.6:
-                    self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+                return
+            k = self._how_fast(was, now, at)
+            if k is not None and not self._slowed(k) and 0.6 < k < 1.6:
+                self.pace = max(0.7, min(1.5, self.pace * (1 + 0.2 * (k - 1))))
+
+    def _how_fast(self, was: tuple | None, now: float, at: tuple[float, float]) -> float | None:
+        """How far we came since the look before, to how far we should have. The
+        game follows a key a moment late: without counting that, a look after
+        a turn showed less than we walked, and the pace crept down to 0.7 of
+        the truth. None if we hardly walked, or slid along something."""
+        if was is None or not 0.0 < now - was[0] < 0.6:
+            return None
+        a, b = self._gone_at(was[0] - self.late), self._gone_at(now - self.late)
+        sx, sz = b[0] - a[0], b[1] - a[1]
+        far = math.hypot(sx, sz)
+        if far < 4.0:
+            return None
+        mx, mz = at[0] - was[1], at[1] - was[2]
+        k = (mx * sx + mz * sz) / far ** 2
+        return k if math.hypot(mx - k * sx, mz - k * sz) < 0.2 * far else None
 
     @staticmethod
     def _flowers_in(look: View) -> float:

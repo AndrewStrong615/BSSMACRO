@@ -903,3 +903,19 @@ def test_it_learns_how_late_the_picture_shows_a_key(late):
             then = min(steps, key=lambda s: abs(s[0] - (t - late)))
             r._how_late(t, then[1:])
     assert r.late == pytest.approx(late, abs=0.021)
+
+
+def test_how_fast_we_walk_shows_through_a_turn():
+    # Looks 0.33 s apart seldom lie on one leg, so a misread haste was never
+    # put right by the walking, and four fields were lost (simulator).
+    r = Roamer.__new__(Roamer)
+    r.late = 0.1
+    # Our steps: right at 50 studs a second until t = 0.2, then up.
+    r._gone_at = lambda t: (50.0 * min(t, 0.2), 50.0 * max(0.0, t - 0.2))
+    was = (0.1, 0.0, 0.0)
+    a, b = r._gone_at(0.0), r._gone_at(0.3)
+    went = b[0] - a[0], b[1] - a[1]
+    assert r._how_fast(was, 0.4, went) == pytest.approx(1.0)
+    assert r._how_fast(was, 0.4, (went[0] * 0.6, went[1] * 0.6)) == pytest.approx(0.6)
+    assert r._how_fast(was, 0.4, (went[0], 0.0)) is None         # slid along a wall
+    assert r._how_fast(was, 0.9, went) is None and r._how_fast(None, 0.4, went) is None
