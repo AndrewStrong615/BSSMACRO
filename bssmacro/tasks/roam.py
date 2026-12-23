@@ -415,7 +415,7 @@ class Roamer:
         self.blind = False                          # standing still for want of one
         self.pictured: tuple | None = None          # the last look's picture and zoom
         self.step_seen: tuple | None = None         # (walked, should have walked) since then
-        self.still = 0
+        self.still = self.sliding = 0               # looks in a row held up; or held one way and sliding
         self.hopped = False                         # did we jump the last time something held us?
         self.climbs = 0                             # jumps in a row to get back up onto the field
         self.flowerless: float | None = None
@@ -1183,13 +1183,17 @@ class Roamer:
             far = math.hypot(sx, sz)
             if far >= 1.5:
                 self.still = self.still + 1 if mx * sx + mz * sz < 0.25 * far * far else 0
+                # Walking at an angle we slide along the field's side: held all the same.
+                aside = abs(sx) >= 1.5 and mx * sx < 0.25 * sx * sx \
+                    or abs(sz) >= 1.5 and mz * sz < 0.25 * sz * sz
+                self.sliding = self.sliding + 1 if aside else 0
         elif not keys:
-            self.still = 0
+            self.still = self.sliding = 0
         x, z = self.mover.offset
         # Judged from where the look saw us: our steps ran on into the field while
         # its side held us, and jumping onto strawberry took 7 seconds (simulator).
-        if self.still >= 2 and self._climb(x - self.since[0], z - self.since[1]):
-            self.still = 0
+        if max(self.still, self.sliding) >= 2 and self._climb(x - self.since[0], z - self.since[1]):
+            self.still = self.sliding = 0
         elif self.still >= 2 and not self.tracked and not self.hopped and self._flowers_ahead():
             # Not knowing our place we can't tell the field's own side from a
             # wall in it, and we went round spider's to the end (simulator).
