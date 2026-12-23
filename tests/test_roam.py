@@ -1,6 +1,7 @@
 """The field map read from the overview camera, and the continuous walk."""
 
 import math
+import re
 from collections import deque
 
 import numpy as np
@@ -129,6 +130,24 @@ def test_grass_at_our_feet_sends_us_to_the_flowers_beside_us():
     m = seen(field_frame(left=8, right=50))
     x, z = m.nearest_safe(0, 0)
     assert 8 < x < 16
+
+
+def test_a_token_we_ran_past_between_two_checks_is_picked_up():
+    mem = TokenMemory()
+    mem.look([(10, 0, Token(0, 0, 8, "honey", 0.9))], 1.0, lambda x, z: True)
+    assert not mem.touched(13, 0, 1.2)
+    assert [s.kind for s in mem.touched(13, 0, 1.2, was=(7, 0))] == ["honey"]
+
+
+def test_the_log_counts_the_tokens_we_really_took(caplog):
+    # We took our place for where our keys lead, 5 studs from where the game had
+    # us after a turn. A quarter of the tokens taken were noticed, twice as many
+    # tokens looked like as few as before, and we turned back for the rest.
+    caplog.set_level("INFO")
+    real = sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=3000).taken
+    line = next(r.getMessage() for r in caplog.records if "Trip check" in r.getMessage())
+    logged = int(re.search(r"separate tokens \d+, taken (\d+)", line)[1])
+    assert real >= 25 and 0.55 * real <= logged <= 1.1 * real
 
 
 def test_a_token_counts_once_and_a_fake_is_dropped():

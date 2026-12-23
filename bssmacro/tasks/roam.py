@@ -35,7 +35,7 @@ from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, studs_from_us
 from ..core.tokens import Token, priorities_for
-from .choose import Precision, Tours
+from .choose import Precision, Tours, beside
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -270,8 +270,11 @@ class TokenMemory:
         self.spots = [s for s in self.spots
                       if s.misses < self.FORGET_LOOKS and now - s.last < 12.0]
 
-    def touched(self, x: float, z: float, now: float) -> list[Spot]:
-        got = [s for s in self.spots if math.hypot(s.x - x, s.z - z) <= self.TOUCH]
+    def touched(self, x: float, z: float, now: float,
+                was: tuple[float, float] | None = None) -> list[Spot]:
+        """Tokens picked up on the way from ``was`` (default: right here) to
+        (x, z). With haste we run 3 studs and more between two checks."""
+        got = [s for s in self.spots if beside((s.x, s.z), was or (x, z), (x, z)) <= self.TOUCH]
         if got:
             self.spots = [s for s in self.spots if s not in got]
             self.walked += [(s.x, s.z, now) for s in got]
@@ -288,6 +291,7 @@ class Roamer:
     LOOK_EVERY = 0.1
     LOST_PLACE = 7.0        # seconds without knowing our place before giving up (longer with flowers)
     LATE = 0.06             # seconds from a key press until the picture shows it, to begin with
+    PICTURE = 0.04          # ... of which this much is the picture's own way to us
     LATES = tuple(n * 0.02 for n in range(11))      # ... and what it may turn out to be
     FIRST = 1.0             # seconds to wait for the first look before walking all the same
     STOPPED = 0.2           # seconds after letting go of the keys by which we surely stand still
@@ -351,7 +355,6 @@ class Roamer:
         self.tours = Tours()
         self.targets: list = []                     # rings we're walking to
         self.barred = -math.inf                     # when we last read the buff bar's stacks
-        self.was = self.mover.offset
         self.prio = priorities_for(self.ai)
         self.counters = counters
         self.path: list[tuple[float, float]] = []
@@ -373,6 +376,7 @@ class Roamer:
         self.gone_then = (0.0, 0.0)                 # as of the last look
         self.since = (0.0, 0.0)                     # how far we've come since the last look
         self.late = self.LATE
+        self.behind = 0.0, 0.0          # what the last look didn't show yet of our steps
         self.lates = np.array([5.0 * abs(t - self.LATE) / 0.02 for t in self.LATES])
         self.fix: tuple | None = None               # when and where a look last showed our place
         self.keys_at = now                          # when the held keys last changed
@@ -450,6 +454,17 @@ class Roamer:
                 return x + (later[1] - x) * k, z + (later[2] - z) * k
             later = (t, x, z)
         return later[1], later[2]
+
+    def _been(self, when: float) -> tuple[float, float]:
+        """Where the game had us at ``when``, which is where we pick things up.
+
+        The mover puts us right by each picture as if the game had followed
+        every key at once. The picture shows us ``late`` of our keys, though,
+        most of it the game's own delay: at 50 studs a second and four turns
+        a second, the two are 5 studs apart as often as not."""
+        x, z = self._gone_at(when - max(0.0, self.late - self.PICTURE))
+        return self.mover.x + self.behind[0] + x - self.gone[0], \
+            self.mover.z + self.behind[1] + z - self.gone[1]
 
     def _steer(self) -> None:
         """Hold one of the eight headings until it has taken us where it can.
@@ -684,6 +699,8 @@ class Roamer:
                 self.tracked, self.tracked_at = True, now
             return
         self.mover.x, self.mover.z = at[0] + self.since[0], at[1] + self.since[1]
+        shown = self._gone_at(now - self.late)
+        self.behind = then[0] - shown[0], then[1] - shown[1]
         fresh = lost < 1.0
         was = self.fix
         self._how_late(now, at)
@@ -1296,6 +1313,7 @@ class Roamer:
         if self.eyes.idle and self.now() - self.last_look >= self.LOOK_EVERY:
             self.last_look = self.now()
             self.eyes.start(self._see)
+        before = self.last_step
         self._count()
         # Not a step before the first look: we may have landed on a rim or beside
         # an edge, and a step the wrong way is one we can't take back.
@@ -1303,17 +1321,17 @@ class Roamer:
         if self._blind() or first:
             self.game.control.sleep(self.TICK)
             return
-        for s in self.memory.touched(*self.mover.offset, self.now()):
+        was, here = self._been(before), self._been(self.last_step)
+        for s in self.memory.touched(*here, self.now(), was):
             if s.counted:
                 self.trip.tokens[s.kind] += 1
                 self.game.stats.add(f"tokens: {s.kind}")
             if s is self.goal:
                 self.goal = None
             self.replan = True
-        for r in self.precision.walked(self.was, *self.mover.offset, self.now()):
+        for r in self.precision.walked(was, *here, self.now()):
             self.trip.rings[r.colour] += 1
             self.replan = True
-        self.was = self.mover.offset
         self.coverage.visit(*self.mover.offset, self.now())
         if self.replan:
             self._plan()

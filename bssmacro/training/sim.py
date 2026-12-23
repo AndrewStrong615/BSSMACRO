@@ -71,6 +71,7 @@ class World:
     look_seconds: float = 0.35      # time one look takes the token finder
     grab_seconds: float = 0.05      # time one screenshot takes
     see_seconds: float = 0.11       # time the walk's look at one takes, on its own thread
+    think_seconds: float = 0.0      # ... and the walk then takes to find its place in it, doing nothing else
     bees: int = 0                   # bees flying round us that can pass for tokens
     bee_share: float = 0.15         # how often a look takes each of them for one
     aim_error: float = 0.5          # std dev of a token's measured position
@@ -103,7 +104,7 @@ class World:
         """As close to the live rounds of Dec 22 as we know how."""
         return dataclasses.replace(
             cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
-                grab_seconds=0.0, see_seconds=0.12, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
+                grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
                 key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1), **changes)
 
 
@@ -557,6 +558,7 @@ class PretendEyes:
         if self.done is None or self.world.now() < self.ready:
             return None
         done, self.done = self.done, None
+        self.world.sleep(self.world.world.think_seconds)
         return done
 
 

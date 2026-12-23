@@ -102,3 +102,19 @@ def test_stands_still_until_it_has_looked():
 def test_gets_onto_its_own_field_from_beside_it(name, seed):
     score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=0.25, seed=seed)
     assert not score.left and score.off_field_share < 40
+
+
+def test_rings_glow_at_night():
+    # Live they're as bright as by day; here they were dimmed, and no trip by
+    # night ever tried the way we walk over them.
+    from bssmacro.core.rings import find_rings
+
+    p = land.LandField("spider", Config(), sim.World.live(night=1.0, storm=0.0), 0)
+    p._throw()
+    p.sleep(0.6)
+    vision.set_view("overview")
+    try:
+        found = find_rings(vision.flatten(p.frame()))
+    finally:
+        vision.set_view("tilted")
+    assert found

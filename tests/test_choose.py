@@ -164,3 +164,13 @@ def test_one_misread_count_is_not_a_new_start():
     for t in (32.0, 33.0, 34.0):
         p.bar(2, 60.0, t)
     assert p.have(34.0) == 2            # said three times: so it is
+
+
+def test_a_ring_that_comes_into_view_late_is_of_the_same_throw():
+    # Live on stump, Dec 22: the purple ring lay past the edge of the screen,
+    # was seen 2.3 s after the orange ones and passed for another throw.
+    p = Precision()
+    for now in (0.0, 0.5, 1.0, 1.5):
+        p.look(RINGS[:2], now)
+    p.look(RINGS, 2.0)
+    assert p.thrown == 1 and len(p.throws[0].rings) == 3
