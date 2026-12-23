@@ -186,3 +186,11 @@
   - 20261222-1503-d612ec7 15:16:25
   frames: rounds/20261222-1503-d612ec7/film/cactus_off1
   state: fixed
+- id: bamboo-stay-1222
+  field: bamboo
+  check: stay
+  cause: the cannon dropped us on the ledge above the field, and the map begun there fitted nothing in it
+  seen:
+  - 20261222-1753-f5e8e21 18:08:23
+  frames: rounds/20261222-1753-f5e8e21/failures/180823-bamboo-stay
+  state: fixed

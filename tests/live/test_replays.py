@@ -111,3 +111,21 @@ def test_cactus_ends_before_strawberry_begins(make_game, clock, trip, since, unt
         pass
     top = max(z for x in range(-60, 72, 4) for z in range(40, 100, 2) if r.map.is_safe(x, z))
     assert edge - 12.0 <= top <= edge - 6.0
+
+
+@pytest.mark.live_case("bamboo-stay-1222")
+def test_bamboo_finds_its_place_after_coming_down_from_the_ledge(make_game, clock):
+    # It walked down into the field at 18:08:06.5 and never knew its place
+    # again, until it took itself for lost 14 seconds later.
+    gap = longest = 0
+    for name, r in film.play(make_game(), clock, "bamboo",
+                             "rounds/20261222-1753-f5e8e21/failures/180823-bamboo-stay",
+                             "rounds/20261222-1753-f5e8e21/macro.log",
+                             since="180801_9", until="180813_2"):
+        if name >= "180808_4":
+            gap = 0 if r.tracked else gap + 1
+            longest = max(longest, gap)
+    # The film holds two pictures a second and the log's places, wrong as
+    # they were, so a look here and there can't fit.
+    assert longest <= 2
+    assert r.map.safe.sum() > 900
