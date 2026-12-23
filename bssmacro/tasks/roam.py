@@ -23,7 +23,7 @@ import math
 import queue
 import threading
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -45,6 +45,9 @@ log = logging.getLogger(__name__)
 # One side of these drops into another field, so stay farther in.
 LEDGE_FIELDS = {"clover": 3, "stump": 3, "mountain top": 3, "cactus": 3}      # squares to stay inside the edge
 WHITER = {"cactus": False, "pumpkin": True}     # side by side: which has more white flowers
+
+
+CLOSE = 1.25        # zoomed in more than this, tokens look too big to be found
 
 
 class Worker:
@@ -102,7 +105,17 @@ class Looker(Worker):
 
     def _run(self, frame, tag) -> None:
         try:
-            self._done = (self.detector.detect(frame), tag)
+            zoom = tag[3]
+            if zoom <= CLOSE:
+                self._done = (self.detector.detect(frame), tag)
+                return
+            # Too close, tokens look too big to be found: look at them from the
+            # usual height, and say where they are in the picture as it is.
+            h, w = frame.shape[:2]
+            ax, ay = vision.view()["player"]
+            found = self.detector.detect(vision.shrink(frame, zoom))
+            self._done = ([replace(t, x=int(ax * w + (t.x - ax * w) * zoom),
+                                   y=int(ay * h + (t.y - ay * h) * zoom)) for t in found], tag)
         except Exception as exc:  # noqa: BLE001 - reported once by poll()
             self._error = exc
             self._done = ([], tag)
@@ -332,7 +345,11 @@ class Roamer:
     STALE = 0.15            # seconds over 0.3 that a picture may be old before we mind the edge for it
     OLD = 0.3               # share of the way walked since the last picture we may be off by
     LOST_WAY = 1.5          # ... and before we stop going for tokens and make for the middle
-    CLOSE = 1.25            # zoomed in more than this, tokens look too big to be found
+    CLOSE = CLOSE
+    FIND = 1.7              # ... and more than this, too little is in sight to look for them
+    NOT_OUT = 1.1           # the camera isn't zoomed out all the way if every look is this close
+    ZOOM_LOOKS = 6          # ... for this many in a row, all alike (a plant pushes it in and out)
+    ZOOM_SECONDS = 1.0      # then zoom out for so long
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
@@ -459,6 +476,9 @@ class Roamer:
         self.had_flowers = False
         self.signs: deque = deque(maxlen=9)         # red share of the flowers, newest looks
         self.first_signs: list = []
+        self.zoomed = 1.0, 0                        # how close the camera is, and for how many looks
+        self.zooming: float | None = None           # since when we zoom out
+        self.zoom_outs = 0
         self.fallen: tuple | None = None            # since when they are another field's, looks, places known
         self.card_at = float("-inf")
         self.off_since: float | None = None
@@ -589,11 +609,17 @@ class Roamer:
         if self.out is None and not self.tracked and self.good_looks >= self.GOOD_LOOKS \
                 and self.map.flower_share >= self.BARE \
                 and self.map.edge_ahead(self.heading, 7.0 + 0.3 * self._speed()) is not None:
-            self._keys(set())
             way = self._flowers_way() if self.now() - self.tracked_at > self.LOST_WAY else None
             if way is not None:
                 self.goal, self.path = None, [(x + way[0] * 14.0, z + way[1] * 14.0)]
-            return
+            if way is None or self.now() - self.closed_at > 1.0:
+                self._keys(set())
+                return
+            # Right under a cap no look will tell our place, and the "edge" was a
+            # few gathered flowers: we stood there until the trip was given up
+            # (mushroom, simulator). All that's in sight is near, so go to it.
+            self.heading = tuple(int(math.copysign(1, w)) if abs(w) > 0.38 else 0 for w in way)
+            self.turned = self.now()
         hx, hz = self.heading
         self._keys({k for k, on in (("d", hx > 0), ("a", hx < 0), ("w", hz > 0), ("s", hz < 0))
                     if on})
@@ -705,6 +731,10 @@ class Roamer:
         # we haven't known our place, the wider we look.
         lost = now - self.tracked_at
         reach = min(80.0, 5.0 + 0.8 * far + 12.0 * max(0.0, lost - 0.6))
+        if self.homing and not self.held:
+            # Stopped at the start of the way home, we aren't 14 studs off all of
+            # a sudden: a bit of bamboo under a leaf fitted there (simulator).
+            reach = min(reach, 5.0 + 0.8 * far)
         guess = (x - should[0] / 3, z - should[1] / 3) if same_way else (x, z)
         # A leaf right over us goes nowhere when we do, so it isn't a place.
         at = self.mosaic.find(look.picture, guess, reach, look.zoom) \
@@ -1010,8 +1040,26 @@ class Roamer:
         self._dangers(look, pose, now)
         if self.path and not self._way_is_safe():
             self.replan = True
-        if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.CLOSE:
+        self._zoom_out(look.zoom, now)
+        if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.FIND:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
+
+    def _zoom_out(self, zoom: float, now: float) -> None:
+        """Finish zooming out if the setup before the trip didn't: on cactus
+        the camera stood 1.29 times too close all trip, so no token was looked
+        for, and we took none (live, Dec 23)."""
+        if self.zooming is not None:
+            if now - self.zooming >= self.ZOOM_SECONDS:
+                self.inp.key_up("o")
+                self.zooming = None
+            return
+        same = self.tracked and self.NOT_OUT < zoom < self.CLOSED_IN and abs(zoom - self.zoomed[0]) < 0.04
+        self.zoomed = zoom, self.zoomed[1] + 1 if same else 0
+        if self.zoomed[1] >= self.ZOOM_LOOKS and self.zoom_outs < 3:
+            log.info("The camera is %.2f times too close; zooming out.", zoom)
+            self.zoomed, self.zooming = (zoom, 0), now
+            self.zoom_outs += 1
+            self.inp.key_down("o")
 
     def _in_reach(self, x: float, z: float) -> bool:
         """Can a ring be stepped on from inside the field? Those thrown past its
@@ -1729,6 +1777,8 @@ class Roamer:
                 worker.close()
             self.newest = None
             self._count()
+            if self.zooming is not None:
+                self.inp.key_up("o")
             if self.held:
                 self.inp.keys_up(sorted(self.held))
             self.held = set()

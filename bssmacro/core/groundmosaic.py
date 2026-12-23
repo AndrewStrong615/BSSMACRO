@@ -19,7 +19,8 @@ import numpy as np
 from . import vision
 
 WIDTH = 320             # pixels across the small pictures that are compared
-SIZE = 800              # pixels across the mosaic, about 365 studs
+SIZE = 1120             # pixels across the mosaic, about 510 studs: a look shows 146 of them, and
+                        # beside bamboo we land 150 from the far end. Too small a mosaic can't tell our place there
 
 
 class GroundMosaic:
