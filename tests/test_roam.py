@@ -940,3 +940,25 @@ def test_how_fast_we_walk_shows_through_a_turn():
     assert r._how_fast(was, 0.4, (went[0] * 0.6, went[1] * 0.6)) == pytest.approx(0.6)
     assert r._how_fast(was, 0.4, (went[0], 0.0)) is None         # slid along a wall
     assert r._how_fast(was, 0.9, went) is None and r._how_fast(None, 0.4, went) is None
+
+
+def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
+    # They were put 10 studs off, passed for another throw, and we ran there.
+    from bssmacro.tasks.choose import Precision
+
+    walk, lost = [], []
+    seen, look = Roamer._seen, Precision.look
+
+    def _seen(self, view):
+        walk[:] = [self, view]
+        seen(self, view)
+
+    def _look(self, found, now):
+        if walk[1].rings and not walk[0].tracked:
+            lost.append(found)
+        return look(self, found, now)
+
+    monkeypatch.setattr(Roamer, "_seen", _seen)
+    monkeypatch.setattr(Precision, "look", _look)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    assert lost and not any(lost)
