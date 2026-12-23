@@ -820,3 +820,53 @@ def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
 
     assert 5.0 <= ends(1.0) < 5.3
     assert 10.0 <= ends(3.4) < 10.3
+
+
+def _walker(clock, walkspeed=33.0):
+    """A walker on a wide open field whose clock and steps we set by hand."""
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
+    game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
+    r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
+    seen(field_frame(-60, 60, 60, -60), m=r.map)
+    r.start, r.tracked_at = (0.0, 0.0), 0.0
+    return r
+
+
+def test_it_turns_where_the_leg_ends_however_short_the_leg_was():
+    clock = [10.0]
+    r = _walker(clock)
+    r._run_on = lambda: (0.0, 0.0)
+    # Just turned right, and the token beside us is now straight up: go up now,
+    # not once this heading has been held long enough.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(0.0, 12.0)]
+    r._steer()
+    assert r.heading == (0, 1)
+    # Still well to the right of us as well as up: that can wait a moment.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(8.0, 12.0)]
+    r._steer()
+    assert r.heading == (1, 0)
+
+
+@pytest.mark.parametrize("late", [0.0, 0.1, 0.16])
+def test_it_learns_how_late_the_picture_shows_a_key(late):
+    clock = [0.0]
+    r = _walker(clock)
+    steps, x, z = [(0.0, 0.0, 0.0)], 0.0, 0.0
+    for i in range(1, 600):                     # turn a corner every 0.4 s, for 18 s
+        t = i * 0.03
+        way = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(t / 0.4) % 4]
+        x, z = x + way[0] * 33 * 0.03, z + way[1] * 33 * 0.03
+        steps.append((t, x, z))
+        r.trail.append((t, x, z))
+        r.keys_at = t - t % 0.4
+        if i % 4 == 0:
+            then = min(steps, key=lambda s: abs(s[0] - (t - late)))
+            r._how_late(t, then[1:])
+    assert r.late == pytest.approx(late, abs=0.021)
