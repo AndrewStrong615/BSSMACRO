@@ -539,11 +539,39 @@ class Game:
             return None
         return field_name
 
+    def close_reward_popup(self, frame=None) -> bool:
+        """Close an amulet reward popup with "Keep Old"; True if one was up.
+
+        Live (round all9) a Stick Bug amulet popup appeared mid-trip and sat
+        over the middle of the screen for the rest of the round: the hive
+        search walked past our pad under it. Keep Old leaves the gear as it
+        is (``character.amulet_popup: leave`` to never click).
+        """
+        if self.cfg.character.amulet_popup != "keep_old":
+            return False
+        frame = self.grab() if frame is None else frame
+        at = vision.amulet_keep_old(frame)
+        if at is None:
+            return False
+        h, w = frame.shape[:2]
+        x, y = at
+        card = frame[max(0, y - int(h * 0.12)):y - int(h * 0.02), int(w * 0.43):int(w * 0.64)]
+        try:
+            stats = " ".join(self.read_text(card).split())
+        except Exception:   # noqa: BLE001 - the stats are only for the log
+            stats = "(unreadable)"
+        log.info("An amulet popup is up; keeping the old one. Old / new: %s", stats)
+        self.stats.add("amulet popups closed")
+        self.click_in_window(x, y)
+        self.control.sleep(0.5)
+        return True
+
     def _on_flowers(self, field_name: str) -> bool:
         """Whether we stand on the field's flowers, not by the hives or a
         cannon. Red and blue fields by their colour; the others show some of
         each with white (cactus landing 8/5/15%, pineapple 1.3/1.6/19; the
         hive pads 0/0.1/9, the red cannon 4/0.4/42, blue HQ 0.5/86/3)."""
+        self.close_reward_popup()
         colour = self.field_colour(field_name)
         if colour is not None:
             return colour
@@ -593,6 +621,7 @@ class Game:
         Walking keeps the pollen; a reset loses it (checked live, December
         2026: the bag empties on respawn), so a reset is only the fallback.
         """
+        self.close_reward_popup()
         if method == "walk" and self.current_field:
             field = self.current_field
             self.mover.walk_to(0, 0)   # back to where the route into the field ended
@@ -762,6 +791,8 @@ class Game:
         if ends is not None and self.control.now() > ends:
             raise _HiveSearchTimeout
         frame = self.grab() if frame is None else frame
+        if self.close_reward_popup(frame):
+            frame = self.grab()
         if vision.cannon_prompt_visible(frame):
             self._saw_cannon = True
         if vision.make_honey_prompt_visible(frame):
