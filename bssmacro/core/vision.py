@@ -1415,3 +1415,45 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         beside = cv2.dilate(wall, np.ones((3, 3), np.uint8)) > 0
         ground[beside & (ground > 0)] = -1.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block
+
+
+# ------------------------------------------------------------ reward popups
+AMULET_RED = (201, 39, 28)      # "Keep Old" (live, Dec 23)
+AMULET_GREEN = (30, 122, 50)    # "Replace"
+
+
+def amulet_keep_old(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where the "Keep Old" button of an amulet reward popup is, or None.
+
+    Live (round all9) a Stick Bug amulet popup sat mid-screen for the rest
+    of the round. It has a red "Keep Old" and a green "Replace" button side
+    by side on a yellow card: a band of rows holding both colours, red on
+    the left, with yellow card above and below.
+    """
+    h, w = frame.shape[:2]
+    y0, y1, x0, x1 = int(h * 0.25), int(h * 0.80), int(w * 0.30), int(w * 0.70)
+    r = frame[y0:y1, x0:x1].astype(np.int16)
+    red = (np.abs(r - np.array(AMULET_RED)).max(axis=2) <= 40)
+    green = (np.abs(r - np.array(AMULET_GREEN)).max(axis=2) <= 40)
+    rows = np.where((red.sum(1) > w * 0.03) & (green.sum(1) > w * 0.03))[0]
+    if len(rows) < h * 0.012 or rows[-1] - rows[0] > h * 0.08:
+        return None
+    rx = np.where(red[rows].mean(0) > 0.5)[0]
+    gx = np.where(green[rows].mean(0) > 0.5)[0]
+    if not len(rx) or not len(gx) or rx.max() >= gx.min():
+        return None
+    above = r[max(0, rows[0] - int(h * 0.03)):rows[0]]
+    yellow = (above[..., 0] > 200) & (above[..., 1] > 180) & (above[..., 2] < 140)
+    if yellow.mean() < 0.15:
+        return None
+    return x0 + int(rx.mean()), y0 + int(rows.mean())
+
+
+def draw_amulet_popup(frame: np.ndarray) -> np.ndarray:
+    """Test helper: an amulet popup's card and buttons, as live (2560 wide)."""
+    h, w = frame.shape[:2]
+    f = frame.copy()
+    f[int(h * 0.30):int(h * 0.55), int(w * 0.44):int(w * 0.63)] = (250, 222, 90)
+    f[int(h * 0.50):int(h * 0.53), int(w * 0.45):int(w * 0.53)] = AMULET_RED
+    f[int(h * 0.50):int(h * 0.53), int(w * 0.54):int(w * 0.62)] = AMULET_GREEN
+    return f
