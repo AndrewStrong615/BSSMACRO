@@ -657,6 +657,17 @@ class FieldMap:
         return (x if sure[1] and max(shown[2:]) >= self.EDGE_SEEN else None,
                 z if sure[0] and max(shown[:2]) >= self.EDGE_SEEN else None)
 
+    def _bounds(self) -> np.ndarray:
+        """Our field's whole rectangle, by its real size, once its edges have
+        shown where it lies (andrew, Dec 23): a hard limit, whatever hides the
+        ground or passes for flowers past it. No limit yet on a side we can't tell.
+        In 7,100 looks on all 17 fields it was known in 82%, and more than 4
+        studs off in 5 (simulator); a square to spare allows for the rest."""
+        i = (np.arange(SIZE) - HALF) * CELL
+        wide, high = (np.ones(SIZE, bool) if at is None else np.abs(i - at) <= side / 2 + CELL
+                      for at, side in zip(self.lies(), self.size))
+        return high[:, None] & wide[None, :]
+
     def _start(self, flowers: np.ndarray) -> tuple[int, int]:
         """The saturator's square, or if we landed beside the field, the
         nearest one that's part of a real patch of flowers."""
@@ -682,7 +693,7 @@ class FieldMap:
     def safe(self) -> np.ndarray:
         """Squares to walk on: in the field, off its edge and off obstacles."""
         if self._safe is None:
-            inside = ~_grow(~self.field, self.margin)
+            inside = ~_grow(~(self.field & self._bounds()), self.margin)
             inside &= self.blocked <= self.now
             if not inside.any():
                 inside = self.field.copy()

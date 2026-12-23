@@ -234,3 +234,19 @@
   - 20261223-0538-ee41d1e 06:40:14
   frames: rounds/20261223-0538-ee41d1e/failures/064014-bamboo-stay
   state: fixed
+- id: pumpkin-stay-1223
+  field: pumpkin
+  check: stay
+  cause: a bee's see-through star hid the flowers, and by the edges of what was left it took itself for 40 studs up the field and walked off the lower edge
+  seen:
+  - 20261223-1252-564793f 13:50:51
+  frames: rounds/20261223-1252-564793f/failures/135051-pumpkin-stay
+  state: fixed
+- id: coconut-stay-1223
+  field: coconut
+  check: stay
+  cause: killed as it landed, it took the pads and leaves by the hives for flowers and walked about there for three minutes
+  seen:
+  - 20261223-1252-564793f 13:59:24
+  frames: rounds/20261223-1252-564793f/failures/135924-coconut-stay
+  state: fixed

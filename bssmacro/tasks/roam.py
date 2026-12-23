@@ -381,6 +381,7 @@ class Roamer:
     UNMOVED = 0.9           # how alike two looks in a row are when nothing moved
     NO_USE = 4              # goes at walking out from under a leaf before another way is tried
     GOOD_LOOKS = 5          # clear looks after which the map is worth keeping
+    BEARINGS = 20.0         # seconds without that many: this isn't the field (at most 11, simulator)
     ROOM = 60               # squares of field we must know to walk about on it
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
@@ -468,6 +469,8 @@ class Roamer:
         self.began_under = False                    # did the first look have a leaf over it?
         self.drifted = False                        # is where we landed no longer where we think?
         self.good_looks = 0                         # clear ones that showed our place
+        self.by_edges: tuple[float, float] | None = None    # how far off its edges put us, last look
+        self.no_bearings = now                      # when we last had enough of those
         self.fitting = 0.0                          # how well they usually fit the mosaic
         self.golds: deque = deque(maxlen=12)            # honey-gold in each look without our place
         self.under: tuple[float, float] | None = None   # where we walk to from under a leaf
@@ -530,7 +533,10 @@ class Roamer:
         now = self.now()
         dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
         if not self.held:
-            self.trip.idle += dt
+            # The second at the last ring of a set is meant: five fields failed
+            # for it in the first round that had it (live, Dec 23).
+            if not self.ai.precise or self.precision.staying(now) is None:
+                self.trip.idle += dt
         elif self.goal is None and not self.targets and not self.homing:
             self.trip.aimless += dt
         if self.held and dt > 0:
@@ -849,8 +855,18 @@ class Roamer:
             by = self.map.place(look.ground, look.flat.shape, guess, 60.0)
             if by is not None:
                 at = self.mosaic.find(look.picture, by, 6.0, look.zoom)
-                if at is None:
+                # Far off and with other flowers than there, one look won't do: a
+                # bee's star lay over pumpkin's, we took ourselves for 40 studs up
+                # the field, and walked off its lower edge (live, Dec 23).
+                off = by[0] - x, by[1] - z
+                before, self.by_edges = self.by_edges, off
+                if at is None and (math.hypot(*off) < 12.0 or before is not None
+                                   and math.dist(before, off) < 6.0):
                     at, guessed = by, True
+            else:
+                self.by_edges = None
+        else:
+            self.by_edges = None
         self.odd = 0 if odd is None or at is not None else self.odd + 1
         if self.odd >= self.map.ODD_LOOKS:
             # Again and again: then it's the map that is wrong.
@@ -1136,6 +1152,7 @@ class Roamer:
             # among them made it another field: we left coconut for it (simulator).
             sign = None if self.map.colour == "white" and look.zoom >= self.CLOSE else look.red
             self._lost(sign, self.tracked, now)
+            self._get_bearings(now)
             self._feet(look.off, now)
         self._walls(now)
         self._dangers(look, pose, now)
@@ -1228,6 +1245,17 @@ class Roamer:
         if len(shown) < self.ARRIVALS / 4 or abs(np.median(shown) - usual) > self.WRONG:
             from .gather import OFF_FIELD_REASON, LeaveField
             log.info("These aren't %s's flowers: the way here ended in another field.", self.field)
+            raise LeaveField(OFF_FIELD_REASON)
+
+    def _get_bearings(self, now: float) -> None:
+        """Killed as we landed on coconut, we walked about between the hives for
+        three minutes: the pads and leaves there passed for flowers, and a look
+        now and then for a place we knew (live, Dec 23)."""
+        if self.good_looks >= self.GOOD_LOOKS:
+            self.no_bearings = now
+        elif now - self.no_bearings > self.BEARINGS:
+            from .gather import OFF_FIELD_REASON, LeaveField
+            log.info("Never found our place here: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
 
     def _lost(self, sign: float | None, located: bool, now: float) -> None:

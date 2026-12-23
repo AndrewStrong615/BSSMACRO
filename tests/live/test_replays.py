@@ -210,3 +210,31 @@ def test_the_fields_edges_say_the_same_all_trip(make_game, clock, field, folder)
         if n in (45, 65, 85, 105, 125)]
     for way in zip(*said):
         assert len(said) == 5 and None not in way and max(way) - min(way) <= 4.0
+
+
+@pytest.mark.live_case("pumpkin-stay-1223")
+def test_a_star_over_the_flowers_doesnt_move_us(make_game, clock):
+    # At 13:50:50 a bee's see-through star hid most of the flowers in sight. By
+    # the edges of what was left we stood 40 studs farther up, and walked off
+    # pumpkin's lower edge from there. The log's own places are wrong from here on.
+    real = {"135049_569": (33, -27), "135050_122": (27, -26), "135050_648": (29, -36)}
+    seen = {}
+    for name, r in film.play(make_game(), clock, "pumpkin",
+                             "rounds/20261223-1252-564793f/failures/135051-pumpkin-stay",
+                             "rounds/20261223-1252-564793f/macro.log",
+                             since="135044_700", until="135051", real=real):
+        seen[name] = r.mover.offset
+    for name, (x, z) in real.items():
+        assert abs(seen[name][0] - x) < 12 and abs(seen[name][1] - z) < 12, seen
+
+
+@pytest.mark.live_case("coconut-stay-1223")
+def test_notices_that_it_is_back_at_the_hives(make_game, clock):
+    # Killed as it landed (13:58:12), it took the pads and leaves by the hives
+    # for flowers and walked about there until the time was up.
+    folder = "rounds/20261223-1252-564793f/failures/135924-coconut-stay"
+    with pytest.raises(LeaveField):
+        for name, _r in film.play(make_game(), clock, "coconut", folder,
+                                  "rounds/20261223-1252-564793f/macro.log", until="135845"):
+            last = name
+    assert last < "135842"

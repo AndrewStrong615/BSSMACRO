@@ -63,10 +63,12 @@ def studs(px: float, py: float, wide: int = 1280) -> tuple[float, float]:
 
 
 def play(game, clock, field: str, folder: str, log: str,
-         until: str = "999999", since: str = "000000") -> Iterator[tuple[str, Roamer]]:
+         until: str = "999999", since: str = "000000",
+         real: dict[str, tuple[float, float]] | None = None) -> Iterator[tuple[str, Roamer]]:
     """The gatherer after each picture taken before ``until`` (HHMMSS), with
     the picture's time. Films can begin before the camera looks down from
-    above: those are left out with ``since``. A trip it gives up raises
+    above: those are left out with ``since``. ``real`` says where a picture was
+    taken if the log had that wrong. A trip it gives up raises
     LeaveField."""
     names, spots = [n for n in frames(folder) if since <= stamp(n) < until], places(log)
     trip = SimpleNamespace(tokens=Counter(), seen=Counter(), skipped=Counter(), backpack=0, idle=0.0)
@@ -78,6 +80,7 @@ def play(game, clock, field: str, folder: str, log: str,
         for n, name in enumerate(names):
             now = taken(name)
             _when, x, z = min(spots, key=lambda s: abs(s[0] - now))
+            x, z = (real or {}).get(stamp(name), (x, z))
             clock.t = now
             game.mover.x, game.mover.z = x, z
             if n == 0:
