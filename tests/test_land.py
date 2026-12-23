@@ -255,6 +255,9 @@ def test_everything_hard_at_once(field, seed):
     ("pineapple", 8104),    # used-up flowers in a honeystorm passed for bare ground
     ("clover", 8101),       # the map was drawn 8 studs from where the saturator had been noted
     ("bamboo", 8104),       # the last steps before the walk home, forgotten 2 s later
+    ("coconut", 9205),      # under a palm, five times too close passed for as usual
+    ("coconut", 9234),      # going any way at all to get out from under it, over the top edge
+    ("strawberry", 9300),   # 47 studs a second, a margin for walking: over its lower edge
     ("blue flower", 8304),  # used-up flowers by night passed for grass and cut the map in two
 ])
 def test_a_slow_screen_by_night(field, seed):
