@@ -1252,7 +1252,7 @@ class Roamer:
         """Killed as we landed on coconut, we walked about between the hives for
         three minutes: the pads and leaves there passed for flowers, and a look
         now and then for a place we knew (live, Dec 23)."""
-        if self.good_looks >= self.GOOD_LOOKS:
+        if self.good_looks >= self.GOOD_LOOKS or not self.had_flowers:   # none read at all: no telling
             self.no_bearings = now
         elif now - self.no_bearings > self.BEARINGS:
             from .gather import OFF_FIELD_REASON, LeaveField
