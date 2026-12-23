@@ -91,7 +91,6 @@ def find_rings(frame: np.ndarray, zoom: float = 1.0) -> list[Ring]:
         if k > 1:
             mask = cv2.resize(mask, (WIDTH, round(h / k)), interpolation=cv2.INTER_AREA)
         mask[:int(0.065 * mask.shape[0])] = 0           # the game's own bars
-        mask[int(0.905 * mask.shape[0]):] = 0
         if cv2.countNonZero(mask) < 40:
             continue
         mask = mask.astype(np.float32) / 255
