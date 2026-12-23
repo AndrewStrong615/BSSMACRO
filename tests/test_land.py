@@ -238,6 +238,7 @@ def test_zooms_out_after_landing_under_a_plant():
     ("clover", 6300),       # blue flower's flowers in the first looks hid that we were too close
     ("blue flower", 6402),  # the usual spot lay past the part of the field we had seen
     ("spider", 6401),       # held by the field's side; the zoom read a hair different each look
+    ("coconut", 6401),      # stood under a palm, and up close one red flower looked like another field
 ])
 def test_everything_hard_at_once(field, seed):
     world = sim.World.live(beside=20.0, near=1.2, haste_every=4.0, haste=9, haste_unseen=0.2,

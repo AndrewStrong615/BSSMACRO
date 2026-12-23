@@ -357,9 +357,10 @@ class Roamer:
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     CLOSED_IN = 2.0         # zoomed in this far there may be no flowers to see (a giant mushroom's cap)
     DIM = 6.0               # studs round where the camera closed in and we lost our place to keep off
+    WAIT = 1.5              # seconds we stand waiting for a look that tells our place
     WRONG = 0.45            # red share this far from a red or blue field's own: we never got there
     DAY = 170               # how bright the brightest tenth of the ground is, or it's night
-    FIRST = 20              # clear looks by day that settle that
+    ARRIVALS = 20           # clear looks by day that settle that
     ELSEWHERE_SECONDS = 4.0 # other flowers round us for this long: we fell off a ledge
     SNAIL_REACH = 32.0      # studs to keep from the middle of the stump snail; its hits kill
     CRAB_REACH = 34.0       # studs to keep from the Coconut Crab: one hit takes 9/10 of our health
@@ -621,12 +622,15 @@ class Roamer:
             way = self._flowers_way() if self.now() - self.tracked_at > self.LOST_WAY else None
             if way is not None:
                 self.goal, self.path = None, [(x + way[0] * 14.0, z + way[1] * 14.0)]
-            if way is None or self.now() - self.closed_at > 1.0:
+            if way is None or self.now() - self.closed_at > 1.0 \
+                    and self.now() - self.tracked_at < self.LOST_WAY + self.WAIT:
                 self._keys(set())
                 return
             # Right under a cap no look will tell our place, and the "edge" was a
             # few gathered flowers: we stood there until the trip was given up
             # (mushroom, simulator). All that's in sight is near, so go to it.
+            # Nor does waiting on help: under a palm in coconut the camera didn't
+            # read as closed in, and we stood there for five seconds (simulator).
             self.heading = tuple(int(math.copysign(1, w)) if abs(w) > 0.38 else 0 for w in way)
             self.turned = self.now()
         hx, hz = self.heading
@@ -1047,7 +1051,10 @@ class Roamer:
             self.golds.append(vision.honey_gold(look.full))
         if self.out is None:            # else we're off the field because we mean to be
             self._arrived(look)
-            self._lost(look.red, self.tracked, now)
+            # Up close a few flowers fill the look, and on a white field one red one
+            # among them made it another field: we left coconut for it (simulator).
+            sign = None if self.map.colour == "white" and look.zoom >= self.CLOSE else look.red
+            self._lost(sign, self.tracked, now)
             self._feet(look.off, now)
         self._walls(now)
         self._dangers(look, pose, now)
@@ -1122,15 +1129,15 @@ class Roamer:
         40 trips at least 0.72 of the colour was red on red fields and at most
         0.04 on blue ones, and 5 looks in 6 showed some, except by night."""
         usual = {"red": 1.0, "blue": 0.0}.get(self.map.colour)
-        if usual is None or len(self.arrivals) >= self.FIRST or look.zoom >= self.CLOSE \
+        if usual is None or len(self.arrivals) >= self.ARRIVALS or look.zoom >= self.CLOSE \
                 or self._flowers_in(look) < 0.3 \
                 or np.percentile(look.flat[::4, ::4].max(-1), 90) < self.DAY:
             return
         self.arrivals.append(look.red)
-        if len(self.arrivals) < self.FIRST:
+        if len(self.arrivals) < self.ARRIVALS:
             return
         shown = [s for s in self.arrivals if s is not None]
-        if len(shown) < self.FIRST / 4 or abs(np.median(shown) - usual) > self.WRONG:
+        if len(shown) < self.ARRIVALS / 4 or abs(np.median(shown) - usual) > self.WRONG:
             from .gather import OFF_FIELD_REASON, LeaveField
             log.info("These aren't %s's flowers: the way here ended in another field.", self.field)
             raise LeaveField(OFF_FIELD_REASON)
