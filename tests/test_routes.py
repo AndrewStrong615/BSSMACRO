@@ -654,7 +654,12 @@ def test_a_search_stuck_against_a_wall_steps_off_it(make_game):
         game._scan_step("a", tiles)
     assert "s" not in game.inp.pressed_keys()
     game._scan_step("a", tiles)
-    assert "s" in game.inp.pressed_keys()
+    keys = game.inp.pressed_keys()
+    assert "s" in keys
+    # Live (round all10, spider) stepping out and staying out walked across
+    # our pad in front of "Make Honey": round the obstacle and back in.
+    after = keys[keys.index("s"):]
+    assert after[:3] == ["s", "a", "w"]
 
 
 def test_a_search_that_moves_slowly_is_not_stuck(make_game):

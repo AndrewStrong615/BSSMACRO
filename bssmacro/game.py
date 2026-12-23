@@ -737,9 +737,17 @@ class Game:
         if steps < SCAN_STILL_STEPS:
             self._scan_ref = (key, ref[1], steps)
             return
-        if float(np.abs(ref[1] - now).mean()) < SCAN_STILL:
-            log.info("The search is stuck against something; stepping off the wall.")
+        change = float(np.abs(ref[1] - now).mean())
+        if change < SCAN_STILL:
+            # Live (round all10, spider) two of these left the search a
+            # tile or two out from the pads; it then walked across our pad
+            # in front of where "Make Honey" shows. Step out round the
+            # obstacle, go on past it and back in to the same depth.
+            log.info("The search is stuck against something; stepping round it "
+                     "(change %.1f).", change)
             self.mover.hold(["s"], tiles(1.0))
+            self.mover.hold([key], tiles(2 * HIVE_SCAN_STEP_TILES))
+            self.mover.hold(["w"], tiles(1.0))
             self._scan_ref = None
         else:
             self._scan_ref = (key, now, 0)
