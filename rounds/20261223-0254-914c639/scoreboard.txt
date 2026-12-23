@@ -1,0 +1,35 @@
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+cactus                 pass         pass         slow         pass         pass        0         
+pine tree              pass         pass         pass         pass         FAIL       46       27
+rose                   pass         pass         pass         pass         pass       56       26
+spider                 pass         pass         pass         pass         pass       44       17
+strawberry             pass         pass         pass         pass         pass       54       26
+dandelion              FAIL         pass         pass         pass         pass       45       20
+sunflower              pass         pass         pass         pass         pass       52       21
+clover                 pass         pass         pass         pass         FAIL       53       24
+pineapple              pass         pass         pass         pass         FAIL       54       24
+pepper                 pass         pass         pass         pass         pass       56       21
+mountain top           pass         pass         pass         pass         pass       41       23
+pumpkin                pass         pass         pass         pass         FAIL       62       26
+coconut                pass            -            -            -            -                  
+bamboo                 FAIL            -            -            -            -                  
+blue flower            pass         pass         pass         pass         FAIL       55       30
+mushroom               FAIL         pass         pass         pass         pass       36       42
+stump                  pass         pass         pass         pass         FAIL       40       50
+
+8 of 17 fields pass.
+The Coconut Crab ended 1 trip; that doesn't count.
+
+Fix in this order, one at a time:
+  1. bamboo: missed the field (1 of 1 visits, at 03:57:54)
+  2. dandelion: missed the field (1 of 1 visits, at 03:19:25)
+  3. mushroom: missed the field (1 of 1 visits, at 04:07:20)
+  4. blue flower: walk home missed the hive (1 of 1 visits, at 04:06:12)
+  5. clover: walk home missed the hive (1 of 1 visits, at 03:35:30)
+  6. pine tree: walk home missed the hive (1 of 1 visits, at 03:06:38)
+  7. pineapple: walk home missed the hive (1 of 1 visits, at 03:41:07)
+  8. pumpkin: walk home missed the hive (1 of 1 visits, at 03:55:18)
+  9. stump: walk home missed the hive (1 of 1 visits, at 04:20:05)
+ 10. cactus: picked up too few tokens (1 of 1 visits, at 02:57:35)
+
+Untested: bamboo (stays in), bamboo (never stuck), bamboo (gets home)
