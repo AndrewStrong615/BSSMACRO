@@ -227,6 +227,18 @@ def test_a_ledge_under_a_wall_is_no_field_by_night():
     assert not score.left, score.story
 
 
+def test_haste_that_builds_up_on_the_way():
+    # Live, we arrive with none to three stacks and get one every ten seconds.
+    world = sim.World.live(haste=9, haste_every=3.0, haste_unseen=0.15)
+    field = land.LandField("spider", Config(), world, 1)
+    speeds = []
+    for field.t in (1000.0, 1029.0, 1040.0):        # none, all nine, and gone again
+        speeds.append(round(field.speed / field.own_speed, 1))
+    assert speeds == [1.0, 1.9, 1.0]
+    score = sim.run_trip("spider", world=world, minutes=0.6, seed=5900)
+    assert not score.left and not score.astray, score.story
+
+
 def test_settles_where_the_way_home_starts():
     # Going by where it was, not by where it would come to rest, it rocked to and
     # fro over the spot at 45 studs a second and began the way home 7 studs off.
