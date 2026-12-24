@@ -1,0 +1,11 @@
+04:52:00 INFO    Travelling: pepper_to_hive
+04:52:02 DEBUG   A look at the screen took 0.6 s on the way.
+04:52:03 DEBUG   A look at the screen took 0.9 s on the way.
+04:52:04 DEBUG   A look at the screen took 0.8 s on the way.
+04:52:09 DEBUG   A look at the screen took 0.5 s on the way.
+04:52:13 DEBUG   A look at the screen took 0.7 s on the way.
+04:52:23 DEBUG   A look at the screen took 0.8 s on the way.
+04:52:41 WARNING Couldn't walk back to the hive from pepper; resetting (the pollen in the bag is lost).
+04:52:41 INFO    Resetting to hive
+04:52:54 INFO    Facing the hive (hive score 0.35 before turning, 0.03 after)
+04:52:56 INFO    Converting honey
