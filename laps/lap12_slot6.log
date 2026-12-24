@@ -1,0 +1,18 @@
+03:54:46 INFO    Round on b312720: dandelion, coconut, bamboo, cactus, pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+03:54:55 INFO    Live view: http://localhost:8765/
+03:54:56 INFO    Resetting to hive
+03:55:12 INFO    Facing the hive (hive score 0.56 before turning, 0.04 after)
+03:55:17 INFO    Saved <home>\BSSMACRO-dev\data\debug\hive_check.png for diagnosis.
+03:55:17 INFO    Looking for a free hive
+03:55:17 INFO    Resetting to hive
+03:55:29 INFO    Facing the hive (hive score 0.60 before turning, 0.04 after)
+03:56:20 INFO    No free hive to claim; assuming you already have hive 6.
+03:56:20 INFO    Resetting to hive
+03:56:32 INFO    Facing the hive (hive score 0.54 before turning, 0.04 after)
+03:56:34 INFO    Resetting to hive
+03:56:45 INFO    Facing the hive (hive score 0.49 before turning, 0.00 after)
+03:56:47 INFO    Travelling: hive_to_dandelion
+03:57:08 WARNING Didn't reach dandelion (pollen counter not moving); resetting.
+03:57:08 INFO    Resetting to hive
+03:57:21 INFO    Facing the hive (hive score 0.49 before turning, 0.00 after)
+exit 127
