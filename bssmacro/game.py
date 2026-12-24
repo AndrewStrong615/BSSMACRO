@@ -1357,7 +1357,8 @@ class Game:
             # our pad and kept the wrong slot); owns_hive_here takes it too.
             if vision.make_honey_prompt_visible(frame) or (
                     owned and vision.prompt_box_visible(frame)
-                    and not vision.claim_prompt_visible(frame)):
+                    and not vision.claim_prompt_visible(frame)
+                    and not vision.cannon_prompt_visible(frame)):
                 if slot != self.cfg.reconnect.hive_slot:
                     log.info("Found our own hive at hive %d (the setting said %d); using %d.",
                              slot, self.cfg.reconnect.hive_slot, slot)
