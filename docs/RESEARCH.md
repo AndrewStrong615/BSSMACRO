@@ -59,11 +59,11 @@ screen and send normal keyboard and mouse input.
 | AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
 | Drift detection | Partial | Dead reckoning, plus sprinkler template matching if you capture a template. |
 | Hotbar timers | Done | In-field and anytime slots. |
-| Dispensers | Done | Nine dispensers and the Honeystorm (summon, then sweep up the honey tokens) on cooldown timers that survive restarts. Routes for the Sticker Stack, Blender and Memory Match (normal, mega, extreme) are ported; their in-game menus are not automated yet. |
+| Dispensers and other stops | Built, not yet tried in Roblox | Every stop presses E, checks that it took, and does what's there: nine dispensers and the honeystorm, robo pass, field boosters, Memory Match (normal, mega, extreme, winter), blender, wind shrine, sticker printer and stack, Ant Challenge, and the Beesmas stops. Those that spend items or honey are off until you switch them on. |
 | Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
 | Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
 | Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |
-| Quests | Partial | Visits quest givers on a timer to turn in and accept. Does not read quest text yet. |
+| Quests | Partial | Visits quest givers on a timer and talks to the end, to turn in and accept. Does not read quest text yet. |
 | Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |
 | Discord | Done | Webhook events with screenshots, hourly report, pings on critical events, and a two-way bot (`!status`, `!ss`, `!pause`, `!stop`, `!start`, `!field`, `!logs`). |
@@ -71,5 +71,5 @@ screen and send normal keyboard and mouse input.
 | Routes | Done | 52 built-in walking routes ported from Natro Macro (GPL-3.0): hive to all 17 fields, all 17 fields back to the hive, 8 dispensers, 3 field boosters, 6 quest givers, and hive claiming. Cannon shortcuts and the Royal Jelly dispenser (cannon only) are not included. A route recorder handles anything else. |
 | Mondo Chick / Mondo Hop | Partial | Mondo Chick: goes to Mountain Top in the first minutes of each hour, fights while dodging, collects loot (interrupts gathering). No Mondo Hop. |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
-| Memory Match, sticker stack, wind shrine, Auto Jelly | Not yet | |
+| Night Memory Match, Auto Jelly | Not yet | |
 | Live view, dashboards, themes | Partial | Live view web page (status, counts, field time, log, live screen, pause/stop), phone access over Wi-Fi with a key. No graphs or themes yet. |
