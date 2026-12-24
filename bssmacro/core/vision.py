@@ -506,11 +506,30 @@ _COLLECT_POLLEN_PROMPT = (
 )
 _COLLECT_POLLEN_MASK = np.array([[c == "#" for c in row] for row in _COLLECT_POLLEN_PROMPT])
 
+# The middle of the "M" of "Make Honey": Natro Macro's "makehoney" (GPL-3.0).
+_MAKE_HONEY_PROMPT = (
+    *("###...................###",) * 3,
+    "###....##########.....###",
+    "###......########.....###",
+    "###......######.......###",
+    "###.......#####.......###",
+    *("###........##.........###",) * 4,
+    "###.........#.........###",
+    *("###...................###",) * 2,
+)
+_MAKE_HONEY_MASK = np.array([[c == "#" for c in row] for row in _MAKE_HONEY_PROMPT])
+
 
 def own_hive_prompt_visible(frame: np.ndarray) -> bool:
     """True when we stand on our own pad: "Make Honey", or with an empty bag
-    "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive)."""
-    return (make_honey_prompt_visible(frame)
+    "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive).
+
+    Natro's picture first: it is a small piece, so it's there before the whole
+    word is. The prompt slides in from the top, and live (lap 18, Dec 24) a walk
+    home had only one look at ours, on its way in, and ran on past the hive.
+    """
+    return (_natros_text_visible(prompt_region(frame), _MAKE_HONEY_MASK)
+            or make_honey_prompt_visible(frame)
             or _prompt_text_visible(frame, _COLLECT_MASK)
             or _natros_text_visible(prompt_region(frame), _COLLECT_POLLEN_MASK))
 
