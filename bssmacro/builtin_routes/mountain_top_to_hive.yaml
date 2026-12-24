@@ -73,7 +73,6 @@ steps:
   tiles: 32
 - go: [w]
   tiles: 37
-  wall: true
 - if: hive_slot == 3
   then:
   - go: [s]
