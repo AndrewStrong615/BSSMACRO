@@ -1,0 +1,128 @@
+23:08:46 INFO    Round on 1cc8653: dandelion, pine tree, bamboo, cactus, strawberry, coconut, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+23:08:47 INFO    Live view: http://localhost:8765/
+23:08:48 INFO    Resetting to hive
+23:09:00 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+23:09:02 INFO    Already have a hive; finding which one along the row.
+23:09:02 INFO    Finding our hive
+23:09:02 INFO    Resetting to hive
+23:09:14 INFO    Facing the hive (hive score 0.41 before turning, 0.10 after)
+23:09:17 INFO    Speed changed during a 1.2 s leg (x1.60 to x1.70); held 0.7 s.
+23:09:23 INFO    Found our own hive at hive 2 (the setting said 5); using 2.
+23:09:23 INFO    Resetting to hive
+23:09:35 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+23:09:37 INFO    Resetting to hive
+23:09:48 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+23:09:50 INFO    Travelling: hive_to_dandelion
+23:09:52 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+23:10:05 INFO    Gathering in dandelion (AI smart)
+23:10:09 INFO    Token finder runs on DmlExecutionProvider
+23:10:09 INFO    Training: 3000 screenshots saved already (max_frames); not saving more.
+23:10:13 INFO    Landed (-0, ?) from the usual spot.
+23:10:15 INFO    End of trip at (-19.6, 42.3), 3.0 studs from the start of the way home (the usual spot), place known
+23:10:15 INFO    Going to the start of the way home from (-0.6, -2.9).
+23:10:17 INFO    Leaving dandelion: time limit
+23:10:17 INFO    Trip check dandelion: tokens taken {'generic': 1, 'honey': 1, 'focus': 1}; seen {'generic': 9, 'honey': 5, 'bomb': 2, 'focus': 3, 'red boost': 1, 'baby love': 1}; skipped {'off the field': 19}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 8.4 s a minute and by the last ring 0.0 s, going nowhere in particular 12%; separate tokens 20, taken 2
+23:10:17 INFO    Precise rings: walked over {'orange': 1}; since the start 0 of 1 sets in full, 0 marks; 0 stacks now
+23:10:18 INFO    Travelling: dandelion_to_hive
+23:10:24 INFO    Speed changed during a 5.0 s leg (x1.20 to x1.00); held 4.4 s.
+23:10:52 WARNING Natro's walk along the hives didn't find ours; searching the row.
+23:13:39 WARNING Couldn't find our hive in 180 s; resetting.
+23:13:39 WARNING Couldn't walk back to the hive from dandelion; resetting (the pollen in the bag is lost).
+23:13:39 INFO    Resetting to hive
+23:13:51 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+23:13:52 INFO    Converting honey
+23:13:55 INFO    Honey: 253,655,434,095
+23:13:55 INFO    Resetting to hive
+23:14:07 INFO    Facing the hive (hive score 0.37 before turning, 0.10 after)
+23:14:08 INFO    Travelling: hive_to_pine tree (cannon)
+23:14:10 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.20); held 1.5 s.
+23:14:12 INFO    At the cannon (try 1).
+23:14:26 INFO    Gathering in pine tree (AI smart)
+23:14:34 INFO    Landed (-5, -38) from the usual spot.
+23:14:37 INFO    End of trip at (4.6, 51.0), 21.7 studs from the start of the way home (the usual spot), place known
+23:14:37 INFO    Going to the start of the way home from (21.6, -2.0).
+23:14:39 INFO    Leaving pine tree: time limit
+23:14:39 INFO    Trip check pine tree: tokens taken {'treat': 3, 'generic': 1, 'target practice': 1}; seen {'generic': 14, 'treat': 3, 'honey': 3, 'bomb': 1, 'haste': 1, 'target practice': 2, 'token link': 1}; skipped {'off the field': 16}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 8.7 s a minute and by the last ring 0.0 s, going nowhere in particular 4%; separate tokens 25, taken 5
+23:14:39 INFO    Precise rings: walked over {}; since the start 0 of 1 sets in full, 0 marks; 0 stacks now
+23:14:42 INFO    Travelling: pine tree_to_hive
+23:15:23 INFO    Converting honey
+23:15:25 INFO    Honey: 253,657,830,156, 2,396,061 more than 1.5 minutes ago (1.6 million a minute)
+23:15:25 INFO    Resetting to hive
+23:15:37 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+23:15:38 INFO    Travelling: hive_to_bamboo (cannon)
+23:15:43 INFO    At the cannon (try 1).
+23:15:56 INFO    Gathering in bamboo (AI smart)
+23:15:58 INFO    No look at the screen for 0.7 s; standing still.
+23:15:59 INFO    The screen can be read again after 0.9 s.
+23:16:01 INFO    No look at the screen for 0.7 s; standing still.
+23:16:01 INFO    The screen can be read again after 0.9 s.
+23:16:02 INFO    No look at the screen for 1.5 s; standing still.
+23:16:03 INFO    The screen can be read again after 1.7 s.
+23:16:04 INFO    No look at the screen for 1.3 s; standing still.
+23:16:04 INFO    The screen can be read again after 1.5 s.
+23:16:05 INFO    Landed (29, ?) from the usual spot.
+23:16:08 INFO    End of trip at (-27.4, 23.4), 3.7 studs from the start of the way home (the usual spot), place known
+23:16:08 INFO    Going to the start of the way home from (3.6, 0.6).
+23:16:10 INFO    Leaving bamboo: time limit
+23:16:10 INFO    Trip check bamboo: tokens taken {'bomb': 1, 'honey': 3}; seen {'generic': 16, 'honey': 24, 'treat': 1, 'bomb': 2, 'baby love': 1, 'blue boost': 1}; skipped {'off the field': 13}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 23.4 s a minute and by the last ring 0.0 s, going nowhere in particular 4%; separate tokens 45, taken 4
+23:16:10 INFO    Precise rings: walked over {}; since the start 0 of 1 sets in full, 0 marks; 0 stacks now
+23:16:14 INFO    Travelling: bamboo_to_hive
+23:16:34 INFO    Speed changed during a 2.6 s leg (x1.30 to x1.00); held 2.3 s.
+23:16:42 INFO    Converting honey
+23:16:44 INFO    Honey: 253,668,288,293, 10,458,137 more than 1.3 minutes ago (7.9 million a minute)
+23:16:44 INFO    Resetting to hive
+23:16:56 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+23:16:58 INFO    Travelling: hive_to_cactus (cannon)
+23:17:02 INFO    At the cannon (try 1).
+23:17:18 INFO    Gathering in cactus (AI smart)
+23:17:21 INFO    No look at the screen for 0.7 s; standing still.
+23:17:21 INFO    The screen can be read again after 0.8 s.
+23:17:26 INFO    Landed (16, 25) from the usual spot.
+23:17:30 INFO    End of trip at (-16.0, -20.7), 6.3 studs from the start of the way home (the usual spot), place known
+23:17:30 INFO    Going to the start of the way home from (0.0, 6.3).
+23:17:32 INFO    Leaving cactus: time limit
+23:17:32 INFO    Trip check cactus: tokens taken {'generic': 5, 'token link': 2}; seen {'generic': 15, 'baby love': 1, 'bomb': 1, 'red boost': 1, 'token link': 3, 'haste': 1}; skipped {'off the field': 5}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 16.0 s a minute and by the last ring 0.0 s, going nowhere in particular 4%; separate tokens 22, taken 7
+23:17:32 INFO    Precise rings: walked over {}; since the start 0 of 1 sets in full, 0 marks; 0 stacks now
+23:17:35 INFO    Travelling: cactus_to_hive
+23:18:09 INFO    Converting honey
+23:18:11 INFO    Honey: 253,687,690,623, 19,402,330 more than 1.4 minutes ago (13.4 million a minute)
+23:18:11 INFO    Resetting to hive
+23:18:23 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+23:18:24 INFO    Travelling: hive_to_strawberry (cannon)
+23:18:29 INFO    At the cannon (try 1).
+23:18:39 INFO    Gathering in strawberry (AI smart)
+23:18:47 INFO    Landed (-35, 9) from the usual spot.
+23:18:50 INFO    End of trip at (51.5, 6.0), 3.1 studs from the start of the way home (the usual spot), place known
+23:18:50 INFO    Going to the start of the way home from (-3.1, -0.2).
+23:18:51 INFO    Leaving strawberry: time limit
+23:18:51 INFO    Trip check strawberry: tokens taken {'honey': 7, 'bomb': 1, 'focus': 1}; seen {'honey': 11, 'generic': 15, 'bomb': 4, 'focus': 1, 'treat': 5, 'target practice': 3, 'haste': 2}; skipped {'off the field': 3}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 10.0 s a minute and by the last ring 0.0 s, going nowhere in particular 3%; separate tokens 41, taken 9
+23:18:51 INFO    Precise rings: walked over {'orange': 1}; since the start 0 of 4 sets in full, 0 marks; 0 stacks now
+23:18:54 INFO    Travelling: strawberry_to_hive
+23:19:14 INFO    Speed changed during a 4.2 s leg (x1.20 to x1.00); held 3.6 s.
+23:19:17 INFO    Converting honey
+23:19:20 INFO    Honey: 253,693,151,870, 5,461,247 more than 1.1 minutes ago (4.8 million a minute)
+23:19:20 INFO    Resetting to hive
+23:19:32 INFO    Facing the hive (hive score 0.44 before turning, 0.03 after)
+23:19:34 INFO    Travelling: hive_to_coconut
+23:19:40 INFO    Speed changed during a 3.6 s leg (x1.10 to x1.00); held 3.6 s.
+23:19:57 INFO    Gathering in coconut (AI smart)
+23:19:59 INFO    The Coconut Crab is at (-3, 35).
+23:20:03 INFO    No look at the screen for 0.7 s; standing still.
+23:20:03 INFO    The screen can be read again after 0.7 s.
+23:20:07 INFO    End of trip at (22.7, 0.1), 1.6 studs from the start of the way home (where we landed), place known
+23:20:07 INFO    Going to the start of the way home from (-1.6, 0.1).
+23:20:09 INFO    Leaving coconut: time limit
+23:20:09 INFO    Trip check coconut: tokens taken {'honey': 2, 'focus': 1}; seen {'honey': 2, 'focus': 1, 'target practice': 2, 'generic': 1}; skipped {'off the field': 25}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 14.1 s a minute and by the last ring 0.0 s, going nowhere in particular 46%; separate tokens 5, taken 2
+23:20:09 INFO    Precise rings: walked over {'orange': 1}; since the start 0 of 6 sets in full, 0 marks; 0 stacks now
+23:20:11 INFO    Travelling: coconut_to_hive
+23:20:37 WARNING Natro's walk along the hives didn't find ours; searching the row.
+23:20:39 INFO    Hives in sight where the walk home ended: honey-gold 0.002, 0.002 a tile back.
+23:20:39 INFO    The walk home may have ended off the hive row (no hives in sight); searching anyway.
+23:23:22 WARNING Couldn't find our hive in 180 s; resetting.
+23:23:22 WARNING Couldn't walk back to the hive from coconut; resetting (the pollen in the bag is lost).
+23:23:22 INFO    Resetting to hive
+23:23:35 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+23:23:37 INFO    Converting honey
+23:23:43 INFO    Honey: 253,715,563,266, 22,411,396 more than 4.4 minutes ago (5.1 million a minute)
+23:23:44 INFO    Resetting to hive
+exit 127

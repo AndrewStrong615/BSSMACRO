@@ -1,0 +1,102 @@
+23:32:04 INFO    Travelling: hive_to_cactus (cannon)
+23:32:04 DEBUG   Speed buffs: haste 2, walking x1.20
+23:32:08 INFO    At the cannon (try 1).
+23:32:18 WARNING No cactus flowers in sight after the route.
+23:32:18 WARNING The flowers here aren't cactus's after the route.
+23:32:18 WARNING Didn't reach cactus (pollen counter not moving); trying the cannon again.
+23:32:44 INFO    Travelling: hive_to_cactus (cannon)
+23:32:45 DEBUG   Speed buffs: haste 0, walking x1.00
+23:32:46 DEBUG   Speed buffs: haste 1, walking x1.10
+23:32:47 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+23:32:49 INFO    At the cannon (try 1).
+23:32:58 WARNING No cactus flowers in sight after the route.
+23:32:58 WARNING The flowers here aren't cactus's after the route.
+23:32:58 WARNING Didn't reach cactus (pollen counter not moving); walking there instead.
+23:33:25 INFO    Travelling: hive_to_cactus
+23:33:25 DEBUG   Speed buffs: haste 0, walking x1.00
+23:34:11 DEBUG   Speed buffs: haste 1, walking x1.10
+23:34:15 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+23:34:20 INFO    Travelling: cactus_to_hive
+23:34:31 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:34:44 DEBUG   Speed buffs: haste 0, walking x1.00
+23:34:48 INFO    Speed changed during a 4.2 s leg (x1.14 to x1.00); held 4.1 s.
+23:35:09 INFO    Travelling: hive_to_strawberry (cannon)
+23:35:10 DEBUG   Speed buffs: haste 1, walking x1.10
+23:35:14 INFO    At the cannon (try 1).
+23:35:31 DEBUG   Speed buffs: haste 0, walking x1.00
+23:35:32 DEBUG   Speed buffs: haste 1, walking x1.10
+23:35:37 INFO    Trip check strawberry: tokens taken {'honey': 5, 'baby love': 1, 'generic': 1, 'bomb': 1, 'treat': 1}; seen {'generic': 12, 'honey': 8, 'baby love': 2, 'bomb': 1, 'treat': 3, 'melody': 1, 'focus': 1, 'haste': 1}; skipped {'off the field': 8}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 10.2 s a minute and by the last ring 0.0 s, going nowhere in particular 7%; separate tokens 28, taken 8
+23:35:40 INFO    Travelling: strawberry_to_hive
+23:35:40 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+23:35:52 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:35:56 INFO    Speed changed during a 11.4 s leg (x1.25 to x1.14); held 9.5 s.
+23:36:19 INFO    Travelling: hive_to_coconut
+23:36:20 DEBUG   Speed buffs: haste 1, walking x1.10
+23:36:45 DEBUG   Speed buffs: haste 0, walking x1.00
+23:36:57 INFO    Travelling: coconut_to_hive
+23:37:06 DEBUG   Speed buffs: haste 1, walking x1.10
+23:37:06 INFO    Speed changed during a 3.8 s leg (x1.00 to x1.10); held 3.8 s.
+23:37:34 DEBUG   Speed buffs: haste 0, walking x1.00
+23:37:56 INFO    Travelling: hive_to_rose (cannon)
+23:37:57 DEBUG   Speed buffs: haste 1, walking x1.10
+23:37:58 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+23:38:01 INFO    At the cannon (try 1).
+23:38:18 DEBUG   Speed buffs: haste 0, walking x1.00
+23:38:19 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:38:28 INFO    Travelling: rose_to_hive
+23:38:48 DEBUG   Speed buffs: haste 0, walking x1.00
+23:38:51 INFO    Speed changed during a 4.2 s leg (x1.14 to x1.00); held 4.0 s.
+23:39:11 INFO    Travelling: hive_to_pineapple (cannon)
+23:39:11 DEBUG   Speed buffs: haste 1, walking x1.10
+23:39:11 DEBUG   Speed buffs: haste 0, walking x1.00
+23:39:15 INFO    At the cannon (try 1).
+23:39:32 DEBUG   Speed buffs: haste 1, walking x1.10
+23:39:37 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+23:39:40 INFO    Trip check pineapple: tokens taken {'bomb': 2, 'honey': 2, 'generic': 1, 'treat': 1}; seen {'honey': 10, 'generic': 11, 'bomb': 1, 'treat': 6, 'target practice': 1, 'haste': 1}; skipped {'off the field': 13}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 9.1 s a minute and by the last ring 0.0 s, going nowhere in particular 8%; separate tokens 30, taken 6
+23:39:42 INFO    Travelling: pineapple_to_hive
+23:39:50 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:39:50 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+23:39:50 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:39:55 INFO    Speed changed during a 7.2 s leg (x1.25 to x1.14); held 6.2 s.
+23:40:05 DEBUG   Speed buffs: haste 0, walking x1.00
+23:40:09 INFO    Speed changed during a 4.2 s leg (x1.14 to x1.00); held 4.4 s.
+23:40:29 INFO    Travelling: hive_to_stump (cannon)
+23:40:33 INFO    At the cannon (try 1).
+23:40:53 DEBUG   Speed buffs: haste 1, walking x1.10
+23:40:56 DEBUG   Speed buffs: haste 2, walking x1.20
+23:41:00 INFO    Travelling: stump_to_hive
+23:41:16 DEBUG   Speed buffs: haste 0, walking x1.00
+23:41:47 INFO    Travelling: hive_to_mushroom
+23:42:05 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:42:10 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+23:42:15 INFO    Trip check mushroom: tokens taken {'generic': 5, 'treat': 1, 'red boost': 1}; seen {'generic': 11, 'treat': 3, 'bomb': 1, 'red boost': 2, 'haste': 1, 'honey': 1}; skipped {'off the field': 11}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 11.9 s a minute and by the last ring 0.0 s, going nowhere in particular 4%; separate tokens 18, taken 6
+23:42:18 INFO    Travelling: mushroom_to_hive
+23:42:30 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+23:42:30 INFO    Speed changed during a 8.6 s leg (x1.25 to x1.14); held 7.0 s.
+23:42:33 DEBUG   Speed buffs: haste 0, walking x1.00
+23:42:34 INFO    Speed changed during a 4.2 s leg (x1.14 to x1.00); held 3.8 s.
+23:42:52 INFO    Travelling: hive_to_sunflower
+23:43:09 DEBUG   Speed buffs: haste 1, walking x1.10
+23:43:20 INFO    Travelling: sunflower_to_hive
+23:43:20 DEBUG   Speed buffs: haste 0, walking x1.00
+23:43:21 DEBUG   Speed buffs: haste 2, walking x1.20
+23:43:21 INFO    Speed changed during a 1.6 s leg (x1.10 to x1.20); held 1.4 s.
+23:43:49 INFO    Travelling: hive_to_pepper
+23:43:49 DEBUG   Speed buffs: haste 0, walking x1.00
+23:44:25 DEBUG   Speed buffs: haste 1, walking x1.10
+23:44:31 INFO    Trip check pepper: tokens taken {'generic': 1, 'target practice': 2}; seen {'generic': 18, 'target practice': 3, 'haste': 2, 'honey': 7, 'focus': 1}; skipped {'off the field': 16}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 9.2 s a minute and by the last ring 0.0 s, going nowhere in particular 12%; separate tokens 31, taken 3
+23:44:34 INFO    Travelling: pepper_to_hive
+23:44:34 DEBUG   Speed buffs: haste 2, walking x1.20
+23:44:52 DEBUG   Speed buffs: haste 0, walking x1.00
+23:44:53 INFO    Speed changed during a 5.9 s leg (x1.20 to x1.00); held 5.0 s.
+23:45:18 INFO    Travelling: hive_to_spider (cannon)
+23:45:24 INFO    At the cannon (try 1).
+23:45:54 DEBUG   Speed buffs: haste 1, walking x1.10
+23:45:59 DEBUG   Speed buffs: haste 0, walking x1.00
+23:46:16 INFO    Travelling: spider_to_hive
+23:46:50 DEBUG   Speed buffs: haste 1, walking x1.10
+23:47:01 DEBUG   Speed buffs: haste 2, walking x1.20
+23:47:26 DEBUG   Speed buffs: haste 0, walking x1.00
+23:47:43 DEBUG   Speed buffs: haste 1, walking x1.10
+23:47:52 DEBUG   Speed buffs: haste 2, walking x1.20
+23:48:00 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37

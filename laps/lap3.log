@@ -316,3 +316,94 @@
 23:04:05 INFO    Travelling: mountain top_to_hive
 23:04:14 INFO    Speed changed during a 4.3 s leg (x1.30 to x1.40); held 3.7 s.
 23:04:33 INFO    Speed changed during a 4.2 s leg (x1.40 to x1.00); held 3.6 s.
+23:04:48 WARNING Natro's walk along the hives didn't find ours; searching the row.
+23:05:32 INFO    Found our hive walking the pads.
+23:05:32 INFO    Converting honey
+23:05:34 INFO    Honey: 253,625,167,450, 11,364,662 more than 2.2 minutes ago (5.2 million a minute)
+23:05:35 INFO    Resetting to hive
+23:05:46 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+23:05:48 INFO    Travelling: hive_to_pumpkin (cannon)
+23:05:52 INFO    At the cannon (try 1).
+23:06:07 INFO    Gathering in pumpkin (AI smart)
+23:06:15 INFO    Landed (-12, -14) from the usual spot.
+23:06:16 INFO    No look at the screen for 0.7 s; standing still.
+23:06:16 INFO    The screen can be read again after 0.8 s.
+23:06:18 INFO    End of trip at (9.1, 11.3), 1.9 studs from the start of the way home (the usual spot), place known
+23:06:18 INFO    Going to the start of the way home from (-0.9, -1.7).
+23:06:19 INFO    Leaving pumpkin: time limit
+23:06:19 INFO    Trip check pumpkin: tokens taken {'bomb': 2, 'generic': 4, 'haste': 1, 'honey': 1}; seen {'generic': 14, 'bomb': 2, 'focus': 1, 'honey': 3, 'haste': 1, 'treat': 2}; skipped {'off the field': 3}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 14.9 s a minute and by the last ring 0.0 s, going nowhere in particular 6%; separate tokens 22, taken 7
+23:06:19 INFO    Precise rings: walked over {}; since the start 1 of 19 sets in full, 0 marks; 0 stacks now
+23:06:22 INFO    Travelling: pumpkin_to_hive
+23:06:36 INFO    Speed changed during a 3.2 s leg (x1.20 to x1.00); held 2.9 s.
+23:06:54 INFO    Converting honey
+23:06:56 INFO    Honey: 253,633,523,159, 8,355,709 more than 1.4 minutes ago (6.1 million a minute)
+23:06:56 INFO    Resetting to hive
+23:07:08 INFO    Facing the hive (hive score 0.26 before turning, 0.00 after)
+23:07:10 INFO    Travelling: hive_to_blue flower (cannon)
+23:07:14 INFO    At the cannon (try 1).
+23:07:26 INFO    Gathering in blue flower (AI smart)
+23:07:33 INFO    No look at the screen for 0.7 s; standing still.
+23:07:33 INFO    The screen can be read again after 0.8 s.
+23:07:33 INFO    Landed (31, ?) from the usual spot.
+23:07:37 INFO    No look at the screen for 1.9 s; standing still.
+23:07:37 INFO    The screen can be read again after 2.3 s.
+23:07:41 INFO    End of trip at (-30.7, -3.3), 1.3 studs from the start of the way home (the usual spot), place known
+23:07:41 INFO    Going to the start of the way home from (1.3, -0.3).
+23:07:42 INFO    Leaving blue flower: time limit
+23:07:42 INFO    Trip check blue flower: tokens taken {'generic': 2, 'target practice': 1, 'honey': 1}; seen {'generic': 8, 'honey': 6, 'target practice': 2, 'treat': 1, 'bomb': 1}; skipped {'off the field': 1}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 16.6 s a minute and by the last ring 1.2 s, going nowhere in particular 10%; separate tokens 18, taken 4
+23:07:42 INFO    Precise rings: walked over {'orange': 4, 'purple': 3}; since the start 3 of 22 sets in full, 1 marks; 1 stacks now
+23:07:45 INFO    Travelling: blue flower_to_hive
+23:07:47 INFO    Speed changed during a 2.2 s leg (x1.10 to x1.20); held 1.8 s.
+23:07:54 INFO    Speed changed during a 7.8 s leg (x1.20 to x1.20); held 6.5 s.
+23:08:10 INFO    Converting honey
+23:08:12 INFO    Honey: 253,640,142,607, 6,619,448 more than 1.3 minutes ago (5.2 million a minute)
+23:08:12 INFO    Stopped by user
+
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+rose                   pass            -            -         FAIL         pass                22
+pineapple              pass            -            -         FAIL         pass                33
+stump                  pass            -            -         FAIL         pass                20
+dandelion              pass            -            -         FAIL         pass                 7
+mushroom               pass            -            -         FAIL         pass                16
+sunflower              pass            -            -         FAIL         pass                16
+coconut                FAIL            -            -         FAIL         FAIL                25
+pepper                 pass         pass         slow         FAIL         pass        3        3
+cactus                 pass            -            -         FAIL         FAIL                  
+pine tree              pass            -            -         FAIL         pass                19
+bamboo                 pass            -            -         FAIL         FAIL                27
+spider                 pass            -            -         FAIL         pass                40
+strawberry             pass            -            -         FAIL         FAIL                18
+clover                 pass            -            -         FAIL         pass                26
+mountain top           pass            -            -         FAIL         pass                17
+pumpkin                pass            -            -         FAIL         pass                32
+blue flower            pass            -            -         FAIL         pass                22
+
+0 of 17 fields pass.
+
+Fix in this order, one at a time:
+  1. coconut: missed the field (1 of 1 visits, at 22:38:10)
+  2. bamboo: walk home missed the hive (1 of 1 visits, at 22:56:27)
+  3. cactus: walk home missed the hive (1 of 1 visits, at 22:50:30)
+  4. coconut: walk home missed the hive (1 of 1 visits, at 22:42:27)
+  5. strawberry: walk home missed the hive (1 of 1 visits, at 23:01:55)
+  6. bamboo: stood still (1 of 1 visits, at 22:52:55)
+  7. blue flower: stood still (1 of 1 visits, at 23:07:42)
+  8. cactus: stood still (1 of 1 visits, at 22:46:43)
+  9. clover: stood still (1 of 1 visits, at 23:02:54)
+ 10. coconut: stood still (1 of 1 visits, at 22:39:14)
+ 11. dandelion: stood still (1 of 1 visits, at 22:34:43)
+ 12. mountain top: stood still (1 of 1 visits, at 23:04:03)
+ 13. mushroom: stood still (1 of 1 visits, at 22:36:10)
+ 14. pepper: stood still (1 of 1 visits, at 22:43:47)
+ 15. pine tree: stood still (1 of 1 visits, at 22:51:28)
+ 16. pineapple: stood still (1 of 1 visits, at 22:32:09)
+ 17. pumpkin: stood still (1 of 1 visits, at 23:06:19)
+ 18. rose: stood still (1 of 1 visits, at 22:30:53)
+ 19. spider: stood still (1 of 1 visits, at 22:57:21)
+ 20. strawberry: stood still (1 of 1 visits, at 22:58:30)
+ 21. stump: stood still (1 of 1 visits, at 22:33:30)
+ 22. sunflower: stood still (1 of 1 visits, at 22:37:12)
+ 23. pepper: picked up too few tokens (1 of 1 visits, at 22:43:47)
+
+Untested: rose (stays in), pineapple (stays in), stump (stays in), dandelion (stays in), mushroom (stays in), sunflower (stays in), coconut (stays in), cactus (stays in), pine tree (stays in), bamboo (stays in), spider (stays in), strawberry (stays in), clover (stays in), mountain top (stays in), pumpkin (stays in), blue flower (stays in)
+exit 1
