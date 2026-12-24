@@ -1,0 +1,218 @@
+11:52:55 INFO    Resetting to hive
+11:53:09 INFO    Facing the hive (hive score 0.20 before turning, 0.05 after)
+11:53:38 INFO    Speed changed during a 5.9 s leg (x1.14 to x1.00); held 5.8 s.
+11:54:12	booster_red_field_booster	PASS	60.0s	Honey Pollen (+15,459/sec) Use the Red Field Booster	
+11:54:12 INFO    Resetting to hive
+11:54:24 INFO    Facing the hive (hive score 0.20 before turning, 0.07 after)
+11:54:49	booster_red_field_booster_cannon	PASS	21.4s	Honey Use the Red Field Booster	
+11:54:49 INFO    Resetting to hive
+11:55:02 INFO    Facing the hive (hive score 0.19 before turning, 0.09 after)
+11:56:09	collect_beesmas_feast	MISS	64.6s	Honey Pollen	
+11:56:09 INFO    Resetting to hive
+11:56:23 INFO    Facing the hive (hive score 0.19 before turning, 0.10 after)
+11:56:28 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.6 s.
+11:56:30 INFO    At the cannon (try 1).
+11:56:45	collect_beesmas_feast_cannon	MISS	19.1s	Honey	
+11:56:45 INFO    Resetting to hive
+11:56:57 INFO    Facing the hive (hive score 0.19 before turning, 0.09 after)
+11:57:24	collect_candles	MISS	24.9s	Honey	
+11:57:24 INFO    Resetting to hive
+11:57:38 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+11:58:03	collect_gingerbread_house	MISS	22.9s	Honey (+1,856/sec) Pollen	
+11:58:03 INFO    Resetting to hive
+11:58:17 INFO    Facing the hive (hive score 0.19 before turning, 0.10 after)
+11:58:24 INFO    At the cannon (try 1).
+11:58:37	collect_gummy_beacon_cannon	MISS	17.2s	Honey	
+11:58:37 INFO    Resetting to hive
+11:58:50 INFO    Facing the hive (hive score 0.19 before turning, 0.08 after)
+11:58:55 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.6 s.
+11:58:56 INFO    Speed changed during a 1.6 s leg (x1.00 to x1.10); held 1.4 s.
+11:58:57 INFO    Speed changed during a 1.2 s leg (x1.10 to x1.00); held 1.2 s.
+11:59:09	collect_honey_leaderboard	MISS	16.4s	Honey You've made Hone today	
+11:59:09 INFO    Resetting to hive
+11:59:22 INFO    Facing the hive (hive score 0.19 before turning, 0.04 after)
+11:59:43	collect_honey_wreath	MISS	19.2s	Honey	
+11:59:43 INFO    Resetting to hive
+11:59:57 INFO    Facing the hive (hive score 0.20 before turning, 0.07 after)
+12:01:29	collect_lid_art	MISS	89.6s	Honey Pollen	
+12:01:29 INFO    Resetting to hive
+12:01:42 INFO    Facing the hive (hive score 0.19 before turning, 0.10 after)
+12:01:48 INFO    At the cannon (try 1).
+12:02:20	collect_lid_art_cannon	MISS	36.1s	Honey Pollen	
+12:02:20 INFO    Resetting to hive
+12:02:36 INFO    Facing the hive (hive score 0.19 before turning, 0.08 after)
+12:02:43 INFO    At the cannon (try 1).
+12:03:17	collect_robo_party_de-level_cannon	MISS	38.5s		
+12:03:17 INFO    Resetting to hive
+12:03:31 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+12:04:58	collect_robo_pass	PASS	83.1s	Honey Pollen You Already Have 10 or More Robo Passes	
+12:04:58 INFO    Resetting to hive
+12:05:13 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+12:05:18 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.10); held 1.6 s.
+12:05:19 INFO    At the cannon (try 1).
+12:05:27 INFO    Speed changed during a 2.8 s leg (x1.00 to x1.00); held 2.8 s.
+12:05:57	collect_robo_pass_cannon	PASS	41.2s	Honey Pollen You Already Have 10 or More Robo Passes	
+12:05:57 INFO    Resetting to hive
+12:06:12 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:07:14	collect_samovar	MISS	58.8s	Honey Pollen	
+12:07:14 INFO    Resetting to hive
+12:07:27 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:07:31 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.10); held 1.6 s.
+12:07:33 INFO    At the cannon (try 1).
+12:07:46 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.00); held 4.3 s.
+12:07:58	collect_samovar_cannon	MISS	29.1s	Honey Pollen	
+12:07:58 INFO    Resetting to hive
+12:08:11 INFO    Facing the hive (hive score 0.19 before turning, 0.07 after)
+12:08:59	collect_snow_machine	MISS	45.8s	Honey Pollen	
+12:08:59 INFO    Resetting to hive
+12:09:13 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:09:17 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.10); held 1.6 s.
+12:09:19 INFO    At the cannon (try 1).
+12:09:36	collect_snow_machine_cannon	MISS	21.6s	Honey	
+12:09:36 INFO    Resetting to hive
+12:09:49 INFO    Facing the hive (hive score 0.19 before turning, 0.10 after)
+12:11:09	collect_sticker_printer	PASS	77.2s	Honey Pollen Inspect the Sticker Printer	
+12:11:09 INFO    Resetting to hive
+12:11:22 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:11:28 INFO    At the cannon (try 1).
+12:11:54	collect_sticker_printer_cannon	PASS	29.9s	Honey Pollen Inspect the Sticker Printer	
+12:11:54 INFO    Resetting to hive
+12:12:09 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:12:18 INFO    Speed changed during a 5.7 s leg (x1.10 to x1.00); held 5.2 s.
+12:12:47	collect_stockings	MISS	36.8s	Honey	
+12:12:47 INFO    Resetting to hive
+12:13:01 INFO    Facing the hive (hive score 0.33 before turning, 0.04 after)
+12:13:07 INFO    At the cannon (try 1).
+12:13:30	collect_stockings_cannon	MISS	28.0s	Honey	
+12:13:30 INFO    Resetting to hive
+12:13:44 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:13:49 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.7 s.
+12:14:26	collect_wind_shrine	PASS	39.3s	Honey (+6'190/Seé) (+9,459/sec) Pollen Inspect Wind Shrine	
+12:14:26 INFO    Resetting to hive
+12:14:39 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:16:25	memory_night	MISS	103.7s	Honey Fire the Red Cannon	
+12:16:25 INFO    Resetting to hive
+12:16:38 INFO    Facing the hive (hive score 0.33 before turning, 0.10 after)
+12:16:44 INFO    At the cannon (try 1).
+12:17:02 INFO    Speed changed during a 3.1 s leg (x1.20 to x1.00); held 2.9 s.
+12:17:48	memory_night_cannon	MISS	67.4s		
+12:17:48 INFO    Resetting to hive
+12:18:01 INFO    Facing the hive (hive score 0.28 before turning, 0.08 after)
+12:18:30 INFO    Speed changed during a 5.9 s leg (x1.14 to x1.00); held 5.8 s.
+12:18:59	memory_winter	MISS	55.1s	Honey Pollen	
+12:18:59 INFO    Resetting to hive
+12:19:12 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+12:19:16 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.20); held 1.4 s.
+12:19:17 INFO    At the cannon (try 1).
+12:19:28 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.7 s.
+12:19:37	memory_winter_cannon	MISS	23.6s	Honey	
+12:19:37 INFO    Resetting to hive
+12:19:49 INFO    Facing the hive (hive score 0.28 before turning, 0.07 after)
+12:20:30	planter_bamboo	MISS	38.6s	Honey (+20/sec) (+27/sec) Pollen	
+12:20:30 INFO    Resetting to hive
+12:20:44 INFO    Facing the hive (hive score 0.38 before turning, 0.10 after)
+12:20:50 INFO    At the cannon (try 1).
+12:21:16	planter_bamboo_cannon	MISS	29.4s	Honey (+1,125/sec) Pollen (+1,165/sec)	
+12:21:16 INFO    Resetting to hive
+12:21:28 INFO    Facing the hive (hive score 0.38 before turning, 0.06 after)
+12:22:07	planter_blue_flower	MISS	37.4s	Honey (+586/sec) (+648/sec) Pollen	
+12:22:07 INFO    Resetting to hive
+12:22:21 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:22:26 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.7 s.
+12:22:28 INFO    At the cannon (try 1).
+12:22:51	planter_blue_flower_cannon	MISS	27.8s	259,269,412,486 Honey (+400/sec) (+351/sec) Pollen	
+12:22:51 INFO    Resetting to hive
+12:23:04 INFO    Facing the hive (hive score 0.33 before turning, 0.08 after)
+12:23:07 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.20); held 1.4 s.
+12:23:15 INFO    Speed changed during a 8.1 s leg (x1.20 to x1.00); held 7.3 s.
+12:23:51	planter_cactus	MISS	45.6s	259,269,873,449 (+24,951/sec) Honey Pollen 276,435/52,967,548 (+38,9771sec)	
+12:23:51 INFO    Resetting to hive
+12:24:04 INFO    Facing the hive (hive score 0.33 before turning, 0.08 after)
+12:24:11 INFO    At the cannon (try 1).
+12:24:37	planter_cactus_cannon	MISS	30.4s	(+53/sec) Honey (+70/sec)	
+12:24:37 INFO    Resetting to hive
+12:24:52 INFO    Facing the hive (hive score 0.33 before turning, 0.08 after)
+12:25:33	planter_clover	MISS	37.0s	(+27/sec) Honey (+39/sec) Pollen	
+12:25:33 INFO    Resetting to hive
+12:25:45 INFO    Facing the hive (hive score 0.34 before turning, 0.10 after)
+12:25:51 INFO    At the cannon (try 1).
+12:26:09	planter_clover_cannon	MISS	21.9s	Honey (+172/sec) Pollen	
+12:26:09 INFO    Resetting to hive
+12:26:21 INFO    Facing the hive (hive score 0.34 before turning, 0.06 after)
+12:26:50	planter_coconut	MISS	27.4s	(+313/sec) Honey (+316/sec) Pollen	
+12:26:50 INFO    Resetting to hive
+12:27:03 INFO    Facing the hive (hive score 0.34 before turning, 0.07 after)
+12:27:38	planter_dandelion	MISS	32.2s	259,276,672,758 Honey 21,835/83,688,151 Pollen (+3,374/sec)	
+12:27:38 INFO    Resetting to hive
+12:27:54 INFO    Facing the hive (hive score 0.34 before turning, 0.04 after)
+12:28:25	planter_loot	MISS	28.6s	Honey	
+12:28:25 INFO    Resetting to hive
+12:28:37 INFO    Facing the hive (hive score 0.34 before turning, 0.04 after)
+12:29:49	planter_mountain_top	MISS	68.9s	Honey (+459/sec) (+577/sec) Pollen	
+12:29:49 INFO    Resetting to hive
+12:30:04 INFO    Facing the hive (hive score 0.40 before turning, 0.10 after)
+12:30:10 INFO    At the cannon (try 1).
+12:30:23	planter_mountain_top_cannon	MISS	16.6s	Honey (+28/(sec) (+59/sec) Pollen	
+12:30:23 INFO    Resetting to hive
+12:30:36 INFO    Facing the hive (hive score 0.32 before turning, 0.08 after)
+12:30:49 INFO    Speed changed during a 5.6 s leg (x1.14 to x1.14); held 5.0 s.
+12:31:07	planter_mushroom	MISS	29.3s	259,277,473,733 Honey (+1,863/sec) Pollen	
+12:31:07 INFO    Resetting to hive
+12:31:22 INFO    Facing the hive (hive score 0.40 before turning, 0.10 after)
+12:32:15	planter_pepper	MISS	50.5s	259,281,366,621 (+6,277/sec) Honey (+10,2771sec)	
+12:32:15 INFO    Resetting to hive
+12:32:28 INFO    Facing the hive (hive score 0.33 before turning, 0.10 after)
+12:33:20	planter_pine_tree	MISS	48.1s	(+1,415/sec) Honey 21,594/56,294,567 (+1,193/sec) Pollen	
+12:33:20 INFO    Resetting to hive
+12:33:34 INFO    Facing the hive (hive score 0.33 before turning, 0.10 after)
+12:33:40 INFO    At the cannon (try 1).
+12:34:06	planter_pine_tree_cannon	MISS	30.3s	(+284/sec) Honey (+395/sec) Pollen	
+12:34:06 INFO    Resetting to hive
+12:34:22 INFO    Facing the hive (hive score 0.33 before turning, 0.10 after)
+12:35:17	planter_pineapple	MISS	52.7s	Honey 36,776/85,172,641 (+1,962/sec) Pollen	
+12:35:17 INFO    Resetting to hive
+12:35:29 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:35:37 INFO    At the cannon (try 1).
+12:36:14	planter_pineapple_cannon	MISS	41.0s		
+12:36:14 INFO    Resetting to hive
+12:36:26 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:37:14	planter_pumpkin	MISS	46.1s	259,284,833,514 Honey '(+2'257/seé) Pollen (+1,857/sec)	
+12:37:14 INFO    Resetting to hive
+12:37:29 INFO    Facing the hive (hive score 0.22 before turning, 0.10 after)
+12:37:35 INFO    At the cannon (try 1).
+12:37:56	planter_pumpkin_cannon	MISS	24.8s	Honey (+1,697/sec) Pollen	
+12:37:56 INFO    Resetting to hive
+12:38:08 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:39:02	planter_rose	MISS	51.7s	259,285,769,255 Honey (+4,768/sec) Pollen (+7,295/sec)	
+12:39:02 INFO    Resetting to hive
+12:39:16 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+12:39:22 INFO    At the cannon (try 1).
+12:39:41	planter_rose_cannon	MISS	23.4s	(+384/sec) Honey (+295/sec) Pollen	
+12:39:41 INFO    Resetting to hive
+12:39:53 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+12:40:45	planter_spider	MISS	49.3s		
+12:40:45 INFO    Resetting to hive
+12:41:00 INFO    Facing the hive (hive score 0.21 before turning, 0.08 after)
+12:41:06 INFO    At the cannon (try 1).
+12:41:45	planter_spider_cannon	MISS	43.7s		
+12:41:45 INFO    Resetting to hive
+12:41:59 INFO    Facing the hive (hive score 0.22 before turning, 0.10 after)
+12:42:52	planter_strawberry	MISS	48.3s		
+12:42:52 INFO    Resetting to hive
+12:43:05 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:43:13 INFO    At the cannon (try 1).
+12:43:48	planter_strawberry_cannon	MISS	40.0s		
+12:43:48 INFO    Resetting to hive
+12:44:02 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:44:57	planter_stump	MISS	52.6s	(+3,019/sec) Honey 58,431/57,759,197 (+3,912/sec) Pollen	
+12:44:58 INFO    Resetting to hive
+12:45:13 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:45:20 INFO    At the cannon (try 1).
+12:45:47	planter_stump_cannon	MISS	31.2s	(+177/sec) Honey (+207/sec) Pollen	
+12:45:47 INFO    Resetting to hive
+12:45:59 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:46:02 INFO    Speed changed during a 1.7 s leg (x1.37 to x1.37); held 1.3 s.
+12:46:24	planter_sunflower	MISS	23.6s	(+437/sec) Honey (+551/sec) Pollen	
+12:46:24 INFO    Resetting to hive
+12:46:40 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+exit 0

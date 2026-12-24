@@ -1,0 +1,39 @@
+11:10:12	booster_blue_field_booster	PASS	39.5s	Hon Honey (Used to purchase thing2.._J 17,863/46,344,711 Pollen Use the Blue Field Booster	
+11:11:10	booster_blue_field_booster_cannon	PASS	42.7s	Hon Honey (Used to purchase things) Pollen Use the Blue Field Booster	
+11:12:41	booster_mountain_top_booster	PASS	75.9s	Hon Honey (Used to purchase things) Pollen Use the Field Booster (+1,480/sec)	
+11:13:27	booster_mountain_top_booster_cannon	PASS	30.5s	Hon Honey (Used to purchase things) Pollen Use the Field Booster	
+11:14:41	booster_red_field_booster	PASS	58.1s	Hon Honey (Used to purchase things) Pollen (+17,985/sec) Use the Red Field Booster	
+11:15:52	collect_blender	PASS	55.5s	Hon Honey (Used to purchase things) Pollen Open the Blender Menu	
+11:17:07	collect_blender_cannon	PASS	58.4s	Hon Honey (Used to purchase things) Open the Blender Menu	
+11:17:57	collect_honeystorm	PASS	35.5s	Hon Honey (Used to purchase things) (+878/sec) Pollen Summon a Honeystorm	
+11:18:34	collect_honeystorm_cannon	PASS	23.2s	Hon Honey (Used to purchase things) Summon a Honeystorm	
+11:19:43	collect_sticker_stack	MISS	54.4s	Hon Honey (Used to purchase thinqs) (+221/sec) Pollen	
+11:20:28	collect_sticker_stack_cannon	PASS	30.9s	Hon Honey (Used to purchase things) Add a Sticker to the Sticker Stack	
+11:21:21	dispenser_ant_pass_dispenser	PASS	37.5s	Hon Honey (Used to purchase things). You Already Have 10 or More Ant Passes	
+11:22:13	dispenser_blueberry_dispenser	PASS	36.8s	Hon Honey (Used to purchase thinqs) Use the Blueberry Dispenser (+1,012/sec)	
+11:22:58	dispenser_blueberry_dispenser_cannon	MISS	30.8s	Hon Honey (Used to purchase thing9._rJ Pollen	
+11:23:41	dispenser_coconut_dispenser	MISS	29.1s	Hon Honey (Used to purchase things) Alsec) Pollen (+38,544/sec)	
+11:24:57	dispenser_glue_dispenser	MISS	60.5s	Hon Honey (Used to purchase things)	
+11:25:48	dispenser_glue_dispenser_cannon	MISS	35.5s	Hon Honey (Used to purchase things)	
+11:26:33	dispenser_honey_dispenser	MISS	28.7s	Hon Honey (Used to purchase things)	
+11:27:18	dispenser_royal_jelly_dispenser_cannon	PASS	29.8s	Hon Honey (Used to purchase things) Claim 1 Royal Jelly per Gifted Bee (50 Royal Jellies).	
+11:27:51	dispenser_strawberry_dispenser	PASS	18.6s	Hon Honey (Used to purchase things) Use the Strawberry Dispenser	
+11:28:52	dispenser_treat_dispenser	PASS	46.8s	Hon Honey (Used to purchase things) 25,398/57,975,744 Pollen Use the Treat Dispenser	
+11:29:30	dispenser_treat_dispenser_cannon	PASS	23.3s	Hon Honey (Used to purchase things2_J Use the Treat Dispenser	
+11:30:37	dispenser_wealth_clock	PASS	52.6s	Hon Honey (Used to purchase things) Pollen Use the Wealth Clock	
+11:31:18	dispenser_wealth_clock_cannon	PASS	24.7s	Hon Honey (Used to purchase things) Pollen Use the Wealth Clock	
+11:32:05	memory_extreme	PASS	31.0s	Hon Honey (Used to purchase things) spend Honey to Play Extreme Memory Match	
+11:33:19	memory_mega	PASS	57.7s	Hon Honey (Used to purchase things) Spend 500,000 Honey to Play Mega Memory Match	
+11:34:02	memory_mega_cannon	PASS	29.6s	Hon Honey (Used to purchase things) Spend 500,000 Honey to Play Mega Memory Match	
+11:35:16	memory_normal	MISS	59.7s		
+11:35:55	memory_normal_cannon	PASS	25.2s	Hon Honey (Used to purchase things2_rJ Pollen Spend 25,000 Honeyto Play Memory Match	
+11:36:24	quest_black_bear	PASS	14.3s	Hon Honey (Used to purchase things) Talk to Black Bear	
+11:37:12	quest_brown_bear	MISS	33.0s	Hon Honey (Used to purchase things) Pollen (+186/sec)	
+11:37:56	quest_brown_bear_cannon	PASS	30.5s	Hon Honey (Used to purchase things). Talk to Brown Bear	
+11:39:05	quest_bucko_bee	MISS	54.1s		
+11:39:54	quest_bucko_bee_cannon	PASS	33.3s	Hon Honey (Used to purchase thing9._J Pollen Talk to Gifted Bucko Bee	
+11:41:17	quest_honey_bee	MISS	67.1s		
+11:42:06	quest_honey_bee_cannon	PASS	33.1s	Hon Honey (Used to purchase things) Talk to Honey Bee	
+11:43:23	quest_polar_bear	PASS	61.9s	Hon Honey (Used to purchase things) Talk Pollen to Polar Bear	
+11:44:11	quest_polar_bear_cannon	PASS	32.8s	Hon Honey (Used to purchase things) Talk to Polar Bear	
+11:45:00	quest_riley_bee	PASS	33.7s	Hon Honey (Used to purchase things) Talk to Gifted Riley Bee	

@@ -1,0 +1,36 @@
+12:53:50 INFO    Resetting to hive
+12:54:04 INFO    Facing the hive (hive score 0.17 before turning, 0.04 after)
+12:54:06 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+12:54:13 INFO    hive_slot used 2
+12:54:21	dispenser_honey_dispenser	MISS	15.1s	Honey	
+12:54:21 INFO    Resetting to hive
+12:54:33 INFO    Facing the hive (hive score 0.21 before turning, 0.09 after)
+12:54:35 DEBUG   Speed buffs: haste 1, walking x1.10
+12:54:42 INFO    hive_slot used 2
+12:55:04	dispenser_honey_dispenser	MISS	29.1s	Honey	
+12:55:04 INFO    Resetting to hive
+12:55:21 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+12:55:26 DEBUG   Speed buffs: haste 0, walking x1.00
+12:55:33 INFO    hive_slot used 2
+12:55:45	dispenser_honey_dispenser	MISS	19.5s	Honey	
+12:55:45 INFO    Resetting to hive
+12:55:59 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:56:02 DEBUG   Speed buffs: haste 1, walking x1.10
+12:56:03 DEBUG   Speed buffs: haste 0, walking x1.00
+12:56:04 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.7 s.
+12:56:25 INFO    hive_slot used 2
+12:56:40	quest_brown_bear	MISS	38.7s	Honey (+3,562/sec) Pollen	
+12:56:40 INFO    Resetting to hive
+12:56:52 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:57:16 DEBUG   Speed buffs: haste 1, walking x1.10
+12:57:18 INFO    hive_slot used 2
+12:57:35	quest_brown_bear	MISS	40.5s	Honey Pollen	
+12:57:35 INFO    Resetting to hive
+12:57:48 INFO    Facing the hive (hive score 0.20 before turning, 0.10 after)
+12:57:51 DEBUG   Speed buffs: haste 4, walking x1.40
+12:57:51 DEBUG   Speed buffs: haste 0, walking x1.00
+12:58:14 INFO    hive_slot used 2
+12:58:30	quest_brown_bear	PASS	39.1s	Honey (+4,112/sec) Talk to (+5,752/sec) Pollen Brown Bear	
+12:58:30 INFO    Resetting to hive
+12:58:44 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+exit 0

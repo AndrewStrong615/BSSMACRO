@@ -1,0 +1,17 @@
+12:51:25 INFO    Resetting to hive
+12:51:39 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:51:42 INFO    Speed changed during a 1.7 s leg (x1.70 to x1.70); held 1.1 s.
+12:51:45 INFO    Speed changed during a 4.7 s leg (x1.00 to x1.70); held 2.8 s.
+12:51:51 INFO    Speed changed during a 6.1 s leg (x1.70 to x1.00); held 5.9 s.
+12:52:06	planter_dandelion	MISS	25.8s	Honey (+216/sec) 18,676/83,688,151 (+271/sec) Pollen	
+12:52:06 INFO    Resetting to hive
+12:52:19 INFO    Facing the hive (hive score 0.16 before turning, 0.10 after)
+12:52:24 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.7 s.
+12:52:26 INFO    At the cannon (try 1).
+12:52:48	dispenser_blueberry_dispenser_cannon	PASS	26.0s	Honey Pollen Use the Blueberry Dispenser	
+12:52:48 INFO    Resetting to hive
+12:53:01 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
+12:53:07 INFO    At the cannon (try 1).
+12:53:29	dispenser_blueberry_dispenser_cannon	PASS	25.5s	Honey Pollen Use the Blueberry Dispenser	
+12:53:29 INFO    Resetting to hive
+12:53:42 INFO    Facing the hive (hive score 0.21 before turning, 0.10 after)
