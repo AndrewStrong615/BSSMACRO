@@ -114,6 +114,7 @@ class Game:
         self._glance = Glance(self.grab, self.control.now)
         self._bar = Glance(self.grab_buff_bar, self.control.now)    # for the speed reader
         self._glancing = False
+        self._hive_looks: list[tuple[float, np.ndarray]] = []   # of the last walk along the hives
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = 3
@@ -695,17 +696,36 @@ class Game:
         self.close_reward_popup()
         if method == "walk" and self.current_field:
             field = self.current_field
+            self._hive_looks = []
             self.mover.walk_to(0, 0)   # back to where the route into the field ended
             if self._travel_home(field) and self.find_own_hive():
+                self._hive_looks = []
                 self.at_hive = True
                 self.current_field = None
                 return
             log.warning("Couldn't walk back to the hive from %s; resetting "
                         "(the pollen in the bag is lost).", field)
             self._save_debug_frame(self.grab(), f"missed_hive_from_{field}")
+            self._save_debug_frame(self._sheet_of_looks(), f"missed_hive_from_{field}_looks")
             self.stats.add("lost walks home")
         self.current_field = None
         self.reset_character()
+
+    def _sheet_of_looks(self, columns: int = 8) -> np.ndarray | None:
+        """What the last walk along the hives saw, look by look, with the
+        seconds since it began; None if it never got to walk there."""
+        from PIL import Image, ImageDraw
+        looks, self._hive_looks = self._hive_looks[-600:], []
+        if not looks:
+            return None
+        h, w = looks[0][1].shape[:2]
+        sheet = Image.new("RGB", (columns * w, -(-len(looks) // columns) * h))
+        draw = ImageDraw.Draw(sheet)
+        for i, (at, look) in enumerate(looks):
+            x, y = i % columns * w, i // columns * h
+            sheet.paste(Image.fromarray(look), (x, y))
+            draw.text((x + 3, y + h - 13), f"{at:.2f}", fill=(255, 255, 0))
+        return np.asarray(sheet)
 
     def _travel_home(self, field: str) -> bool:
         """Play ``<field>_to_hive`` to its end, as Natro does."""
@@ -726,14 +746,24 @@ class Game:
         stopped for "Send Trade Request to" by the player at hive 1, and
         never came back to our hive next to it.
         """
+        # What each look saw, half size: a miss saves them (``return_to_hive``).
+        # Live (laps 13 and 14, Dec 24) six walks home went by our hive with
+        # looks 0.05 s apart, and one picture at the end couldn't tell why.
+        self._hive_looks = looks = []
+        start = self.control.now()
+
+        def grab() -> np.ndarray:
+            frame = self.grab_prompt()
+            looks.append((self.control.now() - start, vision.prompt_region(frame)[::2, ::2].copy()))
+            return frame
+
         def ours() -> bool:
-            return vision.own_hive_prompt_visible(self.grab_prompt())
+            return vision.own_hive_prompt_visible(grab())
 
         if not ours():
             self.inp.keys_down(["a"])
             try:
-                seen = self._wait_for(vision.own_hive_prompt_visible, 15.0, every=0.01,
-                                      grab=self.grab_prompt)
+                seen = self._wait_for(vision.own_hive_prompt_visible, 15.0, every=0.01, grab=grab)
             finally:
                 self.inp.keys_up(["a"])
             if not seen:

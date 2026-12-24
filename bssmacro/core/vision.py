@@ -344,7 +344,8 @@ _CLAIM_PROMPT = (
 _CLAIM_MASK = np.array([[c == "#" for c in row] for row in _CLAIM_PROMPT])
 
 
-def _prompt_region(frame: np.ndarray) -> np.ndarray:
+def prompt_region(frame: np.ndarray) -> np.ndarray:
+    """The part of a picture where the "E" prompts show."""
     h, w = frame.shape[:2]
     y0, y1 = PROMPT_BOX_ROWS
     return frame[min(h, y0):min(h, y1),
@@ -372,7 +373,7 @@ def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
     Honey, Collect Pollen..."); at a free hive it reads "Claim Hive". The box
     must hold text-coloured pixels: scenery can be blue, but has no text.
     """
-    region = _prompt_region(frame)
+    region = prompt_region(frame)
     box = _prompt_box(region) if region.size else None
     if box is None:
         return False
@@ -392,7 +393,7 @@ def _prompt_text_visible(frame: np.ndarray, tpl: np.ndarray, threshold: float = 
     """True when the prompt box shows text matching ``tpl`` (a '#' mask)."""
     if not prompt_box_visible(frame):
         return False
-    text = _text_mask(_prompt_region(frame))
+    text = _text_mask(prompt_region(frame))
     if text.sum() < tpl.sum() * 0.25:
         return False
     if cv2 is None:
@@ -511,7 +512,7 @@ def own_hive_prompt_visible(frame: np.ndarray) -> bool:
     "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive)."""
     return (make_honey_prompt_visible(frame)
             or _prompt_text_visible(frame, _COLLECT_MASK)
-            or _natros_text_visible(_prompt_region(frame), _COLLECT_POLLEN_MASK))
+            or _natros_text_visible(prompt_region(frame), _COLLECT_POLLEN_MASK))
 
 
 def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,
