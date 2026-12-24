@@ -597,6 +597,30 @@ def test_the_walk_to_the_ramp_steps_round_the_board_in_front_of_hive_1(clock, co
     assert not inp.held
 
 
+def test_the_walk_to_the_ramp_overshoots_and_stops_at_the_ramp_end(clock, control, caplog):
+    """Live (Dec 23) from hive 2 the computed 14.4 tiles fell short of the
+    ramp; walk past it and let the ramp end stop us, with no step-off there."""
+    from bssmacro.core.routes import HIVE_SPACING_TILES, RAMP_OVERSHOOT_TILES, walk_to_ramp
+
+    mover = Mover(FakeInput(), control, walkspeed=32)
+    t0 = clock.t
+    walk_to_ramp(mover, 32, 2)                      # no watch: the whole overshoot
+    tiles = (clock.t - t0) * 32 / 4.0
+    expected = HIVE_SPACING_TILES * 2 - 4
+    assert tiles >= expected + RAMP_OVERSHOOT_TILES - 0.5
+    inp = FakeInput()
+    downs = []
+    real_down = inp.keys_down
+    inp.keys_down = lambda keys: (downs.append(tuple(keys)), real_down(keys))[1]
+    mover = Mover(inp, control, walkspeed=32)
+    stand = (5 * 4 + expected * 4) / 32 + 0.3        # still just after the computed spot
+    with caplog.at_level(logging.INFO):
+        walk_to_ramp(mover, 32, 2, _watch_that_stands_still_after(clock, stand))
+    assert "Blocked on the way to the ramp" not in caplog.text
+    assert ("s",) not in downs
+    assert not inp.held
+
+
 def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
     import numpy as np
 
