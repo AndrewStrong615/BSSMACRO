@@ -50,9 +50,15 @@ PICK_ROWS = 13          # from the top, where the pick hides how far the purple 
 
 
 # The other buffs that change our speed, as one row of pixels across each icon.
-# From Natro Macro's lib/Walk.ahk (GPL-3.0, NatroTeam), which looks for them in
-# the same three rows of the screen. Not seen in our own pictures yet.
-BUFF_ROWS = slice(73, 76)
+# From Natro Macro's lib/Walk.ahk (GPL-3.0, NatroTeam). It looks for them 25 to
+# 27 rows below where it finds the bar, and that is the last rows of our tiles.
+# Read at its bare numbers (73 to 75) no bear morph was ever seen, though one
+# was on in a quarter of 1,772 saved pictures: every walk then ran 14% too far
+# (bamboo and dandelion's walks home, lap 3, Dec 23).
+BUFF_ROWS = slice(TILE_TOP + 37, TILE_TOP + 40)
+# Natro allows 8 a colour, and a picture straight off the screen fits exactly.
+# Pictures saved as JPEG are up to 36 off with a morph on, and from 40 without.
+BEAR_TOLERANCE = 30
 BEAR_ROWS = (
     "a17d55a17d55d0bca4b3a596524c48302e2d302e2d524c48b3a596d0bca4a17d55a17d55",
     "656c73666d73797a75d0b982b9a171534c3f302e2d302e2d534c3fb9a171d0b982797a75"
@@ -218,7 +224,7 @@ def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:
     # Haste is the leftmost running man; a second one is coconut haste.
     return SpeedBuffs(haste=read_stacks(frame, *tiles[0]) if tiles else 0,
                       coconut=len(tiles) >= 2,
-                      bear=any(_shows(frame, row, 8) for row in BEAR_ROWS),
+                      bear=any(_shows(frame, row, BEAR_TOLERANCE) for row in BEAR_ROWS),
                       haste_plus=_shows(frame, HASTE_PLUS_ROW, 0),
                       oil=_shows(frame, OIL_ROW, 4), smoothie=_shows(frame, SMOOTHIE_ROW, 4))
 
