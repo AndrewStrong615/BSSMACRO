@@ -434,10 +434,11 @@ def test_ensure_hive_keeps_an_owned_hive(make_game):
     from bssmacro.core import vision
     game = _hive_game(make_game, lambda n: vision.draw_hive_prompt(
         draw_backpack(blank_frame(), 0), claim=False))
-    slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
     assert "e" not in game.inp.pressed_keys()
-    assert game.cfg.reconnect.hive_slot == slot
+    # Every pad here shows our own prompt, so the row walk finds it at the
+    # first pad (since the empty-bag prompt counts as ours too).
+    assert game.cfg.reconnect.hive_slot == 1
     assert not game.inp.held
 
 
