@@ -1120,6 +1120,37 @@ def test_walks_home_when_it_had_landed_beside_the_field(make_game, monkeypatch):
     assert homes == ["clover"] and not resets
 
 
+@pytest.mark.parametrize("field, where, how", [
+    ("stump", "stump", "reset"), ("stump", None, "reset"), ("blue flower", "stump", "reset"),
+    ("clover", "clover", "walk")])
+def test_goes_home_from_stump_by_reset(make_game, monkeypatch, field, where, how):
+    """andrew, Dec 24: "For stump just do reset". The preset still says walk."""
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks import gather
+
+    game, how_home, back = make_game(), [], []
+    monkeypatch.setattr(gather, "_back_to_start", lambda *a: back.append(1))
+    game.cfg.ai.overview = False
+    game.cfg.gather.fields = [FieldSlot(name=field, gather_minutes=0.01, return_method="walk")]
+    game.go_to_field = lambda name, **_k: True
+    game.field_we_are_in = lambda name: where
+    game.return_to_hive = how_home.append
+    game.convert = lambda: None
+    gather.GatherTask().run(game)
+    assert how_home == [how]
+    assert bool(back) == (field != "stump")     # no walk to the start of a walk home
+
+
+def test_a_reset_home_plays_no_route(make_game, caplog):
+    game, played = make_game(), []
+    game.travel = lambda *a, **k: played.append(a)
+    game.current_field = "stump"
+    with caplog.at_level("INFO"):
+        game.return_to_hive("reset")
+    assert not played and game.at_hive and game.inp.pressed_keys().count("r") == 1
+    assert "Going home from stump by reset" in caplog.text
+
+
 def test_walks_home_as_usual_from_its_own_field(make_game):
     homes, resets = _gather_once(make_game(), "clover", "clover")
     assert homes == ["clover"] and not resets

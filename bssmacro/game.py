@@ -743,6 +743,9 @@ class Game:
             self._save_debug_frame(sheet_of(self._trail.looks), f"missed_hive_from_{field}_way")
             self._hive_looks = []
             self.stats.add("lost walks home")
+        elif self.current_field:
+            log.info("Going home from %s by reset (the pollen in the bag is lost).",
+                     self.current_field)
         self.current_field = None
         self.reset_character()
 

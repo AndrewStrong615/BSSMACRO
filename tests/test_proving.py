@@ -71,6 +71,13 @@ def test_each_failure_is_told_by_its_cause(change, check, cause):
     assert results(lines)[check] is False
 
 
+def test_going_home_by_reset_counts_as_home():
+    lines = [line.replace("Travelling: cactus_to_hive",
+                          "Going home from cactus by reset (the pollen in the bag is lost).")
+             for line in trip("cactus", 0)]
+    assert results(lines)["home"] is True
+
+
 def test_what_never_got_its_turn_is_untested_not_passed():
     fell = trip("cactus", 0, leaves="walked off the field")
     assert results(fell)["home"] is None and not score_log(fell, ["cactus"]).rows[0].passed

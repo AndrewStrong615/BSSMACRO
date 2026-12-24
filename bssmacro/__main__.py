@@ -91,15 +91,15 @@ def cmd_routes(args) -> int:
 
 
 def required_routes(cfg: Config) -> list[str]:
+    from . import constants
+
     names: list[str] = []
     for slot in cfg.gather.fields:
         names.append(f"hive_to_{slot.name}")
-        if slot.return_method == "walk":
+        if constants.goes_home_by(slot.name, slot.return_method) == "walk":
             names.append(f"{slot.name}_to_hive")
     names += [f"dispenser_{d}" for d, on in cfg.collect.dispensers.items() if on]
     names += [f"booster_{b}" for b, on in cfg.collect.field_boosters.items() if on]
-    from . import constants
-
     for mob, on in cfg.collect.bug_runs.items():
         if on:
             names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]

@@ -19,6 +19,8 @@ BASE_WALKSPEED = 16.0
 # right come out 15 studs right of hive 1's middle: we then walked in behind it (live,
 # laps 7 and 9, Dec 24). Some 20 studs up the fence by the shop stops us before the hives
 # (laps 5 and 11). We land up to 7 studs off, so start in the middle of what's left.
+# ``reset_home``: go home by resetting, whatever the preset says; it empties the bag.
+# andrew asked for it on stump (Dec 24), after lap 24's walk home from there went astray.
 FIELDS: dict[str, dict] = {
     "sunflower":    {"size": (33, 20), "color": "white", "zone": 0, "arrive": (7, 8)},
     "dandelion":    {"size": (18, 36), "color": "white", "zone": 0, "arrive": (14, 1),
@@ -30,7 +32,8 @@ FIELDS: dict[str, dict] = {
     "spider":       {"size": (28, 26), "color": "white", "zone": 5, "arrive": (-15, 1)},
     "bamboo":       {"size": (18, 39), "color": "blue",  "zone": 5, "arrive": (-27, 50)},
     "pineapple":    {"size": (33, 23), "color": "white", "zone": 10, "arrive": (37, 21)},
-    "stump":        {"size": (27, 27), "color": "mixed", "zone": 10, "arrive": (-17, 24)},
+    "stump":        {"size": (27, 27), "color": "mixed", "zone": 10, "arrive": (-17, 24),
+                     "reset_home": True},
     "cactus":       {"size": (33, 18), "color": "mixed", "zone": 15, "arrive": (-3, -36)},
     "pumpkin":      {"size": (33, 17), "color": "white", "zone": 15, "arrive": (1, 14)},
     "pine tree":    {"size": (23, 31), "color": "blue",  "zone": 15, "arrive": (0, 43)},
@@ -39,6 +42,11 @@ FIELDS: dict[str, dict] = {
     "pepper":       {"size": (27, 21), "color": "red",   "zone": 35, "arrive": (5, 5)},
     "coconut":      {"size": (30, 21), "color": "white", "zone": 35},
 }
+
+def goes_home_by(field: str, method: str) -> str:
+    """"walk" or "reset": how to go home from a field, if the preset says ``method``."""
+    return "reset" if FIELDS.get(field, {}).get("reset_home") else method
+
 
 # Cooldowns (seconds) of collectibles. Approximate: check them in game and
 # edit here if the game changes them.
