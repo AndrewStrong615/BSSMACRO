@@ -106,7 +106,8 @@ def test_a_bear_morph_and_the_drinks_count_as_natro_counts_them():
         f = np.full((400, 2560, 3), 90, np.uint8)
         for n, row in enumerate(rows):
             pixels = np.frombuffer(bytes.fromhex(row), np.uint8).reshape(-1, 3)
-            f[74, 100 + 40 * n : 100 + 40 * n + len(pixels)] = pixels
+            y = buffs.TILE_TOP + 38
+            f[y, 100 + 40 * n : 100 + 40 * n + len(pixels)] = pixels
         return f
 
     assert buffs.read_speed_buffs(frame()) == buffs.SpeedBuffs()
@@ -117,6 +118,22 @@ def test_a_bear_morph_and_the_drinks_count_as_natro_counts_them():
     read = buffs.read_speed_buffs(frame(buffs.OIL_ROW, buffs.SMOOTHIE_ROW, buffs.HASTE_PLUS_ROW))
     assert read == buffs.SpeedBuffs(oil=True, smoothie=True, haste_plus=True)
     assert read.factor(33.35) == pytest.approx(3.0)
+
+
+def test_a_bear_morph_is_seen_in_real_pictures():
+    # Panda, polar, brown and mother bear, cut out of saved live pictures. They
+    # were looked for 22 rows too high, so none was ever seen, and every walk
+    # under one ran 14% too far (bamboo's walk home, lap 3, Dec 23).
+    def bears(name):
+        bars, seen = _picture(name), ""
+        for i in range(0, len(bars), 52):
+            f = np.zeros((1529, 640, 3), np.uint8)
+            f[50:102] = bars[i : i + 52]
+            seen += "x" if buffs.read_speed_buffs(f).bear else "."
+        return seen
+
+    assert bears("bear_bars.png") == "xxxx"
+    assert bears("haste_bars.png") == "xxxxx..x..x"     # just as they show a bear's face
 
 
 def test_second_runner_is_coconut_haste():
