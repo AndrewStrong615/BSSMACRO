@@ -26,7 +26,7 @@ from . import constants
 from .config import DATA_DIR, Config
 from .core import honey, vision
 from .core.blocked import BlockWatch
-from .core.buffs import SpeedReader
+from .core.buffs import SpeedReader, buff_bar_rows
 from .core.control import Control
 from .core.glance import Glance
 from .core.input import InputBackend
@@ -112,6 +112,7 @@ class Game:
                 speed = SpeedReader(self.grab, self.control, self.cfg.character.walkspeed)
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed, speed)
         self._glance = Glance(self.grab, self.control.now)
+        self._bar = Glance(self.grab_buff_bar, self.control.now)    # for the speed reader
         self._glancing = False
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
@@ -149,9 +150,24 @@ class Game:
         after the prompt comes up. A whole window is about 40 times the pixels,
         and on a busy PC (live, lap 5, Dec 23) we ran on past our hive.
         """
+        width, half = self.screen.rect.width, vision.PROMPT_BOX_HALF_WIDTH
+        return self._grab_top(vision.PROMPT_BOX_ROWS[1], max(0, width // 2 - half),
+                              min(width, width // 2 + half))
+
+    def grab_buff_bar(self) -> np.ndarray:
+        """Like :meth:`grab_prompt`, for the row of buffs our speed is read from.
+
+        Natro's Walk copies a strip of 30 rows for it, over and over. We copied
+        the whole window as often, 14 times as much as this, and on andrew's PC
+        single pictures then took 0.5 to 1.6 s while walking (lap 13, Dec 24).
+        """
         r = self.screen.rect
-        half, rows = vision.PROMPT_BOX_HALF_WIDTH, min(r.height, vision.PROMPT_BOX_ROWS[1])
-        x0, x1 = max(0, r.width // 2 - half), min(r.width, r.width // 2 + half)
+        return self._grab_top(buff_bar_rows(r.height), 0, r.width)
+
+    def _grab_top(self, rows: int, x0: int, x1: int) -> np.ndarray:
+        """The window's top ``rows`` from ``x0`` to ``x1``, in a black window."""
+        r = self.screen.rect
+        rows = min(r.height, rows)
         frame = np.zeros((r.height, r.width, 3), np.uint8)
         frame[:rows, x0:x1] = self.screen.grab(Rect(r.left + x0, r.top, x1 - x0, rows))
         return frame
@@ -174,10 +190,10 @@ class Game:
             return
         reader = self.mover.speed if isinstance(self.mover.speed, SpeedReader) else None
         own = reader.grab if reader else None
-        self._glance.fresh()
+        self._bar.fresh()
         self._glancing = True
         if reader:
-            reader.grab, reader.newest_only = self.look, True
+            reader.grab, reader.newest_only = self._bar.newest, True
         try:
             yield
         finally:

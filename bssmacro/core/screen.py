@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import logging
 import queue
 import sys
@@ -199,6 +200,23 @@ class Screen:
         return np.asarray(img.convert("RGB"))
 
 
+def _plain_copies() -> None:
+    """Copy the screen as Natro does, with a plain BitBlt.
+
+    mss also asks for layered windows (CAPTUREBLT). That makes the mouse flicker
+    and can hold the picture up; what we look at is in the plain copy too.
+    """
+    for name in ("mss.windows", "mss.windows.gdi"):     # mss 9, mss 10
+        module = sys.modules.get(name)
+        if module is None and sys.platform == "win32":
+            try:
+                module = importlib.import_module(name)
+            except ImportError:
+                continue
+        if hasattr(module, "CAPTUREBLT"):
+            module.CAPTUREBLT = 0
+
+
 class _Grabber(threading.Thread):
     """Owns the only mss handle; runs grab requests from any thread in turn.
 
@@ -230,6 +248,7 @@ class _Grabber(threading.Thread):
                 if self.sct is None:
                     import mss
 
+                    _plain_copies()
                     self.sct = mss.mss()
                 box["value"] = fn(self.sct)
             except BaseException as exc:  # noqa: BLE001 - handed to the caller
