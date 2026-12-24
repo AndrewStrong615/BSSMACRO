@@ -11,7 +11,7 @@ from bssmacro import constants
 from bssmacro.config import Config, FieldSlot
 from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
-from bssmacro.core.routes import BUILTIN_ROUTE_DIR, RouteBook, safe_eval
+from bssmacro.core.routes import BUILTIN_ROUTE_DIR, Route, RouteBook, safe_eval
 from bssmacro.tasks.gather import GatherTask
 
 from .conftest import blank_frame, draw_backpack
@@ -332,24 +332,22 @@ def test_cannon_route_played_when_prompt_shows(make_game):
     assert game.travel("hive_to_pine tree")
     keys = game.inp.pressed_keys()
     assert "e" in keys and keys.count("space") >= 3   # jump, fire, glide
-    assert game.cannon_misses == 0
     assert not game.inp.held
 
 
 def test_cannon_miss_falls_back_to_walking(make_game):
     game = _cannon_game(make_game, {"on": False})
     assert game.travel("hive_to_pine tree")
-    assert game.cannon_misses == 1
+    assert game.stats.counters["cannon misses"] == 1
     assert "e" not in game.inp.pressed_keys()        # never fired
     assert not game.inp.held
 
 
-def test_cannon_given_up_after_repeated_misses(make_game):
-    from bssmacro.game import CANNON_GIVE_UP
+def test_the_cannon_is_never_given_up_for_the_session(make_game):
     game = _cannon_game(make_game, {"on": False})
-    for _ in range(CANNON_GIVE_UP + 2):
+    for _ in range(4):
         game.travel("hive_to_pine tree")
-    assert game.cannon_misses == CANNON_GIVE_UP
+    assert game.stats.counters["cannon misses"] == 4        # tried it every time
 
 
 def test_walk_setting_skips_the_cannon(make_game):
@@ -492,29 +490,37 @@ def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
     assert (game.debug_dir / "hive_check.png").exists()
 
 
-def test_missed_cannon_landing_walks_the_second_time(make_game, tmp_path):
-    from bssmacro.config import Config
-
+def _trips(make_game, monkeypatch, has=lambda name: True):
+    """A game that never arrives, and how each of its trips to a field went."""
     cfg = Config()
     cfg.character.move_method = "cannon"
-    game = make_game(cfg)
-    calls = []
+    game, calls = make_game(cfg), []
+    monkeypatch.setattr(game.routes, "get", lambda name: Route(name) if has(name) else None)
+    monkeypatch.setattr(game, "travel",
+                        lambda route, from_reset=True, walk=False: calls.append(walk) or True)
+    monkeypatch.setattr(game, "field_colour", lambda name: False)
+    monkeypatch.setattr(game, "reset_character", lambda: None)
+    return game, calls
 
-    class R:  # any route object
-        pass
 
-    game.routes.get = lambda name: R()
-    game.travel = lambda route, from_reset=True, walk=False: calls.append(walk) or True
-    arrived = iter([False, False, True])  # landing check, the look a moment later, walk
-    game.in_a_field = lambda: next(arrived)
-    game.reset_character = lambda: None
-    assert game.go_to_field("clover")
-    assert calls == [False, True]
-    assert "clover" in game.cannon_missed_fields
+def test_a_missed_field_is_tried_by_cannon_again_and_walked_to_last(make_game, monkeypatch, caplog):
+    """andrew, Dec 23: only travel to fields with the red cannon if possible."""
+    game, calls = _trips(make_game, monkeypatch)
+    assert not game.go_to_field("clover")
+    assert calls == [False, False, True]
+    assert "trying the cannon again" in caplog.text and "walking there instead" in caplog.text
     calls.clear()
-    game.in_a_field = lambda: True
-    assert game.go_to_field("clover")
-    assert calls == [True]
+    assert not game.go_to_field("clover")       # and the next visit starts by cannon too
+    assert calls[0] is False
+
+
+def test_the_35_bee_zone_is_walked_to(make_game, monkeypatch):
+    book = RouteBook(directory="/nonexistent")
+    for name in ("coconut", "pepper"):
+        assert not book.has(f"hive_to_{name}_cannon")
+        game, calls = _trips(make_game, monkeypatch, has=book.has)
+        assert not game.go_to_field(name)
+        assert len(calls) == 2
 
 
 def test_late_landing_still_counts_as_arrived(make_game):

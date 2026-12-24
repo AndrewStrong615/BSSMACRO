@@ -47,7 +47,10 @@ from .webhook import Webhook
 
 log = logging.getLogger(__name__)
 
-CANNON_GIVE_UP = 3
+# andrew (Dec 23): go to every field by the red cannon, except those of the
+# 35 bee zone. A field with a cannon route is tried this often by cannon and
+# only then on foot, once.
+CANNON_TRIES = 2
 
 
 HIVE_COUNT = 6
@@ -122,11 +125,6 @@ class Game:
         self._glancing = False
         self.at_hive = False
         self.current_field: str | None = None
-        # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
-        # for the rest of the session instead of wasting a minute each time.
-        self.cannon_misses = 0
-        # Fields the cannon route didn't land us in this session: walk there.
-        self.cannon_missed_fields: set[str] = set()
         self.last_convert = self.control.now()
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
         # Set by the scheduler: returns True when a higher-priority task
@@ -312,8 +310,7 @@ class Game:
         walking route is played instead.
         """
         route = self.routes.get(route_name)
-        use_cannon = (self.cfg.character.move_method == "cannon" and not walk
-                      and self.cannon_misses < CANNON_GIVE_UP)
+        use_cannon = self.cfg.character.move_method == "cannon" and not walk
         cannon = self.routes.get(f"{route_name}_cannon") if use_cannon else None
         if route is None and cannon is None:
             log.warning("No route named '%s'. Record it with: "
@@ -326,15 +323,10 @@ class Game:
             self.status(f"Travelling: {route_name} (cannon)")
             try:
                 self._play(cannon)
-                self.cannon_misses = 0
                 return True
             except RouteError as exc:
                 log.warning("%s; walking instead.", exc)
                 self.stats.add("cannon misses")
-                self.cannon_misses += 1
-                if self.cannon_misses >= CANNON_GIVE_UP:
-                    log.warning("The cannon failed %d times in a row; walking "
-                                "everywhere until the macro restarts.", CANNON_GIVE_UP)
                 if route is None:
                     return False
                 from_reset = True
@@ -475,7 +467,9 @@ class Game:
         return False
 
     def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
-        """Travel to a field; if we didn't land in one, reset and try once more.
+        """Travel to a field; if we didn't land in one, reset and try again:
+        by cannon CANNON_TRIES times, then on foot (twice if there is no
+        cannon route).
 
         Other players standing round the hives can stop a walk (Dandelion's
         path crosses them), so check we arrived: swinging the collector in a
@@ -490,13 +484,16 @@ class Game:
         # about the next try, so it earns one try more. Live (round all14,
         # pine tree) the cannon missed, then the walk was blocked, and the
         # field was given up without another walk.
-        tries, attempt, blocked_extra = 2, 0, False
+        by_cannon = (self.cfg.character.move_method == "cannon"
+                     and self.routes.get(f"{route}_cannon") is not None)
+        on_foot = self.routes.get(route) is not None
+        cannon_tries = CANNON_TRIES if by_cannon else 0
+        tries = cannon_tries + (on_foot if by_cannon else 2)
+        attempt, blocked_extra = 0, False
         rescue, rescued = None, False
         while attempt < tries:
             attempt += 1
-            # A cannon landing that misses the field (live: clover's lands
-            # against the hedge) won't do better the second time: walk.
-            walk = field_name in self.cannon_missed_fields
+            walk = by_cannon and attempt > cannon_tries
             try:
                 if rescue is not None:
                     played, rescue = rescue, None   # once, even if it's blocked
@@ -545,10 +542,7 @@ class Game:
                         return True
                     log.warning("The game says we're not in a field (sprinkler refused) after the "
                                 "route to %s.", field_name)
-            cannon_used = (not walk and self.cfg.character.move_method == "cannon"
-                           and self.routes.get(f"{route}_cannon") is not None
-                           and self.routes.get(route) is not None)
-            cannon_route = self.routes.get(f"{route}_cannon") if cannon_used else None
+            cannon_route = self.routes.get(f"{route}_cannon") if by_cannon and not walk else None
             if cannon_route is not None and getattr(cannon_route, "rescue", None) and not rescued:
                 log.warning("The cannon landing missed %s; trying the landing rescue.", field_name)
                 self.stats.add("landing rescues")
@@ -557,14 +551,9 @@ class Game:
                                units=cannon_route.units, start="field", builtin=cannon_route.builtin)
                 continue
             retry = "; trying again"
-            if cannon_used:
-                self.cannon_missed_fields.add(field_name)
-                retry = "; walking there instead"
-            elif walk and self.routes.get(f"{route}_cannon") is not None:
-                # The walk missed too (live, Dec 22: the cactus walk ends in
-                # mushroom): give the cannon another go next.
-                self.cannon_missed_fields.discard(field_name)
-                retry = "; trying the cannon again"
+            if by_cannon:
+                retry = "; trying the cannon again" if attempt < cannon_tries \
+                    else "; walking there instead"
             log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
                         retry if attempt < tries else "")
             self.stats.add("missed fields")
