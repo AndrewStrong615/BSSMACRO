@@ -404,7 +404,7 @@ class Roamer:
     OUT_SECONDS = 6.0       # ... and this long at most walking it back out
     NEAR = 4.0              # studs from the start of the way home that will do to begin it
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
-    LOST_SECONDS = 10.0     # ... and then this long standing still until a look shows our place
+    STAND_SECONDS = 10.0    # ... and then this long standing still until a look shows our place
     BACK = 45.0             # studs from there that are still walked when we know our place: cactus'
                             # route ends beside the field, and we stop inside its edge
     SURE = 0.7              # ... and be there only if we knew our place this short ago
@@ -2028,7 +2028,7 @@ class Roamer:
         # was up before we got there, with our place long unseen, and the walk home
         # set off 30 studs from its start. Standing still, one look will do.
         log.info("Couldn't get back to the start of the walk home in time.")
-        self._settle(self.LOST_SECONDS)
+        self._settle(self.STAND_SECONDS)
 
     def _walk_out(self) -> None:
         """Out of the field to where we landed beside it, by the way we came
