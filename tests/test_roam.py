@@ -367,7 +367,7 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
 
 def test_dandelions_walk_home_starts_a_little_further_up(monkeypatch):
     # Live (lap 7, Dec 24) from where we land it came out beside hive 1 and went
-    # in behind it; from Natro's own spot, 45 studs up, a board stopped it (lap 5).
+    # in behind it; from 20 studs up or more the shop's fence stopped it (laps 5, 11).
     from bssmacro import constants
     from bssmacro.tasks import gather
 
@@ -378,7 +378,7 @@ def test_dandelions_walk_home_starts_a_little_further_up(monkeypatch):
     assert score.astray == 0 and score.lost == 0
     (known, (x, z)), = ends
     assert known and math.hypot(x, z) < 6
-    assert constants.FIELDS["dandelion"]["home"] == (0, 16)
+    assert constants.FIELDS["dandelion"]["home"] == (0, 8)
 
 
 def test_the_eyes_look_on_their_own_thread():
