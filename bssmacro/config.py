@@ -180,7 +180,7 @@ class ShrineSlot:
 @dataclass
 class CollectSettings:
     dispensers: dict[str, bool] = field(default_factory=lambda: {
-        "wealth clock": True, "glue dispenser": True, "honey dispenser": False,
+        "wealth clock": True, "glue dispenser": False, "honey dispenser": False,
         "treat dispenser": False, "blueberry dispenser": False,
         "strawberry dispenser": False, "coconut dispenser": False,
         "royal jelly dispenser": False, "ant pass dispenser": False,

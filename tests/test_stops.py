@@ -96,6 +96,7 @@ def test_nothing_that_spends_is_on_by_default(make_game):
     on = {t.kind for t in Scheduler(game).tasks
           if isinstance(t, stops.TimedRouteTask) and t.enabled(game)}
     assert on <= {"dispenser", "booster"}
+    assert not game.cfg.collect.dispensers["glue dispenser"]     # takes a gumdrop
 
 
 # --------------------------------------------------------------- dispensers
