@@ -1,0 +1,6 @@
+299,300c299,300
+<     wealth clock: true
+<     glue dispenser: true
+---
+>     wealth clock: false
+>     glue dispenser: false
