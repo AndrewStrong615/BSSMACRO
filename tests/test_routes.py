@@ -477,8 +477,11 @@ class _HiveRow:
         game = _hive_game(make_game, self.frame)
         game.cfg.reconnect.hive_slot = wanted
         speed, press = game.cfg.character.walkspeed / 4, game.inp.press
-        game.mover.hold = lambda keys, secs: self.walk(keys, secs * speed)
-        game.mover._walk_keys = game.mover.hold
+
+        def hold(keys, secs):
+            game.control.sleep(secs)
+            self.walk(keys, secs * speed)
+        game.mover.hold = game.mover._walk_keys = hold
 
         def press_key(key, *a, **k):
             if key == "e" and self.here() in self.free:
@@ -507,6 +510,35 @@ def test_the_hive_of_the_setting_is_claimed_when_free(make_game, wanted, free, c
     assert game.ensure_hive()
     assert row.own == claimed == game.cfg.reconnect.hive_slot
     assert game.inp.pressed_keys().count("e") == 1
+    assert not game.inp.held
+
+
+@pytest.mark.parametrize("own", range(1, 7))
+@pytest.mark.parametrize("haste", [1.0, 1.2, 1.5])
+def test_our_hive_is_found_with_haste_and_slow_looks(make_game, monkeypatch, own, haste):
+    """Live (laps 15 and 16, Dec 24) hive 3 was read as 2 with haste on: each
+    look at our speed takes a while, and a is held all that time."""
+    row = _HiveRow(own=own)
+    game = _hive_game(make_game, row.frame)
+    row.x, row.z = (3 - own) * 9.2, row.WALL - 2
+    speed, sleep = game.cfg.character.walkspeed / 4, game.control._sleeper
+
+    def pass_time(secs):
+        if held := game.inp.held & {"w", "a", "s", "d"}:
+            row.walk(held, secs * speed * haste)
+        sleep(secs)
+
+    def slow_look():
+        pass_time(0.15)
+        return haste
+    monkeypatch.setattr(game.control, "_sleeper", pass_time)
+    game.mover.speed = slow_look
+
+    def reset():
+        row.x, row.z = (3 - own) * 9.2, row.WALL - 2
+    game.reset_character = reset
+    assert game._find_own_hive()
+    assert game.cfg.reconnect.hive_slot == own
     assert not game.inp.held
 
 

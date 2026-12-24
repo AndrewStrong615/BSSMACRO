@@ -50,6 +50,11 @@ class Mover:
     def offset(self) -> tuple[float, float]:
         return self.x, self.z
 
+    @property
+    def pace(self) -> float:
+        """Our speed at the end of the last walk, as a multiple of walkspeed."""
+        return self._pace
+
     # ------------------------------------------------------------- walk
     def hold(self, keys: list[str], seconds: float) -> None:
         """Hold ``keys`` together for ``seconds`` of walking at walkspeed (pause-aware).
