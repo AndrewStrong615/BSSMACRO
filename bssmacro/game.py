@@ -687,6 +687,7 @@ class Game:
         shows keeps the bag however the rest of the route would have gone.
         """
         last = [0.0]
+        walking: list[str] = []
 
         def watch() -> None:
             now = self.control.now()
@@ -694,6 +695,7 @@ class Game:
                 return
             last[0] = now
             if vision.make_honey_prompt_visible(self.grab()):
+                walking[:] = [k for k in self.mover.held if k in "wasd"]
                 raise _AtOwnHive
 
         # Live (Dec 22, mushroom) the gatherer left the camera pushed right in
@@ -707,9 +709,31 @@ class Game:
         except _AtOwnHive:
             self.inp.release_all()
             log.info("Passed our own hive on the way home; stopping there.")
+            self.mover.guard = old
+            self._back_onto_our_pad(walking)
             return True
         finally:
             self.mover.guard = old
+
+    def _back_onto_our_pad(self, held: list[str]) -> None:
+        """We saw "Make Honey" while walking: if we slid past it, step back.
+
+        Live (rounds all17 spider, all19 cactus) the walk home stopped on
+        our prompt, slid off the pad as the keys came up, and the search
+        that followed walked away and never found it in 180 s.
+        """
+        self.control.sleep(0.3)
+        if not held or self.at_own_hive():
+            return
+        back = {"w": "s", "s": "w", "a": "d", "d": "a"}
+        keys = [back[k] for k in held]
+        tile = 4.0 / self.cfg.character.walkspeed
+        for _ in range(6):
+            self.mover.hold(keys, 0.5 * tile)
+            self.control.sleep(0.3)
+            if self.at_own_hive():
+                log.info("Stepped back onto our hive's pad.")
+                return
 
     def find_own_hive(self) -> bool:
         """From the hive row, walk along the pads to our hive's "Make Honey".
