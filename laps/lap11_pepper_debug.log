@@ -1,0 +1,11 @@
+03:37:32 INFO    Travelling: hive_to_pepper
+03:37:32 DEBUG   Speed buffs: haste 0, walking x1.00
+03:37:56 DEBUG   Speed buffs: haste 1, walking x1.10
+03:37:57 INFO    Speed changed during a 4.0 s leg (x1.00 to x1.10); held 3.9 s.
+03:38:09 WARNING Didn't reach pepper (pollen counter not moving); resetting.
+03:38:09 INFO    Resetting to hive
+03:38:21 INFO    Facing the hive (hive score 0.41 before turning, 0.07 after)
+03:38:28 DEBUG   Running <GatherTask gather>
+03:38:28 INFO    Resetting to hive
+03:38:40 INFO    Facing the hive (hive score 0.21 before turning, 0.08 after)
+03:38:42 INFO    Travelling: hive_to_spider (cannon)
