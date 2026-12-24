@@ -58,6 +58,12 @@ class InputBackend:
         self.key_up(key)
         time.sleep(self.key_delay)
 
+    def tap(self, key: str, times: int = 1) -> None:
+        """Down and up ``times`` times with no pause, as Natro's Send does."""
+        for _ in range(times):
+            self.key_down(key)
+            self.key_up(key)
+
     def keys_down(self, keys: Iterable[str]) -> None:
         for k in keys:
             self.key_down(k)

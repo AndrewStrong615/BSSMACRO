@@ -370,3 +370,11 @@ def test_the_proof_scores_the_same_without_the_debug_lines(repo, tmp_path):
     assert "DEBUG" not in (tmp_path / "proof" / "macro.log").read_text()
     assert release.problems(tmp_path / "proof", repo.root) == []
     assert "a clean round" in (tmp_path / "proof" / "SCOREBOARD.md").read_text(encoding="utf-8")
+
+
+def test_a_travel_round_hardly_stays_in_the_field():
+    cfg = rounds.round_config(Config(), ["rose"], rounds.TRAVEL_MINUTES)
+    assert cfg.gather.fields[0].gather_minutes * 60 <= 10
+    assert cfg.gather.fields[0].return_method == "walk"
+    assert not cfg.convert.convert_balloon
+    assert rounds.round_config(Config(), ["rose"], 3).convert.convert_balloon

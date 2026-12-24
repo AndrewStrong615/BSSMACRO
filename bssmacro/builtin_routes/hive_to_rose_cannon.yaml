@@ -17,7 +17,3 @@ steps:
 - {sleep: 3050}
 - {press: space}
 - {sleep: 2000}
-# Live (Dec 22, round all2 at 18:30) it landed on the yellow strip at the
-# right edge of Rose, with the field to the left: step in a little.
-- go: [a]
-  tiles: 4

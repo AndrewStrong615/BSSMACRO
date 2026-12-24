@@ -79,6 +79,7 @@ On the PC, in the test folder, on a commit (not on edited files):
 
 ```
 python -m bssmacro round cactus stump            # 3 trips each, about 5 minutes a trip
+python -m bssmacro round --travel cactus stump   # only there and back, a few seconds in the field
 python -m bssmacro round --all                   # all 17 once, about 90 minutes
 python -m bssmacro round --all --laps 3          # overnight
 ```
