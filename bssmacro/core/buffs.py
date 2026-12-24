@@ -113,6 +113,12 @@ def _edges(light: np.ndarray) -> np.ndarray:
                                cv2.Sobel(light, cv2.CV_32F, 0, 1, ksize=3)), 80.0)
 
 
+def buff_bar_rows(height: int) -> int:
+    """How many rows from the top :func:`read_speed_buffs` looks at, in a window
+    this high."""
+    return max(BUFF_ROWS.stop, round((TILE_TOP + 2 * TILE) * height / REF_HEIGHT))
+
+
 def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
     """Left edges (x, top, tile size) of tiles showing the haste icon, left to right."""
     h = frame.shape[0]

@@ -79,6 +79,22 @@ def test_a_slow_screenshot_doesnt_stretch_a_leg(tmp_path):
     assert game.mover.speed.grab == game.grab and not game.mover.speed.newest_only
 
 
+def test_a_walk_copies_only_the_buff_bar(tmp_path):
+    # Copying the whole window over and over, pictures took up to 1.6 s (lap 13).
+    game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
+    asked, grab = [], game.screen.grab
+
+    def note(rect=None):
+        asked.append(rect)
+        return grab(rect)
+    game.screen.grab = note
+    route = _route({"go": ["w"], "tiles": 4})
+    route.builtin = True                # a player's own is also watched for walls
+    game._play(route)
+    assert len(asked) > 3
+    assert {r and (r.width, r.height) for r in asked} == {(640, 97)}
+
+
 def test_no_look_in_the_last_stretch_of_a_walk(clock, control):
     looks = []
 
