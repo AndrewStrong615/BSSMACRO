@@ -440,6 +440,47 @@ def test_ensure_hive_claims_the_first_free_hive(make_game):
     assert not game.inp.held
 
 
+@pytest.mark.parametrize("wanted, free, claimed", [
+    (3, {1, 3, 5}, 3),      # the setting's hive is free
+    (3, {2, 5}, 2),         # taken: back to the free one nearest the ramp
+    (6, {4}, 4),            # the same from the end of the row
+    (2, {5, 6}, 5),         # nothing free up to it: the next free one
+])
+def test_the_hive_of_the_setting_is_claimed_when_free(make_game, wanted, free, claimed):
+    """Natro's nm_claimHiveSlot."""
+    from bssmacro.core import vision
+    from bssmacro.game import HIVE_FIRST_STEP_TILES, HIVE_SCAN_STEP_TILES, HIVE_SPACING_TILES
+    at = {"walked": 0.0, "claimed": None, "row": False}
+
+    def here():
+        off = (at["walked"] - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES + 1
+        return round(off) if abs(off - round(off)) < 0.25 else None
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 0)
+        if at["row"] and at["claimed"] is None and here() in free:
+            return vision.draw_hive_prompt(f, claim=True)
+        return f
+    game = _hive_game(make_game, frames)
+    game.cfg.reconnect.hive_slot = wanted
+    hold, press = game.mover.hold, game.inp.press
+
+    def walk(keys, secs):
+        if keys == ["s"]:
+            at["row"] = True                    # out on the pads now
+        elif at["row"]:
+            at["walked"] += {"a": 1, "d": -1}[keys[0]] * HIVE_SCAN_STEP_TILES
+        return hold(keys, secs)
+
+    def claim(key, *a, **k):
+        if key == "e":
+            at["claimed"] = here()
+        return press(key, *a, **k)
+    game.mover.hold, game.inp.press = walk, claim
+    assert game.ensure_hive()
+    assert at["claimed"] == claimed == game.cfg.reconnect.hive_slot
+
+
 def test_ensure_hive_gives_up_without_a_free_hive(make_game):
     game = _hive_game(make_game, lambda n: draw_backpack(blank_frame(), 0))
     assert not game.ensure_hive()
@@ -457,6 +498,38 @@ def test_make_honey_prompt_detection():
     assert not vision.make_honey_prompt_visible(claim)
     assert not vision.make_honey_prompt_visible(other)
     assert not vision.make_honey_prompt_visible(blank_frame())
+
+
+def test_a_reset_that_shows_no_hive_is_done_again(make_game):
+    """Live (lap 10, Dec 24) the game froze during a reset: no hive either
+    way we looked (0.09 and 0.10), and the walk out went into the hives."""
+    seen = {"hive": True}
+
+    def frame():
+        f = blank_frame()
+        if seen["hive"] and game.inp.pressed_keys().count("r") != 2:
+            f[30:230] = (181, 150, 35)
+        return f
+    game = make_game(frame_fn=frame)
+    game.reset_tries = 10
+
+    def resets():
+        before = game.inp.pressed_keys().count("r")
+        game.reset_character()
+        return game.inp.pressed_keys().count("r") - before
+    assert resets() == 1
+    assert resets() == 2            # the second reset shows none, the third does
+    seen["hive"] = False
+    assert resets() == 10
+
+
+def test_a_hive_we_never_recognise_costs_few_resets(make_game):
+    game = make_game()
+    game.reset_tries = 10
+    game.reset_character()
+    assert game.inp.pressed_keys().count("r") == 3
+    game.reset_character()
+    assert game.inp.pressed_keys().count("r") == 4
 
 
 def test_our_pads_empty_bag_prompt_is_ours_and_others_are_not():
