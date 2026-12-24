@@ -888,9 +888,7 @@ class Game:
             if look:
                 self.control.sleep(0.6)
             frame = self.grab()
-            if vision.own_hive_prompt_visible(frame) or (
-                    vision.prompt_box_visible(frame)
-                    and not vision.claim_prompt_visible(frame)):
+            if vision.own_hive_prompt_visible(frame):
                 return True
         self._save_debug_frame(frame, "hive_check")
         return False
@@ -951,10 +949,9 @@ class Game:
             frame = self.grab()
             slot = min(HIVE_COUNT, max(1, round(
                 (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
-            if vision.own_hive_prompt_visible(frame) or (
-                    owned and vision.prompt_box_visible(frame)
-                    and not vision.claim_prompt_visible(frame)
-                    and not vision.cannon_prompt_visible(frame)):
+            # Only our own: the player at hive 1 shows "Send Trade Request to",
+            # and was taken for our hive once (live, lap 6, Dec 24).
+            if vision.own_hive_prompt_visible(frame):
                 if slot != self.cfg.reconnect.hive_slot:
                     log.info("Found our own hive at hive %d (the setting said %d); using %d.",
                              slot, self.cfg.reconnect.hive_slot, slot)
