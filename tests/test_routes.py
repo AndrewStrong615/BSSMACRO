@@ -3,6 +3,7 @@ times the tile math says, and the Natro converter reads AHK correctly."""
 
 import importlib.util
 import logging
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -577,6 +578,46 @@ def test_a_missed_prompt_leaves_a_picture_and_how_often_we_looked(make_game, cap
     h, w = vision.prompt_region(blank_frame()).shape[:2]
     rows = -(-min(600, seen.args[0] + 1) // 8)
     assert looks.size == (8 * -(-w // 2), rows * -(-h // 2))
+
+
+def test_a_miss_leaves_pictures_of_the_way_there(make_game):
+    """Live (lap 20, Dec 24) Cactus' walk home ended at a shop by the sunflowers,
+    and the one picture of the end couldn't tell which leg had gone wrong."""
+    game = make_game(Config(), frame_fn=lambda: draw_backpack(blank_frame(), 0))
+    game.current_field = "cactus"
+
+    def walk(field):
+        game._trail.looks = [(at, game.grab_middle()) for at in (0.0, 1.0, 2.0)]
+        return False
+    game._travel_home = walk
+    game.return_to_hive()
+    way = Image.open(game.debug_dir / "missed_hive_from_cactus_way.png")
+    assert way.size == (8 * 320, 200)       # a third of the window's middle
+    assert not (game.debug_dir / "missed_hive_from_cactus_looks.png").exists()
+
+
+def test_the_trail_never_holds_up_a_walk():
+    import time
+
+    from bssmacro.core.trail import Trail
+    busy = threading.Event()
+
+    def slow():
+        busy.set()
+        time.sleep(0.5)
+        return blank_frame()
+    trail = Trail(slow, time.perf_counter, every=0.01)
+    start = time.perf_counter()
+    with trail.following():
+        assert busy.wait(5)
+    assert time.perf_counter() - start < 0.4        # didn't wait for the picture
+
+    def broken():
+        raise OSError("no screen")
+    trail.grab, busy = broken, None
+    with trail.following():
+        time.sleep(0.05)
+    assert trail.looks == []
 
 
 def test_an_own_hive_seen_only_on_the_way_is_kept(make_game):

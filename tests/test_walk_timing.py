@@ -23,8 +23,8 @@ from bssmacro.core.glance import Glance
 from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
 from bssmacro.core.routes import RouteBook, _wall_extra
-from bssmacro.core.screen import FakeScreen
-from bssmacro.game import ROUTE_LOOK_GAP, Game
+from bssmacro.core.screen import FakeScreen, Rect
+from bssmacro.game import ROUTE_LOOK_GAP, TRAIL_SIZE, Game
 from bssmacro.state import State
 
 from .test_routes import TimedInput, _watch_that_stands_still_after
@@ -98,7 +98,9 @@ def test_a_route_plays_at_a_higher_priority_as_natros_do(tmp_path, monkeypatch):
 
 def test_a_walk_copies_only_the_buff_bar(tmp_path):
     # Copying the whole window over and over, pictures took up to 1.6 s (lap 13).
-    game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
+    # Once a second its middle is kept as well, to look back at a miss.
+    game = _real_time_game(tmp_path, lambda: np.zeros((1529, 2560, 3), np.uint8))
+    game.screen.rect = Rect(0, 0, 2560, 1529)
     asked, grab = [], game.screen.grab
 
     def note(rect=None):
@@ -110,7 +112,9 @@ def test_a_walk_copies_only_the_buff_bar(tmp_path):
     game._play(route)
     assert len(asked) > 3
     assert game.mover.every == 0.1      # only while walking a route
-    assert {r and (r.width, r.height) for r in asked} == {(640, 97)}
+    sizes = [r and (r.width, r.height) for r in asked]
+    assert sizes.count(TRAIL_SIZE) == 1     # the walk takes about half a second
+    assert set(sizes) == {TRAIL_SIZE, (2560, buffs.buff_bar_rows(1529))}
 
 
 @pytest.mark.parametrize("changes_at", [0.31, 0.55, 0.98, 1.27])
