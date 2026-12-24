@@ -651,6 +651,21 @@ def test_our_pads_empty_bag_prompt_is_ours_and_others_are_not():
     assert not vision.own_hive_prompt_visible(np.full((1080, 1920, 3), 255, np.uint8))
 
 
+def test_our_prompt_is_seen_before_it_is_all_there():
+    """It slides in from the top. Live (lap 18, Dec 24) the walk home from
+    Pineapple had one look at ours, on its way in, and ran on past our hive."""
+    from bssmacro.core import vision
+
+    def pad(up, **k):
+        f = vision.draw_hive_prompt(draw_backpack(blank_frame(), 50), **k)
+        return np.concatenate([f[up:], f[:up] * 0])
+    for up in (0, 22, 44, 88):      # at 88 the top of the words is still off the screen
+        assert vision.own_hive_prompt_visible(pad(up, claim=False, make=True)), up
+        assert not vision.own_hive_prompt_visible(pad(up, claim=True)), up
+        assert not vision.own_hive_prompt_visible(pad(up, claim=False)), up
+    assert not vision.make_honey_prompt_visible(pad(88, claim=False, make=True))
+
+
 def test_the_check_for_our_own_hive_takes_no_step(make_game):
     """Live (Dec 24, laps 6 to 8) a step toward the wall first took us off the
     pad, no prompt showed, and the slot stayed 5 though our hive was 2."""
