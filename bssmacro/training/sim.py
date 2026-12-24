@@ -655,8 +655,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         # That's made for where the route usually ends. Which way we see no
         # edge of the field, where this trip landed is the best we can do.
         usual = pretend.land.start if pretend.world.land else pretend.home
-        off = math.hypot(*(min(abs(at - a), abs(at - b)) for at, a, b in
-                           zip((pretend.x, pretend.z), usual, pretend.home)))
+        # Natro's walks home start at its own spot in the field, so far from there.
+        spot = constants.walk_home_start(name, constants.FIELDS[name].get("arrive"))
+        off = math.hypot(*(min(abs(at - a - on), abs(at - b - on)) for at, a, b, on in
+                           zip((pretend.x, pretend.z), usual, pretend.home, spot)))
         if off > ASTRAY and pretend.world.land:
             pretend.score.astray = 1
             pretend.score.story.append(f"began the way home {off:.0f} studs from its start, "

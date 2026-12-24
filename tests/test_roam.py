@@ -365,6 +365,34 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert len(said) == 2 and all("(where we landed)" not in m and "known" in m for m in said)
 
 
+def test_the_walk_home_starts_from_natros_spot(monkeypatch, caplog):
+    # Live (lap 3, Dec 23) dandelion's walk home began where we landed, 45 studs
+    # nearer the hives' end than Natro's spot, and went past them to Black Bear.
+    from bssmacro import constants
+    from bssmacro.tasks import gather
+
+    ends = []
+    monkeypatch.setattr(gather, "_back_to_start",
+                        lambda game, _slot, known, _sat: ends.append((known, game.mover.offset)))
+    world = sim.World(land=True)
+    score = sim.run_trip("dandelion", world=world, minutes=0.3, seed=1)
+    assert score.astray == 0 and score.lost == 0
+    (known, (x, z)), = ends
+    assert known and math.hypot(x, z) < 6
+    assert constants.walk_home_start("dandelion", (14, 1)) == pytest.approx((-18, 45))
+
+
+def test_natros_spots_are_on_the_flowers():
+    from bssmacro import constants
+
+    assert constants.walk_home_start("clover", (-22, -2)) == (0, 0)     # it gathers where it lands
+    for field, f in constants.FIELDS.items():
+        spot = constants.walk_home_start(field, f.get("arrive"))
+        if spot != (0, 0) and "arrive" in f:
+            for a, off, flowers in zip(f["arrive"], spot, f["size"]):
+                assert abs(a + off) <= flowers * constants.STUDS_PER_FLOWER / 2 - constants.SPOT_MARGIN
+
+
 def test_the_eyes_look_on_their_own_thread():
     import time
 
@@ -632,7 +660,7 @@ def test_going_back_to_the_start_follows_the_map():
     r = Roamer.__new__(Roamer)
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
-    r.came, r.arrive = [], None
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             is_safe=lambda x, z: True, avoiding=False)

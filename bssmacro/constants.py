@@ -103,6 +103,50 @@ SPRINKLER_COUNTS: dict[str, int] = {
 
 STUDS_PER_FLOWER = 4.0
 
+# Where Natro Macro gathers, and so where its walks home start: studs right of
+# and up from where the route into the field ends, as the camera sees it then.
+# From nm_setSprinkler with the sprinkler place and distance of its FieldDefault
+# (natro_macro.ahk, GPL-3.0): dandelion's "Upper Left" at 10 is 2500 ms up and
+# 1000 ms left at 18 studs a second. The fields that aren't here it gathers in
+# where it lands. Its walks home are made for these spots: from where we land in
+# dandelion, 45 studs nearer, the walk went past the hives to Black Bear (live,
+# lap 3, Dec 23).
+NATRO_SPOTS: dict[str, tuple[float, float]] = {
+    "sunflower":    (-28.8, 18.0),
+    "dandelion":    (-18.0, 45.0),
+    "mushroom":     (-25.2, 18.0),
+    "spider":       (-21.6, 21.6),
+    "strawberry":   (21.6, 16.2),
+    "bamboo":       (-9.0, 21.6),
+    "pineapple":    (-43.2, 25.2),
+    "pumpkin":      (36.0, 0.0),
+    "pine tree":    (-22.05, 31.5),
+    "rose":         (27.0, -45.0),
+    "mountain top": (-13.5, -20.25),
+    "pepper":       (28.35, 18.9),
+    "coconut":      (24.3, 0.0),
+}
+SPOT_MARGIN = 6.0       # studs kept from the field's edge at those spots
+
+
+def walk_home_start(field: str, arrive: tuple[float, float] | None) -> tuple[float, float]:
+    """Where the walk home starts, in studs right of and up from where the
+    route into ``field`` ends; ``arrive`` is that end, from the field's middle.
+
+    Natro walks to its spot blind and on some fields up against the edge (pine
+    tree's lies 12 studs past it), so keep it on the flowers.
+    """
+    spot = NATRO_SPOTS.get(field)
+    if spot is None:
+        return 0.0, 0.0
+    if arrive is None:
+        return spot
+    held = []
+    for a, off, flowers in zip(arrive, spot, FIELDS[field]["size"]):
+        side = flowers * STUDS_PER_FLOWER / 2 - SPOT_MARGIN
+        held.append(min(max(a + off, -side), side) - a)
+    return held[0], held[1]
+
 
 def field_extent(name: str) -> tuple[float, float]:
     """Safe gathering area in studs, centered where the route stops.
