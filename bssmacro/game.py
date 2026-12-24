@@ -52,9 +52,9 @@ CANNON_TRIES = 10
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
-# From the ramp end to where hive 1's prompt would come up, about: hive 3's came
-# up at 22 by the clock in short steps (live, lap 17), so somewhere from 0 to 3.
-HIVE_PROMPT_TILES = 1.4
+# From the ramp end to where hive 1's prompt would come up: live (Dec 24) hive 5's
+# came up at 40.7 in one go (lap 18), hive 3's at 22 in short steps (lap 17).
+HIVE_PROMPT_TILES = 3.8
 HIVE_ROW_TILES = HIVE_SPACING_TILES * HIVE_COUNT      # from the ramp end to past hive 6
 FIND_TRIES = 3                # walks along the row to see which hive is ours
 HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
@@ -1138,6 +1138,8 @@ class Game:
             return True
         for _ in range(CLAIM_TRIES):
             self.reset_character()
+            if vision.own_hive_prompt_visible(self.grab()):     # back on our own pad
+                return self._find_own_hive()
             go(SPAWN_TO_HIVE[0])
             free = []
             for slot in range(1, HIVE_COUNT + 1):

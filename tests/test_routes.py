@@ -443,9 +443,10 @@ def test_ensure_hive_claims_the_first_free_hive(make_game):
 
 class _HiveRow:
     """The spawn pad and the six hives, in tiles: 9.2 apart, hive 3 straight ahead
-    of the pad and its wall 16 tiles in. Hive 1's right side is the ramp."""
+    of the pad and its wall 16 tiles in. The ramp stops us right of hive 1, 3.8
+    tiles before its prompt comes up (live, laps 17 and 18)."""
 
-    WALL = 16.0
+    WALL, RAMP = 16.0, 24.7
 
     def __init__(self, free=(), own=None, spawn=(0.0, 0.0)):
         self.free, self.own, self.spawn = set(free), own, spawn
@@ -458,7 +459,7 @@ class _HiveRow:
         step = tiles / (2 ** 0.5 if len(keys) == 2 else 1)
         self.x += step * (("d" in keys) - ("a" in keys))
         self.z += step * (("w" in keys) - ("s" in keys))
-        self.x, self.z = min(self.x, 19.5), min(self.z, self.WALL)
+        self.x, self.z = min(self.x, self.RAMP), min(self.z, self.WALL)
 
     def here(self):
         """The hive whose pad we're on, if any."""
@@ -537,6 +538,17 @@ def test_our_hive_is_found_with_haste_and_slow_looks(make_game, own, haste):
     assert game.ensure_hive()
     assert game.cfg.reconnect.hive_slot == own
     assert not game.inp.held
+
+
+@pytest.mark.parametrize("own, tiles", [(5, 40.7), (3, 22.0)])
+def test_where_our_prompt_came_up_live_gives_our_hive(make_game, monkeypatch, own, tiles):
+    """Measured live in laps 18 and 17 (Dec 24). A third of a hive either way must
+    still give the same hive."""
+    for off in (-3.5, 0.0, 3.5):
+        game = _HiveRow(own=own).play(make_game, 1)
+        monkeypatch.setattr(game, "_tiles_to_our_prompt", lambda at=tiles + off: at)
+        assert game.ensure_hive()
+        assert game.cfg.reconnect.hive_slot == own
 
 
 def test_rejoining_claims_a_free_hive_when_the_settings_is_taken(make_game, monkeypatch):
