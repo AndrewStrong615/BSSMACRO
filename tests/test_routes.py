@@ -408,11 +408,11 @@ def _hive_game(make_game, frames):
 def test_ensure_hive_keeps_an_owned_hive(make_game):
     from bssmacro.core import vision
     game = _hive_game(make_game, lambda n: vision.draw_hive_prompt(
-        draw_backpack(blank_frame(), 0), claim=False))
+        draw_backpack(blank_frame(), 0), claim=False, collect=True))
     assert game.ensure_hive()
     assert "e" not in game.inp.pressed_keys()
     # Every pad here shows our own prompt, so the row walk finds it at the
-    # first pad (since the empty-bag prompt counts as ours too).
+    # first pad.
     assert game.cfg.reconnect.hive_slot == 1
     assert not game.inp.held
 
@@ -752,8 +752,10 @@ def test_an_owned_hive_in_another_slot_is_found_and_used(make_game, empty_bag):
         walked = steps["n"] * HIVE_SCAN_STEP_TILES
         here = round((walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1
         if own["at"] is None or here == 2:      # the reset check, then hive 2's pad
-            return vision.draw_hive_prompt(f, claim=False, make=not empty_bag)
-        return vision.draw_hive_prompt(f, claim=True)   # free hives: never claim
+            return vision.draw_hive_prompt(f, claim=False, make=not empty_bag,
+                                           collect=empty_bag)
+        # Another player at hive 1; free hives, never to be claimed.
+        return vision.draw_hive_prompt(f, claim=here != 1)
     game = _hive_game(make_game, frames)
     game.cfg.reconnect.hive_slot = 5
     hold = game.mover.hold

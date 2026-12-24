@@ -469,8 +469,32 @@ def make_honey_prompt_visible(frame: np.ndarray, threshold: float = 0.8) -> bool
     return _prompt_text_visible(frame, _MAKE_MASK, threshold)
 
 
-# "m F" from "To Make Honey, Collect Pollen From Flower Fields", what our own
-# pad says with an empty bag: Natro Macro's "collectpollen" (GPL-3.0).
+# "Collect" from "To Make Honey, Collect Pollen From Flower Fields", what our
+# own pad says with an empty bag (live frame, 2560x1529).
+_COLLECT_PROMPT = (
+    "......#..................................................................",
+    "...#######...................##.....#...............................##...",
+    "..#########..................##....##...............................##...",
+    ".###.....##..................##....##...............................##...",
+    ".##..........................##....##...............................##...",
+    ".##..........................##....##.............................######.",
+    "###..............######......##....##......######.......######....######.",
+    "##..............###..###.....##....##.....###..###.....###..###.....##...",
+    "##.............###....##.....##....##.....##....##.....##....##.....##...",
+    "##.............##......##....##....##....##......##...##............##...",
+    "##.............##......##....##....##....##......##...##............##...",
+    "##.............##......##....##....##....##########...##............##...",
+    "###............##......##....##....##....##########...##............##...",
+    ".##............##......##....##....##....##...........##............##...",
+    ".##............##......##....##....##....##...........##............##...",
+    ".###.....##.....##....##.....##....##.....##....#......##....##.....##...",
+    "..#########.....########.....##....##.....########.....###..###.....##...",
+    "...#######.......######......##....##......######.......######.......###.",
+    "......#............#.........##....##.................................#..",
+)
+_COLLECT_MASK = np.array([[c == "#" for c in row] for row in _COLLECT_PROMPT])
+# "m F" from the same text: Natro Macro's "collectpollen" (GPL-3.0). On
+# andrew's screen two of its pixels come out a shade darker, so it misses there.
 _COLLECT_POLLEN_PROMPT = (
     "...........................##########.....",
     *("...........................#.............#",) * 4,
@@ -486,6 +510,7 @@ def own_hive_prompt_visible(frame: np.ndarray) -> bool:
     """True when we stand on our own pad: "Make Honey", or with an empty bag
     "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive)."""
     return (make_honey_prompt_visible(frame)
+            or _prompt_text_visible(frame, _COLLECT_MASK)
             or _natros_text_visible(_prompt_region(frame), _COLLECT_POLLEN_MASK))
 
 
@@ -502,7 +527,7 @@ def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,
     frame[62:120, cx - 176:cx + 176] = (78, 132, 200)
     frame[66:116, cx - 176:cx - 120] = (238, 238, 242)          # the E key
     if claim or make or collect:
-        mask = _MAKE_MASK if make else _COLLECT_POLLEN_MASK if collect else _CLAIM_MASK
+        mask = _MAKE_MASK if make else _COLLECT_MASK if collect else _CLAIM_MASK
         mh, mw = mask.shape
         patch = frame[72:72 + mh, cx - 78:cx - 78 + mw]
         patch[mask] = PROMPT_TEXT_RGB
