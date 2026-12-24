@@ -131,7 +131,6 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
-RAMP_OVERSHOOT_TILES = 6.0   # past the computed ramp spot; the ramp end stops us
 RAMP_END_SLACK_TILES = 2.0   # blocked this close to the computed spot is the ramp end
 
 
@@ -146,19 +145,13 @@ def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> 
     tile = STUDS_PER_TILE / walkspeed
     mover.hold(["w"], RAMP_FORWARD_TILES * tile)
     expected = (HIVE_SPACING_TILES * hive_slot - 4) * tile
-    # Overshoot: the ramp end stops us against the wall. Live (Dec 23) with
-    # the hive really in slot 2, rounds walked 9.2*slot-4 tiles fell short of
-    # the ramp (trips out from the cannon 12 of 16, then worse), while a
-    # preset still at 5 (42 tiles, stopped by the ramp end) got 9 of 10. The
-    # claim walk counts on the same stop.
-    along = expected + RAMP_OVERSHOOT_TILES * tile
     if watch is None:
-        mover.hold(["d"], along)
+        mover.hold(["d"], expected)
         return
     guard, before = watch(), mover.guard
     mover.guard = guard
     try:
-        mover.hold(["d"], along)
+        mover.hold(["d"], expected)
         return
     except Blocked as stop:
         left = max(0.0, expected - mover.walked_before(stop.still))
