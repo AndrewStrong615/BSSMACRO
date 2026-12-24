@@ -412,6 +412,7 @@ class Game:
                         return
                     self.mover.hold(["a"], tiles(1.5))
             log.info("Didn't reach the cannon (try %d of %d).", attempt, tries)
+            self._save_debug_frame(self.grab(), "missed_cannon")
             if attempt < tries:
                 self.reset_character()
                 walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
@@ -457,11 +458,17 @@ class Game:
 
     def _wait_for(self, check, seconds: float, every: float = 0.1, grab=None) -> bool:
         grab = grab or self.grab
-        end = self.control.now() + seconds
-        while self.control.now() < end:
+        start = last = self.control.now()
+        looks, longest = 0, 0.0
+        while last < start + seconds:
             if check(grab()):
                 return True
             self.control.sleep(every)
+            now = self.control.now()
+            looks, longest, last = looks + 1, max(longest, now - last), now
+        # A long pause while a key is held means we may have run past it.
+        log.debug("Not seen in %d looks over %.1f s, at most %.2f s apart.",
+                  looks, last - start, longest)
         return False
 
     def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
@@ -491,6 +498,7 @@ class Game:
             missed = self._why_missed(field_name, sprinklers)
             if missed:
                 log.warning("Didn't reach %s (%s); resetting.", field_name, missed)
+                self._save_debug_frame(self.grab(), f"missed_{field_name}")
                 self.stats.add("missed fields")
                 self.reset_character()
                 return False
@@ -678,6 +686,7 @@ class Game:
                 return
             log.warning("Couldn't walk back to the hive from %s; resetting "
                         "(the pollen in the bag is lost).", field)
+            self._save_debug_frame(self.grab(), f"missed_hive_from_{field}")
             self.stats.add("lost walks home")
         self.current_field = None
         self.reset_character()
@@ -875,7 +884,11 @@ class Game:
         return f"roblox://placeID={constants.PLACE_ID}"
 
     def rejoin(self, instance_id: str | None = None, load_seconds: float = 35) -> bool:
-        """Close Roblox, join again, wait for the game, and claim a hive."""
+        """Close Roblox, join again, wait for the game, and claim a hive.
+
+        Claimed as at the start: live (Dec 24) the setting's hive was another
+        player's by then, and pressing E there left us without one.
+        """
         self.status("Reconnecting")
         self.notify("Reconnecting", "Rejoining Bee Swarm Simulator.", "warn")
         self.inp.release_all()
@@ -894,27 +907,9 @@ class Game:
         self.control.sleep(load_seconds)
         if self.disconnected():
             return False
-        self.claim_hive()
+        self.ensure_hive()
         self.stats.add("reconnects")
         return True
-
-    def claim_hive(self) -> None:
-        """Walk to the hive slot and press E. Needs a recorded route.
-
-        Without one, look along the hive row for a free hive instead.
-        """
-        slot = self.cfg.reconnect.hive_slot
-        for name in (f"claim_hive_{slot}", "claim_hive"):
-            route = self.routes.get(name)
-            if route:
-                self.status(f"Claiming hive {slot}")
-                route.play(self.mover, self.cfg.character.walkspeed,
-                           hive_slot=slot, hive_bees=self.cfg.character.hive_bees)
-                self.inp.press("e")
-                self.control.sleep(1)
-                self.reset_character()
-                return
-        self.ensure_hive()
 
     def owns_hive_here(self, looks: int = 4) -> bool:
         """After a reset: see if we stand on our own hive.

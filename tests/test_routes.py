@@ -509,6 +509,28 @@ def test_the_hive_of_the_setting_is_claimed_when_free(make_game, wanted, free, c
     assert not game.inp.held
 
 
+def test_rejoining_claims_a_free_hive_when_the_settings_is_taken(make_game, monkeypatch):
+    # Live (lap 12, Dec 24) we rejoined with another player at the setting's
+    # hive: E did nothing there and we played on without a hive.
+    row = _HiveRow({3, 5})
+    game = row.play(make_game, 4)
+    monkeypatch.setattr(game, "close_roblox", lambda: None)
+    monkeypatch.setattr(game, "launch_url", lambda url: None)
+    monkeypatch.setattr(game, "disconnected", lambda: False)
+    assert game.rejoin()
+    assert row.own == 3 == game.cfg.reconnect.hive_slot
+
+
+def test_a_missed_prompt_leaves_a_picture_and_how_often_we_looked(make_game, caplog):
+    game = make_game(Config(), frame_fn=lambda: draw_backpack(blank_frame(), 0))
+    game.current_field = "clover"
+    game._travel_home = lambda field: True
+    with caplog.at_level(logging.DEBUG, logger="bssmacro"):
+        game.return_to_hive()
+    assert (game.debug_dir / "missed_hive_from_clover.png").exists()
+    assert any(r.getMessage().startswith("Not seen in") for r in caplog.records)
+
+
 def test_an_own_hive_seen_only_on_the_way_is_kept(make_game):
     # Nothing on the pad we respawn on, though hive 2 is ours.
     row = _HiveRow({3, 4}, own=2)
