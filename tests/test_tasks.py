@@ -711,6 +711,39 @@ def test_booster_without_a_readable_announcement_keeps_the_rotation(make_game, t
     assert game.boosted_field is None
 
 
+def test_booster_announcement_is_kept_while_the_first_read_is_slow(make_game):
+    from bssmacro.tasks.collect import BoosterTask
+
+    game = make_game()
+    start = game.control.now()
+
+    def grab():
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        t = game.control.now() - start
+        frame[-1, -1] = 255 if 2.0 <= t <= 7.0 else 0     # the text is up a few seconds
+        return frame
+
+    def read_text(image, timeout=20.0):
+        game.control.sleep(20.0)
+        return 'Activated "Clover Field Boost" x 2' if image[-1, -1].any() else ""
+
+    game.grab, game.read_text = grab, read_text
+    assert BoosterTask._read_boost(game) == "clover"
+
+
+def test_reading_text_runs_above_normal_priority(monkeypatch):
+    from types import SimpleNamespace
+
+    from bssmacro.core import ocr
+
+    runs = []
+    monkeypatch.setattr(ocr, "available", lambda: True)
+    monkeypatch.setattr(ocr.subprocess, "run",
+                        lambda *a, **k: runs.append(k) or SimpleNamespace(stdout=" hello \n"))
+    assert ocr.read_text(np.zeros((4, 4, 3), np.uint8), timeout=6.0) == "hello"
+    assert runs[0]["creationflags"] & 0x8000 and runs[0]["timeout"] == 6.0
+
+
 def test_boosted_field_names():
     from bssmacro.core import vision
 
@@ -1065,11 +1098,11 @@ def test_go_to_field_counts_a_refused_sprinkler_as_a_miss(make_game):
     save_route(game, "hive_to_rose")
     resets = []
     game.reset_character = lambda *a, **k: resets.append(1)
-    game.read_text = lambda image: "You must be standing in a field to build a Sprinkler."
+    game.read_text = lambda image, **k: "You must be standing in a field to build a Sprinkler."
     game.check_arrival = True
     assert not game.go_to_field("rose", sprinklers=True)
     assert game.current_field is None
-    game.read_text = lambda image: "+3,807 Honey (from Rose Field)"
+    game.read_text = lambda image, **k: "+3,807 Honey (from Rose Field)"
     assert game.go_to_field("rose", sprinklers=True)
     assert game.current_field == "rose"
 
