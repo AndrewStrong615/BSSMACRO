@@ -39,7 +39,7 @@ from .core.routes import (
     RouteError,
     walk_to_ramp,
 )
-from .core.screen import Screen
+from .core.screen import Rect, Screen
 from .core.vision import cv2
 from .state import State
 from .stats import Stats
@@ -65,6 +65,9 @@ FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
+# Or red flowers, blue ones and leaves by how the colours compare: cactus from
+# the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
+AMONG_LEAVES_PERCENT = (1.5, 2.0, 40.0)
 
 
 
@@ -147,6 +150,19 @@ class Game:
 
     def grab(self) -> np.ndarray:
         return self.screen.grab()
+
+    def grab_prompt(self) -> np.ndarray:
+        """Like :meth:`grab`, but only where the "E" prompts show; the rest is
+        black. Natro takes just that box while a key is held, so it stops soon
+        after the prompt comes up. A whole window is about 40 times the pixels,
+        and on a busy PC (live, lap 5, Dec 23) we ran on past our hive.
+        """
+        r = self.screen.rect
+        half, rows = vision.PROMPT_BOX_HALF_WIDTH, min(r.height, vision.PROMPT_BOX_ROWS[1])
+        x0, x1 = max(0, r.width // 2 - half), min(r.width, r.width // 2 + half)
+        frame = np.zeros((r.height, r.width, 3), np.uint8)
+        frame[:rows, x0:x1] = self.screen.grab(Rect(r.left + x0, r.top, x1 - x0, rows))
+        return frame
 
     def look(self) -> np.ndarray | None:
         """A picture for a check made with a key held down: the newest one
@@ -383,12 +399,13 @@ class Game:
             self.mover.hold(["d"], tiles(2))
             self.mover.hold(["w", "d"], tiles(1.5))
             self.inp.keys_down(["d"])
-            seen = self._wait_for(vision.cannon_prompt_visible, 10.0, every=0.01)
+            seen = self._wait_for(vision.cannon_prompt_visible, 10.0, every=0.01,
+                                  grab=self.grab_prompt)
             self.inp.keys_up(["d"])
             if seen:
                 for _ in range(9):
                     self.control.sleep(0.5)
-                    if vision.cannon_prompt_visible(self.grab()):
+                    if vision.cannon_prompt_visible(self.grab_prompt()):
                         log.info("At the cannon (try %d).", attempt)
                         return
                     self.mover.hold(["a"], tiles(1.5))
@@ -436,10 +453,11 @@ class Game:
         self.inp.press(press)
         return found
 
-    def _wait_for(self, check, seconds: float, every: float = 0.1) -> bool:
+    def _wait_for(self, check, seconds: float, every: float = 0.1, grab=None) -> bool:
+        grab = grab or self.grab
         end = self.control.now() + seconds
         while self.control.now() < end:
-            if check(self.grab()):
+            if check(grab()):
                 return True
             self.control.sleep(every)
         return False
@@ -627,8 +645,13 @@ class Game:
         for i in range(3):
             if i:
                 self.control.sleep(0.3)
-            red, blue, white = vision.flower_signature(self.grab())[:3]
-            votes += min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
+            frame = self.grab()
+            red, blue, white = vision.flower_signature(frame)[:3]
+            there = min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
+            if not there:           # by night, or only a strip of the field in view
+                among = vision.flowers_among_leaves(frame)
+                there = all(got >= least for got, least in zip(among, AMONG_LEAVES_PERCENT))
+            votes += there
         return votes >= 2
 
     def sprinkler_refused(self) -> bool:
@@ -711,11 +734,11 @@ class Game:
 
         left = 15.0
         while left > 0:
-            if not ours(self.grab()):
+            if not ours(self.grab_prompt()):
                 start = self.control.now()
                 self.inp.keys_down(["a"])
                 try:
-                    seen = self._wait_for(ours, left, every=0.01)
+                    seen = self._wait_for(ours, left, every=0.01, grab=self.grab_prompt)
                 finally:
                     self.inp.keys_up(["a"])
                 left -= self.control.now() - start
@@ -723,7 +746,7 @@ class Game:
                     return False
             for _ in range(9):
                 self.control.sleep(0.5)
-                frame = self.grab()
+                frame = self.grab_prompt()
                 if ours(frame):
                     if self.at_own_hive(frame):
                         return True

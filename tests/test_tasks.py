@@ -1130,6 +1130,31 @@ def test_the_walk_home_is_natros(make_game, monkeypatch):
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
 
+def test_only_the_prompt_box_is_looked_at_with_a_key_held(make_game, monkeypatch):
+    """Whole windows took too long on a busy PC: we ran past our hive (live)."""
+    from bssmacro.core import vision
+
+    game = make_game()
+    whole = np.full((1529, 2560, 3), 40, np.uint8)
+    vision.draw_hive_prompt(whole, claim=False, make=True)
+    shown = {"after": 3}
+    blank = np.full_like(whole, 40)
+    game.screen.rect = type(game.screen.rect)(0, 0, 2560, 1529)
+    rects = []
+
+    def grab(rect=None):
+        rects.append(rect)
+        shown["after"] -= 1
+        frame = blank if shown["after"] >= 0 else whole
+        return frame if rect is None else frame[rect.top:rect.top + rect.height,
+                                                rect.left:rect.left + rect.width]
+    monkeypatch.setattr(game.screen, "grab", grab)
+    assert vision.make_honey_prompt_visible(whole)
+    assert game._natros_hive_search(lambda n: n * 0.12) is True
+    assert rects and all(r is not None and r.width * r.height < 100_000 for r in rects)
+    assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
+
+
 def test_our_own_search_only_follows_natros(make_game, monkeypatch, caplog):
     game = make_game()
     monkeypatch.setattr(game, "_search_for_hive", lambda tiles: True)
@@ -1208,6 +1233,31 @@ def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
     monkeypatch.setattr(game, "_on_flowers", lambda name: True)
     assert game.go_to_field("cactus") is True
     assert "o" in game.inp.pressed_keys()  # zoomed out before looking
+
+
+def test_cactus_arrival_from_the_cannon(make_game, monkeypatch):
+    """Good cannon landings by night (live, lap 5, Dec 23) counted as misses,
+    as they would by day; still no flowers by the red
+    cannon or in Blue HQ."""
+    from pathlib import Path
+
+    import cv2
+    import numpy as np
+
+    game = make_game()
+    strips = cv2.imread(str(Path(__file__).parent / "data" / "night_ground.png"))[:, :, ::-1]
+
+    def there(strip) -> bool:
+        frame = np.zeros((382, 640, 3), np.uint8)
+        frame[210:362, 128:512] = strip
+        monkeypatch.setattr(game, "grab", lambda: frame)
+        return game._on_flowers("cactus")
+
+    landed1, landed2, cannon, blue_hq = np.split(strips, 4)
+    assert there(landed1) and there(landed2)
+    assert not there(cannon) and not there(blue_hq)
+    for strip in (landed1, landed2):
+        assert there(np.clip(strip * 2.2, 0, 255))
 
 
 def test_a_lost_hive_search_gives_up_in_time(make_game, monkeypatch, caplog):

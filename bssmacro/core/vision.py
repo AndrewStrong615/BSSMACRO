@@ -854,6 +854,26 @@ def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     return float(red * 100), float(blue * 100), float(white * 100)
 
 
+def flowers_among_leaves(frame: np.ndarray) -> tuple[float, float, float]:
+    """Percent of red flower, blue flower and leaf pixels on the ground round
+    the player, by how the colours compare with each other and the leaves.
+
+    ``flower_signature`` wants them as bright as in full daylight, and white
+    ones too: live (Dec 23, laps 5 and 6) good cannon landings on cactus
+    counted as misses, by night (less than half as bright) and by day.
+    """
+    h, w = frame.shape[:2]
+    reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.float32)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    leaf = g > 1.15 * np.maximum(r, b)
+    if not leaf.any():
+        return 0.0, 0.0, 0.0
+    light = float(np.median(g[leaf]))           # about 140-160 by day, 65 by night
+    red = (r > 1.8 * g) & (r > 1.8 * b) & (r > 0.7 * light)
+    blue = (b > 1.35 * g) & (b > 1.6 * r) & (b > 0.7 * light)
+    return float(red.mean() * 100), float(blue.mean() * 100), float(leaf.mean() * 100)
+
+
 def field_colour_check(sig, colour: str) -> bool | None:
     """Do the flowers round the player (``flower_signature``) fit a field of
     ``colour``? True: plainly that colour's field; False: plainly another
