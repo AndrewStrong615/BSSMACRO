@@ -14,9 +14,14 @@ BASE_WALKSPEED = 16.0
 # the field's middle as the camera sees it: the median of 5 to 10 live trips each
 # (Dec 22-23), good to some 4 studs. The way home is worked out from there. When
 # the end of a route into a field is moved, so must this be.
+# ``home`` is where the way home starts if not there, in studs right of and up from
+# ``arrive``. Natro gathers dandelion 45 studs up, and from where we land its 42 tiles
+# right come out beside hive 1, a tile too far: we then walked in behind it (live,
+# lap 7, Dec 24). From 45 up the board by the hives stopped us (lap 5); 16 clears both.
 FIELDS: dict[str, dict] = {
     "sunflower":    {"size": (33, 20), "color": "white", "zone": 0, "arrive": (7, 8)},
-    "dandelion":    {"size": (18, 36), "color": "white", "zone": 0, "arrive": (14, 1)},
+    "dandelion":    {"size": (18, 36), "color": "white", "zone": 0, "arrive": (14, 1),
+                     "home": (0, 16)},
     "mushroom":     {"size": (32, 23), "color": "red",   "zone": 0, "arrive": (-11, -4)},
     "blue flower":  {"size": (17, 43), "color": "blue",  "zone": 0, "arrive": (-23, 23)},
     "clover":       {"size": (26, 29), "color": "mixed", "zone": 0, "arrive": (-22, -2)},

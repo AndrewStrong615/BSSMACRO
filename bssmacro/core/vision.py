@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import math
-import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -265,15 +264,25 @@ def cannon_prompt_visible(frame: np.ndarray, tolerance: int = 2,
     """
     h, w = frame.shape[:2]
     region = frame[:min(h, top_rows), max(0, w // 2 - 200):w // 2 + 200]
-    mh, mw = _CANNON_MASK.shape
-    if region.shape[0] < mh or region.shape[1] < mw:
+    return _natros_text_visible(region, _CANNON_MASK, tolerance)
+
+
+def _natros_text_visible(region: np.ndarray, mask: np.ndarray, tolerance: int = 2) -> bool:
+    """Natro's image search: somewhere in ``region`` every '#' pixel of
+    ``mask`` is the prompts' text colour. The other pixels don't matter."""
+    text = _text_mask(region, tolerance)
+    mh, mw = mask.shape
+    if text.shape[0] < mh or text.shape[1] < mw or text.sum() < mask.sum():
         return False
-    text = (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
-            <= tolerance)
-    if text.sum() < _CANNON_MASK.sum():
-        return False
-    windows = np.lib.stride_tricks.sliding_window_view(text, (mh, mw))
-    return bool(np.any(np.all(windows | ~_CANNON_MASK, axis=(2, 3))))
+    dys, dxs = np.nonzero(mask)
+    ys, xs = np.nonzero(text[dys[0]:text.shape[0] - mh + 1 + dys[0],
+                             dxs[0]:text.shape[1] - mw + 1 + dxs[0]])
+    for dy, dx in zip(dys[1:], dxs[1:]):    # drop the places one pixel at a time
+        if not ys.size:
+            return False
+        fits = text[ys + dy, xs + dx]
+        ys, xs = ys[fits], xs[fits]
+    return bool(ys.size)
 
 
 def draw_cannon_prompt(frame: np.ndarray, x: int = 0, y: int = 40) -> np.ndarray:
@@ -374,30 +383,6 @@ def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
     return bool(text.sum() >= min_text)
 
 
-def prompt_text_mask(frame: np.ndarray) -> np.ndarray | None:
-    """The white text pixels of the prompt box at full size, or None.
-
-    Two looks at the same prompt give the same mask; another prompt's words
-    give another. A small grey copy of the area can't tell them apart: its
-    sparse samples mostly miss the thin letters.
-    """
-    region = _prompt_region(frame)
-    box = _prompt_box(region) if region.size else None
-    if box is None:
-        return None
-    y0, y1, x0, x1, _ = box
-    return _text_mask(region[y0:y1 + 1, x0:x1 + 1])
-
-
-def same_prompt_text(a: np.ndarray | None, b: np.ndarray | None,
-                     tolerance: float = 0.1) -> bool:
-    """True when two prompt text masks hold the same words."""
-    if a is None or b is None or a.shape != b.shape:
-        return False
-    letters = max(int(a.sum()), int(b.sum()), 1)
-    return int(np.logical_xor(a, b).sum()) <= tolerance * letters
-
-
 def _text_mask(region: np.ndarray, tolerance: int = 6) -> np.ndarray:
     return (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
             <= tolerance)
@@ -484,18 +469,40 @@ def make_honey_prompt_visible(frame: np.ndarray, threshold: float = 0.8) -> bool
     return _prompt_text_visible(frame, _MAKE_MASK, threshold)
 
 
-def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False) -> np.ndarray:
+# "m F" from "To Make Honey, Collect Pollen From Flower Fields", what our own
+# pad says with an empty bag: Natro Macro's "collectpollen" (GPL-3.0).
+_COLLECT_POLLEN_PROMPT = (
+    "...........................##########.....",
+    *("...........................#.............#",) * 4,
+    "##############.............#.............#",
+    "#.....###.....#............#.............#",
+    "#......#......#............#######.......#",
+    *("#......#......#............#.............#",) * 9,
+)
+_COLLECT_POLLEN_MASK = np.array([[c == "#" for c in row] for row in _COLLECT_POLLEN_PROMPT])
+
+
+def own_hive_prompt_visible(frame: np.ndarray) -> bool:
+    """True when we stand on our own pad: "Make Honey", or with an empty bag
+    "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive)."""
+    return (make_honey_prompt_visible(frame)
+            or _natros_text_visible(_prompt_region(frame), _COLLECT_POLLEN_MASK))
+
+
+def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,
+                     collect: bool = False) -> np.ndarray:
     """Paint an E-prompt box like the live one (for tests and checks).
 
     ``claim`` puts the start of "Claim Hive" in it, ``make`` the start of
-    "Make Honey"; otherwise it gets other text.
+    "Make Honey", ``collect`` a piece of the empty bag's text; otherwise it
+    gets other text.
     """
     w = frame.shape[1]
     cx = w // 2
     frame[62:120, cx - 176:cx + 176] = (78, 132, 200)
     frame[66:116, cx - 176:cx - 120] = (238, 238, 242)          # the E key
-    if claim or make:
-        mask = _MAKE_MASK if make else _CLAIM_MASK
+    if claim or make or collect:
+        mask = _MAKE_MASK if make else _COLLECT_POLLEN_MASK if collect else _CLAIM_MASK
         mh, mw = mask.shape
         patch = frame[72:72 + mh, cx - 78:cx - 78 + mw]
         patch[mask] = PROMPT_TEXT_RGB

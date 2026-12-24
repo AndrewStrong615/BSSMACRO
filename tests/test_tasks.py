@@ -1111,8 +1111,9 @@ def test_walk_to_prompt_sweeps_back_then_presses_anyway(make_game, monkeypatch):
 
 
 def test_the_walk_home_is_natros(make_game, monkeypatch):
-    """The path to its end, then a along the hives until our prompt shows; the
-    prompts of others are read once and walked past."""
+    """The path to its end, then a along the hives until our own prompt shows.
+    Another player's prompt doesn't stop us: live (lap 7, Dec 24) two walks
+    home ended at hive 1, whose player we could trade with, and ours was next."""
     from bssmacro.core import vision
 
     game = make_game()
@@ -1123,16 +1124,19 @@ def test_the_walk_home_is_natros(make_game, monkeypatch):
         held_a["s"] += seconds * ("a" in game.inp.held)
         sleep(seconds)
     monkeypatch.setattr(game.control, "_sleeper", count)
-    walked = lambda: held_a["s"] * game.cfg.character.walkspeed / 4         # tiles  # noqa: E731
-    ours = lambda f=None: walked() >= 9                                     # noqa: E731
-    theirs = lambda: 4 <= walked() < 6                                      # noqa: E731
-    read = []
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", ours)
-    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: ours() or theirs())
-    monkeypatch.setattr(vision, "prompt_text_mask", lambda f: np.full((3, 3), True))
-    monkeypatch.setattr(game, "read_text", lambda img: read.append(1) or "Trade")
+
+    def frame(rect=None):
+        walked = held_a["s"] * game.cfg.character.walkspeed / 4         # tiles
+        f = blank_frame(w=2560, h=1529, value=60)
+        if walked >= 9:
+            vision.draw_hive_prompt(f, claim=False, make=True)
+        elif 4 <= walked < 6:
+            vision.draw_hive_prompt(f, claim=False)
+        return f if rect is None else f[rect.top:rect.top + rect.height, rect.left:rect.left + rect.width]
+    game.screen.rect = type(game.screen.rect)(0, 0, 2560, 1529)
+    monkeypatch.setattr(game.screen, "grab", frame)
     assert game.find_own_hive() is True
-    assert len(read) == 1 and walked() == pytest.approx(9, abs=0.2)
+    assert held_a["s"] * game.cfg.character.walkspeed / 4 == pytest.approx(9, abs=0.2)
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
 
@@ -1156,7 +1160,7 @@ def test_only_the_prompt_box_is_looked_at_with_a_key_held(make_game, monkeypatch
                                                 rect.left:rect.left + rect.width]
     monkeypatch.setattr(game.screen, "grab", grab)
     assert vision.make_honey_prompt_visible(whole)
-    assert game._natros_hive_search(lambda n: n * 0.12) is True
+    assert game.find_own_hive() is True
     assert rects and all(r is not None and r.width * r.height < 100_000 for r in rects)
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
@@ -1171,19 +1175,6 @@ def test_a_hive_natro_wouldnt_find_means_a_reset(make_game, caplog):
     assert resets == [pytest.approx(15, abs=0.5)]
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
     assert "Couldn't walk back to the hive from clover; resetting" in caplog.text
-
-
-def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
-    from bssmacro.core import vision
-
-    game = make_game()
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
-    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: True)
-    monkeypatch.setattr(game, "read_text", lambda img: "To Make Honey, Collect Pollen\nFrom Flower Fields")
-    assert game.at_own_hive()
-    monkeypatch.setattr(game, "read_text", lambda img: "Send Trade Request to\nsomeone")
-    game._last_prompt = None   # the same pixels are the same prompt; this one differs
-    assert not game.at_own_hive()
 
 
 def test_cactus_arrival_rejects_mushroom_flowers(make_game, monkeypatch):

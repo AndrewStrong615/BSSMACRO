@@ -5,6 +5,7 @@ import importlib.util
 import logging
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from bssmacro import constants
@@ -458,6 +459,29 @@ def test_make_honey_prompt_detection():
     assert not vision.make_honey_prompt_visible(blank_frame())
 
 
+def test_our_pads_empty_bag_prompt_is_ours_and_others_are_not():
+    from bssmacro.core import vision
+
+    def pad(**k):
+        return vision.draw_hive_prompt(draw_backpack(blank_frame(), 0), **k)
+    assert vision.own_hive_prompt_visible(pad(claim=False, make=True))
+    assert vision.own_hive_prompt_visible(pad(claim=False, collect=True))
+    assert not vision.own_hive_prompt_visible(pad(claim=False))     # a trade request
+    assert not vision.own_hive_prompt_visible(pad(claim=True))
+    assert not vision.own_hive_prompt_visible(np.full((1080, 1920, 3), 255, np.uint8))
+
+
+def test_the_check_for_our_own_hive_takes_no_step(make_game):
+    """Live (Dec 24, laps 6 to 8) a step toward the wall first took us off the
+    pad, no prompt showed, and the slot stayed 5 though our hive was 2."""
+    from bssmacro.core import vision
+    game = _hive_game(make_game, lambda n: vision.draw_hive_prompt(
+        draw_backpack(blank_frame(), 0), claim=False, collect=True))
+    held = []
+    game.mover.hold = lambda keys, secs: held.append(keys)
+    assert game.owns_hive_here() and not held
+
+
 def test_walk_home_finds_own_hive_along_the_row(make_game):
     from bssmacro.core import vision
 
@@ -651,41 +675,6 @@ def test_the_walk_to_the_ramp_is_natros_from_every_hive(clock, control, caplog, 
         walk_to_ramp(Mover(inp, control, walkspeed=32), 32, slot,
                      _watch_that_stands_still_after(clock, (5 + along - 1) * 4 / 32))
     assert "Blocked on the way to the ramp" not in caplog.text and not inp.held
-
-
-def test_the_same_prompt_is_read_only_once(make_game):
-    """Live (round all5) the hive search read the Black Bear's prompt at
-    every step and ran out of time; the same prompt box is read once."""
-    from bssmacro.core import vision
-    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
-    game = make_game(frame_fn=lambda: f)
-    reads = []
-    game.read_text = lambda img: reads.append(1) or "Talk to Black Bear"
-    assert not game.at_own_hive(f)
-    assert not game.at_own_hive(f.copy())
-    assert len(reads) == 1
-    # The same words over other scenery are the same prompt.
-    g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
-    assert not game.at_own_hive(g)
-    assert len(reads) == 1
-
-
-def test_a_new_prompt_over_the_same_scenery_is_read(make_game, monkeypatch):
-    """A small grey copy of the box can't tell "Claim Hive" from "Make
-    Honey" over the same hive wall; a cache keyed on it would walk past our
-    own hive when the template misses."""
-    from bssmacro.core import vision
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
-    claim = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
-    make = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=False, make=True)
-    game = make_game(frame_fn=lambda: claim)
-    frames = []
-    game.read_text = lambda img: frames.pop()
-    frames.append("Claim Hive")
-    assert not game.at_own_hive(claim)
-    frames.append("Make Honey")
-    assert game.at_own_hive(make)
-    assert not frames
 
 
 def test_a_route_out_to_a_field_blocked_far_short_starts_over(tmp_path, clock, control):
