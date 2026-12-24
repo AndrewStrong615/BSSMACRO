@@ -54,12 +54,19 @@ class PlanterTask(Task):
         self.missing: set[str] = set()
         self.taken: dict[str, float] = {}
         self.wait_until = float("-inf")
+        self.wrong: list[str] = []              # what's wrong with the settings, once logged
         self.failed: dict[int, int] = {}        # harvest trips that failed, per cycle
 
     # ---------------------------------------------------------- when
     def enabled(self, game: Game) -> bool:
-        if not game.cfg.planters.enabled or planting.problems(game.cfg.planters):
+        if not game.cfg.planters.enabled:
             return False
+        if wrong := planting.problems(game.cfg.planters):
+            if wrong != self.wrong:
+                log.warning("Planters are on, but can't be used: %s", " ".join(wrong))
+            self.wrong = wrong
+            return False
+        self.wrong = []
         # The scheduler asks this right before it asks whether we interrupt.
         garden = load_garden(game.state)
         self.interrupts_gather = any(garden.cycles[i].interrupt for i in self._ready(game, garden))

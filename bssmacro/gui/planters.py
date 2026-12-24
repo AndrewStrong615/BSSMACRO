@@ -27,7 +27,7 @@ NECTAR_FILL = {n: "#%02X%02X%02X" % c for n, c in COLOURS.items()}
 ROW_H, AXIS_H, LEFT = 40, 20, 62        # the timeline's rows, its hours, its row names
 AHEAD = 48                              # hours the goals' forecast looks ahead
 TABS = [("goals", "Nectar goals"), ("harvest", "Harvest"), ("fields", "Fields"),
-        ("planters", "Planters")]
+        ("planters", "Planter fields")]
 
 
 def _hours(h: float) -> str:
@@ -42,7 +42,7 @@ class PlantersPage(Page):
         self.cfg = app.cfg.planters
         self.state: State | None = None         # the saved one, while the macro isn't running
         self.tab, self.span = "goals", tk.StringVar(value="12")
-        self.picked = {"fields": "sunflower", "planters": "pesticide"}
+        self.picked = {"fields": "sunflower", "planters": ""}
         self.track: tuple[int, int] | None = None       # (cycle, place) picked in manual
         self.bars: list[tuple[tuple[int, int], tuple[int, int, int, int]]] = []
         self._redraw_id: str | None = None
@@ -59,7 +59,13 @@ class PlantersPage(Page):
         W.Segmented(row, self.mode, [("auto", "Automatic"), ("manual", "Manual")],
                     lambda: self.set(rebuild=True, mode=self.mode.get())).pack(side="right")
 
-        card = W.Card(scroll.body, padding=14)
+        mine = W.Card(scroll.body, padding=14)
+        mine.pack(fill="x", pady=(0, 14))
+        self._mine(mine)
+
+        # The rest shows once there's a planter to plan with.
+        self.rest = tk.Frame(scroll.body, bg=T.BG)
+        card = W.Card(self.rest, padding=14)
         card.pack(fill="x", pady=(0, 14))
         head = tk.Frame(card, bg=T.CARD)
         head.pack(fill="x", pady=(0, 10))
@@ -75,7 +81,7 @@ class PlantersPage(Page):
         self.note = W.label(card, "", font=T.F.small, fg=T.MUTED, wraplength=760)
         self.note.pack(fill="x", pady=(8, 0))
 
-        self.body = tk.Frame(scroll.body, bg=T.BG)
+        self.body = tk.Frame(self.rest, bg=T.BG)
         self.body.pack(fill="x")
         self.rebuild()
 
@@ -113,6 +119,28 @@ class PlantersPage(Page):
             state.data.pop(key, None)
         state.save()
         self.redraw()
+
+    # -------------------------------------------------- your planters
+    def owned(self) -> list[str]:
+        return [p for p in PLANTERS if self.cfg.allowed_planters.get(p)]
+
+    def _mine(self, card) -> None:
+        W.label(card, "Which planters do you have?", font=T.F.h2).pack(fill="x")
+        self.mine_note = W.label(card, "", font=T.F.small, fg=T.MUTED, wraplength=760)
+        self.mine_note.pack(fill="x", pady=(2, 8))
+        grid = tk.Frame(card, bg=T.CARD)
+        grid.pack(fill="x")
+        for i, name in enumerate(PLANTERS):
+            cell = tk.Frame(grid, bg=T.CARD, pady=4)
+            cell.grid(row=i // 4, column=i % 4, sticky="w")
+            grid.columnconfigure(i % 4, weight=1, uniform="planters")
+            var = tk.BooleanVar(value=bool(self.cfg.allowed_planters.get(name)))
+            W.Toggle(cell, var, lambda n=name, v=var: self._have(n, v.get())).pack(side="left")
+            W.label(cell, nice(name)).pack(side="left", padx=(8, 0))
+
+    def _have(self, name: str, have: bool) -> None:
+        self.cfg.allowed_planters[name] = have
+        self.changed(rebuild=True)
 
     # ------------------------------------------------------ schedule
     def redraw(self) -> None:
@@ -157,6 +185,10 @@ class PlantersPage(Page):
                     "harvest. Outlined ones are out now.")
         else:
             text = "Each cycle repeats its planters in order. Outlined ones are out now."
+            lacking = {t.planter for c in self.cfg.cycles for t in c.tracks} - set(self.owned())
+            if lacking:
+                text += (" Skipped, because you don't have them: "
+                         + ", ".join(nice(p) for p in sorted(lacking)) + ".")
         self.note.configure(text=text if self.cfg.enabled else "Planters are off. " + text,
                             fg=T.MUTED)
 
@@ -187,6 +219,16 @@ class PlantersPage(Page):
         for child in self.body.winfo_children():
             child.destroy()
         self.goal_notes: dict[str, tk.Label] = {}
+        owned = self.owned()
+        self.mine_note.configure(text="The macro only ever uses the ones you switch on." if owned
+                                 else "Start here: switch on the ones you have. The macro only "
+                                      "ever uses those, and plans nothing until you've chosen.")
+        if not owned:
+            self.rest.pack_forget()
+            return
+        self.rest.pack(fill="x")
+        if self.picked["planters"] not in owned:
+            self.picked["planters"] = owned[0]
         if self.cfg.mode == "manual":
             self._manual(self.body)
         else:
@@ -321,14 +363,13 @@ class PlantersPage(Page):
         W.label(row, "Collect what a harvested planter drops").pack(side="left", padx=(8, 0))
 
     def _pairs(self, card, kind: str) -> None:
-        """Fields or planters to allow; and, for the one picked, which of the other go with it."""
+        """Fields to allow, or the player's planters; and, for the one picked, which of
+        the other go with it."""
         cfg, one = self.cfg, self.picked[kind]
-        allowed = cfg.allowed_fields if kind == "fields" else cfg.allowed_planters
-        groups = (NECTAR_FIELDS if kind == "fields"
-                  else {"": PLANTERS})
+        groups = NECTAR_FIELDS if kind == "fields" else {"": self.owned()}
         left = tk.Frame(card, bg=T.CARD)
         left.pack(side="left", fill="y", padx=(0, 24))
-        W.label(left, "Switch on the planters you own." if kind == "planters"
+        W.label(left, "Pick one of your planters to\nchoose its fields." if kind == "planters"
                 else "Switch off fields to keep planters out of,\nsuch as the one you gather in.",
                 font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(0, 6))
         for group, names in groups.items():
@@ -337,12 +378,13 @@ class PlantersPage(Page):
             for name in names:
                 row = tk.Frame(left, bg=T.ACTIVE_BG if name == one else T.CARD, padx=6, pady=3)
                 row.pack(fill="x")
-                var = tk.BooleanVar(value=bool(allowed.get(name)))
+                if kind == "fields":
+                    var = tk.BooleanVar(value=bool(cfg.allowed_fields.get(name)))
 
-                def flip(n=name, v=var) -> None:
-                    allowed[n] = v.get()
-                    self.changed()
-                W.Toggle(row, var, flip).pack(side="left")
+                    def flip(n=name, v=var) -> None:
+                        cfg.allowed_fields[n] = v.get()
+                        self.changed()
+                    W.Toggle(row, var, flip).pack(side="left")
                 lbl = W.label(row, nice(name), font=T.F.bold, width=18, cursor="hand2")
                 lbl.pack(side="left", padx=(8, 0))
                 for w in (row, lbl):
@@ -354,7 +396,8 @@ class PlantersPage(Page):
         W.label(right, "Best first. Switch off a pair you never want." if kind == "fields"
                 else "Switch off a pair you never want.", font=T.F.small,
                 fg=T.MUTED).pack(fill="x", pady=(0, 6))
-        others = [r[0] for r in FIELD_PLANTERS[one]] if kind == "fields" else list(planting.FIELD_NECTAR)
+        owned = self.owned()
+        others = [r[0] for r in FIELD_PLANTERS[one] if r[0] in owned] if kind == "fields" else list(planting.FIELD_NECTAR)
         for other in others:
             planter, field = (other, one) if kind == "fields" else (one, other)
             key = planting.pair(planter, field)
@@ -416,7 +459,7 @@ class PlantersPage(Page):
         planters, fields = {t.planter for t in tracks}, {t.field for t in tracks}
         field = next((f for f in FIELD_PLANTERS if self.cfg.allowed_fields.get(f)
                       and f not in fields), "sunflower")
-        planter = planting.best_planter(self.cfg, field, planters) or "plastic"
+        planter = planting.best_planter(self.cfg, field, planters) or self.owned()[0]
         self.cfg.cycles[i].tracks.append(PlanterTrack(planter, field))
         self.track = (i, len(self.cfg.cycles[i].tracks) - 1)
         self.changed(rebuild=True)
@@ -432,7 +475,7 @@ class PlantersPage(Page):
         def pick(attr: str, value) -> None:
             setattr(t, attr, value)
             self.changed(rebuild=True)
-        for attr, options in (("planter", PLANTERS), ("field", sorted(FIELD_PLANTERS))):
+        for attr, options in (("planter", self.owned()), ("field", sorted(FIELD_PLANTERS))):
             W.label(top, attr.title(), font=T.F.small, fg=T.MUTED).pack(side="left", padx=(0, 6))
             var = tk.StringVar(value=getattr(t, attr))
             W.combo(top, var, options, width=16).pack(side="left", padx=(0, 14))

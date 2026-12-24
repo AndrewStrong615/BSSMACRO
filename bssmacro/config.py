@@ -55,8 +55,6 @@ NECTAR_PRESETS: dict[str, tuple[dict[str, int], tuple[str, ...]]] = {
               ("sunflower", "pineapple", "spider", "rose", "blue flower", "strawberry",
                "dandelion", "bamboo", "pine tree", "clover", "cactus", "pepper")),
 }
-# What Natro allows until you say otherwise: the others cost a lot or are used up.
-EVERYDAY_PLANTERS = ("plastic", "candy", "blue clay", "red clay", "tacky", "pesticide")
 
 
 def nectar_goals(hive: str) -> list["NectarGoal"]:
@@ -246,8 +244,8 @@ class PlanterSettings:
     mode: str = "auto"              # auto (nectar goals) or manual (your own schedule)
     # Highest priority first.
     goals: list[NectarGoal] = field(default_factory=lambda: nectar_goals("white"))
-    allowed_planters: dict[str, bool] = field(default_factory=lambda: {
-        p: p in EVERYDAY_PLANTERS for p in PLANTERS})
+    # The ones the player has. None until they say so: nothing else is ever used.
+    allowed_planters: dict[str, bool] = field(default_factory=lambda: dict.fromkeys(PLANTERS, False))
     allowed_fields: dict[str, bool] = field(default_factory=lambda: {
         f: f in NECTAR_PRESETS["white"][1] for f in FIELD_PLANTERS})
     blocked: list[str] = field(default_factory=list)    # "pesticide in spider": never that pair

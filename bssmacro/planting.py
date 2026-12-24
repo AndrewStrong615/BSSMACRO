@@ -205,12 +205,15 @@ def overfull(cfg: PlanterSettings, garden: Garden, levels: dict[str, float]) -> 
 
 def problems(cfg: PlanterSettings) -> list[str]:
     """Why no planter can be placed with these settings, in words for the player."""
-    if cfg.mode == "manual":
-        return [] if any(c.tracks for c in cfg.cycles) else [
-            "The schedule is empty. Add a planter to one of the cycles."]
-    out = []
     if not any(cfg.allowed_planters.values()):
-        out.append("All planters are disabled. Enable at least one planter you own.")
+        return ["Choose which planters you have first."]
+    if cfg.mode == "manual":
+        tracks = [t for c in cfg.cycles for t in c.tracks]
+        if not tracks:
+            return ["The schedule is empty. Add a planter to one of the cycles."]
+        return [] if any(cfg.allowed_planters.get(t.planter) for t in tracks) else [
+            "You don't have any of the planters in the schedule."]
+    out = []
     if not any(cfg.allowed_fields.values()):
         out.append("All fields are disabled. Enable at least one field.")
     goals = [g.nectar for g in cfg.goals if g.percent > 0]
@@ -229,14 +232,15 @@ def problems(cfg: PlanterSettings) -> list[str]:
 def next_track(cfg: PlanterSettings, cycle: int, at: int, garden: Garden,
                unusable: Collection[str] = (), taken: Collection[str] = ()):
     """(place in the cycle, Plan) of the next track of a schedule made by hand,
-    or None. Tracks whose planter or field is in use elsewhere are skipped."""
+    or None. Skips tracks with a planter the player doesn't have, or whose planter
+    or field is in use elsewhere."""
     tracks = cfg.cycles[cycle].tracks if cycle < len(cfg.cycles) else []
     busy = {p.field for p in garden.out} | set(taken)
     gone = {p.planter for p in garden.out} | set(unusable)
     for step in range(len(tracks)):
         i = (at + step) % len(tracks)
         t = tracks[i]
-        if t.planter in gone or t.field in busy:
+        if not cfg.allowed_planters.get(t.planter) or t.planter in gone or t.field in busy:
             continue
         full = traits(t.planter, t.field)[2]
         grown = not 0 < t.hours < full

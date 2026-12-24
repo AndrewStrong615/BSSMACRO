@@ -148,9 +148,27 @@ def test_says_what_is_wrong_with_the_settings():
     cfg.allowed_fields["pine tree"] = False
     assert "comforting" in planting.problems(cfg)[0]
     cfg.allowed_planters = {}
-    assert "planters are disabled" in planting.problems(cfg)[0]
+    assert "which planters you have" in planting.problems(cfg)[0]
     cfg.mode = "manual"
+    assert "which planters you have" in planting.problems(cfg)[0]
+    cfg.allowed_planters = {"candy": True}
     assert "empty" in planting.problems(cfg)[0]
+    cfg.cycles[0].tracks = [PlanterTrack("tacky", "rose")]
+    assert "don't have" in planting.problems(cfg)[0]
+
+
+@pytest.mark.parametrize("mode", ["auto", "manual"])
+def test_uses_no_planter_until_you_say_which_you_have(world, caplog, mode):
+    cfg = Config().planters
+    cfg.enabled, cfg.mode = True, mode
+    cfg.cycles[0].tracks = [PlanterTrack("tacky", "sunflower"), PlanterTrack("candy", "rose")]
+    w, task = world(cfg), PlanterTask()
+    assert not task.enabled(w.game) and not task.enabled(w.game)
+    assert caplog.text.count("which planters you have") == 1
+    cfg.allowed_planters["candy"] = True
+    assert task.enabled(w.game)
+    task.run(w.game)
+    assert [p for p, _ in w.fields.values()] == ["candy"]
 
 
 def test_settings_survive_saving_and_old_presets_load(tmp_path):

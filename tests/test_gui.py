@@ -57,6 +57,10 @@ def test_planters_page_edits_goals_and_schedule(root, tmp_path, monkeypatch):
     page = app.pages["planters"]
     page.state = State(None)
     cfg = app.cfg.planters
+    assert not page.owned() and not page.rest.winfo_manager()       # which ones first
+    for planter in ("candy", "tacky", "pesticide"):
+        page._have(planter, True)
+    assert page.rest.winfo_manager()
     page._preset("blue")
     assert cfg.goals[0].nectar == "comforting" and app.dirty
     page._move(0, 2)                                    # a lower priority
@@ -74,5 +78,6 @@ def test_planters_page_edits_goals_and_schedule(root, tmp_path, monkeypatch):
     page._add_track(1)
     tracks = [t for c in cfg.cycles for t in c.tracks]
     assert len({t.field for t in tracks}) == len({t.planter for t in tracks}) == 3
+    assert {t.planter for t in tracks} == set(page.owned())
     app.save()
     assert Config.load(preset).planters == cfg
