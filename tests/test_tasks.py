@@ -1392,9 +1392,11 @@ def test_natros_honey_text(make_game):
     assert vision.honey_coming_in(white, few_bees=True) and not vision.honey_coming_in(white)
 
 
-@pytest.mark.parametrize("seen", [True, False])
-def test_thirty_seconds_without_honey_end_the_trip(make_game, seen):
-    """Natro's "Inactive Honey". A text we have never seen may just be hidden."""
+@pytest.mark.parametrize("seen, bag", [(True, 40), (False, 40), (True, 100)])
+def test_thirty_seconds_without_honey_end_the_trip(make_game, monkeypatch, seen, bag):
+    """Natro's "Inactive Honey". A text we have never seen may just be hidden,
+    and a full bag stops the honey too: that one is walked home."""
+    from bssmacro.core import vision
     from bssmacro.tasks.gather import NO_HONEY_REASON, GatherTrip, LeaveField
 
     shows = {"text": seen}
@@ -1406,7 +1408,9 @@ def test_thirty_seconds_without_honey_end_the_trip(make_game, seen):
         return f
 
     game = make_game(Config(), frame_fn=frame)
-    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10, max_backpack=100))
+    game.cfg.convert.max_backpack = 101
+    monkeypatch.setattr(vision, "backpack_percent", lambda *a, **k: bag)
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10, max_backpack=101))
     for _ in range(20):                 # 40 s with it (or never)
         game.control.sleep(2.0)
         trip.check()
@@ -1420,9 +1424,28 @@ def test_thirty_seconds_without_honey_end_the_trip(make_game, seen):
             left = e.reason
             break
     if seen:
-        assert left == NO_HONEY_REASON and 29.9 <= game.control.now() - start <= 34
+        assert left == (NO_HONEY_REASON if bag < 95 else "backpack full, no more honey")
+        assert 29.9 <= game.control.now() - start <= 34
     else:
         assert left is None
+
+
+def test_a_trip_logs_how_the_honey_grows(make_game, monkeypatch, caplog):
+    from bssmacro.core import honey, vision
+    from bssmacro.tasks.gather import GatherTrip
+
+    totals = iter([None, 1_000_000_000, 1_060_000_000])
+    monkeypatch.setattr(honey, "honey_total", lambda frame: next(totals))
+    monkeypatch.setattr(vision, "backpack_percent", lambda *a, **k: 75)
+    game = make_game(Config())
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10))
+    with caplog.at_level("DEBUG"):
+        for wait in (3, 3, 3, 9):       # the number can't be read at first, then not due yet
+            game.control.sleep(wait)
+            trip.check()
+    assert [m for m in caplog.messages if m.startswith("After")] == [
+        "After 6 s in the field: honey 1,000,000,000, bag 75%, 0 stacks",
+        "After 18 s in the field: honey 1,060,000,000, bag 75%, 0 stacks"]
 
 
 def test_a_trip_without_honey_ends_in_a_reset(make_game, monkeypatch):
