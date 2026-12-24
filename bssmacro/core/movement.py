@@ -17,6 +17,7 @@ from .control import Control
 from .input import InputBackend
 
 SQRT2 = math.sqrt(2.0)
+LONG_GAP = 0.3          # s without a look at our speed that's worth a line in the log
 LAST_STRETCH = 0.15     # s: the end of a walk is one sleep, with no look at the screen
 
 
@@ -31,6 +32,9 @@ class Mover:
         # (haste etc., see buffs.SpeedReader). Walks then cover the planned
         # distance at whatever speed we really have.
         self.speed = speed
+        # s between looks at our speed. On routes the game sets it to nothing
+        # much, as Natro's Walk asks again as soon as it has the answer.
+        self.every = 0.1
         self.x = 0.0
         self.z = 0.0
         # Optional: called every ~0.1 s while walking; may raise to stop the
@@ -220,14 +224,19 @@ class Mover:
         return max(0.0, self.covered - still * self._pace)
 
     def _walk_until(self, left: list[float], start: float) -> None:
-        """Count ``left[0]`` seconds of walking down to nothing."""
-        last = start
+        """Count ``left[0]`` seconds of walking down to nothing. Between two
+        looks at our speed we count the average of both, as Natro's Walk does."""
+        last, before, unseen = start, None, 0.0
         while True:
             factor = 1.0 if self.speed is None else max(0.25, min(4.0, float(self.speed())))
             if self.speed is not None and (not self._factors or self._factors[-1] != factor):
                 self._factors.append(factor)
             now = self.control.now()
-            left[0] -= (now - last) * factor
+            left[0] -= (now - last) * (factor if before is None else (before + factor) / 2)
+            if before is not None and now - last > max(LONG_GAP, unseen):
+                unseen = now - last
+                log.debug("Walked %.2f s without looking at our speed.", unseen)
+            before = factor
             take = getattr(self.speed, "take_owed", None)
             if take is not None:
                 left[0] += take()
@@ -246,7 +255,7 @@ class Mover:
                     return
                 step = left[0] / factor
             whole = self.speed is None and self.guard is None
-            self.control.sleep(step if whole or step <= LAST_STRETCH else 0.1)
+            self.control.sleep(step if whole or step <= LAST_STRETCH else self.every)
             if step <= LAST_STRETCH:
                 return
 
