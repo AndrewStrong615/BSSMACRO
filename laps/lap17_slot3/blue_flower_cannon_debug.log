@@ -1,0 +1,5 @@
+06:41:51 INFO    Travelling: hive_to_blue flower (cannon)
+06:41:57 INFO    At the cannon (try 1).
+06:42:13 WARNING Didn't reach blue flower (pollen counter not moving); resetting.
+06:42:15 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_blue flower.png for diagnosis.
+06:42:15 INFO    Resetting to hive

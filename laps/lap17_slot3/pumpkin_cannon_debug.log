@@ -1,0 +1,5 @@
+06:40:51 INFO    Travelling: hive_to_pumpkin (cannon)
+06:40:57 INFO    At the cannon (try 1).
+06:41:13 WARNING Didn't reach pumpkin (pollen counter not moving); resetting.
+06:41:16 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_pumpkin.png for diagnosis.
+06:41:16 INFO    Resetting to hive

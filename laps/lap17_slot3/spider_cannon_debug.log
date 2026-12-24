@@ -1,0 +1,6 @@
+06:37:24 INFO    Travelling: hive_to_spider (cannon)
+06:37:24 DEBUG   Speed buffs: haste 1, walking x1.10
+06:37:29 INFO    At the cannon (try 1).
+06:37:45 WARNING Didn't reach spider (pollen counter not moving); resetting.
+06:37:46 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_spider.png for diagnosis.
+06:37:46 INFO    Resetting to hive

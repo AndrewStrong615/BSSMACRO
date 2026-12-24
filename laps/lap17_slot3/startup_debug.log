@@ -1,0 +1,16 @@
+06:19:01 INFO    Round on e309f0a: dandelion, coconut, bamboo, cactus, pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+06:19:01 INFO    Live view: http://localhost:8765/
+06:19:02 INFO    Resetting to hive
+06:19:14 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+06:19:16 INFO    Already have a hive; finding which one along the row.
+06:19:16 INFO    Finding our hive
+06:19:16 INFO    Resetting to hive
+06:19:29 INFO    Facing the hive (hive score 0.20 before turning, 0.12 after)
+06:19:46 INFO    Our prompt showed 22.0 to 23.5 tiles from the ramp end.
+06:19:46 INFO    Found our own hive at hive 3.
+06:19:46 INFO    Resetting to hive
+06:20:00 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+06:20:07 DEBUG   Running <GatherTask gather>
+06:20:07 INFO    Resetting to hive
+06:20:19 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+06:20:20 INFO    Travelling: hive_to_dandelion
