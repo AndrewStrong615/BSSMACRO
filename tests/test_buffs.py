@@ -95,6 +95,12 @@ def test_reads_haste_when_the_screen_goes_dark_or_red():
     assert buffs.read_speed_buffs(red).haste == 3
 
 
+def test_coconut_haste_is_boosted_by_a_gifted_hasty_bee():
+    # 33.35 is 29 with a gifted Hasty Bee; Natro reckons (29 + 10) * 1.15.
+    assert buffs.SpeedBuffs(coconut=True).factor(33.35) == pytest.approx(39 * 1.15 / 33.35)
+    assert buffs.SpeedBuffs(coconut=True).factor(20) == pytest.approx(1.5)
+
+
 def test_second_runner_is_coconut_haste():
     b = buffs.read_speed_buffs(_frame_with_haste(3, x=190, second_x=266))
     assert b.haste == 3 and b.coconut

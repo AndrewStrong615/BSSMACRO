@@ -14,14 +14,8 @@ steps:
   tiles: 22.5
 - go: [d]
   tiles: 13
-# a 6 in Natro's path; live (Dec 22) the walk up then ended against the dark
-# block left of the ramp to the yellow cannon, 4 times in 4. A little less
-# to the left puts it on the ramp.
-- go: [a]
-  tiles: 2.5
 - go: [w]
   tiles: 40.5
-  wall: true
 - go: [s]
   tiles: 5.5
 - go: [d]
@@ -55,16 +49,19 @@ steps:
     tiles: 34.5
   - go: [w]
     tiles: 27
-    wall: true
   else:
   - down: [space]
   - {sleep: 50}
   - up: [space]
-  - prompt: {text: yellow cannon, keys: [d], tiles: 6, back: [a], press: e}
+  - go: [d]
+    tiles: 4
+  - {sleep: 1100}
+  - down: [e]
+  - {sleep: 100}
+  - up: [e]
   - {sleep: 3000}
   - go: [w]
     tiles: 34
-    wall: true
 - if: hive_slot == 3
   then:
   - go: [s]

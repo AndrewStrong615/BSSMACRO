@@ -49,14 +49,24 @@ PICK_MATCH = 0.7
 PICK_ROWS = 13          # from the top, where the pick hides how far the purple has drained
 
 
+def _own_boost(walkspeed: float) -> float:
+    """What Hasty Guard (x1.1) and a gifted Hasty Bee (x1.15) make of a base
+    speed, told from the speed as Natro does: the base is a whole number."""
+    for boost in (1.265, 1.1, 1.15):
+        base = walkspeed / boost
+        if abs(base - round(base)) * boost < 0.006:
+            return boost
+    return 1.0
+
+
 @dataclass
 class SpeedBuffs:
     haste: int = 0  # haste stacks, 0-10
-    coconut: bool = False  # coconut haste (+10 base speed)
+    coconut: bool = False  # coconut haste (+10 to the speed before Hasty Guard and gifted Hasty)
 
     def factor(self, walkspeed: float) -> float:
         """Current speed as a multiple of ``walkspeed`` (speed without buffs)."""
-        base = walkspeed + (10.0 if self.coconut else 0.0)
+        base = walkspeed + (10.0 * _own_boost(walkspeed) if self.coconut else 0.0)
         return base / walkspeed * (1.0 + 0.1 * self.haste)
 
 

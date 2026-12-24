@@ -23,23 +23,8 @@ steps:
   tiles: 8
 - go: [d]
   tiles: 8
-# Blue HQ's door: live (Dec 22) about 1 walk in 3 drifted a few tiles right
-# on the long leg to HQ and met the wall beside the door instead of the door.
-# Walk most of the way, press against the hedge on the right, finish the leg
-# against HQ's front wall, then step left into the doorway.
 - go: [w]
-  tiles: 38
-- go: [d]
-  tiles: 5
-# Long on purpose: HQ's front wall stops us. After real trips (not straight
-# off the cannon) 9 tiles ended on the "4" pad short of the wall, and the
-# step into the doorway then fell short too.
-- go: [w]
-  tiles: 14
-- go: [a]
-  tiles: 3.5
-- go: [w]
-  tiles: 3
+  tiles: 45
 - go: [d]
   tiles: 10
 - go: [s]
@@ -50,6 +35,7 @@ steps:
 - {sleep: 200}
 # The portal in Blue HQ: live (Dec 22) the walk in ended a few tiles off and
 # E opened the shop instead, and the rest of the route walked round inside HQ.
+# Same as Natro's E when we stand on it; steps left to it when we don't.
 - prompt: {text: portal, keys: [a], tiles: 8, back: [d], press: e}
 - {sleep: 1500}
 - go: [d]

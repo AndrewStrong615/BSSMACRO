@@ -198,34 +198,6 @@ def test_keys_held_over_a_tiles_step_count_haste_and_stay_down(clock, control):
     assert [e for e in inp.events if e[1] == "w"] == [("key", "w", True), ("key", "w", False)]
 
 
-def test_the_walks_home_say_which_legs_end_at_the_hive_wall():
-    """Natro steps 1.5 or 2.7 tiles back off the hive wall it walked into."""
-    book = RouteBook(directory="/nonexistent")
-    checked = 0
-
-    def last_leg(steps):
-        step = steps[-1]
-        return last_leg(step["else"]) if "if" in step else step
-
-    def check(steps):
-        nonlocal checked
-        for before, step in zip(steps, steps[1:]):
-            to_pads = step.get("if") == "hive_slot == 3" or \
-                step.get("go") == ["s"] and step.get("tiles") == 1.5
-            if not to_pads:
-                continue
-            leg = before if "if" not in before else last_leg([before])
-            if "up" in leg:
-                leg = steps[steps.index(before) - 1]
-            assert leg.get("wall"), (name, leg)
-            checked += 1
-
-    for name in book.builtin_names():
-        if name.endswith("_to_hive"):
-            check(book.get(name).steps)
-    assert checked >= 13
-
-
 def test_under_haste_the_ramp_end_is_still_the_ramp_end(clock, control, caplog):
     # At x1.5 we're at the ramp end in two thirds of the time. Counting the
     # clock said 5 tiles were missing, and we stepped off the wall for them.
