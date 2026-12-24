@@ -57,12 +57,14 @@ class Mover:
         if seconds <= 0 or not keys:
             return
         self.inp.keys_down(keys)
+        before, self.held = self.held, tuple(k.lower() for k in keys)
         try:
             if {k.lower() for k in keys} & {"w", "a", "s", "d"}:
                 self._walk_for(seconds, self.control.now(), keys)
             else:   # zooming, turning or other keys: haste doesn't apply
                 self.control.sleep(seconds)
         finally:
+            self.held = before
             self.inp.keys_up(keys)
 
     def walk(self, dx: float, dz: float) -> None:

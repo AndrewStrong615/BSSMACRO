@@ -165,6 +165,9 @@ def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:
     return SpeedBuffs(haste=read_stacks(frame, *tiles[0]), coconut=len(tiles) >= 2)
 
 
+WALK_GAP = 0.3  # s between speed asks that still counts as walking
+
+
 class SpeedReader:
     """Current speed factor for the mover, read at most every ``every`` s."""
 
@@ -191,13 +194,20 @@ class SpeedReader:
         # seconds of walking at x1; the mover adds it to what's left.
         self.repay = False
         self.owed = 0.0
-        self._since = 0.0
+        # Only seconds spent walking count: the mover asks for the speed
+        # every 0.1 s while a key is down, so gaps longer than WALK_GAP are
+        # pauses (a jump, a turn, a hook). Live (all19, pine tree) counting
+        # the wall clock paid back 8.75 s, about 70 tiles.
+        self._walked = 0.0
+        self._last_call = None
 
     def start_route(self) -> None:
         """A route begins: read afresh, and count a doubt only from now."""
         self._at = None
         self.owed = 0.0
-        self._since = self._doubted = self.control.now()
+        self._walked = 0.0
+        self._last_call = None
+        self._doubted = self.control.now()
 
     def take_owed(self) -> float:
         owed, self.owed = self.owed, 0.0
@@ -215,7 +225,9 @@ class SpeedReader:
     def _take(self, buffs: SpeedBuffs) -> None:
         if self.doubt is not None and self.repay:
             new = buffs.factor(self.walkspeed)
-            lost = (self._factor - new) * (self.control.now() - self._since)
+            # Never more than the doubt could have lasted on a route.
+            walked = min(self._walked, self.patience + 2 * self.every)
+            lost = (self._factor - new) * walked
             if lost > 0:
                 self.owed += lost
                 log.debug("Haste drop believed late: walking %.2f s longer", lost)
@@ -232,6 +244,10 @@ class SpeedReader:
 
     def __call__(self) -> float:
         now = self.control.now()
+        if self.doubt is not None and self._last_call is not None \
+                and now - self._last_call <= WALK_GAP:
+            self._walked += now - self._last_call
+        self._last_call = now
         if self._at is None or now - self._at >= self.every:
             self._at = now
             try:
@@ -239,7 +255,8 @@ class SpeedReader:
                 slower = buffs.factor(self.walkspeed) < self._factor - 0.15
                 if self.patience and slower:
                     if self.doubt is None:
-                        self._doubted = self._since = now
+                        self._doubted = now
+                        self._walked = 0.0
                     self.doubt = buffs
                     if now - self._doubted < self.patience:
                         return self._factor

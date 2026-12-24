@@ -1124,6 +1124,35 @@ def test_walk_home_stops_at_our_hive_on_the_way(make_game, monkeypatch):
     assert game.mover.guard is None
 
 
+def test_a_walk_home_that_slid_past_our_pad_steps_back(make_game, monkeypatch):
+    """Live (rounds all17 spider, all19 cactus) the walk home saw our prompt,
+    slid off the pad as the keys came up, and the search never found it."""
+    from bssmacro.core import vision
+
+    game = make_game()
+    looks = {"n": 0}
+
+    def seen(frame):            # seen while walking w, gone once stopped, back after 2 steps
+        looks["n"] += 1
+        return looks["n"] == 3 or looks["n"] >= 7
+
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: seen(None))
+    holds = []
+    real = game.mover.hold
+    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
+
+    def long_walk(name, from_reset=True, walk=False):
+        game.mover.hold(["w"], 30.0)
+        raise AssertionError("the walk should have stopped at the hive")
+
+    game.travel = long_walk
+    assert game._travel_home("clover") is True
+    assert holds[1:] and set(holds[1:]) == {("s",)}     # stepped back, against the walk
+    assert len(holds) <= 7
+    assert not game.inp.held
+
+
 def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
     from bssmacro.core import vision
 
