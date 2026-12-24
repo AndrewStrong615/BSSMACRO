@@ -450,6 +450,9 @@ class _HiveRow:
     def __init__(self, free=(), own=None, spawn=(0.0, 0.0)):
         self.free, self.own, self.spawn = set(free), own, spawn
         self.x, self.z = spawn
+        self.haste = 1.0
+        self.empty_bag = True
+        self.others = set()             # hives with another player on their pad
 
     def walk(self, keys, tiles):
         step = tiles / (2 ** 0.5 if len(keys) == 2 else 1)
@@ -467,7 +470,10 @@ class _HiveRow:
         from bssmacro.core import vision
         f, slot = draw_backpack(blank_frame(), 0), self.here()
         if slot is not None and slot == self.own:
-            return vision.draw_hive_prompt(f, claim=False, collect=True)
+            return vision.draw_hive_prompt(f, claim=False, collect=self.empty_bag,
+                                           make=not self.empty_bag)
+        if slot in self.others:
+            return vision.draw_hive_prompt(f, claim=False)
         if self.own is None and slot in self.free:
             return vision.draw_hive_prompt(f, claim=True)
         return f
@@ -477,8 +483,13 @@ class _HiveRow:
         game = _hive_game(make_game, self.frame)
         game.cfg.reconnect.hive_slot = wanted
         speed, press = game.cfg.character.walkspeed / 4, game.inp.press
-        game.mover.hold = lambda keys, secs: self.walk(keys, secs * speed)
-        game.mover._walk_keys = game.mover.hold
+        sleep = game.control._sleeper
+
+        def pass_time(secs):
+            if held := game.inp.held & {"w", "a", "s", "d"}:
+                self.walk(held, secs * speed * self.haste)
+            sleep(secs)
+        game.control._sleeper = pass_time
 
         def press_key(key, *a, **k):
             if key == "e" and self.here() in self.free:
@@ -507,6 +518,24 @@ def test_the_hive_of_the_setting_is_claimed_when_free(make_game, wanted, free, c
     assert game.ensure_hive()
     assert row.own == claimed == game.cfg.reconnect.hive_slot
     assert game.inp.pressed_keys().count("e") == 1
+    assert not game.inp.held
+
+
+@pytest.mark.parametrize("own", range(1, 7))
+@pytest.mark.parametrize("haste", [1.0, 1.2, 1.5])
+def test_our_hive_is_found_with_haste_and_slow_looks(make_game, own, haste):
+    """Live (laps 15 and 16, Dec 24) hive 3 was read as 2 with haste on: each
+    look at our speed takes a while, and a is held all that time."""
+    row = _HiveRow(own=own)
+    row.haste = haste
+    game = row.play(make_game, 7 - own)
+
+    def slow_look():
+        game.control._sleeper(0.15)
+        return haste
+    game.mover.speed = slow_look
+    assert game.ensure_hive()
+    assert game.cfg.reconnect.hive_slot == own
     assert not game.inp.held
 
 
@@ -876,41 +905,10 @@ def test_an_owned_hive_in_another_slot_is_found_and_used(make_game, empty_bag):
     said 5: start-up now walks the row and takes the slot it finds. With an
     empty bag our pad says "To Make Honey, Collect Pollen..." (lap1 walked
     past it and kept slot 5)."""
-    from bssmacro.core import vision
-    from bssmacro.game import (
-        HIVE_FIRST_STEP_TILES,
-        HIVE_SCAN_STEP_TILES,
-        HIVE_SPACING_TILES,
-    )
-
-    own = {"at": None}
-    steps = {"n": 0}
-
-    def frames(n):
-        f = draw_backpack(blank_frame(), 0)
-        walked = steps["n"] * HIVE_SCAN_STEP_TILES
-        here = round((walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1
-        if own["at"] is None or here == 2:      # the reset check, then hive 2's pad
-            return vision.draw_hive_prompt(f, claim=False, make=not empty_bag,
-                                           collect=empty_bag)
-        # Another player at hive 1; free hives, never to be claimed.
-        return vision.draw_hive_prompt(f, claim=here != 1)
-    game = _hive_game(make_game, frames)
-    game.cfg.reconnect.hive_slot = 5
-    hold = game.mover.hold
-
-    def counting_hold(keys, secs):
-        if keys == ["a"] and own["at"] is not None:
-            steps["n"] += 1
-        return hold(keys, secs)
-    game.mover.hold = counting_hold
-    owns = game.owns_hive_here
-
-    def owns_once(*a, **k):
-        r = owns(*a, **k)
-        own["at"] = True
-        return r
-    game.owns_hive_here = owns_once
+    row = _HiveRow(own=2)
+    row.others, row.empty_bag = {1, 3}, empty_bag
+    game = row.play(make_game, 5)
+    row.x, row.z = 9.2, row.WALL - 2
     assert game.ensure_hive()
     assert game.cfg.reconnect.hive_slot == 2
     assert "e" not in game.inp.pressed_keys()
