@@ -1409,7 +1409,12 @@ class Game:
             frame = self.grab()
             slot = min(HIVE_COUNT, max(1, round(
                 (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
-            if vision.make_honey_prompt_visible(frame):
+            # With an empty bag our pad shows "To Make Honey, Collect Pollen
+            # From Flower Fields" instead (live, Dec 23: the finder walked past
+            # our pad and kept the wrong slot); owns_hive_here takes it too.
+            if vision.make_honey_prompt_visible(frame) or (
+                    owned and vision.prompt_box_visible(frame)
+                    and not vision.claim_prompt_visible(frame)):
                 if slot != self.cfg.reconnect.hive_slot:
                     log.info("Found our own hive at hive %d (the setting said %d); using %d.",
                              slot, self.cfg.reconnect.hive_slot, slot)

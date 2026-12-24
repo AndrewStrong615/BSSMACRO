@@ -1094,9 +1094,12 @@ def test_the_landing_rescue_is_played_once_then_the_walk(make_game, monkeypatch)
     assert "hive_to_bamboo" in played
 
 
-def test_an_owned_hive_in_another_slot_is_found_and_used(make_game):
+@pytest.mark.parametrize("empty_bag", [False, True])
+def test_an_owned_hive_in_another_slot_is_found_and_used(make_game, empty_bag):
     """Live (Dec 23) a new server put our hive in slot 2 while the preset
-    said 5: start-up now walks the row and takes the slot it finds."""
+    said 5: start-up now walks the row and takes the slot it finds. With an
+    empty bag our pad says "To Make Honey, Collect Pollen..." (lap1 walked
+    past it and kept slot 5)."""
     from bssmacro.core import vision
     from bssmacro.game import (
         HIVE_FIRST_STEP_TILES,
@@ -1112,7 +1115,7 @@ def test_an_owned_hive_in_another_slot_is_found_and_used(make_game):
         walked = steps["n"] * HIVE_SCAN_STEP_TILES
         here = round((walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1
         if own["at"] is None or here == 2:      # the reset check, then hive 2's pad
-            return vision.draw_hive_prompt(f, claim=False, make=True)
+            return vision.draw_hive_prompt(f, claim=False, make=not empty_bag)
         return vision.draw_hive_prompt(f, claim=True)   # free hives: never claim
     game = _hive_game(make_game, frames)
     game.cfg.reconnect.hive_slot = 5
