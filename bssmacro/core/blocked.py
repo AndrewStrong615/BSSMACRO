@@ -22,9 +22,9 @@ MOVE_KEYS = frozenset("wasd")
 class Blocked(Exception):
     """Raised from inside a walk: the view stood still with a move key held."""
 
-    def __init__(self, walked: float):
+    def __init__(self, still: float):
         super().__init__("blocked")
-        self.walked = walked        # seconds of the walk before it stood still
+        self.still = still          # how many seconds it has stood still
 
 
 def small_grey(frame) -> np.ndarray:
@@ -46,8 +46,8 @@ class BlockWatch:
 
     def __init__(self, grab: Callable[[], object], now: Callable[[], float]):
         self.grab, self.now = grab, now
-        self.start = now()
         self.last: float | None = None
+        self.seen = None        # the picture of the last look
         self.prev: np.ndarray | None = None
         self.still_since: float | None = None
         self.changes: list[float] = []
@@ -56,8 +56,11 @@ class BlockWatch:
         t = self.now()
         if self.last is not None and t - self.last < self.EVERY:
             return
-        self.last = t
-        view = small_grey(self.grab())
+        frame = self.grab()
+        if frame is None or frame is self.seen:
+            return              # no newer picture yet (core/glance.py)
+        self.last, self.seen = t, frame
+        view = small_grey(frame)
         if self.prev is None or self.prev.shape != view.shape:
             self.prev = view
             return
@@ -70,4 +73,4 @@ class BlockWatch:
         if self.still_since is None:
             self.still_since = t - self.EVERY     # it stood still since the look before
         if t - self.still_since >= self.WINDOW:
-            raise Blocked(max(0.0, self.still_since - self.start))
+            raise Blocked(t - self.still_since)

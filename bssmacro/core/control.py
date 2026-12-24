@@ -27,6 +27,11 @@ class Control:
     def now(self) -> float:
         return self._clock()
 
+    @property
+    def real_time(self) -> bool:
+        """False when a test or the simulator drives the clock."""
+        return self._clock is time.monotonic
+
     def stop(self) -> None:
         self._stop.set()
         self._running.set()

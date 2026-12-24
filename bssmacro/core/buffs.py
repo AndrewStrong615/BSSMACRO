@@ -201,6 +201,11 @@ class SpeedReader:
         self._walked = 0.0
         self._last_call = None
         self._doubt_reads = 0
+        # ``grab`` hands out the newest picture there is, perhaps the last
+        # one again (core/glance.py), instead of taking one.
+        self.newest_only = False
+        self._seen = None
+        self._keys: frozenset = frozenset()     # of the leg we're on
 
     def start_route(self) -> None:
         """A route begins: read afresh, and count a doubt only from now."""
@@ -209,6 +214,14 @@ class SpeedReader:
         self._walked = 0.0
         self._last_call = None
         self._doubted = self.control.now()
+
+    def new_leg(self, keys) -> None:
+        """A walk with these keys begins. What an earlier leg in another
+        direction fell short can't be made up on this one: that only put us
+        off in both."""
+        keys = frozenset(keys)
+        if keys != self._keys:
+            self._keys, self._walked, self.owed = keys, 0.0, 0.0
 
     def take_owed(self) -> float:
         owed, self.owed = self.owed, 0.0
@@ -254,9 +267,12 @@ class SpeedReader:
             self._walked += now - self._last_call
         self._last_call = now
         if self._at is None or now - self._at >= self.every:
-            self._at = now
             try:
-                buffs = read_speed_buffs(self.grab())
+                frame = self.grab()
+                if frame is None or self.newest_only and frame is self._seen:
+                    return self._factor         # no newer picture yet: ask again
+                self._at, self._seen = now, frame
+                buffs = read_speed_buffs(frame)
                 slower = buffs.factor(self.walkspeed) < self._factor - 0.15
                 if self.patience and slower:
                     if self.doubt is None:
@@ -279,6 +295,7 @@ class SpeedReader:
                     self._missed = False
                 self._take(buffs)
             except Exception as exc:  # noqa: BLE001 - never let a bad read stop the walk
+                self._at = now
                 log.debug("Couldn't read the speed buffs: %s", exc)
                 self._factor = 1.0  # can't see the bar: walk as before
         return self._factor

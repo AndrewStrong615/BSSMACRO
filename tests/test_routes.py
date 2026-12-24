@@ -553,16 +553,16 @@ def _watch_that_stands_still_after(clock, seconds):
 
 
 def test_a_wall_in_the_way_is_logged_and_pressed_on(tmp_path, clock, control, caplog):
-    route = _blocking_route(tmp_path, 20)
+    route = _blocking_route(tmp_path, 24)
     inp = FakeInput()
     mover = Mover(inp, control, walkspeed=32)
     started = clock.now()
     with caplog.at_level(logging.INFO):
         route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
-    assert "Blocked on route into_a_wall step 1 (w) with 10.0 of 20.0 tiles to go" in caplog.text
+    assert "Blocked on route into_a_wall step 1 (w) with 14.0 of 24.0 tiles to go" in caplog.text
     assert "step 2" not in caplog.text
     # the whole step is held as Natro wrote it, then the next step
-    assert clock.now() - started >= 2.5 + 0.25
+    assert clock.now() - started >= 3.0 + 0.25
     assert not inp.held
 
 
@@ -785,10 +785,10 @@ def test_a_route_out_to_a_field_blocked_far_short_starts_over(tmp_path, clock, c
     """In 15 rounds' logs every block on a hive_to_ route with much of a leg
     to go ended in a missed field (all11: 80 s "gathering" outside mushroom)."""
     from bssmacro.core.routes import RouteBlocked
-    route = _blocking_route(tmp_path, 20, name="hive_to_mushroom")
+    route = _blocking_route(tmp_path, 24, name="hive_to_mushroom")
     inp = FakeInput()
     mover = Mover(inp, control, walkspeed=32)
-    with pytest.raises(RouteBlocked, match="10.0 of 20.0 tiles to go; starting over"):
+    with pytest.raises(RouteBlocked, match="14.0 of 24.0 tiles to go; starting over"):
         route.play(mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 0.9)})
     assert not inp.held
 
@@ -804,7 +804,7 @@ def test_a_route_out_blocked_near_the_end_presses_on(tmp_path, clock, control, c
 
 
 def test_a_walk_home_blocked_far_short_still_presses_on(tmp_path, clock, control, caplog):
-    route = _blocking_route(tmp_path, 20, name="mushroom_to_hive")
+    route = _blocking_route(tmp_path, 24, name="mushroom_to_hive")
     inp = FakeInput()
     mover = Mover(inp, control, walkspeed=32)
     with caplog.at_level(logging.INFO):

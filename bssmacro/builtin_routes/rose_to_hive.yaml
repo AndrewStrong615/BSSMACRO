@@ -26,6 +26,7 @@ steps:
   tiles: 6
 - go: [w]
   tiles: 6
+  wall: true
 - go: [s]
   tiles: 1.5
 - go: [d]

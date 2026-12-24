@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from .core import honey, vision
 from .core.blocked import Blocked, BlockWatch, small_grey
 from .core.buffs import SpeedReader
 from .core.control import Control
+from .core.glance import Glance
 from .core.input import InputBackend
 from .core.movement import Mover
 from .core.routes import (
@@ -116,6 +118,8 @@ class Game:
             if self.cfg.character.haste_compensation:
                 speed = SpeedReader(self.grab, self.control, self.cfg.character.walkspeed)
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed, speed)
+        self._glance = Glance(self.grab, self.control.now)
+        self._glancing = False
         self.at_hive = False
         self.current_field: str | None = None
         # Cannon trips that failed in a row; after CANNON_GIVE_UP we walk
@@ -146,6 +150,35 @@ class Game:
 
     def grab(self) -> np.ndarray:
         return self.screen.grab()
+
+    def look(self) -> np.ndarray | None:
+        """A picture for a check made with a key held down: the newest one
+        there is while :meth:`_walking` (None before the first), else a
+        screenshot taken now."""
+        return self._glance.newest() if self._glancing else self.grab()
+
+    @contextmanager
+    def _walking(self):
+        """Routes and the search for our hive: no walk waits for a screenshot.
+
+        Enter with no key held. Off when a test or the simulator drives the
+        clock: a thread of its own has no part in pretend time.
+        """
+        if self._glancing or not self.control.real_time:
+            yield
+            return
+        reader = self.mover.speed if isinstance(self.mover.speed, SpeedReader) else None
+        own = reader.grab if reader else None
+        self._glance.fresh()
+        self._glancing = True
+        if reader:
+            reader.grab, reader.newest_only = self.look, True
+        try:
+            yield
+        finally:
+            self._glancing = False
+            if reader:
+                reader.grab, reader.newest_only = own, False
 
     # -------------------------------------------------------- reading UI
     def backpack(self) -> int | None:
@@ -312,6 +345,10 @@ class Game:
         return True
 
     def _play(self, route) -> None:
+        with self._walking():
+            self._play_walking(route)
+
+    def _play_walking(self, route) -> None:
         reader = self.mover.speed
         steady = getattr(reader, "patience", None)
         if steady is not None:
@@ -323,7 +360,7 @@ class Game:
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
-                              "watch": (lambda: BlockWatch(self.grab, self.control.now))
+                              "watch": (lambda: BlockWatch(self.look, self.control.now))
                               if self.watch_blocks else None})
         finally:
             if steady is not None:
@@ -687,14 +724,19 @@ class Game:
         shows keeps the bag however the rest of the route would have gone.
         """
         last = [0.0]
+        seen = [None]
         walking: list[str] = []
 
         def watch() -> None:
             now = self.control.now()
-            if now - last[0] < 0.25:
+            if now - last[0] < 0.25 and not self._glancing:
                 return
             last[0] = now
-            if vision.make_honey_prompt_visible(self.grab()):
+            frame = self.look()
+            if frame is None or self._glancing and frame is seen[0]:
+                return
+            seen[0] = frame
+            if vision.make_honey_prompt_visible(frame):
                 walking[:] = [k for k in self.mover.held if k in "wasd"]
                 raise _AtOwnHive
 
@@ -751,7 +793,8 @@ class Game:
         self._scan_ref = None
         self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
         try:
-            return self._search_for_hive(tiles)
+            with self._walking():
+                return self._search_for_hive(tiles)
         except _HiveSearchTimeout:
             log.warning("Couldn't find our hive in %.0f s; resetting.", HIVE_SEARCH_SECONDS)
             self.stats.add("hive searches timed out")

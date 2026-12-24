@@ -11,6 +11,7 @@ steps:
   tiles: 8
 - go: [w]
   tiles: 65
+  wall: true
 - go: [d]
   tiles: 10
 - go: [s]
