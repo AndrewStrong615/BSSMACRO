@@ -58,6 +58,7 @@ class GatherTrip:
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
         self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
+        self.walks_home = constants.goes_home_by(slot.name, slot.return_method) == "walk"
         self.place_known = False            # the overview walk ended where it meant to
         # Where we put the saturator down, in studs from where the way home starts.
         self.saturator: tuple[float, float] | None = (0.0, 0.0)
@@ -227,7 +228,7 @@ class GatherTask(Task):
             game.inp.mouse_up()
             game.inp.release_all()
             try:
-                if reason not in ("stopped", "disconnected", NO_HONEY_REASON):
+                if trip.walks_home and reason not in ("stopped", "disconnected", NO_HONEY_REASON):
                     _back_to_start(game, slot, trip.place_known, trip.saturator)
                 vision.set_view("tilted")
                 if overview:
@@ -269,7 +270,10 @@ class GatherTask(Task):
         # clover's trip ended down in blue flower and the walk home from
         # clover's start spot went nowhere). In a field we fell into, its own
         # route home keeps the bag; with nowhere known, a reset.
-        here = game.field_we_are_in(slot.name) if slot.name in constants.FIELDS else slot.name
+        if slot.name in constants.FIELDS and trip.walks_home:
+            here = game.field_we_are_in(slot.name)
+        else:
+            here = slot.name
         if reason == OFF_FIELD_REASON and here == slot.name:
             here = None          # the guard saw us leave; the flowers can't say where to
         elif here is None and trip.place_known and trip.start_outside:
@@ -284,7 +288,7 @@ class GatherTask(Task):
             game.current_field = here
             game.mover.reset_origin()
         try:
-            game.return_to_hive(slot.return_method)
+            game.return_to_hive(constants.goes_home_by(here, slot.return_method))
             game.convert()
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)

@@ -1,0 +1,50 @@
+# The walk over a harvested planter's tokens, from "natro_macro.ahk"
+# (ba_harvestPlanter's step to the corner, then nm_loot(9, 5, "left")).
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# contributors. Not made by tools/port_natro_paths.py.
+name: planter_loot
+units: tiles
+start: field
+steps:
+- go: [s, d]
+  tiles: 7
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 1.5
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 1.5

@@ -27,7 +27,7 @@ spec.loader.exec_module(port)
 BOOK = RouteBook(directory=Path("/nonexistent"), builtin_dir=BUILTIN_ROUTE_DIR)
 ALL_ROUTES = BOOK.builtin_names()
 STEP_KEYS = {"ramp", "go", "tiles", "down", "up", "sleep", "if", "press", "turn",
-             "walk", "hold", "wait", "timeline", "cannon", "prompt"}
+             "walk", "hold", "wait", "timeline", "cannon", "prompt", "jump"}
 
 
 class TimedInput(FakeInput):
@@ -59,6 +59,7 @@ def walk_steps(steps):
         if "if" in s:
             yield from walk_steps(s.get("then", []))
             yield from walk_steps(s.get("else", []))
+        yield from walk_steps(s.get("steps", []))
 
 
 # ---------------------------------------------------------------- coverage
@@ -66,6 +67,21 @@ def test_every_field_has_a_builtin_route_both_ways():
     for field in constants.FIELDS:
         assert BOOK.has(f"hive_to_{field}"), field
         assert BOOK.has(f"{field}_to_hive"), field
+
+
+def test_every_place_natro_goes_to_has_a_builtin_route():
+    """andrew, Dec 24: add the ones we didn't have, copied like the others."""
+    names = [f"planter_{field}" for field in constants.FIELDS]
+    names += [*port.COLLECT_NAMES.values(), *port.BOOSTER_NAMES.values(), *port.QUEST_NAMES.values()]
+    assert len(names) == 17 + 31 + 3 + 6
+    assert [n for n in names if not (BOOK.has(n) or BOOK.has(f"{n}_cannon"))] == []
+
+
+def test_places_natro_goes_another_way_to_with_the_cannon_setting():
+    """These two never call nm_gotocannon(), so for days we only had their other half."""
+    for name in ("booster_red field booster", "pine tree_to_hive"):
+        cannon = BOOK.get(f"{name}_cannon")
+        assert cannon is not None and cannon.steps != BOOK.get(name).steps
 
 
 def test_default_preset_needs_no_recording():
@@ -271,6 +287,30 @@ def test_converter_switch_loop_and_conditions():
     assert steps[4] == {"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}],
                         "else": [{"go": ["d"], "tiles": 35}]}
     assert steps[5]["if"] == "(hive_bees > 25)"
+
+
+def test_converter_and_player_know_night_memory_matchs_jumps(control, clock):
+    steps = port.convert('''
+    Jump([2.5, FwdKey], [2, FwdKey, LeftKey])
+    nm_Walk(2, FwdKey)
+    ; jump function
+    Jump(movements*) {
+        send "{" SC_Space " down}"
+        for params in movements
+            nm_Walk(params*)
+        Sleep Max(1400-(current-jumped)//10000, -1)
+    }
+    ''')
+    assert steps == [{"jump": 1400, "steps": [{"go": ["w"], "tiles": 2.5},
+                                              {"go": ["w", "a"], "tiles": 2}]},
+                     {"go": ["w"], "tiles": 2}]
+    inp = TimedInput(clock)
+    t0 = clock.t
+    Route("moon", steps, units="tiles").play(Mover(inp, control, walkspeed=28), 28)
+    keys = [(k, down, round(t - t0, 2)) for _, k, down, t in inp.events]
+    assert keys[:2] == [("space", True, 0.0), ("space", False, 0.1)]
+    assert ("w", True, 0.1) in keys                 # it walks in the air
+    assert keys[-2] == ("w", True, 1.4)             # and walks on when Natro does
 
 
 def test_converter_rejects_cannon_only_paths():

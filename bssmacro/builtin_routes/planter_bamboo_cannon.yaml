@@ -1,0 +1,31 @@
+# Ported from Natro Macro's path "gtp-bamboo.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_bamboo_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- {turn: -2}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w]
+- {sleep: 800}
+- {press: space, times: 2}
+- {sleep: 3000}
+- up: [w]
+- down: [a]
+- {sleep: 1000}
+- {press: space}
+- up: [a]
+- {sleep: 1000}
+- go: [a]
+  tiles: 25
+- go: [w]
+  tiles: 30
+- go: [d]
+  tiles: 1
+- go: [s]
+  tiles: 3

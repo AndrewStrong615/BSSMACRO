@@ -200,7 +200,10 @@ def test_planter_cycle(make_game, clock):
     slot.fields = ["sunflower", "dandelion"]
     game = make_game(cfg)
     for f in slot.fields:
-        save_route(game, f"hive_to_{f}")
+        save_route(game, f"planter_{f}")
+    save_route(game, "planter_loot")
+    travelled, travel = [], game.travel
+    game.travel = lambda name, **k: travelled.append(name) or travel(name, **k)
     task = PlanterTask(0)
     assert task.enabled(game) and task.due(game)
     task.run(game)                                  # place in sunflower
@@ -210,6 +213,7 @@ def test_planter_cycle(make_game, clock):
     task.run(game)                                  # harvest, then dandelion
     assert task.placed_field(game) == "dandelion"
     assert game.stats.counters["planters harvested"] == 1
+    assert travelled == ["planter_sunflower", "planter_sunflower", "planter_loot", "planter_dandelion"]
 
 
 # ----------------------------------------------------------------- engine
@@ -1118,6 +1122,37 @@ def test_walks_home_when_it_had_landed_beside_the_field(make_game, monkeypatch):
     monkeypatch.setattr(gather, "GatherTrip", Beside)
     homes, resets = _gather_once(make_game(), "clover", None)
     assert homes == ["clover"] and not resets
+
+
+@pytest.mark.parametrize("field, where, how", [
+    ("stump", "stump", "reset"), ("stump", None, "reset"), ("blue flower", "stump", "reset"),
+    ("clover", "clover", "walk")])
+def test_goes_home_from_stump_by_reset(make_game, monkeypatch, field, where, how):
+    """andrew, Dec 24: "For stump just do reset". The preset still says walk."""
+    from bssmacro.config import FieldSlot
+    from bssmacro.tasks import gather
+
+    game, how_home, back = make_game(), [], []
+    monkeypatch.setattr(gather, "_back_to_start", lambda *a: back.append(1))
+    game.cfg.ai.overview = False
+    game.cfg.gather.fields = [FieldSlot(name=field, gather_minutes=0.01, return_method="walk")]
+    game.go_to_field = lambda name, **_k: True
+    game.field_we_are_in = lambda name: where
+    game.return_to_hive = how_home.append
+    game.convert = lambda: None
+    gather.GatherTask().run(game)
+    assert how_home == [how]
+    assert bool(back) == (field != "stump")     # no walk to the start of a walk home
+
+
+def test_a_reset_home_plays_no_route(make_game, caplog):
+    game, played = make_game(), []
+    game.travel = lambda *a, **k: played.append(a)
+    game.current_field = "stump"
+    with caplog.at_level("INFO"):
+        game.return_to_hive("reset")
+    assert not played and game.at_hive and game.inp.pressed_keys().count("r") == 1
+    assert "Going home from stump by reset" in caplog.text
 
 
 def test_walks_home_as_usual_from_its_own_field(make_game):

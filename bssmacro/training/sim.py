@@ -649,8 +649,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     def leave(*_a, **_k):
         pretend.gathering = False
 
-    def go_home(*_a, **_k):
+    def go_home(method="walk"):
         leave()
+        if method != "walk":
+            return      # a reset starts from anywhere
         # The route home is walked blind from where the route here ended.
         # That's made for where the route usually ends. Which way we see no
         # edge of the field, where this trip landed is the best we can do.

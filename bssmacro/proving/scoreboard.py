@@ -7,7 +7,7 @@ one played before this existed. The checks, in the order of a trip:
 2. **stay**: it never leaves the flowers, falls or dies;
 3. **tokens**: it picks up at least :data:`TOKENS_A_MINUTE`;
 4. **moving**: it never gets stuck, stands about or keeps bumping into things;
-5. **home**: the walk home finds our hive, so the pollen isn't lost.
+5. **home**: the walk home finds our hive, so the pollen isn't lost (stump goes home by reset).
 
 A check that never got its turn (no walk home after a fall) is "untested",
 which is not a pass. A field passes when every check in :data:`COUNTED` was
@@ -105,7 +105,7 @@ def _between(a: str, b: str) -> float:
 
 _LINE = re.compile(r"^(\d\d:\d\d:\d\d) (\w+)\s+(.*)$")
 _OUT = re.compile(r"Travelling: hive_to_(.+?)(?: \(cannon\))?$")
-_HOME = re.compile(r"Travelling: .+_to_hive(?: \(cannon\))?$")
+_HOME = re.compile(r"Travelling: .+_to_hive(?: \(cannon\))?$|Going home from .+ by reset ")
 _CHECK = re.compile(r"Trip check .+?: tokens taken (\{.*?\});(?:.*standing still ([\d.]+) s)?")
 _SEPARATE = re.compile(r"; separate tokens (\d+), taken (\d+)")
 _DIED = "died or was thrown out of the field"

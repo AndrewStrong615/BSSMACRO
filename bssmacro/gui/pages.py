@@ -435,7 +435,9 @@ class GatherPage(Page):
         W.caps(box, "Go home by").pack(fill="x", pady=(0, 4))
         W.Segmented(box, ret, [("walk", "Walking"), ("reset", "Reset")],
                     command=lambda: changed(return_method=ret.get())).pack(anchor="w")
-        W.label(right, "Walking home keeps your pollen; a reset empties the bag.",
+        W.label(right, "Walking home keeps your pollen; a reset empties the bag."
+                + (f" From {f.name} it always resets."
+                   if constants.goes_home_by(f.name, "walk") == "reset" else ""),
                 font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(4, 0))
 
         adv = tk.Frame(right, bg=T.CARD)
@@ -551,7 +553,7 @@ def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
     pat = _style_name(f, cfg)
     if long:
         return (f"{pat} · leaves at {f.max_backpack}% or {f.gather_minutes:g} min · "
-                f"home by {'walking' if f.return_method == 'walk' else 'reset'}")
+                f"home by {'walking' if constants.goes_home_by(f.name, f.return_method) == 'walk' else 'reset'}")
     return f"{pat} · {f.gather_minutes:g} min · {f.max_backpack}%"
 
 

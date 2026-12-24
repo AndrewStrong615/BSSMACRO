@@ -1,0 +1,55 @@
+# Ported from Natro Macro's path "gtp-stump.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_stump_cannon
+units: tiles
+start: hive
+steps:
+- if: (hive_bees >= 25) and (True)
+  then:
+  - {ramp: true}
+  - {cannon: true}
+  - down: [e]
+  - {sleep: 100}
+  - up: [e]
+  - down: [a]
+  - {sleep: 1800}
+  - {press: space, times: 2}
+  - {sleep: 2750}
+  - up: [a]
+  - {turn: -2}
+  - down: [w, a]
+  - {sleep: 900}
+  - up: [a]
+  - {sleep: 1500}
+  - up: [w]
+  - {press: space}
+  - {sleep: 1000}
+  else:
+  - {ramp: true}
+  - go: [s, a]
+    tiles: 67.5
+  - {turn: 4}
+  - go: [w]
+    tiles: 30
+  - go: [w, d]
+    tiles: 20
+  - {turn: 2}
+  - go: [w]
+    tiles: 43.5
+  - go: [d]
+    tiles: 18
+  - go: [w]
+    tiles: 6
+  - {turn: -2}
+  - go: [w]
+    tiles: 43
+  - go: [w, d]
+    tiles: 30
+  - go: [d]
+    tiles: 50
+  - go: [s, a]
+    tiles: 14
+  - go: [a]
+    tiles: 10
+  - {turn: 2}

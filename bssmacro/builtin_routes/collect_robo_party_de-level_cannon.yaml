@@ -1,0 +1,30 @@
+# Ported from Natro Macro's path "gtc-rbpdelevel.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_robo party de-level_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d]
+- {sleep: 530}
+- {press: space, times: 2}
+- up: [d]
+- {sleep: 3500}
+- {press: space}
+- {sleep: 1200}
+- go: [d, w]
+  tiles: 20
+- go: [s]
+  tiles: 8.5
+- down: [space]
+- {sleep: 200}
+- up: [space]
+- down: [d]
+- {sleep: 250}
+- up: [d]
+- {sleep: 1000}

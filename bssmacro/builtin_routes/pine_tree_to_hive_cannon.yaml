@@ -1,0 +1,110 @@
+# Ported from Natro Macro's path "wf-pinetree.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: pine tree_to_hive_cannon
+units: tiles
+start: field
+steps:
+- if: ((hive_bees < 25) or (False))
+  then:
+  - go: [w]
+    tiles: 31
+  - go: [d]
+    tiles: 75
+  - {turn: -4}
+  - {sleep: 50}
+  - go: [w]
+    tiles: 20
+  - go: [w, a]
+    tiles: 3
+  - go: [w]
+    tiles: 18
+  - go: [w, d]
+    tiles: 6
+  - go: [d]
+    tiles: 10
+  - go: [a]
+    tiles: 2
+  - down: [w]
+  - {tiles: 6}
+  - down: [space]
+  - {sleep: 200}
+  - up: [space]
+  - {tiles: 108}
+  - up: [w]
+  - if: hive_slot == 3
+    then:
+    - go: [s]
+      tiles: 2.7
+    else:
+    - go: [s]
+      tiles: 1.5
+    - go: [d]
+      tiles: 35
+    - go: [s]
+      tiles: 2.7
+  else:
+  - go: [w]
+    tiles: 30
+  - go: [a]
+    tiles: 25
+  - go: [w]
+    tiles: 2
+  - go: [s]
+    tiles: 30
+  - go: [s, d]
+    tiles: 23
+  - go: [s]
+    tiles: 7
+  - go: [d]
+    tiles: 5
+  - go: [s]
+    tiles: 12
+  - down: [space]
+  - {sleep: 100}
+  - up: [space]
+  - go: [s]
+    tiles: 9.5
+  - go: [d]
+    tiles: 4
+  - {sleep: 200}
+  - {press: shift}
+  - {turn: 1}
+  - {sleep: 50}
+  - {turn: 1}
+  - {sleep: 50}
+  - {turn: 1}
+  - {sleep: 50}
+  - {turn: 1}
+  - {sleep: 50}
+  - {sleep: 100}
+  - down: [e]
+  - {sleep: 10}
+  - up: [e]
+  - {sleep: 10}
+  - down: [space]
+  - {sleep: 200}
+  - up: [space]
+  - {sleep: 200}
+  - down: [space]
+  - {sleep: 200}
+  - up: [space]
+  - {sleep: 200}
+  - {sleep: 3800}
+  - down: [space]
+  - {sleep: 100}
+  - up: [space]
+  - {sleep: 500}
+  - {press: shift}
+  - go: [s]
+    tiles: 3.3
+  - go: [d]
+    tiles: 3
+  - go: [w]
+    tiles: 1
+  - go: [d]
+    tiles: 32
+  - go: [w]
+    tiles: 5
+  - go: [s]
+    tiles: 4

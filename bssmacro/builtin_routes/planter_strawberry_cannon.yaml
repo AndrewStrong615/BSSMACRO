@@ -1,0 +1,29 @@
+# Ported from Natro Macro's path "gtp-strawberry.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_strawberry_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 750}
+- {press: space, times: 2}
+- {sleep: 1000}
+- up: [d, s]
+- {sleep: 800}
+- {press: space}
+- {turn: 2}
+- {sleep: 2000}
+- go: [w, d]
+  tiles: 10
+- go: [d]
+  tiles: 15
+- go: [w]
+  tiles: 15
+- go: [s, a]
+  tiles: 3

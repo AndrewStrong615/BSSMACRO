@@ -1,0 +1,29 @@
+# Ported from Natro Macro's path "gtc-gingerbread.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_gingerbread house
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {turn: 2}
+- go: [d]
+  tiles: 4.7
+- down: [space]
+- go: [w]
+  tiles: 1.5
+- up: [space]
+- {sleep: 600}
+- go: [w]
+  tiles: 6
+- {turn: 2}
+- go: [w]
+  tiles: 25
+- go: [w, d]
+  tiles: 3
+- go: [w]
+  tiles: 15
+- go: [w, d]
+  tiles: 2
+- go: [w]
+  tiles: 12.5

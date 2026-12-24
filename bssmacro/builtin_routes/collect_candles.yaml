@@ -1,0 +1,47 @@
+# Ported from Natro Macro's path "gtc-candles.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_candles
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- down: [space, d]
+- {sleep: 100}
+- up: [space]
+- {tiles: 2}
+- down: [w]
+- {tiles: 1.8}
+- up: [w]
+- {tiles: 30}
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- down: [w]
+- {tiles: 4}
+- up: [w]
+- {tiles: 3}
+- up: [d]
+- {turn: 2}
+- {sleep: 200}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 3
+- {sleep: 1000}
+- down: [space, d]
+- {sleep: 100}
+- up: [space]
+- {sleep: 300}
+- {press: space}
+- up: [d]
+- {sleep: 1000}
+- go: [d]
+  tiles: 4
+- go: [w]
+  tiles: 14
+- go: [d]
+  tiles: 8
+- go: [a]
+  tiles: 5

@@ -1,0 +1,17 @@
+# Ported from Natro Macro's path "gtp-mushroom.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_mushroom
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 36
+- {turn: 4}
+- go: [w]
+  tiles: 47
+- go: [d]
+  tiles: 23
+- go: [s, a]
+  tiles: 3

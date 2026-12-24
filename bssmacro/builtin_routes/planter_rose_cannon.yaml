@@ -1,0 +1,31 @@
+# Ported from Natro Macro's path "gtp-rose.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_rose_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d]
+- {sleep: 550}
+- {press: space, times: 2}
+- {sleep: 2500}
+- up: [d]
+- {press: space}
+- {turn: -4}
+- {sleep: 1000}
+- go: [w]
+  tiles: 17
+- go: [d]
+  tiles: 10
+- go: [w, d]
+  tiles: 8
+- go: [w]
+  tiles: 8
+- go: [s, a]
+  tiles: 7
+- {turn: -2}

@@ -1,0 +1,35 @@
+# Ported from Natro Macro's path "gtp-pinetree.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_pine tree_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 925}
+- {press: space, times: 2}
+- {sleep: 5000}
+- up: [s, d]
+- {press: space}
+- {sleep: 1000}
+- {turn: 3}
+- down: [w, space]
+- {sleep: 300}
+- up: [space]
+- {press: space}
+- {sleep: 2000}
+- up: [w]
+- {turn: -1}
+- go: [d]
+  tiles: 15
+- go: [w]
+  tiles: 15
+- go: [a]
+  tiles: 3
+- go: [s]
+  tiles: 3

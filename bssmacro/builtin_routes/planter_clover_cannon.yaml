@@ -1,0 +1,33 @@
+# Ported from Natro Macro's path "gtp-clover.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_clover_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a, w]
+- {sleep: 525}
+- {press: space, times: 2}
+- {sleep: 1250}
+- up: [w]
+- {sleep: 3000}
+- up: [a]
+- {press: space}
+- {sleep: 700}
+- go: [w, a]
+  tiles: 20
+- go: [w]
+  tiles: 3
+- go: [a]
+  tiles: 3
+- go: [d]
+  tiles: 5
+- go: [d, w]
+  tiles: 10
+- go: [s]
+  tiles: 3

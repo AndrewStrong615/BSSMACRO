@@ -1,0 +1,40 @@
+# Ported from Natro Macro's path "gtp-pinetree.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_pine tree
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31
+- go: [a]
+  tiles: 7.8
+- go: [s]
+  tiles: 10
+- go: [d]
+  tiles: 5
+- go: [w]
+  tiles: 1.5
+- go: [a]
+  tiles: 60
+- go: [w]
+  tiles: 45
+- go: [s]
+  tiles: 3
+- go: [a]
+  tiles: 3
+- go: [a, w]
+  tiles: 47
+- {turn: -2}
+- go: [d]
+  tiles: 9
+- go: [w]
+  tiles: 9
+- go: [a]
+  tiles: 3
+- go: [s]
+  tiles: 3

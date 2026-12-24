@@ -31,7 +31,7 @@ Keep the test folder apart from the one andrew opens. Only andrew can decide to 
 | Stays in | it steps off the edge, falls, dies, or leaves within 20 seconds with a "full" bag |
 | Tokens | it picks up fewer than 30 a minute. Shown as "slow"; doesn't fail the field for now |
 | Never stuck | it gets stuck, stands still over 5 s a minute, or hits 4 obstacles within 15 s |
-| Gets home | the walk home misses the hive and the bag is lost |
+| Gets home | the walk home misses the hive and the bag is lost. Stump goes home by reset (andrew, Dec 24), which always counts as home |
 
 Dying to the Coconut Crab doesn't count (andrew: nobody should macro Coconut while it's there). A
 dash means the check never got its turn, which isn't a pass. The log's count of tokens *seen* takes

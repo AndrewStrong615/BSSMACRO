@@ -1,0 +1,28 @@
+# Ported from Natro Macro's path "gtp-spider.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_spider_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [s]
+- {sleep: 1050}
+- {press: space, times: 2}
+- {sleep: 300}
+- up: [s]
+- {press: space}
+- {turn: -4}
+- {sleep: 1500}
+- go: [w]
+  tiles: 20
+- go: [w, a]
+  tiles: 10
+- go: [a]
+  tiles: 10
+- go: [s, d]
+  tiles: 9
