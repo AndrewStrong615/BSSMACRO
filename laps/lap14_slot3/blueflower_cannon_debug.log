@@ -1,0 +1,43 @@
+05:33:20 INFO    Travelling: hive_to_blue flower (cannon)
+05:33:21 DEBUG   Speed buffs: haste 1, walking x1.10
+05:33:21 DEBUG   Speed buffs: haste 2, walking x1.20
+05:33:25 DEBUG   A look at the screen took 1.5 s on the way.
+05:33:35 DEBUG   Not seen in 168 looks over 10.3 s, at most 0.92 s apart.
+05:33:35 INFO    Didn't reach the cannon (try 1 of 10).
+05:33:37 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:33:37 INFO    Resetting to hive
+05:33:49 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+05:33:51 DEBUG   Speed buffs: haste 4, walking x1.40
+05:33:52 DEBUG   A look at the screen took 0.5 s on the way.
+05:33:55 INFO    At the cannon (try 2).
+05:34:10 INFO    Gathering in blue flower (AI smart)
+05:34:12 INFO    No look at the screen for 1.5 s; standing still.
+05:34:14 INFO    The screen can be read again after 3.0 s.
+05:34:14 DEBUG   Speed in doubt: read haste 1 (x1.10), keeping x1.40 for 8.0 s
+05:34:14 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 1032 ms old, pace 1.00
+05:34:14 DEBUG   Roam at (-0.0, -0.0) heading (-1, -1), tracked, 133 ms old, pace 1.00
+05:34:15 DEBUG   Roam at (-5.9, -5.9) heading (-1, 0), tracked, 94 ms old, pace 1.00
+05:34:15 DEBUG   Roam at (-14.5, -7.8) heading (0, 1), tracked, 138 ms old, pace 1.00
+05:34:15 DEBUG   Speed buffs: haste 2, walking x1.20
+05:34:15 DEBUG   Roam at (-17.8, 1.5) heading (0, 1), tracked, 186 ms old, pace 1.00
+05:34:16 INFO    No look at the screen for 0.9 s; standing still.
+05:34:17 INFO    Landed (?, ?) from the usual spot.
+05:34:17 INFO    The screen can be read again after 1.9 s.
+05:34:19 DEBUG   Roam at (-22.1, 5.1) heading (0, 1), tracked, 1747 ms old, pace 1.00
+05:34:19 INFO    No look at the screen for 2.0 s; standing still.
+05:34:19 INFO    The screen can be read again after 2.1 s.
+05:34:19 DEBUG   Roam at (-22.0, 29.9) heading (0, 1), tracked, 124 ms old, pace 1.00
+05:34:20 DEBUG   Roam at (-21.9, 30.0) heading (1, -1), tracked, 121 ms old, pace 1.00
+05:34:20 DEBUG   Roam at (-14.2, 22.3) heading (1, -1), tracked, 111 ms old, pace 1.06
+05:34:20 DEBUG   Roam at (-6.6, 14.7) heading (1, -1), tracked, 126 ms old, pace 1.07
+05:34:20 DEBUG   Roam at (1.0, 7.1) heading (-1, 1), tracked, 152 ms old, pace 1.04
+05:34:23 INFO    End of trip at (1.0, 3.0), 2.1 studs from the start of the way home (the saturator), place guessed
+05:34:24 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+05:34:26 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+05:34:29 DEBUG   Drift: saturator out of sight (first seen: (-0.0, 0.071))
+05:34:29 INFO    Not walking back to the start unseen from (-0, -42).
+05:34:30 INFO    Leaving blue flower: time limit
+05:34:30 INFO    Trip check blue flower: tokens taken {'baby love': 1}; seen {'generic': 9, 'melody': 2, 'honey': 2, 'bomb': 1, 'focus': 1, 'baby love': 1, 'treat': 1}; skipped {'off the field': 9}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 21.5 s a minute and by the last ring 0.0 s, going nowhere in particular 2%; separate tokens 17, taken 1
+05:34:30 INFO    Precise rings: walked over {}; since the start 0 of 14 sets in full, 0 marks; 0 stacks now
+05:34:31 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+05:34:35 INFO    Travelling: blue flower_to_hive
