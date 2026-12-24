@@ -2,6 +2,7 @@ import contextlib
 import sys
 import time
 import types
+from functools import partial
 
 import numpy as np
 import pytest
@@ -21,6 +22,7 @@ from bssmacro.tasks.system import convert_due
 from bssmacro.webhook import Webhook
 
 from .conftest import blank_frame, draw_backpack
+from .window import Stop
 
 
 def save_route(game, name, steps=None):
@@ -136,13 +138,14 @@ def test_scheduler_gather_interrupt(make_game):
 
 
 def test_dispenser_task_cooldown(make_game, clock):
-    game = make_game()
+    game = Stop(make_game).game
     task = DispenserTask("wealth clock")
     assert not task.enabled(game)            # no route yet
     save_route(game, "dispenser_wealth clock")
     game.routes.reload()
     assert task.enabled(game) and task.due(game)
     task.run(game)
+    assert game.stats.counters["dispenser wealth clock"] == 1
     assert not task.due(game)
     clock.t += 3601
     assert task.due(game)
@@ -155,7 +158,7 @@ def test_honeystorm_summons_sweeps_and_waits_four_hours(make_game, clock):
     cfg.collect.extras["honeystorm"] = True
     cfg.character.move_method = "walk"     # no cannon on a blank screen
     cfg.collect.honeystorm_seconds = 10
-    game = make_game(cfg, builtin_routes=True)
+    game = Stop(partial(make_game, builtin_routes=True), cfg).game
     task = ExtraTask("honeystorm")
     assert task.enabled(game) and task.due(game)
     t0 = clock.t
@@ -688,7 +691,7 @@ def test_booster_reads_the_boosted_field_and_gathers_there(make_game, tmp_path):
     routes.mkdir()
     for name in ("booster_mountain_top_booster", "hive_to_pumpkin", "hive_to_sunflower"):
         (routes / f"{name}.yaml").write_text(f"name: {name}\nsteps: []\n")
-    game = make_game(routes_dir=routes)
+    game = Stop(partial(make_game, routes_dir=routes)).game
     game.cfg.collect.field_boosters["mountain top booster"] = True
     reads = iter(["", 'Activated "Pumpkin Patch Boost" x 2'])
     game.read_text = lambda image: next(reads, "")
@@ -705,7 +708,7 @@ def test_booster_without_a_readable_announcement_keeps_the_rotation(make_game, t
     routes = tmp_path / "routes"
     routes.mkdir()
     (routes / "booster_blue_field_booster.yaml").write_text("name: booster_blue_field_booster\nsteps: []\n")
-    game = make_game(routes_dir=routes)
+    game = Stop(partial(make_game, routes_dir=routes)).game
     game.read_text = lambda image: ""
     BoosterTask("blue field booster").run(game)
     assert game.boosted_field is None
