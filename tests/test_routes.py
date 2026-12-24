@@ -500,6 +500,38 @@ def test_make_honey_prompt_detection():
     assert not vision.make_honey_prompt_visible(blank_frame())
 
 
+def test_a_reset_that_shows_no_hive_is_done_again(make_game):
+    """Live (lap 10, Dec 24) the game froze during a reset: no hive either
+    way we looked (0.09 and 0.10), and the walk out went into the hives."""
+    seen = {"hive": True}
+
+    def frame():
+        f = blank_frame()
+        if seen["hive"] and game.inp.pressed_keys().count("r") != 2:
+            f[30:230] = (181, 150, 35)
+        return f
+    game = make_game(frame_fn=frame)
+    game.reset_tries = 10
+
+    def resets():
+        before = game.inp.pressed_keys().count("r")
+        game.reset_character()
+        return game.inp.pressed_keys().count("r") - before
+    assert resets() == 1
+    assert resets() == 2            # the second reset shows none, the third does
+    seen["hive"] = False
+    assert resets() == 10
+
+
+def test_a_hive_we_never_recognise_costs_few_resets(make_game):
+    game = make_game()
+    game.reset_tries = 10
+    game.reset_character()
+    assert game.inp.pressed_keys().count("r") == 3
+    game.reset_character()
+    assert game.inp.pressed_keys().count("r") == 4
+
+
 def test_our_pads_empty_bag_prompt_is_ours_and_others_are_not():
     from bssmacro.core import vision
 

@@ -57,6 +57,9 @@ HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
+# Facing our hive after a reset the hive score is 0.20 or more, facing away
+# 0.10 at most (every reset of laps 1-10, day and night, Dec 23-24).
+HIVE_SEEN_SCORE = 0.15
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # Or red flowers, blue ones and leaves by how the colours compare: cactus from
 # the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
@@ -84,6 +87,7 @@ class Game:
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
+    reset_tries: int = 10      # resets until we see our hive, as Natro
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
     check_arrival: bool = False            # test rounds: look whether we landed in the field
     watch_blocks: bool = True              # routes notice a wall in the way (core/blocked.py)
@@ -98,6 +102,9 @@ class Game:
             self.mover = Mover(self.inp, self.control, self.cfg.character.walkspeed, speed)
         self._glance = Glance(self.grab, self.control.now)
         self._glancing = False
+        # How often to reset for the hive to show: a few times until it has shown
+        # once, so a hive that doesn't look like one to us costs little.
+        self._resets = 3
         self.at_hive = False
         self.current_field: str | None = None
         self.last_convert = self.control.now()
@@ -229,17 +236,31 @@ class Game:
         the hive (so W walks toward the hives and D toward the ramp), zoomed
         out. That is the orientation Natro's paths are written for.
         """
-        self.status("Resetting to hive")
-        self.inp.release_all()
-        self.focus_roblox()
-        self.inp.press("esc")
-        self.control.sleep(0.4)
-        self.inp.press("r")
-        self.control.sleep(0.3)
-        self.inp.press("enter")
-        self.control.sleep(self.reset_wait)
-        self.set_camera_pitch()
-        self.face_hive()
+        # Natro's nm_Reset: until the hive is in view, reset again and wait a
+        # second longer each time. Live (lap 10, Dec 24) the game froze during
+        # a reset, no hive showed either way we looked, and the walk to
+        # Dandelion went into the hives behind us.
+        tries = min(self._resets, self.reset_tries)
+        for attempt in range(1, tries + 1):
+            self.status("Resetting to hive")
+            self.inp.release_all()
+            self.focus_roblox()
+            self.inp.press("esc")
+            self.control.sleep(0.4)
+            self.inp.press("r")
+            self.control.sleep(0.3)
+            self.inp.press("enter")
+            self.control.sleep(self.reset_wait + attempt - 1)
+            self.set_camera_pitch()
+            if self.face_hive():
+                self._resets = self.reset_tries
+                break
+            if attempt < tries:
+                log.warning("Our hive isn't in view (try %d of %d); resetting again.",
+                            attempt, tries)
+        else:
+            if self._resets < self.reset_tries:     # never seen it: don't try again
+                self._resets = 1
         if self.cfg.character.reset_turn_offset:
             self.mover.turn(self.cfg.character.reset_turn_offset)
         self.standard_camera()
@@ -248,9 +269,9 @@ class Game:
         self.current_field = None
         self.stats.add("resets")
 
-    def face_hive(self) -> None:
+    def face_hive(self) -> bool:
         """You respawn facing toward or away from your hive. Look both ways
-        and keep the view with more hive in it."""
+        and keep the view with more hive in it. False if neither shows one."""
         here = vision.hive_score(self.grab())
         self.mover.turn(4)
         self.control.sleep(0.3)
@@ -260,6 +281,7 @@ class Game:
             self.control.sleep(0.2)
         log.info("Facing the hive (hive score %.2f before turning, %.2f after)",
                  here, turned)
+        return max(here, turned) >= HIVE_SEEN_SCORE
 
     def set_camera_pitch(self) -> None:
         """Put the camera at the same height every reset, whatever it was.

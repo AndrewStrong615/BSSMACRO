@@ -78,6 +78,7 @@ def make_game(tmp_path, clock, control):
                     routes=RouteBook(routes_dir or tmp_path / "routes",
                                      None if not builtin_routes else BUILTIN_ROUTE_DIR))
         game.reset_wait = 0.1
+        game.reset_tries = 1        # no hive on most pretend screens
         game.watch_blocks = False   # a fake screen stands still: every walk would look blocked
         return game
     return factory
