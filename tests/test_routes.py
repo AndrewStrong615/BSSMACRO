@@ -271,6 +271,20 @@ def test_converter_sends_nothing_for_a_key_autohotkey_hasnt_got():
     assert "- down: [space]\n" in route and "w, space" not in route
 
 
+def test_the_honey_dispensers_path_ends_on_its_pad(tmp_path):
+    """Natro's two steps back took us off the pad, live on Dec 24."""
+    src, out = tmp_path / "natro", tmp_path / "ours"
+    src.mkdir()
+    (src / "gtc-honeydis.ahk").write_text(
+        "nm_Walk(1, FwdKey)\nnm_Walk(9.2*(7-HiveSlot) + 10, LeftKey)\n"
+        "nm_Walk(2, BackKey, RightKey)\nnm_Walk(2, BackKey)\n")
+    port.main(str(src), str(out))
+    name = "dispenser_honey_dispenser.yaml"
+    assert (out / name).read_text() == (ROOT / "bssmacro/builtin_routes" / name).read_text()
+    assert BOOK.get("dispenser_honey dispenser").steps == [
+        {"go": ["w"], "tiles": 1}, {"go": ["a"], "tiles": "9.2*(7-hive_slot) + 10"}]
+
+
 def test_converter_switch_loop_and_conditions():
     ahk = '''
     If ((HiveBees < 25) || (MoveMethod = "Walk")) {
@@ -430,6 +444,13 @@ def test_walk_setting_skips_the_cannon(make_game):
     game.cfg.character.move_method = "walk"
     game.travel("hive_to_pine tree")
     assert "e" not in game.inp.pressed_keys()
+
+
+def test_brown_bear_goes_by_cannon_on_the_walk_setting_too(make_game):
+    game = _cannon_game(make_game, {"on": True})
+    game.cfg.character.move_method = "walk"
+    assert game.travel("quest_brown_bear")
+    assert "e" in game.inp.pressed_keys()
 
 
 # ------------------------------------------------------------------- hive
