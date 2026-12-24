@@ -115,7 +115,8 @@ def test_pine_tree_route_timing_matches_tile_math(control, clock):
     holds = [(sorted(k), round(t, 2)) for k, t in held_durations(inp.events)
              if k & {"w", "a", "s", "d"}]
     per_tile = 4 / 28
-    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4), (["s"], 10), (["a", "s"], 67.5),
+    from bssmacro.core.routes import RAMP_OVERSHOOT_TILES  # the ramp end stops it
+    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4 + RAMP_OVERSHOOT_TILES), (["s"], 10), (["a", "s"], 67.5),
                 (["w"], 10), (["w"], 31),
                 (["a"], 7.8), (["s"], 10), (["d"], 5), (["w"], 1.5), (["a"], 60),
                 (["d"], 3.75), (["w"], 38), (["a", "w"], 33)]
