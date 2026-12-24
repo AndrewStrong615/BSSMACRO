@@ -2,6 +2,7 @@
 
 ``python -m bssmacro round cactus stump`` plays three short trips to each of
 those fields; ``round --all`` plays all 17 (overnight: ``--all --laps 3``).
+``round --travel stump`` only goes there and back, to try a travel fix quickly.
 Only gathering runs, so nothing else can spoil or lengthen the test, and it
 stops by itself. Each round gets a folder in ``data/rounds``:
 
@@ -36,6 +37,10 @@ ROUND_DIR = DATA_DIR / "rounds"
 LOG_FORMAT = logging.Formatter("%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S")
 
 
+TRAVEL_MINUTES = 0.1        # in the field, when only the way there and back is on trial
+SHORT_MINUTES = 0.5         # up to here the bag is nearly empty: don't wait for the balloon
+
+
 def version(root: Path = ROOT) -> tuple[str, bool]:
     """(commit, whether files were changed since) of the code that is running."""
     def git(*args: str) -> str:
@@ -67,6 +72,8 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
                  "follow_quests"):
         setattr(cfg.quests, name, False)
     cfg.training.auto_tune = False
+    if minutes <= SHORT_MINUTES:
+        cfg.convert.convert_balloon = False
     return cfg
 
 

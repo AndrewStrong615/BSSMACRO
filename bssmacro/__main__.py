@@ -298,7 +298,8 @@ def cmd_round(args) -> int:
     fields = list(constants.FIELDS) if args.all else args.fields
     laps = args.laps or (1 if args.all else 3)
     try:
-        board = rounds.play(Config.load(args.preset), fields, laps, args.minutes, args.hours)
+        minutes = rounds.TRAVEL_MINUTES if args.travel else args.minutes
+        board = rounds.play(Config.load(args.preset), fields, laps, minutes, args.hours)
     except ValueError as exc:
         print(exc)
         return 2
@@ -459,6 +460,8 @@ def main(argv: list[str] | None = None) -> int:
     rnd.add_argument("--laps", type=int, default=0,
                      help="trips to each field (default 3, or 1 with --all)")
     rnd.add_argument("--minutes", type=float, default=3.0, help="at most this long in a field")
+    rnd.add_argument("--travel", action="store_true",
+                     help="only the way there and back: a few seconds in the field")
     rnd.add_argument("--hours", type=float, default=10.0, help="stop after this long at the latest")
     sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
     sco.add_argument("log", help="a log file, or a folder in data/rounds")
