@@ -883,10 +883,30 @@ class Game:
                 last_change = self.control.now()
         if c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")
-            self.control.sleep(c.balloon_wait)
+            self._wait_for_last_honey(c.balloon_wait)
         self.last_convert = self.control.now()
         self.stats.add("conversions")
         self.count_honey()
+
+    HONEY_DONE = 5.0   # no honey for this long: the bag and balloon are done. After E the
+    # first honey took 3.6 s to come in (live, Dec 22), so not much shorter.
+
+    def _wait_for_last_honey(self, longest: float) -> None:
+        """Wait until no more honey comes in, ``longest`` seconds at most.
+
+        Live the honey stopped 4 to 10 s into a fixed wait of 20 s, and every
+        trip paid for the rest. With the counter unreadable, wait it out.
+        """
+        start = self.control.now()
+        last, since = None, start
+        while self.control.now() - start < longest:
+            self.control.sleep(min(1.0, max(0.05, longest - (self.control.now() - start))))
+            have = honey.honey_total(self.grab())
+            if have is None or have != last:
+                last, since = have, self.control.now()
+            elif self.control.now() - since >= self.HONEY_DONE:
+                log.debug("No more honey after %.0f s", self.control.now() - start)
+                return
 
     HONEY_LOOKS = 6    # looks at the honey counter before giving up
     MOST_HONEY = 0.1   # a visit that adds more than this share of all our honey is a misreading
