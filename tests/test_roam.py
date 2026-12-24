@@ -365,6 +365,22 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert len(said) == 2 and all("(where we landed)" not in m and "known" in m for m in said)
 
 
+def test_dandelions_walk_home_starts_a_little_further_up(monkeypatch):
+    # Live (lap 7, Dec 24) from where we land it came out beside hive 1 and went
+    # in behind it; from Natro's own spot, 45 studs up, a board stopped it (lap 5).
+    from bssmacro import constants
+    from bssmacro.tasks import gather
+
+    ends = []
+    monkeypatch.setattr(gather, "_back_to_start",
+                        lambda game, _slot, known, _sat: ends.append((known, game.mover.offset)))
+    score = sim.run_trip("dandelion", world=sim.World(land=True), minutes=0.3, seed=1)
+    assert score.astray == 0 and score.lost == 0
+    (known, (x, z)), = ends
+    assert known and math.hypot(x, z) < 6
+    assert constants.FIELDS["dandelion"]["home"] == (0, 16)
+
+
 def test_the_eyes_look_on_their_own_thread():
     import time
 
@@ -632,7 +648,7 @@ def test_going_back_to_the_start_follows_the_map():
     r = Roamer.__new__(Roamer)
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
-    r.came, r.arrive = [], None
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             is_safe=lambda x, z: True, avoiding=False)
@@ -681,7 +697,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
-    r.came, r.arrive = [], None
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 

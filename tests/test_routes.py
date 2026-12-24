@@ -653,41 +653,6 @@ def test_the_walk_to_the_ramp_is_natros_from_every_hive(clock, control, caplog, 
     assert "Blocked on the way to the ramp" not in caplog.text and not inp.held
 
 
-def test_the_same_prompt_is_read_only_once(make_game):
-    """Live (round all5) the hive search read the Black Bear's prompt at
-    every step and ran out of time; the same prompt box is read once."""
-    from bssmacro.core import vision
-    f = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
-    game = make_game(frame_fn=lambda: f)
-    reads = []
-    game.read_text = lambda img: reads.append(1) or "Talk to Black Bear"
-    assert not game.at_own_hive(f)
-    assert not game.at_own_hive(f.copy())
-    assert len(reads) == 1
-    # The same words over other scenery are the same prompt.
-    g = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=200), claim=True)
-    assert not game.at_own_hive(g)
-    assert len(reads) == 1
-
-
-def test_a_new_prompt_over_the_same_scenery_is_read(make_game, monkeypatch):
-    """A small grey copy of the box can't tell "Claim Hive" from "Make
-    Honey" over the same hive wall; a cache keyed on it would walk past our
-    own hive when the template misses."""
-    from bssmacro.core import vision
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda f: False)
-    claim = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=True)
-    make = vision.draw_hive_prompt(blank_frame(w=2560, h=1529, value=60), claim=False, make=True)
-    game = make_game(frame_fn=lambda: claim)
-    frames = []
-    game.read_text = lambda img: frames.pop()
-    frames.append("Claim Hive")
-    assert not game.at_own_hive(claim)
-    frames.append("Make Honey")
-    assert game.at_own_hive(make)
-    assert not frames
-
-
 def test_a_route_out_to_a_field_blocked_far_short_starts_over(tmp_path, clock, control):
     """In 15 rounds' logs every block on a hive_to_ route with much of a leg
     to go ended in a missed field (all11: 80 s "gathering" outside mushroom)."""

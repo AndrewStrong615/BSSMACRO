@@ -374,30 +374,6 @@ def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
     return bool(text.sum() >= min_text)
 
 
-def prompt_text_mask(frame: np.ndarray) -> np.ndarray | None:
-    """The white text pixels of the prompt box at full size, or None.
-
-    Two looks at the same prompt give the same mask; another prompt's words
-    give another. A small grey copy of the area can't tell them apart: its
-    sparse samples mostly miss the thin letters.
-    """
-    region = _prompt_region(frame)
-    box = _prompt_box(region) if region.size else None
-    if box is None:
-        return None
-    y0, y1, x0, x1, _ = box
-    return _text_mask(region[y0:y1 + 1, x0:x1 + 1])
-
-
-def same_prompt_text(a: np.ndarray | None, b: np.ndarray | None,
-                     tolerance: float = 0.1) -> bool:
-    """True when two prompt text masks hold the same words."""
-    if a is None or b is None or a.shape != b.shape:
-        return False
-    letters = max(int(a.sum()), int(b.sum()), 1)
-    return int(np.logical_xor(a, b).sum()) <= tolerance * letters
-
-
 def _text_mask(region: np.ndarray, tolerance: int = 6) -> np.ndarray:
     return (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
             <= tolerance)
@@ -482,6 +458,11 @@ _MAKE_MASK = np.array([[c == "#" for c in row] for row in _MAKE_PROMPT])
 def make_honey_prompt_visible(frame: np.ndarray, threshold: float = 0.8) -> bool:
     """True when the "Make Honey" E-prompt (your own hive) shows."""
     return _prompt_text_visible(frame, _MAKE_MASK, threshold)
+
+
+def own_hive_prompt_visible(frame: np.ndarray) -> bool:
+    """True when we stand on our own pad: "Make Honey", as Natro looks for it."""
+    return make_honey_prompt_visible(frame)
 
 
 def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False) -> np.ndarray:

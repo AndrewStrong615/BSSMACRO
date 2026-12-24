@@ -658,89 +658,34 @@ class Game:
         self.standard_camera()
         return self.travel(f"{field}_to_hive", from_reset=False)
 
-    def _natros_hive_search(self, tiles) -> bool:
-        """Natro's nm_findHiveSlot: from the end of the walk home hold a along
-        the hives until our prompt shows (at most 15 s), then make sure we
-        didn't slide past it, stepping back 1.5 tiles at a time."""
-        others: list = []       # prompts read and found not to be ours
-
-        def ours(frame) -> bool:
-            # "Make Honey", or "To Make Honey, Collect Pollen" with an empty
-            # bag, which takes reading: any prompt but the ones we know.
-            if vision.make_honey_prompt_visible(frame):
-                return True
-            if not vision.prompt_box_visible(frame) or vision.claim_prompt_visible(frame) \
-                    or vision.cannon_prompt_visible(frame):
-                return False
-            text = vision.prompt_text_mask(frame)
-            return text is None or not any(vision.same_prompt_text(o, text) for o in others)
-
-        left = 15.0
-        while left > 0:
-            if not ours(self.grab_prompt()):
-                start = self.control.now()
-                self.inp.keys_down(["a"])
-                try:
-                    seen = self._wait_for(ours, left, every=0.01, grab=self.grab_prompt)
-                finally:
-                    self.inp.keys_up(["a"])
-                left -= self.control.now() - start
-                if not seen:
-                    return False
-            for _ in range(9):
-                self.control.sleep(0.5)
-                frame = self.grab_prompt()
-                if ours(frame):
-                    if self.at_own_hive(frame):
-                        return True
-                    text = vision.prompt_text_mask(frame)
-                    if text is None:
-                        return False
-                    others.append(text)
-                    break                       # somebody else's: walk on
-                self.mover.hold(["d"], tiles(1.5))
-            else:
-                return False
-        return False
-
     def find_own_hive(self) -> bool:
-        """From the end of a walk home, find our hive the way Natro does. False
-        when it isn't there: Natro resets then, which ends on our own pad."""
-        speed = self.cfg.character.walkspeed
-        return self._natros_hive_search(lambda tiles: tiles * 4.0 / speed)
+        """Natro's nm_findHiveSlot: from the end of the walk home hold a along
+        the hives until our own prompt shows (at most 15 s), then make sure we
+        didn't slide past it, stepping back 1.5 tiles at a time. False when it
+        isn't there: Natro resets then, which ends on our own pad.
 
-    def at_own_hive(self, frame=None) -> bool:
-        """True when our hive's prompt shows: "Make Honey", full bag or empty.
-
-        The template only knows "Make Honey"; with an empty bag the prompt
-        says "To Make Honey, Collect Pollen...", and live (Dec 22) the sweep
-        along the pads never matched at all on some walks home. Any other
-        blue prompt box is read (OCR, ~2 s) and kept if it mentions making
-        honey; trade requests and dispensers along the row don't.
+        Only our own prompt stops us. Live (lap 7, Dec 24) two walks home
+        stopped for "Send Trade Request to" by the player at hive 1, and
+        never came back to our hive next to it.
         """
-        frame = self.grab() if frame is None else frame
-        if self.close_reward_popup(frame):
-            frame = self.grab()
-        if vision.make_honey_prompt_visible(frame):
-            return True
-        if not vision.prompt_box_visible(frame):
-            return False
-        h, w = frame.shape[:2]
-        box = frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)]
-        # Live (round all5) the search walked past the Black Bear and the
-        # shop with their prompts up, reading the same words (~2 s of OCR)
-        # at every step, and ran out its time. The same prompt again is
-        # the same answer. Compare the box's letters at full size: a small
-        # grey copy can't tell "Claim Hive" from "Make Honey" (its samples
-        # miss the thin letters) and would walk us past our own hive.
-        look = vision.prompt_text_mask(frame)
-        seen = getattr(self, "_last_prompt", None)
-        if seen is not None and look is not None and vision.same_prompt_text(seen[0], look):
-            return seen[1]
-        text = self.read_text(box)
-        ours = "make honey" in text.lower().replace("\n", " ")
-        self._last_prompt = (look, ours)
-        return ours
+        def ours() -> bool:
+            return vision.own_hive_prompt_visible(self.grab_prompt())
+
+        if not ours():
+            self.inp.keys_down(["a"])
+            try:
+                seen = self._wait_for(vision.own_hive_prompt_visible, 15.0, every=0.01,
+                                      grab=self.grab_prompt)
+            finally:
+                self.inp.keys_up(["a"])
+            if not seen:
+                return False
+        for _ in range(9):
+            self.control.sleep(0.5)
+            if ours():
+                return True
+            self.mover.hold(["d"], 1.5 * 4.0 / self.cfg.character.walkspeed)
+        return False
 
     # --------------------------------------------------------- gathering
     def place_sprinklers(self) -> None:
