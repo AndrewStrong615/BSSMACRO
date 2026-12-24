@@ -25,7 +25,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import honey, vision
-from .core.blocked import BlockWatch, small_grey
+from .core.blocked import BlockWatch
 from .core.buffs import SpeedReader
 from .core.control import Control
 from .core.glance import Glance
@@ -33,34 +33,27 @@ from .core.input import InputBackend
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
-    Route,
     RouteBlocked,
     RouteBook,
     RouteError,
     walk_to_ramp,
 )
 from .core.screen import Rect, Screen
-from .core.vision import cv2
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
 
-# andrew (Dec 23): go to every field by the red cannon, except those of the
-# 35 bee zone. A field with a cannon route is tried this often by cannon and
-# only then on foot, once.
-CANNON_TRIES = 2
-
+# Natro resets and walks to the red cannon again this often before it gives up.
+CANNON_TRIES = 10
 
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
-HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
 HIVE_SCAN_STEP_TILES = 0.75
 HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
-HIVE_REALIGN_FIRST_TILES = 6.0  # along the pads before lining up on the hive wall again
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
@@ -69,27 +62,6 @@ FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
 AMONG_LEAVES_PERCENT = (1.5, 2.0, 40.0)
 
-
-
-# A lost hive search sweeps the whole row at several depths (up to ~16 min
-# live, round all3): past this, reset instead (reset ends at the hive).
-# 90 s was too short: in round all4 it cut off the walks home from blue
-# flower, mushroom and stump, whose searches took up to ~2 min in all3.
-HIVE_SEARCH_SECONDS = 180.0
-PAD_HINT_EVERY = 3      # sweep steps between looks for our pad name
-PAD_HINT_QUIET = 8      # steps after a hint before the next
-PAD_HINT_SCORE = 0.68
-PAD_HINT_SETTLE = 0.3   # s for the prompt to show after a half step
-STUCK_AGAIN = 5.0     # s: a second stuck this soon jumps and goes round wider
-STUCK_WINDOW = 30.0   # s: a third stuck in this long lines up on the wall again
-STUCK_SKIP_TILES = 2.0
-OFF_ROW_GOLD = 0.03  # honey-gold share under which no hive is in sight
-SCAN_STILL = 2.0    # mean grey change under which the search went nowhere
-SCAN_STILL_STEPS = 3  # steps (of HIVE_SCAN_STEP_TILES) the view must stay the same
-
-
-class _HiveSearchTimeout(Exception):
-    """The hive search ran past HIVE_SEARCH_SECONDS."""
 
 @dataclass
 class Game:
@@ -113,6 +85,7 @@ class Game:
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
+    check_arrival: bool = False            # test rounds: look whether we landed in the field
     watch_blocks: bool = True              # routes notice a wall in the way (core/blocked.py)
 
     def __post_init__(self):
@@ -132,6 +105,7 @@ class Game:
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
+        self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status
     def status(self, text: str) -> None:
@@ -317,38 +291,33 @@ class Game:
             self.inp.press("o")
             self.control.sleep(0.03)
 
-    def travel(self, route_name: str, from_reset: bool = True, walk: bool = False) -> bool:
-        """Play a route. Returns False (and logs why) if it is missing.
+    def travel(self, route_name: str, from_reset: bool = True) -> bool:
+        """Play a route. Returns False (and logs why) if it is missing, or if
+        the red cannon can't be reached.
 
-        With ``character.move_method: cannon`` a ``<route>_cannon`` version
-        is played when there is one; if the cannon can't be reached the
-        walking route is played instead.
+        With ``character.move_method: cannon`` the ``<route>_cannon`` version
+        is played when there is one.
         """
         route = self.routes.get(route_name)
-        use_cannon = self.cfg.character.move_method == "cannon" and not walk
-        cannon = self.routes.get(f"{route_name}_cannon") if use_cannon else None
+        cannon = (self.routes.get(f"{route_name}_cannon")
+                  if self.cfg.character.move_method == "cannon" else None)
         if route is None and cannon is None:
             log.warning("No route named '%s'. Record it with: "
                         "python -m bssmacro record \"%s\"", route_name, route_name)
             self.stats.add("missing routes")
             return False
-        if cannon is not None:
-            if from_reset:
-                self.reset_character()
-            self.status(f"Travelling: {route_name} (cannon)")
-            try:
-                self._play(cannon)
-                return True
-            except RouteError as exc:
-                log.warning("%s; walking instead.", exc)
-                self.stats.add("cannon misses")
-                if route is None:
-                    return False
-                from_reset = True
         if from_reset:
             self.reset_character()
-        self.status(f"Travelling: {route_name}")
-        self._play(route)
+        self.status(f"Travelling: {route_name}{' (cannon)' if cannon else ''}")
+        try:
+            self._play(cannon or route)
+        except RouteBlocked:
+            raise
+        except RouteError as exc:
+            log.warning("%s; leaving %s for now. If this keeps happening, set the way "
+                        "of travelling to walk.", exc, route_name)
+            self.stats.add("cannon misses")
+            return False
         return True
 
     def _play(self, route) -> None:
@@ -380,7 +349,7 @@ class Game:
             self.at_hive = False
             self.mover.reset_origin()
 
-    def go_to_cannon(self, tries: int = 3) -> None:
+    def go_to_cannon(self, tries: int = CANNON_TRIES) -> None:
         """From the ramp spot, get onto the red cannon (Natro's nm_gotoCannon).
 
         Jump right onto the ramp, walk up, then keep walking right until the
@@ -463,98 +432,72 @@ class Game:
         return False
 
     def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
-        """Travel to a field; if we didn't land in one, reset and try again:
-        by cannon CANNON_TRIES times, then on foot (twice if there is no
-        cannon route).
+        """Travel to a field and, with ``sprinklers``, place them there.
 
-        Other players standing round the hives can stop a walk (Dandelion's
-        path crosses them), so check we arrived: swinging the collector in a
-        field moves the pollen counter at once. With ``sprinklers`` they are
-        placed on arrival, and the game refusing them ("You must be standing
-        in a field to build a Sprinkler") counts as a miss too: live (rose,
-        Dec 21) a walk that ended by the hive dispensers passed the counter
-        check (bees still unloading) and the macro "gathered" there.
+        Like Natro, trust the route: whether we really are in the field shows
+        by the honey coming in (``GatherTrip.check``), and if it doesn't the
+        trip ends with a reset. Only a test round looks where we landed
+        (``check_arrival``), to score it. False if we aren't there: no route,
+        no cannon, or a test landing that missed.
         """
         route = f"hive_to_{field_name}"
-        # A route blocked on the way (someone or a mob in the path) says little
-        # about the next try, so it earns one try more. Live (round all14,
-        # pine tree) the cannon missed, then the walk was blocked, and the
-        # field was given up without another walk.
-        by_cannon = (self.cfg.character.move_method == "cannon"
-                     and self.routes.get(f"{route}_cannon") is not None)
-        on_foot = self.routes.get(route) is not None
-        cannon_tries = CANNON_TRIES if by_cannon else 0
-        tries = cannon_tries + (on_foot if by_cannon else 2)
-        attempt, blocked_extra = 0, False
-        rescue, rescued = None, False
-        while attempt < tries:
-            attempt += 1
-            walk = by_cannon and attempt > cannon_tries
+        try:
+            travelled = self.travel(route)
+        except RouteBlocked as exc:     # a player's own route; Natro's never stop for a wall
+            log.warning("%s.", exc)
+            self.stats.add("blocked routes")
             try:
-                if rescue is not None:
-                    played, rescue = rescue, None   # once, even if it's blocked
-                    self._play(played)
-                    travelled = True
-                else:
-                    travelled = self.travel(route, walk=walk)
-            except RouteBlocked as exc:
-                log.warning("%s.", exc)
-                self.stats.add("blocked routes")
-                travelled = None
-                if not blocked_extra:
-                    blocked_extra, tries = True, tries + 1
-            if travelled is False:
+                travelled = self.travel(route)
+            except RouteBlocked as again:
+                log.warning("%s.", again)
+                travelled = False
+        if not travelled:
+            return False
+        self.standard_camera()          # gathering looks from all the way out
+        if self.check_arrival:
+            missed = self._why_missed(field_name, sprinklers)
+            if missed:
+                log.warning("Didn't reach %s (%s); resetting.", field_name, missed)
+                self.stats.add("missed fields")
+                self.reset_character()
                 return False
-            if travelled:
-                # Live (Dec 22, cactus) the camera was still zoomed in 2.4-3.1x on
-                # arrival, no cactus flowers were in view and the check passed
-                # anyway; zoom out first and, where we know the field's mix of
-                # flowers, insist on seeing it.
-                self.standard_camera()
-                colour = self.field_colour(field_name)
-                if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
-                    log.warning("No %s flowers in sight after the route.", field_name)
-                    colour = False
-                if colour is False:
-                    log.warning("The flowers here aren't %s's after the route.", field_name)
-                elif colour or self.in_a_field() or self._in_a_field_after_landing():
-                    if not sprinklers:
-                        self.current_field = field_name
-                        return True
-                    self.place_sprinklers()
-                    if not self.sprinkler_refused():
-                        self.current_field = field_name
-                        return True
-                    # Live (Dec 22, cactus) a good cannon landing was refused:
-                    # the sprinkler went down while we were still gliding. If a
-                    # moment later we stand on flowers and collecting still
-                    # fills the bag, we're there; place them again.
-                    self.control.sleep(SPRINKLER_RETRY_SECONDS)
-                    if self._on_flowers(field_name) and self.in_a_field():
-                        log.info("Sprinkler refused mid-landing; we're in %s, placing it again.",
-                                 field_name)
-                        self.place_sprinklers()
-                        self.current_field = field_name
-                        return True
-                    log.warning("The game says we're not in a field (sprinkler refused) after the "
-                                "route to %s.", field_name)
-            cannon_route = self.routes.get(f"{route}_cannon") if by_cannon and not walk else None
-            if cannon_route is not None and getattr(cannon_route, "rescue", None) and not rescued:
-                log.warning("The cannon landing missed %s; trying the landing rescue.", field_name)
-                self.stats.add("landing rescues")
-                rescued, attempt = True, attempt - 1
-                rescue = Route(name=f"{cannon_route.name}_rescue", steps=cannon_route.rescue,
-                               units=cannon_route.units, start="field", builtin=cannon_route.builtin)
-                continue
-            retry = "; trying again"
-            if by_cannon:
-                retry = "; trying the cannon again" if attempt < cannon_tries \
-                    else "; walking there instead"
-            log.warning("Didn't reach %s (pollen counter not moving)%s.", field_name,
-                        retry if attempt < tries else "")
-            self.stats.add("missed fields")
-            self.reset_character()
-        return False
+        elif sprinklers:
+            self.place_sprinklers()
+            if self.sprinkler_refused():
+                # Live (Dec 22, cactus) it went down while we were still gliding.
+                self.control.sleep(SPRINKLER_RETRY_SECONDS)
+                self.place_sprinklers()
+        self.current_field = field_name
+        return True
+
+    def _why_missed(self, field_name: str, sprinklers: bool) -> str | None:
+        """Why we don't seem to be in the field a route went to, or None if we
+        are. With ``sprinklers`` they are placed too, and the game refusing
+        them ("You must be standing in a field to build a Sprinkler") counts:
+        live (rose, Dec 21) a walk that ended by the hive dispensers passed the
+        counter check, with bees still unloading.
+        """
+        colour = self.field_colour(field_name)
+        if colour is None and field_name in FLOWERS_REQUIRED and not self._on_flowers(field_name):
+            return f"no {field_name} flowers in sight"
+        if colour is False:
+            return f"the flowers here aren't {field_name}'s"
+        if not (colour or self.in_a_field() or self._in_a_field_after_landing()):
+            return "pollen counter not moving"
+        if not sprinklers:
+            return None
+        self.place_sprinklers()
+        if not self.sprinkler_refused():
+            return None
+        # Live (Dec 22, cactus) a good cannon landing was refused: the sprinkler
+        # went down while we were still gliding. If a moment later we stand on
+        # flowers and collecting still fills the bag, we're there.
+        self.control.sleep(SPRINKLER_RETRY_SECONDS)
+        if not (self._on_flowers(field_name) and self.in_a_field()):
+            return "sprinkler refused, so not in a field"
+        log.info("Sprinkler refused mid-landing; we're in %s, placing it again.", field_name)
+        self.place_sprinklers()
+        return None
 
     def field_colour(self, field_name: str) -> bool | None:
         """Whether the flowers under us are the field's colour (see
@@ -761,193 +704,10 @@ class Game:
         return False
 
     def find_own_hive(self) -> bool:
-        """From the hive row, walk along the pads to our hive's "Make Honey".
-
-        Walking routes back from a field end somewhere along the hive row
-        (Natro then searches for the hive too).
-        """
+        """From the end of a walk home, find our hive the way Natro does. False
+        when it isn't there: Natro resets then, which ends on our own pad."""
         speed = self.cfg.character.walkspeed
-
-        def tiles(n: float) -> float:
-            return n * 4.0 / speed
-
-        self._saw_cannon = False
-        self._cannon_walk_tried = False
-        self._scan_ref = None
-        self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
-        try:
-            if self._natros_hive_search(tiles):
-                return True
-            # Natro resets here, which empties the bag: look on our own first.
-            log.warning("Natro's walk along the hives didn't find ours; searching the row.")
-            with self._walking():
-                return self._search_for_hive(tiles)
-        except _HiveSearchTimeout:
-            log.warning("Couldn't find our hive in %.0f s; resetting.", HIVE_SEARCH_SECONDS)
-            self.stats.add("hive searches timed out")
-            return False
-        finally:
-            self._hive_search_ends = None
-
-    def _search_for_hive(self, tiles) -> bool:
-        if self.at_own_hive():
-            return True
-        # Live (round all13, strawberry) the camera stood inside a grey wall
-        # by the shop, right by the hive row, and this called it lost; the
-        # reset threw away a walk home that was in the right place. Until it
-        # can tell those apart it only notes it and the search goes on.
-        if self._off_the_hive_row():
-            log.info("The walk home may have ended off the hive row (no hives in sight); "
-                     "searching anyway.")
-            self.stats.add("walks home maybe off the row")
-        if self._sweep_row_from_ramp_end():
-            return True
-        # Natro's walk paths end at one end of the hive row and it then walks
-        # along the row (nm_findHiveSlot). Our dead reckoning ends a little
-        # nearer or farther from the pads, so sweep the row at three depths.
-        span = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
-        for depth_key, depth, key in ((None, 0.0, "a"), ("w", HIVE_DEPTH_STEP_TILES, "d"),
-                                      ("s", 2 * HIVE_DEPTH_STEP_TILES, "a")):
-            if depth_key:
-                self.mover.hold([depth_key], tiles(depth))
-            walked = 0.0
-            while walked <= span:
-                if self.at_own_hive():
-                    return True
-                self._scan_step(key, tiles)
-                walked += HIVE_SCAN_STEP_TILES
-        return False
-
-    def _off_the_hive_row(self) -> bool:
-        """True when no hive is in sight at all where the walk home ended.
-
-        Live (round all11) pineapple's walk home ended among the rocks by
-        pad 1 (honey-gold 0.002 of the upper screen all search) and
-        bamboo's in the blue flower field (0.02); searches on the hive row
-        read 0.13-0.29, clover's at its lowest 0.05. Rather than search
-        there for 180 s, give up at once.
-        """
-        if not self.watch_blocks:
-            return False
-        def looks() -> float:
-            best = 0.0
-            for i in range(3):
-                if i:
-                    self.control.sleep(0.3)
-                best = max(best, vision.honey_gold(self.grab()))
-            return best
-
-        first = looks()
-        if first >= OFF_ROW_GOLD:
-            return False
-        # A camera inside a wall (round all13, strawberry) usually clears
-        # once we step off it: look again a tile back, and log both.
-        self.mover.hold(["s"], 4.0 / self.cfg.character.walkspeed)
-        second = looks()
-        self.mover.hold(["w"], 4.0 / self.cfg.character.walkspeed)
-        log.info("Hives in sight where the walk home ended: honey-gold %.3f, %.3f a tile back.",
-                 first, second)
-        return second < OFF_ROW_GOLD
-
-    def _own_pad_in_view(self) -> bool:
-        """True when our hive's pad name (data/templates/own_pad.png, cut from
-        the player's own pad, not shipped) is in view.
-
-        Measured on films (rounds all11-all13): background scores 0.49-0.62,
-        our pad's name in view but not stood on 0.75-0.98. Stood on, the
-        player hides it, so this is a hint to look round, not a find.
-        A look at half size takes ~0.2 s, so it runs every few steps.
-        """
-        if not self.watch_blocks or cv2 is None:
-            return False
-        tpl = getattr(self, "_pad_tpl", False)
-        if tpl is False:
-            tpl = vision._load_template("own_pad") if vision.has_template("own_pad") else None
-            if tpl is not None and tpl.ndim == 3:
-                tpl = cv2.cvtColor(tpl, cv2.COLOR_RGB2GRAY)
-            self._pad_tpl = tpl
-        if tpl is None:
-            return False
-        frame = self.grab()
-        h, w = frame.shape[:2]
-        half = cv2.resize(frame, (w // 2, h // 2))
-        g = cv2.cvtColor(half[int(h * 0.175):int(h * 0.475)], cv2.COLOR_RGB2GRAY)
-        for k in (0.8, 1.0, 1.25):
-            t = cv2.resize(tpl, (max(4, int(tpl.shape[1] * k)), max(4, int(tpl.shape[0] * k))))
-            if t.shape[0] > g.shape[0] or t.shape[1] > g.shape[1]:
-                continue
-            if cv2.matchTemplate(g, t, cv2.TM_CCOEFF_NORMED).max() >= PAD_HINT_SCORE:
-                return True
-        return False
-
-    def _scan_step(self, key: str, tiles, end_of_row: bool = False) -> bool:
-        """One step of the pad search; off the wall when the steps go nowhere.
-
-        Live (round all6, pineapple) the search spent its whole time pressed
-        against a block by the end hive, the view never changing. When the
-        view is the same as it was SCAN_STILL_STEPS steps ago (3 studs a
-        step, ~9 in all), step a tile out from the hive wall and go on.
-
-        Comparing one step's before and after fired on every walk home in
-        round all8, 1-3 times in the first 40 s: a step is a 0.1 s hold, and
-        the frame taken right after it can still be from before it.
-        """
-        self.mover.hold([key], tiles(HIVE_SCAN_STEP_TILES))
-        if not self.watch_blocks:
-            return
-        now = small_grey(self.grab())
-        ref = getattr(self, "_scan_ref", None)
-        if ref is None or ref[0] != key or ref[1].shape != now.shape:
-            self._scan_ref = (key, now, 0)
-            return
-        steps = ref[2] + 1
-        if steps < SCAN_STILL_STEPS:
-            self._scan_ref = (key, ref[1], steps)
-            return
-        change = float(np.abs(ref[1] - now).mean())
-        if change < SCAN_STILL and end_of_row:
-            # Live (round all14, spider) the d sweep reached hive 1's side by
-            # the red cannon; stepping round it led into the passage behind
-            # the cannon. Heading that way, blocked means the row's end.
-            log.info("The sweep reached the end of the row (change %.1f); sweeping back.", change)
-            self._scan_ref = None
-            return True
-        if change < SCAN_STILL:
-            # Live (round all10, spider) two of these left the search a
-            # tile or two out from the pads; it then walked across our pad
-            # in front of where "Make Honey" shows. Step out round the
-            # obstacle, go on past it and back in to the same depth.
-            # Live (round all13, pine tree) one corner, a blue wall by a red
-            # slope, caught this 21 times in 2.5 min: the same step round
-            # walked back into it. Fires close together escalate.
-            now_t = self.control.now()
-            fires = [t for t in getattr(self, "_stuck_fires", []) if now_t - t < STUCK_WINDOW]
-            fires.append(now_t)
-            self._stuck_fires = fires
-            self._scan_ref = None
-            if len(fires) >= 3:
-                log.info("The search is stuck against something again (%d times in %.0f s, "
-                         "change %.1f); lining up on the hive wall further along.",
-                         len(fires), STUCK_WINDOW, change)
-                self._stuck_fires = []
-                self.mover.hold(["s"], tiles(1.0))
-                self.mover.hold([key], tiles(STUCK_SKIP_TILES))
-                self._scan_realign = True
-            elif len(fires) == 2 and fires[-1] - fires[-2] < STUCK_AGAIN:
-                log.info("The search is stuck against something again; jumping, then "
-                         "round it wider (change %.1f).", change)
-                self.mover.hold([key, "space"], tiles(1.0))
-                self.mover.hold(["s"], tiles(2.0))
-                self.mover.hold([key], tiles(3 * HIVE_SCAN_STEP_TILES))
-                self.mover.hold(["w"], tiles(2.0))
-            else:
-                log.info("The search is stuck against something; stepping round it "
-                         "(change %.1f).", change)
-                self.mover.hold(["s"], tiles(1.0))
-                self.mover.hold([key], tiles(2 * HIVE_SCAN_STEP_TILES))
-                self.mover.hold(["w"], tiles(1.0))
-        else:
-            self._scan_ref = (key, now, 0)
+        return self._natros_hive_search(lambda tiles: tiles * 4.0 / speed)
 
     def at_own_hive(self, frame=None) -> bool:
         """True when our hive's prompt shows: "Make Honey", full bag or empty.
@@ -958,14 +718,9 @@ class Game:
         blue prompt box is read (OCR, ~2 s) and kept if it mentions making
         honey; trade requests and dispensers along the row don't.
         """
-        ends = getattr(self, "_hive_search_ends", None)
-        if ends is not None and self.control.now() > ends:
-            raise _HiveSearchTimeout
         frame = self.grab() if frame is None else frame
         if self.close_reward_popup(frame):
             frame = self.grab()
-        if vision.cannon_prompt_visible(frame):
-            self._saw_cannon = True
         if vision.make_honey_prompt_visible(frame):
             return True
         if not vision.prompt_box_visible(frame):
@@ -986,128 +741,6 @@ class Game:
         ours = "make honey" in text.lower().replace("\n", " ")
         self._last_prompt = (look, ours)
         return ours
-
-    def _sweep_row_from_ramp_end(self) -> bool:
-        """Line up on the hive wall, step out onto the pads, walk every pad.
-
-        Walks home end a few tiles off (live, Dec 22: mushroom at the red
-        cannon, clover by pad 6). Into the hive wall until it stops us takes
-        out the depth error; then along the pads one way to past the ramp end
-        and all the way back, watching for our "Make Honey". Live (dandelion,
-        Dec 22) walking along the wall itself was blocked by a hive's side
-        short of the ramp end, so the sweep runs on the pads, both ways, and
-        relies on no stop along the row.
-        """
-        speed = self.cfg.character.walkspeed
-
-        def tiles(n: float) -> float:
-            return n * 4.0 / speed
-
-        def found() -> bool:
-            if self.at_own_hive():
-                log.info("Found our hive walking the pads.")
-                return True
-            # Live (round all13, pine tree) the sweep climbed onto the red
-            # cannon's platform and then wandered behind it for two minutes.
-            # The cannon's prompt says we are at the ramp end. Live (round
-            # all14, rose) the old cannon-to-hive walk from there ended in the
-            # shop, so: back off, line up on the hive wall once and sweep the
-            # row from this end (once a search; then the sweep carries on).
-            if getattr(self, "_saw_cannon", False) and not getattr(self, "_cannon_walk_tried", True):
-                self._cannon_walk_tried = True
-                log.info("The sweep reached the red cannon; sweeping the row from the ramp end.")
-                self.mover.hold(["s"], tiles(2.0))
-                return line_up(HIVE_PAD_TILES) or sweep("a", row, HIVE_PAD_TILES)
-            return False
-
-        def line_up(depth: float) -> bool:
-            """Into the hive wall until it stops us, then out onto the pads."""
-            self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
-            if found():
-                return True
-            self.mover.hold(["s"], tiles(depth))
-            return False
-
-        def near_pad(depth: float) -> bool:
-            """Our pad's name is in view: look round here slowly, half a tile
-            at a time with a pause for the prompt, then line up once."""
-            log.info("Our hive's pad is in view; looking round here slowly.")
-            for key in ("d", "d", "a", "a", "a", "a", "d", "d"):
-                self.mover.hold([key], tiles(0.5))
-                self.control.sleep(PAD_HINT_SETTLE)
-                if found():
-                    return True
-            return line_up(depth)
-
-        def sweep(key: str, length: float, depth: float) -> bool:
-            # Live (round all11, spider) the first line-up was against the
-            # front of the red cannon's platform, some 10 studs out from the
-            # hive wall, and the whole sweep then ran in that lane, clear of
-            # the pads, past our hive. Line up again a little way in and then
-            # every hive, so a wrong line-up costs one pad, not the row.
-            walked, again = 0.0, HIVE_REALIGN_FIRST_TILES
-            steps, quiet = 0, 0
-            while walked <= length:
-                if found():
-                    return True
-                steps += 1
-                quiet -= 1
-                if steps % PAD_HINT_EVERY == 0 and quiet <= 0 and self._own_pad_in_view():
-                    quiet = PAD_HINT_QUIET
-                    if near_pad(depth):
-                        return True
-                # Live (round all13: pepper, dandelion, pine tree) a line-up
-                # past hive 1, beside the red cannon, walked into the passage
-                # behind it and the search spent its time there. Line up on
-                # the row only, and only on the a sweep: the d sweep heads for
-                # the ramp and cannon end and overshoots it from mid-row.
-                if key == "a" and again <= walked <= row:
-                    if line_up(depth):
-                        return True
-                    again += HIVE_SPACING_TILES
-                # Past the row on the a sweep a still view is the shop end.
-                if self._scan_step(key, tiles, end_of_row=key == "d" or walked > row):
-                    at_end[0] = key == "d"
-                    return False
-                walked += HIVE_SCAN_STEP_TILES
-                if getattr(self, "_scan_realign", False):
-                    self._scan_realign = False
-                    walked += STUCK_SKIP_TILES
-                    if line_up(depth):
-                        return True
-            return False
-
-        def straight_to_our_pad(depth: float) -> bool:
-            """From the ramp end, walk straight to our slot's pad and look
-            round it, before sweeping the row pad by pad (any slot, the same
-            few seconds). Then back to the ramp end for the sweep."""
-            slot = self.cfg.reconnect.hive_slot
-            along = max(0.0, HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (slot - 1) - 1.5)
-            log.info("At the ramp end; walking straight to hive %d's pad.", slot)
-            self.mover.hold(["a"], tiles(along))
-            if line_up(depth):
-                return True
-            for key in ("a", "a", "a", "a", "a", "a"):
-                self.mover.hold([key], tiles(0.5))
-                self.control.sleep(PAD_HINT_SETTLE)
-                if found():
-                    return True
-            self.mover.hold(["d"], tiles(along + 3.0))
-            return False
-
-        row = HIVE_SPACING_TILES * HIVE_COUNT + 3.0
-        at_end = [False]
-        self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
-        for depth in (HIVE_PAD_TILES, HIVE_DEPTH_STEP_TILES):
-            self.mover.hold(["s"], tiles(depth))
-            if sweep("d", row, depth):
-                return True
-            if at_end[0] and depth == HIVE_PAD_TILES and straight_to_our_pad(depth):
-                return True
-            if sweep("a", 2 * row, depth):
-                return True
-            self.mover.hold(["d"], tiles(row))   # back to the middle of the row
-        return False
 
     # --------------------------------------------------------- gathering
     def place_sprinklers(self) -> None:

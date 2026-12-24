@@ -49,6 +49,8 @@ class GatherTrip:
         self._last_pct = -1
         self._last_change = self.start
         self._last_counter = None
+        self._honey_at = self.start         # when honey was last seen coming in
+        self._no_honey = 0                  # looks in a row without
         self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
@@ -90,6 +92,7 @@ class GatherTrip:
         buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
         if buffs is not None:
             self.haste.append(int(getattr(buffs, "haste", 0)))
+        self._check_honey(frame, now)
         pct = vision.backpack_percent(frame, g.cfg.capture.backpack_offset)
         minutes = (now - g.last_convert) / 60
         if pct is None:
@@ -121,6 +124,21 @@ class GatherTrip:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
+
+    def _check_honey(self, frame, now: float) -> None:
+        """Natro's "Inactive Honey": more than 30 s without honey coming in
+        means we aren't in the field (or can't gather), however we got there.
+        Only once its text has been seen, or a hidden one would end every trip.
+        """
+        g = self.game
+        if vision.honey_coming_in(frame, few_bees=g.cfg.character.hive_bees < 25):
+            g.honey_text_seen = True
+            self._honey_at, self._no_honey = now, 0
+            return
+        self._no_honey += 1
+        if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
+                and self._no_honey >= NO_HONEY_LOOKS):
+            raise LeaveField(NO_HONEY_REASON)
 
 
 class GatherTask(Task):
@@ -208,7 +226,7 @@ class GatherTask(Task):
             game.inp.mouse_up()
             game.inp.release_all()
             try:
-                if reason not in ("stopped", "disconnected"):
+                if reason not in ("stopped", "disconnected", NO_HONEY_REASON):
                     _back_to_start(game, slot, trip.place_known, trip.saturator_at_start)
                 vision.set_view("tilted")
                 if overview:
@@ -241,6 +259,11 @@ class GatherTask(Task):
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
+        if reason == NO_HONEY_REASON:       # Natro resets instead of walking home
+            self._log_trip(game, slot, trip, reason, 0.0)
+            game.stats.add("trips without honey")
+            game.reset_character()
+            return
         # Before walking home, check we're still in the field (live, Dec 21:
         # clover's trip ended down in blue flower and the walk home from
         # clover's start spot went nowhere). In a field we fell into, its own
@@ -511,6 +534,9 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
 
 
 OFF_FIELD_REASON = "walked off the field"
+NO_HONEY_REASON = "no honey coming in"
+NO_HONEY_SECONDS = 30.0
+NO_HONEY_LOOKS = 5          # and at least this many looks, if they come slowly
 
 
 class _OffField(Exception):

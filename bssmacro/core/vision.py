@@ -70,6 +70,11 @@ def backpack_color_percent(rgb) -> tuple[int, float]:
     return int(_BP_PCTS[i]), float(d[i])
 
 
+# Natro looks 34 rows from its GetYOffset, about 21 down on andrew's screen.
+HONEY_TEXT_ROWS = 56
+HONEY_TEXT_GOLD = np.array([255, 226, 128], np.int16)
+
+
 def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
                      search_rows: int = 60, max_distance: float = 30.0) -> int | None:
     """Read how full the backpack is (0-100), or None if the meter isn't seen.
@@ -134,6 +139,19 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
             return 0
         start = None
     return None
+
+
+def honey_coming_in(frame: np.ndarray, few_bees: bool = False) -> bool:
+    """Whether the honey counter shows honey being made: the golden "(+N/sec)"
+    left of the top centre (Natro's nm_activeHoney, its colour and box; on
+    andrew's screen that text is 52-112 pixels of it). Natro takes the white
+    text on the right too for hives under 25 bees (``few_bees``)."""
+    cx = frame.shape[1] // 2
+    rows = frame[:HONEY_TEXT_ROWS].astype(np.int16)
+    gold = np.abs(rows[:, max(0, cx - 90):cx - 20] - HONEY_TEXT_GOLD).max(axis=2) <= 20
+    if gold.any():
+        return True
+    return few_bees and bool((rows[:, cx + 210:cx + 280].min(axis=2) >= 235).any())
 
 
 def pollen_counter(frame: np.ndarray) -> np.ndarray:

@@ -39,6 +39,7 @@ class QuestTask(Task):
 
     def run(self, game: "Game") -> None:
         if not game.travel(self.route):
+            game.state.mark(f"quest:{self.giver}")
             return
         game.status(f"Talking to {self.giver.replace('_', ' ')}")
         game.inp.press("e")

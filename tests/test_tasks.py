@@ -150,6 +150,7 @@ def test_honeystorm_summons_sweeps_and_waits_four_hours(make_game, clock):
 
     cfg = Config()
     cfg.collect.extras["honeystorm"] = True
+    cfg.character.move_method = "walk"     # no cannon on a blank screen
     cfg.collect.honeystorm_seconds = 10
     game = make_game(cfg, builtin_routes=True)
     task = ExtraTask("honeystorm")
@@ -171,6 +172,7 @@ def test_mondo_once_per_hour_in_the_window(make_game, clock):
 
     cfg = Config()
     cfg.collect.mondo = "kill"
+    cfg.character.move_method = "walk"     # no cannon on a blank screen
     cfg.collect.mondo_seconds = 5
     game = make_game(cfg, builtin_routes=True)
     task = MondoTask()
@@ -401,13 +403,15 @@ def _counter_text(frame):
     return frame
 
 
-def test_go_to_field_retries_once_when_not_in_a_field(make_game):
+def test_only_a_test_round_looks_whether_we_are_in_the_field(make_game):
     game = make_game(Config(), frame_fn=lambda: _counter_text(blank_frame()))
     save_route(game, "hive_to_rose")
     resets = []
     game.reset_character = lambda *a, **k: resets.append(1)
+    assert game.go_to_field("rose") and game.current_field == "rose" and len(resets) == 1
+    game.check_arrival, game.current_field = True, None
     assert not game.go_to_field("rose")
-    assert len(resets) == 4          # each travel resets first, then one after each miss
+    assert len(resets) == 3          # before each trip, and after the miss
     assert game.current_field is None
     assert not game.inp.held and not game.inp.mouse_held
 
@@ -997,6 +1001,7 @@ def test_go_to_field_counts_a_refused_sprinkler_as_a_miss(make_game):
     resets = []
     game.reset_character = lambda *a, **k: resets.append(1)
     game.read_text = lambda image: "You must be standing in a field to build a Sprinkler."
+    game.check_arrival = True
     assert not game.go_to_field("rose", sprinklers=True)
     assert game.current_field is None
     game.read_text = lambda image: "+3,807 Honey (from Rose Field)"
@@ -1020,6 +1025,7 @@ def test_go_to_field_trusts_the_flowers_over_the_counter(make_game, monkeypatch)
 
     game = make_game(Config(), frame_fn=lambda: _counter_text(blank_frame()))
     save_route(game, "hive_to_bamboo")
+    game.check_arrival = True
     game.reset_character = lambda *a, **k: None
     monkeypatch.setattr(vision, "flower_signature", lambda frame: (0.0, 20.0, 2.0))
     assert game.go_to_field("bamboo")            # counter never moves, but it's plainly bamboo
@@ -1155,30 +1161,16 @@ def test_only_the_prompt_box_is_looked_at_with_a_key_held(make_game, monkeypatch
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
 
-def test_our_own_search_only_follows_natros(make_game, monkeypatch, caplog):
+def test_a_hive_natro_wouldnt_find_means_a_reset(make_game, caplog):
+    """Natro holds a for 15 s at most and then resets; no search of our own."""
     game = make_game()
-    monkeypatch.setattr(game, "_search_for_hive", lambda tiles: True)
-    start = game.control.now()
-    assert game.find_own_hive() is True
-    assert "Natro's walk along the hives didn't find ours" in caplog.text
-    assert game.control.now() - start == pytest.approx(15, abs=0.5)         # as long as Natro looks
-
-
-def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
-    from bssmacro.core import vision
-
-    game = make_game()
-    looks = {"n": 0}
-
-    def seen(frame):
-        looks["n"] += 1
-        return looks["n"] >= 6
-
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
-    monkeypatch.setattr(game, "_natros_hive_search", lambda tiles: False)
-    assert game.find_own_hive() is True
-    keys = game.inp.pressed_keys()
-    assert keys[0] == "w" and keys.index("s") < keys.index("d")
+    game.current_field, game._travel_home = "clover", lambda field: True
+    resets, start = [], game.control.now()
+    game.reset_character = lambda: resets.append(game.control.now() - start)
+    game.return_to_hive("walk")
+    assert resets == [pytest.approx(15, abs=0.5)]
+    assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
+    assert "Couldn't walk back to the hive from clover; resetting" in caplog.text
 
 
 def test_at_own_hive_reads_other_prompt_boxes(make_game, monkeypatch):
@@ -1210,6 +1202,7 @@ def test_refused_sprinkler_mid_landing_tries_again(make_game, monkeypatch):
 
     game = make_game()
     game.cfg.gather.sprinkler = "supreme"
+    game.check_arrival = True
     monkeypatch.setattr(game, "travel", lambda *a, **k: True)
     monkeypatch.setattr(game, "in_a_field", lambda: True)
     monkeypatch.setattr(game, "place_sprinklers", lambda: None)
@@ -1224,7 +1217,8 @@ def test_refused_sprinkler_mid_landing_tries_again(make_game, monkeypatch):
 
 def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
     game = make_game()
-    monkeypatch.setattr(game, "travel", lambda route, walk=False: True)
+    game.check_arrival = True
+    monkeypatch.setattr(game, "travel", lambda route: True)
     monkeypatch.setattr(game, "field_colour", lambda name: None)
     monkeypatch.setattr(game, "in_a_field", lambda: True)
     monkeypatch.setattr(game, "reset_character", lambda: None)
@@ -1260,22 +1254,66 @@ def test_cactus_arrival_from_the_cannon(make_game, monkeypatch):
         assert there(np.clip(strip * 2.2, 0, 255))
 
 
-def test_a_lost_hive_search_gives_up_in_time(make_game, monkeypatch, caplog):
-    import logging
+def test_natros_honey_text(make_game):
+    """Natro's nm_activeHoney on andrew's screen: "(+N/sec)" shows while honey
+    comes in, and not with a bag that has just been emptied."""
+    from pathlib import Path
 
-    from bssmacro import game as game_module
+    import cv2
+
     from bssmacro.core import vision
 
-    game = make_game()
-    monkeypatch.setattr(game_module, "HIVE_SEARCH_SECONDS", 30.0)   # shorter than a full sweep
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", lambda frame: False)
-    monkeypatch.setattr(game, "read_text", lambda frame: "")
-    start = game.control.now()
-    with caplog.at_level(logging.WARNING):
-        assert game.find_own_hive() is False
-    assert "Couldn't find our hive in 30 s; resetting." in caplog.text
-    assert game.control.now() - start < game_module.HIVE_SEARCH_SECONDS + 15
-    assert game._hive_search_ends is None
+    meter = Path(__file__).parent / "data" / "meter"
+    for name, coming in (("green_45pct", True), ("red_field_89pct", True), ("overfull", True),
+                         ("cactus_empty", False), ("mountain_top_flowers_empty", False)):
+        assert vision.honey_coming_in(cv2.imread(str(meter / f"{name}.png"))[:, :, ::-1]) is coming, name
+    white = blank_frame()
+    white[30:34, white.shape[1] // 2 + 220:white.shape[1] // 2 + 230] = 255
+    assert vision.honey_coming_in(white, few_bees=True) and not vision.honey_coming_in(white)
+
+
+@pytest.mark.parametrize("seen", [True, False])
+def test_thirty_seconds_without_honey_end_the_trip(make_game, seen):
+    """Natro's "Inactive Honey". A text we have never seen may just be hidden."""
+    from bssmacro.tasks.gather import NO_HONEY_REASON, GatherTrip, LeaveField
+
+    shows = {"text": seen}
+
+    def frame():
+        f = blank_frame()
+        if shows["text"]:
+            f[30:36, f.shape[1] // 2 - 60:f.shape[1] // 2 - 40] = (255, 226, 128)
+        return f
+
+    game = make_game(Config(), frame_fn=frame)
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10, max_backpack=100))
+    for _ in range(20):                 # 40 s with it (or never)
+        game.control.sleep(2.0)
+        trip.check()
+    shows["text"] = False
+    start, left = game.control.now(), None
+    for _ in range(20):
+        game.control.sleep(2.0)
+        try:
+            trip.check()
+        except LeaveField as e:
+            left = e.reason
+            break
+    if seen:
+        assert left == NO_HONEY_REASON and 29.9 <= game.control.now() - start <= 34
+    else:
+        assert left is None
+
+
+def test_a_trip_without_honey_ends_in_a_reset(make_game, monkeypatch):
+    from bssmacro.tasks import gather
+
+    def no_honey(self, game, slot, trip):
+        raise gather.LeaveField(gather.NO_HONEY_REASON)
+
+    monkeypatch.setattr(gather.GatherTask, "_ai_gather", no_honey)
+    homes, resets = _gather_once(make_game(), "clover", "clover")
+    assert not homes and resets == [1]
 
 
 def test_an_amulet_popup_is_closed_with_keep_old(make_game):
@@ -1298,17 +1336,3 @@ def test_an_amulet_popup_is_closed_with_keep_old(make_game):
     assert not game.close_reward_popup(popup)
     assert clicks == [(x, y)]
 
-
-def test_a_walk_home_with_no_hives_in_sight_is_noted_but_still_searched(make_game, caplog, monkeypatch):
-    """Live (round all13, strawberry) a camera inside a grey wall by the shop
-    read as off the row; resetting then threw away a good walk home."""
-    import logging
-
-    game = make_game(frame_fn=lambda: blank_frame(w=2560, h=1529, value=60))
-    game.watch_blocks = True
-    swept = []
-    monkeypatch.setattr(game, "_sweep_row_from_ramp_end", lambda: swept.append(1) or True)
-    with caplog.at_level(logging.INFO):
-        assert game.find_own_hive() is True
-    assert "may have ended off the hive row" in caplog.text
-    assert swept

@@ -2053,7 +2053,7 @@ class Roamer:
 
     def run(self) -> None:
         """Walk until the trip ends (LeaveField, or a stop)."""
-        from .gather import OFF_FIELD_REASON, LeaveField
+        from .gather import NO_HONEY_REASON, OFF_FIELD_REASON, LeaveField
         # The haste reader takes a picture of its own twice a second, and the
         # keys wait for it. The last look's will do.
         speed = self.mover.speed
@@ -2066,7 +2066,7 @@ class Roamer:
             while True:
                 self.step()
         except LeaveField as leave:
-            if leave.reason not in (OFF_FIELD_REASON, "disconnected"):
+            if leave.reason not in (OFF_FIELD_REASON, NO_HONEY_REASON, "disconnected"):
                 self._go_home()
                 self._walk_out()
             x, z = self._run_on()

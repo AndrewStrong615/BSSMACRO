@@ -55,6 +55,7 @@ def test_a_good_trip_passes_all_five():
     ({"leaves": "walked off the field", "walk": [
         "Lost sight of the flowers we know: we fell, died or were moved."]},
      "stay", "fell or lost its place"),
+    ({"leaves": "no honey coming in"}, "stay", "no honey coming in, so not in the field"),
     ({"tokens": 20}, "tokens", "picked up too few tokens"),
     ({"still": 34.6}, "moving", "stood still"),
     ({"walk": ["Stuck at (1, 1); jumping free."]}, "moving", "got stuck"),
@@ -90,6 +91,16 @@ def test_a_second_try_is_the_same_visit_and_a_second_lap_isnt():
     row = score_log(lines, ["cactus"]).rows[0]
     assert len(row.visits) == 2 and row.result("arrive") is False
     assert score_log(lines, ["cactus"]).problems[0].times == 1
+
+
+def test_a_missed_trip_is_over_so_the_next_lap_is_another_visit():
+    missed = trip("cactus", 0, leaves=None, arrive=["Didn't reach cactus (x); resetting."])
+    no_cannon = trip("cactus", 0, leaves=None, arrive=[
+        "Couldn't reach the cannon after 10 tries; leaving hive_to_cactus for now."])
+    board = score_log(missed + no_cannon + trip("cactus", 9), ["cactus"])
+    assert len(board.rows[0].visits) == 3
+    assert {(p.cause, p.times) for p in board.problems} == {("missed the field", 1),
+                                                            ("never reached the cannon", 1)}
 
 
 def test_dying_to_the_coconut_crab_is_fine_but_nothing_else_is():
