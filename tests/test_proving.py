@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from bssmacro import constants
-from bssmacro.config import Config
+from bssmacro.config import BlenderSlot, Config
 from bssmacro.proving import cases, release, rounds
 from bssmacro.proving.scoreboard import CHECKS, Scoreboard, score_log
 
@@ -274,6 +275,74 @@ def test_a_failure_that_cant_be_saved_doesnt_raise(tmp_path, monkeypatch, caplog
         recorder._save(failure, ["a line"])
     assert "Couldn't save the pine tree failure" in caplog.text
     recorder.close()
+
+
+def test_a_round_leaves_the_stops_alone():
+    cfg = Config()
+    c = cfg.collect
+    c.blender, c.sticker_stack, c.ant_challenge = [BlenderSlot("oil")], "both", True
+    c.memory_match["mega"] = c.beesmas["candles"] = True
+    out = rounds.round_config(cfg, ["rose"], 3).collect
+    assert not any(out.memory_match.values()) and not any(out.beesmas.values())
+    assert not out.blender and out.sticker_stack == "off" and not out.ant_challenge
+
+
+def test_tries_stops_once_each_and_keeps_pictures(make_game, tmp_path, monkeypatch):
+    from bssmacro.engine import Engine
+    from bssmacro.state import State
+    from bssmacro.tasks import stops
+
+    from .window import Stop
+
+    pytest.importorskip("cv2")
+    monkeypatch.setattr(stops, "PROMPT_SECONDS", 0.05)
+    trips = []
+
+    def engine(cfg):
+        cfg.reconnect.enabled = False
+
+        def factory(cfg, control):
+            place = Stop(partial(make_game, builtin_routes=True), cfg)
+            game = place.game
+            game.control, game.state = control, state
+            game.ensure_hive = lambda: True
+            game.reset_character = lambda *a, **k: None
+            game.read_text = lambda image, **k: ""
+
+            def travel(name, **k):
+                trips.append(name)
+                place.ready = "treat" not in name
+                return True
+            game.travel = travel
+            return game
+        return Engine(cfg, game_factory=factory)
+
+    state = State(tmp_path / "timers.json")
+    state.mark("dispenser:wealth clock")            # on cooldown, says the timer
+    results = rounds.play_stops(Config(), ["wealth clock", "treat dispenser", "black bear"],
+                                minutes=0.5, folder=tmp_path / "s", engine_factory=engine, state=state)
+    assert results == {"wealth clock": "used", "treat dispenser": "missed", "black bear": "failed"}
+    assert sorted(set(trips)) == ["dispenser_treat dispenser", "dispenser_wealth clock",
+                                  "quest_black_bear"]
+    assert list((tmp_path / "s" / "wealth_clock").glob("full_*.png"))
+    assert json.loads((tmp_path / "s" / "stops.json").read_text())["stops"] == results
+
+
+@pytest.mark.parametrize("name", ["blender", "sticker stack", "normal", "nowhere"])
+def test_stops_that_cant_be_tried(name):
+    with pytest.raises(ValueError, match=name):
+        rounds.stops_config(Config(), [name])
+
+
+def test_every_other_stop_can_be_tried():
+    names = ["wealth clock", "blue field booster", "robo pass", "candles", "winter memory match",
+             "normal memory match", "brown bear"]
+    _, timers = rounds.stops_config(Config(), names)
+    assert timers == {
+        "wealth clock": "dispenser:wealth clock", "blue field booster": "booster:blue field booster",
+        "robo pass": "collect:robo pass", "candles": "collect:candles",
+        "winter memory match": "memory:winter", "normal memory match": "memory:normal",
+        "brown bear": "quest:brown_bear"}
 
 
 def test_a_round_needs_real_fields():

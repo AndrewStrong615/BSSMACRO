@@ -307,6 +307,19 @@ def cmd_round(args) -> int:
     return 0 if all(r.passed for r in board.rows) else 1
 
 
+def cmd_stops(args) -> int:
+    """Go to stops that aren't fields and use them, live, once each."""
+    from .proving import rounds
+
+    try:
+        results = rounds.play_stops(Config.load(args.preset), args.stops, args.minutes)
+    except ValueError as exc:
+        print(exc)
+        return 2
+    print("\n" + "\n".join(f"{name}: {came}" for name, came in results.items()))
+    return 0 if all(came == "used" for came in results.values()) else 1
+
+
 def cmd_scoreboard(args) -> int:
     """Score a round from its log: pass or fail per field, worst first."""
     from .proving.scoreboard import score_log
@@ -463,6 +476,11 @@ def main(argv: list[str] | None = None) -> int:
     rnd.add_argument("--travel", action="store_true",
                      help="only the way there and back: a few seconds in the field")
     rnd.add_argument("--hours", type=float, default=10.0, help="stop after this long at the latest")
+    stp = sub.add_parser("stops", help="go to dispensers, boosters, bears or boards and use them "
+                                       "once each, live, to try them")
+    stp.add_argument("stops", nargs="+", help="like \"wealth clock\" \"black bear\" "
+                                              "\"normal memory match\"")
+    stp.add_argument("--minutes", type=float, default=30.0, help="stop after this long at the latest")
     sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
     sco.add_argument("log", help="a log file, or a folder in data/rounds")
     sco.add_argument("fields", nargs="*", help="the fields the round was for (default: all 17)")
@@ -484,7 +502,7 @@ def main(argv: list[str] | None = None) -> int:
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
-                "replay": cmd_replay, "round": cmd_round, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
+                "replay": cmd_replay, "round": cmd_round, "stops": cmd_stops, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
                 "cases": cmd_cases, "release": cmd_release,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
