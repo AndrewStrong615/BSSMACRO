@@ -5,6 +5,7 @@ import importlib.util
 import logging
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from bssmacro import constants
@@ -456,6 +457,29 @@ def test_make_honey_prompt_detection():
     assert not vision.make_honey_prompt_visible(claim)
     assert not vision.make_honey_prompt_visible(other)
     assert not vision.make_honey_prompt_visible(blank_frame())
+
+
+def test_our_pads_empty_bag_prompt_is_ours_and_others_are_not():
+    from bssmacro.core import vision
+
+    def pad(**k):
+        return vision.draw_hive_prompt(draw_backpack(blank_frame(), 0), **k)
+    assert vision.own_hive_prompt_visible(pad(claim=False, make=True))
+    assert vision.own_hive_prompt_visible(pad(claim=False, collect=True))
+    assert not vision.own_hive_prompt_visible(pad(claim=False))     # a trade request
+    assert not vision.own_hive_prompt_visible(pad(claim=True))
+    assert not vision.own_hive_prompt_visible(np.full((1080, 1920, 3), 255, np.uint8))
+
+
+def test_the_check_for_our_own_hive_takes_no_step(make_game):
+    """Live (Dec 24, laps 6 to 8) a step toward the wall first took us off the
+    pad, no prompt showed, and the slot stayed 5 though our hive was 2."""
+    from bssmacro.core import vision
+    game = _hive_game(make_game, lambda n: vision.draw_hive_prompt(
+        draw_backpack(blank_frame(), 0), claim=False, collect=True))
+    held = []
+    game.mover.hold = lambda keys, secs: held.append(keys)
+    assert game.owns_hive_here() and not held
 
 
 def test_walk_home_finds_own_hive_along_the_row(make_game):

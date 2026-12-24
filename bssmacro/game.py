@@ -873,27 +873,25 @@ class Game:
                 return
         self.ensure_hive()
 
-    def owns_hive_here(self, looks: int = 3) -> bool:
-        """After a reset: step onto the pad and see if it is our hive.
+    def owns_hive_here(self, looks: int = 4) -> bool:
+        """After a reset: see if we stand on our own hive.
 
         Your own hive shows a blue prompt ("Make Honey", or "To Make Honey,
         Collect Pollen..." with an empty bag). Without a hive you respawn on
-        the spawn pad, where no prompt shows. Look a few times, a little
-        further onto the pad each time, before deciding there is no hive
-        (one look missed andrew's hive at dusk).
+        the spawn pad, where no prompt shows. Like Natro's atHive, look
+        without taking a step: live (Dec 24) the step onto the pad we took
+        first walked off it, so the prompt went away and the start-up kept
+        the wrong hive slot.
         """
-        speed = self.cfg.character.walkspeed
-        self.mover.hold(["w"], 1.5 * 4.0 / speed)
         frame = None
         for look in range(looks):
-            self.control.sleep(0.6)
+            if look:
+                self.control.sleep(0.6)
             frame = self.grab()
-            if vision.make_honey_prompt_visible(frame) or (
+            if vision.own_hive_prompt_visible(frame) or (
                     vision.prompt_box_visible(frame)
                     and not vision.claim_prompt_visible(frame)):
                 return True
-            if look < looks - 1:
-                self.mover.hold(["w"], 0.5 * 4.0 / speed)
         self._save_debug_frame(frame, "hive_check")
         return False
 
@@ -953,10 +951,7 @@ class Game:
             frame = self.grab()
             slot = min(HIVE_COUNT, max(1, round(
                 (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
-            # With an empty bag our pad shows "To Make Honey, Collect Pollen
-            # From Flower Fields" instead (live, Dec 23: the finder walked past
-            # our pad and kept the wrong slot); owns_hive_here takes it too.
-            if vision.make_honey_prompt_visible(frame) or (
+            if vision.own_hive_prompt_visible(frame) or (
                     owned and vision.prompt_box_visible(frame)
                     and not vision.claim_prompt_visible(frame)
                     and not vision.cannon_prompt_visible(frame)):
