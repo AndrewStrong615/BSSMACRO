@@ -691,6 +691,20 @@ def test_a_reset_that_shows_no_hive_is_done_again(make_game):
     assert resets() == 10
 
 
+@pytest.mark.parametrize("facing, away, resets", [
+    (0.14, 0.10, 1), (0.12, 0.11, 1),       # laps 23 and 17: our hive, in poor light
+    (0.09, 0.10, 3), (0.00, 0.10, 3)])      # laps 10 and 14: no hive either way
+def test_a_hive_in_poor_light_is_still_seen(make_game, monkeypatch, facing, away, resets):
+    """Live (lap 23, Dec 24) it reset eight times in front of our own hive."""
+    from bssmacro.core import vision
+    game = make_game()
+    looks = []
+    monkeypatch.setattr(vision, "hive_score", lambda f: (
+        looks.append(1), facing if len(looks) % 2 else away)[1])
+    game.reset_character()
+    assert game.inp.pressed_keys().count("r") == resets
+
+
 def test_a_hive_we_never_recognise_costs_few_resets(make_game):
     game = make_game()
     game.reset_tries = 10
