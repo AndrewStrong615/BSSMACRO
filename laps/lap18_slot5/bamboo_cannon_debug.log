@@ -1,0 +1,5 @@
+06:50:39 INFO    Travelling: hive_to_bamboo (cannon)
+06:50:46 INFO    At the cannon (try 1).
+06:51:04 WARNING Didn't reach bamboo (sprinkler refused, so not in a field); resetting.
+06:51:06 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_bamboo.png for diagnosis.
+06:51:06 INFO    Resetting to hive

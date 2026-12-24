@@ -1,0 +1,11 @@
+06:49:36 INFO    Travelling: coconut_to_hive
+06:49:38 DEBUG   Speed buffs: haste 1, walking x1.10
+06:49:39 INFO    Speed changed during a 2.4 s leg (x1.00 to x1.10); held 2.3 s.
+06:50:06 DEBUG   Not seen in 300 looks over 15.0 s, at most 0.44 s apart.
+06:50:06 INFO    Prompts on the way, none of them ours: no prompt at all.
+06:50:06 WARNING Couldn't walk back to the hive from coconut; resetting (the pollen in the bag is lost).
+06:50:07 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_coconut.png for diagnosis.
+06:50:08 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_coconut_looks.png for diagnosis.
+06:50:08 INFO    Resetting to hive
+06:50:20 INFO    Facing the hive (hive score 0.37 before turning, 0.05 after)
+06:50:22 INFO    Converting honey
