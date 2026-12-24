@@ -102,6 +102,7 @@ class Precision:
         self.shown_at: float | None = None      # when the buff bar last showed them
         self.fewer = 0                          # looks in a row that it showed fewer
         self.sets = self.marks = self.thrown = 0
+        self.full_at = -math.inf                # when we were last on the third ring of a set
         self.here: Point = 0.0, 0.0
         self.due = -math.inf                    # when we last picked up Target Practice
         self.last: tuple[float, float, float] = 0.0, 0.0, -math.inf     # ring that ended a set, and when
@@ -212,8 +213,10 @@ class Precision:
                         continue
                     r.on = now
                     got.append(r)
-                    if sum(o.on is not None for o in t.rings) == 3 \
-                            or r.colour == "purple" and self.marks_only(now):
+                    full = sum(o.on is not None for o in t.rings) == 3
+                    if full:
+                        self.full_at = now
+                    if full or r.colour == "purple" and self.marks_only(now):
                         self.last = r.x, r.z, now
         return got
 
@@ -281,6 +284,45 @@ class Precision:
         done = on + len(perm)
         lost = seen - done
         return sure * (done + (3.0 if done >= 3 else 0.8 if not lost else 0.0)) - 0.1 * (t - now)
+
+
+class Buffs:
+    """What the ability tokens we took still give us, so that we go for another
+    one only when it adds something. Revolution's gatherer passes over Melody
+    and Baby Love while they run, and Focus at its most stacks (its docs, Dec 2026).
+
+    Times are the wiki's (Ability Tokens, Dec 2026). They're counted from our
+    own pickups: what the buff bar adds is only what we got without seeing it."""
+
+    ONCE = {"baby love": 30.0, "melody": 30.0}      # seconds; a second one only starts them again
+    STACKS = {"focus": 20.0, "haste": 20.0, "red boost": 15.0, "blue boost": 15.0}
+    MOST = 10           # stacks; each token starts the time of all of them again
+    SOON = 7.0          # seconds before they run out to go for the next
+    LITTLE = 35         # priority of one that adds little: a treat's
+
+    def __init__(self, field_colour: str | None = None):
+        self.at: dict[str, float] = {}
+        self.stacks: dict[str, int] = {}
+        # A boost is for flowers of its colour, and Pineapple has next to no red
+        # ones: we took 70 red boosts there in an hour (live, Dec 24).
+        self.useless = {f"{c} boost" for c in ("red", "blue")
+                        if field_colour in ("red", "blue", "white") and c != field_colour}
+
+    def took(self, kind: str, now: float) -> None:
+        lasts = self.STACKS.get(kind)
+        if lasts is not None:
+            on = now - self.at.get(kind, -math.inf) < lasts
+            self.stacks[kind] = min(self.MOST, self.stacks[kind] + 1) if on else 1
+        self.at[kind] = now
+
+    def enough(self, kind: str, now: float) -> bool:
+        """Would another one of these add little now?"""
+        if kind in self.useless:
+            return True
+        lasts = self.ONCE.get(kind) or self.STACKS.get(kind, 0.0)
+        if now - self.at.get(kind, -math.inf) >= lasts - self.SOON:
+            return False
+        return kind in self.ONCE or self.stacks[kind] >= self.MOST
 
 
 @dataclass
