@@ -65,6 +65,7 @@ FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
+NIGHT_LEAF_PERCENT = 40.0   # leaves round us by night (cactus 63-80; the red cannon 10, blue HQ 3-9)
 
 
 
@@ -627,8 +628,12 @@ class Game:
         for i in range(3):
             if i:
                 self.control.sleep(0.3)
-            red, blue, white = vision.flower_signature(self.grab())[:3]
-            votes += min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
+            frame = self.grab()
+            red, blue, white = vision.flower_signature(frame)[:3]
+            there = min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
+            if not there and (dark := vision.night_flowers(frame)) is not None:
+                there = min(dark[:2]) >= FLOWERS_MIN_PERCENT and dark[2] >= NIGHT_LEAF_PERCENT
+            votes += there
         return votes >= 2
 
     def sprinkler_refused(self) -> bool:
