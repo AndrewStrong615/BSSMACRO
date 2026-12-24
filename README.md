@@ -78,8 +78,13 @@ Far fields (Pine Tree, Rose, Pumpkin, Cactus, Mountain Top and others) also
 have Natro's cannon paths. With **Move method** set to `cannon` (Character
 tab, the default) the macro walks from the ramp onto the red cannon, waits
 for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
-a parachute. If it can't reach the cannon it walks instead, and after three
-misses in a row it walks for the rest of the session.
+a parachute. If it can't reach the cannon it resets and tries again, up to ten
+times, as Natro does, then leaves that trip. Set **Move method** to `walk` if
+that keeps happening.
+
+Misses are handled Natro's way too. A trip with no honey coming in for 30
+seconds ends with a reset, and so does a walk home that doesn't find your hive.
+A reset empties the pollen bag.
 
 If every route runs backwards or sideways, the camera check after the reset
 picked the wrong direction: set `reset_turn_offset` (Character tab) to 4

@@ -139,7 +139,12 @@ class Scorer:
 
     def _read(self, v: Visit, at: str, level: str, text: str) -> list[Failure]:
         if text.startswith(f"Didn't reach {v.field} "):
+            if text.endswith("; resetting."):       # that trip is over; older versions tried again
+                self.visit = None
             return v.fail("arrive", "missed the field", at)
+        if text.startswith("Couldn't reach the cannon after "):
+            self.visit = None
+            return v.fail("arrive", "never reached the cannon", at)
         if text.startswith("Gathering in "):
             v.gathering = at
             v.passed("arrive")
@@ -186,6 +191,8 @@ class Scorer:
         if not reason.startswith(("stopped", "disconnected")):
             if v.seconds >= SHORT_TRIP:
                 v.passed("stay")
+        if reason.startswith("no honey coming in"):
+            return v.fail("stay", "no honey coming in, so not in the field", at)
         if reason.startswith("backpack stopped changing"):
             return v.fail("moving", "stopped collecting pollen", at)
         if reason.startswith(("backpack", "convert rule")) and v.seconds < SHORT_TRIP:

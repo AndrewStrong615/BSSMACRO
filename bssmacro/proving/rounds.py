@@ -241,6 +241,7 @@ def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
 
         engine.on_task_done = done
         engine.start()
+        engine.game.check_arrival = True    # only to score it: a real trip trusts Natro's path
         film.watch(engine.game.screen)
         deadline = time.monotonic() + hours * 3600
         try:

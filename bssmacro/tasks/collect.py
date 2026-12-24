@@ -55,6 +55,7 @@ class TimedRouteTask(Task):
 
     def run(self, game: "Game") -> None:
         if not game.travel(self.route):
+            game.state.mark(self.key)   # like Natro, not again until it's next due
             return
         game.status(f"Collecting {self.item}")
         for _ in range(3):
@@ -90,6 +91,7 @@ class BoosterTask(TimedRouteTask):
 
     def run(self, game: "Game") -> None:
         if not game.travel(self.route):
+            game.state.mark(self.key)   # like Natro, not again until it's next due
             return
         game.status(f"Using the {self.item}")
         for _ in range(3):
@@ -138,6 +140,7 @@ class ExtraTask(TimedRouteTask):
         if self.item != "honeystorm":
             return super().run(game)
         if not game.travel(self.route):
+            game.state.mark(self.key)   # like Natro, not again until it's next due
             return
         game.status("Summoning the honeystorm")
         game.inp.press("e")

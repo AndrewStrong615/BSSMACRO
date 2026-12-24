@@ -204,10 +204,6 @@ class Route:
     units: str = "studs"      # "tiles" for built-in routes
     start: str = "hive"       # "hive" (after a reset) or "field"
     builtin: bool = False
-    # Steps played once where the route ended if the arrival check fails,
-    # before the miss counts (live, bamboo's cannon glide lands short on the
-    # Blue HQ pad about a third of the time).
-    rescue: list[dict[str, Any]] = field(default_factory=list)
 
     # ---------------------------------------------------------------- io
     @classmethod
@@ -215,8 +211,7 @@ class Route:
         return cls(name=data["name"], steps=list(data.get("steps") or []),
                    recorded_walkspeed=float(data.get("recorded_walkspeed", 28)),
                    hive_slot=data.get("hive_slot"), notes=data.get("notes", ""),
-                   units=data.get("units", "studs"), start=data.get("start", "hive"),
-                   rescue=list(data.get("rescue") or []))
+                   units=data.get("units", "studs"), start=data.get("start", "hive"))
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {"name": self.name,
@@ -230,8 +225,6 @@ class Route:
         if self.start != "hive":
             d["start"] = self.start
         d["steps"] = self.steps
-        if self.rescue:
-            d["rescue"] = self.rescue
         return d
 
     def save(self, directory: Path = ROUTE_DIR) -> Path:

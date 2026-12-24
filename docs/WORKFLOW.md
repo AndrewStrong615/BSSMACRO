@@ -27,7 +27,7 @@ Keep the test folder apart from the one andrew opens. Only andrew can decide to 
 
 | Check | Fails when |
 |---|---|
-| Arrives | the first try doesn't land in the field, even if the second does |
+| Arrives | it doesn't land in the field, or never reaches the cannon. Only a round looks where it landed; a real trip trusts Natro's path |
 | Stays in | it steps off the edge, falls, dies, or leaves within 20 seconds with a "full" bag |
 | Tokens | it picks up fewer than 30 a minute. Shown as "slow"; doesn't fail the field for now |
 | Never stuck | it gets stuck, stands still over 5 s a minute, or hits 4 obstacles within 15 s |
