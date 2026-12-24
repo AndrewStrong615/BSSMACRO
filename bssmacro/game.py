@@ -75,9 +75,10 @@ CLAIM_TRIES = 4             # walks along the row for a free hive, as Natro does
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
-# Facing our hive after a reset the hive score is 0.20 or more, facing away
-# 0.10 at most (every reset of laps 1-10, day and night, Dec 23-24).
-HIVE_SEEN_SCORE = 0.15
+# The hive score of the better side after a reset: 0.12 or more in 419 of 421
+# resets (laps 1-23, Dec 23-24), and 0.10 in the two that showed no hive. At
+# 0.15 it reset eight times in a row in front of our own hive (lap 23, 0.14).
+HIVE_SEEN_SCORE = 0.115
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # Or red flowers, blue ones and leaves by how the colours compare: cactus from
 # the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
