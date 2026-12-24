@@ -28,7 +28,7 @@ steps:
 - {sleep: 100}
 - go: [w]
   tiles: 1.6
-- down: [w, space]
+- down: [space]
 - {sleep: 300}
 - up: [space]
 - {press: space}

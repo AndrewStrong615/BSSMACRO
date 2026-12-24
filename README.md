@@ -78,8 +78,13 @@ Far fields (Pine Tree, Rose, Pumpkin, Cactus, Mountain Top and others) also
 have Natro's cannon paths. With **Move method** set to `cannon` (Character
 tab, the default) the macro walks from the ramp onto the red cannon, waits
 for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
-a parachute. If it can't reach the cannon it walks instead, and after three
-misses in a row it walks for the rest of the session.
+a parachute. If it can't reach the cannon it resets and tries again, up to ten
+times, as Natro does, then leaves that trip. Set **Move method** to `walk` if
+that keeps happening. Brown Bear is always reached by cannon.
+
+Misses are handled Natro's way too. A trip with no honey coming in for 30
+seconds ends with a reset, and so does a walk home that doesn't find your hive.
+A reset empties the pollen bag.
 
 If every route runs backwards or sideways, the camera check after the reset
 picked the wrong direction: set `reset_turn_offset` (Character tab) to 4
@@ -114,6 +119,12 @@ reliable (see the README there).
 | `python -m bssmacro synth-tokens` | Make labelled frames from token icons pasted on screenshots |
 | `python -m bssmacro train-tokens` | Train the token model from those boxes (needs `pip install ultralytics`) |
 | `python -m bssmacro replay` | Score AI gather offline: token finder on labelled screenshots, walking on a pretend field |
+| `python -m bssmacro round FIELD... / --all` | Play a live test round that stops by itself, and score it |
+| `python -m bssmacro scoreboard LOG` | Pass or fail per field from a round's log, worst problem first |
+| `python -m bssmacro cases [FIELD...]` | Replay the live failures on the list |
+| `python -m bssmacro release ROUND` | Check whether the test version may become the main one |
+
+How changes are tested: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 Use `--preset path.yaml` with any command to pick a preset (default
 `data/presets/default.yaml`).
@@ -134,7 +145,7 @@ bssmacro/
     movement.py    walks in studs using your walk speed, camera control
     patterns.py    walking shapes for fights and loot (not gathering)
     routes.py      route format, playback and recorder
-  builtin_routes/  52 routes ported from Natro Macro (tile units)
+  builtin_routes/  142 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
   gui/app.py       tkinter settings window generated from config.py
 ```

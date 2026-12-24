@@ -1,13 +1,15 @@
 """The field map read from the overview camera, and the continuous walk."""
 
 import math
+import re
 from collections import deque
 
 import numpy as np
 import pytest
 
+from bssmacro.config import Config
 from bssmacro.core import vision
-from bssmacro.core.fieldmap import HALF, FieldMap
+from bssmacro.core.fieldmap import HALF, FieldMap, _planes
 from bssmacro.core.groundmosaic import GroundMosaic
 from bssmacro.core.tokens import Token
 from bssmacro.tasks.gather import GatherTrip, LeaveField
@@ -56,11 +58,32 @@ def test_the_map_finds_the_fields_edges():
         assert not m.is_safe(x, z), (x, z)
 
 
+def test_an_edge_tells_how_far_across_we_are():
+    # Held up a stud past an edge, most of the ground in sight was new to the
+    # map, and one side alone fits all along it: we never found ourselves again.
+    m = seen(field_frame(left=-40, right=40, up=30, down=-30))
+    look = field_frame(left=-90, right=0, up=30, down=-30)      # from x = 40, on the right side
+    ground, xs, ys = vision.ground_grid(vision.flatten(look))
+    x, _ = m.place((ground, xs, ys), look.shape, (0.0, 0.0), 60.0)
+    assert abs(x - 40) <= 3
+    look = field_frame(left=-90, right=90, up=90, down=-90)     # flowers all round: could be anywhere
+    ground, xs, ys = vision.ground_grid(vision.flatten(look))
+    assert m.place((ground, xs, ys), look.shape, (0.0, 0.0), 60.0) is None
+
+
 def test_the_map_is_kept_where_the_saturator_is():
     # Seen from 10 studs to the right, the same edges are 10 studs nearer or farther.
     m = seen(field_frame(left=-30, right=14), pose=(10.0, 0.0))
     assert m.is_safe(-16, 0) and m.is_safe(20, 0)
     assert not m.is_safe(-22, 0) and not m.is_safe(26, 0)
+
+
+@pytest.mark.parametrize("kind", (np.uint8, np.float32))
+def test_the_most_and_least_of_a_pictures_colours(kind):
+    part = np.random.default_rng(3).integers(0, 256, (40, 60, 3)).astype(kind)[4:30, 5:50]
+    r, g, b, most, least = _planes(part)
+    assert (np.dstack((r, g, b)) == part).all() and most.dtype == kind
+    assert (most == part.max(axis=2)).all() and (least == part.min(axis=2)).all()
 
 
 def test_a_close_up_look_doesnt_spoil_the_map():
@@ -79,6 +102,7 @@ def two_beds(h=764, w=1280, up_white=0.1, down_white=0.9, strip=(-7, 4)):
     white = rng.random((40, 60))[((zz + 80) // 4).astype(int), ((xx + 100) // 4).astype(int)] \
         < np.where(zz > 0, up_white, down_white)
     img[(img[..., 0] == 230) & ~white] = (215, 45, 40)
+    img[(img[..., 0] == 215) & (xx // 4 % 2 == 0)] = (60, 90, 215)      # they have both
     img[(zz > strip[0]) & (zz < strip[1])] = (90, 170, 97)
     return img
 
@@ -128,6 +152,27 @@ def test_grass_at_our_feet_sends_us_to_the_flowers_beside_us():
     m = seen(field_frame(left=8, right=50))
     x, z = m.nearest_safe(0, 0)
     assert 8 < x < 16
+
+
+def test_a_token_we_ran_past_between_two_checks_is_picked_up():
+    mem = TokenMemory()
+    mem.look([(10, 0, Token(0, 0, 8, "honey", 0.9))], 1.0, lambda x, z: True)
+    assert not mem.touched(13, 0, 1.2)
+    assert [s.kind for s in mem.touched(13, 0, 1.2, was=(7, 0))] == ["honey"]
+
+
+def test_the_log_counts_the_tokens_we_really_took(caplog):
+    # We took our place for where our keys lead, 5 studs from where the game had
+    # us after a turn. A quarter of the tokens taken were noticed, twice as many
+    # tokens looked like as few as before, and we turned back for the rest.
+    caplog.set_level("INFO")
+    # One trip alone swings between 48% and 77% with the seed, so three together.
+    trips = [sim.run_trip("pine tree", world=sim.World.live(), minutes=0.6, seed=s) for s in (3000, 3001, 3002)]
+    # What a Token Link or a full set of rings collects goes without us: the log can't know.
+    real = sum(t.taken - t.collected for t in trips)
+    lines = [r.getMessage() for r in caplog.records if "Trip check" in r.getMessage()]
+    logged = sum(int(re.search(r"separate tokens \d+, taken (\d+)", line)[1]) for line in lines)
+    assert len(lines) == 3 and real >= 75 and 0.55 * real <= logged <= 1.1 * real
 
 
 def test_a_token_counts_once_and_a_fake_is_dropped():
@@ -235,10 +280,10 @@ def _lost(looks):
     from types import SimpleNamespace
 
     r = SimpleNamespace(
-        flowerless=None, had_flowers=False, elsewhere=None, field="clover", signs=deque(maxlen=9), first_signs=[],
-        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS,
+        flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, fallen=None, field="clover", signs=deque(maxlen=9), first_signs=[],
+        LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS, FALLEN=Roamer.FALLEN,
         mover=SimpleNamespace(offset=(0, 0)),
-        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, on_field=lambda x, z: on[0]))
+        map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, colour="mixed", on_field=lambda x, z: on[0]))
     on = [True]
     for t, share, sign, located, on[0] in looks:
         r.map.flower_share, r.tracked_at = share, t
@@ -252,6 +297,13 @@ def test_waking_up_at_the_hive_ends_the_trip():
     _lost([(t / 5, 0.5 if t % 20 else 0.1, CLOVER, False, True) for t in range(200)])
     with pytest.raises(LeaveField):
         _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
+
+
+def test_few_flowers_where_we_know_our_place_is_not_the_hive():
+    # Used up round us, by night, on blue flower (simulator, Dec 22).
+    _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(100)])
+    with pytest.raises(LeaveField):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(150)])
 
 
 def test_falling_into_another_field_ends_the_trip():
@@ -309,15 +361,40 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     caplog.set_level("INFO")
     from bssmacro.tasks import gather
 
-    ends = []
+    ends, knew = [], []
     monkeypatch.setattr(gather, "_back_to_start",
-                        lambda game, _slot: ends.append(game.mover.offset))
+                        lambda game, _slot, known, _sat: ends.append(game.mover.offset) or knew.append(known))
     for seed in (1, 2):
         score = sim.run_trip("clover", minutes=0.5, seed=seed)
         assert score.lost == 0
     assert all(abs(x) < 6 and abs(z) < 6 for x, z in ends) and len(ends) == 2
+    assert knew == [True, True]
     said = [r.getMessage() for r in caplog.records if r.getMessage().startswith("End of trip")]
-    assert len(said) == 2 and all("saturator" in m and "known" in m for m in said)
+    assert len(said) == 2 and all("(where we landed)" not in m and "known" in m for m in said)
+
+
+@pytest.mark.parametrize("field, seed", [("cactus", 4), ("cactus", 6), ("pumpkin", 1)])
+def test_the_walk_home_starts_right_with_a_slow_screen(field, seed):
+    """Live (clover, laps 14 and 22, Dec 24) looks took up to 4 seconds: the time
+    to walk back ran out with our place unseen, and we set off 30 studs away."""
+    world = sim.World.live(see_seconds=1.0, hiccups=0.4)
+    assert sim.run_trip(field, world=world, minutes=0.3, seed=seed).astray == 0
+
+
+def test_dandelions_walk_home_starts_a_little_further_up(monkeypatch):
+    # Live (lap 7, Dec 24) from where we land it came out beside hive 1 and went
+    # in behind it; from 20 studs up or more the shop's fence stopped it (laps 5, 11).
+    from bssmacro import constants
+    from bssmacro.tasks import gather
+
+    ends = []
+    monkeypatch.setattr(gather, "_back_to_start",
+                        lambda game, _slot, known, _sat: ends.append((known, game.mover.offset)))
+    score = sim.run_trip("dandelion", world=sim.World(land=True), minutes=0.3, seed=1)
+    assert score.astray == 0 and score.lost == 0
+    (known, (x, z)), = ends
+    assert known and math.hypot(x, z) < 6
+    assert constants.FIELDS["dandelion"]["home"] == (0, 8)
 
 
 def test_the_eyes_look_on_their_own_thread():
@@ -437,7 +514,7 @@ def closer(img, times):
     return cv2.warpAffine(img, move, (w, h))
 
 
-@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5])
+@pytest.mark.parametrize("times", [1.0, 1.3, 1.8, 2.6, 3.5, 5.0])
 def test_a_camera_pushed_in_close_is_noticed(times):
     flat = field_frame(-80, 80, 80, -80)
     seen_as = vision.zooms(closer(flat, times))[0]
@@ -448,8 +525,96 @@ def test_a_camera_pushed_in_close_is_noticed(times):
         assert vision.zooms(vision.shrink(closer(flat, times), seen_as))[0] == 1.0
 
 
+@pytest.mark.parametrize("dark", [True, False])
+def test_a_honeystorms_haze_is_taken_off(dark):
+    # With nothing dark in sight, the grass went with it (spider, simulator).
+    clear = field_frame(-80, 80, 80, -80)
+    if dark:
+        clear[500:600, 450:850] = 5
+    hazy = (clear * 0.5 + np.array([255, 245, 140]) * 0.5).astype(np.uint8)
+    assert vision.clear_haze(clear) is clear
+    back = vision.clear_haze(hazy)
+    assert np.abs(back.astype(int) - clear).mean() < 12
+    m = seen(back, looks=1)
+    assert m.flower_share > 0.9 * seen(clear, looks=1).flower_share
+
+
+def test_a_close_camera_shows_as_many_flowers():
+    flat = field_frame(-80, 80, 80, -80)
+    usual = seen(flat, looks=1).flower_share
+    m = FieldMap((104, 104))
+    m.observe(vision.shrink(closer(flat, 2.6), 2.6), (0.0, 0.0), 0.0, zoom=2.6)
+    assert m.flower_share == pytest.approx(usual, rel=0.2)
+
+
+def test_a_ring_past_the_edge_isnt_run_after():
+    # Live the yellow peppers beside pepper passed for orange rings, again and again.
+    from types import SimpleNamespace
+
+    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
+    r = Roamer(game, SimpleNamespace(), "pepper", None, looker=object(), eyes=object())
+    seen(field_frame(-30, 30, 30, -30), m=r.map)
+    assert r._in_reach(0.0, 10.0) and r._in_reach(28.0, 0.0)
+    assert not r._in_reach(45.0, 0.0)
+
+
+def test_on_stump_it_steps_onto_the_rim_for_a_ring():
+    # Its purple rings mostly land there, and we left them (live, Dec 23).
+    clock = [10.0]
+    r = _walker(clock, "stump")
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    edge = max(x for x in range(0, 80) if r.map.on_field(float(x), 0.0))
+    assert r._in_reach(edge + 4.0, 0.0) and not r._in_reach(edge + 12.0, 0.0)
+    r.precision.look([(edge - 20.0, 0.0, "orange"), (edge - 10.0, 0.0, "orange"), (edge + 4.0, 0.0, "purple")],
+                     clock[0])
+    r.mover.offset = (edge - 24.0, 0.0)
+    r._plan()
+    x, z = r.path[-1]
+    assert r.precision.TOUCH > math.dist((x, z), (edge + 4.0, 0.0)) and x <= edge + r.rim
+    r.mover.offset = (edge + 1.0, 0.0)              # past the flowers on the way there
+    r._feet(1.0, clock[0])
+    r._feet(1.0, clock[0])
+    r._plan()
+    assert r.off_since is None and r.path[-1] == (x, z)
+    r.precision.throws.clear()
+    r._plan()
+    assert r.map.is_safe(*r.path[0])                # and straight back in
+    r.rim = 0.0                                     # other fields end in a drop or a wall
+    assert not r._in_reach(edge + 4.0, 0.0)
+
+
+def test_not_knowing_its_place_it_goes_back_to_where_it_did():
+    from types import SimpleNamespace
+
+    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
+    r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
+    seen(field_frame(-60, 60, 60, -60), m=r.map)
+    r.start, r.tracked_at, r.heading = (0.0, 0.0), 0.0, (0, 0)
+    r.clear, r.dim = [(-10.0, 20.0), (20.0, 4.0), (1.0, 1.0), (14.0, -14.0)], [(14.0, -14.0)]
+    r._plan()       # not the last, where it's dim, nor the one before, where we are
+    assert r.path[-1] == pytest.approx((20.0, 4.0), abs=2.0)
+    r.path = []
+    r._plan()
+    assert r.path[-1] == pytest.approx((-10.0, 20.0), abs=2.0)
+
+
 def test_plain_ground_shows_no_zoom():
     assert vision.zooms(np.full((764, 1280, 3), (80, 140, 55), np.uint8)) == [1.0]
+
+
+def test_a_field_far_below_is_not_a_close_camera():
+    # Strawberry's flowers, seen from cactus, passed for ours from close by.
+    from bssmacro.training.land import LandField
+
+    cv2 = pytest.importorskip("cv2")
+    flat = vision.flatten(LandField("clover", Config(), sim.World.live(night=0.0, storm=0.0), 1).frame())
+    h, w = flat.shape[:2]
+    small = cv2.resize(flat, None, fx=0.56, fy=0.56, interpolation=cv2.INTER_AREA)
+    far = np.tile(small, (2, 2, 1))[:h, :w]
+    near, *others = vision.zooms(far)
+    assert near == 1.0 and others == [pytest.approx(0.56, abs=0.03)]
 
 
 def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
@@ -458,9 +623,9 @@ def test_it_keeps_its_place_while_the_camera_is_close(monkeypatch):
 
     looks = []
 
-    def close_for_a_while(frame):
+    def close_for_a_while(frame, **how):
         looks.append(1)
-        flat = flatten(frame)
+        flat = flatten(frame, **how)
         return closer(flat, 1.6) if 80 < len(looks) < 160 else flat
 
     track = Roamer._track
@@ -498,18 +663,33 @@ def test_going_back_to_the_start_follows_the_map():
 
     r = Roamer.__new__(Roamer)
     clock = [0.0]
-    r.now, r.start, r.tracked_at = lambda: clock[0], None, 0.0
+    r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
-                            avoiding=False)
+                            is_safe=lambda x, z: True, avoiding=False)
 
     def step():
         clock[0] += 0.1
         r.mover.offset = r.map.nearest_safe(0, 0) if clock[0] > 1.5 else (10.0, -20.0)
 
-    r.step = step
+    r.step, r._settle, r._run_on = step, lambda: None, lambda: r.mover.offset
     r._go_home()
     assert clock[0] < 3.0
+
+
+def test_nothing_in_the_gatherer_is_defined_twice():
+    # The later one wins without a word: LATE and ASIDE each stood for two things.
+    import ast
+    from pathlib import Path
+
+    from bssmacro.tasks import roam
+    for c in ast.parse(Path(roam.__file__).read_text(encoding="utf-8")).body:
+        if isinstance(c, ast.ClassDef):
+            names = [t.id for n in c.body if isinstance(n, ast.Assign)
+                     for t in n.targets if isinstance(t, ast.Name)]
+            names += [f.name for f in c.body if isinstance(f, ast.FunctionDef)]
+            assert sorted(names) == sorted(set(names)), c.name
 
 
 def test_the_crab_is_known_by_its_eyes():
@@ -532,7 +712,8 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     assert m.avoiding and not m.is_safe(0, 0)
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
-    r.now, r.start, r.tracked_at = lambda: clock[0], (0.0, 0.0), 0.0
+    r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
@@ -546,7 +727,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
         k = min(1.0, 3.0 / max(d, 1e-6))
         r.mover.offset = x + (to[0] - x) * k, z + (to[1] - z) * k
 
-    r.step = step
+    r.step, r._settle, r._run_on = step, lambda: None, lambda: r.mover.offset
     r._go_home()
     assert math.hypot(*r.mover.offset) <= 2.5 and near[0] is False and r.dash
     assert clock[0] < 5.0
@@ -567,6 +748,7 @@ def round_field(mid, w=1280, h=764, only=None):
     return img
 
 
+@pytest.mark.live_case("stump-home-1222-trip-end")
 @pytest.mark.parametrize("mid", ((0, 0), (18, -26), (-35, 20)))
 def test_stumps_rim_says_where_its_middle_is(mid):
     x, z = vision.stump_middle(round_field(mid))
@@ -579,6 +761,7 @@ def test_too_little_rim_says_nothing():
     assert vision.stump_middle(corner) is None
 
 
+@pytest.mark.live_case("stump-home-1222-trip-end")
 def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
     # Stump, Dec 22: a wrong match put us 45 studs off for the rest of the trip.
     from types import SimpleNamespace
@@ -589,6 +772,89 @@ def test_the_rim_overrules_flowers_and_glows_that_say_otherwise():
     r.middles.append((18.0, -26.0))
     assert r._by_the_rim(SimpleNamespace(middle=None)) is None
     assert r._by_the_rim(SimpleNamespace(middle=(28.0, 14.0))) == (-10.0, -40.0)
+
+
+def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
+    # It calls 6 studs off lined up, and half the time walked at something
+    # else that glows: the walks home then started off the spot (Dec 22).
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    asked, walked = [], []
+    monkeypatch.setattr(gather, "correct_drift", lambda game: asked.append(1))
+    mover = SimpleNamespace(offset=(1.5, -7.0), jump=lambda: None,
+                            walk_to=lambda x, z: walked.append((x, z)))
+    gather._back_to_start(SimpleNamespace(mover=mover), None, True)
+    assert walked == [(0, 0)] and not asked
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False)
+    assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
+    asked.clear()
+    mover.offset = (3.0, 1.0)
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False, None)
+    assert not asked and walked[-1] == (0, 0)
+
+
+@pytest.mark.parametrize("saturator, ends", [
+    ((0.0, 0.0), (0.0, 0.0)),
+    ((17.0, 2.0), (0.0, 0.0)),      # we landed 17 studs off the usual spot: walk on to it
+    ((40.0, 0.0), (40.0, 0.0)),     # too far to walk unseen: from the saturator, like Natro
+])
+def test_with_our_place_lost_the_saturator_says_where_we_are(monkeypatch, saturator, ends):
+    """Live (clover, laps 14 and 22, Dec 24) the walk home started 30 studs off."""
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    class Mover:
+        x, z = -30.0, 6.0               # where we think we are
+        real = [-12.0, 9.0]             # where we are
+
+        @property
+        def offset(self):
+            return self.x, self.z
+
+        def jump(self):
+            pass
+
+        def walk_to(self, x, z):
+            self.real = [self.real[0] + x - self.x, self.real[1] + z - self.z]
+            self.x, self.z = x, z
+    mover = Mover()
+
+    def lines_up(game):
+        mover.real = list(saturator)
+        mover.x = mover.z = 0.0
+        return True
+    monkeypatch.setattr(gather, "correct_drift", lines_up)
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False, saturator)
+    assert mover.real == pytest.approx(ends)
+
+
+def test_the_way_out_is_the_way_in_backwards():
+    from bssmacro.tasks.roam import way_out
+
+    # In round a rock: 12 studs along its side first, then across.
+    came = [(0.0, float(z)) for z in range(13)] + [(-float(x), 12.0) for x in range(1, 31)]
+    out = way_out(came, lambda x, z: x <= -20.0)
+    assert out[0] == (-20.0, 12.0) and out[-1] == (0.0, 0.0)
+    assert len(out) == 3 and max(abs(out[1][0]), abs(out[1][1] - 12.0)) <= 1.5
+    ring = came[:13] + [(4.0, 12.0), (8.0, 8.0), (4.0, 4.0), (1.0, 7.0)] + came[8:]
+    assert way_out(ring, lambda x, z: x <= -20.0) == out        # not round it again
+    assert way_out(came, lambda x, z: True) == []               # landed in the field
+    assert way_out(came[:5] + came[25:], lambda x, z: x <= -20.0) == []     # our place jumped
+
+
+def test_jumps_on_the_way_back_to_a_landing_beside_the_field():
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    walked, jumps = [], []
+    mover = SimpleNamespace(offset=(-21.0, 12.0), jump=lambda: jumps.append(1),
+                            walk_to=lambda x, z: walked.append((x, z)))
+    gather._back_to_start(SimpleNamespace(mover=mover), None, True)
+    assert walked == [(-10.5, 6.0), (0.0, 0.0)] and len(jumps) == 2
 
 
 def test_the_crab_is_only_dodged_when_asked():
@@ -605,6 +871,461 @@ def test_the_crab_is_only_dodged_when_asked():
         r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
         return r.crabby, r.map.margin
 
-    assert on("coconut", False) == (False, 1)
+    assert on("coconut", False) == (False, 2)
     assert on("coconut", True) == (True, 2)
     assert on("clover", True) == (False, 3)
+
+
+def test_a_token_that_goes_out_of_sight_is_counted_once():
+    # Sunflower's trip report said 1,275 tokens in three minutes (Dec 22).
+    mem, tok = TokenMemory(), Token(0, 0, 8, "honey", 0.9)
+    everywhere = lambda x, z: True      # noqa: E731
+
+    def look(t, *spots):
+        mem.look([(x, z, tok) for x, z in spots], t, everywhere)
+        return sum(mem.count(s) for s in mem.spots if not s.counted and s.hits >= 2)
+
+    assert look(1.0, (10, 0)) == 0 and look(1.2, (10, 0)) == 1
+    for t in (1.4, 1.6, 1.8):
+        look(t)                                     # behind a bee
+    assert not mem.spots
+    look(2.0, (10.5, 0)), look(2.2, (10.5, 0))
+    assert mem.apart == (1, 0)
+    mem.touched(10, 0, 3.0)
+    assert mem.apart == (1, 1)
+    look(9.5, (10, 0)), look(9.7, (10, 0))          # a new one on the same spot
+    assert mem.apart == (2, 1)
+    mem.touched(10, 0, 10.0)
+    look(11.5, (10, 0))                             # walked over and still there: a sign
+    assert mem.apart == (1, 1)
+
+
+def test_the_crab_is_logged_even_when_it_isnt_dodged(caplog):
+    from types import SimpleNamespace
+
+    caplog.set_level("INFO")
+    for crabby in (False, True):
+        r = Roamer.__new__(Roamer)
+        r.crabby, r.snail_at, r.replan = crabby, float("-inf"), False
+        r.map = seen(field_frame(left=-60, right=60, up=40, down=-40))
+        look = SimpleNamespace(flat=field_frame(), crab=(640.0, 120.0))
+        r._crab(look, (0.0, 0.0), 0.0)
+        assert r.map.avoiding == crabby == r.replan
+    said = [m.getMessage() for m in caplog.records if "Coconut Crab is at" in m.getMessage()]
+    assert len(said) == 2 and "keeping away" in said[1] and "keeping away" not in said[0]
+
+
+def test_a_field_is_never_taken_to_be_bigger_than_it_is():
+    # Cactus drops into strawberry past its top edge, and with the edge hidden
+    # by light and plants the two looked like one field (Dec 22).
+    f = field_frame(left=-30, right=30, up=43, down=-20)
+    f[(f == (90, 170, 97)).all(axis=2)] = (90, 170, 97)
+    m = seen(f, m=FieldMap((60, 40)))
+    assert m.is_safe(0, 0) and m.is_safe(0, -14)
+    rows, cols = np.nonzero(m.field)
+    assert np.ptp(rows) * 2 <= 60 + 10 and np.ptp(cols) * 2 <= 60 + 10
+    assert min(np.ptp(rows), np.ptp(cols)) * 2 <= 40 + 10
+
+
+def test_once_settled_ours_isnt_swapped_for_a_field_farther_off():
+    # Cactus' flowers were used up and in pieces, so two other fields were
+    # compared, and we walked over the grass to one of them (Dec 22).
+    m = seen(two_beds(), looks=12, m=FieldMap((144, 72), None, False))
+    assert m.home[0] > HALF and m.is_safe(0, 20)
+    patch = slice(HALF + 4, HALF + 15), slice(HALF - 5, HALF + 6)
+    home, left = m.home, m.votes[patch].copy()
+    m.votes[:HALF + 15] = -1.0                  # all but one patch, which is too small
+    m.votes[patch] = left                       # to pass for a field
+    for _ in range(12):
+        m.observe(two_beds(up_white=0.2, down_white=0.95), (0.0, 75.0), 0.0)
+    assert m.home == home and m.is_safe(0, 20) and not m.on_field(0, 95)
+
+
+def test_the_edge_shows_on_one_side_when_a_plant_hides_it_on_the_other():
+    # Cactus and strawberry above it: the strip between them only showed on the
+    # right, and the box slid up to take in strawberry's first row (Dec 22).
+    m = FieldMap((132, 72), 3)
+    m.votes[:] = -1.0
+    o = HALF
+    m.votes[o - 2:o + 54, o - 30:o + 37] = 1.0      # bottom at -4, strawberry joined on top
+    m.votes[o + 34:o + 37, o + 4:o + 37] = -1.0     # the strip, where it shows: from 68 up
+    m.votes[o - 2:o + 1, o - 30:o + 4] = 0.0        # used up, or under a glow
+    assert m.is_safe(0, 58) and not m.on_field(-20, 72) and not m.is_safe(-20, 66)
+
+
+def test_the_next_fields_flowers_are_left_out():
+    # Joined to ours at one side, where a plant hides the strip between them.
+    f = two_beds(up_white=0.5, down_white=0.5, strip=(16, 20))
+    k, h = 2560 / 1280 * 0.057, 764
+    zz = (h / 2 - np.arange(h)) * k
+    whole = field_frame(left=-50, right=50, up=34, down=-34)
+    f[(zz > 15) & (zz < 21), 330:560] = whole[(zz > 15) & (zz < 21), 330:560]
+    m = seen(f, m=FieldMap((100, 50)))
+    assert m.is_safe(0, 0) and m.is_safe(0, -26)
+    assert not m.on_field(0, 30) and not m.on_field(-20, 28)
+
+
+def test_a_place_must_fit_the_edges_in_sight():
+    m = FieldMap((120, 100))
+    f = field_frame(left=-30, right=60, up=40, down=-10)
+    for _ in range(8):
+        m.observe(f, (0.0, 0.0), 0.0)
+    ground = vision.ground_grid(f)
+    assert m.agrees(ground, f.shape, (0.0, 0.0)) > 0.9
+    assert m.agrees(ground, f.shape, (2.0, -2.0)) > 0.9      # give or take a little
+    assert m.agrees(ground, f.shape, (0.0, 34.0)) < 0.55
+    inside = vision.ground_grid(field_frame(left=-90, right=90, up=60, down=-60))
+    assert m.agrees(inside, f.shape, (15.0, 15.0)) > 0.55     # no edge in sight: can't tell
+
+
+def test_fast_walking_keeps_farther_from_the_edge():
+    m = seen(field_frame())
+    before = m.safe.sum()
+    m.keep_off(m.margin + 1)
+    assert m.safe.sum() < before and m.is_safe(0, 0)
+
+
+def test_a_drop_in_haste_is_believed_when_the_walking_shows_it():
+    from types import SimpleNamespace
+
+    from bssmacro.core.buffs import SpeedBuffs
+
+    said, denied = [], []
+    speed = SimpleNamespace(doubt=SpeedBuffs(0), buffs=SpeedBuffs(8), walkspeed=33.0,
+                            believe=lambda: said.append(1), deny=lambda: denied.append(1))
+    r = Roamer.__new__(Roamer)
+    r.mover, r.slow = SimpleNamespace(speed=speed), 0
+    assert r._slowed(1.0) and r._slowed(0.55) and r._slowed(0.95) and not said
+    assert len(denied) == 2             # as fast as ever: a misread
+    assert r._slowed(0.55) and r._slowed(0.6) and said == [1]
+    speed.doubt = None
+    assert not r._slowed(0.5)
+
+
+def _dim_roamer():
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    r.tracked, r.tracked_at, r.closed_at, r.lost_from, r.dim = True, 0.0, float("-inf"), None, []
+    r.flowerless, r.had_flowers, r.signs, r.first_signs = None, True, [], []
+    r.map = SimpleNamespace(flower_share=0.0)
+    return r
+
+
+def test_a_spot_where_the_camera_closes_in_and_loses_us_is_kept_off():
+    r = _dim_roamer()
+    for i in range(20):                         # close, but we still know our place
+        r._dims(3.0, (5.0, 5.0), i * 0.1)
+    assert not r.dim
+    r.tracked = False
+    for i in range(20, 60):
+        r._dims(3.0, (i - 20.0, 5.0), i * 0.1)
+    assert r.dim == [(0.0, 5.0)] and r._is_dim(3, 5) and not r._is_dim(9, 5)
+    r = _dim_roamer()
+    r.tracked = False
+    for i in range(40):                         # lost with the camera where it should be
+        r._dims(1.0, (0.0, 0.0), i * 0.1)
+    assert not r.dim
+
+
+def test_another_fields_flowers_end_the_trip_wherever_we_think_we_are():
+    # Cactus, Dec 23: in strawberry from 00:57:44 to 00:58:46, and every few
+    # seconds the place it took itself for lay on cactus' map again.
+    from collections import deque
+
+    from bssmacro.tasks.gather import LeaveField
+    r = _dim_roamer()
+    r.map.flower_share, r.map.restarts, r.map.on_field = 0.4, 0, lambda x, z: True
+    r.map.colour = "mixed"
+    r.signs, r.elsewhere, r.fallen, r.golds, r.field = deque(maxlen=9), None, None, [], "cactus"
+    r.mover = type("M", (), {"offset": (0.0, 0.0)})
+    for i in range(30):
+        r._lost(0.4, True, i * 0.3)
+    r.tracked_at = 9.0
+    for i in range(40):                     # one look here and there still says little
+        r._lost(0.98 if i % 3 == 0 else 0.4, False, 9.0 + i * 0.1)
+    with pytest.raises(LeaveField):
+        for i in range(40):
+            # Every tenth look seems to fit, and every fourth tells nothing.
+            r._lost(None if i % 4 == 0 else 0.98, i % 10 == 9, 13.0 + i * 0.3)
+    assert i * 0.3 < 8.0
+
+
+def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
+    # Mushroom, Dec 22: ended twice in three trips, one of them on the field.
+    from bssmacro.tasks.gather import LeaveField
+
+    def ends(zoom):
+        r, t = _dim_roamer(), 0.0
+        r.tracked = False
+        while t < 30:
+            r._dims(zoom, (0.0, 0.0), t)
+            try:
+                r._lost(None, False, t)
+            except LeaveField:
+                return t
+            t += 0.1
+        return None
+
+    assert 5.0 <= ends(1.0) < 5.3
+    assert 10.0 <= ends(3.4) < 10.3
+
+
+def _walker(clock, field="mushroom", walkspeed=33.0):
+    """A walker on a wide open field whose clock and steps we set by hand."""
+    from types import SimpleNamespace
+
+    from bssmacro.config import Config
+
+    keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
+    game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
+                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
+    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0, stayed=0.0), field, None, looker=object(), eyes=object())
+    seen(field_frame(-60, 60, 60, -60), m=r.map)
+    r.start, r.tracked_at = (0.0, 0.0), 0.0
+    return r
+
+
+def test_walking_in_from_beside_the_field_is_no_step_off_it(caplog):
+    from types import SimpleNamespace
+
+    from bssmacro.core import vision
+
+    caplog.set_level("INFO")
+    r = _walker([0.0])
+    r.game.stats = SimpleNamespace(add=lambda what: None)
+    r.counters = SimpleNamespace(trips=0)
+    grass, flowers = vision.OFF_FIELD_SCORE + 1, 0.0
+
+    def feet(at, *scores):
+        r.mover.offset, r.tracked = at, True
+        for s in scores:
+            r._feet(s, 0.0)
+
+    feet((0.0, 75.0), grass, grass)         # the way there ended below the field
+    assert "Landed beside the field" in caplog.text and "Off the field" not in caplog.text
+    assert r.counters.trips == 0 and r.replan
+    feet((0.0, 0.0), flowers, flowers)
+    feet((0.0, 75.0), grass, grass)         # and this time we did walk off it
+    assert "Off the field at (0, 75)" in caplog.text and r.counters.trips == 1
+
+
+def test_haste_the_buff_bar_doesnt_show_is_seen_in_our_steps():
+    from types import SimpleNamespace
+
+    r = Roamer.__new__(Roamer)
+    shown = [1.0]
+    r.mover, r.unread = SimpleNamespace(speed=lambda: shown[0]), (1.0, 1.0, 0.0)
+    assert r._factor() == 1.0
+    assert r._hasty(1.8) and r._factor() == 1.0         # once can be anything
+    assert r._hasty(1.9) and r._factor() == 1.8
+    assert not r._hasty(1.0) and r._factor() == 1.8
+    shown[0] = 1.8                                      # now it shows: not twice over
+    assert r._factor() == 1.8
+
+
+def test_only_a_late_picture_stops_us_near_an_edge():
+    # Any picture over 0.3 s old did, and at 3 to 4 a second they all get that
+    # old: 7 seconds a minute of standing still near sunflower's edges.
+    clock = [10.0]
+    r = _walker(clock)
+    r._run_on = lambda: (0.0, 0.0)
+    r.tracked = True
+    r.heading, r.turned = (1, 0), 9.0
+    r.path = [(12.0, 0.0)]
+    r._clear_ahead = lambda studs=9.0: studs < 0.5      # an edge right ahead
+    for old, held in ((0.4, {"d"}), (1.0, set())):
+        r.looked_before = clock[0] - old
+        r._steer()
+        assert r.held == held, old
+
+
+def test_it_turns_where_the_leg_ends_however_short_the_leg_was():
+    clock = [10.0]
+    r = _walker(clock)
+    r._run_on = lambda: (0.0, 0.0)
+    # Just turned right, and the token beside us is now straight up: go up now,
+    # not once this heading has been held long enough.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(0.0, 12.0)]
+    r._steer()
+    assert r.heading == (0, 1)
+    # Still well to the right of us as well as up: that can wait a moment.
+    r.heading, r.turned = (1, 0), clock[0] - 0.05
+    r.path = [(8.0, 12.0)]
+    r._steer()
+    assert r.heading == (1, 0)
+
+
+@pytest.mark.parametrize("late", [0.0, 0.1, 0.16])
+def test_it_learns_how_late_the_picture_shows_a_key(late):
+    clock = [0.0]
+    r = _walker(clock)
+    steps, x, z = [(0.0, 0.0, 0.0)], 0.0, 0.0
+    for i in range(1, 600):                     # turn a corner every 0.4 s, for 18 s
+        t = i * 0.03
+        way = ((1, 0), (0, 1), (-1, 0), (0, -1))[int(t / 0.4) % 4]
+        x, z = x + way[0] * 33 * 0.03, z + way[1] * 33 * 0.03
+        steps.append((t, x, z))
+        r.trail.append((t, x, z))
+        r.keys_at = t - t % 0.4
+        if i % 4 == 0:
+            then = min(steps, key=lambda s: abs(s[0] - (t - late)))
+            r._how_late(t, then[1:])
+    assert r.late == pytest.approx(late, abs=0.021)
+
+
+def test_how_fast_we_walk_shows_through_a_turn():
+    # Looks 0.33 s apart seldom lie on one leg, so a misread haste was never
+    # put right by the walking, and four fields were lost (simulator).
+    r = Roamer.__new__(Roamer)
+    r.late = 0.1
+    # Our steps: right at 50 studs a second until t = 0.2, then up.
+    r._gone_at = lambda t: (50.0 * min(t, 0.2), 50.0 * max(0.0, t - 0.2))
+    was = (0.1, 0.0, 0.0)
+    a, b = r._gone_at(0.0), r._gone_at(0.3)
+    went = b[0] - a[0], b[1] - a[1]
+    assert r._how_fast(was, 0.4, went) == pytest.approx(1.0)
+    assert r._how_fast(was, 0.4, (went[0] * 0.6, went[1] * 0.6)) == pytest.approx(0.6)
+    assert r._how_fast(was, 0.4, (went[0], 0.0)) is None         # slid along a wall
+    assert r._how_fast(was, 0.9, went) is None and r._how_fast(None, 0.4, went) is None
+
+
+def test_rings_arent_placed_while_we_dont_know_our_place(monkeypatch):
+    # They were put 10 studs off, passed for another throw, and we ran there.
+    from bssmacro.tasks.choose import Precision
+
+    walk, lost = [], []
+    seen, look, track = Roamer._seen, Precision.look, Roamer._track
+
+    def _track(self, view):
+        track(self, view)
+        if int(view.at) % 3 == 0:
+            self.tracked = False
+
+    def _seen(self, view):
+        walk[:] = [self, view]
+        seen(self, view)
+
+    def _look(self, found, now, in_view=None):
+        if walk[1].rings and not walk[0].tracked:
+            lost.append(found)
+            assert in_view is None      # nor can we tell that one is gone
+        return look(self, found, now, in_view)
+
+    monkeypatch.setattr(Roamer, "_seen", _seen)
+    monkeypatch.setattr(Precision, "look", _look)
+    monkeypatch.setattr(Roamer, "_track", _track)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    assert lost and not any(lost)
+
+
+def test_the_way_to_a_ring_starts_where_a_key_takes_hold(monkeypatch):
+    # Planned from where we were, its first corner lay behind us by the time the
+    # game acted on it, and we zigzagged to every ring (simulator, Dec 23).
+    from bssmacro.tasks.choose import Precision
+
+    walk, off = [], []
+    go, plan = Roamer._go_for_rings, Precision.plan
+
+    def _go(self, here):
+        walk[:] = [self]
+        return go(self, here)
+
+    def _plan(self, here, *rest):
+        order = plan(self, here, *rest)
+        if order:
+            off.append(math.dist(here, walk[0]._run_on()))
+        return order
+
+    monkeypatch.setattr(Roamer, "_go_for_rings", _go)
+    monkeypatch.setattr(Precision, "plan", _plan)
+    sim.run_trip("spider", world=sim.World.live(), minutes=0.6, seed=3000)
+    assert off and max(off) < 0.01
+
+
+def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
+    # Even when zooming out does nothing.
+    from bssmacro.training import land
+
+    closer = land.LandField._closer
+    monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
+    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6000)
+    assert score.taken >= 15 and score.rings >= 3 and not score.left
+
+
+def test_the_fields_middle_shows_from_two_of_its_edges():
+    m = FieldMap((80, 60))
+    row, col = m.cell(10.0, -20.0)          # its middle, in studs from where we landed
+    m.votes[row - 22:row + 23, col - 30:col + 31] = -1.0
+    m.home = row, col
+    m.votes[row - 15:row + 15, col - 20:col + 20] = 1.0
+    x, z = m.lies()
+    assert abs(x - 10.0) <= 2.0 and abs(z + 20.0) <= 2.0
+    m.votes[:, col + 5:] = 0.0              # the right and the upper part not seen
+    m.votes[row + 5:] = 0.0
+    m._field = None
+    x, z = m.lies()
+    assert abs(x - 10.0) <= 2.0 and abs(z + 20.0) <= 2.0
+    m.votes[:, :col - 15] = 0.0             # nor the left one: it could lie anywhere that way
+    m._field = None
+    x, z = m.lies()
+    assert x is None and abs(z + 20.0) <= 2.0
+
+
+def _lying(r, kind, x, z):
+    from bssmacro.tasks.roam import Spot
+
+    r.memory.spots.append(Spot(x, z, kind, 0.9, r.now(), r.now(), hits=3))
+    return r.memory.spots[-1]
+
+
+def test_rings_come_before_a_token_link_and_the_last_one_gets_a_second():
+    """andrew, Dec 23: finish the rings before anything else, stay a second at
+    the last one for the tokens there, and only then go on."""
+    clock = [10.0]
+    r = _walker(clock)
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    link = _lying(r, "token link", -20.0, 0.0)
+    r.precision.look([(12.0, 0.0, "orange"), (24.0, 0.0, "orange"), (24.0, 14.0, "purple")], clock[0])
+    r._plan()
+    assert len(r.targets) == 3 and r.goal is None
+    for was, here in (((0, 0), (12, 0)), ((12, 0), (24, 0)), ((24, 0), (24, 14))):
+        clock[0] += 0.4
+        assert r.precision.walked(was, *here, clock[0])
+    r.mover.offset, r.held = (24.0, 14.0), {"w"}
+    held = []
+    r._keys = held.append
+    r._plan()
+    assert r.path == [] and r.goal is None
+    r._go()
+    assert held == [set()]                          # stands on it
+    r.held, r.last_step, r.trip.idle, r.trip.stayed = set(), clock[0] - 0.2, 0.0, 0.0
+    r._count()
+    assert r.trip.idle == 0.0 and r.trip.stayed == pytest.approx(0.2)       # as it means to
+    honey = _lying(r, "honey", 28.0, 18.0)
+    r._plan()
+    assert r.goal is honey                          # or takes what lies right there
+    clock[0] += 1.1
+    r.memory.spots.remove(honey)
+    r._plan()
+    assert r.goal is link
+
+
+def test_it_turns_off_for_target_practice_or_a_link_at_once():
+    r = _walker([10.0])
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    boost = _lying(r, "red boost", 14.0, 0.0)
+    r._plan()
+    assert r.goal is boost
+    _lying(r, "focus", -12.0, 0.0)
+    r._plan()
+    assert r.goal is boost                          # about as good: keep to it
+    link = _lying(r, "token link", -12.0, 4.0)
+    r._plan()
+    assert r.goal is link
+    target = _lying(r, "target practice", 0.0, 12.0)
+    r._plan()
+    assert r.goal is target

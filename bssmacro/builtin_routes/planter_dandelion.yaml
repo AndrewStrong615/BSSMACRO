@@ -1,0 +1,18 @@
+# Ported from Natro Macro's path "gtp-dandelion.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_dandelion
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {turn: 1}
+- go: [s]
+  tiles: 39
+- {turn: -3}
+- go: [w]
+  tiles: 51
+- go: [d]
+  tiles: 6
+- go: [s]
+  tiles: 9

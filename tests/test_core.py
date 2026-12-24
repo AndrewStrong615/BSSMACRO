@@ -6,7 +6,7 @@ import pytest
 
 from bssmacro import constants
 from bssmacro.config import Config, FieldSlot
-from bssmacro.core import vision
+from bssmacro.core import honey, vision
 from bssmacro.core.control import Control, StopRequested
 from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
@@ -148,10 +148,10 @@ def test_route_save_load_and_scaled_play(tmp_path, control, clock):
     mover = Mover(inp, control, walkspeed=40)
     t0 = clock.t
     loaded.play(mover, walkspeed=40)
-    # Hold and timeline are halved at double speed; the wait is not.
+    # Hold and timeline are halved at double speed; the wait is not. Presses
+    # and turns take no time.
     elapsed = clock.t - t0
-    expected = 10 / 40 + 0.5 + 0.5 + 0.5 + 0.5
-    assert elapsed == pytest.approx(expected, abs=0.4)
+    assert elapsed == pytest.approx(10 / 40 + 0.5 + 0.5 + 0.5, abs=0.01)
     keys = inp.pressed_keys()
     assert keys.count("e") == 2 and keys.count(",") == 2 and "a" in keys
     assert not inp.held
@@ -387,6 +387,36 @@ def test_prompt_box_over_the_counter_hides_it():
     assert (m == vision.COUNTER_HIDDEN).any()
 
 
+_HONEY_DIR = Path(__file__).parent / "data" / "honey"
+
+
+def _honey_frame(name):
+    """A live picture of the honey counter's box, back in its place."""
+    cv2 = pytest.importorskip("cv2")
+    box = cv2.imread(str(_HONEY_DIR / f"{name}.png"))[..., ::-1]
+    size = {40: (1529, 2560), 30: (1146, 1920)}[box.shape[0]]
+    f = np.zeros((*size, 3), dtype=np.uint8)
+    honey.honey_box(f)[:] = box
+    return f
+
+
+@pytest.mark.parametrize("name", ["136782923759", "95583484504", "101975983550",
+                                  "111996348279", "103356203702"])
+def test_honey_counter_reads_live_pictures(name):
+    assert honey.honey_total(_honey_frame(name)) == int(name)
+
+
+def test_honey_counter_partly_hidden_is_not_a_smaller_number():
+    assert honey.honey_total(_honey_frame("hidden")) is None
+    f = _honey_frame("136782923759")
+    honey.honey_box(f)[:, :25] = 90                    # the first two digits covered
+    assert honey.honey_total(f) is None
+    f = _honey_frame("136782923759")
+    honey.honey_box(f)[:, 68:101] = 90                 # a whole group in the middle
+    assert honey.honey_total(f) is None
+    assert honey.honey_total(np.zeros((1529, 2560, 3), dtype=np.uint8)) is None
+
+
 _METER_DIR = Path(__file__).parent / "data" / "meter"
 
 
@@ -421,3 +451,27 @@ def test_pineapple_sky_round_the_counter_is_not_a_prompt():
         masks.append(vision.pollen_counter(f))
     assert not (masks[0] == vision.COUNTER_HIDDEN).any()
     assert vision.counter_changed(masks[0], masks[1])
+
+
+def test_a_leg_whose_speed_changes_is_shortened_and_logged(control, clock, caplog):
+    """Live (pine tree, rounds all11/all16) haste built 0->3 during the long
+    w legs of the walk home. The leg counts distance as it goes and says so."""
+    import logging
+
+    t0 = clock.t
+    mover = Mover(FakeInput(), control, walkspeed=28,
+                  speed=lambda: 1.0 if clock.t - t0 < 5.0 else 1.3)
+    with caplog.at_level(logging.INFO):
+        mover.hold(["w"], 10.0)
+    held = clock.t - t0
+    assert 5.0 + 5.0 / 1.3 - 0.2 <= held <= 5.0 + 5.0 / 1.3 + 0.2
+    assert "Speed changed during a 10.0 s leg (x1.00 to x1.30)" in caplog.text
+
+
+def test_a_steady_leg_says_nothing(control, caplog):
+    import logging
+
+    mover = Mover(FakeInput(), control, walkspeed=28, speed=lambda: 1.2)
+    with caplog.at_level(logging.INFO):
+        mover.hold(["w"], 6.0)
+    assert "Speed changed" not in caplog.text

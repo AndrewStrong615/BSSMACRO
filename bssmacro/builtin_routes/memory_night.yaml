@@ -1,0 +1,137 @@
+# Ported from Natro Macro's path "gtc-nightmm.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: memory_night
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 31.5
+- go: [a]
+  tiles: 9
+- go: [s]
+  tiles: 9
+- go: [a]
+  tiles: 58.5
+- go: [w]
+  tiles: 49.5
+- go: [a]
+  tiles: 3.375
+- go: [w]
+  tiles: 36
+- go: [d]
+  tiles: 54
+- go: [s]
+  tiles: 54
+- go: [d]
+  tiles: 58.5
+- go: [a]
+  tiles: 3
+- go: [w]
+  tiles: 57
+- go: [a]
+  tiles: 16
+- go: [w]
+  tiles: 3
+- go: [a]
+  tiles: 8
+- go: [d]
+  tiles: 3.6
+- go: [w]
+  tiles: 41
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 8.8
+- {turn: 2}
+- go: [w]
+  tiles: 25.6
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 5
+- {turn: 1}
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 5
+- {turn: 1}
+- go: [w, a]
+  tiles: 1.5
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 2.5
+  - go: [w, a]
+    tiles: 2.5
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 5
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w, d]
+    tiles: 2
+  - go: [w]
+    tiles: 3
+- {turn: 1}
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w, a]
+    tiles: 2.5
+  - go: [w]
+    tiles: 2
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 5
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 4
+- {turn: 1}
+- go: [w]
+  tiles: 2
+- jump: 1400
+  steps:
+  - go: [w]
+    tiles: 8
+- go: [w]
+  tiles: 4
+- go: [w, a]
+  tiles: 8
+- go: [d]
+  tiles: 7
+- {turn: -2}
+- go: [s, d]
+  tiles: 3
+- go: [d]
+  tiles: 10
+- go: [w, d]
+  tiles: 6
+- jump: 1400
+  steps:
+  - go: [w, d]
+    tiles: 3
+  - go: [d]
+    tiles: 1
+- {sleep: 500}

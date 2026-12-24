@@ -1,15 +1,20 @@
-# hive_to_dandelion walked backwards. Natro's own return path (wf-dandelion.ahk)
-# missed the hive row from andrew's hive slot live (Dec 21), so this one
-# retraces the way in to the ramp spot, then steps down to the hive pads,
-# where find_own_hive walks along the row to our hive.
+# Ported from Natro Macro's path "wf-dandelion.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
 name: dandelion_to_hive
 units: tiles
 start: field
 steps:
 - {turn: 2}
+- go: [w]
+  tiles: 13.5
 - go: [d]
-  tiles: 14
-- go: [w, d]
-  tiles: 39
+  tiles: 42
+- go: [w]
+  tiles: 28
 - go: [s]
-  tiles: 5
+  tiles: 1.5
+- go: [d]
+  tiles: 35
+- go: [s]
+  tiles: 2.7

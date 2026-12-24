@@ -1,0 +1,28 @@
+name: tests
+on:
+  pull_request:
+    branches: [main, test]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements-dev.txt
+      # The pictures the live cases replay; each is fetched only when a test opens it.
+      - run: git fetch --depth 1 --filter=blob:none origin +claude/live-frames:refs/remotes/origin/claude/live-frames
+      - run: python -m pytest -q -n auto
+  release:
+    # main is what andrew's copy updates from: only a proven test version goes in.
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python -m bssmacro release --check

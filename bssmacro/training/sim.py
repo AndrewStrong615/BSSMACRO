@@ -37,7 +37,8 @@ import numpy as np
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core import vision
+from ..core import buffs, vision
+from ..core.buffs import SpeedBuffs
 from ..core.control import Control
 from ..core.input import FakeInput
 from ..core.routes import RouteBook
@@ -46,9 +47,10 @@ from ..core.tokens import Token, TokenDetector, priorities_for
 
 log = logging.getLogger(__name__)
 
-W, H = 640, 360                 # the pretend window: small, so looks are cheap
+W, H = 640, 382                 # the pretend window: small, so looks are cheap
 STUDS_PER_PIXEL = 0.057 * 4     # the overview camera's scale at this width
 ANCHOR = vision.VIEWS["overview"]["player"]
+ASTRAY = 6.0                    # studs beside its start from which a walk home misses the hive row
 VALUABLE = 70                   # priority from which a token counts as one it must take
 
 # What drops, by weight: mostly honey and treats, some boosts and marks.
@@ -69,16 +71,47 @@ class World:
     look_seconds: float = 0.35      # time one look takes the token finder
     grab_seconds: float = 0.05      # time one screenshot takes
     see_seconds: float = 0.11       # time the walk's look at one takes, on its own thread
+    think_seconds: float = 0.0      # ... and the walk then takes to find its place in it, doing nothing else
     bees: int = 0                   # bees flying round us that can pass for tokens
     bee_share: float = 0.15         # how often a look takes each of them for one
     aim_error: float = 0.5          # std dev of a token's measured position
     speed_error: float = 0.04       # we really walk up to this much faster or slower
     arrival_error: float = 5.0      # how far from the middle the route may leave us
+    haste: int = 0                  # stacks of haste we have all along
+    haste_every: float = 0.0        # ... or from none, a stack every so many seconds, then none again
+    haste_unseen: float = 0.0       # share of the time the buff bar doesn't show it
     walls: str = "random"           # sides with a wall (letters of "wasd"), or "random"
     signs: int = 0                  # things that look like tokens but can't be picked up
     hidden: float = 0.0             # chance that a look can't see the saturator
     ring: float = 0.0               # studs out at which blue lights circle the saturator, 0 = none
     obstacle: float = 0.0           # radius of something solid in the field (the stump), 0 = none
+    # Only on the traced fields (``land``), from here on.
+    land: bool = False              # the real fields with what lies round them, see lands.py
+    key_lag: float = 0.0            # time from a key press until the game moves us
+    beside: float = 0.0             # land this far outside the field at most, where a way in is
+    about: float = 0.0              # ... and that near the route's usual end, if one is so near (live: 30)
+    missed: str = ""                # the field the route really ends in, if it isn't the right one
+    picture_lag: float = 0.0        # how old a screenshot is when we get it
+    near: float = 1.0               # how many times too close the camera stands until we zoom out
+    hiccups: float = 0.0            # share of looks that take up to a second longer
+    night: float = 0.0              # share of trips in the dark
+    storm: float = 0.0              # share of trips with a honeystorm's haze for a while
+    precise: bool = False           # a gifted Precise Bee: Target Practice tokens throw rings
+    # Rings as filmed (Revolution's IntelliPepper video of Dec 3, ten pictures a second).
+    ring_life: float = 2.5          # seconds each ring stays
+    ring_gap: float = 0.1           # seconds between one ring and the next
+    ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
+    ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
+    ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
+
+    @classmethod
+    def live(cls, **changes) -> "World":
+        """As close to the live rounds of Dec 22 as we know how."""
+        return dataclasses.replace(
+            cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
+                grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
+                key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1,
+                ring_throw=22.0, ring_apart=22.0, ring_gap=0.25, ring_hidden=0.25), **changes)
 
 
 @dataclass
@@ -92,6 +125,7 @@ class _Drop:
     seen: bool = False
     reach: bool = False
     taken: bool = False
+    collected: bool = False         # ... by a Token Link or a full set of rings, not walked to
 
 
 @dataclass
@@ -107,12 +141,26 @@ class Score:
     standing: float = 0.0           # seconds not moving
     stops: int = 0                  # times all walking keys came up
     turns: int = 0                  # changes of direction
+    backs: int = 0                  # ... that turned us back the way we came
     in_view: int = 0
     seen: int = 0
     taken: int = 0
+    collected: int = 0              # ... of them by a Token Link or a full set of rings, not walked to
     valuable_seen: int = 0
     valuable_taken: int = 0
     missed: Counter = field(default_factory=Counter)
+    left: int = 0                   # trips that fell off, or were off the field for 2 s on end
+    false_alarms: int = 0           # trips given up while still on the field
+    points: float = 0.0             # priority of every token taken, added up, in hundreds
+    aimless: float = 0.0            # seconds walking without a token or ring to go to
+    sets: int = 0                   # times three rings were thrown
+    full_sets: int = 0              # ... and we were on all three: a stack of Precision
+    marks: int = 0                  # ... and only on the purple one: a Precise Mark
+    rings: int = 0                  # rings we were on
+    stack_seconds: float = 0.0      # stacks of Precision times how long we had them
+    ten_seconds: float = 0.0        # seconds with all ten
+    astray: int = 0                 # walks home begun from the wrong spot
+    story: list = field(default_factory=list)       # what went wrong, trip by trip
 
     def add(self, other: "Score") -> None:
         for f in dataclasses.fields(self):
@@ -142,6 +190,16 @@ class Score:
     def walls_per_minute(self) -> float:
         return self.walls_hit / (self.seconds / 60) if self.seconds else 0.0
 
+    def purpose(self) -> str:
+        """How well it went for the best things, for :func:`gathering`."""
+        minutes = max(self.seconds / 60, 1e-9)
+        return (f"{self.points / minutes:10.1f} {self.taken / minutes:10.1f} {self.right_tokens:5.0f}% "
+                f"{self._share(self.aimless, self.seconds):7.0f}% "
+                f"{self.turns / minutes:9.0f} {self.backs / minutes:9.0f} {self.sets / minutes:8.1f} "
+                f"{self._share(self.full_sets, self.sets):8.0f}% {self._share(self.marks, self.sets):5.0f}% "
+                f"{self.stack_seconds / max(self.seconds, 1e-9):10.1f} "
+                f"{self._share(self.ten_seconds, self.seconds):6.0f}%")
+
     def line(self) -> str:
         return (f"{self.right_tokens:5.0f}% {self.sees:5.0f}% {self.takes:5.0f}% "
                 f"{self.off_field_share:6.1f}% {self.walls_per_minute:6.2f} {self.lost:5d} "
@@ -155,8 +213,12 @@ HEADER = f"{'':22s} right  sees takes offfield walls/min lost still stops/min"
 class PretendField(TokenDetector):
     """The world, the clock, the screen and the token finder in one."""
 
+    DROPS = DROPS
+
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
-        self.cfg, self.world, self.rng = cfg, world, random.Random(seed)
+        self.cfg, self.world, self.rng, self.seed = cfg, world, random.Random(seed), seed
+        self.name = name
+        self.arrived = True             # been on the field yet?
         rng = self.rng
         w, d = constants.FIELDS[name]["size"]
         if rng.random() < 0.5:          # routes face either way
@@ -165,19 +227,23 @@ class PretendField(TokenDetector):
         e = world.arrival_error
         # The true position is measured from the field's middle; the macro
         # counts from wherever it arrived, which is where the saturator is.
+        self.trip = None                # the gather task's own notes on the trip
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
-        self.speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
+        self.own_speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
         self.walls = (rng.sample("wasd", rng.randint(0, 2)) if world.walls == "random"
                       else list(world.walls))
         # Something solid stands a little way from where the route ends.
         a, far = rng.uniform(0, math.tau), world.obstacle + 6.0
         self.solid = (self.home[0] + far * math.cos(a), self.home[1] + far * math.sin(a))
         self._was: tuple[float, float] | None = None
-        self._way = (0, 0)
+        self._way = self._going = (0, 0)
         self.t = 1000.0
         self.yaw = 0
         self.roaming = False
+        self.near = world.near          # ... because the setup didn't zoom out all the way
+        self.zoom = 1.0                 # how many times closer the camera is than it should be
+        self.off_since: float | None = None
         self.drops: list[_Drop] = []
         self.next_drop = self.t
         self.inp: FakeInput | None = None
@@ -201,13 +267,52 @@ class PretendField(TokenDetector):
 
     def _step(self, dt: float) -> None:
         self.t += dt
-        held = self.inp.held if self.inp else set()
+        held = self._held()
         dx, dz = ("d" in held) - ("a" in held), ("w" in held) - ("s" in held)
+        blocked = self._walk(dx, dz, dt)
+        if not self.gathering:
+            return
+        s = self.score
+        moved = math.hypot(self.x - self._was[0], self.z - self._was[1]) if self._was else 1.0
+        self._was = (self.x, self.z)
+        s.standing += dt * (moved < 1e-6)
+        way = (dx, dz)
+        if way != self._way:
+            s.stops += way == (0, 0)
+            s.turns += 1
+            s.backs += way[0] * self._going[0] + way[1] * self._going[1] < 0
+            self._going = way if way != (0, 0) else self._going
+            self._way = way
+        s.seconds += dt
+        if blocked:
+            s.wall_seconds += dt
+            s.walls_hit += not self.at_wall
+        self.at_wall = blocked
+        if self.on_field(self.x, self.z) or getattr(self.trip, "walking_out", False):
+            self.off_since = None
+        else:
+            s.off_field += dt
+            self.off_since = self.t if self.off_since is None else self.off_since
+            # Back at a landing beside the field we're where the way home starts.
+            if self.t - self.off_since > 2.0 and math.dist((self.x, self.z), self.home) > ASTRAY:
+                self.went_off("off the field")
+        self._drop_tokens()
+        for d in self.drops:
+            if not d.taken and d.dies > self.t and \
+                    math.hypot(d.x - self.x, d.z - self.z) <= self.world.touch:
+                d.taken = True
+
+    def _held(self) -> set[str]:
+        """The keys the game walks us by."""
+        return self.inp.held if self.inp else set()
+
+    def _walk(self, dx: int, dz: int, dt: float) -> bool:
+        """Move us, and say whether something was in the way."""
         if dx or dz:
             step = self.cfg.character.walkspeed * self.speed * dt / math.hypot(dx, dz)
             self.x += dx * step
             self.z += dz * step
-        blocked = False
+        blocked, held = False, self._held()
         for side, axis, limit in (("d", "x", self.hx), ("a", "x", -self.hx),
                                   ("w", "z", self.hz), ("s", "z", -self.hz)):
             pos, sign = getattr(self, axis), math.copysign(1, limit)
@@ -221,29 +326,19 @@ class PretendField(TokenDetector):
                 k = self.world.obstacle / max(d, 1e-6)
                 self.x, self.z = self.solid[0] + ox * k, self.solid[1] + oz * k
                 blocked = blocked or bool(held & set("wasd"))
-        if not self.gathering:
-            return
-        s = self.score
-        moved = math.hypot(self.x - self._was[0], self.z - self._was[1]) if self._was else 1.0
-        self._was = (self.x, self.z)
-        s.standing += dt * (moved < 1e-6)
-        way = (dx, dz)
-        if way != self._way:
-            s.stops += way == (0, 0)
-            s.turns += 1
-            self._way = way
-        s.seconds += dt
-        if blocked:
-            s.wall_seconds += dt
-            s.walls_hit += not self.at_wall
-        self.at_wall = blocked
-        if abs(self.x) > self.hx or abs(self.z) > self.hz:
-            s.off_field += dt
-        self._drop_tokens()
-        for d in self.drops:
-            if not d.taken and d.dies > self.t and \
-                    math.hypot(d.x - self.x, d.z - self.z) <= self.world.touch:
-                d.taken = True
+        return blocked
+
+    def pressed(self, key: str, down: bool) -> None:
+        pass
+
+    def on_field(self, x: float, z: float) -> bool:
+        return abs(x) <= self.hx and abs(z) <= self.hz
+
+    def went_off(self, how: str) -> None:
+        """Note the first time a trip leaves its field."""
+        if not self.score.left and self.arrived:
+            self.score.left = 1
+            self.score.story.append(f"{how} at ({self.x:.0f}, {self.z:.0f}) after {self.score.seconds:.0f} s")
 
     def _drop_tokens(self) -> None:
         rng, world = self.rng, self.world
@@ -251,8 +346,8 @@ class PretendField(TokenDetector):
             self.next_drop += rng.expovariate(world.tokens_per_minute / 60)
             x = self.x + rng.gauss(0, world.token_spread)
             z = self.z + rng.gauss(0, world.token_spread)
-            if abs(x) < self.hx and abs(z) < self.hz:
-                kind = rng.choices(list(DROPS), DROPS.values())[0]
+            if self.on_field(x, z):
+                kind = rng.choices(list(self.DROPS), self.DROPS.values())[0]
                 self.drops.append(_Drop(x, z, kind, self.t, self.t + rng.uniform(*world.token_life)))
 
     # ------------------------------------------------------- the screen
@@ -267,7 +362,9 @@ class PretendField(TokenDetector):
         m = int(self.margin / STUDS_PER_PIXEL)
         fz, fx = nz - 2 * m, nx - 2 * m
         tile = constants.STUDS_PER_FLOWER / STUDS_PER_PIXEL
-        petals = np.array([(230, 235, 225), (60, 85, 215), (215, 45, 40)], np.uint8)
+        white, blue, red = (230, 235, 225), (60, 85, 215), (215, 45, 40)
+        petals = np.array({"red": (white, red, red), "blue": (white, blue, blue)}.get(
+            constants.FIELDS[self.name]["color"], (white, blue, red)), np.uint8)
         colour = petals[rng.integers(0, 3, (int(fz // tile) + 1, int(fx // tile) + 1))]
         field = np.empty((fz, fx, 3), np.uint8)
         field[:] = (58, 150, 72)
@@ -289,8 +386,8 @@ class PretendField(TokenDetector):
         return (int((x + self.hx + self.margin) / STUDS_PER_PIXEL),
                 int((self.hz + self.margin - z) / STUDS_PER_PIXEL))
 
-    def frame(self) -> np.ndarray:
-        self.sleep(self.world.grab_seconds)
+    def _picture(self) -> tuple[np.ndarray, float, float]:
+        """What the camera sees, without the game's own bars, and from where."""
         px, pz = self._pixel(self.x, self.z)
         x0, y0 = px - int(ANCHOR[0] * W), pz - int(ANCHOR[1] * H)
         out = np.full((H, W, 3), (80, 140, 55), np.uint8)
@@ -308,20 +405,48 @@ class PretendField(TokenDetector):
                     out[by - 7:by + 7, bx - 5:bx + 5] = vision.SATURATOR_RGB
         if vision.view() is vision.VIEWS["overview"] and vision.cv2 is not None:
             out = vision.unflatten(out)     # the real camera leans a little
+        return out, self.x, self.z
+
+    def frame(self) -> np.ndarray:
+        self.sleep(self.world.grab_seconds)
+        out, x, z = self._picture()
         out[:15] = 30
         if self.world.hidden and random.Random(int(self.t * 2)).random() < self.world.hidden:
             out[np.abs(out.astype(int) - vision.SATURATOR_RGB).max(axis=2) < 40] = 120
         # The pollen counter's digits change while we gather, and stand still off the field.
-        on = abs(self.x) <= self.hx and abs(self.z) <= self.hz
+        on = self.on_field(self.x, self.z)
         digits = np.random.default_rng(int(self.t * 20) if on else 0).random((10, 60)) < 0.4
         out[4:14, W // 2 + 8:W // 2 + 68][digits] = 255
         dx, dy = self.cfg.capture.backpack_offset
         colour = dict(vision.BACKPACK_COLORS)[50]
         out[max(0, dy - 2):dy + 2, W // 2 + dx - 3:W // 2 + dx + 4] = colour
-        self.shots.append((out, self.x, self.z))
+        self.shots.append((out, x, z, self.zoom))
         return out
 
     # -------------------------------------------------- the token finder
+    @property
+    def hasty(self) -> int:
+        """Stacks of haste right now."""
+        most, every = self.world.haste, self.world.haste_every
+        if not every:
+            return most
+        return min(most, int((self.t - 1000.0) / every) % (most + 4))
+
+    @property
+    def speed(self) -> float:
+        """How many times our walkspeed we go."""
+        return self.own_speed * SpeedBuffs(self.hasty).factor(self.cfg.character.walkspeed)
+
+    def read_speed_buffs(self, _frame) -> SpeedBuffs:
+        """What the buff bar shows: now and then no haste for two seconds."""
+        unseen = random.Random(f"{self.seed} {int(self.t / 2)}").random() < self.world.haste_unseen
+        return SpeedBuffs(0 if unseen else self.hasty)
+
+    def hiccup(self) -> float:
+        """How much longer than usual a look takes: mostly not at all."""
+        slow = self.world.hiccups and self.rng.random() < self.world.hiccups
+        return self.rng.uniform(0.2, 1.0) if slow else 0.0
+
     def turned(self, key: str) -> None:
         self.yaw += {".": 1, ",": -1}.get(key, 0)
 
@@ -336,14 +461,15 @@ class PretendField(TokenDetector):
         ca, sa = math.cos(a), math.sin(a)
         reach = float("inf") if self.roaming else getattr(self.cfg.ai, "hop_reach", 8.0)
         out = []
+        scale = STUDS_PER_PIXEL / self.zoom
         for d in self.drops:
             if d.taken or d.dies <= self.t:
                 continue
             dx, dz = d.x - self.x, d.z - self.z
             if math.hypot(dx, dz) <= reach:
                 d.reach = d.reach or d.seen
-            sx = (dx * ca - dz * sa + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL + 0.5 * W
-            sy = ANCHOR[1] * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / STUDS_PER_PIXEL
+            sx = (dx * ca - dz * sa + rng.gauss(0, world.aim_error)) / scale + 0.5 * W
+            sy = ANCHOR[1] * H - (dx * sa + dz * ca + rng.gauss(0, world.aim_error)) / scale
             sx, sy = self._on_screen(sx, sy)
             if not (0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H):
                 continue
@@ -376,7 +502,12 @@ class PretendField(TokenDetector):
     # ---------------------------------------------------------- scoring
     def finish(self) -> Score:
         s = self.score
+        if not self.arrived:
+            self.arrived = True
+            self.went_off("never got onto the field: ended")
         prios = priorities_for(self.cfg.ai)
+        s.points = sum(prios.get("generic" if d.kind == "other" else d.kind, 10)
+                       for d in self.drops if d.taken) / 100
         floor = self.cfg.ai.min_priority
         for d in self.drops:
             if d.dies > self.t and not d.taken:
@@ -387,6 +518,7 @@ class PretendField(TokenDetector):
             if not d.seen:
                 continue
             s.taken += d.taken
+            s.collected += d.collected
             if prio >= VALUABLE:
                 s.valuable_seen += 1
                 s.valuable_taken += d.taken
@@ -413,12 +545,12 @@ class PretendLooker:
 
     def start(self, frame, tag) -> None:
         w = self.world
-        here = w.x, w.z
-        for shot, x, z in w.shots:
+        here = w.x, w.z, w.zoom
+        for shot, x, z, zoom in w.shots:
             if shot is frame:
-                w.x, w.z = x, z         # what the picture shows, not where we are by now
+                w.x, w.z, w.zoom = x, z, zoom         # what the picture shows, not where we are by now
         self.job, self.ready = (w.detect(frame), tag), w.now() + w.world.look_seconds
-        w.x, w.z = here
+        w.x, w.z, w.zoom = here
 
     def poll(self):
         if self.job is None or self.world.now() < self.ready:
@@ -447,12 +579,13 @@ class PretendEyes:
             self.done = see()
         finally:
             self.world.world = grab
-        self.ready = self.world.now() + grab.see_seconds
+        self.ready = self.world.now() + grab.see_seconds + self.world.hiccup()
 
     def poll(self):
         if self.done is None or self.world.now() < self.ready:
             return None
         done, self.done = self.done, None
+        self.world.sleep(self.world.world.think_seconds)
         return done
 
 
@@ -463,6 +596,7 @@ class _SimInput(FakeInput):
 
     def _raw_key(self, key: str, down: bool) -> None:
         super()._raw_key(key, down)
+        self.world.pressed(key, down)
         if down:
             self.world.turned(key)
 
@@ -496,13 +630,18 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     cfg = Config.from_dict((cfg or Config()).to_dict())
     # Settings are for a 2560 px window; the pretend one is a quarter of that.
     cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
-    cfg.character.haste_compensation = False
+    cfg.character.haste_compensation = bool(world and world.haste)
     cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
     cfg.hotbar = []
     cfg.gather.fields = [_slot(name, minutes)]
-    pretend = PretendField(name, cfg, world or World(), seed)
+    world = world or World()
+    if world.land:
+        from .land import LandField
+        pretend = LandField(world.missed or name, cfg, world, seed)
+    else:
+        pretend = PretendField(name, cfg, world, seed)
     control = Control(clock=pretend.now, sleeper=pretend.sleep)
     pretend.inp = inp = _SimInput(pretend)
     left = []
@@ -510,23 +649,58 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     def leave(*_a, **_k):
         pretend.gathering = False
 
+    def go_home(method="walk"):
+        leave()
+        if method != "walk":
+            return      # a reset starts from anywhere
+        # The route home is walked blind from where the route here ended.
+        # That's made for where the route usually ends. Which way we see no
+        # edge of the field, where this trip landed is the best we can do.
+        usual = pretend.land.start if pretend.world.land else pretend.home
+        spot = constants.FIELDS[name].get("home", (0, 0))
+        off = math.hypot(*(min(abs(at - a - on), abs(at - b - on)) for at, a, b, on in
+                           zip((pretend.x, pretend.z), usual, pretend.home, spot)))
+        if off > ASTRAY and pretend.world.land:
+            pretend.score.astray = 1
+            pretend.score.story.append(f"began the way home {off:.0f} studs from its start, "
+                                       f"at ({pretend.x:.0f}, {pretend.z:.0f})")
+
     with tempfile.TemporaryDirectory() as tmp:
         game = Game(cfg=cfg, inp=inp, screen=FakeScreen(pretend.frame, (W, H)), control=control,
                     state=State(Path(tmp) / "state.json", clock=pretend.now),
                     routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
         game.go_to_field = lambda *_a, **_k: True
         game.place_sprinklers = lambda *_a, **_k: None
-        game.return_to_hive = leave
+        game.return_to_hive = go_home
         game.convert = lambda *_a, **_k: None
         game.reset_character = lambda *_a, **_k: (left.append(1), leave())
         # Gather draws its own random numbers; seed them so runs can be compared.
         dice = types.SimpleNamespace(Random=lambda *_a: random.Random(seed))
-        with _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice,
+        visits: list = []
+
+        def visit(*args):
+            visits.append(trip(*args))
+            pretend.trip = visits[-1]
+            return visits[-1]
+
+        trip = gather.GatherTrip
+        fields = dict(constants.FIELDS)
+        if world.land:
+            fields[name] = fields[name] | {"arrive": pretend.land.start}
+        with _patched(constants, FIELDS=fields), \
+                _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
+                _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)
     score = pretend.finish()
+    score.aimless = sum(t.aimless for t in visits)
     score.lost = len(left)
+    if left and not score.left:
+        score.false_alarms = 1
+        score.story.append(f"given up on the field at ({pretend.x:.0f}, {pretend.z:.0f}) "
+                           f"after {score.seconds:.0f} s")
+    score.story = [f"seed {seed}: {line}" for line in score.story]
     return score
 
 
@@ -570,4 +744,26 @@ def report(scores: dict[str, Score]) -> str:
     if n:
         lines.append("Seen but not taken: " + ", ".join(
             f"{why} {100 * c / n:.0f}%" for why, c in t.missed.most_common()))
+    return "\n".join(lines)
+
+
+def gathering(scores: dict[str, Score]) -> str:
+    """What it picked up, and how well it kept to the best of it. ``points``
+    weighs every token by its priority."""
+    lines = [f"{'':14s} points/min tokens/min  best aimless turns/min backs/min sets/min all three  mark avg stacks at ten"]
+    for n, s in [*scores.items(), ("all", total(scores))]:
+        lines.append(f"{n:14s} {s.purpose()}")
+    return "\n".join(lines)
+
+
+def ranking(scores: dict[str, Score]) -> str:
+    """The traced fields, the ones that are lost most often first."""
+    lines = [f"{'':14s} trips  left  given up  home astray  off field  walls/min  takes  still"]
+    order = sorted(scores.items(), key=lambda k: (-(k[1].left + k[1].false_alarms + k[1].astray) / max(k[1].trips, 1),
+                                                  -k[1].off_field_share))
+    for n, s in [*order, ("all", total(scores))]:
+        lines.append(f"{n:14s} {s.trips:5d} {s.left:5d} {s.false_alarms:9d} {s.astray:12d} {s.off_field_share:9.1f}% "
+                     f"{s.walls_per_minute:10.2f} {s.takes:5.0f}% "
+                     f"{s._share(s.standing, s.seconds):5.1f}%")
+    lines += [f"  {n}, {what}" for n, s in order for what in s.story]
     return "\n".join(lines)

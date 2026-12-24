@@ -15,3 +15,7 @@ data/dataset/
 data/pro_footage/*/*.mp4
 data/pro_footage/*/*/frames/
 data/pro_footage/search*.txt
+data/rounds/
+
+# The player's own hive pad name, cut locally (a username): never committed
+data/templates/own_pad.png

@@ -1,0 +1,18 @@
+# Ported from Natro Macro's path "gtp-sunflower.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_sunflower
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s]
+  tiles: 14
+- {turn: 1}
+- go: [d]
+  tiles: 25
+- go: [w]
+  tiles: 15
+- go: [s]
+  tiles: 9
+- {turn: 1}

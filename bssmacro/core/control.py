@@ -27,6 +27,11 @@ class Control:
     def now(self) -> float:
         return self._clock()
 
+    @property
+    def real_time(self) -> bool:
+        """False when a test or the simulator drives the clock."""
+        return self._clock is time.monotonic
+
     def stop(self) -> None:
         self._stop.set()
         self._running.set()
@@ -75,6 +80,9 @@ class Control:
         while remaining > 0:
             self.check()
             step = min(0.05, remaining)
+            before = self.now()
             self._sleeper(step)
-            remaining -= step
+            # A real sleep runs a little over, more so on a busy PC. Counted
+            # slice by slice that made a cannon's glide longer than planned.
+            remaining -= max(step, self.now() - before) if self.real_time else step
         self.check()

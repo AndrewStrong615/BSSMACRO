@@ -69,6 +69,11 @@ def backpack_color_percent(rgb) -> tuple[int, float]:
     return int(_BP_PCTS[i]), float(d[i])
 
 
+# Natro looks 34 rows from its GetYOffset, about 21 down on andrew's screen.
+HONEY_TEXT_ROWS = 56
+HONEY_TEXT_GOLD = np.array([255, 226, 128], np.int16)
+
+
 def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
                      search_rows: int = 60, max_distance: float = 30.0) -> int | None:
     """Read how full the backpack is (0-100), or None if the meter isn't seen.
@@ -133,6 +138,19 @@ def backpack_percent(frame: np.ndarray, offset: tuple[int, int] = (62, 6),
             return 0
         start = None
     return None
+
+
+def honey_coming_in(frame: np.ndarray, few_bees: bool = False) -> bool:
+    """Whether the honey counter shows honey being made: the golden "(+N/sec)"
+    left of the top centre (Natro's nm_activeHoney, its colour and box; on
+    andrew's screen that text is 52-112 pixels of it). Natro takes the white
+    text on the right too for hives under 25 bees (``few_bees``)."""
+    cx = frame.shape[1] // 2
+    rows = frame[:HONEY_TEXT_ROWS].astype(np.int16)
+    gold = np.abs(rows[:, max(0, cx - 90):cx - 20] - HONEY_TEXT_GOLD).max(axis=2) <= 20
+    if gold.any():
+        return True
+    return few_bees and bool((rows[:, cx + 210:cx + 280].min(axis=2) >= 235).any())
 
 
 def pollen_counter(frame: np.ndarray) -> np.ndarray:
@@ -246,15 +264,25 @@ def cannon_prompt_visible(frame: np.ndarray, tolerance: int = 2,
     """
     h, w = frame.shape[:2]
     region = frame[:min(h, top_rows), max(0, w // 2 - 200):w // 2 + 200]
-    mh, mw = _CANNON_MASK.shape
-    if region.shape[0] < mh or region.shape[1] < mw:
+    return _natros_text_visible(region, _CANNON_MASK, tolerance)
+
+
+def _natros_text_visible(region: np.ndarray, mask: np.ndarray, tolerance: int = 2) -> bool:
+    """Natro's image search: somewhere in ``region`` every '#' pixel of
+    ``mask`` is the prompts' text colour. The other pixels don't matter."""
+    text = _text_mask(region, tolerance)
+    mh, mw = mask.shape
+    if text.shape[0] < mh or text.shape[1] < mw or text.sum() < mask.sum():
         return False
-    text = (np.abs(region.astype(np.int16) - np.array(PROMPT_TEXT_RGB)).max(axis=2)
-            <= tolerance)
-    if text.sum() < _CANNON_MASK.sum():
-        return False
-    windows = np.lib.stride_tricks.sliding_window_view(text, (mh, mw))
-    return bool(np.any(np.all(windows | ~_CANNON_MASK, axis=(2, 3))))
+    dys, dxs = np.nonzero(mask)
+    ys, xs = np.nonzero(text[dys[0]:text.shape[0] - mh + 1 + dys[0],
+                             dxs[0]:text.shape[1] - mw + 1 + dxs[0]])
+    for dy, dx in zip(dys[1:], dxs[1:]):    # drop the places one pixel at a time
+        if not ys.size:
+            return False
+        fits = text[ys + dy, xs + dx]
+        ys, xs = ys[fits], xs[fits]
+    return bool(ys.size)
 
 
 def draw_cannon_prompt(frame: np.ndarray, x: int = 0, y: int = 40) -> np.ndarray:
@@ -316,7 +344,8 @@ _CLAIM_PROMPT = (
 _CLAIM_MASK = np.array([[c == "#" for c in row] for row in _CLAIM_PROMPT])
 
 
-def _prompt_region(frame: np.ndarray) -> np.ndarray:
+def prompt_region(frame: np.ndarray) -> np.ndarray:
+    """The part of a picture where the "E" prompts show."""
     h, w = frame.shape[:2]
     y0, y1 = PROMPT_BOX_ROWS
     return frame[min(h, y0):min(h, y1),
@@ -344,7 +373,7 @@ def prompt_box_visible(frame: np.ndarray, min_blue: int = 1500,
     Honey, Collect Pollen..."); at a free hive it reads "Claim Hive". The box
     must hold text-coloured pixels: scenery can be blue, but has no text.
     """
-    region = _prompt_region(frame)
+    region = prompt_region(frame)
     box = _prompt_box(region) if region.size else None
     if box is None:
         return False
@@ -364,7 +393,7 @@ def _prompt_text_visible(frame: np.ndarray, tpl: np.ndarray, threshold: float = 
     """True when the prompt box shows text matching ``tpl`` (a '#' mask)."""
     if not prompt_box_visible(frame):
         return False
-    text = _text_mask(_prompt_region(frame))
+    text = _text_mask(prompt_region(frame))
     if text.sum() < tpl.sum() * 0.25:
         return False
     if cv2 is None:
@@ -441,18 +470,84 @@ def make_honey_prompt_visible(frame: np.ndarray, threshold: float = 0.8) -> bool
     return _prompt_text_visible(frame, _MAKE_MASK, threshold)
 
 
-def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False) -> np.ndarray:
+# "Collect" from "To Make Honey, Collect Pollen From Flower Fields", what our
+# own pad says with an empty bag (live frame, 2560x1529).
+_COLLECT_PROMPT = (
+    "......#..................................................................",
+    "...#######...................##.....#...............................##...",
+    "..#########..................##....##...............................##...",
+    ".###.....##..................##....##...............................##...",
+    ".##..........................##....##...............................##...",
+    ".##..........................##....##.............................######.",
+    "###..............######......##....##......######.......######....######.",
+    "##..............###..###.....##....##.....###..###.....###..###.....##...",
+    "##.............###....##.....##....##.....##....##.....##....##.....##...",
+    "##.............##......##....##....##....##......##...##............##...",
+    "##.............##......##....##....##....##......##...##............##...",
+    "##.............##......##....##....##....##########...##............##...",
+    "###............##......##....##....##....##########...##............##...",
+    ".##............##......##....##....##....##...........##............##...",
+    ".##............##......##....##....##....##...........##............##...",
+    ".###.....##.....##....##.....##....##.....##....#......##....##.....##...",
+    "..#########.....########.....##....##.....########.....###..###.....##...",
+    "...#######.......######......##....##......######.......######.......###.",
+    "......#............#.........##....##.................................#..",
+)
+_COLLECT_MASK = np.array([[c == "#" for c in row] for row in _COLLECT_PROMPT])
+# "m F" from the same text: Natro Macro's "collectpollen" (GPL-3.0). On
+# andrew's screen two of its pixels come out a shade darker, so it misses there.
+_COLLECT_POLLEN_PROMPT = (
+    "...........................##########.....",
+    *("...........................#.............#",) * 4,
+    "##############.............#.............#",
+    "#.....###.....#............#.............#",
+    "#......#......#............#######.......#",
+    *("#......#......#............#.............#",) * 9,
+)
+_COLLECT_POLLEN_MASK = np.array([[c == "#" for c in row] for row in _COLLECT_POLLEN_PROMPT])
+
+# The middle of the "M" of "Make Honey": Natro Macro's "makehoney" (GPL-3.0).
+_MAKE_HONEY_PROMPT = (
+    *("###...................###",) * 3,
+    "###....##########.....###",
+    "###......########.....###",
+    "###......######.......###",
+    "###.......#####.......###",
+    *("###........##.........###",) * 4,
+    "###.........#.........###",
+    *("###...................###",) * 2,
+)
+_MAKE_HONEY_MASK = np.array([[c == "#" for c in row] for row in _MAKE_HONEY_PROMPT])
+
+
+def own_hive_prompt_visible(frame: np.ndarray) -> bool:
+    """True when we stand on our own pad: "Make Honey", or with an empty bag
+    "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive).
+
+    Natro's picture first: it is a small piece, so it's there before the whole
+    word is. The prompt slides in from the top, and live (lap 18, Dec 24) a walk
+    home had only one look at ours, on its way in, and ran on past the hive.
+    """
+    return (_natros_text_visible(prompt_region(frame), _MAKE_HONEY_MASK)
+            or make_honey_prompt_visible(frame)
+            or _prompt_text_visible(frame, _COLLECT_MASK)
+            or _natros_text_visible(prompt_region(frame), _COLLECT_POLLEN_MASK))
+
+
+def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,
+                     collect: bool = False) -> np.ndarray:
     """Paint an E-prompt box like the live one (for tests and checks).
 
     ``claim`` puts the start of "Claim Hive" in it, ``make`` the start of
-    "Make Honey"; otherwise it gets other text.
+    "Make Honey", ``collect`` a piece of the empty bag's text; otherwise it
+    gets other text.
     """
     w = frame.shape[1]
     cx = w // 2
     frame[62:120, cx - 176:cx + 176] = (78, 132, 200)
     frame[66:116, cx - 176:cx - 120] = (238, 238, 242)          # the E key
-    if claim or make:
-        mask = _MAKE_MASK if make else _CLAIM_MASK
+    if claim or make or collect:
+        mask = _MAKE_MASK if make else _COLLECT_MASK if collect else _CLAIM_MASK
         mh, mw = mask.shape
         patch = frame[72:72 + mh, cx - 78:cx - 78 + mw]
         patch[mask] = PROMPT_TEXT_RGB
@@ -479,7 +574,15 @@ def hive_score(frame: np.ndarray) -> float:
         if region.shape[0] >= tpl.shape[0] and region.shape[1] >= tpl.shape[1]:
             res = cv2.matchTemplate(region, tpl, cv2.TM_CCOEFF_NORMED)
             return float(max(0.0, res.max()))
-    hsv = to_hsv(region[::4, ::4])
+    return honey_gold(frame)
+
+
+def honey_gold(frame: np.ndarray) -> float:
+    """The share of honey-gold in the upper screen (0..1): 0.12-0.33 all round
+    the hives after a death on coconut, where there's none (live, Dec 22).
+    Yellow walls (bamboo) and a honeystorm have as much."""
+    h = frame.shape[0]
+    hsv = to_hsv(frame[int(h * 0.03):int(h * 0.35)][::4, ::4])
     gold = (hsv[..., 0] >= 28) & (hsv[..., 0] <= 55) & (hsv[..., 1] > 0.5) & (hsv[..., 2] > 0.55)
     return float(gold.mean())
 
@@ -774,7 +877,7 @@ def view() -> dict:
     return VIEWS[_VIEW["name"]]
 
 
-def off_field_score(frame: np.ndarray) -> float:
+def off_field_score(frame: np.ndarray, close: bool = False) -> float:
     """How much of the ground round the player is plain grass or dirt path.
 
     Fields are flower tiles; round them is flat grass (~80,140,55) and dirt
@@ -782,12 +885,17 @@ def off_field_score(frame: np.ndarray) -> float:
     (live, clover, Dec 21). The player stands about the middle of the gather
     view, a little below centre; a wider box (down to 0.8 h) also took in
     the grass behind us while we were still on the field (pumpkin, Dec 21).
+
+    With the camera ``close``, what's brown there is the pack on our own back:
+    under a stalk of bamboo it made us "off the field" in mid-field (Dec 23).
     """
     h, w = frame.shape[:2]
     t, b_, l, r_ = view()["feet"]
     reg = frame[int(h * t):int(h * b_), int(w * l):int(w * r_), :3].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     grass = (np.abs(r - 80) < 16) & (np.abs(g - 140) < 14) & (b > 30) & (b < 80)
+    if close:
+        return float(grass.mean())
     path = (np.abs(r - 100) < 16) & (np.abs(g - 82) < 16) & (np.abs(b - 72) < 16) & (r > g)
     return float(grass.mean() + path.mean())
 
@@ -814,6 +922,26 @@ def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     blue = ((b > 170) & (r < 110) & (g < 150)).mean()
     white = ((r > 215) & (g > 215) & (b > 215)).mean()
     return float(red * 100), float(blue * 100), float(white * 100)
+
+
+def flowers_among_leaves(frame: np.ndarray) -> tuple[float, float, float]:
+    """Percent of red flower, blue flower and leaf pixels on the ground round
+    the player, by how the colours compare with each other and the leaves.
+
+    ``flower_signature`` wants them as bright as in full daylight, and white
+    ones too: live (Dec 23, laps 5 and 6) good cannon landings on cactus
+    counted as misses, by night (less than half as bright) and by day.
+    """
+    h, w = frame.shape[:2]
+    reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.float32)
+    r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
+    leaf = g > 1.15 * np.maximum(r, b)
+    if not leaf.any():
+        return 0.0, 0.0, 0.0
+    light = float(np.median(g[leaf]))           # about 140-160 by day, 65 by night
+    red = (r > 1.8 * g) & (r > 1.8 * b) & (r > 0.7 * light)
+    blue = (b > 1.35 * g) & (b > 1.6 * r) & (b > 0.7 * light)
+    return float(red.mean() * 100), float(blue.mean() * 100), float(leaf.mean() * 100)
 
 
 def field_colour_check(sig, colour: str) -> bool | None:
@@ -1017,17 +1145,34 @@ def _flat_matrix(w: int, h: int) -> np.ndarray:
     return np.linalg.inv(middle) @ tilt @ middle
 
 
-def flatten(frame: np.ndarray) -> np.ndarray:
+LOW = 0.87      # share of the window above the hotbar
+
+
+def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
     """An overview frame as if taken from straight above: every stud of ground
     is as many pixels everywhere. The game's bars and what's out of sight are
-    black, which the ground checks take for unknown."""
+    black, which the ground checks take for unknown. ``whole`` keeps the ground
+    to the left and right of the hotbar, for :func:`above_hotbar` to take off."""
     if cv2 is None:
         return frame
     h, w = frame.shape[:2]
     img = frame[..., :3].copy()
     img[:int(0.09 * h)] = 0
-    img[int(0.87 * h):] = 0
+    if whole:
+        img[int(LOW * h):, int(0.37 * w):int(0.69 * w)] = 0
+    else:
+        img[int(LOW * h):] = 0
     return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
+
+
+def above_hotbar(flat: np.ndarray) -> np.ndarray:
+    """A ``whole`` flattened picture without the strip beside the hotbar."""
+    if cv2 is None:
+        return flat
+    h, w = flat.shape[:2]
+    out = flat.copy()
+    out[math.ceil(flat_point(w / 2, int(LOW * h) - 1, (h, w))[1]):] = 0
+    return out
 
 
 def unflatten(flat: np.ndarray, fill=(80, 140, 55)) -> np.ndarray:
@@ -1144,21 +1289,28 @@ def _around(a: np.ndarray) -> np.ndarray:
 
 ZOOM_WIDTH = 640        # pixels across the picture the zoom is read from
 ZOOM_STEPS = 1.0, 1.45, 2.1, 3.05      # how much smaller to make it, to suit bigger flowers
+ZOOM_FARTHEST = 4.4     # ... as close as the camera ever gets
+ZOOM_BELOW = 0.5        # ... and how much bigger, for a field far below us
 
 FLOWER_STEPS = 112      # how far, in those pixels, to look for the next flowers
 
 
 def zooms(flat: np.ndarray) -> list[float]:
+    """The first half of ``zooms_told``."""
+    return zooms_told(flat)[0]
+
+
+def zooms_told(flat: np.ndarray) -> tuple[list[float], bool]:
     """How much bigger the ground looks than it should, likeliest first, from
     how far apart the flowers are (they stand every 4 studs). ``[1.0]`` when
-    all is as usual or they can't be told.
+    all is as usual or they can't be told, and whether they could.
 
     Beside tall plants, walls and overhangs the game pushes the camera in
     close, up to 5 times, for a second or more (sunflower, blue flower and
     mushroom, live, Dec 22). Looks taken then didn't fit anything we knew.
     """
     if cv2 is None:
-        return [1.0]
+        return [1.0], True
     found: list[tuple[float, float]] = []       # (how plainly, zoom)
     usual = 0.0
     for step in ZOOM_STEPS:
@@ -1166,19 +1318,45 @@ def zooms(flat: np.ndarray) -> list[float]:
         if step == 1.0:
             usual = max((c for c, z in found if abs(z - 1.0) < 0.06), default=0.0)
             if usual >= 0.08 and usual >= 0.9 * max(found)[0]:
-                return [1.0]
+                return [1.0], True
+    # Right under a palm the camera is five times too close. Not looked for, it
+    # passed for as usual, and all in sight for coconut's field (simulator).
+    if not usual:
+        c, z = max(((c, z * ZOOM_FARTHEST) for c, z in _flower_steps(flat, int(ZOOM_WIDTH / ZOOM_FARTHEST))),
+                   default=(0.0, 1.0))
+        if c >= 0.25 and 4.0 < z < 5.7 and c >= 1.3 * max([q for q, y in found if y <= 4.0], default=0.0):
+            return [float(z)], True
+    # Two or three steps between the flowers of a field far below us pass for
+    # one of bigger flowers: strawberry's seen from cactus, and bamboo's from
+    # the ledge the cannon dropped us on (Dec 22). The camera isn't close then.
+    if not usual or usual < 0.6 * max(found)[0]:
+        below = max(((c, z * ZOOM_BELOW) for c, z in _flower_steps(flat, int(ZOOM_WIDTH / ZOOM_BELOW))),
+                    default=(0.0, 1.0))
+        if below[0] >= 0.08 and below[1] < 0.8 and below[0] >= max(c for c, _ in found + [(0.0, 1.0)]):
+            return [1.0, float(below[1])], True
+    # Ours and one below it, side by side: their steps run into one shorter than
+    # usual, and four of the lower one's passed for a camera three times too
+    # close, so we walked off beside clover (simulator).
+    both = max((c for c, z in found if 0.7 < z < 0.94), default=0.0)
+    if both >= 0.2 and both >= 0.7 * max(found)[0]:
+        return [1.0], True
     # Closer still there's too little ground in sight to tell where it is.
     found = sorted((f for f in found if 1.05 <= f[1] <= 4.0), reverse=True)
     most = found[0][0] if found else 0.0
     if most < 0.04:
-        return [1.0]
+        return [1.0], False
     out = [1.0] if usual >= 0.6 * most else []
     for plain, z in found:
         # Every second or third flower lines up as well.
         if len(out) < 2 and plain >= 0.5 * most \
                 and all(abs(z / o - round(z / o)) > 0.04 for o in out):
             out.append(float(z))
-    return out if 1.0 in out else out + [1.0]
+    # ... and does so more plainly where we've used many up. Our own from the
+    # usual height come first then: thrice too close was taken for true on
+    # clover, and put us 25 studs from where we were (simulator).
+    if out[0] > 1.5 and abs(out[0] - round(out[0])) <= 0.06:
+        return [1.0] + [z for z in out if z != 1.0], True
+    return (out if 1.0 in out else out + [1.0]), True
 
 
 def _flower_steps(flat: np.ndarray, width: int) -> list[tuple[float, float]]:
@@ -1237,6 +1415,32 @@ def _moved_over_itself(m: np.ndarray) -> np.ndarray:
 @lru_cache(maxsize=16)
 def _overlap(shape: tuple[int, int]) -> np.ndarray:
     return np.maximum(_moved_over_itself(np.ones(shape, np.float32)), 1.0)
+
+
+# What the haze makes of black where it's thickest (live, blue flower; the same
+# colour but thinner on mushroom, (102, 106, 63), and pine tree, (112, 103, 65)).
+HAZE = (122.0, 115.0, 69.0)
+
+
+def clear_haze(flat: np.ndarray) -> np.ndarray:
+    """``flat`` without the yellow haze of a honeystorm, half as strong as the
+    picture itself. Under it no colour looked like a flower's, and a trip was
+    given up in the middle of blue flower (live, Dec 22)."""
+    if cv2 is None:
+        return flat
+    h, w = flat.shape[:2]
+    some = flat[h // 6:h * 5 // 6:6, w // 3:w * 5 // 6:6].reshape(-1, 3)
+    # Something black is mostly in sight: what's left of it is the haze.
+    r, g, b = np.percentile(some[some.max(axis=1) > 0], 2, axis=0) if some.any() else (0, 0, 0)
+    if min(r, g) < 70 or b > 0.75 * min(r, g):
+        return flat
+    # With nothing black near (the middle of spider), grass was taken for haze and
+    # went black with it: no flower for 2 s, 7 studs out of place (simulator).
+    r, g, b = np.minimum((r, g, b), HAZE)
+    left = max(0.3, 1.0 - r / 255.0)
+    level = np.arange(256, dtype=np.float32)[:, None]
+    table = np.clip((level - [r, g, b]) / left, 0, 255).astype(np.uint8)
+    return cv2.LUT(flat, table[None].transpose(1, 0, 2).reshape(256, 1, 3))
 
 
 def shrink(flat: np.ndarray, times: float) -> np.ndarray:
@@ -1307,15 +1511,82 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # still field ((64, 107, 62) on pine tree); grass is lighter or yellower.
     # At night grass can look the same, so call it unknown, not flowers.
     mr, mg, mb = means
-    dip = (ground < 0) & (mg > 40) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
+    # Then they're darker yet, and passed for grass in the middle of blue flower:
+    # that cut the map in two, 47 studs from where the way home starts (simulator).
+    dip = (ground < 0) & (mg > 25) & (mg < 125) & (mb > 0.4 * mg) & (mb < 0.85 * mg) \
         & (mr < 0.75 * mg) & (plain < 0.5)
-    # On stump they're near black instead.
+    # On stump they're near black instead, and a little bluer by night once the
+    # haze of a honeystorm is taken off: (24, 37, 43) on strawberry (simulator).
     dip |= (ground < 0) & (np.maximum(np.maximum(mr, mg), mb) < 60) \
-        & (np.abs(mr - mg) < 10) & (np.abs(mg - mb) < 10)
+        & (mr - mg < 10) & (mg - mr < 20) & (np.abs(mg - mb) < 10)
     dip |= (ground < 0) & (np.minimum(np.minimum(mr, mg), mb) > 235)      # glaring light
+    if level < 110:         # pink goo by night, too dark to be told for sure below
+        dip |= (ground < 0) & (mb > 40) & (mr > 0.65 * mb) & (mr < 1.02 * mb) & (mg < 0.86 * mb)
     ground[dip] = 0.0
     # Goo (see-through teal and pink squares) only ever lies on flowers.
     goo = ((g > 165) & (b > 115) & (r < 0.62 * g) & (b < 1.02 * g)) \
         | ((r > 105) & (b > 135) & (g < 0.86 * b) & (r > 0.65 * b) & (r < 1.02 * b) & (g > 70))
     ground[share(goo) >= 0.6] = 1.0
+    # By night the top of a blue wall over grass passes for flowers, and the
+    # grass itself is unknown: that made it field up to the wall, and we walked
+    # 12 studs off blue flower (simulator). No flower fills 7 by 7 blocks,
+    # however close the camera is pushed in.
+    if cv2 is not None and level < 110:
+        wall = (std <= FLAT_STD) & (np.maximum(mr, mb) > 1.2 * np.maximum(mg, np.minimum(mr, mb)))
+        # Nor 3 by 15: often only a strip of the wall is in sight, and strawberry's
+        # ledge below it passed for 3 studs more of field.
+        wall = np.maximum.reduce([
+            cv2.morphologyEx(wall.astype(np.uint8), cv2.MORPH_OPEN, np.ones(size, np.uint8))
+            for size in ((7, 7), (3, 15), (15, 3))])
+        beside = cv2.dilate(wall, np.ones((3, 3), np.uint8)) > 0
+        ground[beside & (ground > 0)] = -1.0
+        # Nor does a bee or a light ever cross flowers alone: over the unknown
+        # grass they did, and each left some field behind. In a field at least
+        # 16 of 49 blocks show flowers, however many are missed.
+        flowers = (ground > 0).astype(np.uint8)
+        many = cv2.boxFilter(flowers, -1, (7, 7), normalize=False, borderType=cv2.BORDER_CONSTANT)
+        real = cv2.dilate((many >= 16).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+        ground[(ground > 0) & ~real] = 0.0
     return ground, (np.arange(nx) + 0.5) * block, y0 + (np.arange(ny) + 0.5) * block
+
+
+# ------------------------------------------------------------ reward popups
+AMULET_RED = (201, 39, 28)      # "Keep Old" (live, Dec 23)
+AMULET_GREEN = (30, 122, 50)    # "Replace"
+
+
+def amulet_keep_old(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where the "Keep Old" button of an amulet reward popup is, or None.
+
+    Live (round all9) a Stick Bug amulet popup sat mid-screen for the rest
+    of the round. It has a red "Keep Old" and a green "Replace" button side
+    by side on a yellow card: a band of rows holding both colours, red on
+    the left, with yellow card above and below.
+    """
+    h, w = frame.shape[:2]
+    y0, y1, x0, x1 = int(h * 0.25), int(h * 0.80), int(w * 0.30), int(w * 0.70)
+    r = frame[y0:y1, x0:x1].astype(np.int16)
+    red = (np.abs(r - np.array(AMULET_RED)).max(axis=2) <= 40)
+    green = (np.abs(r - np.array(AMULET_GREEN)).max(axis=2) <= 40)
+    rows = np.where((red.sum(1) > w * 0.03) & (green.sum(1) > w * 0.03))[0]
+    if len(rows) < h * 0.012 or rows[-1] - rows[0] > h * 0.08:
+        return None
+    rx = np.where(red[rows].mean(0) > 0.5)[0]
+    gx = np.where(green[rows].mean(0) > 0.5)[0]
+    if not len(rx) or not len(gx) or rx.max() >= gx.min():
+        return None
+    above = r[max(0, rows[0] - int(h * 0.03)):rows[0]]
+    yellow = (above[..., 0] > 200) & (above[..., 1] > 180) & (above[..., 2] < 140)
+    if yellow.mean() < 0.15:
+        return None
+    return x0 + int(rx.mean()), y0 + int(rows.mean())
+
+
+def draw_amulet_popup(frame: np.ndarray) -> np.ndarray:
+    """Test helper: an amulet popup's card and buttons, as live (2560 wide)."""
+    h, w = frame.shape[:2]
+    f = frame.copy()
+    f[int(h * 0.30):int(h * 0.55), int(w * 0.44):int(w * 0.63)] = (250, 222, 90)
+    f[int(h * 0.50):int(h * 0.53), int(w * 0.45):int(w * 0.53)] = AMULET_RED
+    f[int(h * 0.50):int(h * 0.53), int(w * 0.54):int(w * 0.62)] = AMULET_GREEN
+    return f

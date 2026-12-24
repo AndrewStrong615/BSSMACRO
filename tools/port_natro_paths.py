@@ -12,8 +12,10 @@ subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
     if (...) {...} else {...}   -> resolved for walking, or {if: expr, ...}
     switch HiveSlot {case ..}   -> {if: "hive_slot == n", ...}
     loop n ...                  -> repeated inline
+    Jump([5, K1], [2, K2])      -> {jump: 1400, steps: [go steps]} (gtc-nightmm's own:
+                                   jump, walk, and be done 1400 ms after the jump at the earliest)
 
-Paths with a cannon branch are converted twice: the walking branch becomes
+Paths with a cannon branch (or another way for those who use it) are converted twice: the walking branch becomes
 ``<route>`` and the cannon branch ``<route>_cannon``. nm_gotocannon() becomes
 {cannon: true}, which BSSMacro plays by watching for the cannon's E prompt.
 
@@ -60,6 +62,15 @@ COLLECT_NAMES = {
     "blender": "collect_blender",
     "normalmm": "memory_normal", "megamm": "memory_mega",
     "nightmm": "memory_night", "extrememm": "memory_extreme",
+    "wintermm": "memory_winter",
+    "windshrine": "collect_wind shrine", "gummybeacon": "collect_gummy beacon",
+    "robopass": "collect_robo pass", "stickerprinter": "collect_sticker printer",
+    "rbpdelevel": "collect_robo party de-level", "honeylb": "collect_honey leaderboard",
+    # Beesmas
+    "stockings": "collect_stockings", "wreath": "collect_honey wreath",
+    "feast": "collect_beesmas feast", "gingerbread": "collect_gingerbread house",
+    "snowmachine": "collect_snow machine", "candles": "collect_candles",
+    "samovar": "collect_samovar", "lidart": "collect_lid art",
 }
 BOOSTER_NAMES = {"blue": "booster_blue field booster", "red": "booster_red field booster",
                  "mountain": "booster_mountain top booster"}
@@ -68,11 +79,22 @@ QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
                "riley": "quest_riley_bee", "honey": "quest_honey_bee"}
 
 
+# The only place where we differ from Natro, and how many of the path's last steps
+# we leave out. The whole path missed the honey dispenser 5 times of 5 on Dec 24. The
+# one try filmed had its prompt up after the walk left, and Natro's two steps back
+# then walked off its pad. andrew agreed to leave those out.
+LEFT_OUT = {"dispenser_honey dispenser": 2}
+
+
 class PortError(Exception):
     pass
 
 
 MOVE_METHOD = "walk"   # which branch of MoveMethod checks to keep
+# Names only Natro's scripts know. Inside a string AutoHotkey reads them as keys
+# it hasn't got, and sends nothing: "{FwdKey down}" in gtc-blueberrydis.ahk.
+NOT_A_KEY = {k for k in KEYS if k not in ("space", "e", "lshift")}
+JUMP_MS = 1400         # how long gtc-nightmm's Jump() lasts at least
 
 
 # --------------------------------------------------------------- lexing
@@ -193,6 +215,8 @@ def send_steps(text: str) -> list[dict]:
     for token in re.findall(r"\{([^}]*)\}", text):
         parts = token.split()
         key = parts[0].lower()
+        if key in NOT_A_KEY:
+            continue
         key = KEYS.get(key, key)
         arg = parts[1].lower() if len(parts) > 1 else "1"
         if key in (",", "."):
@@ -239,6 +263,10 @@ def statement(stmt: str) -> list[dict]:
             args = split_commas(p[p.index("(") + 1:p.rindex(")")])
             keys = [key_of(a) for a in args[1:]]
             steps.append({"go": keys, "tiles": translate_expr(args[0])})
+        elif low.startswith("jump("):
+            moves = [split_commas(m) for m in re.findall(r"\[([^\]]*)\]", p)]
+            steps.append({"jump": JUMP_MS, "steps": [
+                {"go": [key_of(k) for k in keys], "tiles": translate_expr(n)} for n, *keys in moves]})
         elif low.startswith("walk("):
             steps.append({"tiles": translate_expr(p[5:p.rindex(")")])})
         elif m := re.fullmatch(r"(?:hyper)?sleep\s*\(?\s*([\d.]+)\s*\)?", low):
@@ -313,6 +341,10 @@ class Parser:
     def one(self) -> list[dict]:
         line = self.take()
         low = line.lower()
+        if low == "jump(movements*)" and self.peek() == "{":    # its definition: see ``statement``
+            self.take()
+            self.skip_branch()
+            return []
         if re.match(r"if\b", low):
             cond = line[2:].strip()
             then = self.branch()
@@ -402,8 +434,10 @@ def route_name(prefix: str, key: str) -> str | None:
         return f"hive_to_{FIELD_NAMES[key]}" if key in FIELD_NAMES else None
     if prefix == "wf":
         return f"{FIELD_NAMES[key]}_to_hive" if key in FIELD_NAMES else None
+    if prefix == "gtp":
+        return f"planter_{FIELD_NAMES[key]}" if key in FIELD_NAMES else None
     if prefix == "gtc":
-        return COLLECT_NAMES.get(key)
+        return COLLECT_NAMES.get(key.lower())
     if prefix == "gtb":
         return BOOSTER_NAMES.get(key)
     if prefix == "gtq":
@@ -434,7 +468,9 @@ def main(src_dir: str, out_dir: str) -> int:
             continue
         text = path.read_text(encoding="utf-8-sig")
         variants = [("walk", name)]
-        if "gotocannon" in text.lower():
+        # The way to the red booster and the one home from pine tree go another way
+        # too when Natro is set to cannon, though they never call nm_gotocannon().
+        if re.search("gotocannon|movemethod", text, flags=re.I):
             variants.append(("cannon", f"{name}_cannon"))
         for method, rname in variants:
             try:
@@ -442,10 +478,14 @@ def main(src_dir: str, out_dir: str) -> int:
             except PortError as exc:
                 failed.append(f"{path.name} ({method}): {exc}")
                 continue
+            header = HEADER
+            if left_out := LEFT_OUT.get(rname):
+                steps = steps[:-left_out]
+                header += f"# Natro's last {left_out} steps are left out: see LEFT_OUT there.\n"
             start = "field" if prefix == "wf" else "hive"
             doc = {"name": rname, "units": "tiles", "start": start, "steps": steps}
             target = out / (rname.replace(" ", "_") + ".yaml")
-            target.write_text(HEADER.format(src=path.name)
+            target.write_text(header.format(src=path.name)
                               + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
                                           default_flow_style=None, width=100))
             ok += 1

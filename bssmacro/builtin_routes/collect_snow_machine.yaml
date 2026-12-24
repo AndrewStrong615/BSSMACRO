@@ -1,0 +1,126 @@
+# Ported from Natro Macro's path "gtc-snowmachine.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_snow machine
+units: tiles
+start: hive
+steps:
+- if: hive_slot == 2
+  then:
+  - {ramp: true}
+  - go: [s, a]
+    tiles: 41
+  - go: [a]
+    tiles: 48
+  - go: [w]
+    tiles: 10
+  - go: [d]
+    tiles: 1
+  - go: [s]
+    tiles: 6
+  else:
+  - if: hive_slot == 3
+    then:
+    - go: [s, a]
+      tiles: 36
+    - go: [a]
+      tiles: 22
+    - go: [w]
+      tiles: 10
+    - go: [d]
+      tiles: 1
+    - go: [s]
+      tiles: 6
+    else:
+    - if: hive_slot == 4
+      then:
+      - go: [a]
+        tiles: 9
+      - go: [s]
+        tiles: 23
+      - go: [a]
+        tiles: 30
+      - go: [w]
+        tiles: 10
+      - go: [d]
+        tiles: 1
+      - go: [s]
+        tiles: 6
+      else:
+      - if: hive_slot == 5
+        then:
+        - go: [s]
+          tiles: 23
+        - go: [a]
+          tiles: 30
+        - go: [w]
+          tiles: 10
+        - go: [d]
+          tiles: 1
+        - go: [s]
+          tiles: 6
+        else:
+        - if: hive_slot == 6
+          then:
+          - go: [d]
+            tiles: 8
+          - go: [s]
+            tiles: 23
+          - go: [a]
+            tiles: 30
+          - go: [w]
+            tiles: 10
+          - go: [d]
+            tiles: 1
+          - go: [s]
+            tiles: 6
+          else:
+          - {ramp: true}
+          - go: [a, s]
+            tiles: 41
+          - go: [a]
+            tiles: 48
+          - go: [w]
+            tiles: 10
+          - go: [d]
+            tiles: 1
+          - go: [s]
+            tiles: 6
+- {sleep: 800}
+- down: [space, a]
+- {sleep: 250}
+- up: [space]
+- {tiles: 17}
+- up: [a]
+- {sleep: 800}
+- down: [space, a]
+- {sleep: 250}
+- up: [space]
+- {tiles: 40}
+- up: [a]
+- go: [w]
+  tiles: 8
+- {sleep: 250}
+- down: [space, a]
+- {sleep: 150}
+- up: [space]
+- {tiles: 15}
+- up: [a]
+- go: [s]
+  tiles: 16.5
+- {turn: -4}
+- down: [w]
+- {sleep: 150}
+- down: [space]
+- {sleep: 300}
+- up: [space]
+- {sleep: 300}
+- down: [space]
+- {sleep: 500}
+- up: [space]
+- {sleep: 500}
+- {tiles: 9}
+- up: [w]
+- {turn: -2}
+- go: [w]
+  tiles: 3

@@ -1,0 +1,256 @@
+# Live failures and whether a test replays them. See bssmacro/proving/cases.py.
+- id: cactus-stay-1222
+  field: cactus
+  check: stay
+  cause: fell or lost its place
+  seen:
+  - final17 06:40:24
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  frames: frames/final17/cactus
+  state: open
+  note: The pictures begin 4 s before the edge and are a second apart, too few to replay the walk. They
+    show 3 stacks of haste all along while the log says 0, so it walked faster than it knew (pull request
+    49 reads them right).
+- id: coconut-stay-1222
+  field: coconut
+  check: stay
+  cause: died or was thrown out of the field
+  seen:
+  - final17 07:00:58
+  frames: frames/final17/coconut
+  state: open
+  note: Andrew says dying to the crab is fine, so this isn't worth more work. The dodge in pull request
+    49 passes the film but still died live, and is off by default.
+- id: pumpkin-stay-1222
+  field: pumpkin
+  check: stay
+  cause: stepped off the edge
+  seen:
+  - final17 06:50:00
+  state: fixed
+  note: No pictures. Replayed in the simulator with the cause the log shows, haste that goes unseen; not
+    run live since.
+- id: bamboo-home-1222
+  field: bamboo
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:36:54
+  frames: frames/roam11
+  state: open
+  note: E was pressed at the shop, not the portal in Blue HQ. The check for the portal's prompt was taken
+    out again on Dec 23 (andrew wants Natro's exact paths); watch for it live.
+- id: mushroom-home-1222
+  field: mushroom
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 07:18:14
+  - 20261222-1313-98b99fa 13:20:42
+  state: open
+- id: stump-home-1222-trip-end
+  field: stump
+  check: home
+  cause: the trip ended 18 studs from the start of the way home
+  seen:
+  - final17 06:44:15
+  frames: frames/final17/stump
+  state: fixed
+- id: stump-home-1222
+  field: stump
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:47:53
+  state: open
+  note: No "yellow cannon" prompt was found, so E was pressed in the wrong place.
+- id: pumpkin-moving-1222
+  field: pumpkin
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - final17 06:50:02
+  state: open
+- id: blue-flower-home-1222
+  field: blue flower
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - final17 06:23:03
+  state: open
+  note: E was pressed at the shop, not the portal in Blue HQ. The check for the portal's prompt was taken
+    out again on Dec 23 (andrew wants Natro's exact paths); watch for it live.
+- id: strawberry-tokens-1222
+  field: strawberry
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - final17 07:25:41
+  state: open
+- id: stump-tokens-1222
+  field: stump
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - final17 06:44:17
+  - 20261222-1313-98b99fa 13:31:02
+  state: open
+- id: blue-flower-stay-1222
+  field: blue flower
+  check: stay
+  cause: gave up in the field, blind to flowers in a honeystorm's yellow haze
+  seen:
+  - cmpA 11:52:23
+  frames: frames/cmpA/blue_flower_off
+  state: fixed
+- id: mushroom-stay-1222
+  field: mushroom
+  check: stay
+  cause: gave up in the field, with the camera pushed in close by the caps
+  seen:
+  - cmpA 12:05:03
+  frames: frames/cmpA/mushroom_off
+  state: fixed
+- id: cactus-stay-1222-2
+  field: cactus
+  check: stay
+  cause: took the field next door for its own and walked there
+  seen:
+  - 20261222-1313-98b99fa 13:36:07
+  frames: rounds/20261222-1313-98b99fa/failures/133607-cactus-stay
+  state: fixed
+- id: cactus-tokens-1222
+  field: cactus
+  check: tokens
+  cause: picked up too few tokens
+  seen:
+  - 20261222-1313-98b99fa 13:36:19
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  - 20261222-1503-d612ec7 15:24:50
+  frames: rounds/20261222-1313-98b99fa/failures/133619-cactus-tokens
+  state: open
+- id: bamboo-home-1222-2
+  field: bamboo
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1407-e680d12 14:22:13
+  - 20261222-1407-e680d12 14:44:15
+  frames: rounds/20261222-1407-e680d12/failures/142213-bamboo-home
+  state: open
+- id: blue-flower-home-1222-2
+  field: blue flower
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1407-e680d12 14:30:15
+  - 20261222-1407-e680d12 14:52:00
+  frames: rounds/20261222-1407-e680d12/failures/143015-blue_flower-home
+  state: open
+- id: bamboo-moving-1222
+  field: bamboo
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:38:29
+  frames: rounds/20261222-1407-e680d12/failures/143829-bamboo-moving
+  state: open
+- id: blue-flower-moving-1222
+  field: blue flower
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:48:02
+  frames: rounds/20261222-1407-e680d12/failures/144802-blue_flower-moving
+  state: open
+- id: mushroom-moving-1222
+  field: mushroom
+  check: moving
+  cause: kept bumping into something
+  seen:
+  - 20261222-1407-e680d12 14:33:20
+  frames: rounds/20261222-1407-e680d12/failures/143320-mushroom-moving
+  state: open
+- id: pumpkin-home-1222
+  field: pumpkin
+  check: home
+  cause: walk home missed the hive
+  seen:
+  - 20261222-1503-d612ec7 15:12:05
+  frames: rounds/20261222-1503-d612ec7/failures/151205-pumpkin-home
+  state: open
+- id: cactus-stay-1222-3
+  field: cactus
+  check: stay
+  cause: stepped off the top edge into strawberry, taken for more of cactus
+  seen:
+  - 20261222-1503-d612ec7 15:05:23
+  - 20261222-1503-d612ec7 15:16:25
+  frames: rounds/20261222-1503-d612ec7/film/cactus_off1
+  state: fixed
+- id: bamboo-stay-1222
+  field: bamboo
+  check: stay
+  cause: the cannon dropped us on the ledge above the field, and the map begun there fitted nothing in it
+  seen:
+  - 20261222-1753-f5e8e21 18:08:23
+  frames: rounds/20261222-1753-f5e8e21/failures/180823-bamboo-stay
+  state: fixed
+- id: pineapple-stay-1222
+  field: pineapple
+  check: stay
+  cause: a glow passed for the saturator and put us 40 studs off, so it walked out over an edge in plain sight
+  seen:
+  - 20261222-1820-7416d24 18:59:55
+  frames: rounds/20261222-1820-7416d24/failures/185955-pineapple-stay
+  state: fixed
+- id: coconut-stay-1222-2
+  field: coconut
+  check: stay
+  cause: the Coconut Crab killed us on arrival, logged as walking off the field
+  seen:
+  - 20261222-1935-85a49fe 20:42:37
+  frames: rounds/20261222-1935-85a49fe/film/coconut_off
+  state: fixed
+- id: cactus-stay-1223
+  field: cactus
+  check: stay
+  cause: with the camera pushed in at the top corner, strawberry's flowers below passed for ours, and in strawberry we walked about for a minute
+  seen:
+  - 20261223-0055-345aca5 00:57:44
+  frames: rounds/20261223-0055-345aca5/failures/005744-cactus-stay
+  state: fixed
+- id: cactus-home-1223
+  field: cactus
+  check: home
+  cause: walked home from strawberry, where it had been for a minute without noticing it had fallen
+  seen:
+  - 20261223-0055-345aca5 01:01:42
+  frames: rounds/20261223-0055-345aca5/film/cactus_off
+  state: fixed
+- id: bamboo-stay-1223
+  field: bamboo
+  check: stay
+  cause: under a stalk the camera came so close that the brown pack on our back passed for a dirt path, and we "walked back in" from mid-field
+  seen:
+  - 20261223-0538-ee41d1e 06:40:14
+  frames: rounds/20261223-0538-ee41d1e/failures/064014-bamboo-stay
+  state: fixed
+- id: pumpkin-stay-1223
+  field: pumpkin
+  check: stay
+  cause: a bee's see-through star hid the flowers, and by the edges of what was left it took itself for 40 studs up the field and walked off the lower edge
+  seen:
+  - 20261223-1252-564793f 13:50:51
+  frames: rounds/20261223-1252-564793f/failures/135051-pumpkin-stay
+  state: fixed
+- id: coconut-stay-1223
+  field: coconut
+  check: stay
+  cause: killed as it landed, it took the pads and leaves by the hives for flowers and walked about there for three minutes
+  seen:
+  - 20261223-1252-564793f 13:59:24
+  frames: rounds/20261223-1252-564793f/failures/135924-coconut-stay
+  state: fixed

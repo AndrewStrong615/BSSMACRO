@@ -1,0 +1,19 @@
+# Ported from Natro Macro's path "gtc-stockings.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_stockings_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a, w]
+- {sleep: 1180}
+- {press: space, times: 2}
+- {sleep: 4950}
+- up: [w, a]
+- {press: space}
+- {sleep: 1500}

@@ -1,0 +1,56 @@
+# Ported from Natro Macro's path "gtc-samovar.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_samovar
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 45
+- {turn: 2}
+- go: [w]
+  tiles: 58.5
+- go: [d]
+  tiles: 18
+- down: [w]
+- {sleep: 200}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- {sleep: 800}
+- up: [w]
+- {turn: -2}
+- go: [w]
+  tiles: 63
+- {turn: 2}
+- go: [w]
+  tiles: 45
+- {turn: -2}
+- go: [w]
+  tiles: 27
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 3
+- go: [w, d]
+  tiles: 10
+- go: [w, a]
+  tiles: 8
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w, a]
+  tiles: 3.5
+- {turn: 1}
+- go: [w]
+  tiles: 3
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 6

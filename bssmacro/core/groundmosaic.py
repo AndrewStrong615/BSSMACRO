@@ -19,7 +19,8 @@ import numpy as np
 from . import vision
 
 WIDTH = 320             # pixels across the small pictures that are compared
-SIZE = 800              # pixels across the mosaic, about 365 studs
+SIZE = 1120             # pixels across the mosaic, about 510 studs: a look shows 146 of them, and
+                        # beside bamboo we land 150 from the far end. Too small a mosaic can't tell our place there
 
 
 class GroundMosaic:
@@ -29,6 +30,7 @@ class GroundMosaic:
     TILE = 2.5          # studs round the best place that count as the same place
 
     def __init__(self) -> None:
+        self.fit = 0.0              # how well the last look we searched for fitted, 1 = the same
         self.per_px = vision.view()["studs_per_pixel"] * 2560 / WIDTH
         self.clear()
 
@@ -63,6 +65,18 @@ class GroundMosaic:
                int((us[0] - 0.035) * WIDTH):int((us[0] + 0.035) * WIDTH)] = 0
         y0, y1 = int(0.06 * size[1]), int(0.90 * size[1])
         return (parts * counts[..., None])[y0:y1], counts[y0:y1], y0 - size[1] // 2
+
+    @staticmethod
+    def alike(one, other) -> float:
+        """How alike two looks are laid right over each other: near 1 when we
+        haven't moved in between."""
+        (a, seen_a, top_a), (b, seen_b, top_b) = one, other
+        if a.shape != b.shape or top_a != top_b:
+            return 0.0
+        both = ((seen_a > 0) & (seen_b > 0))[..., None]
+        a, b = a * both, b * both
+        size = float((a * a).sum()) * float((b * b).sum())
+        return float((a * b).sum()) / math.sqrt(size) if size > 0 else 0.0
 
     def _corner(self, at: tuple[float, float], top: int) -> tuple[int, int]:
         return (int(round(SIZE / 2 + at[0] / self.per_px)) - WIDTH // 2,
@@ -122,6 +136,7 @@ class GroundMosaic:
         clear = self.CLEAR
         if alike[i, j] < 0.6:
             clear += 0.15 * (zoom - 1.0) * min(1.0, max(0.0, reach - 8.0) / 20.0)
+        self.fit = float(alike[i, j])
         if float(alike[i, j]) < self.MATCH or best < clear * float(rest.max()):
             return None
 

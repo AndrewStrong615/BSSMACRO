@@ -33,6 +33,15 @@ class FakeMss:
         self.closed = True
 
 
+@pytest.mark.parametrize("name", ["mss.windows", "mss.windows.gdi"])
+def test_the_screen_is_copied_as_natro_does(monkeypatch, fake_mss, name):
+    windows = types.SimpleNamespace(CAPTUREBLT=0x40000000)
+    monkeypatch.setitem(sys.modules, name, windows)
+    screen = Screen(backend="mss")
+    screen.grab(Rect(0, 0, 8, 4))
+    assert windows.CAPTUREBLT == 0
+
+
 @pytest.fixture
 def fake_mss(monkeypatch):
     FakeMss.opened = []

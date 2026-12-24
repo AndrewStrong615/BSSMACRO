@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import AI_STYLES, FieldSlot
-from ..core import vision
+from ..core import priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
@@ -44,22 +44,36 @@ class GatherTrip:
         self.game = game
         self.slot = slot
         self.start = game.control.now()
+        self.end: float | None = None       # when we left the field
         self._last_check = float("-inf")
         self._last_pct = -1
         self._last_change = self.start
         self._last_counter = None
+        self._honey_at = self.start         # when honey was last seen coming in
+        self._no_honey = 0                  # looks in a row without
         self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
         self.seen: Counter = Counter()      # tokens the detector found, by kind (per look)
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
+        self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
+        self.walks_home = constants.goes_home_by(slot.name, slot.return_method) == "walk"
+        self.place_known = False            # the overview walk ended where it meant to
+        # Where we put the saturator down, in studs from where the way home starts.
+        self.saturator: tuple[float, float] | None = (0.0, 0.0)
+        self.start_outside = False          # and that is beside the field, or right at its edge
+        self.walking_out = False            # the trip is over: on the way back out to there
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
+        self.stayed = 0.0                   # ... and by the last ring of a set, as we mean to
+        self.aimless = 0.0                  # ... and walked with no token or ring to go to
+        self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
         self.haste: list[int] = []          # haste stacks seen at each check
         self.recorder: FrameRecorder | None = None
 
     def elapsed(self) -> float:
-        return self.game.control.now() - self.start
+        """Seconds in the field (the walk home and the hive don't count)."""
+        return (self.game.control.now() if self.end is None else self.end) - self.start
 
     def check(self, force: bool = False, frame=None) -> None:
         """Raise LeaveField when any leave condition is met (``frame``: a
@@ -80,6 +94,7 @@ class GatherTrip:
         buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
         if buffs is not None:
             self.haste.append(int(getattr(buffs, "haste", 0)))
+        self._check_honey(frame, now)
         pct = vision.backpack_percent(frame, g.cfg.capture.backpack_offset)
         minutes = (now - g.last_convert) / 60
         if pct is None:
@@ -111,6 +126,21 @@ class GatherTrip:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
+
+    def _check_honey(self, frame, now: float) -> None:
+        """Natro's "Inactive Honey": more than 30 s without honey coming in
+        means we aren't in the field (or can't gather), however we got there.
+        Only once its text has been seen, or a hidden one would end every trip.
+        """
+        g = self.game
+        if vision.honey_coming_in(frame, few_bees=g.cfg.character.hive_bees < 25):
+            g.honey_text_seen = True
+            self._honey_at, self._no_honey = now, 0
+            return
+        self._no_honey += 1
+        if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
+                and self._no_honey >= NO_HONEY_LOOKS):
+            raise LeaveField(NO_HONEY_REASON)
 
 
 class GatherTask(Task):
@@ -150,6 +180,12 @@ class GatherTask(Task):
         return slot
 
     def run(self, game: "Game") -> None:
+        # Live (Dec 24) gathering stood still for want of a look up to 214 s in a
+        # lap, while routes, which had this already, never waited 0.2 s for one.
+        with priority.above_normal():
+            self._trip(game)
+
+    def _trip(self, game: "Game") -> None:
         cycle_start = game.control.now()
         slot = self.next_slot(game)
         tcfg = game.cfg.training
@@ -198,8 +234,8 @@ class GatherTask(Task):
             game.inp.mouse_up()
             game.inp.release_all()
             try:
-                if reason not in ("stopped", "disconnected"):
-                    _back_to_start(game, slot)
+                if trip.walks_home and reason not in ("stopped", "disconnected", NO_HONEY_REASON):
+                    _back_to_start(game, slot, trip.place_known, trip.saturator)
                 vision.set_view("tilted")
                 if overview:
                     game.set_camera_pitch()   # back to the reset pitch the routes home expect
@@ -209,26 +245,45 @@ class GatherTask(Task):
                     game.mover.turn(-slot.turn_camera)   # the route home expects the arrival view
             except Exception:  # stopped mid-way: the next reset re-frames the view
                 log.debug("Leaving the field stopped early", exc_info=True)
+            trip.end = game.control.now()
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         gd = self.guard
         log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
-                 "wall stops %d, edge turnarounds %d%s", slot.name, dict(trip.tokens),
+                 "wall stops %d, edge turnarounds %d%s%s", slot.name, dict(trip.tokens),
                  dict(trip.seen), dict(trip.skipped), gd.trips if gd else 0,
                  gd.blocked if gd else 0, gd.ahead if gd else 0,
                  f", standing still {trip.idle * 60 / max(1.0, trip.elapsed()):.1f} s a minute"
-                 if trip.idle is not None else "")
+                 f" and by the last ring {trip.stayed * 60 / max(1.0, trip.elapsed()):.1f} s"
+                 f", going nowhere in particular {trip.aimless / max(1.0, trip.elapsed()):.0%}"
+                 if trip.idle is not None else "",
+                 "; separate tokens %d, taken %d" % trip.apart if trip.apart else "")
+        precise = getattr(game, "precision", None)
+        if precise is not None and precise.thrown:
+            log.info("Precise rings: walked over %s; since the start %d of %d sets in full, "
+                     "%d marks; %d stacks now", dict(trip.rings), precise.sets,
+                     precise.thrown, precise.marks, precise.have(game.control.now()))
         game.stats.add("gather trips")
         if reason == "disconnected":
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
+        if reason == NO_HONEY_REASON:       # Natro resets instead of walking home
+            self._log_trip(game, slot, trip, reason, 0.0)
+            game.stats.add("trips without honey")
+            game.reset_character()
+            return
         # Before walking home, check we're still in the field (live, Dec 21:
         # clover's trip ended down in blue flower and the walk home from
         # clover's start spot went nowhere). In a field we fell into, its own
         # route home keeps the bag; with nowhere known, a reset.
-        here = game.field_we_are_in(slot.name) if slot.name in constants.FIELDS else slot.name
+        if slot.name in constants.FIELDS and trip.walks_home:
+            here = game.field_we_are_in(slot.name)
+        else:
+            here = slot.name
         if reason == OFF_FIELD_REASON and here == slot.name:
             here = None          # the guard saw us leave; the flowers can't say where to
+        elif here is None and trip.place_known and trip.start_outside:
+            here = slot.name     # no flowers under us, but none were there when we came either
         if here != slot.name:
             if here is None or slot.return_method != "walk":
                 self._log_trip(game, slot, trip, OFF_FIELD_REASON, 0.0)
@@ -239,7 +294,7 @@ class GatherTask(Task):
             game.current_field = here
             game.mover.reset_origin()
         try:
-            game.return_to_hive(slot.return_method)
+            game.return_to_hive(constants.goes_home_by(here, slot.return_method))
             game.convert()
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)
@@ -442,7 +497,14 @@ def create_eyes():
     return Eyes()
 
 
-def _back_to_start(game: "Game", slot: FieldSlot) -> None:
+HOP = 6.0            # studs from the start of the way home that we jump, not just walk
+HOP_EVERY = 16.0     # ... once for every so many: a jump lasts 0.7 s
+LINED_UP = 4.0       # studs from the saturator that lining up on it doesn't tell apart
+FROM_SATURATOR = 30.0   # ... and that we still walk from it to the start of the way home
+
+
+def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
+                   saturator: tuple[float, float] | None = (0.0, 0.0)) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
     Routes home are dead reckoning from that spot. After minutes of patterns
@@ -451,18 +513,52 @@ def _back_to_start(game: "Game", slot: FieldSlot) -> None:
     route started straight after arriving found it. The saturator was placed
     on that spot, so line up on it first (still at the gather camera, where
     the saturator check is calibrated) and only then fall back to the guess.
+
+    ``known``: the overview walk has just matched the flowers to say where we
+    are, to a stud or two. The saturator check calls up to 6 studs off lined
+    up, and in 9 of 17 trips it walked at something that got no closer
+    (Dec 22), so it could only make that worse.
+
+    ``saturator``: where it stands, from that start. It's put down where we
+    land, which can be 40 studs off the usual spot (pumpkin, simulator), so walk
+    on from there, unless that's far: then set off at the saturator, as Natro
+    always does. Live (clover, laps 14 and 22, Dec 24) we'd lost our place, left
+    30 studs off without looking for it, and never came to the hives.
+
+    More than ``HOP`` studs off, we landed beside the field and the walk
+    didn't get back there. The field's side can be too high to walk up, and we
+    stayed under it (simulator), so jump on the way.
     """
-    if correct_drift(game):
+    if known:
+        log.info("Going to the start of the way home from (%.1f, %.1f).", *game.mover.offset)
+    elif saturator and correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
-    if vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
+        off = math.hypot(*saturator)
+        if off > FROM_SATURATOR:
+            return
+        if off > LINED_UP:
+            log.info("The way home starts %.0f studs from it.", off)
+            game.mover.x, game.mover.z = saturator
+            known = True
+    if not known and vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
         # The walk has just looked for the way back and didn't get there;
         # going straight for it unseen can lead over an edge.
         log.info("Not walking back to the start unseen from (%.0f, %.0f).", *game.mover.offset)
+        return
+    if known and math.hypot(*game.mover.offset) > HOP:
+        x, z = game.mover.offset
+        hops = math.ceil(math.hypot(x, z) / HOP_EVERY)
+        for i in range(hops - 1, -1, -1):
+            game.mover.jump()
+            game.mover.walk_to(x * i / hops, z * i / hops)
         return
     game.mover.walk_to(0, 0)
 
 
 OFF_FIELD_REASON = "walked off the field"
+NO_HONEY_REASON = "no honey coming in"
+NO_HONEY_SECONDS = 30.0
+NO_HONEY_LOOKS = 5          # and at least this many looks, if they come slowly
 
 
 class _OffField(Exception):

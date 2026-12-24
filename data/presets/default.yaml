@@ -28,15 +28,16 @@ ai:
   camera_tilt: 2
   style: smart
   token_priority:
+    target practice: 200
+    precise mark: 200
+    token link: 150
     blue boost: 100
     red boost: 100
     focus: 95
     haste: 90
     bear morph: 99
-    precise mark: 98
     inspire: 85
     baby love: 80
-    token link: 75
     melody: 70
     bomb: 60
     honey: 40

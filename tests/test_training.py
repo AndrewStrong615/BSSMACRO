@@ -285,12 +285,15 @@ def test_rate_counts_the_whole_cycle():
     assert r.fill_rate == pytest.approx(10.0) and r.rate == pytest.approx(5.0)
 
 
-def test_logged_trip_has_cycle_time(make_game):
+def test_logged_trip_has_cycle_time(make_game, clock):
     game = make_game(_gather_cfg(), _filling_frame())
     save_route(game, "hive_to_pine tree")
+    # Live, the walk home and the honey making counted as time in the field.
+    game.return_to_hive = lambda method: setattr(clock, "t", clock.t + 500)
+    game.convert = lambda: None
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
-    assert trip.cycle_seconds > trip.seconds
+    assert trip.seconds < 500 < trip.cycle_seconds
 
 
 # ------------------------------------------------------- pro boost (hop) AI
@@ -340,10 +343,20 @@ def test_hop_gathers_tokens_and_stays_in_its_range(make_game, monkeypatch):
         orig(x, z)
         seen.append(game.mover.offset)
     game.mover.walk_to = walk_to
+    grabs = []
+    count = game.stats.add
+
+    def add(name, *args):
+        if name == "tokens: honey":
+            grabs.append(game.control.now())
+        count(name, *args)
+    game.stats.add = add
     with pytest.raises(LeaveField):
         GatherTask()._ai_gather(game, slot, trip)
-    assert trip.tokens["honey"] >= 3
-    assert trip.tokens["honey"] <= 2 * game.cfg.ai.hop_max_per_minute
+    assert len(grabs) == trip.tokens["honey"] >= 3
+    # The limit is for any one minute. The trip itself runs a second or two
+    # over its two minutes, so it may hold one or two more than twice that.
+    assert max(sum(t <= g < t + 60 for g in grabs) for t in grabs) <= game.cfg.ai.hop_max_per_minute
     from bssmacro import constants
     half = constants.field_extent("pine tree")[0] / 2 - 2
     roam = HOP_STYLE["red"][0] * half
@@ -410,12 +423,26 @@ def test_colour_priorities():
     from bssmacro.core.tokens import priorities_for
     cfg = Config()
     cfg.ai.hive_color = "red"
-    assert priorities_for(cfg.ai)["precise mark"] == 100
+    assert priorities_for(cfg.ai)["flame"] == 70
     cfg.ai.hive_color = "blue"
     assert priorities_for(cfg.ai)["bubble"] == 80
     cfg.ai.color_priorities = False
     assert priorities_for(cfg.ai)["bubble"] == cfg.ai.token_priority["bubble"]
     assert set(cfg.ai.token_priority) >= set(CLASSES) - {"other"}
+
+
+def test_precise_then_links_come_first_for_every_hive_and_in_old_presets():
+    from bssmacro.core.tokens import priorities_for
+
+    old = {"target practice": 95, "precise mark": 98, "token link": 75, "honey": 55}
+    for ai in ({}, {"token_priority": old}, {"token_priority": {"precise mark": 98, "token link": 75}}):
+        for colour in ("red", "blue", "white", "mixed"):
+            p = priorities_for(Config.from_dict({"ai": {**ai, "hive_color": colour}}).ai)
+            rest = max(v for k, v in p.items() if k not in ("target practice", "precise mark", "token link"))
+            assert p["target practice"] == p["precise mark"] > p["token link"] > rest
+    assert Config.from_dict({"ai": {"token_priority": old}}).ai.token_priority["honey"] == 55
+    mine = Config.from_dict({"ai": {"token_priority": {**old, "token link": 20}}}).ai.token_priority
+    assert (mine["token link"], mine["target practice"]) == (20, 95)      # chosen: kept
 
 
 def test_synth_makes_labelled_frames_and_trains_with_them(tmp_path, monkeypatch):

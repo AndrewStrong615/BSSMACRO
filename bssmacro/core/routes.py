@@ -31,6 +31,9 @@ speed. They start right after a reset, with the camera facing the hive
         tiles: 67.5             # ...for as long as walking 67.5 tiles takes
       - down: [w]               # press and keep holding
       - tiles: 6                # keep holding for 6 tiles
+      - go: [w]                 # ends against a wall: go on past the 36 tiles
+        tiles: 36               # until something stops us (a short way at most)
+        wall: true
       - up: [w]
       - sleep: 300              # milliseconds, never scaled
       - press: space
@@ -61,6 +64,7 @@ from typing import Any, Callable
 import yaml
 
 from ..config import ROUTE_DIR
+from .blocked import MOVE_KEYS, Blocked
 from .movement import Mover
 
 log = logging.getLogger(__name__)
@@ -70,12 +74,7 @@ STUDS_PER_TILE = 4.0
 # Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
 RAMP_FORWARD_TILES = 5.0
 HIVE_SPACING_TILES = 9.2
-# Many paths leave the ramp spot on a back-left diagonal. A wooden board now
-# stands in front of hive 1 (checked live, December 2026) and stops that
-# diagonal within a second. Stepping straight back first clears it; we step
-# the same distance forward after the diagonal, so the path ends where
-# Natro's does.
-RAMP_EXIT_BACK_TILES = 10.0
+RAMP_STEP_OFF_TILES = 3.0     # off the hive wall, round what blocks the walk to the ramp
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.USub: operator.neg, ast.UAdd: operator.pos,
@@ -126,26 +125,73 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
-def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int) -> None:
-    """Natro's ramp walk: into the hive wall, then along the row to the ramp."""
-    mover.hold(["w"], RAMP_FORWARD_TILES * STUDS_PER_TILE / walkspeed)
-    mover.hold(["d"], (HIVE_SPACING_TILES * hive_slot - 4) * STUDS_PER_TILE / walkspeed)
+RAMP_END_SLACK_TILES = 2.0   # blocked this close to the computed spot is the ramp end
+
+
+def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> None:
+    """Natro's ramp walk: into the hive wall, then along the row to the ramp.
+
+    With ``watch`` (a BlockWatch factory): live (Dec 22) the walk along the
+    row now and then stuck on the board in front of hive 1, short of the
+    ramp, and the cannon try failed. Blocked with tiles still to go, step
+    back off the wall, walk the rest, and press into the wall again.
+    """
+    tile = STUDS_PER_TILE / walkspeed
+    mover.hold(["w"], RAMP_FORWARD_TILES * tile)
+    expected = (HIVE_SPACING_TILES * hive_slot - 4) * tile
+    if watch is None:
+        mover.hold(["d"], expected)
+        return
+    guard, before = watch(), mover.guard
+    mover.guard = guard
+    try:
+        mover.hold(["d"], expected)
+        return
+    except Blocked as stop:
+        left = max(0.0, expected - mover.walked_before(stop.still))
+    finally:
+        mover.guard = before
+    if left / tile < RAMP_END_SLACK_TILES:
+        return          # stopped at (or near) the ramp end: where we wanted to be
+    log.info("Blocked on the way to the ramp with %.1f tiles to go; stepping off the wall.",
+             left / tile)
+    mover.hold(["s"], RAMP_STEP_OFF_TILES * tile)
+    mover.hold(["d"], left)
+    mover.hold(["w"], RAMP_STEP_OFF_TILES * tile)
 
 
 class RouteError(RuntimeError):
     """A route could not be played (for example, the cannon wasn't reached)."""
 
 
-def _clear_ramp_exit(steps: list) -> list:
-    """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
-    if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
-        return steps
-    keys = steps[1].get("go") if isinstance(steps[1], dict) else None
-    keys = [keys] if isinstance(keys, str) else list(keys or [])
-    if sorted(keys) != ["a", "s"]:
-        return steps
-    return [steps[0], {"go": ["s"], "tiles": RAMP_EXIT_BACK_TILES}, steps[1],
-            {"go": ["w"], "tiles": RAMP_EXIT_BACK_TILES}, *steps[2:]]
+class RouteBlocked(RuntimeError):
+    """A route to a field was stopped by something with much of a leg to go.
+
+    Not a :class:`RouteError`, so a cannon route stopped this way isn't
+    counted as a cannon miss and walked instead: the trip starts over.
+    """
+
+
+# A route out to a field (hive_to_*) stopped with at least this much of a leg
+# left gives up. In 15 rounds' logs (Dec 22-23) all 7 such blocks, 16.5 to
+# 28.6 tiles short and 33-83% of the leg, ended in a missed field, one of them
+# (all11, mushroom) in 80 s of "gathering" somewhere else. Walks home press on:
+# Natro's press into walls on purpose, and a reset would lose the pollen.
+GIVE_UP_MIN_TILES = 10.0
+GIVE_UP_SHARE = 1 / 3
+
+
+# How much further a ``wall`` leg may go to feel its wall. The errors it takes
+# up: haste believed 3 s too long (about 1.75 s of walking at x1.5), and a
+# start a few tiles off.
+WALL_EXTRA_SHARE = 0.4
+WALL_EXTRA_SECONDS = (1.0, 4.0)     # at least, at most
+WALL_FELT_SECONDS = 1.5             # pressed against it before the watch says so
+
+
+def _wall_extra(secs: float) -> float:
+    least, most = WALL_EXTRA_SECONDS
+    return min(most, max(least, WALL_EXTRA_SHARE * secs)) + WALL_FELT_SECONDS
 
 
 @dataclass
@@ -202,21 +248,92 @@ class Route:
         if self.units != "tiles" and hive_slot and self.hive_slot \
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
+        self._step_no = 0
         try:
-            self._run_steps(_clear_ramp_exit(self.steps), mover, walkspeed, scale, names)
+            self._run_steps(self.steps, mover, walkspeed, scale, names)
         finally:
             mover.inp.release_all()
 
     def _tile_seconds(self, tiles: Any, walkspeed: float, names: dict) -> float:
         return float(safe_eval(tiles, names)) * STUDS_PER_TILE / walkspeed
 
+    def _go(self, keys: list[str], secs: float, mover: Mover, walkspeed: float,
+            wall: bool = False, walk: Callable[[float], None] | None = None) -> None:
+        """Hold ``keys`` for ``secs`` of walking, noting a wall in the way.
+
+        With a ``watch`` hook (the game's :class:`~.blocked.BlockWatch`), a
+        walk whose view stands still for a second is logged with the route,
+        step and tiles left, then held on as before. Natro's routes press
+        into walls on purpose with tens of tiles to spare (pine tree's walk
+        home: 34 of 75 left; strawberry's: 61 of 95), and going round
+        (round all3, 19:55) left strawberry's walk home on the wrong side of
+        the fences by the shop: the routes stay as Natro wrote them.
+
+        A ``wall`` leg is one that ends against a wall. The wall, not the
+        clock, then says where we are, which is how Revolution Macro lines up
+        on corners: if nothing has stopped us when the time is up, go on until
+        something does (at most ``_wall_extra``). ``walk`` holds the keys for
+        a time (default: press them, walk, let go).
+        """
+        hold = walk or (lambda s: mover.hold(keys, s))
+        watch = getattr(self, "_hooks", {}).get("watch")
+        if watch is None or not MOVE_KEYS & {k.lower() for k in keys}:
+            hold(secs)
+            return
+        tile = STUDS_PER_TILE / walkspeed
+        extra = _wall_extra(secs) if wall else 0.0
+        guard, before = watch(), mover.guard
+
+        def both() -> None:
+            if before is not None:
+                before()
+            guard()
+
+        mover.guard = both
+        try:
+            # In one hold: letting go at the planned end would slide us off
+            # the line, and the watch would start counting afresh.
+            hold(secs + extra)
+            if wall:
+                log.info("No wall felt on route %s step %d (%s) in %.1f tiles, %.1f past its end.",
+                         self.name, self._step_no, "+".join(keys), (secs + extra) / tile,
+                         extra / tile)
+            return
+        except Blocked as stop:
+            left = max(0.0, secs - mover.walked_before(stop.still))
+        finally:
+            mover.guard = before
+        if self.name.startswith("hive_to_") and left / tile >= GIVE_UP_MIN_TILES \
+                and left >= GIVE_UP_SHARE * secs:
+            raise RouteBlocked(
+                f"Blocked on route {self.name} step {self._step_no} ({'+'.join(keys)}) "
+                f"with {left / tile:.1f} of {secs / tile:.1f} tiles to go; starting over")
+        if left <= 0.0:
+            log.info("At the wall on route %s step %d (%s), past its planned end.",
+                     self.name, self._step_no, "+".join(keys))
+            return
+        log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go; pressing on.",
+                 self.name, self._step_no, "+".join(keys), left / tile, secs / tile)
+        hold(left)
+
     def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
                    names: dict) -> None:
         inp, control = mover.inp, mover.control
         for step in steps:
             control.check()
+            self._step_no = getattr(self, "_step_no", 0) + 1
             if "ramp" in step:
-                walk_to_ramp(mover, walkspeed, names["hive_slot"])
+                walk_to_ramp(mover, walkspeed, names["hive_slot"],
+                             getattr(self, "_hooks", {}).get("watch"))
+            elif "jump" in step:
+                # Natro's Jump() on the way up to Night Memory Match: walk in the
+                # air, and go on at the earliest this many ms after the jump.
+                jumped = control.now()
+                inp.keys_down(["space"])
+                control.sleep(0.1)
+                inp.keys_up(["space"])
+                self._run_steps(step.get("steps", []), mover, walkspeed, scale, names)
+                control.sleep(max(0.0, float(step["jump"]) / 1000.0 - (control.now() - jumped)))
             elif "cannon" in step:
                 hook = getattr(self, "_hooks", {}).get("cannon")
                 if hook is None:
@@ -228,9 +345,15 @@ class Route:
             elif "go" in step:
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
-                mover.hold(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names))
+                self._go(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names),
+                         mover, walkspeed, bool(step.get("wall")))
             elif "tiles" in step:
-                control.sleep(self._tile_seconds(step["tiles"], walkspeed, names))
+                secs = self._tile_seconds(step["tiles"], walkspeed, names)
+                held = sorted(MOVE_KEYS & inp.held)
+                if held:
+                    self._go(held, secs, mover, walkspeed, bool(step.get("wall")), mover.coast)
+                else:
+                    control.sleep(secs)
             elif "down" in step:
                 inp.keys_down(_as_list(step["down"]))
             elif "up" in step:
@@ -246,12 +369,19 @@ class Route:
                 mover.walk(float(dx), float(dz))
             elif "hold" in step:
                 mover.hold(_as_list(step["hold"]), float(step.get("seconds", 0.1)) * scale)
-            elif "press" in step:
-                for _ in range(int(step.get("times", 1))):
-                    inp.press(str(step["press"]))
-                    control.sleep(float(step.get("gap", 0.05)))
-            elif "turn" in step:
-                mover.turn(int(step["turn"]))
+            elif "press" in step or "turn" in step:
+                # In one instant, as Natro's Send does. Spread out, the two
+                # spaces that open the glider took 0.2 s: it opened late and
+                # every later step came late (at up to 220 studs a second);
+                # and with a walking key held we walked on meanwhile.
+                key, times = (str(step["press"]), int(step.get("times", 1))) if "press" in step \
+                    else ("." if step["turn"] > 0 else ",", abs(int(step["turn"])))
+                if "gap" in step:
+                    for _ in range(times):
+                        inp.press(key)
+                        control.sleep(float(step["gap"]))
+                else:
+                    inp.tap(key, times)
             elif "wait" in step:
                 control.sleep(float(step["wait"]))
             elif "timeline" in step:

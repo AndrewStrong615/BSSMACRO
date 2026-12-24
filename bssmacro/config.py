@@ -87,6 +87,9 @@ class AIGatherSettings:
     camera_tilt: int = 2            # steps to tilt the camera down for the token view
     overview: bool = True           # look straight down while gathering: most of the field in view, no look-arounds
     overview_pitch: int = 10        # PageUp presses for the overview (10 reaches the top-down limit)
+    # Walk over the Precise Bee's rings: all three for a stack of Precision, up
+    # to ten; then only the purple one, for a Precise Mark.
+    precise: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
@@ -105,15 +108,23 @@ class AIGatherSettings:
     hop_max_per_minute: int = 20    # hop: token grabs per minute at most
     look_every: float = 4.0         # hop: seconds between looks round (0 = never turn)
     look_steps: int = 1             # hop: 45-degree camera steps per look
+    # The Precise Bee's come first, then Token Links, then the rest (andrew,
+    # Dec 23): all three rings of a Target Practice collect every ability token
+    # on the field, as a link does, and give a stack of Precision on top.
     token_priority: dict[str, int] = field(default_factory=lambda: {
-        "blue boost": 100, "red boost": 100, "focus": 95, "haste": 90,
-        "bear morph": 99, "precise mark": 98, "inspire": 85, "baby love": 80,
-        "token link": 75, "melody": 70, "bomb": 60, "honey": 40, "treat": 35, "generic": 10,
-        "target practice": 95, "coconut": 90, "bubble": 50, "flame": 40,
+        "target practice": 200, "precise mark": 200, "token link": 150,
+        "blue boost": 100, "red boost": 100, "bear morph": 99, "focus": 95, "haste": 90,
+        "coconut": 90, "inspire": 85, "baby love": 80, "melody": 70, "bomb": 60, "bubble": 50,
+        "honey": 40, "flame": 40, "treat": 35, "generic": 10,
     })
     # Raise what top players of your hive colour go for (tokens.HIVE_PRIORITY),
     # on top of the list above.
     color_priorities: bool = True   # adjust token priorities for your hive colour
+
+
+# What these were until Dec 23, 2026. Every saved preset names them, so one
+# that has them all just as they were gets the new ones.
+OLD_PRIORITY = {"target practice": 95, "precise mark": 98, "token link": 75}
 
 
 @dataclass
@@ -139,7 +150,7 @@ class ConvertSettings:
     min_backpack: int = 30
     max_backpack: int = 80
     convert_timeout: int = 300      # give up waiting for honey after this
-    balloon_wait: int = 20          # extra seconds to let the balloon convert
+    balloon_wait: int = 20          # at most this long for the balloon's honey
 
 
 @dataclass
@@ -274,6 +285,7 @@ class CharacterSettings:
     has_glider: bool = False
     shift_lock: bool = False
     key_delay: float = 0.03
+    amulet_popup: str = "keep_old"  # keep_old: close amulet reward popups with Keep Old; leave
 
 
 @dataclass
@@ -349,6 +361,8 @@ class Config:
             problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
         if self.ai.style not in AI_STYLES:
             problems.append(f"AI style must be smart or hop, not '{self.ai.style}'.")
+        if self.character.amulet_popup not in ("keep_old", "leave"):
+            problems.append("character.amulet_popup must be keep_old or leave.")
         if self.character.move_method not in ("cannon", "walk"):
             problems.append("Move method must be cannon or walk.")
         for p in self.planters.planters:
@@ -383,6 +397,9 @@ def _build(cls: type, data: dict[str, Any], where: str):
         coerced = _coerce(hints[key], value, f"{where}.{key}")
         current = getattr(obj, key)
         if isinstance(current, dict) and isinstance(coerced, dict):
+            if key == "token_priority" and "token link" in coerced \
+                    and all(coerced.get(k, v) == v for k, v in OLD_PRIORITY.items()):
+                coerced = {k: v for k, v in coerced.items() if k not in OLD_PRIORITY}
             # Merge so a preset that names a few keys keeps the other defaults.
             current.update(coerced)
         else:

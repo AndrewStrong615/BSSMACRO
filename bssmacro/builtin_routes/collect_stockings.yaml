@@ -1,0 +1,18 @@
+# Ported from Natro Macro's path "gtc-stockings.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_stockings
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 47.25
+- go: [a]
+  tiles: 40.5
+- go: [s]
+  tiles: 8.5
+- go: [a]
+  tiles: 43
+- go: [w]
+  tiles: 13

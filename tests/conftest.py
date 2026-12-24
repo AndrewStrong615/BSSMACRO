@@ -12,6 +12,20 @@ from bssmacro.game import Game
 from bssmacro.state import State
 
 
+def pytest_collection_modifyitems(items):
+    """While a live failure is open, the tests that replay it must fail."""
+    from bssmacro.proving import cases
+
+    known = cases.load()
+    for item in items:
+        for mark in item.iter_markers("live_case"):
+            if mark.args[0] not in known:
+                raise pytest.UsageError(f"{item.nodeid}: no live case {mark.args[0]!r} in "
+                                        f"{cases.LEDGER}")
+            if known[mark.args[0]].state == "open":
+                item.add_marker(pytest.mark.xfail(strict=True, reason=f"{mark.args[0]} is open"))
+
+
 class FakeClock:
     """Time that only moves when the macro sleeps."""
 
@@ -64,6 +78,8 @@ def make_game(tmp_path, clock, control):
                     routes=RouteBook(routes_dir or tmp_path / "routes",
                                      None if not builtin_routes else BUILTIN_ROUTE_DIR))
         game.reset_wait = 0.1
+        game.reset_tries = 1        # no hive on most pretend screens
+        game.watch_blocks = False   # a fake screen stands still: every walk would look blocked
         return game
     return factory
 
@@ -107,3 +123,5 @@ def _models_load_afresh(monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "builtin_model: let this test load the built-in token model")
+    config.addinivalue_line("markers", "live_case(id): replays this failure of a live round "
+                            "(tests/live/cases.yaml)")
