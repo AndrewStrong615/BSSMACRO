@@ -108,20 +108,22 @@ class BoosterTask(TimedRouteTask):
         game.reset_character()
 
     @staticmethod
-    def _read_boost(game: "Game", seconds: float = 10.0) -> str | None:
+    def _read_boost(game: "Game", pictures: int = 5) -> str | None:
         """Read 'Activated "<Field> Boost" x N' off the announcement corner.
 
         It appears a couple of seconds after pressing E and stays a few
         seconds (live, Dec 21: 'Activated "Pumpkin Patch Boost" x 2' from the
-        mountain top booster). A read takes ~2.5 s, so a few tries fit.
+        mountain top booster). So take the pictures first and read them after:
+        live (Dec 24) the first read alone took 20 s, and the text was gone.
         """
-        end = game.control.now() + seconds
-        while game.control.now() < end:
-            text = game.read_text(vision.announcement_region(game.grab()))
-            field = vision.boosted_field(text)
+        corners = []
+        for _ in range(pictures):
+            game.control.sleep(1.2)
+            corners.append(vision.announcement_region(game.grab()).copy())
+        for corner in corners:
+            field = vision.boosted_field(game.read_text(corner))
             if field:
                 return field
-            game.control.sleep(0.5)
         log.info("Couldn't read which field the booster boosted.")
         return None
 
