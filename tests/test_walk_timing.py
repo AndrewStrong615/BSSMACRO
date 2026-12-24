@@ -1,0 +1,226 @@
+"""Walks end where they should, however long a look at the screen takes.
+
+Live (rounds all19 and all20, Dec 23) the walks home took seconds longer than
+their legs add up to: the haste reader, the wall watch and the look-out for our
+hive each took a screenshot while a key was down, and the leg ran on meanwhile.
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from bssmacro.config import Config
+from bssmacro.core import buffs
+from bssmacro.core.blocked import BlockWatch
+from bssmacro.core.control import Control
+from bssmacro.core.glance import Glance
+from bssmacro.core.input import FakeInput
+from bssmacro.core.movement import Mover
+from bssmacro.core.routes import RouteBook, _wall_extra
+from bssmacro.core.screen import FakeScreen
+from bssmacro.game import Game
+from bssmacro.state import State
+
+from .test_routes import TimedInput, _watch_that_stands_still_after
+
+
+class StampedInput(FakeInput):
+    """Remembers how long each key was really held."""
+
+    def __init__(self):
+        super().__init__()
+        self.down, self.holds = {}, []
+
+    def _raw_key(self, key, down):
+        if down:
+            self.down[key] = time.monotonic()
+        else:
+            self.holds.append((key, time.monotonic() - self.down.pop(key)))
+
+
+def _real_time_game(tmp_path, grab) -> Game:
+    cfg = Config()
+    cfg.character.walkspeed = 32.0          # 8 tiles a second
+    cfg.character.haste_compensation = True
+    control = Control()
+    assert control.real_time
+    return Game(cfg=cfg, inp=StampedInput(), screen=FakeScreen(grab, (640, 360)), control=control,
+                state=State(tmp_path / "state.json"), debug_dir=tmp_path / "debug",
+                routes=RouteBook(tmp_path / "routes", None))
+
+
+def _route(*steps, name="somewhere_to_hive"):
+    from bssmacro.core.routes import Route
+    return Route.from_dict({"name": name, "units": "tiles", "start": "field", "steps": list(steps)})
+
+
+def test_a_slow_screenshot_doesnt_stretch_a_leg(tmp_path):
+    pictures = [np.random.default_rng(n).integers(0, 255, (360, 640, 3), np.uint8)
+                for n in range(6)]
+
+    def grab():
+        time.sleep(0.25)                    # a slow PC
+        return random.choice(pictures)
+
+    game = _real_time_game(tmp_path, grab)
+    # What ends a walk home, after the hive wall: off it, along the pads, out.
+    legs = [("s", 1.5), ("d", 6.0), ("s", 2.7)]
+    game._play(_route(*({"go": [k], "tiles": n} for k, n in legs)))
+    assert [k for k, _ in game.inp.holds] == [k for k, _ in legs]
+    for (key, held), (_, tiles) in zip(game.inp.holds, legs):
+        assert held * 8 == pytest.approx(tiles, abs=0.5), key      # tiles
+    assert not game._glancing
+    assert game.mover.speed.grab == game.grab and not game.mover.speed.newest_only
+
+
+def test_no_look_in_the_last_stretch_of_a_walk(clock, control):
+    looks = []
+
+    def guard():
+        looks.append(clock.now())
+        clock.sleep(0.3)
+
+    mover = Mover(FakeInput(), control, walkspeed=32)
+    mover.guard = guard
+    start = clock.now()
+    mover.hold(["s"], 0.14)
+    assert not looks and clock.now() - start == pytest.approx(0.14)
+    mover.hold(["w"], 2.0)          # a longer one ends on time when its last look fits
+    assert looks
+
+
+def test_a_glance_never_waits_and_hands_out_the_newest():
+    go, taken = threading.Event(), []
+
+    def grab():
+        go.wait(5)
+        taken.append(1)
+        return np.full((2, 2, 3), len(taken), np.uint8)
+
+    glance = Glance(grab, time.monotonic)
+    start = time.monotonic()
+    assert glance.newest() is None
+    assert time.monotonic() - start < 0.1
+    go.set()
+    end = time.monotonic() + 5
+    while (first := glance.newest()) is None and time.monotonic() < end:
+        time.sleep(0.01)
+    assert first is not None
+    while glance.newest() is first and time.monotonic() < end:
+        time.sleep(0.01)
+    assert glance.newest() is not first
+
+
+def test_a_glance_survives_a_failed_screenshot():
+    calls = []
+
+    def grab():
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("screen grab failed")
+        return np.zeros((2, 2, 3), np.uint8)
+
+    glance, end = Glance(grab, time.monotonic), time.monotonic() + 5
+    while glance.newest() is None and time.monotonic() < end:
+        time.sleep(0.01)
+    assert len(calls) >= 2
+
+
+def test_the_same_picture_twice_isnt_standing_still(clock):
+    # While a screenshot is late the newest picture stays the same one.
+    frame = np.zeros((36, 64, 3), np.uint8)
+    watch = BlockWatch(lambda: frame, clock.now)
+    for _ in range(20):
+        watch()                     # would raise Blocked after a second
+        clock.sleep(0.25)
+
+
+def test_the_haste_reader_waits_for_a_new_picture(clock, control, monkeypatch):
+    read = []
+    monkeypatch.setattr(buffs, "read_speed_buffs",
+                        lambda f: (read.append(1), buffs.SpeedBuffs(haste=int(f[0, 0, 0])))[1])
+    shown = [None]
+    reader = buffs.SpeedReader(lambda: shown[0], control, 32)
+    reader.newest_only = True
+    assert reader() == 1.0 and not read
+    shown[0] = np.full((2, 2, 3), 3, np.uint8)
+    assert reader() == pytest.approx(1.3)
+    # One look without the icon isn't believed; the same picture again is
+    # still that one look.
+    shown[0] = np.zeros((2, 2, 3), np.uint8)
+    for _ in range(4):
+        clock.sleep(0.6)
+        assert reader() == pytest.approx(1.3)
+    assert len(read) == 2
+    shown[0] = np.zeros((2, 2, 3), np.uint8)
+    clock.sleep(0.6)
+    assert reader() == 1.0
+
+
+@pytest.mark.parametrize("wall_at", [2.0, 2.4, 2.8])
+def test_a_wall_leg_goes_on_until_it_feels_the_wall(clock, control, caplog, wall_at):
+    # 16 tiles take 2 s; the wall is up to 0.8 s further than reckoned.
+    inp = TimedInput(clock)
+    with caplog.at_level(logging.INFO):
+        _route({"go": ["w"], "tiles": 16, "wall": True}, {"go": ["s"], "tiles": 1.5}).play(
+            Mover(inp, control, walkspeed=32), 32,
+            hooks={"watch": _watch_that_stands_still_after(clock, wall_at)})
+    assert "At the wall on route somewhere_to_hive step 1 (w), past its planned end." in caplog.text
+    assert not inp.held
+
+
+def test_a_wall_leg_with_no_wall_ends_a_little_later(clock, control, caplog):
+    start = clock.now()
+    with caplog.at_level(logging.INFO):
+        _route({"go": ["w"], "tiles": 16, "wall": True}).play(
+            Mover(FakeInput(), control, walkspeed=32), 32,
+            hooks={"watch": _watch_that_stands_still_after(clock, 60)})
+    assert "No wall felt on route somewhere_to_hive step 1 (w)" in caplog.text
+    assert clock.now() - start == pytest.approx(2.0 + _wall_extra(2.0), abs=0.05)
+    assert _wall_extra(2.0) == 2.5 and _wall_extra(8.0) == pytest.approx(4.7) and _wall_extra(20.0) == 5.5
+
+
+def test_keys_held_over_a_tiles_step_count_haste_and_stay_down(clock, control):
+    # Pine tree's walk home runs and jumps with w down all the way.
+    inp = FakeInput()
+    mover = Mover(inp, control, walkspeed=32, speed=lambda: 2.0)
+    start = clock.now()
+    _route({"down": ["w"]}, {"tiles": 16}, {"press": "space"}, {"tiles": 16, "wall": True},
+           {"up": ["w"]}).play(mover, 32)
+    # 32 tiles are 4 s at walkspeed, 2 s at twice that (plus the jump's gap).
+    assert clock.now() - start == pytest.approx(2.05, abs=0.02)
+    assert [e for e in inp.events if e[1] == "w"] == [("key", "w", True), ("key", "w", False)]
+
+
+def test_the_walks_home_say_which_legs_end_at_the_hive_wall():
+    """Natro steps 1.5 or 2.7 tiles back off the hive wall it walked into."""
+    book = RouteBook(directory="/nonexistent")
+    checked = 0
+
+    def last_leg(steps):
+        step = steps[-1]
+        return last_leg(step["else"]) if "if" in step else step
+
+    def check(steps):
+        nonlocal checked
+        for before, step in zip(steps, steps[1:]):
+            to_pads = step.get("if") == "hive_slot == 3" or \
+                step.get("go") == ["s"] and step.get("tiles") == 1.5
+            if not to_pads:
+                continue
+            leg = before if "if" not in before else last_leg([before])
+            if "up" in leg:
+                leg = steps[steps.index(before) - 1]
+            assert leg.get("wall"), (name, leg)
+            checked += 1
+
+    for name in book.builtin_names():
+        if name.endswith("_to_hive"):
+            check(book.get(name).steps)
+    assert checked >= 13

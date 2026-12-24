@@ -9,6 +9,7 @@ steps:
   tiles: 18
 - go: [d]
   tiles: 31.5
+  wall: true
 - go: [a]
   tiles: 4
 - go: [s]
@@ -18,6 +19,7 @@ steps:
 - {turn: -4}
 - go: [w]
   tiles: 60
+  wall: true
 - go: [s]
   tiles: 5.5
 - go: [d]
@@ -51,6 +53,7 @@ steps:
     tiles: 34.5
   - go: [w]
     tiles: 27
+    wall: true
   else:
   - down: [space]
   - {sleep: 50}
@@ -64,6 +67,7 @@ steps:
   - {sleep: 3000}
   - go: [w]
     tiles: 34
+    wall: true
 - if: hive_slot == 3
   then:
   - go: [s]

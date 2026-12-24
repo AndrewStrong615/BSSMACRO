@@ -31,6 +31,9 @@ speed. They start right after a reset, with the camera facing the hive
         tiles: 67.5             # ...for as long as walking 67.5 tiles takes
       - down: [w]               # press and keep holding
       - tiles: 6                # keep holding for 6 tiles
+      - go: [w]                 # ends against a wall: go on past the 36 tiles
+        tiles: 36               # until something stops us (a short way at most)
+        wall: true
       - up: [w]
       - sleep: 300              # milliseconds, never scaled
       - press: space
@@ -181,6 +184,19 @@ GIVE_UP_MIN_TILES = 10.0
 GIVE_UP_SHARE = 1 / 3
 
 
+# How much further a ``wall`` leg may go to feel its wall. The errors it takes
+# up: haste believed 3 s too long (about 1.75 s of walking at x1.5), and a
+# start a few tiles off.
+WALL_EXTRA_SHARE = 0.4
+WALL_EXTRA_SECONDS = (1.0, 4.0)     # at least, at most
+WALL_FELT_SECONDS = 1.5             # pressed against it before the watch says so
+
+
+def _wall_extra(secs: float) -> float:
+    least, most = WALL_EXTRA_SECONDS
+    return min(most, max(least, WALL_EXTRA_SHARE * secs)) + WALL_FELT_SECONDS
+
+
 def _clear_ramp_exit(steps: list) -> list:
     """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
     if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
@@ -263,7 +279,8 @@ class Route:
     def _tile_seconds(self, tiles: Any, walkspeed: float, names: dict) -> float:
         return float(safe_eval(tiles, names)) * STUDS_PER_TILE / walkspeed
 
-    def _go(self, keys: list[str], secs: float, mover: Mover, walkspeed: float) -> None:
+    def _go(self, keys: list[str], secs: float, mover: Mover, walkspeed: float,
+            wall: bool = False, walk: Callable[[float], None] | None = None) -> None:
         """Hold ``keys`` for ``secs`` of walking, noting a wall in the way.
 
         With a ``watch`` hook (the game's :class:`~.blocked.BlockWatch`), a
@@ -273,12 +290,20 @@ class Route:
         home: 34 of 75 left; strawberry's: 61 of 95), and going round
         (round all3, 19:55) left strawberry's walk home on the wrong side of
         the fences by the shop: the routes stay as Natro wrote them.
+
+        A ``wall`` leg is one that ends against a wall. The wall, not the
+        clock, then says where we are, which is how Revolution Macro lines up
+        on corners: if nothing has stopped us when the time is up, go on until
+        something does (at most ``_wall_extra``). ``walk`` holds the keys for
+        a time (default: press them, walk, let go).
         """
+        hold = walk or (lambda s: mover.hold(keys, s))
         watch = getattr(self, "_hooks", {}).get("watch")
         if watch is None or not MOVE_KEYS & {k.lower() for k in keys}:
-            mover.hold(keys, secs)
+            hold(secs)
             return
         tile = STUDS_PER_TILE / walkspeed
+        extra = _wall_extra(secs) if wall else 0.0
         guard, before = watch(), mover.guard
 
         def both() -> None:
@@ -288,7 +313,13 @@ class Route:
 
         mover.guard = both
         try:
-            mover.hold(keys, secs)
+            # In one hold: letting go at the planned end would slide us off
+            # the line, and the watch would start counting afresh.
+            hold(secs + extra)
+            if wall:
+                log.info("No wall felt on route %s step %d (%s) in %.1f tiles, %.1f past its end.",
+                         self.name, self._step_no, "+".join(keys), (secs + extra) / tile,
+                         extra / tile)
             return
         except Blocked as stop:
             left = max(0.0, secs - stop.walked)
@@ -299,9 +330,13 @@ class Route:
             raise RouteBlocked(
                 f"Blocked on route {self.name} step {self._step_no} ({'+'.join(keys)}) "
                 f"with {left / tile:.1f} of {secs / tile:.1f} tiles to go; starting over")
+        if left <= 0.0:
+            log.info("At the wall on route %s step %d (%s), past its planned end.",
+                     self.name, self._step_no, "+".join(keys))
+            return
         log.info("Blocked on route %s step %d (%s) with %.1f of %.1f tiles to go; pressing on.",
                  self.name, self._step_no, "+".join(keys), left / tile, secs / tile)
-        mover.hold(keys, left)
+        hold(left)
 
     def _run_steps(self, steps: list, mover: Mover, walkspeed: float, scale: float,
                    names: dict) -> None:
@@ -324,9 +359,14 @@ class Route:
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
                 self._go(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names),
-                         mover, walkspeed)
+                         mover, walkspeed, bool(step.get("wall")))
             elif "tiles" in step:
-                control.sleep(self._tile_seconds(step["tiles"], walkspeed, names))
+                secs = self._tile_seconds(step["tiles"], walkspeed, names)
+                held = sorted(MOVE_KEYS & inp.held)
+                if held:
+                    self._go(held, secs, mover, walkspeed, bool(step.get("wall")), mover.coast)
+                else:
+                    control.sleep(secs)
             elif "down" in step:
                 inp.keys_down(_as_list(step["down"]))
             elif "up" in step:
