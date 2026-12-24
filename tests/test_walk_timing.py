@@ -11,6 +11,7 @@ import logging
 import random
 import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -26,6 +27,8 @@ from bssmacro.core.routes import RouteBook, _wall_extra
 from bssmacro.core.screen import FakeScreen, Rect
 from bssmacro.game import ROUTE_LOOK_GAP, TRAIL_SIZE, Game
 from bssmacro.state import State
+from bssmacro.tasks.gather import GatherTask
+from bssmacro.tasks.roam import Roamer
 
 from .test_routes import TimedInput, _watch_that_stands_still_after
 
@@ -94,6 +97,51 @@ def test_a_route_plays_at_a_higher_priority_as_natros_do(tmp_path, monkeypatch):
     monkeypatch.setattr(game.inp, "key_down", lambda key: (at.append(had[-1]), down(key))[1])
     game._play(_route({"go": ["w"], "tiles": 0.5}))
     assert at == [priority.ABOVE_NORMAL] and had[-1] == 0x20
+
+
+def test_the_whole_trip_runs_at_a_higher_priority(tmp_path, monkeypatch):
+    # Walks had it and saw the screen 30 times a second; in the field we stood
+    # still for want of a picture up to 214 s in 17 short trips (lap 24, Dec 24).
+    game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
+    had, during = [0x20], []
+
+    def change(to):
+        before = had[-1]
+        if to:
+            had.append(to)
+        return before
+    monkeypatch.setattr(priority, "_set", change)
+    monkeypatch.setattr(GatherTask, "_trip", lambda self, game: during.append(had[-1]))
+    GatherTask().run(game)
+    assert during == [priority.ABOVE_NORMAL] and had[-1] == 0x20
+
+
+def test_keys_are_let_go_when_the_walk_hangs(tmp_path, caplog):
+    # Live (Dec 24) it hung up to 4 s in the field with the keys down, and we ran off it.
+    caplog.set_level("INFO")
+    game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
+    trip = SimpleNamespace(aimless=0.0, idle=0.0, stayed=0.0)
+    r = Roamer(game, trip, "pineapple", None, looker=object(), eyes=object())
+    done = threading.Event()
+    guard = threading.Thread(target=r._let_go_if_stuck, args=(done,), daemon=True)
+    guard.start()
+    try:
+        for _ in range(8):                  # walking as usual: nothing is let go
+            r._keys({"w"})
+            time.sleep(0.1)
+        assert game.inp.held == {"w"} and not game.inp.holds
+        x, z = game.mover.offset
+        time.sleep(1.2)                     # it hangs
+        r._keys({"d"})                      # decided on before that: not any more
+    finally:
+        done.set()
+        guard.join(5)
+    assert not game.inp.held and not r.held and r.replan
+    (key, held), = game.inp.holds
+    assert key == "w" and held < 0.8 + 0.9
+    # The way we ran on is counted, and no more than that.
+    assert 0.4 * 32 < game.mover.z - z < 0.61 * 32 and game.mover.x == x
+    assert "hung with keys down" in caplog.text
 
 
 def test_a_walk_copies_only_the_buff_bar(tmp_path):

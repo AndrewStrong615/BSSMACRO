@@ -157,6 +157,7 @@ class View:
     beam: tuple | None = None   # (right, up, way, cut off) of the purple ring's beam, if only that shows
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
     told: bool = True           # False: it doesn't show how close the camera was
+    copying: float = 0.0        # seconds it took to copy the picture off the screen
 
 
 class Eyes(Worker):
@@ -358,6 +359,7 @@ class Roamer:
     ZOOM_SECONDS = 1.0      # then zoom out for so long
     BLIND = 0.7             # seconds without a look before we stop and wait for one
     BLIND_OUT = 12.0        # ... and before giving up on the trip
+    STUCK = 0.5             # seconds the walk may hang with keys down before they're let go for it
     LOST_SECONDS = 5.0      # no flowers anywhere for this long: we died or were moved
     LEANING = 2.0           # flowers whose middle is nearer than this many studs lie all round us
     CLOSED_IN = 2.0         # zoomed in this far there may be no flowers to see (a giant mushroom's cap)
@@ -446,6 +448,8 @@ class Roamer:
         self.path: list[tuple[float, float]] = []
         self.goal: Spot | None = None
         self.held: set[str] = set()
+        self.key_lock = threading.Lock()
+        self.dropped: float | None = None           # when the keys were let go because we hung
         self.heading = (0, 0)                       # right/left, up/down: -1, 0 or 1
         self.turned = float("-inf")                 # when it last changed
         now = self.now()
@@ -531,21 +535,44 @@ class Roamer:
     # ------------------------------------------------------------- walking
     def _keys(self, want: set[str]) -> None:
         """Hold exactly ``want``: new keys go down before old ones come up."""
-        self._count()
-        down, up = sorted(want - self.held), sorted(self.held - want)
-        if down:
-            self.inp.keys_down(down)
-        if up:
-            self.inp.keys_up(up)
-        if down or up:
-            self.keys_at = self.now()
-        self.held = set(want)
-        self.mover.held = tuple(sorted(want))
+        if self._count():
+            return              # that was decided before the walk hung
+        with self.key_lock:
+            down, up = sorted(want - self.held), sorted(self.held - want)
+            if down:
+                self.inp.keys_down(down)
+            if up:
+                self.inp.keys_up(up)
+            if down or up:
+                self.keys_at = self.now()
+            self.held = set(want)
+            self.mover.held = tuple(sorted(want))
 
-    def _count(self) -> None:
-        """Add the walking since the last count to our position."""
-        now = self.now()
-        dt, self.last_step = min(0.6, now - self.last_step), now     # a pause isn't walking
+    def _let_go_if_stuck(self, done: threading.Event) -> None:
+        """Until ``done``, on a thread of its own: let go of the keys when the
+        walk hangs. Live (lap 24, Dec 24) it hung for up to 4 seconds with the
+        keys down, which is 100 studs: off the field, with our place lost."""
+        while not done.wait(0.05):
+            with self.key_lock:
+                if self.held and self.dropped is None and self.now() - self.last_step > self.STUCK:
+                    self.inp.keys_up(sorted(self.held))
+                    self.dropped = self.now()       # the walk counts it when it goes on
+
+    def _count(self) -> bool:
+        """Add the walking since the last count to our position. True if it
+        hung meanwhile: then we stand still now."""
+        with self.key_lock:
+            now, dropped, self.dropped = self.now(), self.dropped, None
+            dt = min(0.6, (dropped or now) - self.last_step)        # a pause isn't walking
+            self.last_step = now
+        self._add(now, dt)
+        if dropped is not None:
+            log.info("The walk hung with keys down; they were let go after %.1f s.", dt)
+            self._keys(set())       # a pause may have put them down again
+            self.replan = True
+        return dropped is not None
+
+    def _add(self, now: float, dt: float) -> None:
         if not self.held and self.ai.precise and self.precision.staying(now):
             self.trip.stayed += dt      # we mean to: that isn't being stuck
         elif not self.held:
@@ -735,7 +762,8 @@ class Roamer:
         runs on the eyes' thread, so it only reads what never changes."""
         begun = self.now()
         full = self.game.grab()
-        at = (begun + self.now()) / 2
+        copying = self.now() - begun
+        at = begun + copying / 2
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
         frame = full[::2, ::2] if full.shape[1] >= 1600 else full
@@ -744,7 +772,8 @@ class Roamer:
         (zoom, *others), told = vision.zooms_told(flat)
         view = View(at, full, vision.info_card(frame),
                     vision.health(full) if self.field == "stump" else None,
-                    zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told)
+                    zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told,
+                    copying=copying)
         if self.ai.precise and zoom < self.RINGS:
             rings = find_rings(whole, zoom)
             view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour) for r in rings]
@@ -1126,7 +1155,9 @@ class Roamer:
         self._count()
         now = self.now()
         if self.blind:
-            log.info("The screen can be read again after %.1f s.", now - self.look_done)
+            log.info("The screen can be read again after %.1f s (this picture took %.1f s to copy "
+                     "and %.1f s to read).", now - self.look_done, look.copying,
+                     now - look.at - look.copying / 2)
             # We stood still, so we know our place as well as before.
             self.tracked_at += now - self.look_done
         self.look_done, self.blind = now, False
@@ -2077,6 +2108,10 @@ class Roamer:
             speed.patience = self.PATIENCE
         if own is not None:
             speed.grab = lambda: own() if self.newest is None else self.newest
+        done = threading.Event()
+        if self.game.control.real_time:
+            threading.Thread(target=self._let_go_if_stuck, args=(done,), name="let-go",
+                             daemon=True).start()
         try:
             while True:
                 self.step()
@@ -2104,6 +2139,7 @@ class Roamer:
             self.mover.x, self.mover.z = x - sx, z - sz     # from here on that's (0, 0)
             raise
         finally:
+            done.set()
             if own is not None:
                 speed.grab = own
             if hasattr(speed, "patience"):
