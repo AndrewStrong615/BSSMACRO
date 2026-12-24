@@ -325,6 +325,15 @@ class Route:
             if "ramp" in step:
                 walk_to_ramp(mover, walkspeed, names["hive_slot"],
                              getattr(self, "_hooks", {}).get("watch"))
+            elif "jump" in step:
+                # Natro's Jump() on the way up to Night Memory Match: walk in the
+                # air, and go on at the earliest this many ms after the jump.
+                jumped = control.now()
+                inp.keys_down(["space"])
+                control.sleep(0.1)
+                inp.keys_up(["space"])
+                self._run_steps(step.get("steps", []), mover, walkspeed, scale, names)
+                control.sleep(max(0.0, float(step["jump"]) / 1000.0 - (control.now() - jumped)))
             elif "cannon" in step:
                 hook = getattr(self, "_hooks", {}).get("cannon")
                 if hook is None:

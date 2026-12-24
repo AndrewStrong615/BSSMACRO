@@ -1,0 +1,19 @@
+# Ported from Natro Macro's path "gtc-wreath.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_honey wreath
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- down: [space, d]
+- {sleep: 100}
+- up: [space]
+- {tiles: 2}
+- down: [w]
+- {tiles: 1.8}
+- up: [w]
+- go: [d]
+  tiles: 19
+- go: [s, a]
+  tiles: 2.5

@@ -1,0 +1,31 @@
+# Ported from Natro Macro's path "gtc-wintermm.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: memory_winter_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [d, s]
+- {sleep: 1150}
+- {press: space, times: 2}
+- {sleep: 4050}
+- up: [s]
+- {sleep: 1000}
+- up: [d]
+- {sleep: 2200}
+- {turn: 4}
+- go: [a]
+  tiles: 14
+- go: [w, a]
+  tiles: 4
+- down: [space]
+- {sleep: 500}
+- up: [space]
+- down: [a]
+- {tiles: 8.5}
+- up: [a]

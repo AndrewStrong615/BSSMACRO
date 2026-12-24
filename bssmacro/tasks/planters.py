@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from .base import Task
-from .collect import collect_loot
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -64,8 +63,16 @@ class PlanterTask(Task):
             self.harvest(game, placed)
         self.place(game, self.next_field(game))
 
+    @staticmethod
+    def _go_to(game: "Game", field_name: str) -> bool:
+        """Natro has a path of its own to each field's planter spot, in a corner."""
+        if not game.travel(f"planter_{field_name}"):
+            return False
+        game.current_field = field_name
+        return True
+
     def harvest(self, game: "Game", field_name: str) -> None:
-        if not game.go_to_field(field_name):
+        if not self._go_to(game, field_name):
             return
         game.status(f"Harvesting {self.name} in {field_name}")
         for _ in range(3):
@@ -73,7 +80,7 @@ class PlanterTask(Task):
             game.control.sleep(0.8)
         game.control.sleep(2)
         if game.cfg.planters.auto_loot:
-            collect_loot(game, field_name)
+            game.travel("planter_loot", from_reset=False)
         game.state.data.pop(self._key("field"), None)
         game.state.data[self._key("cycle")] = int(
             game.state.data.get(self._key("cycle"), 0)) + 1
@@ -81,7 +88,7 @@ class PlanterTask(Task):
         game.stats.add("planters harvested")
 
     def place(self, game: "Game", field_name: str) -> None:
-        if not game.go_to_field(field_name):
+        if not self._go_to(game, field_name):
             return
         slot = self._slot(game)
         game.status(f"Placing {slot.planter} planter in {field_name}")

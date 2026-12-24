@@ -1,0 +1,56 @@
+# Ported from Natro Macro's path "gtp-pineapple.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_pineapple_cannon
+units: tiles
+start: hive
+steps:
+- if: (hive_bees >= 25) and (True)
+  then:
+  - {ramp: true}
+  - {cannon: true}
+  - down: [e]
+  - {sleep: 100}
+  - up: [e]
+  - {sleep: 500}
+  - {turn: 4}
+  - down: [d]
+  - {sleep: 1000}
+  - {press: space}
+  - {sleep: 500}
+  - {press: space}
+  - {sleep: 2900}
+  - up: [d]
+  - down: [w, a]
+  - {sleep: 1600}
+  - {press: space}
+  - {sleep: 1000}
+  - go: [w, a]
+    tiles: 14
+  - go: [w]
+    tiles: 10
+  - go: [s, d]
+    tiles: 7
+  else:
+  - {ramp: true}
+  - go: [s, a]
+    tiles: 67.5
+  - {turn: 4}
+  - go: [w]
+    tiles: 30
+  - go: [w, d]
+    tiles: 20
+  - {turn: 2}
+  - go: [w]
+    tiles: 43.5
+  - go: [d]
+    tiles: 18
+  - go: [w]
+    tiles: 6
+  - {turn: -2}
+  - go: [w]
+    tiles: 66
+  - go: [w, a]
+    tiles: 19
+  - go: [s, d]
+    tiles: 7

@@ -1,0 +1,26 @@
+# Ported from Natro Macro's path "gtp-blueflower.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: planter_blue flower_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [a]
+- {sleep: 700}
+- {press: space, times: 2}
+- {sleep: 4450}
+- up: [a]
+- {press: space}
+- {sleep: 1000}
+- {turn: -2}
+- go: [a]
+  tiles: 20
+- go: [w]
+  tiles: 20
+- go: [s]
+  tiles: 10

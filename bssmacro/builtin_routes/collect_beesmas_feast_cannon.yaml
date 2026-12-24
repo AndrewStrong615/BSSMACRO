@@ -1,0 +1,36 @@
+# Ported from Natro Macro's path "gtc-feast.ahk"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_beesmas feast_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- {turn: -4}
+- {sleep: 100}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- down: [w]
+- {sleep: 760}
+- {press: space, times: 2}
+- {sleep: 2100}
+- down: [a]
+- {sleep: 100}
+- {press: space}
+- up: [w, a]
+- go: [a]
+  tiles: 10
+- go: [w]
+  tiles: 6
+- go: [d]
+  tiles: 2.2
+- go: [w]
+  tiles: 2
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- go: [w]
+  tiles: 5
+- {sleep: 1000}

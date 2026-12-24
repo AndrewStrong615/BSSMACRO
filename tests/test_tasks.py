@@ -200,7 +200,10 @@ def test_planter_cycle(make_game, clock):
     slot.fields = ["sunflower", "dandelion"]
     game = make_game(cfg)
     for f in slot.fields:
-        save_route(game, f"hive_to_{f}")
+        save_route(game, f"planter_{f}")
+    save_route(game, "planter_loot")
+    travelled, travel = [], game.travel
+    game.travel = lambda name, **k: travelled.append(name) or travel(name, **k)
     task = PlanterTask(0)
     assert task.enabled(game) and task.due(game)
     task.run(game)                                  # place in sunflower
@@ -210,6 +213,7 @@ def test_planter_cycle(make_game, clock):
     task.run(game)                                  # harvest, then dandelion
     assert task.placed_field(game) == "dandelion"
     assert game.stats.counters["planters harvested"] == 1
+    assert travelled == ["planter_sunflower", "planter_sunflower", "planter_loot", "planter_dandelion"]
 
 
 # ----------------------------------------------------------------- engine

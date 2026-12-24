@@ -106,7 +106,7 @@ def required_routes(cfg: Config) -> list[str]:
     if cfg.planters.enabled:
         for p in cfg.planters.planters:
             if p.enabled:
-                names += [f"hive_to_{f}" for f in p.fields]
+                names += [f"planter_{f}" for f in p.fields]
     from .tasks.quests import GIVERS
 
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
