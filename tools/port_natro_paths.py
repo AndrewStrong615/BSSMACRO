@@ -15,7 +15,7 @@ subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
     Jump([5, K1], [2, K2])      -> {jump: 1400, steps: [go steps]} (gtc-nightmm's own:
                                    jump, walk, and be done 1400 ms after the jump at the earliest)
 
-Paths with a cannon branch are converted twice: the walking branch becomes
+Paths with a cannon branch (or another way for those who use it) are converted twice: the walking branch becomes
 ``<route>`` and the cannon branch ``<route>_cannon``. nm_gotocannon() becomes
 {cannon: true}, which BSSMacro plays by watching for the cannon's E prompt.
 
@@ -456,7 +456,9 @@ def main(src_dir: str, out_dir: str) -> int:
             continue
         text = path.read_text(encoding="utf-8-sig")
         variants = [("walk", name)]
-        if "gotocannon" in text.lower():
+        # The way to the red booster and the one home from pine tree go another way
+        # too when Natro is set to cannon, though they never call nm_gotocannon().
+        if re.search("gotocannon|movemethod", text, flags=re.I):
             variants.append(("cannon", f"{name}_cannon"))
         for method, rname in variants:
             try:

@@ -77,6 +77,13 @@ def test_every_place_natro_goes_to_has_a_builtin_route():
     assert [n for n in names if not (BOOK.has(n) or BOOK.has(f"{n}_cannon"))] == []
 
 
+def test_places_natro_goes_another_way_to_with_the_cannon_setting():
+    """These two never call nm_gotocannon(), so for days we only had their other half."""
+    for name in ("booster_red field booster", "pine tree_to_hive"):
+        cannon = BOOK.get(f"{name}_cannon")
+        assert cannon is not None and cannon.steps != BOOK.get(name).steps
+
+
 def test_default_preset_needs_no_recording():
     from bssmacro.__main__ import required_routes
 

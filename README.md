@@ -145,7 +145,7 @@ bssmacro/
     movement.py    walks in studs using your walk speed, camera control
     patterns.py    walking shapes for fights and loot (not gathering)
     routes.py      route format, playback and recorder
-  builtin_routes/  138 routes ported from Natro Macro (tile units)
+  builtin_routes/  142 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
   gui/app.py       tkinter settings window generated from config.py
 ```
