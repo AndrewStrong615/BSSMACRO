@@ -51,6 +51,11 @@ log = logging.getLogger(__name__)
 # 35 bee zone. A field with a cannon route is tried this often by cannon and
 # only then on foot, once.
 CANNON_TRIES = 2
+# Presses of E before a flight goes ahead anyway, and how long each gets. The
+# shortest flight opens its glider 0.55 s after E, so a throw this late has
+# missed its times whatever we do.
+CANNON_FIRES = 3
+CANNON_THROW_SECONDS = 1.0
 
 
 HIVE_COUNT = 6
@@ -351,7 +356,8 @@ class Game:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
-                       hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
+                       hooks={"cannon": self.go_to_cannon, "thrown": self.wait_for_throw,
+                              "prompt": self.walk_to_prompt,
                               "watch": (lambda: BlockWatch(self.look, self.control.now))
                               if self.watch_blocks else None})
         finally:
@@ -397,6 +403,32 @@ class Game:
                              (lambda: BlockWatch(self.grab, self.control.now))
                              if self.watch_blocks else None)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
+
+    def wait_for_throw(self) -> float:
+        """E was just let go: wait until its prompt is gone, so we're off.
+
+        Returns the seconds since that E, for the flight to take off its first
+        sleep: flights are timed from the key, as Natro does. If the prompt
+        stays, the game missed the key: press it again.
+        """
+        control = self.control
+        for again in range(CANNON_FIRES):
+            up = control.now()
+            while control.now() - up < CANNON_THROW_SECONDS:
+                asked, frame = control.now(), self.look()
+                if self._glancing:
+                    asked = self._glance.taken
+                if frame is not None and asked >= up and not vision.cannon_prompt_visible(frame):
+                    log.info("The cannon threw us within %.2f s of letting go of E.", asked - up)
+                    return control.now() - up
+                control.sleep(0.02)
+            if again + 1 < CANNON_FIRES:
+                log.info("The cannon didn't fire; pressing E again.")
+                self.inp.keys_down(["e"])
+                control.sleep(0.1)
+                self.inp.keys_up(["e"])
+        log.warning("The cannon's prompt is still there after %d presses of E.", CANNON_FIRES)
+        return control.now() - up
 
     def _cannon_prompt_or_jump(self):
         """The check for walking up to the cannon: is the prompt showing?

@@ -335,6 +335,55 @@ def test_cannon_route_played_when_prompt_shows(make_game):
     assert not game.inp.held
 
 
+def _timed_flight(make_game, monkeypatch, clock, field, prompt=lambda t: True):
+    """Each key of a flight with the seconds since E was last pressed."""
+    game = _cannon_game(make_game, {"on": True})
+    seen, fired = [], [0.0]
+    raw = game.inp._raw_key
+
+    def key(k, down):
+        if k == "e" and down:
+            fired[0] = clock.now()
+            seen.clear()
+        seen.append((k, down, round(clock.now() - fired[0], 2)))
+        raw(k, down)
+    monkeypatch.setattr(game.inp, "_raw_key", key)
+    real = game.look
+    monkeypatch.setattr(game, "look", lambda: real() if prompt(clock.now() - fired[0])
+                        else blank_frame())
+    monkeypatch.setattr(game, "go_to_cannon", lambda: None)
+    assert game.travel(f"hive_to_{field}")
+    return game, seen
+
+
+def test_a_flight_keeps_natros_times(make_game, monkeypatch, clock):
+    """Our two spaces took 0.2 s where Natro's are one instant, so gliders
+    opened late (Spider's flight had been cut by 225 ms to land at all), and
+    the wait for the throw comes off the first sleep."""
+    _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", lambda t: t < 0.4)
+    spaces = [t for k, down, t in seen if k == "space" and down]
+    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
+    a = [t for k, down, t in seen if k == "a"]
+    assert a == pytest.approx([0.4, 2.35], abs=0.05)     # steers once thrown
+    _, seen = _timed_flight(make_game, monkeypatch, clock, "stump", lambda t: t < 0.2)
+    turns = [t for k, down, t in seen if k == "," and down]
+    assert turns == pytest.approx([4.7, 4.7], abs=0.03)
+
+
+def test_a_cannon_that_did_not_fire_gets_e_again(make_game, monkeypatch, clock, caplog):
+    presses = []
+
+    def prompt(t):
+        if t < 0.05 and (not presses or clock.now() - presses[-1] > 0.5):
+            presses.append(clock.now())
+        return len(presses) < 2 or t < 0.3
+    with caplog.at_level("INFO"):
+        _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", prompt)
+    assert "didn't fire; pressing E again" in caplog.text
+    spaces = [t for k, down, t in seen if k == "space" and down]
+    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
+
+
 def test_cannon_miss_falls_back_to_walking(make_game):
     game = _cannon_game(make_game, {"on": False})
     assert game.travel("hive_to_pine tree")

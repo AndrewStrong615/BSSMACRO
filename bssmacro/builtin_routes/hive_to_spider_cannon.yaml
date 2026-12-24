@@ -10,7 +10,7 @@ steps:
 - down: [e, s]
 - {sleep: 100}
 - up: [e]
-- {sleep: 850}  # Natro: 1075; overshoots onto the stone path past Spider (tested live)
+- {sleep: 1075}
 - {press: space, times: 2}
 - up: [s]
 - {sleep: 300}
