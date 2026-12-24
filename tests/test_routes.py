@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from bssmacro import constants
 from bssmacro.config import Config, FieldSlot
@@ -522,13 +523,19 @@ def test_rejoining_claims_a_free_hive_when_the_settings_is_taken(make_game, monk
 
 
 def test_a_missed_prompt_leaves_a_picture_and_how_often_we_looked(make_game, caplog):
+    from bssmacro.core import vision
     game = make_game(Config(), frame_fn=lambda: draw_backpack(blank_frame(), 0))
     game.current_field = "clover"
     game._travel_home = lambda field: True
     with caplog.at_level(logging.DEBUG, logger="bssmacro"):
         game.return_to_hive()
     assert (game.debug_dir / "missed_hive_from_clover.png").exists()
-    assert any(r.getMessage().startswith("Not seen in") for r in caplog.records)
+    seen = next(r for r in caplog.records if r.getMessage().startswith("Not seen in"))
+    # ... and one sheet of every look along the hives, eight to a row.
+    looks = Image.open(game.debug_dir / "missed_hive_from_clover_looks.png")
+    h, w = vision.prompt_region(blank_frame()).shape[:2]
+    rows = -(-min(600, seen.args[0] + 1) // 8)
+    assert looks.size == (8 * -(-w // 2), rows * -(-h // 2))
 
 
 def test_an_own_hive_seen_only_on_the_way_is_kept(make_game):
