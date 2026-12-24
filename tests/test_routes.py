@@ -472,7 +472,8 @@ def test_ensure_hive_finds_own_hive_on_a_second_look(make_game):
     slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
     assert game.inp.pressed_keys().count("e") == 0
-    assert game.cfg.reconnect.hive_slot == slot
+    assert 1 <= game.cfg.reconnect.hive_slot <= 6     # the slot it found, not the setting
+    del slot
 
 
 def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
@@ -485,7 +486,8 @@ def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
     slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
     assert "e" not in game.inp.pressed_keys()
-    assert game.cfg.reconnect.hive_slot == slot
+    assert 1 <= game.cfg.reconnect.hive_slot <= 6     # the slot it found, not the setting
+    del slot
     assert (game.debug_dir / "hive_check.png").exists()
 
 
@@ -1010,3 +1012,82 @@ def test_the_landing_rescue_is_played_once_then_the_walk(make_game, monkeypatch)
     assert game.go_to_field("bamboo") is False
     assert played.count("hive_to_bamboo_cannon_rescue") == 1
     assert "hive_to_bamboo" in played
+
+
+def test_an_owned_hive_in_another_slot_is_found_and_used(make_game):
+    """Live (Dec 23) a new server put our hive in slot 2 while the preset
+    said 5: start-up now walks the row and takes the slot it finds."""
+    from bssmacro.core import vision
+    from bssmacro.game import (
+        HIVE_FIRST_STEP_TILES,
+        HIVE_SCAN_STEP_TILES,
+        HIVE_SPACING_TILES,
+    )
+
+    own = {"at": None}
+    steps = {"n": 0}
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 0)
+        walked = steps["n"] * HIVE_SCAN_STEP_TILES
+        here = round((walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1
+        if own["at"] is None or here == 2:      # the reset check, then hive 2's pad
+            return vision.draw_hive_prompt(f, claim=False, make=True)
+        return vision.draw_hive_prompt(f, claim=True)   # free hives: never claim
+    game = _hive_game(make_game, frames)
+    game.cfg.reconnect.hive_slot = 5
+    hold = game.mover.hold
+
+    def counting_hold(keys, secs):
+        if keys == ["a"] and own["at"] is not None:
+            steps["n"] += 1
+        return hold(keys, secs)
+    game.mover.hold = counting_hold
+    owns = game.owns_hive_here
+
+    def owns_once(*a, **k):
+        r = owns(*a, **k)
+        own["at"] = True
+        return r
+    game.owns_hive_here = owns_once
+    assert game.ensure_hive()
+    assert game.cfg.reconnect.hive_slot == 2
+    assert "e" not in game.inp.pressed_keys()
+    assert not game.inp.held
+
+
+@pytest.mark.parametrize("slot", [1, 2, 3, 4, 5, 6])
+def test_the_walk_home_goes_straight_to_our_pad_from_any_slot(make_game, slot, caplog):
+    """andrew (Dec 23): the hive's position must not change how well the
+    macro does. From the ramp end the search walks straight to our slot's
+    pad; the fake row shows "Make Honey" only on that pad."""
+    import logging
+
+    from bssmacro.core import vision
+    from bssmacro.core.routes import HIVE_SPACING_TILES
+    from bssmacro.game import HIVE_FIRST_STEP_TILES
+
+    world = {"ref": None}
+    centre = (HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (slot - 1)) * 4.0
+
+    def frames(n):
+        f = draw_backpack(blank_frame(), 50)
+        if world["ref"] is not None and abs(world["ref"] - game.mover.x - centre) <= 4.0:
+            return vision.draw_hive_prompt(f, claim=False, make=True)
+        return f
+    game = _hive_game(make_game, frames)
+    game.watch_blocks = True                    # a still view ends the d sweep at the ramp end
+    game.cfg.reconnect.hive_slot = slot
+    hold = game.mover.hold
+
+    def watching_hold(keys, secs):
+        if keys == ["a"] and world["ref"] is None and secs * game.cfg.character.walkspeed > 4.0:
+            world["ref"] = game.mover.x            # the ramp end, where the d sweep stopped
+        return hold(keys, secs)
+    game.mover.hold = watching_hold
+    with caplog.at_level(logging.INFO):
+        assert game._sweep_row_from_ramp_end()
+    assert f"walking straight to hive {slot}'s pad" in caplog.text
+    assert "Found our hive walking the pads." in caplog.text
+    assert abs(world["ref"] - game.mover.x - centre) <= 4.0
+    assert not game.inp.held
