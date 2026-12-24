@@ -907,13 +907,14 @@ class Game:
             log.debug("Couldn't save %s: %s", name, exc)
 
     def ensure_hive(self) -> bool:
-        """Make sure the player has a hive; claim the first free one if not.
+        """Make sure the player has a hive; claim a free one if not.
 
         Walks to the ramp end of the hive row (hive 1) and checks each hive's
-        pad: "Claim Hive" is claimed; our own "Make Honey" means we already
-        have that hive. On a claim the hive slot setting is updated for this
-        run (save the preset to keep it). Returns False if no free hive was
-        found, in which case the configured hive slot is kept.
+        pad; our own prompt means we already have that hive. Without one,
+        claims like Natro's nm_claimHiveSlot: the hive of the hive slot
+        setting if it's free, else the free one nearest the ramp. The setting
+        is updated for this run (save the preset to keep it). Returns False
+        if no free hive was found, in which case the setting is kept.
         """
         self.reset_character()
         owned = self.owns_hive_here()
@@ -945,7 +946,10 @@ class Game:
         self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
         walked = 0.0
         end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
-        while walked <= end:
+        want: int | None = self.cfg.reconnect.hive_slot     # None: any free hive
+        free: int | None = None     # nearest the ramp, passed on the way to ``want``
+        way = 1                     # 1 along the row with a, -1 back with d
+        while 0 <= walked <= end:
             frame = self.grab()
             slot = min(HIVE_COUNT, max(1, round(
                 (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
@@ -960,7 +964,10 @@ class Game:
                 self.cfg.reconnect.hive_slot = slot
                 self.reset_character()
                 return True
-            if vision.claim_prompt_visible(frame) and not owned:
+            claimable = not owned and vision.claim_prompt_visible(frame)
+            if claimable and want not in (None, slot):
+                free = free or slot
+            elif claimable:
                 self.inp.press("e")
                 self.control.sleep(2.0)
                 if vision.claim_prompt_visible(self.grab()):
@@ -973,8 +980,11 @@ class Game:
                     self.cfg.reconnect.hive_slot = slot
                     self.reset_character()
                     return True
-            self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
-            walked += HIVE_SCAN_STEP_TILES
+            if way > 0 and want and (slot > want or walked + HIVE_SCAN_STEP_TILES > end):
+                want = free         # it isn't free: back to the one that is, or on to any
+                way = -1 if free else 1
+            self.mover.hold(["a" if way > 0 else "d"], tiles(HIVE_SCAN_STEP_TILES))
+            walked += way * HIVE_SCAN_STEP_TILES
         if owned:
             log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
                         self.cfg.reconnect.hive_slot)
