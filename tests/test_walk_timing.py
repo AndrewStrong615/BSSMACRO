@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from bssmacro.config import Config
-from bssmacro.core import buffs
+from bssmacro.core import buffs, priority
 from bssmacro.core.blocked import BlockWatch
 from bssmacro.core.control import Control
 from bssmacro.core.glance import Glance
@@ -24,7 +24,7 @@ from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
 from bssmacro.core.routes import RouteBook, _wall_extra
 from bssmacro.core.screen import FakeScreen
-from bssmacro.game import Game
+from bssmacro.game import ROUTE_LOOK_GAP, Game
 from bssmacro.state import State
 
 from .test_routes import TimedInput, _watch_that_stands_still_after
@@ -79,6 +79,23 @@ def test_a_slow_screenshot_doesnt_stretch_a_leg(tmp_path):
     assert game.mover.speed.grab == game.grab and not game.mover.speed.newest_only
 
 
+def test_a_route_plays_at_a_higher_priority_as_natros_do(tmp_path, monkeypatch):
+    game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
+    had = [0x20]
+
+    def change(to):
+        before = had[-1]
+        if to:
+            had.append(to)
+        return before
+    monkeypatch.setattr(priority, "_set", change)
+    down = game.inp.key_down
+    at = []
+    monkeypatch.setattr(game.inp, "key_down", lambda key: (at.append(had[-1]), down(key))[1])
+    game._play(_route({"go": ["w"], "tiles": 0.5}))
+    assert at == [priority.ABOVE_NORMAL] and had[-1] == 0x20
+
+
 def test_a_walk_copies_only_the_buff_bar(tmp_path):
     # Copying the whole window over and over, pictures took up to 1.6 s (lap 13).
     game = _real_time_game(tmp_path, lambda: np.zeros((360, 640, 3), np.uint8))
@@ -92,7 +109,20 @@ def test_a_walk_copies_only_the_buff_bar(tmp_path):
     route.builtin = True                # a player's own is also watched for walls
     game._play(route)
     assert len(asked) > 3
+    assert game.mover.every == 0.1      # only while walking a route
     assert {r and (r.width, r.height) for r in asked} == {(640, 97)}
+
+
+@pytest.mark.parametrize("changes_at", [0.31, 0.55, 0.98, 1.27])
+def test_a_route_walks_the_same_way_when_our_speed_changes(clock, control, changes_at):
+    """Natro asks for our speed over and over, so it knows of new haste at once.
+    We asked every 0.1 s, which left us up to a tile off."""
+    mover = Mover(FakeInput(), control, walkspeed=32,
+                  speed=lambda: 1.3 if clock.now() - start > changes_at else 1.0)
+    mover.every = ROUTE_LOOK_GAP
+    start = clock.now()
+    mover.hold(["a"], 2.0)
+    assert clock.now() - start == pytest.approx(changes_at + (2.0 - changes_at) / 1.3, abs=0.005)
 
 
 def test_no_look_in_the_last_stretch_of_a_walk(clock, control):

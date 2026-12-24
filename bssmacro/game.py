@@ -24,7 +24,7 @@ import numpy as np
 
 from . import constants
 from .config import DATA_DIR, Config
-from .core import honey, vision
+from .core import honey, priority, vision
 from .core.blocked import BlockWatch
 from .core.buffs import SpeedReader, buff_bar_rows
 from .core.control import Control
@@ -67,6 +67,7 @@ SPAWN_TO_HIVE = (
     (("a", 4), ("aw", 20)),
     (("aw", 12), ("a", 13), ("aw", 10)),
 )
+ROUTE_LOOK_GAP = 0.01       # s between looks at our speed on a route; Natro never pauses
 CLAIM_TRIES = 4             # walks along the row for a free hive, as Natro does
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
@@ -193,15 +194,16 @@ class Game:
             yield
             return
         reader = self.mover.speed if isinstance(self.mover.speed, SpeedReader) else None
-        own = reader.grab if reader else None
+        own, every = reader.grab if reader else None, self.mover.every
         self._bar.fresh()
-        self._glancing = True
+        self._glancing, self.mover.every = True, ROUTE_LOOK_GAP
         if reader:
             reader.grab, reader.newest_only = self._bar.newest, True
         try:
-            yield
+            with priority.above_normal():
+                yield
         finally:
-            self._glancing = False
+            self._glancing, self.mover.every = False, every
             if reader:
                 reader.grab, reader.newest_only = own, False
 
@@ -421,7 +423,7 @@ class Game:
             self.mover.hold(["d"], tiles(2))
             self.mover.hold(["w", "d"], tiles(1.5))
             self.inp.keys_down(["d"])
-            seen = self._wait_for(vision.cannon_prompt_visible, 10.0, every=0.01,
+            seen = self._wait_for(vision.cannon_prompt_visible, 10.0, every=self._look_gap,
                                   grab=self.grab_prompt)
             self.inp.keys_up(["d"])
             if seen:
@@ -476,19 +478,30 @@ class Game:
         self.inp.press(press)
         return found
 
+    @property
+    def _look_gap(self) -> float:
+        """s to wait between looks for a prompt with a key held: none, as Natro.
+        Only a pretend clock needs a little, or it would stand still."""
+        return 0.0 if self.control.real_time else 0.01
+
     def _wait_for(self, check, seconds: float, every: float = 0.1, grab=None) -> bool:
         grab = grab or self.grab
         start = last = self.control.now()
-        looks, longest = 0, 0.0
+        looks, longest, copying, reading = 0, 0.0, 0.0, 0.0
         while last < start + seconds:
-            if check(grab()):
+            frame = grab()
+            copied = self.control.now()
+            if check(frame):
                 return True
+            read = self.control.now()
             self.control.sleep(every)
             now = self.control.now()
-            looks, longest, last = looks + 1, max(longest, now - last), now
+            looks, longest = looks + 1, max(longest, now - last)
+            copying, reading, last = max(copying, copied - last), max(reading, read - copied), now
         # A long pause while a key is held means we may have run past it.
-        log.debug("Not seen in %d looks over %.1f s, at most %.2f s apart.",
-                  looks, last - start, longest)
+        log.debug("Not seen in %d looks over %.1f s, at most %.2f s apart "
+                  "(copying the screen up to %.2f s, reading it up to %.2f s).",
+                  looks, last - start, longest, copying, reading)
         return False
 
     def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
@@ -770,7 +783,9 @@ class Game:
         if not ours():
             self.inp.keys_down(["a"])
             try:
-                seen = self._wait_for(vision.own_hive_prompt_visible, 15.0, every=0.01, grab=grab)
+                with priority.above_normal():
+                    seen = self._wait_for(vision.own_hive_prompt_visible, 15.0,
+                                          every=self._look_gap, grab=grab)
             finally:
                 self.inp.keys_up(["a"])
             if not seen:
@@ -1077,7 +1092,7 @@ class Game:
                 # and was taken for our hive once (live, lap 6, Dec 24).
                 if vision.own_hive_prompt_visible(frame):
                     return walked
-                self.control.sleep(0.01)
+                self.control.sleep(self._look_gap)
         finally:
             self.inp.keys_up(["a"])
         return None
