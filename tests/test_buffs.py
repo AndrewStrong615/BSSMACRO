@@ -276,3 +276,24 @@ def test_a_haste_flicker_on_a_route_owes_nothing(clock):
         clock.sleep(0.5)
         assert abs(r() - 1.7) < 1e-9
     assert r.owed == 0.0
+
+
+def test_a_pause_on_a_route_isnt_paid_back(clock):
+    # Live (all19, pine tree) the payback counted the wall clock: 8.75 s,
+    # about 70 tiles too far. Only seconds walking under doubt count.
+    control = Control(clock=clock.now, sleeper=clock.sleep)
+    bare, shown = np.full((1529, 1200, 3), 90, np.uint8), [_frame_with_haste(10)]
+    r = buffs.SpeedReader(lambda: shown[0], control, 30, every=0.5)
+    r()
+    r.patience, r.repay = 3.0, True
+    r.start_route()
+    shown[0] = bare
+    clock.sleep(0.5)
+    assert abs(r() - 2.0) < 1e-9 and r.doubt is not None
+    for _ in range(10):                 # 1 s of walking, asked every 0.1 s
+        clock.sleep(0.1)
+        r()
+    clock.sleep(8.0)                    # a pause: no walking, no asks
+    r()                                 # believed now
+    assert r() == 1.0
+    assert r.take_owed() == pytest.approx(1.0, abs=0.01)
