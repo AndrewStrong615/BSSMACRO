@@ -581,6 +581,16 @@ def _enabled_extras(cfg: Config) -> list[str]:
         out.append(f"{len(boosters)} field booster{'s' if len(boosters) > 1 else ''}")
     if c.extras.get("honeystorm"):
         out.append("Honeystorm")
+    boards = [k for k, v in c.memory_match.items() if v]
+    if boards:
+        out.append("Memory match: " + ", ".join(boards))
+    machines = [name for name, on in (
+        ("blender", any(s.item != "none" for s in c.blender)),
+        ("wind shrine", any(s.item != "none" for s in c.wind_shrine)),
+        ("sticker printer", c.sticker_printer != "off"),
+        ("sticker stack", c.sticker_stack != "off")) if on]
+    if machines:
+        out.append(", ".join(machines).capitalize())
     if cfg.planters.enabled:
         out.append("Planters")
     quests = [label_for(k).replace(" bee", "").replace(" bear", "")

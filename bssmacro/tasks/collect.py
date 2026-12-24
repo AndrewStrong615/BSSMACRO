@@ -1,4 +1,4 @@
-"""Dispensers, field boosters and bug runs."""
+"""Dispensers, field boosters, Beesmas stops and bug runs."""
 
 from __future__ import annotations
 
@@ -6,10 +6,11 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from .. import constants
+from .. import constants, menus
 from ..core import vision
 from ..core.patterns import build_pattern
 from .base import Task
+from .stops import TimedRouteTask, press_e, take, wait_for_prompt
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -17,67 +18,83 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class TimedRouteTask(Task):
-    """Travel a route, press E, and wait out a cooldown."""
-
-    priority = 30
+class DispenserTask(TimedRouteTask):
     kind = "dispenser"
-    cooldowns: dict[str, int] = {}
+    cooldowns = constants.DISPENSER_COOLDOWNS
 
-    def __init__(self, item: str):
-        self.item = item
-        self.name = item
-        self._missing_logged = False
+    def wanted(self, game: "Game") -> bool:
+        return game.cfg.collect.dispensers.get(self.item, False)
 
-    @property
-    def key(self) -> str:
-        return f"{self.kind}:{self.item}"
+    def use(self, game: "Game") -> bool:
+        used = take(game, self.item)
+        if self.item == "royal jelly dispenser":
+            game.control.sleep(10)      # it hands them out one by one
+        return used
 
-    @property
-    def route(self) -> str:
-        return f"{self.kind}_{self.item}"
 
-    def settings(self, game: "Game") -> dict[str, bool]:
-        raise NotImplementedError
-
-    def enabled(self, game: "Game") -> bool:
-        if not self.settings(game).get(self.item, False):
-            return False
-        if not game.routes.has(self.route):
-            if not self._missing_logged:
-                log.warning("%s is on but has no route '%s'", self.item, self.route)
-                self._missing_logged = True
-            return False
-        return True
-
-    def due(self, game: "Game") -> bool:
-        return game.state.ready(self.key, self.cooldowns[self.item])
+class GlueTask(DispenserTask):
+    """The glue dispenser is in the Gummy Bear's lair: a gumdrop lets us in."""
 
     def run(self, game: "Game") -> None:
-        if not game.travel(self.route):
-            game.state.mark(self.key)   # like Natro, not again until it's next due
-            return
-        game.status(f"Collecting {self.item}")
-        for _ in range(3):
-            game.inp.press("e")
-            game.control.sleep(0.6)
-        game.control.sleep(1.5)
         game.state.mark(self.key)
-        game.stats.add(f"{self.kind} {self.item}")
+        for _ in range(2):
+            if not game.travel(self.route):
+                return
+            game.status("Using a gumdrop to get to the glue")
+            dropped = menus.find_item(game, "Gumdrops") and menus.drag_item(game, "Gumdrops")
+            menus.close_menus(game)
+            if not dropped:
+                log.warning("No gumdrops in the bag, so no way to the glue dispenser.")
+                game.stats.add("dispenser glue dispenser (failed)")
+                break
+            game.control.sleep(0.5)
+            game.walk_steps([("w", 6)])
+            game.control.sleep(0.5)
+            if wait_for_prompt(game):
+                used = take(game, self.item)
+                game.stats.add("dispenser glue dispenser" + ("" if used else " (failed)"))
+                break
+            log.info("No glue dispenser where the gumdrop should have brought us.")
         game.reset_character()
 
 
-class DispenserTask(TimedRouteTask):
-    kind = "dispenser"
-    priority = 30
-    cooldowns = constants.DISPENSER_COOLDOWNS
+class AntPassTask(DispenserTask):
+    """Pick up an ant pass and, if asked, use one on the Ant Challenge."""
 
-    @property
-    def route(self) -> str:
-        return f"dispenser_{self.item}"
+    FULL_AGAIN = 8 * 60 * 60        # with ten passes there's no hurry
+    FIGHT_SECONDS = 300
 
-    def settings(self, game: "Game") -> dict[str, bool]:
-        return game.cfg.collect.dispensers
+    def after(self, game: "Game", found: str) -> None:
+        if found == "missed":
+            return
+        if game.cfg.collect.ant_challenge:
+            self.challenge(game)
+        elif found == "full":
+            self.again_in(game, self.FULL_AGAIN)
+
+    def challenge(self, game: "Game") -> None:
+        game.walk_steps([("wd", 12), ("w", 4)])
+        game.control.sleep(0.5)
+        if not wait_for_prompt(game):
+            log.info("Can't start the Ant Challenge: %s.",
+                     menus.prompt_note(game.grab()) or "no E to press")
+            return
+        game.status("Ant Challenge")
+        press_e(game)
+        game.inp.press(str(game.cfg.gather.sprinkler_slot))
+        game.walk_steps([("s", 9), ("wd", 3), ("w", 1)])
+        game.inp.mouse_down()
+        try:
+            end = game.control.now() + self.FIGHT_SECONDS
+            while game.control.now() < end:
+                if vision.amulet_keep_old(game.grab()):     # it ends with an amulet
+                    game.inp.mouse_up()
+                    game.close_reward_popup()
+                    game.stats.add("ant challenges")
+                    break
+                game.control.sleep(1.0)
+        finally:
+            game.inp.mouse_up()
 
 
 class BoosterTask(TimedRouteTask):
@@ -85,27 +102,24 @@ class BoosterTask(TimedRouteTask):
     priority = 20
     interrupts_gather = True
     cooldowns = constants.FIELD_BOOSTERS
+    MISSED_AGAIN = 20 * 60          # Natro comes back this soon after a miss
 
-    def settings(self, game: "Game") -> dict[str, bool]:
-        return game.cfg.collect.field_boosters
+    def wanted(self, game: "Game") -> bool:
+        return game.cfg.collect.field_boosters.get(self.item, False)
 
-    def run(self, game: "Game") -> None:
-        if not game.travel(self.route):
-            game.state.mark(self.key)   # like Natro, not again until it's next due
-            return
-        game.status(f"Using the {self.item}")
-        for _ in range(3):
-            game.inp.press("e")
-            game.control.sleep(0.6)
+    def after(self, game: "Game", found: str) -> None:
+        if found == "missed":
+            self.again_in(game, self.MISSED_AGAIN)
+
+    def use(self, game: "Game") -> bool:
+        used = take(game, self.item)
         boosted = self._read_boost(game) if game.cfg.collect.gather_boosted_field else None
-        game.state.mark(self.key)
-        game.stats.add(f"{self.kind} {self.item}")
         if boosted:
             game.boosted_field = boosted
             game.boost_until = game.control.now() + game.cfg.collect.boost_minutes * 60
             log.info("The %s boosted %s: gathering there for %d min.", self.item, boosted,
                      game.cfg.collect.boost_minutes)
-        game.reset_character()
+        return used or bool(boosted)
 
     @staticmethod
     def _read_boost(game: "Game", seconds: float = 10.0) -> str | None:
@@ -126,35 +140,87 @@ class BoosterTask(TimedRouteTask):
         return None
 
 
+# The honey (and in Beesmas the snowflakes) falls ahead of the honeystorm's
+# dispenser: up there, then to and fro across it (nm_Honeystorm).
+STORM_SWEEP = [("w", 11)] + 2 * (
+    3 * [("a", 20), ("w", 3), ("d", 20), ("w", 3)] + [("w", 1.5)]
+    + 3 * [("a", 20), ("s", 3), ("d", 20), ("s", 3)])
+
+
+def sweep_storm(game: "Game") -> None:
+    if game.cfg.gather.use_dipper:
+        game.inp.mouse_down()
+    try:
+        game.walk_steps(STORM_SWEEP, game.cfg.collect.honeystorm_seconds)
+    finally:
+        game.inp.mouse_up()
+
+
 class ExtraTask(TimedRouteTask):
-    """Other collectables. Honeystorm: summon it, then sweep up the honey."""
+    """The honeystorm, and the robo pass."""
 
     kind = "collect"
     priority = 35
     cooldowns = constants.EXTRA_COOLDOWNS
 
-    def settings(self, game: "Game") -> dict[str, bool]:
-        return game.cfg.collect.extras
+    def wanted(self, game: "Game") -> bool:
+        return game.cfg.collect.extras.get(self.item, False)
 
-    def run(self, game: "Game") -> None:
-        if self.item != "honeystorm":
-            return super().run(game)
-        if not game.travel(self.route):
-            game.state.mark(self.key)   # like Natro, not again until it's next due
-            return
-        game.status("Summoning the honeystorm")
-        game.inp.press("e")
-        game.control.sleep(1.0)
-        game.state.mark(self.key)
-        # Tokens fall around the dispenser: sweep a small snake around it.
-        points = build_pattern("snake", (40.0, 40.0), width=2, size=0.9)
-        end = game.control.now() + game.cfg.collect.honeystorm_seconds
-        game.mover.reset_origin()
-        while game.control.now() < end:
-            game.mover.follow(points)
-        game.mover.walk_to(0.0, 0.0)
-        game.stats.add("collect honeystorm")
-        game.reset_character()
+    def use(self, game: "Game") -> bool:
+        used = take(game, self.item)
+        if self.item == "honeystorm":
+            sweep_storm(game)
+        return used
+
+
+def _to_and_fro(times: int, out: str, back: str, long: float, side: str,
+                step: float = 1.25) -> list:
+    return times * [(out, long), (side, step), (back, long), (side, step)] + [(out, long)]
+
+
+# How to pick up what falls out: seconds to wait first, then the walk (Natro).
+BEESMAS_LOOT: dict[str, tuple[float, list]] = {
+    "stockings": (0.0, [("w", 8), ("s", 2.5), ("d", 3), ("jump", 0.5), ("d", 3), ("wait", 0.4),
+                        ("a", 9), ("jump", 0.5), ("a", 3), ("wait", 0.4), ("d", 6)]),
+    "beesmas feast": (3.0, [("turn", -1), ("wd", 3), ("d", 1),
+                            *_to_and_fro(2, "s", "w", 5, "a", 1.5)]),
+    "gingerbread house": (3.0, []),
+    "candles": (4.0, [("w", 4), ("d", 6), ("a", 10)]),
+    "samovar": (5.0, [("wd", 4), ("d", 1), *_to_and_fro(3, "s", "w", 6, "a")]),
+    "lid art": (5.0, [("wd", 3), *_to_and_fro(2, "s", "w", 4.5, "a")]),
+    "honey wreath": (4.0, [("s", 1), ("sa", 4.5), ("a", 1), *_to_and_fro(3, "w", "s", 6, "d")]),
+}
+
+
+class BeesmasTask(TimedRouteTask):
+    """What stands about during Beesmas: use it, then pick up what it drops."""
+
+    kind = "collect"
+    priority = 33
+    cooldowns = constants.BEESMAS_COOLDOWNS
+
+    def wanted(self, game: "Game") -> bool:
+        return game.cfg.collect.beesmas.get(self.item, False)
+
+    def use(self, game: "Game") -> bool:
+        used = take(game, self.item)
+        if self.item == "snow machine":
+            self._to_the_storm(game)
+        else:
+            wait, steps = BEESMAS_LOOT.get(self.item, (0.0, []))
+            game.control.sleep(wait)
+            game.walk_steps(steps)
+        return used
+
+    @staticmethod
+    def _to_the_storm(game: "Game") -> None:
+        """Its snowflakes fall where the honeystorm's honey does, one jump away."""
+        game.walk_steps([("a", 18), ("d", 7), ("w", 11), ("a", 2), ("wait", 1.0)])
+        if game.cfg.collect.extras.get("honeystorm") and wait_for_prompt(game):
+            if take(game, "honeystorm"):
+                game.stats.add("collect honeystorm")
+            game.state.mark("collect:honeystorm")
+        sweep_storm(game)
 
 
 class MondoTask(Task):

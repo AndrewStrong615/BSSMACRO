@@ -22,6 +22,8 @@ import shutil
 import sys
 from pathlib import Path
 
+# Natro only reads the last two chances left: "1" is in "10" too.
+UNUSED = re.compile(r"Chances[3-8]")
 GENERAL = {"e_button", "dialog", "yes", "no", "itemmenu", "questlog", "beemenu",
            "badgelist", "settingsmenu", "shopmenu"}
 BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
@@ -43,6 +45,8 @@ def name_of(folder: str, table: str, keys: list[str]) -> str | None:
     if folder == "inventory":
         return key if key == "item" else f"bag_{key}" \
             if key == "Gumdrops" or "Planter" in key else None
+    if UNUSED.fullmatch(key):
+        return None
     if keys[0] == "stickerstackdigits":
         return "digit_close" if key == ")" else f"digit_{key}"
     return key

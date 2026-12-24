@@ -420,6 +420,29 @@ class Game:
             self.at_hive = False
             self.mover.reset_origin()
 
+    def walk_steps(self, steps, seconds: float | None = None) -> None:
+        """Walk on from where we stand, for at most ``seconds``.
+
+        Each step is (keys, tiles), such as ("wd", 4), or ("jump", seconds of
+        space held), ("turn", 45-degree turns) or ("wait", seconds).
+        """
+        tile = 4.0 / self.cfg.character.walkspeed
+        end = None if seconds is None else self.control.now() + seconds
+        with self._walking():
+            for keys, amount in steps:
+                left = float("inf") if end is None else end - self.control.now()
+                if left <= 0:
+                    break
+                if keys == "jump":
+                    self.mover.hold(["space"], amount)
+                elif keys == "turn":
+                    self.inp.tap("." if amount > 0 else ",", abs(amount))
+                elif keys == "wait":
+                    self.control.sleep(min(amount, left))
+                else:
+                    self.mover.hold(list(keys), min(amount * tile, left))
+        self.mover.reset_origin()
+
     def go_to_cannon(self, tries: int = CANNON_TRIES) -> None:
         """From the ramp spot, get onto the red cannon (Natro's nm_gotoCannon).
 

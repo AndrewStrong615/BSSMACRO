@@ -100,6 +100,8 @@ def required_routes(cfg: Config) -> list[str]:
             names.append(f"{slot.name}_to_hive")
     names += [f"dispenser_{d}" for d, on in cfg.collect.dispensers.items() if on]
     names += [f"booster_{b}" for b, on in cfg.collect.field_boosters.items() if on]
+    names += [f"memory_{m}" for m, on in cfg.collect.memory_match.items() if on]
+    names += [f"collect_{e}" for e, on in cfg.collect.extras.items() if on]
     for mob, on in cfg.collect.bug_runs.items():
         if on:
             names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]

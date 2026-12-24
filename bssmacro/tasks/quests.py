@@ -7,12 +7,17 @@ next quest. Pair it with gather fields that suit your quests.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
+from .. import menus
 from .base import Task
+from .stops import arrive, press_e, reachable, wait_for_prompt
 
 if TYPE_CHECKING:
     from ..game import Game
+
+log = logging.getLogger(__name__)
 
 GIVERS = ["polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear",
           "honey_bee"]
@@ -31,24 +36,31 @@ class QuestTask(Task):
 
     def enabled(self, game: "Game") -> bool:
         return bool(getattr(game.cfg.quests, self.giver, False)) and \
-            game.routes.has(self.route)
+            reachable(game, self.route)
 
     def due(self, game: "Game") -> bool:
         return game.state.ready(f"quest:{self.giver}",
                                 game.cfg.quests.visit_minutes * 60)
 
     def run(self, game: "Game") -> None:
-        if not game.travel(self.route):
-            game.state.mark(f"quest:{self.giver}")
-            return
-        game.status(f"Talking to {self.giver.replace('_', ' ')}")
-        game.inp.press("e")
-        game.control.sleep(1.0)
-        # Click through the dialog boxes at the bottom of the screen.
-        x, y = game.screen.rect.to_screen(0.5, 0.82)
-        for _ in range(12):
-            game.inp.click(x, y)
-            game.control.sleep(0.45)
+        who = self.giver.replace("_", " ")
+        found = arrive(game, self.route, who)
         game.state.mark(f"quest:{self.giver}")
-        game.stats.add(f"quest visits {self.giver}")
+        if found == "missed":
+            return
+        talks = 0
+        # Twice, as Natro does: to hand in a finished quest, and for the next one.
+        for _ in range(2):
+            if not wait_for_prompt(game):
+                break
+            game.status(f"Talking to {who}")
+            press_e(game, 2.0)
+            clicks = menus.talk(game)
+            if clicks:
+                talks += 1
+                log.info("Talked to %s: %d clicks.", who, clicks)
+            else:
+                log.warning("Pressed E at %s, but no conversation started.", who)
+        game.stats.add(f"quest visits {self.giver}" + ("" if talks else " (failed)"))
+        menus.close_windows(game)
         game.reset_character()
