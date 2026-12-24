@@ -698,6 +698,7 @@ def test_a_hive_in_poor_light_is_still_seen(make_game, monkeypatch, facing, away
     """Live (lap 23, Dec 24) it reset eight times in front of our own hive."""
     from bssmacro.core import vision
     game = make_game()
+    game.reset_tries = 10
     looks = []
     monkeypatch.setattr(vision, "hive_score", lambda f: (
         looks.append(1), facing if len(looks) % 2 else away)[1])
