@@ -37,6 +37,10 @@ class Mover:
         # walk (the gather trip's off-field guard). ``held`` is what's down.
         self.guard = None
         self.held: tuple[str, ...] = ()
+        # How far the last walk got, in seconds at walkspeed, and the speed
+        # it ended at (see :meth:`walked_before`).
+        self.covered = 0.0
+        self._pace = 1.0
 
     # ------------------------------------------------------------ origin
     def reset_origin(self) -> None:
@@ -188,17 +192,27 @@ class Mover:
         """
         left = [secs]
         self._factors: list[float] = []
+        new_leg = getattr(self.speed, "new_leg", None)
+        if new_leg is not None:
+            new_leg(keys)
         try:
             self._walk_until(left, start)
             left[0] = 0.0
         finally:
-            self.moved(keys, secs - left[0])
+            self.covered = secs - left[0]
+            self._pace = self._factors[-1] if self._factors else 1.0
+            self.moved(keys, self.covered)
             f = self._factors
             # Live (pine tree, rounds all11/all16) haste built 0->3 over the
             # long w legs of the walk home; say when a leg's speed changed.
             if f and max(f) - min(f) > 0.05 and secs >= 1.0:
                 log.info("Speed changed during a %.1f s leg (x%.2f to x%.2f); held %.1f s.",
                          secs, f[0], f[-1], self.control.now() - start)
+
+    def walked_before(self, still: float) -> float:
+        """How far the last walk got before it stood still for its last
+        ``still`` seconds, in seconds at walkspeed, as holds are given."""
+        return max(0.0, self.covered - still * self._pace)
 
     def _walk_until(self, left: list[float], start: float) -> None:
         """Count ``left[0]`` seconds of walking down to nothing."""

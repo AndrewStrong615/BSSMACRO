@@ -161,7 +161,7 @@ def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> 
         mover.hold(["d"], along)
         return
     except Blocked as stop:
-        left = max(0.0, expected - stop.walked)
+        left = max(0.0, expected - mover.walked_before(stop.still))
     finally:
         mover.guard = before
     if left / tile < RAMP_END_SLACK_TILES:
@@ -332,7 +332,7 @@ class Route:
                          extra / tile)
             return
         except Blocked as stop:
-            left = max(0.0, secs - stop.walked)
+            left = max(0.0, secs - mover.walked_before(stop.still))
         finally:
             mover.guard = before
         if self.name.startswith("hive_to_") and left / tile >= GIVE_UP_MIN_TILES \

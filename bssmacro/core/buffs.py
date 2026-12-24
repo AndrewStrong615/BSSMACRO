@@ -205,6 +205,7 @@ class SpeedReader:
         # one again (core/glance.py), instead of taking one.
         self.newest_only = False
         self._seen = None
+        self._keys: frozenset = frozenset()     # of the leg we're on
 
     def start_route(self) -> None:
         """A route begins: read afresh, and count a doubt only from now."""
@@ -213,6 +214,14 @@ class SpeedReader:
         self._walked = 0.0
         self._last_call = None
         self._doubted = self.control.now()
+
+    def new_leg(self, keys) -> None:
+        """A walk with these keys begins. What an earlier leg in another
+        direction fell short can't be made up on this one: that only put us
+        off in both."""
+        keys = frozenset(keys)
+        if keys != self._keys:
+            self._keys, self._walked, self.owed = keys, 0.0, 0.0
 
     def take_owed(self) -> float:
         owed, self.owed = self.owed, 0.0

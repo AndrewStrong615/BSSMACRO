@@ -224,3 +224,48 @@ def test_the_walks_home_say_which_legs_end_at_the_hive_wall():
         if name.endswith("_to_hive"):
             check(book.get(name).steps)
     assert checked >= 13
+
+
+def test_under_haste_the_ramp_end_is_still_the_ramp_end(clock, control, caplog):
+    # At x1.5 we're at the ramp end in two thirds of the time. Counting the
+    # clock said 5 tiles were missing, and we stepped off the wall for them.
+    from bssmacro.core.routes import walk_to_ramp
+
+    inp, pressed = FakeInput(), []
+    down = inp.keys_down
+    inp.keys_down = lambda keys: (pressed.append(tuple(keys)), down(keys))[1]
+    mover = Mover(inp, control, walkspeed=32, speed=lambda: 1.5)
+    along = (9.2 * 3 - 4) / 8 / 1.5                 # s to the ramp end from hive 3
+    into_wall = 5 / 8 / 1.5
+    with caplog.at_level(logging.INFO):
+        walk_to_ramp(mover, 32, 3, _watch_that_stands_still_after(clock, into_wall + along))
+    assert pressed == [("w",), ("d",)]
+    assert "stepping off" not in caplog.text
+
+
+def test_a_block_under_haste_leaves_the_right_rest(clock, control, caplog):
+    mover = Mover(FakeInput(), control, walkspeed=32, speed=lambda: 2.0)
+    start = clock.now()
+    with caplog.at_level(logging.INFO):
+        _route({"go": ["w"], "tiles": 64}).play(
+            mover, 32, hooks={"watch": _watch_that_stands_still_after(clock, 1.0)})
+    rest = float(caplog.text.split(" with ")[1].split(" of ")[0])
+    assert rest == pytest.approx(64 - 16, abs=5)        # 1 s at twice 8 tiles a second
+    assert clock.now() - start < 64 / 16 + 1.7          # and the time against the wall
+
+
+def test_a_late_haste_drop_isnt_paid_back_in_another_direction(clock, control, monkeypatch):
+    haste = [5]
+    monkeypatch.setattr(buffs, "read_speed_buffs", lambda f: buffs.SpeedBuffs(haste=haste[0]))
+    inp = TimedInput(clock)
+    reader = buffs.SpeedReader(lambda: 0, control, 32)
+    mover = Mover(inp, control, walkspeed=32, speed=reader)
+    reader()
+    reader.patience, reader.repay = 3.0, True
+    reader.start_route()
+    haste[0] = 0                                    # it ran out as we set off
+    mover.hold(["w"], 3.0)                          # 2 s at x1.5, in doubt all the way
+    start = clock.now()
+    mover.hold(["d"], 4.0)                          # believed 1 s into this one
+    # That second counted for 1.5: only its own half second is walked back.
+    assert clock.now() - start == pytest.approx(4.0, abs=0.35)
