@@ -200,6 +200,7 @@ class SpeedReader:
         # the wall clock paid back 8.75 s, about 70 tiles.
         self._walked = 0.0
         self._last_call = None
+        self._doubt_reads = 0
 
     def start_route(self) -> None:
         """A route begins: read afresh, and count a doubt only from now."""
@@ -220,6 +221,8 @@ class SpeedReader:
 
     def deny(self) -> None:
         """We still walk too fast for it: doubt it for as long again."""
+        if self.repay:
+            log.debug("Speed drop denied during a route")
         self._doubted = self.control.now()
 
     def _take(self, buffs: SpeedBuffs) -> None:
@@ -228,6 +231,8 @@ class SpeedReader:
             # Never more than the doubt could have lasted on a route.
             walked = min(self._walked, self.patience + 2 * self.every)
             lost = (self._factor - new) * walked
+            log.debug("Speed drop believed after %.1f s in doubt (%d reads, %.1f s walking)",
+                      self.control.now() - self._doubted, self._doubt_reads, self._walked)
             if lost > 0:
                 self.owed += lost
                 log.debug("Haste drop believed late: walking %.2f s longer", lost)
@@ -257,6 +262,11 @@ class SpeedReader:
                     if self.doubt is None:
                         self._doubted = now
                         self._walked = 0.0
+                        self._doubt_reads = 0
+                        log.debug("Speed in doubt: read haste %d (x%.2f), keeping x%.2f "
+                                  "for %.1f s", buffs.haste, buffs.factor(self.walkspeed),
+                                  self._factor, self.patience)
+                    self._doubt_reads += 1
                     self.doubt = buffs
                     if now - self._doubted < self.patience:
                         return self._factor
@@ -268,6 +278,7 @@ class SpeedReader:
                 else:
                     self._missed = False
                 self._take(buffs)
-            except Exception:  # noqa: BLE001 - never let a bad read stop the walk
+            except Exception as exc:  # noqa: BLE001 - never let a bad read stop the walk
+                log.debug("Couldn't read the speed buffs: %s", exc)
                 self._factor = 1.0  # can't see the bar: walk as before
         return self._factor
