@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import AI_STYLES, FieldSlot
-from ..core import priority, vision
+from ..core import honey, priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
@@ -69,6 +69,7 @@ class GatherTrip:
         self.aimless = 0.0                  # ... and walked with no token or ring to go to
         self.rings: Counter = Counter()     # the Precise Bee's rings walked over, by colour
         self.haste: list[int] = []          # haste stacks seen at each check
+        self._logged = float("-inf")        # when the honey was last logged
         self.recorder: FrameRecorder | None = None
 
     def elapsed(self) -> float:
@@ -112,6 +113,7 @@ class GatherTrip:
             if vision.counter_changed(self._last_counter, counter, unknown=True):  # digits move
                 self._last_change = now
             self._last_counter = counter
+            self._log_honey(frame, pct, now)
             self._full = self._full + 1 if pct >= self.slot.max_backpack else 0
             if self._full == 1 and not force:
                 # One look can be wrong: 3 seconds into a trip with an empty
@@ -131,6 +133,8 @@ class GatherTrip:
         """Natro's "Inactive Honey": more than 30 s without honey coming in
         means we aren't in the field (or can't gather), however we got there.
         Only once its text has been seen, or a hidden one would end every trip.
+        With a full bag it says nothing about where we are, and the reset would
+        lose that bag (three times on Pineapple, live, Dec 24): walk home then.
         """
         g = self.game
         if vision.honey_coming_in(frame, few_bees=g.cfg.character.hive_bees < 25):
@@ -140,7 +144,21 @@ class GatherTrip:
         self._no_honey += 1
         if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
                 and self._no_honey >= NO_HONEY_LOOKS):
-            raise LeaveField(NO_HONEY_REASON)
+            raise LeaveField("backpack full, no more honey" if self.backpack >= FULL_BAG
+                             else NO_HONEY_REASON)
+
+    def _log_honey(self, frame, pct: int, now: float) -> None:
+        """How the honey grows during a trip, also with a full bag: what tells
+        how long staying in the field pays."""
+        if now - self._logged < HONEY_LOG_SECONDS or not log.isEnabledFor(logging.DEBUG):
+            return
+        have = honey.honey_total(frame)
+        if have is None:        # a digit is covered: the next check may see it
+            return
+        self._logged = now
+        precise = getattr(self.game, "precision", None)
+        log.debug("After %.0f s in the field: honey %s, bag %d%%, %d stacks", self.elapsed(),
+                  f"{have:,}", pct, precise.have(now) if precise is not None else 0)
 
 
 class GatherTask(Task):
@@ -558,6 +576,8 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
 OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
 NO_HONEY_SECONDS = 30.0
+FULL_BAG = 95               # the meter's colour from here on is that of a full bag
+HONEY_LOG_SECONDS = 10.0
 NO_HONEY_LOOKS = 5          # and at least this many looks, if they come slowly
 
 
