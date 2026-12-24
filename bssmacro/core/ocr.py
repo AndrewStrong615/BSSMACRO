@@ -5,6 +5,10 @@ Windows PowerShell, so nothing extra has to be installed. Elsewhere, or if it
 fails, :func:`read_text` returns "" and callers carry on without the text.
 A read takes about 2.5 s, so use it for one-off reads (an announcement after
 using a field booster, the quest log), not every frame.
+
+PowerShell gets "above normal" priority like our walks (see ``priority``): a
+program we start is given normal priority whatever ours is, and with andrew's PC
+busy (Dec 24) most reads then ran into the 20 s limit.
 """
 
 from __future__ import annotations
@@ -14,9 +18,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
+
+from .priority import ABOVE_NORMAL
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +54,7 @@ def read_text(image: np.ndarray, scale: int = 3, timeout: float = 20.0) -> str:
     """The text in ``image`` (RGB), one line per row of text; "" if unreadable."""
     if not available() or image is None or image.size == 0:
         return ""
+    start = time.monotonic()
     try:
         from PIL import Image
 
@@ -63,9 +71,10 @@ def read_text(image: np.ndarray, scale: int = 3, timeout: float = 20.0) -> str:
                  "-File", str(script), "-Path", str(png)],
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=timeout, check=False,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | ABOVE_NORMAL,
                 env=os.environ.copy(),
             )
+        log.debug("Reading text took %.1f s", time.monotonic() - start)
         return out.stdout.strip()
     except Exception as exc:  # noqa: BLE001 - OCR is a nice-to-have
         log.debug("OCR failed: %s", exc)

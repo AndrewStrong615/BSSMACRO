@@ -75,6 +75,7 @@ CLAIM_TRIES = 4             # walks along the row for a free hive, as Natro does
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
+SPRINKLER_READ_SECONDS = 6.0      # a read takes about 2.5 s
 # The hive score of the better side after a reset: 0.12 or more in 419 of 421
 # resets (laps 1-23, Dec 23-24), and 0.10 in the two that showed no hive. At
 # 0.15 it reset eight times in a row in front of our own hive (lap 23, 0.14).
@@ -146,10 +147,10 @@ class Game:
         image = self.grab() if screenshot else None
         self.webhook.send(title, text, level, image, ping)
 
-    def read_text(self, image: np.ndarray) -> str:
+    def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
         """Windows OCR of part of a frame ("" where it isn't available)."""
         from .core import ocr
-        return ocr.read_text(image)
+        return ocr.read_text(image, timeout=timeout)
 
     def grab(self) -> np.ndarray:
         return self.screen.grab()
@@ -712,12 +713,16 @@ class Game:
         return votes >= 2
 
     def sprinkler_refused(self) -> bool:
-        """True if the feed (bottom right) says a sprinkler needs a field."""
+        """True if the feed (bottom right) says a sprinkler needs a field.
+
+        We stand still meanwhile, on every trip, so a slow read is given up.
+        """
         if constants.SPRINKLER_COUNTS.get(self.cfg.gather.sprinkler, 0) == 0:
             return False
         frame = self.grab()
         h, w = frame.shape[:2]
-        text = self.read_text(frame[int(h * 0.80):, int(w * 0.70):]).lower()
+        text = self.read_text(frame[int(h * 0.80):, int(w * 0.70):],
+                              timeout=SPRINKLER_READ_SECONDS).lower()
         return "standing in a field" in text or "build a sprinkler" in text
 
     def in_a_field(self) -> bool:
