@@ -195,12 +195,14 @@ def test_goes_back_to_where_it_landed_beside_the_field(name, seed, why):
 @pytest.mark.parametrize("name, seed, minutes", (
     ("clover", 2322, 0.3), ("pine tree", 2321, 0.3), ("strawberry", 51, 0.3),
     ("blue flower", 5103, 0.5), ("sunflower", 5404, 0.5)))      # by night, when grass tells little
-def test_the_way_home_starts_where_the_route_usually_ends(name, seed, minutes):
+def test_the_way_home_starts_from_where_the_route_usually_ends(name, seed, minutes):
     # Live, landings on one field lay up to 30 studs apart, and so did the
     # starts of the way home (Dec 22-23). On pine tree we landed under the big
     # tree, where nothing shows, and it began 87 studs off (simulator).
+    # It starts at Natro's spot, so far from there.
     import math
 
+    from bssmacro import constants
     from bssmacro.training import lands
 
     ends = []
@@ -211,7 +213,8 @@ def test_the_way_home_starts_where_the_route_usually_ends(name, seed, minutes):
         score = sim.run_trip(name, world=sim.World.live(beside=20.0), minutes=minutes, seed=seed)
     (x, z, landed), usual = ends[0], lands.LANDS[name].start
     assert math.dist(landed, usual) > 15.0          # or this proves nothing
-    assert math.dist((x, z), usual) < 6.0 and not score.astray
+    off = constants.walk_home_start(name, usual)
+    assert math.dist((x, z), (usual[0] + off[0], usual[1] + off[1])) < 6.0 and not score.astray
 
 
 def test_zooms_out_when_the_setup_didnt():

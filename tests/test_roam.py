@@ -709,7 +709,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r = Roamer.__new__(Roamer)
     clock, near = [0.0], []
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
-    r.came, r.arrive = [], None
+    r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.map, r.dash = m, False
     r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
