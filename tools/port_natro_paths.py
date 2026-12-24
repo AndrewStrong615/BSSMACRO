@@ -79,6 +79,13 @@ QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
                "riley": "quest_riley_bee", "honey": "quest_honey_bee"}
 
 
+# The only place where we differ from Natro, and how many of the path's last steps
+# we leave out. The whole path missed the honey dispenser 5 times of 5 on Dec 24. The
+# one try filmed had its prompt up after the walk left, and Natro's two steps back
+# then walked off its pad. andrew agreed to leave those out.
+LEFT_OUT = {"dispenser_honey dispenser": 2}
+
+
 class PortError(Exception):
     pass
 
@@ -471,10 +478,14 @@ def main(src_dir: str, out_dir: str) -> int:
             except PortError as exc:
                 failed.append(f"{path.name} ({method}): {exc}")
                 continue
+            header = HEADER
+            if left_out := LEFT_OUT.get(rname):
+                steps = steps[:-left_out]
+                header += f"# Natro's last {left_out} steps are left out: see LEFT_OUT there.\n"
             start = "field" if prefix == "wf" else "hive"
             doc = {"name": rname, "units": "tiles", "start": start, "steps": steps}
             target = out / (rname.replace(" ", "_") + ".yaml")
-            target.write_text(HEADER.format(src=path.name)
+            target.write_text(header.format(src=path.name)
                               + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
                                           default_flow_style=None, width=100))
             ok += 1
