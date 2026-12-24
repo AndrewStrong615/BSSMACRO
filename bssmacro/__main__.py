@@ -112,8 +112,6 @@ def required_routes(cfg: Config) -> list[str]:
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
     if cfg.vichop.enabled:
         names += [f"hive_to_{f}" for f in cfg.vichop.fields]
-    if cfg.reconnect.enabled:
-        names.append("claim_hive")
     return list(dict.fromkeys(names))
 
 
