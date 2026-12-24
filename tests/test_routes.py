@@ -726,6 +726,47 @@ def test_ensure_hive_gives_up_without_a_free_hive(make_game):
     assert not game.inp.held
 
 
+def test_without_a_free_hive_we_join_other_servers_before_playing(make_game, monkeypatch):
+    """Live (Dec 24) a round went gathering without a hive and missed the cannon
+    and the field for ten minutes. Natro joins servers until it has claimed one."""
+    from bssmacro.engine import Engine
+    row, servers, played = _HiveRow(), [], []
+    game = row.play(make_game, 3)
+
+    def join(url):
+        servers.append(url)
+        if len(servers) == 7:       # more than one run of ReconnectTask takes
+            row.free = {4}
+    monkeypatch.setattr(game, "close_roblox", lambda: None)
+    monkeypatch.setattr(game, "launch_url", join)
+    monkeypatch.setattr(game, "disconnected", lambda: False)
+    engine = Engine(game.cfg, game_factory=lambda cfg, control: game)
+    engine.game = game
+
+    def on_task_done(task):
+        played.append((task.name, row.own))
+        if task.name != "reconnect":
+            game.control.stop()
+    engine.on_task_done = on_task_done
+    engine._run()
+    assert len(servers) == 7
+    assert played[:2] == [("reconnect", None), ("reconnect", 4)]
+    assert played[2][0] != "reconnect"
+    assert game.has_hive and game.cfg.reconnect.hive_slot == 4
+
+
+def test_without_a_free_hive_or_reconnecting_the_macro_stops(make_game, monkeypatch):
+    from bssmacro.engine import Engine
+    game = _HiveRow().play(make_game, 3)
+    game.cfg.reconnect.enabled = False
+    said, played = [], []
+    monkeypatch.setattr(game, "notify", lambda title, text="", *a, **k: said.append(text))
+    engine = Engine(game.cfg, game_factory=lambda cfg, control: game)
+    engine.game, engine.on_task_done = game, played.append
+    engine._run()
+    assert not played and any("No free hive" in text for text in said)
+
+
 def test_make_honey_prompt_detection():
     from bssmacro.core import vision
     make = vision.draw_hive_prompt(draw_backpack(blank_frame(), 50), claim=False, make=True)

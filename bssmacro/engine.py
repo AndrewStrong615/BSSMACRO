@@ -159,7 +159,13 @@ class Engine:
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)
-            game.ensure_hive()   # claims a free hive if the player has none
+            # Claims a free hive if the player has none. When there is none to claim,
+            # ReconnectTask joins another server first of all.
+            if not game.ensure_hive() and not self.cfg.reconnect.enabled:
+                game.notify("Macro stopped", "No free hive on this server, and reconnecting "
+                            "is turned off. Join another server and start again.", "bad",
+                            ping=self.cfg.discord.critical_pings)
+                return
             while True:
                 game.control.check()
                 try:

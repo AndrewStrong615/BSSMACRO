@@ -128,6 +128,7 @@ class Game:
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = 3
         self.at_hive = False
+        self.has_hive = True         # False once ensure_hive finds none to claim
         self.current_field: str | None = None
         self.last_convert = self.control.now()
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
@@ -1010,9 +1011,9 @@ class Game:
         self.control.sleep(load_seconds)
         if self.disconnected():
             return False
-        self.ensure_hive()
         self.stats.add("reconnects")
-        return True
+        # No free hive here: Natro then tries another server (nm_claimHiveSlot = 0).
+        return self.ensure_hive()
 
     def owns_hive_here(self, looks: int = 4) -> bool:
         """After a reset: see if we stand on our own hive.
@@ -1054,13 +1055,16 @@ class Game:
         pads until our own prompt says which slot it is. Without one, claims
         like Natro's nm_claimHiveSlot. The hive slot setting is updated for
         this run (save the preset to keep it). Returns False if no free hive
-        was found, in which case the setting is kept.
+        was found, in which case the setting is kept, and ReconnectTask tries
+        another server before anything else is played.
         """
         self.reset_character()
-        if not self.owns_hive_here():
-            return self._claim_free_hive()
-        log.info("Already have a hive; finding which one along the row.")
-        return self._find_own_hive()
+        if self.owns_hive_here():
+            log.info("Already have a hive; finding which one along the row.")
+            self.has_hive = self._find_own_hive()
+        else:
+            self.has_hive = self._claim_free_hive()
+        return self.has_hive
 
     def _find_own_hive(self) -> bool:
         """Walk along the hives to see which slot ours is.
@@ -1190,7 +1194,7 @@ class Game:
                         return True
                     break
         self._save_debug_frame(self.grab(), "no_free_hive")
-        log.info("No free hive to claim; assuming you already have hive %d.", want)
+        log.warning("No free hive to claim on this server.")
         self.reset_character()
         return False
 

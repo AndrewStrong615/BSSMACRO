@@ -11,7 +11,10 @@ if TYPE_CHECKING:
 
 
 class ReconnectTask(Task):
-    """Rejoin when Roblox shows 'Disconnected', and on a restart schedule."""
+    """Rejoin when Roblox shows 'Disconnected', on a restart schedule, and as
+    long as we have no hive: Natro too goes from server to server until it has
+    claimed one. Live (Dec 24) a round without a hive missed the cannon and the
+    field for ten minutes."""
 
     name = "reconnect"
     priority = 0
@@ -28,7 +31,7 @@ class ReconnectTask(Task):
         return hours > 0 and game.state.since("restart") >= hours * 3600
 
     def due(self, game: "Game") -> bool:
-        if self._restart_due(game):
+        if self._restart_due(game) or not game.has_hive:
             return True
         now = game.control.now()
         if now - self._last_check < game.cfg.reconnect.check_seconds:
@@ -38,7 +41,8 @@ class ReconnectTask(Task):
         return (not located) or game.disconnected()
 
     def run(self, game: "Game") -> None:
-        reason = "scheduled restart" if self._restart_due(game) else "disconnect"
+        reason = ("scheduled restart" if self._restart_due(game)
+                  else "disconnect" if game.has_hive else "no free hive on this server")
         game.notify("Rejoining", f"Reason: {reason}", "warn", screenshot=True,
                     ping=game.cfg.discord.critical_pings and reason == "disconnect")
         for attempt in range(1, 6):
