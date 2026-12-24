@@ -51,10 +51,12 @@ CANNON_TRIES = 10
 
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
-HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
-HIVE_SCAN_STEP_TILES = 0.75
-HIVE_PAD_WIDTH_TILES = 4.0    # a hive's prompt never shows for longer than this
+# From the ramp end to where hive 1's prompt would come up, about: hive 3's came
+# up at 22 by the clock in short steps (live, lap 17), so somewhere from 0 to 3.
+HIVE_PROMPT_TILES = 1.4
+HIVE_ROW_TILES = HIVE_SPACING_TILES * HIVE_COUNT      # from the ramp end to past hive 6
+FIND_TRIES = 3                # walks along the row to see which hive is ours
 HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
 # From the spawn pad to each hive's pad, facing the hives: keys and tiles (Natro's slotMove).
 SPAWN_TO_HIVE = (
@@ -775,6 +777,8 @@ class Game:
                 log.info("Prompts on the way, none of them ours: %s.",
                          ", ".join(f"{at:.1f} s" for at in others) or "no prompt at all")
                 return False
+            log.debug("Our prompt showed after %.2f s along the hives, walking x%.2f.",
+                      self.control.now() - start, self.mover.pace)
         for _ in range(9):
             self.control.sleep(0.5)
             if ours():
@@ -1013,49 +1017,32 @@ class Game:
         return self._find_own_hive()
 
     def _find_own_hive(self) -> bool:
-        """Walk along the hives to see which slot ours is."""
-        # Which slot it is depends on the server: a new server put
-        # andrew's hive in slot 2 while the preset said 5, and every
-        # route from the hive started in the wrong place (live, Dec 23).
-        # Walk the row once to find it, so any hive works without a setting.
+        """Walk along the hives to see which slot ours is.
+
+        Which slot it is depends on the server: a new server put andrew's hive
+        in slot 2 while the preset said 5, and every route from the hive
+        started in the wrong place (live, Dec 23). So any hive works without a
+        setting.
+        """
         speed = self.cfg.character.walkspeed
 
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
         self.status("Finding our hive")
-        self.reset_character()
-        seen: list[float] = []      # tiles from the ramp end where our prompt showed
-        # Off this thread (``_walking``): reading our speed took longer than a
-        # step, with a held all the while.
-        with self._walking():
-            self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
-            walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end
-            # Checked live: the ramp end is level with hive 1, and the prompt shows
-            # once you stand on a hive's pad, a couple of tiles out from the wall.
-            # So walk along the pads in short steps and watch for the prompt.
-            self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
-            walked = 0.0
-            while walked <= HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0:
-                # Only our own: the player at hive 1 shows "Send Trade Request to",
-                # and was taken for our hive once (live, lap 6, Dec 24).
-                if vision.own_hive_prompt_visible(self.grab_prompt()):
-                    seen.append(walked)
-                    if walked - seen[0] >= HIVE_PAD_WIDTH_TILES:
-                        break
-                elif seen:
-                    break
-                # Count what we really walked, not what we meant to. Live (laps
-                # 15 and 16, Dec 24) steps ran long, so hive 3 was read as 2 and
-                # every way to the cannon missed.
-                began = self.control.now()
-                self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
-                walked += (self.control.now() - began) * self.mover.pace / tiles(1.0)
-        if seen:
-            middle = (seen[0] + seen[-1]) / 2
+        for _ in range(FIND_TRIES):
+            self.reset_character()
+            with self._walking():
+                self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
+                walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end
+                # The prompts show a couple of tiles out from the wall.
+                self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
+                walked = self._tiles_to_our_prompt()
+            if walked is None:
+                continue
             slot = min(HIVE_COUNT, max(1, round(
-                (middle - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
-            log.info("Our prompt showed %.1f to %.1f tiles from the ramp end.", seen[0], seen[-1])
+                (walked - HIVE_PROMPT_TILES) / HIVE_SPACING_TILES) + 1))
+            log.info("Our prompt showed %.1f tiles from the ramp end.", walked)
             if slot != self.cfg.reconnect.hive_slot:
                 log.info("Found our own hive at hive %d (the setting said %d); using %d.",
                          slot, self.cfg.reconnect.hive_slot, slot)
@@ -1068,6 +1055,32 @@ class Game:
                     self.cfg.reconnect.hive_slot)
         self.reset_character()
         return True
+
+    def _tiles_to_our_prompt(self) -> float | None:
+        """Hold a from the ramp end until our own prompt shows, as on the walk
+        home; the tiles walked, or None if it didn't show along the whole row.
+
+        In one go: steps of 0.75 tiles were counted wrong both ways. Live (laps
+        15 and 16, Dec 24) they ran on while our speed was read, and hive 3 was
+        taken for hive 2; timed by the clock (lap 17) they came out 20% long.
+        """
+        tile = 4.0 / self.cfg.character.walkspeed
+        walked, last = 0.0, self.control.now()
+        self.inp.keys_down(["a"])
+        try:
+            while walked <= HIVE_ROW_TILES:
+                frame = self.grab_prompt()
+                pace = 1.0 if self.mover.speed is None else float(self.mover.speed())
+                now = self.control.now()
+                walked, last = walked + (now - last) * pace / tile, now
+                # Only our own: the player at hive 1 shows "Send Trade Request to",
+                # and was taken for our hive once (live, lap 6, Dec 24).
+                if vision.own_hive_prompt_visible(frame):
+                    return walked
+                self.control.sleep(0.01)
+        finally:
+            self.inp.keys_up(["a"])
+        return None
 
     def _claim_free_hive(self) -> bool:
         """Natro's nm_claimHiveSlot, from the spawn pad: straight to the hive of
