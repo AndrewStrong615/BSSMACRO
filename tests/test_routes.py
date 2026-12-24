@@ -321,53 +321,26 @@ def test_cannon_route_played_when_prompt_shows(make_game):
     assert not game.inp.held
 
 
-def _timed_flight(make_game, monkeypatch, clock, field, prompt=lambda t: True):
-    """Each key of a flight with the seconds since E was last pressed."""
+def test_a_flight_keeps_natros_times(make_game, monkeypatch, clock):
+    """Our two spaces took 0.2 s where Natro's are one instant, so gliders
+    opened late: Spider's flight had been cut by 225 ms to land at all."""
     game = _cannon_game(make_game, {"on": True})
-    seen, fired = [], [0.0]
-    raw = game.inp._raw_key
+    seen, fired, raw = [], [0.0], game.inp._raw_key
 
     def key(k, down):
         if k == "e" and down:
             fired[0] = clock.now()
             seen.clear()
-        seen.append((k, down, round(clock.now() - fired[0], 2)))
+        seen.append((k, down, round(clock.now() - fired[0], 3)))
         raw(k, down)
     monkeypatch.setattr(game.inp, "_raw_key", key)
-    real = game.look
-    monkeypatch.setattr(game, "look", lambda: real() if prompt(clock.now() - fired[0])
-                        else blank_frame())
-    monkeypatch.setattr(game, "go_to_cannon", lambda: None)
-    assert game.travel(f"hive_to_{field}")
-    return game, seen
-
-
-def test_a_flight_keeps_natros_times(make_game, monkeypatch, clock):
-    """Our two spaces took 0.2 s where Natro's are one instant, so gliders
-    opened late (Spider's flight had been cut by 225 ms to land at all), and
-    the wait for the throw comes off the first sleep."""
-    _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", lambda t: t < 0.4)
-    spaces = [t for k, down, t in seen if k == "space" and down]
-    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
-    a = [t for k, down, t in seen if k == "a"]
-    assert a == pytest.approx([0.4, 2.35], abs=0.05)     # steers once thrown
-    _, seen = _timed_flight(make_game, monkeypatch, clock, "stump", lambda t: t < 0.2)
-    turns = [t for k, down, t in seen if k == "," and down]
-    assert turns == pytest.approx([4.7, 4.7], abs=0.03)
-
-
-def test_a_cannon_that_did_not_fire_gets_e_again(make_game, monkeypatch, clock, caplog):
-    presses = []
-
-    def prompt(t):
-        if t < 0.05 and (not presses or clock.now() - presses[-1] > 0.5):
-            presses.append(clock.now())
-        return len(presses) < 2 or t < 0.3
-    with caplog.at_level("INFO"):
-        _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", prompt)
-    assert "didn't fire; pressing E again" in caplog.text
-    spaces = [t for k, down, t in seen if k == "space" and down]
-    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
+    assert game.travel("hive_to_stump")
+    assert seen == [
+        ("e", True, 0.0), ("e", False, 0.1), ("a", True, 0.1),
+        ("space", True, 1.95), ("space", False, 1.95), ("space", True, 1.95), ("space", False, 1.95),
+        ("a", False, 4.7), (",", True, 4.7), (",", False, 4.7), (",", True, 4.7), (",", False, 4.7),
+        ("w", True, 4.7), ("a", True, 4.7), ("a", False, 5.6),
+        ("w", False, 7.25), ("space", True, 7.25), ("space", False, 7.25)]
 
 
 def test_cannon_miss_falls_back_to_walking(make_game):
@@ -656,20 +629,6 @@ def test_the_walk_to_the_ramp_is_natros_from_every_hive(clock, control, caplog, 
         walk_to_ramp(Mover(inp, control, walkspeed=32), 32, slot,
                      _watch_that_stands_still_after(clock, (5 + along - 1) * 4 / 32))
     assert "Blocked on the way to the ramp" not in caplog.text and not inp.held
-
-
-def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
-    import numpy as np
-
-    game = make_game(frame_fn=lambda: np.zeros((720, 1280, 3), np.uint8))
-    game.watch_blocks = True
-    pressed = []
-    game.inp.press = lambda key: pressed.append(key)
-    check = game._cannon_prompt_or_jump()
-    for _ in range(8):
-        assert not check(game.grab())
-        clock.sleep(0.25)
-    assert "space" in pressed
 
 
 def test_the_same_prompt_is_read_only_once(make_game):

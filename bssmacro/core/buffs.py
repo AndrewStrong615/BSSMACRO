@@ -263,6 +263,8 @@ class SpeedReader:
         # one again (core/glance.py), instead of taking one.
         self.newest_only = False
         self._seen = None
+        # On Natro's routes: like its Walk, take every reading as it comes.
+        self.at_face_value = False
         self._keys: frozenset = frozenset()     # of the leg we're on
 
     def start_route(self) -> None:
@@ -284,6 +286,17 @@ class SpeedReader:
     def take_owed(self) -> float:
         owed, self.owed = self.owed, 0.0
         return owed
+
+    def _read_now(self, now: float) -> float:
+        self.doubt, self.owed = None, 0.0
+        try:
+            frame = self.grab()
+            if frame is not None and frame is not self._seen:
+                self._at, self._seen, self._missed = now, frame, False
+                self._take(read_speed_buffs(frame))
+        except Exception as exc:  # noqa: BLE001 - never let a bad read stop the walk
+            log.debug("Couldn't read the speed buffs: %s", exc)
+        return self._factor
 
     def believe(self) -> None:
         """The slower reading in doubt is right after all."""
@@ -323,6 +336,8 @@ class SpeedReader:
 
     def __call__(self) -> float:
         now = self.control.now()
+        if self.at_face_value:
+            return self._read_now(now)
         if self.doubt is not None and self._last_call is not None \
                 and now - self._last_call <= WALK_GAP:
             self._walked += now - self._last_call

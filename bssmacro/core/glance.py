@@ -42,12 +42,6 @@ class Glance:
         newest = self._newest
         return None if newest is None else newest[0]
 
-    @property
-    def taken(self) -> float | None:
-        """When the newest finished picture was asked for."""
-        newest = self._newest
-        return None if newest is None else newest[1]
-
     def fresh(self) -> np.ndarray:
         """Wait for a picture taken now. Only while no key is held."""
         at, frame = self.now(), self.grab()

@@ -256,8 +256,6 @@ class Route:
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
         self._step_no = 0
-        self._loaded = False        # in the cannon
-        self._steer, self._ahead = [], 0.0
         try:
             self._run_steps(self.steps, mover, walkspeed, scale, names)
         finally:
@@ -340,7 +338,6 @@ class Route:
                     raise RouteError(f"Route {self.name} needs the cannon, "
                                      "which needs the game screen")
                 hook()
-                self._loaded = True
             elif "prompt" in step:
                 self._seek_prompt(dict(step["prompt"]), mover, walkspeed, names)
             elif "go" in step:
@@ -356,26 +353,11 @@ class Route:
                 else:
                     control.sleep(secs)
             elif "down" in step:
-                keys = _as_list(step["down"])
-                if self._loaded and "e" in keys:
-                    # Steer only once we're off: until the cannon throws us
-                    # these keys would walk us away from it.
-                    self._steer = [k for k in keys if k != "e"]
-                    keys = ["e"]
-                inp.keys_down(keys)
+                inp.keys_down(_as_list(step["down"]))
             elif "up" in step:
-                keys = _as_list(step["up"])
-                inp.keys_up(keys)
-                if self._loaded and "e" in keys:
-                    thrown = getattr(self, "_hooks", {}).get("thrown")
-                    self._ahead = thrown() if thrown else 0.0
-                    inp.keys_down(self._steer)
-                    self._loaded, self._steer = False, []
+                inp.keys_up(_as_list(step["up"]))
             elif "sleep" in step:
-                secs = float(step["sleep"]) / 1000.0
-                used = min(secs, self._ahead)       # by the wait for the throw
-                self._ahead -= used
-                control.sleep(secs - used)
+                control.sleep(float(step["sleep"]) / 1000.0)
             elif "if" in step:
                 branch = step.get("then", []) if safe_eval(step["if"], names) \
                     else step.get("else", [])
