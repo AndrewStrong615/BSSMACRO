@@ -115,9 +115,7 @@ def test_pine_tree_route_timing_matches_tile_math(control, clock):
     holds = [(sorted(k), round(t, 2)) for k, t in held_durations(inp.events)
              if k & {"w", "a", "s", "d"}]
     per_tile = 4 / 28
-    from bssmacro.core.routes import RAMP_OVERSHOOT_TILES  # the ramp end stops it
-    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4 + RAMP_OVERSHOOT_TILES), (["s"], 10), (["a", "s"], 67.5),
-                (["w"], 10), (["w"], 31),
+    expected = [(["w"], 5), (["d"], 9.2 * 6 - 4), (["a", "s"], 67.5), (["w"], 31),
                 (["a"], 7.8), (["s"], 10), (["d"], 5), (["w"], 1.5), (["a"], 60),
                 (["d"], 3.75), (["w"], 38), (["a", "w"], 33)]
     assert len(holds) == len(expected)
@@ -293,18 +291,6 @@ def test_natro_orientation_forward_is_toward_hives():
     assert steps[-2]["go"] == ["d"]                  # right to the ramp
 
 
-def test_ramp_exit_detour_only_before_a_back_left_diagonal():
-    from bssmacro.core.routes import _clear_ramp_exit
-    ramp = {"ramp": True}
-    sa = {"go": ["s", "a"], "tiles": 39}
-    a = {"go": ["a"], "tiles": 14}
-    assert _clear_ramp_exit([ramp, sa, a]) == [
-        ramp, {"go": ["s"], "tiles": 10.0}, sa, {"go": ["w"], "tiles": 10.0}, a]
-    s9 = {"go": ["s"], "tiles": 9}
-    assert _clear_ramp_exit([ramp, s9]) == [ramp, s9]
-    assert _clear_ramp_exit([sa, a]) == [sa, a]
-
-
 # ----------------------------------------------------------------- cannon
 def test_cannon_prompt_detection():
     from bssmacro.core import vision
@@ -335,53 +321,26 @@ def test_cannon_route_played_when_prompt_shows(make_game):
     assert not game.inp.held
 
 
-def _timed_flight(make_game, monkeypatch, clock, field, prompt=lambda t: True):
-    """Each key of a flight with the seconds since E was last pressed."""
+def test_a_flight_keeps_natros_times(make_game, monkeypatch, clock):
+    """Our two spaces took 0.2 s where Natro's are one instant, so gliders
+    opened late: Spider's flight had been cut by 225 ms to land at all."""
     game = _cannon_game(make_game, {"on": True})
-    seen, fired = [], [0.0]
-    raw = game.inp._raw_key
+    seen, fired, raw = [], [0.0], game.inp._raw_key
 
     def key(k, down):
         if k == "e" and down:
             fired[0] = clock.now()
             seen.clear()
-        seen.append((k, down, round(clock.now() - fired[0], 2)))
+        seen.append((k, down, round(clock.now() - fired[0], 3)))
         raw(k, down)
     monkeypatch.setattr(game.inp, "_raw_key", key)
-    real = game.look
-    monkeypatch.setattr(game, "look", lambda: real() if prompt(clock.now() - fired[0])
-                        else blank_frame())
-    monkeypatch.setattr(game, "go_to_cannon", lambda: None)
-    assert game.travel(f"hive_to_{field}")
-    return game, seen
-
-
-def test_a_flight_keeps_natros_times(make_game, monkeypatch, clock):
-    """Our two spaces took 0.2 s where Natro's are one instant, so gliders
-    opened late (Spider's flight had been cut by 225 ms to land at all), and
-    the wait for the throw comes off the first sleep."""
-    _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", lambda t: t < 0.4)
-    spaces = [t for k, down, t in seen if k == "space" and down]
-    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
-    a = [t for k, down, t in seen if k == "a"]
-    assert a == pytest.approx([0.4, 2.35], abs=0.05)     # steers once thrown
-    _, seen = _timed_flight(make_game, monkeypatch, clock, "stump", lambda t: t < 0.2)
-    turns = [t for k, down, t in seen if k == "," and down]
-    assert turns == pytest.approx([4.7, 4.7], abs=0.03)
-
-
-def test_a_cannon_that_did_not_fire_gets_e_again(make_game, monkeypatch, clock, caplog):
-    presses = []
-
-    def prompt(t):
-        if t < 0.05 and (not presses or clock.now() - presses[-1] > 0.5):
-            presses.append(clock.now())
-        return len(presses) < 2 or t < 0.3
-    with caplog.at_level("INFO"):
-        _, seen = _timed_flight(make_game, monkeypatch, clock, "bamboo", prompt)
-    assert "didn't fire; pressing E again" in caplog.text
-    spaces = [t for k, down, t in seen if k == "space" and down]
-    assert spaces == pytest.approx([1.35, 1.35, 3.55], abs=0.03)
+    assert game.travel("hive_to_stump")
+    assert seen == [
+        ("e", True, 0.0), ("e", False, 0.1), ("a", True, 0.1),
+        ("space", True, 1.95), ("space", False, 1.95), ("space", True, 1.95), ("space", False, 1.95),
+        ("a", False, 4.7), (",", True, 4.7), (",", False, 4.7), (",", True, 4.7), (",", False, 4.7),
+        ("w", True, 4.7), ("a", True, 4.7), ("a", False, 5.6),
+        ("w", False, 7.25), ("space", True, 7.25), ("space", False, 7.25)]
 
 
 def test_cannon_miss_falls_back_to_walking(make_game):
@@ -654,42 +613,23 @@ def test_the_walk_to_the_ramp_steps_round_the_board_in_front_of_hive_1(clock, co
     assert not inp.held
 
 
-def test_the_walk_to_the_ramp_overshoots_and_stops_at_the_ramp_end(clock, control, caplog):
-    """Live (Dec 23) from hive 2 the computed 14.4 tiles fell short of the
-    ramp; walk past it and let the ramp end stop us, with no step-off there."""
-    from bssmacro.core.routes import HIVE_SPACING_TILES, RAMP_OVERSHOOT_TILES, walk_to_ramp
+@pytest.mark.parametrize("slot", range(1, 7))
+def test_the_walk_to_the_ramp_is_natros_from_every_hive(clock, control, caplog, slot):
+    """Round 21 walked 6 tiles more: hive 2's missed trips looked like a walk
+    short of the ramp, but it had reached the cannon in 33 of 34 first tries
+    and film showed the flights missing."""
+    from bssmacro.core.routes import walk_to_ramp
 
-    mover = Mover(FakeInput(), control, walkspeed=32)
-    t0 = clock.t
-    walk_to_ramp(mover, 32, 2)                      # no watch: the whole overshoot
-    tiles = (clock.t - t0) * 32 / 4.0
-    expected = HIVE_SPACING_TILES * 2 - 4
-    assert tiles >= expected + RAMP_OVERSHOOT_TILES - 0.5
-    inp = FakeInput()
-    downs = []
-    real_down = inp.keys_down
-    inp.keys_down = lambda keys: (downs.append(tuple(keys)), real_down(keys))[1]
-    mover = Mover(inp, control, walkspeed=32)
-    stand = (5 * 4 + expected * 4) / 32 + 0.3        # still just after the computed spot
+    mover, start = Mover(FakeInput(), control, walkspeed=32), clock.now()
+    walk_to_ramp(mover, 32, slot)
+    along = 9.2 * slot - 4
+    assert (clock.now() - start) * 32 / 4 == pytest.approx(5 + along, abs=0.05)
+    # Stopped just short of the end: that's the ramp's end, nothing to go round.
+    inp, start = FakeInput(), clock.now()
     with caplog.at_level(logging.INFO):
-        walk_to_ramp(mover, 32, 2, _watch_that_stands_still_after(clock, stand))
-    assert "Blocked on the way to the ramp" not in caplog.text
-    assert ("s",) not in downs
-    assert not inp.held
-
-
-def test_stuck_on_the_way_up_to_the_cannon_jumps(make_game, clock):
-    import numpy as np
-
-    game = make_game(frame_fn=lambda: np.zeros((720, 1280, 3), np.uint8))
-    game.watch_blocks = True
-    pressed = []
-    game.inp.press = lambda key: pressed.append(key)
-    check = game._cannon_prompt_or_jump()
-    for _ in range(8):
-        assert not check(game.grab())
-        clock.sleep(0.25)
-    assert "space" in pressed
+        walk_to_ramp(Mover(inp, control, walkspeed=32), 32, slot,
+                     _watch_that_stands_still_after(clock, (5 + along - 1) * 4 / 32))
+    assert "Blocked on the way to the ramp" not in caplog.text and not inp.held
 
 
 def test_the_same_prompt_is_read_only_once(make_game):

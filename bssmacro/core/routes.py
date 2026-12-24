@@ -74,12 +74,6 @@ STUDS_PER_TILE = 4.0
 # Natro's ramp walk: forward 5 tiles, then right 9.2 tiles per hive slot - 4.
 RAMP_FORWARD_TILES = 5.0
 HIVE_SPACING_TILES = 9.2
-# Many paths leave the ramp spot on a back-left diagonal. A wooden board now
-# stands in front of hive 1 (checked live, December 2026) and stops that
-# diagonal within a second. Stepping straight back first clears it; we step
-# the same distance forward after the diagonal, so the path ends where
-# Natro's does.
-RAMP_EXIT_BACK_TILES = 10.0
 RAMP_STEP_OFF_TILES = 3.0     # off the hive wall, round what blocks the walk to the ramp
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -131,7 +125,6 @@ RECORDED_KEYS = {"w", "a", "s", "d", "space", "e", ",", ".", "shift", "o", "i",
                  "pageup", "pagedown"}
 
 
-RAMP_OVERSHOOT_TILES = 6.0   # past the computed ramp spot; the ramp end stops us
 RAMP_END_SLACK_TILES = 2.0   # blocked this close to the computed spot is the ramp end
 
 
@@ -146,19 +139,13 @@ def walk_to_ramp(mover: Mover, walkspeed: float, hive_slot: int, watch=None) -> 
     tile = STUDS_PER_TILE / walkspeed
     mover.hold(["w"], RAMP_FORWARD_TILES * tile)
     expected = (HIVE_SPACING_TILES * hive_slot - 4) * tile
-    # Overshoot: the ramp end stops us against the wall. Live (Dec 23) with
-    # the hive really in slot 2, rounds walked 9.2*slot-4 tiles fell short of
-    # the ramp (trips out from the cannon 12 of 16, then worse), while a
-    # preset still at 5 (42 tiles, stopped by the ramp end) got 9 of 10. The
-    # claim walk counts on the same stop.
-    along = expected + RAMP_OVERSHOOT_TILES * tile
     if watch is None:
-        mover.hold(["d"], along)
+        mover.hold(["d"], expected)
         return
     guard, before = watch(), mover.guard
     mover.guard = guard
     try:
-        mover.hold(["d"], along)
+        mover.hold(["d"], expected)
         return
     except Blocked as stop:
         left = max(0.0, expected - mover.walked_before(stop.still))
@@ -205,18 +192,6 @@ WALL_FELT_SECONDS = 1.5             # pressed against it before the watch says s
 def _wall_extra(secs: float) -> float:
     least, most = WALL_EXTRA_SECONDS
     return min(most, max(least, WALL_EXTRA_SHARE * secs)) + WALL_FELT_SECONDS
-
-
-def _clear_ramp_exit(steps: list) -> list:
-    """Detour round the board in front of hive 1 (see RAMP_EXIT_BACK_TILES)."""
-    if len(steps) < 2 or not isinstance(steps[0], dict) or "ramp" not in steps[0]:
-        return steps
-    keys = steps[1].get("go") if isinstance(steps[1], dict) else None
-    keys = [keys] if isinstance(keys, str) else list(keys or [])
-    if sorted(keys) != ["a", "s"]:
-        return steps
-    return [steps[0], {"go": ["s"], "tiles": RAMP_EXIT_BACK_TILES}, steps[1],
-            {"go": ["w"], "tiles": RAMP_EXIT_BACK_TILES}, *steps[2:]]
 
 
 @dataclass
@@ -281,10 +256,8 @@ class Route:
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
         self._step_no = 0
-        self._loaded = self._flying = False     # in the cannon; thrown by it
-        self._steer, self._ahead = [], 0.0
         try:
-            self._run_steps(_clear_ramp_exit(self.steps), mover, walkspeed, scale, names)
+            self._run_steps(self.steps, mover, walkspeed, scale, names)
         finally:
             mover.inp.release_all()
 
@@ -365,11 +338,9 @@ class Route:
                     raise RouteError(f"Route {self.name} needs the cannon, "
                                      "which needs the game screen")
                 hook()
-                self._loaded = True
             elif "prompt" in step:
                 self._seek_prompt(dict(step["prompt"]), mover, walkspeed, names)
             elif "go" in step:
-                self._flying = False
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
                 self._go(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names),
@@ -382,26 +353,11 @@ class Route:
                 else:
                     control.sleep(secs)
             elif "down" in step:
-                keys = _as_list(step["down"])
-                if self._loaded and "e" in keys:
-                    # Steer only once we're off: until the cannon throws us
-                    # these keys would walk us away from it.
-                    self._steer = [k for k in keys if k != "e"]
-                    keys = ["e"]
-                inp.keys_down(keys)
+                inp.keys_down(_as_list(step["down"]))
             elif "up" in step:
-                keys = _as_list(step["up"])
-                inp.keys_up(keys)
-                if self._loaded and "e" in keys:
-                    thrown = getattr(self, "_hooks", {}).get("thrown")
-                    self._ahead = thrown() if thrown else 0.0
-                    inp.keys_down(self._steer)
-                    self._loaded, self._flying, self._steer = False, True, []
+                inp.keys_up(_as_list(step["up"]))
             elif "sleep" in step:
-                secs = float(step["sleep"]) / 1000.0
-                used = min(secs, self._ahead)       # by the wait for the throw
-                self._ahead -= used
-                control.sleep(secs - used)
+                control.sleep(float(step["sleep"]) / 1000.0)
             elif "if" in step:
                 branch = step.get("then", []) if safe_eval(step["if"], names) \
                     else step.get("else", [])
@@ -411,20 +367,19 @@ class Route:
                 mover.walk(float(dx), float(dz))
             elif "hold" in step:
                 mover.hold(_as_list(step["hold"]), float(step.get("seconds", 0.1)) * scale)
-            elif self._flying and ("press" in step or "turn" in step):
-                # Natro sends these in one instant. Spread out as below, the
-                # two spaces that open the glider took 0.2 s: it opened late
-                # and every later step came late (at up to 220 studs a second).
-                if "press" in step:
-                    inp.tap(str(step["press"]), int(step.get("times", 1)))
+            elif "press" in step or "turn" in step:
+                # In one instant, as Natro's Send does. Spread out, the two
+                # spaces that open the glider took 0.2 s: it opened late and
+                # every later step came late (at up to 220 studs a second);
+                # and with a walking key held we walked on meanwhile.
+                key, times = (str(step["press"]), int(step.get("times", 1))) if "press" in step \
+                    else ("." if step["turn"] > 0 else ",", abs(int(step["turn"])))
+                if "gap" in step:
+                    for _ in range(times):
+                        inp.press(key)
+                        control.sleep(float(step["gap"]))
                 else:
-                    inp.tap("." if step["turn"] > 0 else ",", abs(int(step["turn"])))
-            elif "press" in step:
-                for _ in range(int(step.get("times", 1))):
-                    inp.press(str(step["press"]))
-                    control.sleep(float(step.get("gap", 0.05)))
-            elif "turn" in step:
-                mover.turn(int(step["turn"]))
+                    inp.tap(key, times)
             elif "wait" in step:
                 control.sleep(float(step["wait"]))
             elif "timeline" in step:

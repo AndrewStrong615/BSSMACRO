@@ -148,10 +148,10 @@ def test_route_save_load_and_scaled_play(tmp_path, control, clock):
     mover = Mover(inp, control, walkspeed=40)
     t0 = clock.t
     loaded.play(mover, walkspeed=40)
-    # Hold and timeline are halved at double speed; the wait is not.
+    # Hold and timeline are halved at double speed; the wait is not. Presses
+    # and turns take no time.
     elapsed = clock.t - t0
-    expected = 10 / 40 + 0.5 + 0.5 + 0.5 + 0.5
-    assert elapsed == pytest.approx(expected, abs=0.4)
+    assert elapsed == pytest.approx(10 / 40 + 0.5 + 0.5 + 0.5, abs=0.01)
     keys = inp.pressed_keys()
     assert keys.count("e") == 2 and keys.count(",") == 2 and "a" in keys
     assert not inp.held

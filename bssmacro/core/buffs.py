@@ -49,6 +49,32 @@ PICK_MATCH = 0.7
 PICK_ROWS = 13          # from the top, where the pick hides how far the purple has drained
 
 
+# The other buffs that change our speed, as one row of pixels across each icon.
+# From Natro Macro's lib/Walk.ahk (GPL-3.0, NatroTeam), which looks for them in
+# the same three rows of the screen. Not seen in our own pictures yet.
+BUFF_ROWS = slice(73, 76)
+BEAR_ROWS = (
+    "a17d55a17d55d0bca4b3a596524c48302e2d302e2d524c48b3a596d0bca4a17d55a17d55",
+    "656c73666d73797a75d0b982b9a171534c3f302e2d302e2d534c3fb9a171d0b982797a75"
+    "666d73656c73",
+    "c0bdb6bfbcb5cfcdc5e0ddd7eae8e5bdbbb9555351302e2d302e2d555351bdbbb9eae8e5"
+    "e0ddd7cfcdc5bfbcb5c0bdb6",
+    "dcdcdbdcdcdbd8d9d9b4bcc68e959c49494a302e2d302e2d49494a8e959cb4bcc6d8d9d9"
+    "dcdcdbdcdcdb",
+    "a2b1dfa1b2df9cb4db98a6b183aca545c89e31cf9b31cf9b45c89e83aca598a6b19cb4db"
+    "a1b2dfa2b1df",
+    "b38d4cb48e4cbc9755debe7cb9a171534c3f302e2d302e2d534c3fb9a171debe7cbc9755"
+    "b48e4cb38d4c",
+    "bdaf6dbdaf6dbeb06ed1c384e6d99eded0967c6f4643371b413519534627afa06ee4d79d"
+    "d0c383beb06ebdaf6dbdaf6d",
+)
+OIL_ROW = ("fec650fec650fcc44fd6a745ad893d836b38735f3560543b4d46394a44394a44394a4439"
+           "574d3a705e387964369e7e3bc69b42ecb84bfec650fec650")
+SMOOTHIE_ROW = ("fec650fac34fe8b54aa4833c79633763563b4a45394a44394a44394a44394a44394a4439"
+                "4a44394a44394a4439584e3a6f5e387560357661358d7239b08b3dcfa244f4be4dfec650")
+HASTE_PLUS_ROW = "eddb4c" * 20
+
+
 def _own_boost(walkspeed: float) -> float:
     """What Hasty Guard (x1.1) and a gifted Hasty Bee (x1.15) make of a base
     speed, told from the speed as Natro does: the base is a whole number."""
@@ -63,11 +89,16 @@ def _own_boost(walkspeed: float) -> float:
 class SpeedBuffs:
     haste: int = 0  # haste stacks, 0-10
     coconut: bool = False  # coconut haste (+10 to the speed before Hasty Guard and gifted Hasty)
+    bear: bool = False  # a bear morph (+4, likewise)
+    haste_plus: bool = False  # x2
+    oil: bool = False  # x1.2
+    smoothie: bool = False  # super smoothie, x1.25
 
     def factor(self, walkspeed: float) -> float:
         """Current speed as a multiple of ``walkspeed`` (speed without buffs)."""
-        base = walkspeed + (10.0 * _own_boost(walkspeed) if self.coconut else 0.0)
-        return base / walkspeed * (1.0 + 0.1 * self.haste)
+        base = walkspeed + (10.0 * self.coconut + 4.0 * self.bear) * _own_boost(walkspeed)
+        return (base / walkspeed * (1.0 + 0.1 * self.haste) * (2.0 if self.haste_plus else 1.0)
+                * (1.2 if self.oil else 1.0) * (1.25 if self.smoothie else 1.0))
 
 
 def _edges(light: np.ndarray) -> np.ndarray:
@@ -167,12 +198,29 @@ def read_stacks(frame: np.ndarray, x: int, top: int, tile: int, sure: float = CO
     return max(match, key=match.get) if clear else 1
 
 
+def _shows(frame: np.ndarray, row: str, tolerance: int) -> bool:
+    """Is this row of pixels in the buff bar?"""
+    want = np.frombuffer(bytes.fromhex(row), np.uint8).reshape(-1, 3).astype(np.int16)
+    band = frame[BUFF_ROWS].astype(np.int16)
+    wide = band.shape[1] - len(want) + 1
+    if band.shape[0] == 0 or wide <= 0:
+        return False
+    fits = np.ones((band.shape[0], wide), dtype=bool)
+    for i, colour in enumerate(want):
+        fits &= (np.abs(band[:, i : i + wide] - colour) <= tolerance).all(axis=2)
+        if not fits.any():
+            return False
+    return True
+
+
 def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:
     tiles = find_haste_tiles(frame)
-    if not tiles:
-        return SpeedBuffs()
     # Haste is the leftmost running man; a second one is coconut haste.
-    return SpeedBuffs(haste=read_stacks(frame, *tiles[0]), coconut=len(tiles) >= 2)
+    return SpeedBuffs(haste=read_stacks(frame, *tiles[0]) if tiles else 0,
+                      coconut=len(tiles) >= 2,
+                      bear=any(_shows(frame, row, 8) for row in BEAR_ROWS),
+                      haste_plus=_shows(frame, HASTE_PLUS_ROW, 0),
+                      oil=_shows(frame, OIL_ROW, 4), smoothie=_shows(frame, SMOOTHIE_ROW, 4))
 
 
 WALK_GAP = 0.3  # s between speed asks that still counts as walking
@@ -215,6 +263,8 @@ class SpeedReader:
         # one again (core/glance.py), instead of taking one.
         self.newest_only = False
         self._seen = None
+        # On Natro's routes: like its Walk, take every reading as it comes.
+        self.at_face_value = False
         self._keys: frozenset = frozenset()     # of the leg we're on
 
     def start_route(self) -> None:
@@ -236,6 +286,17 @@ class SpeedReader:
     def take_owed(self) -> float:
         owed, self.owed = self.owed, 0.0
         return owed
+
+    def _read_now(self, now: float) -> float:
+        self.doubt, self.owed = None, 0.0
+        try:
+            frame = self.grab()
+            if frame is not None and frame is not self._seen:
+                self._at, self._seen, self._missed = now, frame, False
+                self._take(read_speed_buffs(frame))
+        except Exception as exc:  # noqa: BLE001 - never let a bad read stop the walk
+            log.debug("Couldn't read the speed buffs: %s", exc)
+        return self._factor
 
     def believe(self) -> None:
         """The slower reading in doubt is right after all."""
@@ -264,7 +325,10 @@ class SpeedReader:
             log.debug(
                 "Speed buffs: haste %d%s, walking x%.2f",
                 buffs.haste,
-                " + coconut haste" if buffs.coconut else "",
+                "".join(f" + {name}" for name, on in (
+                    ("coconut haste", buffs.coconut), ("bear morph", buffs.bear),
+                    ("Haste+", buffs.haste_plus), ("oil", buffs.oil),
+                    ("super smoothie", buffs.smoothie)) if on),
                 buffs.factor(self.walkspeed),
             )
         self.buffs = buffs
@@ -272,6 +336,8 @@ class SpeedReader:
 
     def __call__(self) -> float:
         now = self.control.now()
+        if self.at_face_value:
+            return self._read_now(now)
         if self.doubt is not None and self._last_call is not None \
                 and now - self._last_call <= WALK_GAP:
             self._walked += now - self._last_call

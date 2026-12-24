@@ -25,7 +25,7 @@ import numpy as np
 from . import constants
 from .config import DATA_DIR, Config
 from .core import honey, vision
-from .core.blocked import Blocked, BlockWatch, small_grey
+from .core.blocked import BlockWatch, small_grey
 from .core.buffs import SpeedReader
 from .core.control import Control
 from .core.glance import Glance
@@ -51,16 +51,10 @@ log = logging.getLogger(__name__)
 # 35 bee zone. A field with a cannon route is tried this often by cannon and
 # only then on foot, once.
 CANNON_TRIES = 2
-# Presses of E before a flight goes ahead anyway, and how long each gets. The
-# shortest flight opens its glider 0.55 s after E, so a throw this late has
-# missed its times whatever we do.
-CANNON_FIRES = 3
-CANNON_THROW_SECONDS = 1.0
 
 
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
-ROUTE_SPEED_STEADY_SECONDS = 3.0  # a haste change must hold this long mid-route
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_DEPTH_STEP_TILES = 2.5   # between sweeps of the hive row when looking for our hive
@@ -346,25 +340,27 @@ class Game:
             self._play_walking(route)
 
     def _play_walking(self, route) -> None:
+        """Natro's own routes are played exactly as Natro plays them (andrew,
+        Dec 23): the keys and times of the path, the speed read at face value
+        all the way, and nothing of ours in between. A player's own route also
+        gets our look-out for walls."""
         reader = self.mover.speed
-        steady = getattr(reader, "patience", None)
-        if steady is not None:
-            reader.patience = max(steady, ROUTE_SPEED_STEADY_SECONDS)
-            reader.repay = True
-            reader.start_route()
+        exact = isinstance(reader, SpeedReader)
+        if exact:
+            reader.at_face_value = True
+        watch = None
+        if self.watch_blocks and not route.builtin:
+            def watch():
+                return BlockWatch(self.look, self.control.now)
         try:
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
-                       hooks={"cannon": self.go_to_cannon, "thrown": self.wait_for_throw,
-                              "prompt": self.walk_to_prompt,
-                              "watch": (lambda: BlockWatch(self.look, self.control.now))
-                              if self.watch_blocks else None})
+                       hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
+                              "watch": watch})
         finally:
-            if steady is not None:
-                reader.patience = steady
-                reader.repay = False
-                reader.owed = 0.0
+            if exact:
+                reader.at_face_value = False
             self.at_hive = False
             self.mover.reset_origin()
 
@@ -387,7 +383,7 @@ class Game:
             self.mover.hold(["d"], tiles(2))
             self.mover.hold(["w", "d"], tiles(1.5))
             self.inp.keys_down(["d"])
-            seen = self._wait_for(self._cannon_prompt_or_jump(), 10.0)
+            seen = self._wait_for(vision.cannon_prompt_visible, 10.0, every=0.01)
             self.inp.keys_up(["d"])
             if seen:
                 for _ in range(9):
@@ -399,58 +395,8 @@ class Game:
             log.info("Didn't reach the cannon (try %d of %d).", attempt, tries)
             if attempt < tries:
                 self.reset_character()
-                walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot,
-                             (lambda: BlockWatch(self.grab, self.control.now))
-                             if self.watch_blocks else None)
+                walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
-
-    def wait_for_throw(self) -> float:
-        """E was just let go: wait until its prompt is gone, so we're off.
-
-        Returns the seconds since that E, for the flight to take off its first
-        sleep: flights are timed from the key, as Natro does. If the prompt
-        stays, the game missed the key: press it again.
-        """
-        control = self.control
-        for again in range(CANNON_FIRES):
-            up = control.now()
-            while control.now() - up < CANNON_THROW_SECONDS:
-                asked, frame = control.now(), self.look()
-                if self._glancing:
-                    asked = self._glance.taken
-                if frame is not None and asked >= up and not vision.cannon_prompt_visible(frame):
-                    log.info("The cannon threw us within %.2f s of letting go of E.", asked - up)
-                    return control.now() - up
-                control.sleep(0.02)
-            if again + 1 < CANNON_FIRES:
-                log.info("The cannon didn't fire; pressing E again.")
-                self.inp.keys_down(["e"])
-                control.sleep(0.1)
-                self.inp.keys_up(["e"])
-        log.warning("The cannon's prompt is still there after %d presses of E.", CANNON_FIRES)
-        return control.now() - up
-
-    def _cannon_prompt_or_jump(self):
-        """The check for walking up to the cannon: is the prompt showing?
-
-        Live (Dec 22) the first try after a reset now and then stuck against
-        the foot of the ramp with d held, and ran out its 10 s there. When
-        the view stands still (core/blocked.py), jump, as a player would.
-        """
-        watch = BlockWatch(self.grab, self.control.now) if self.watch_blocks else None
-
-        def check(frame) -> bool:
-            if vision.cannon_prompt_visible(frame):
-                return True
-            if watch is not None:
-                try:
-                    watch()
-                except Blocked:
-                    log.info("Stuck on the way up to the cannon; jumping.")
-                    self.inp.press("space")
-                    watch.still_since = None
-            return False
-        return check
 
     def prompt_says(self, text: str) -> bool:
         """True when the blue "E" prompt shows at the top centre with ``text``.
@@ -738,65 +684,58 @@ class Game:
         self.reset_character()
 
     def _travel_home(self, field: str) -> bool:
-        """Play ``<field>_to_hive``, stopping early if we pass our own hive.
-
-        Live (Dec 22) the walk home from clover went right past our hive
-        (pad 6, next door) and on to the Shop; stopping where "Make Honey"
-        shows keeps the bag however the rest of the route would have gone.
-        """
-        last = [0.0]
-        seen = [None]
-        walking: list[str] = []
-
-        def watch() -> None:
-            now = self.control.now()
-            if now - last[0] < 0.25 and not self._glancing:
-                return
-            last[0] = now
-            frame = self.look()
-            if frame is None or self._glancing and frame is seen[0]:
-                return
-            seen[0] = frame
-            if vision.make_honey_prompt_visible(frame):
-                walking[:] = [k for k in self.mover.held if k in "wasd"]
-                raise _AtOwnHive
-
+        """Play ``<field>_to_hive`` to its end, as Natro does."""
         # Live (Dec 22, mushroom) the gatherer left the camera pushed right in
         # behind us, the walk home reached the hive row that way and the
         # search along the pads never found ours: zoom out first, as after a
         # reset.
         self.standard_camera()
-        old, self.mover.guard = self.mover.guard, watch
-        try:
-            return self.travel(f"{field}_to_hive", from_reset=False)
-        except _AtOwnHive:
-            self.inp.release_all()
-            log.info("Passed our own hive on the way home; stopping there.")
-            self.mover.guard = old
-            self._back_onto_our_pad(walking)
-            return True
-        finally:
-            self.mover.guard = old
+        return self.travel(f"{field}_to_hive", from_reset=False)
 
-    def _back_onto_our_pad(self, held: list[str]) -> None:
-        """We saw "Make Honey" while walking: if we slid past it, step back.
+    def _natros_hive_search(self, tiles) -> bool:
+        """Natro's nm_findHiveSlot: from the end of the walk home hold a along
+        the hives until our prompt shows (at most 15 s), then make sure we
+        didn't slide past it, stepping back 1.5 tiles at a time."""
+        others: list = []       # prompts read and found not to be ours
 
-        Live (rounds all17 spider, all19 cactus) the walk home stopped on
-        our prompt, slid off the pad as the keys came up, and the search
-        that followed walked away and never found it in 180 s.
-        """
-        self.control.sleep(0.3)
-        if not held or self.at_own_hive():
-            return
-        back = {"w": "s", "s": "w", "a": "d", "d": "a"}
-        keys = [back[k] for k in held]
-        tile = 4.0 / self.cfg.character.walkspeed
-        for _ in range(6):
-            self.mover.hold(keys, 0.5 * tile)
-            self.control.sleep(0.3)
-            if self.at_own_hive():
-                log.info("Stepped back onto our hive's pad.")
-                return
+        def ours(frame) -> bool:
+            # "Make Honey", or "To Make Honey, Collect Pollen" with an empty
+            # bag, which takes reading: any prompt but the ones we know.
+            if vision.make_honey_prompt_visible(frame):
+                return True
+            if not vision.prompt_box_visible(frame) or vision.claim_prompt_visible(frame) \
+                    or vision.cannon_prompt_visible(frame):
+                return False
+            text = vision.prompt_text_mask(frame)
+            return text is None or not any(vision.same_prompt_text(o, text) for o in others)
+
+        left = 15.0
+        while left > 0:
+            if not ours(self.grab()):
+                start = self.control.now()
+                self.inp.keys_down(["a"])
+                try:
+                    seen = self._wait_for(ours, left, every=0.01)
+                finally:
+                    self.inp.keys_up(["a"])
+                left -= self.control.now() - start
+                if not seen:
+                    return False
+            for _ in range(9):
+                self.control.sleep(0.5)
+                frame = self.grab()
+                if ours(frame):
+                    if self.at_own_hive(frame):
+                        return True
+                    text = vision.prompt_text_mask(frame)
+                    if text is None:
+                        return False
+                    others.append(text)
+                    break                       # somebody else's: walk on
+                self.mover.hold(["d"], tiles(1.5))
+            else:
+                return False
+        return False
 
     def find_own_hive(self) -> bool:
         """From the hive row, walk along the pads to our hive's "Make Honey".
@@ -814,6 +753,10 @@ class Game:
         self._scan_ref = None
         self._hive_search_ends = self.control.now() + HIVE_SEARCH_SECONDS
         try:
+            if self._natros_hive_search(tiles):
+                return True
+            # Natro resets here, which empties the bag: look on our own first.
+            log.warning("Natro's walk along the hives didn't find ours; searching the row.")
             with self._walking():
                 return self._search_for_hive(tiles)
         except _HiveSearchTimeout:
@@ -1475,7 +1418,3 @@ def choose_server(servers: list[dict], visited: set[str],
                if s.get("id") not in visited
                and s.get("playing", 0) < s.get("maxPlayers", 6)]
     return rng.choice(options) if options else None
-
-
-class _AtOwnHive(Exception):
-    """Raised from the walk home's guard when "Make Honey" shows."""

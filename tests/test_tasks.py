@@ -1,5 +1,6 @@
 import time
 
+import numpy as np
 import pytest
 
 from bssmacro.__main__ import main, required_routes
@@ -1103,54 +1104,39 @@ def test_walk_to_prompt_sweeps_back_then_presses_anyway(make_game, monkeypatch):
 
 
 
-def test_walk_home_stops_at_our_hive_on_the_way(make_game, monkeypatch):
+def test_the_walk_home_is_natros(make_game, monkeypatch):
+    """The path to its end, then a along the hives until our prompt shows; the
+    prompts of others are read once and walked past."""
     from bssmacro.core import vision
 
     game = make_game()
-    looks = {"n": 0}
+    held_a = {"s": 0.0}
+    sleep = game.control._sleeper
 
-    def seen(frame):
-        looks["n"] += 1
-        return looks["n"] >= 3
+    def count(seconds):
+        held_a["s"] += seconds * ("a" in game.inp.held)
+        sleep(seconds)
+    monkeypatch.setattr(game.control, "_sleeper", count)
+    walked = lambda: held_a["s"] * game.cfg.character.walkspeed / 4         # tiles  # noqa: E731
+    ours = lambda f=None: walked() >= 9                                     # noqa: E731
+    theirs = lambda: 4 <= walked() < 6                                      # noqa: E731
+    read = []
+    monkeypatch.setattr(vision, "make_honey_prompt_visible", ours)
+    monkeypatch.setattr(vision, "prompt_box_visible", lambda f: ours() or theirs())
+    monkeypatch.setattr(vision, "prompt_text_mask", lambda f: np.full((3, 3), True))
+    monkeypatch.setattr(game, "read_text", lambda img: read.append(1) or "Trade")
+    assert game.find_own_hive() is True
+    assert len(read) == 1 and walked() == pytest.approx(9, abs=0.2)
+    assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
 
-    def long_walk(name, from_reset=True, walk=False):
-        game.mover.hold(["w"], 30.0)
-        raise AssertionError("the walk should have stopped at the hive")
-
-    game.travel = long_walk
-    assert game._travel_home("clover") is True
-    assert game.mover.guard is None
-
-
-def test_a_walk_home_that_slid_past_our_pad_steps_back(make_game, monkeypatch):
-    """Live (rounds all17 spider, all19 cactus) the walk home saw our prompt,
-    slid off the pad as the keys came up, and the search never found it."""
-    from bssmacro.core import vision
-
+def test_our_own_search_only_follows_natros(make_game, monkeypatch, caplog):
     game = make_game()
-    looks = {"n": 0}
-
-    def seen(frame):            # seen while walking w, gone once stopped, back after 2 steps
-        looks["n"] += 1
-        return looks["n"] == 3 or looks["n"] >= 7
-
-    monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
-    monkeypatch.setattr(game, "at_own_hive", lambda frame=None: seen(None))
-    holds = []
-    real = game.mover.hold
-    monkeypatch.setattr(game.mover, "hold", lambda keys, s: holds.append(tuple(keys)) or real(keys, s))
-
-    def long_walk(name, from_reset=True, walk=False):
-        game.mover.hold(["w"], 30.0)
-        raise AssertionError("the walk should have stopped at the hive")
-
-    game.travel = long_walk
-    assert game._travel_home("clover") is True
-    assert holds[1:] and set(holds[1:]) == {("s",)}     # stepped back, against the walk
-    assert len(holds) <= 7
-    assert not game.inp.held
+    monkeypatch.setattr(game, "_search_for_hive", lambda tiles: True)
+    start = game.control.now()
+    assert game.find_own_hive() is True
+    assert "Natro's walk along the hives didn't find ours" in caplog.text
+    assert game.control.now() - start == pytest.approx(15, abs=0.5)         # as long as Natro looks
 
 
 def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
@@ -1164,6 +1150,7 @@ def test_find_own_hive_walks_the_row_from_the_ramp_end(make_game, monkeypatch):
         return looks["n"] >= 6
 
     monkeypatch.setattr(vision, "make_honey_prompt_visible", seen)
+    monkeypatch.setattr(game, "_natros_hive_search", lambda tiles: False)
     assert game.find_own_hive() is True
     keys = game.inp.pressed_keys()
     assert keys[0] == "w" and keys.index("s") < keys.index("d")

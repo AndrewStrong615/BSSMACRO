@@ -193,8 +193,8 @@ def test_keys_held_over_a_tiles_step_count_haste_and_stay_down(clock, control):
     start = clock.now()
     _route({"down": ["w"]}, {"tiles": 16}, {"press": "space"}, {"tiles": 16, "wall": True},
            {"up": ["w"]}).play(mover, 32)
-    # 32 tiles are 4 s at walkspeed, 2 s at twice that (plus the jump's gap).
-    assert clock.now() - start == pytest.approx(2.05, abs=0.02)
+    # 32 tiles are 4 s at walkspeed, 2 s at twice that (the jump takes none).
+    assert clock.now() - start == pytest.approx(2.0, abs=0.02)
     assert [e for e in inp.events if e[1] == "w"] == [("key", "w", True), ("key", "w", False)]
 
 

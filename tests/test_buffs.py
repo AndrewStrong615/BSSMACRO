@@ -101,6 +101,24 @@ def test_coconut_haste_is_boosted_by_a_gifted_hasty_bee():
     assert buffs.SpeedBuffs(coconut=True).factor(20) == pytest.approx(1.5)
 
 
+def test_a_bear_morph_and_the_drinks_count_as_natro_counts_them():
+    def frame(*rows):
+        f = np.full((400, 2560, 3), 90, np.uint8)
+        for n, row in enumerate(rows):
+            pixels = np.frombuffer(bytes.fromhex(row), np.uint8).reshape(-1, 3)
+            f[74, 100 + 40 * n : 100 + 40 * n + len(pixels)] = pixels
+        return f
+
+    assert buffs.read_speed_buffs(frame()) == buffs.SpeedBuffs()
+    for row in buffs.BEAR_ROWS:
+        read = buffs.read_speed_buffs(frame(row))
+        assert read == buffs.SpeedBuffs(bear=True)
+        assert read.factor(33.35) == pytest.approx(33 / 29)     # (29 + 4) * 1.15
+    read = buffs.read_speed_buffs(frame(buffs.OIL_ROW, buffs.SMOOTHIE_ROW, buffs.HASTE_PLUS_ROW))
+    assert read == buffs.SpeedBuffs(oil=True, smoothie=True, haste_plus=True)
+    assert read.factor(33.35) == pytest.approx(3.0)
+
+
 def test_second_runner_is_coconut_haste():
     b = buffs.read_speed_buffs(_frame_with_haste(3, x=190, second_x=266))
     assert b.haste == 3 and b.coconut

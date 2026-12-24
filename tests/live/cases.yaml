@@ -38,7 +38,9 @@
   seen:
   - final17 06:36:54
   frames: frames/roam11
-  state: fixed
+  state: open
+  note: E was pressed at the shop, not the portal in Blue HQ. The check for the portal's prompt was taken
+    out again on Dec 23 (andrew wants Natro's exact paths); watch for it live.
 - id: mushroom-home-1222
   field: mushroom
   check: home
@@ -76,7 +78,9 @@
   cause: walk home missed the hive
   seen:
   - final17 06:23:03
-  state: fixed
+  state: open
+  note: E was pressed at the shop, not the portal in Blue HQ. The check for the portal's prompt was taken
+    out again on Dec 23 (andrew wants Natro's exact paths); watch for it live.
 - id: strawberry-tokens-1222
   field: strawberry
   check: tokens

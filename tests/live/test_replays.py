@@ -34,26 +34,6 @@ def test_it_isnt_safe_under_the_coconut_crab(make_game, clock):
     assert safe == dict.fromkeys(CRAB, False)
 
 
-@pytest.mark.live_case("blue-flower-home-1222")
-@pytest.mark.live_case("bamboo-home-1222")
-@pytest.mark.parametrize("field", ("blue flower", "bamboo"))
-def test_e_waits_for_the_portal_in_blue_hq(make_game, monkeypatch, field):
-    # E was pressed a few tiles short, at the shop, and the rest of the walk
-    # home went round inside Blue HQ until it was given up.
-    game = make_game(builtin_routes=True)
-    looks, pressed = [], []
-
-    def prompt_says(text):
-        looks.append(text)
-        return text != "portal" or looks.count("portal") > 5
-
-    monkeypatch.setattr(game, "prompt_says", prompt_says)
-    monkeypatch.setattr(game.inp, "press", lambda key, *_a, **_k: key == "e" and pressed.append(
-        looks.count("portal")))
-    game.travel(f"{field}_to_hive", from_reset=False)
-    assert 6 in pressed
-
-
 @pytest.mark.live_case("pumpkin-stay-1222")
 def test_haste_that_goes_unseen_doesnt_take_us_over_the_edge():
     # With 8 stacks the log said none for a second or so, again and again: we
