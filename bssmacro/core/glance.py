@@ -19,6 +19,8 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
+SLOW = 0.5      # s: a look that takes this long says the game or the PC hangs
+
 
 class Glance:
     """Takes pictures on a thread of its own, only when somebody asks."""
@@ -58,5 +60,8 @@ class Glance:
             except Exception as exc:  # noqa: BLE001 - the walk goes on without it
                 log.debug("Couldn't look at the screen while walking: %s", exc)
                 continue
+            took = self.now() - at
+            if took > SLOW:     # keys sent in such a moment can reach the game late
+                log.debug("A look at the screen took %.1f s on the way.", took)
             if self._newest is None or at >= self._newest[1]:
                 self._newest = (frame, at)

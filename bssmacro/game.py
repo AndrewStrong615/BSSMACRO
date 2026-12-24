@@ -33,6 +33,7 @@ from .core.input import InputBackend
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
+    Route,
     RouteBlocked,
     RouteBook,
     RouteError,
@@ -53,7 +54,17 @@ FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arriv
 HIVE_FIRST_STEP_TILES = 0.6   # ramp end to hive 1 (tuned live)
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_SCAN_STEP_TILES = 0.75
-HIVE_WALL_TILES = 10.0       # from the spawn pad into the hive wall
+HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
+# From the spawn pad to each hive's pad, facing the hives: keys and tiles (Natro's slotMove).
+SPAWN_TO_HIVE = (
+    (("d", 4), ("dw", 20)),
+    (("wd", 13), ("w", 6)),
+    (("w", 20), ("s", 4)),
+    (("aw", 13), ("w", 6)),
+    (("a", 4), ("aw", 20)),
+    (("aw", 12), ("a", 13), ("aw", 10)),
+)
+CLAIM_TRIES = 4             # walks along the row for a free hive, as Natro does
 FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
@@ -830,6 +841,16 @@ class Game:
     def launch_url(self, url: str) -> None:
         log.info("Launching %s", url)
         if sys.platform == "win32":
+            # Handing the link to Windows asks "Select an app to open this link"
+            # when two programs are registered for it, and waits there (andrew's
+            # PC, Dec 24). So start the registered Roblox with it ourselves.
+            command = roblox_command(url)
+            if command:
+                try:
+                    subprocess.Popen(command)
+                    return
+                except OSError as exc:
+                    log.warning("Couldn't start %s: %s", command[0], exc)
             os.startfile(url)  # type: ignore[attr-defined]
         elif sys.platform == "darwin":
             subprocess.run(["open", url], check=False)
@@ -931,33 +952,31 @@ class Game:
     def ensure_hive(self) -> bool:
         """Make sure the player has a hive; claim a free one if not.
 
-        Walks to the ramp end of the hive row (hive 1) and checks each hive's
-        pad; our own prompt means we already have that hive. Without one,
-        claims like Natro's nm_claimHiveSlot: the hive of the hive slot
-        setting if it's free, else the free one nearest the ramp. The setting
-        is updated for this run (save the preset to keep it). Returns False
-        if no free hive was found, in which case the setting is kept.
+        With one, walks to the ramp end of the hive row (hive 1) and along the
+        pads until our own prompt says which slot it is. Without one, claims
+        like Natro's nm_claimHiveSlot. The hive slot setting is updated for
+        this run (save the preset to keep it). Returns False if no free hive
+        was found, in which case the setting is kept.
         """
         self.reset_character()
-        owned = self.owns_hive_here()
-        if owned:
-            # Which slot it is depends on the server: a new server put
-            # andrew's hive in slot 2 while the preset said 5, and every
-            # route from the hive started in the wrong place (live, Dec 23).
-            # Walk the row once to find it, so any hive works without a setting.
-            log.info("Already have a hive; finding which one along the row.")
+        if not self.owns_hive_here():
+            return self._claim_free_hive()
+        log.info("Already have a hive; finding which one along the row.")
+        return self._find_own_hive()
+
+    def _find_own_hive(self) -> bool:
+        """Walk along the hives to see which slot ours is."""
+        # Which slot it is depends on the server: a new server put
+        # andrew's hive in slot 2 while the preset said 5, and every
+        # route from the hive started in the wrong place (live, Dec 23).
+        # Walk the row once to find it, so any hive works without a setting.
         speed = self.cfg.character.walkspeed
 
         def tiles(n: float) -> float:
             return n * 4.0 / speed
 
-        self.status("Finding our hive" if owned else "Looking for a free hive")
+        self.status("Finding our hive")
         self.reset_character()
-        # Without a hive you respawn on the spawn pad, further out from the
-        # hive wall than a hive's own pad. Natro's ramp walk (5 tiles in) then
-        # ran along open ground past the ramp end and up the cannon ramp
-        # (live, Dec 21, a new server). Walk well into the wall first: it
-        # stops us, so the extra steps are harmless from a hive pad too.
         self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
         walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end
         # Checked live: the ramp end is level with hive 1, and the prompt shows
@@ -967,17 +986,12 @@ class Game:
         # computed spots.
         self.mover.hold(["s"], tiles(HIVE_PAD_TILES))
         walked = 0.0
-        end = HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0
-        want: int | None = self.cfg.reconnect.hive_slot     # None: any free hive
-        free: int | None = None     # nearest the ramp, passed on the way to ``want``
-        way = 1                     # 1 along the row with a, -1 back with d
-        while 0 <= walked <= end:
-            frame = self.grab()
-            slot = min(HIVE_COUNT, max(1, round(
-                (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
+        while walked <= HIVE_FIRST_STEP_TILES + HIVE_SPACING_TILES * (HIVE_COUNT - 1) + 3.0:
             # Only our own: the player at hive 1 shows "Send Trade Request to",
             # and was taken for our hive once (live, lap 6, Dec 24).
-            if vision.own_hive_prompt_visible(frame):
+            if vision.own_hive_prompt_visible(self.grab()):
+                slot = min(HIVE_COUNT, max(1, round(
+                    (walked - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES) + 1))
                 if slot != self.cfg.reconnect.hive_slot:
                     log.info("Found our own hive at hive %d (the setting said %d); using %d.",
                              slot, self.cfg.reconnect.hive_slot, slot)
@@ -986,36 +1000,91 @@ class Game:
                 self.cfg.reconnect.hive_slot = slot
                 self.reset_character()
                 return True
-            claimable = not owned and vision.claim_prompt_visible(frame)
-            if claimable and want not in (None, slot):
-                free = free or slot
-            elif claimable:
-                self.inp.press("e")
-                self.control.sleep(2.0)
-                if vision.claim_prompt_visible(self.grab()):
-                    log.warning("Pressed E at hive %d but it is still free.", slot)
-                else:
-                    log.info("Claimed hive %d. Set reconnect.hive_slot to %d in your "
-                             "preset to keep it.", slot, slot)
-                    self.notify("Claimed a hive",
-                                f"Hive {slot} (counted from the cannon end).")
-                    self.cfg.reconnect.hive_slot = slot
-                    self.reset_character()
-                    return True
-            if way > 0 and want and (slot > want or walked + HIVE_SCAN_STEP_TILES > end):
-                want = free         # it isn't free: back to the one that is, or on to any
-                way = -1 if free else 1
-            self.mover.hold(["a" if way > 0 else "d"], tiles(HIVE_SCAN_STEP_TILES))
-            walked += way * HIVE_SCAN_STEP_TILES
-        if owned:
-            log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
-                        self.cfg.reconnect.hive_slot)
+            self.mover.hold(["a"], tiles(HIVE_SCAN_STEP_TILES))
+            walked += HIVE_SCAN_STEP_TILES
+        log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
+                    self.cfg.reconnect.hive_slot)
+        self.reset_character()
+        return True
+
+    def _claim_free_hive(self) -> bool:
+        """Natro's nm_claimHiveSlot, from the spawn pad: straight to the hive of
+        the hive slot setting. If that isn't free, reset, go to hive 1 and look
+        at each hive up to the setting's; then back to the free one nearest the
+        ramp, or on to the end of the row if there was none.
+
+        Our own walk went into the hive wall first and looked along the row
+        from there. Live (Dec 24, a new server with three free hives) that never
+        came by a prompt, and the lap was played without a hive.
+        """
+        want = self.cfg.reconnect.hive_slot
+        self.status("Looking for a free hive")
+
+        def go(steps) -> None:
+            Route("claim_hive", steps=[{"go": list(keys), "tiles": n} for keys, n in steps],
+                  units="tiles").play(self.mover, self.cfg.character.walkspeed)
+            self.control.sleep(0.5)
+
+        def claim(slot: int) -> bool:
+            """Take the hive we stand at."""
+            self.inp.press("e")
+            self.control.sleep(2.0)
+            if vision.claim_prompt_visible(self.grab()):
+                log.warning("Pressed E at hive %d but it is still free.", slot)
+                return False
+            log.info("Claimed hive %d. Set reconnect.hive_slot to %d in your "
+                     "preset to keep it.", slot, slot)
+            self.notify("Claimed a hive", f"Hive {slot} (counted from the cannon end).")
+            self.cfg.reconnect.hive_slot = slot
             self.reset_character()
             return True
-        log.info("No free hive to claim; assuming you already have hive %d.",
-                 self.cfg.reconnect.hive_slot)
+
+        go(SPAWN_TO_HIVE[want - 1])
+        frame = self.grab()
+        if vision.own_hive_prompt_visible(frame):       # we had one, seen only now
+            return self._find_own_hive()
+        if vision.claim_prompt_visible(frame) and claim(want):
+            return True
+        for _ in range(CLAIM_TRIES):
+            self.reset_character()
+            go(SPAWN_TO_HIVE[0])
+            free = []
+            for slot in range(1, HIVE_COUNT + 1):
+                if slot > 1:
+                    go([("a", HIVE_SPACING_TILES)])
+                frame = self.grab()
+                if vision.own_hive_prompt_visible(frame):
+                    return self._find_own_hive()
+                if vision.claim_prompt_visible(frame):
+                    free.append(slot)
+                if slot >= want and free:
+                    # The setting's hive if it's free after all, else the first.
+                    take = slot if slot == want and slot in free else free[0]
+                    if take != slot:
+                        go([("d", (slot - take) * HIVE_SPACING_TILES)])
+                    if vision.claim_prompt_visible(self.grab()) and claim(take):
+                        return True
+                    break
+        self._save_debug_frame(self.grab(), "no_free_hive")
+        log.info("No free hive to claim; assuming you already have hive %d.", want)
         self.reset_character()
         return False
+
+
+def roblox_command(url: str) -> list[str] | None:
+    """What Windows' registry says to run for a ``roblox:`` link, with ``url`` in it."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"roblox\shell\open\command") as key:
+            command = os.path.expandvars(winreg.QueryValueEx(key, "")[0])
+    except OSError:
+        return None
+    parts = [quoted or bare for quoted, bare in re.findall(r'"([^"]*)"|(\S+)', command)]
+    if not parts:
+        return None
+    if not any("%1" in part for part in parts):
+        parts.append("%1")
+    return [part.replace("%1", url) for part in parts]
 
 
 def private_link_code(link: str) -> str | None:

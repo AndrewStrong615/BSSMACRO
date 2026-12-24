@@ -440,45 +440,82 @@ def test_ensure_hive_claims_the_first_free_hive(make_game):
     assert not game.inp.held
 
 
+class _HiveRow:
+    """The spawn pad and the six hives, in tiles: 9.2 apart, hive 3 straight ahead
+    of the pad and its wall 16 tiles in. Hive 1's right side is the ramp."""
+
+    WALL = 16.0
+
+    def __init__(self, free=(), own=None, spawn=(0.0, 0.0)):
+        self.free, self.own, self.spawn = set(free), own, spawn
+        self.x, self.z = spawn
+
+    def walk(self, keys, tiles):
+        step = tiles / (2 ** 0.5 if len(keys) == 2 else 1)
+        self.x += step * (("d" in keys) - ("a" in keys))
+        self.z += step * (("w" in keys) - ("s" in keys))
+        self.x, self.z = min(self.x, 19.5), min(self.z, self.WALL)
+
+    def here(self):
+        """The hive whose pad we're on, if any."""
+        slot = round(3 - self.x / 9.2)
+        on = abs(self.x - (3 - slot) * 9.2) < 2.5 and self.z >= self.WALL - 5
+        return slot if on and 1 <= slot <= 6 else None
+
+    def frame(self, n):
+        from bssmacro.core import vision
+        f, slot = draw_backpack(blank_frame(), 0), self.here()
+        if slot is not None and slot == self.own:
+            return vision.draw_hive_prompt(f, claim=False, collect=True)
+        if self.own is None and slot in self.free:
+            return vision.draw_hive_prompt(f, claim=True)
+        return f
+
+    def play(self, make_game, wanted):
+        """A game played on it."""
+        game = _hive_game(make_game, self.frame)
+        game.cfg.reconnect.hive_slot = wanted
+        speed, press = game.cfg.character.walkspeed / 4, game.inp.press
+        game.mover.hold = lambda keys, secs: self.walk(keys, secs * speed)
+        game.mover._walk_keys = game.mover.hold
+
+        def press_key(key, *a, **k):
+            if key == "e" and self.here() in self.free:
+                self.own = self.here()
+                self.free.discard(self.own)
+            if key == "r":              # back to our hive, or without one to the pad
+                self.x, self.z = self.spawn if self.own is None \
+                    else ((3 - self.own) * 9.2, self.WALL - 2)
+            return press(key, *a, **k)
+        game.inp.press = press_key
+        return game
+
+
 @pytest.mark.parametrize("wanted, free, claimed", [
+    *((slot, {1, 2, 3, 4, 5, 6}, slot) for slot in range(1, 7)),    # each way there
     (3, {1, 3, 5}, 3),      # the setting's hive is free
     (3, {2, 5}, 2),         # taken: back to the free one nearest the ramp
     (6, {4}, 4),            # the same from the end of the row
     (2, {5, 6}, 5),         # nothing free up to it: the next free one
 ])
 def test_the_hive_of_the_setting_is_claimed_when_free(make_game, wanted, free, claimed):
-    """Natro's nm_claimHiveSlot."""
-    from bssmacro.core import vision
-    from bssmacro.game import HIVE_FIRST_STEP_TILES, HIVE_SCAN_STEP_TILES, HIVE_SPACING_TILES
-    at = {"walked": 0.0, "claimed": None, "row": False}
-
-    def here():
-        off = (at["walked"] - HIVE_FIRST_STEP_TILES) / HIVE_SPACING_TILES + 1
-        return round(off) if abs(off - round(off)) < 0.25 else None
-
-    def frames(n):
-        f = draw_backpack(blank_frame(), 0)
-        if at["row"] and at["claimed"] is None and here() in free:
-            return vision.draw_hive_prompt(f, claim=True)
-        return f
-    game = _hive_game(make_game, frames)
-    game.cfg.reconnect.hive_slot = wanted
-    hold, press = game.mover.hold, game.inp.press
-
-    def walk(keys, secs):
-        if keys == ["s"]:
-            at["row"] = True                    # out on the pads now
-        elif at["row"]:
-            at["walked"] += {"a": 1, "d": -1}[keys[0]] * HIVE_SCAN_STEP_TILES
-        return hold(keys, secs)
-
-    def claim(key, *a, **k):
-        if key == "e":
-            at["claimed"] = here()
-        return press(key, *a, **k)
-    game.mover.hold, game.inp.press = walk, claim
+    """Natro's nm_claimHiveSlot, walked from the spawn pad. Live (lap 12, Dec 24)
+    our own walk came by no prompt at all with three hives free."""
+    row = _HiveRow(free)
+    game = row.play(make_game, wanted)
     assert game.ensure_hive()
-    assert at["claimed"] == claimed == game.cfg.reconnect.hive_slot
+    assert row.own == claimed == game.cfg.reconnect.hive_slot
+    assert game.inp.pressed_keys().count("e") == 1
+    assert not game.inp.held
+
+
+def test_an_own_hive_seen_only_on_the_way_is_kept(make_game):
+    # Nothing on the pad we respawn on, though hive 2 is ours.
+    row = _HiveRow({3, 4}, own=2)
+    game = row.play(make_game, 5)
+    game.owns_hive_here = lambda: False
+    assert game.ensure_hive()
+    assert game.cfg.reconnect.hive_slot == 2 and "e" not in game.inp.pressed_keys()
 
 
 def test_ensure_hive_gives_up_without_a_free_hive(make_game):

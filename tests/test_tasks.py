@@ -1,4 +1,7 @@
+import contextlib
+import sys
 import time
+import types
 
 import numpy as np
 import pytest
@@ -8,7 +11,7 @@ from bssmacro.config import Config, FieldSlot
 from bssmacro.core.control import Control
 from bssmacro.core.routes import Route
 from bssmacro.engine import Engine
-from bssmacro.game import choose_server, private_link_code
+from bssmacro.game import choose_server, private_link_code, roblox_command
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks.base import Task
 from bssmacro.tasks.collect import DispenserTask
@@ -281,6 +284,48 @@ def test_engine_refuses_bad_config():
 
 
 # ------------------------------------------------------------------- misc
+@pytest.fixture
+def registry(monkeypatch):
+    """A Windows registry that only knows what to run for a roblox: link."""
+    known = {}
+
+    def open_key(root, path):
+        if (root, path) not in known:
+            raise FileNotFoundError(path)
+        return contextlib.nullcontext(known[root, path])
+    monkeypatch.setitem(sys.modules, "winreg", types.SimpleNamespace(
+        HKEY_CLASSES_ROOT="HKCR", OpenKey=open_key, QueryValueEx=lambda key, name: (key, 1)))
+    return lambda command: known.update({("HKCR", r"roblox\shell\open\command"): command})
+
+
+@pytest.mark.parametrize("command,expected", [
+    (r'"C:\Some One\RobloxPlayerBeta.exe" %1', [r"C:\Some One\RobloxPlayerBeta.exe", "roblox://x"]),
+    (r'"C:\R\Launcher.exe" -player "%1"', [r"C:\R\Launcher.exe", "-player", "roblox://x"]),
+    (r"C:\R\RobloxPlayerBeta.exe", [r"C:\R\RobloxPlayerBeta.exe", "roblox://x"]),
+    ("", None),
+])
+def test_roblox_is_started_as_the_registry_says(registry, command, expected):
+    assert roblox_command("roblox://x") is None
+    registry(command)
+    assert roblox_command("roblox://x") == expected
+
+
+def test_rejoining_on_windows_doesnt_ask_which_app(registry, make_game, monkeypatch):
+    # Live (Dec 24) two programs were registered for the link: Windows asked which
+    # one to use, and "Roblox did not open".
+    from bssmacro import game as module
+
+    game, ran, asked = make_game(), [], []
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module.os, "startfile", asked.append, raising=False)
+    monkeypatch.setattr(module.subprocess, "Popen", ran.append)
+    game.launch_url("roblox://x")
+    assert (ran, asked) == ([], ["roblox://x"])         # nothing registered: as before
+    registry(r'"C:\R\RobloxPlayerBeta.exe" %1')
+    game.launch_url("roblox://y")
+    assert (ran, asked) == ([[r"C:\R\RobloxPlayerBeta.exe", "roblox://y"]], ["roblox://x"])
+
+
 def test_private_link_code():
     link = "https://www.roblox.com/games/1537690962?privateServerLinkCode=abc-123"
     assert private_link_code(link) == "abc-123"
