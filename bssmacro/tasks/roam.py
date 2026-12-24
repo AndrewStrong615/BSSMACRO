@@ -404,7 +404,8 @@ class Roamer:
     OUT_SECONDS = 6.0       # ... and this long at most walking it back out
     NEAR = 4.0              # studs from the start of the way home that will do to begin it
     HOME_SECONDS = 12.0     # at most this long walking back to where the route home starts
-    BACK = 30.0             # studs from there that are still walked when we know our place: cactus'
+    STAND_SECONDS = 10.0    # ... and then this long standing still until a look shows our place
+    BACK = 45.0             # studs from there that are still walked when we know our place: cactus'
                             # route ends beside the field, and we stop inside its edge
     SURE = 0.7              # ... and be there only if we knew our place this short ago
     DASH_SECONDS = 4.0      # ... the last of them past the snail or the crab if need be
@@ -455,6 +456,7 @@ class Roamer:
         self.says: tuple | None = None              # how far off the saturator says we are
         self.tracked = False                        # whether the last look showed our place
         self.tracked_at = now
+        self.settled: tuple[float, float] | None = None     # where we stood still and saw our place
         self.start: tuple[float, float] | None = None   # where the saturator stands
         self.arrive = constants.FIELDS.get(field, {}).get("arrive")
         self.usual: tuple[float, float] | None = None   # where the route usually leaves us
@@ -2022,7 +2024,11 @@ class Roamer:
                 self.dash = self.replan = True
                 self.map.unavoid()
             self.step()
+        # Live (clover, laps 14 and 22, Dec 24) a look took up to 4 seconds: the time
+        # was up before we got there, with our place long unseen, and the walk home
+        # set off 30 studs from its start. Standing still, one look will do.
         log.info("Couldn't get back to the start of the walk home in time.")
+        self._settle(self.STAND_SECONDS)
 
     def _walk_out(self) -> None:
         """Out of the field to where we landed beside it, by the way we came
@@ -2038,12 +2044,12 @@ class Roamer:
         self._settle()
         self.out = None
 
-    def _settle(self) -> None:
+    def _settle(self, seconds: float = 2.5) -> None:
         """Stand still and see where we are. With haste we run on 4 to 6 studs
         after the keys come up, and the way home is walked blind from here
         (simulator, Dec 22)."""
         self._keys(set())
-        still, until = self.now() + self.STOPPED, self.now() + 2.5
+        still, until = self.now() + self.STOPPED, self.now() + seconds
         # With the screen stalled there's nothing to go by yet: spider's walk home
         # began 8 studs off as it stalled right then (simulator). Nor is one look
         # enough that doesn't fit: the next one looks wider, and without our place
@@ -2053,6 +2059,7 @@ class Roamer:
             if look is not None:
                 self._seen(look)
                 if self.tracked and look.at >= still:
+                    self.settled = self.mover.offset
                     return
             if self.eyes.idle:
                 self.eyes.start(self._see)
@@ -2079,17 +2086,19 @@ class Roamer:
                 self._walk_out()
             x, z = self._run_on()
             sx, sz = self._home_spot()
+            # Stood still since a look showed our place: that stays good.
+            known = self.now() - self.tracked_at < 1.0 or self.settled == self.mover.offset
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
                      "the usual spot" if self.usual else "the saturator" if self.start
                      else "where we landed",
-                     "known" if self.now() - self.tracked_at < 1.0 else "guessed")
+                     "known" if known else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
                 and (self.usual is not None or self.start is not None or not self.drifted) \
-                and self.now() - self.tracked_at < 1.0 and math.hypot(x - sx, z - sz) <= self.BACK
+                and known and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
-            self.trip.saturator_at_start = \
-                math.dist((sx, sz), self.start or (0.0, 0.0)) <= self.NEAR
+            at = self.start or (0.0, 0.0)
+            self.trip.saturator = at[0] - sx, at[1] - sz
             self.trip.apart = self.memory.apart
             self.mover.x, self.mover.z = x - sx, z - sz     # from here on that's (0, 0)
             raise

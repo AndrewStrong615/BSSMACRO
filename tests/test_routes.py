@@ -572,12 +572,32 @@ def test_a_missed_prompt_leaves_a_picture_and_how_often_we_looked(make_game, cap
     with caplog.at_level(logging.DEBUG, logger="bssmacro"):
         game.return_to_hive()
     assert (game.debug_dir / "missed_hive_from_clover.png").exists()
-    seen = next(r for r in caplog.records if r.getMessage().startswith("Not seen in"))
-    # ... and one sheet of every look along the hives, eight to a row.
+    assert any(r.getMessage().startswith("Not seen in") for r in caplog.records)
+    # ... and one sheet of the way along the hives, ten looks a second, eight to a row.
     looks = Image.open(game.debug_dir / "missed_hive_from_clover_looks.png")
     h, w = vision.prompt_region(blank_frame()).shape[:2]
-    rows = -(-min(600, seen.args[0] + 1) // 8)
-    assert looks.size == (8 * -(-w // 2), rows * -(-h // 2))
+    assert looks.size[0] == 8 * -(-w // 2)
+    assert 15 <= looks.size[1] // -(-h // 2) <= 20
+
+
+def test_every_look_with_a_prompt_in_it_is_kept(make_game):
+    """Live (lap 22, Dec 24) a prompt stood just where ours should be and wasn't
+    taken for ours, and no picture told what it said."""
+    from bssmacro.core import vision
+    trade = vision.draw_hive_prompt(draw_backpack(blank_frame(), 0), claim=False)
+    clear = draw_backpack(blank_frame(), 0)
+    begun = []
+
+    def frame():
+        now = game.control.now()
+        begun.append(now)
+        return trade if 1.3 <= now - begun[0] < 1.8 else clear
+    game = make_game(Config(), frame_fn=lambda: clear)
+    game.screen.frame_fn = frame
+    assert not game.find_own_hive()
+    at = [t for t, _ in game._hive_looks]
+    assert at[0] < 0.1 and at[-1] > 14
+    assert sum(1.3 <= t < 1.8 for t in at) > 20 and len(at) < 250
 
 
 def test_a_miss_leaves_pictures_of_the_way_there(make_game):

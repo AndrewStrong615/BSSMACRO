@@ -51,6 +51,7 @@ log = logging.getLogger(__name__)
 CANNON_TRIES = 10
 
 TRAIL_SIZE = 960, 600          # of the window's middle, in a picture of the way
+HIVE_LOOK_GAP = 0.1             # s between looks along the hives kept without a prompt in them
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
@@ -736,7 +737,7 @@ class Game:
             log.warning("Couldn't walk back to the hive from %s; resetting "
                         "(the pollen in the bag is lost).", field)
             self._save_debug_frame(self.grab(), f"missed_hive_from_{field}")
-            self._save_debug_frame(sheet_of(self._hive_looks[-600:]),
+            self._save_debug_frame(sheet_of(self._hive_looks[:600]),
                                    f"missed_hive_from_{field}_looks")
             self._save_debug_frame(sheet_of(self._trail.looks), f"missed_hive_from_{field}_way")
             self._hive_looks = []
@@ -773,8 +774,12 @@ class Game:
         def grab() -> np.ndarray:
             frame = self.grab_prompt()
             at = self.control.now() - start
-            looks.append((at, vision.prompt_region(frame)[::2, ::2].copy()))
-            if vision.prompt_box_visible(frame):
+            prompt = vision.prompt_box_visible(frame)
+            # Looks come up to 60 a second: kept all, the last 600 were from after
+            # our hive when we'd gone by it (live, lap 22, Dec 24).
+            if prompt or not looks or at - looks[-1][0] >= HIVE_LOOK_GAP:
+                looks.append((at, vision.prompt_region(frame)[::2, ::2].copy()))
+            if prompt:
                 others.append(at)
             return frame
 
