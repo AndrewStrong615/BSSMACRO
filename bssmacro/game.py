@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,6 +40,7 @@ from .core.routes import (
     walk_to_ramp,
 )
 from .core.screen import Rect, Screen
+from .core.trail import Trail
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
@@ -49,6 +50,7 @@ log = logging.getLogger(__name__)
 # Natro resets and walks to the red cannon again this often before it gives up.
 CANNON_TRIES = 10
 
+TRAIL_SIZE = 1280, 760          # of the window's middle, in a picture of the way
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
@@ -118,6 +120,7 @@ class Game:
         self._glance = Glance(self.grab, self.control.now)
         self._bar = Glance(self.grab_buff_bar, self.control.now)    # for the speed reader
         self._glancing = False
+        self._trail = Trail(self.grab_middle, self.control.now)     # of the last route played
         self._hive_looks: list[tuple[float, np.ndarray]] = []   # of the last walk along the hives
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
@@ -176,6 +179,13 @@ class Game:
         frame = np.zeros((r.height, r.width, 3), np.uint8)
         frame[:rows, x0:x1] = self.screen.grab(Rect(r.left + x0, r.top, x1 - x0, rows))
         return frame
+
+    def grab_middle(self) -> np.ndarray:
+        """Us and what's around us, a quarter the size: to look back at a walk."""
+        r = self.screen.rect
+        w, h = min(r.width, TRAIL_SIZE[0]), min(r.height, TRAIL_SIZE[1])
+        return self.screen.grab(Rect(r.left + (r.width - w) // 2, r.top + (r.height - h) // 2,
+                                     w, h))[::4, ::4].copy()
 
     def look(self) -> np.ndarray | None:
         """A picture for a check made with a key held down: the newest one
@@ -376,7 +386,9 @@ class Game:
         return True
 
     def _play(self, route) -> None:
-        with self._walking():
+        # Pretend time has no use for a thread of its own (see ``_walking``).
+        following = self._trail.following() if self.control.real_time else nullcontext()
+        with self._walking(), following:
             self._play_walking(route)
 
     def _play_walking(self, route) -> None:
@@ -532,6 +544,7 @@ class Game:
             if missed:
                 log.warning("Didn't reach %s (%s); resetting.", field_name, missed)
                 self._save_debug_frame(self.grab(), f"missed_{field_name}")
+                self._save_debug_frame(sheet_of(self._trail.looks), f"missed_{field_name}_way")
                 self.stats.add("missed fields")
                 self.reset_character()
                 return False
@@ -722,26 +735,13 @@ class Game:
             log.warning("Couldn't walk back to the hive from %s; resetting "
                         "(the pollen in the bag is lost).", field)
             self._save_debug_frame(self.grab(), f"missed_hive_from_{field}")
-            self._save_debug_frame(self._sheet_of_looks(), f"missed_hive_from_{field}_looks")
+            self._save_debug_frame(sheet_of(self._hive_looks[-600:]),
+                                   f"missed_hive_from_{field}_looks")
+            self._save_debug_frame(sheet_of(self._trail.looks), f"missed_hive_from_{field}_way")
+            self._hive_looks = []
             self.stats.add("lost walks home")
         self.current_field = None
         self.reset_character()
-
-    def _sheet_of_looks(self, columns: int = 8) -> np.ndarray | None:
-        """What the last walk along the hives saw, look by look, with the
-        seconds since it began; None if it never got to walk there."""
-        from PIL import Image, ImageDraw
-        looks, self._hive_looks = self._hive_looks[-600:], []
-        if not looks:
-            return None
-        h, w = looks[0][1].shape[:2]
-        sheet = Image.new("RGB", (columns * w, -(-len(looks) // columns) * h))
-        draw = ImageDraw.Draw(sheet)
-        for i, (at, look) in enumerate(looks):
-            x, y = i % columns * w, i // columns * h
-            sheet.paste(Image.fromarray(look), (x, y))
-            draw.text((x + 3, y + h - 13), f"{at:.2f}", fill=(255, 255, 0))
-        return np.asarray(sheet)
 
     def _travel_home(self, field: str) -> bool:
         """Play ``<field>_to_hive`` to its end, as Natro does."""
@@ -1162,6 +1162,22 @@ class Game:
         log.info("No free hive to claim; assuming you already have hive %d.", want)
         self.reset_character()
         return False
+
+
+def sheet_of(looks: list[tuple[float, np.ndarray]], columns: int = 8) -> np.ndarray | None:
+    """The pictures of a walk side by side, each with the seconds since it
+    began; None if there are none."""
+    from PIL import Image, ImageDraw
+    if not looks:
+        return None
+    h, w = looks[0][1].shape[:2]
+    sheet = Image.new("RGB", (columns * w, -(-len(looks) // columns) * h))
+    draw = ImageDraw.Draw(sheet)
+    for i, (at, look) in enumerate(looks):
+        x, y = i % columns * w, i // columns * h
+        sheet.paste(Image.fromarray(look), (x, y))
+        draw.text((x + 3, y + h - 13), f"{at:.2f}", fill=(255, 255, 0))
+    return np.asarray(sheet)
 
 
 def roblox_command(url: str) -> list[str] | None:
