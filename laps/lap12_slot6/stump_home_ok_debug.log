@@ -1,0 +1,13 @@
+04:18:22 INFO    Travelling: stump_to_hive
+04:18:22 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:18:24 DEBUG   Speed buffs: haste 2, walking x1.20
+04:18:24 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:18:26 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+04:18:26 INFO    Speed changed during a 4.9 s leg (x1.37 to x1.48); held 3.6 s.
+04:18:46 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:18:52 INFO    Converting honey
+04:18:55 INFO    Honey: 255,907,249,771, 6,089,215 more than 1.4 minutes ago (4.2 million a minute)
+04:18:55 DEBUG   Running <GatherTask gather>
+04:18:55 INFO    Resetting to hive
+04:19:08 INFO    Facing the hive (hive score 0.27 before turning, 0.01 after)
+04:19:10 INFO    Travelling: hive_to_mushroom
