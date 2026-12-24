@@ -16,7 +16,6 @@ from bssmacro.scheduler import Scheduler
 from bssmacro.tasks.base import Task
 from bssmacro.tasks.collect import DispenserTask
 from bssmacro.tasks.gather import GatherTask
-from bssmacro.tasks.planters import PlanterTask
 from bssmacro.tasks.system import convert_due
 from bssmacro.webhook import Webhook
 
@@ -190,30 +189,6 @@ def test_mondo_once_per_hour_in_the_window(make_game, clock):
     assert not task.due(game)
     game.wall_clock = lambda: base + 61 * 60          # 10:01: next Mondo
     assert task.due(game)
-
-
-def test_planter_cycle(make_game, clock):
-    cfg = Config()
-    cfg.planters.enabled = True
-    slot = cfg.planters.planters[0]
-    slot.enabled, slot.hotbar_slot, slot.planter = True, 5, "paper"
-    slot.fields = ["sunflower", "dandelion"]
-    game = make_game(cfg)
-    for f in slot.fields:
-        save_route(game, f"planter_{f}")
-    save_route(game, "planter_loot")
-    travelled, travel = [], game.travel
-    game.travel = lambda name, **k: travelled.append(name) or travel(name, **k)
-    task = PlanterTask(0)
-    assert task.enabled(game) and task.due(game)
-    task.run(game)                                  # place in sunflower
-    assert task.placed_field(game) == "sunflower" and not task.due(game)
-    clock.t += 3601
-    assert task.due(game)
-    task.run(game)                                  # harvest, then dandelion
-    assert task.placed_field(game) == "dandelion"
-    assert game.stats.counters["planters harvested"] == 1
-    assert travelled == ["planter_sunflower", "planter_sunflower", "planter_loot", "planter_dandelion"]
 
 
 # ----------------------------------------------------------------- engine

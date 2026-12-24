@@ -62,7 +62,7 @@ screen and send normal keyboard and mouse input.
 | Dispensers | Done | Nine dispensers and the Honeystorm (summon, then sweep up the honey tokens) on cooldown timers that survive restarts. Routes for the Sticker Stack, Blender and Memory Match (normal, mega, extreme) are ported; their in-game menus are not automated yet. |
 | Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
 | Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
-| Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |
+| Planters | Done, not yet tried live | Set up as in Revolution: goals per nectar in priority order, allowed planters, fields and pairs, harvest times, or a schedule by hand on a timeline. What to plant follows Natro's Planters+, since Revolution's own method isn't public. The schedule is planned again from the levels on screen at each harvest. No glitter; no gaps in a schedule made by hand. |
 | Quests | Partial | Visits quest givers on a timer to turn in and accept. Does not read quest text yet. |
 | Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |

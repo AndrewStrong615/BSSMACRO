@@ -42,3 +42,37 @@ def test_every_page_builds_and_saves(root, tmp_path, monkeypatch):
     app.compact(True)
     app._refresh_minibar()
     app.compact(False)
+
+
+def test_planters_page_edits_goals_and_schedule(root, tmp_path, monkeypatch):
+    import bssmacro.gui.app as gui
+    import bssmacro.gui.planters as planters_page
+    from bssmacro.config import Config
+    from bssmacro.state import State
+
+    monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
+    preset = tmp_path / "p.yaml"
+    app = gui.App(root, preset)
+    app.show("planters")
+    page = app.pages["planters"]
+    page.state = State(None)
+    cfg = app.cfg.planters
+    page._preset("blue")
+    assert cfg.goals[0].nectar == "comforting" and app.dirty
+    page._move(0, 2)                                    # a lower priority
+    assert [g.nectar for g in cfg.goals][:3] == ["motivating", "satisfying", "comforting"]
+    page._move(0, -1)                                   # nowhere to go
+    assert cfg.goals[0].nectar == "motivating"
+    for tab, _ in planters_page.TABS:
+        for how in ("auto", "hours"):
+            cfg.harvest, page.tab = how, tab
+            page.rebuild()
+            root.update_idletasks()
+    page.set(rebuild=True, mode="manual")
+    page._add_track(0)
+    page._add_track(0)
+    page._add_track(1)
+    tracks = [t for c in cfg.cycles for t in c.tracks]
+    assert len({t.field for t in tracks}) == len({t.planter for t in tracks}) == 3
+    app.save()
+    assert Config.load(preset).planters == cfg

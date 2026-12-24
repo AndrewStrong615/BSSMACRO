@@ -22,6 +22,7 @@ from ..hotkeys import start_hotkeys
 from . import theme as T
 from . import widgets as W
 from .pages import GatherPage, HomePage, LogPage, Page, SettingsPage, _hm
+from .planters import PlantersPage
 
 # (section, [(page key, sidebar label, config attr or None, subtitle)])
 NAV = [
@@ -35,7 +36,7 @@ NAV = [
     ]),
     ("Collect", [
         ("collect", "Dispensers & bugs", "collect", "Things to collect between trips."),
-        ("planters", "Planters", "planters", ""),
+        ("planters", "Planters", None, ""),
         ("quests", "Quests", "quests", "Quest givers to visit."),
     ]),
     ("Online", [
@@ -186,6 +187,8 @@ class App:
                 page = HomePage(self, self.main)
             elif key == "gather":
                 page = GatherPage(self, self.main)
+            elif key == "planters":
+                page = PlantersPage(self, self.main)
             elif key == "log":
                 page = LogPage(self, self.main)
             else:

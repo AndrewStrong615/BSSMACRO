@@ -104,9 +104,9 @@ def required_routes(cfg: Config) -> list[str]:
         if on:
             names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]
     if cfg.planters.enabled:
-        for p in cfg.planters.planters:
-            if p.enabled:
-                names += [f"planter_{f}" for f in p.fields]
+        pl = cfg.planters
+        names += [f"planter_{t.field}" for c in pl.cycles for t in c.tracks] \
+            if pl.mode == "manual" else [f"planter_{f}" for f, on in pl.allowed_fields.items() if on]
     from .tasks.quests import GIVERS
 
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
