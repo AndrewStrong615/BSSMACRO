@@ -458,7 +458,6 @@ class Roamer:
         self.start: tuple[float, float] | None = None   # where the saturator stands
         self.arrive = constants.FIELDS.get(field, {}).get("arrive")
         self.usual: tuple[float, float] | None = None   # where the route usually leaves us
-        self.home = constants.walk_home_start(field, self.arrive)   # ... and the way home, from there
         self.gone = (0.0, 0.0)                      # all our steps added up, never corrected
         self.trail: deque = deque([(now, 0.0, 0.0)], maxlen=80)     # ... and when
         self.gone_then = (0.0, 0.0)                 # as of the last look
@@ -1947,13 +1946,8 @@ class Roamer:
     def _home_start(self) -> tuple[float, float]:
         """Where in the field to go for the way home: the start of it, or, if
         that's beside the field, where we first came in from there."""
-        return self.map.nearest_safe(*(self.way_back[0] if self.way_back else self._home_spot()))
-
-    def _home_spot(self) -> tuple[float, float]:
-        """Where the way home starts: Natro's own gathering spot, which is
-        that far from where the route into the field ends."""
-        x, z = self.usual or self.start or (0.0, 0.0)
-        return x + self.home[0], z + self.home[1]
+        return self.map.nearest_safe(*(self.way_back[0] if self.way_back
+                                       else self.usual or self.start or (0.0, 0.0)))
 
     def _usual(self) -> tuple[float, float] | None:
         """Where the route into this field usually leaves us. The way home is
@@ -1982,8 +1976,6 @@ class Roamer:
         self.homing = self.replan = True
         self.way_back = way_out(self.came, self.map.is_safe)
         self.usual = self._usual()
-        if self.home != (0.0, 0.0):
-            self.way_back = []      # the way home starts on the flowers, wherever we came in
         until = self.now() + self.HOME_SECONDS
         short: tuple[float, float] | None = None        # where we stood short of it before
         while self.now() < until:
@@ -2078,7 +2070,7 @@ class Roamer:
                 self._go_home()
                 self._walk_out()
             x, z = self._run_on()
-            sx, sz = self._home_spot()
+            sx, sz = self.usual or self.start or (0.0, 0.0)
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
                      "the usual spot" if self.usual else "the saturator" if self.start
