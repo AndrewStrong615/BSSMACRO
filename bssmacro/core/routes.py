@@ -281,7 +281,7 @@ class Route:
                 and hive_slot != self.hive_slot:
             mover.walk((hive_slot - self.hive_slot) * hive_spacing, 0)
         self._step_no = 0
-        self._loaded = self._flying = False     # in the cannon; thrown by it
+        self._loaded = False        # in the cannon
         self._steer, self._ahead = [], 0.0
         try:
             self._run_steps(_clear_ramp_exit(self.steps), mover, walkspeed, scale, names)
@@ -369,7 +369,6 @@ class Route:
             elif "prompt" in step:
                 self._seek_prompt(dict(step["prompt"]), mover, walkspeed, names)
             elif "go" in step:
-                self._flying = False
                 keys = step["go"]
                 keys = [keys] if isinstance(keys, str) else list(keys)
                 self._go(keys, self._tile_seconds(step.get("tiles", 1), walkspeed, names),
@@ -396,7 +395,7 @@ class Route:
                     thrown = getattr(self, "_hooks", {}).get("thrown")
                     self._ahead = thrown() if thrown else 0.0
                     inp.keys_down(self._steer)
-                    self._loaded, self._flying, self._steer = False, True, []
+                    self._loaded, self._steer = False, []
             elif "sleep" in step:
                 secs = float(step["sleep"]) / 1000.0
                 used = min(secs, self._ahead)       # by the wait for the throw
@@ -411,20 +410,19 @@ class Route:
                 mover.walk(float(dx), float(dz))
             elif "hold" in step:
                 mover.hold(_as_list(step["hold"]), float(step.get("seconds", 0.1)) * scale)
-            elif self._flying and ("press" in step or "turn" in step):
-                # Natro sends these in one instant. Spread out as below, the
-                # two spaces that open the glider took 0.2 s: it opened late
-                # and every later step came late (at up to 220 studs a second).
-                if "press" in step:
-                    inp.tap(str(step["press"]), int(step.get("times", 1)))
+            elif "press" in step or "turn" in step:
+                # In one instant, as Natro's Send does. Spread out, the two
+                # spaces that open the glider took 0.2 s: it opened late and
+                # every later step came late (at up to 220 studs a second);
+                # and with a walking key held we walked on meanwhile.
+                key, times = (str(step["press"]), int(step.get("times", 1))) if "press" in step \
+                    else ("." if step["turn"] > 0 else ",", abs(int(step["turn"])))
+                if "gap" in step:
+                    for _ in range(times):
+                        inp.press(key)
+                        control.sleep(float(step["gap"]))
                 else:
-                    inp.tap("." if step["turn"] > 0 else ",", abs(int(step["turn"])))
-            elif "press" in step:
-                for _ in range(int(step.get("times", 1))):
-                    inp.press(str(step["press"]))
-                    control.sleep(float(step.get("gap", 0.05)))
-            elif "turn" in step:
-                mover.turn(int(step["turn"]))
+                    inp.tap(key, times)
             elif "wait" in step:
                 control.sleep(float(step["wait"]))
             elif "timeline" in step:
