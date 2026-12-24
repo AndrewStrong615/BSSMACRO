@@ -1,0 +1,77 @@
+15:52:34 INFO    Resetting to hive
+15:52:54 INFO    Facing the hive (hive score 0.31 before turning, 0.00 after)
+15:52:57 INFO    Already have a hive; finding which one along the row.
+15:52:57 INFO    Finding our hive
+15:52:57 INFO    Resetting to hive
+15:53:13 INFO    Facing the hive (hive score 0.31 before turning, 0.05 after)
+15:53:20 DEBUG   Speed buffs: haste 1, walking x1.10
+15:53:20 INFO    Speed changed during a 1.2 s leg (x1.00 to x1.10); held 1.2 s.
+15:53:28 INFO    Our prompt showed 13.9 tiles from the ramp end.
+15:53:28 INFO    Found our own hive at hive 2.
+15:53:28 INFO    Resetting to hive
+15:53:42 INFO    Facing the hive (hive score 0.32 before turning, 0.06 after)
+15:53:46 DEBUG   Running <BoosterTask mountain top booster>
+15:53:46 INFO    Resetting to hive
+15:54:10 INFO    Facing the hive (hive score 0.41 before turning, 0.10 after)
+15:54:15 INFO    Travelling: booster_mountain top booster (cannon)
+15:54:15 DEBUG   Speed buffs: haste 2, walking x1.20
+15:54:19 INFO    At the cannon (try 1).
+15:54:26 INFO    Using the mountain top booster
+15:54:49 DEBUG   OCR failed: Command '['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '<home>\\AppData\\Local\\Temp\\tmpk_28wiba\\ocr.ps1', '-Path', '<home>\\AppData\\Local\\Temp\\tmpk_28wiba\\ocr.png']' timed out after 20.0 seconds
+15:54:49 INFO    Couldn't read which field the booster boosted.
+15:54:49 INFO    Resetting to hive
+15:55:03 INFO    Facing the hive (hive score 0.39 before turning, 0.08 after)
+15:55:09 DEBUG   Running <GatherTask gather>
+15:55:09 INFO    Resetting to hive
+15:55:20 INFO    Facing the hive (hive score 0.37 before turning, 0.08 after)
+15:55:22 INFO    Travelling: hive_to_pineapple (cannon)
+15:55:22 DEBUG   Speed buffs: haste 1, walking x1.10
+15:55:26 INFO    At the cannon (try 1).
+15:55:58 DEBUG   OCR failed: Command '['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', '<home>\\AppData\\Local\\Temp\\tmpgqm_i91r\\ocr.ps1', '-Path', '<home>\\AppData\\Local\\Temp\\tmpgqm_i91r\\ocr.png']' timed out after 20.0 seconds
+15:55:58 INFO    Gathering in pineapple (AI smart)
+15:56:00 INFO    Token finder runs on DmlExecutionProvider
+15:56:00 INFO    Training: 3000 screenshots saved already (max_frames); not saving more.
+15:56:00 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 126 ms old, pace 1.00
+15:56:00 DEBUG   Roam at (0.0, -0.0) heading (1, -1), tracked, 105 ms old, pace 1.00
+15:56:01 DEBUG   Roam at (3.1, -3.1) heading (1, -1), tracked, 120 ms old, pace 1.00
+15:56:01 DEBUG   Speed buffs: haste 0, walking x1.00
+15:56:01 DEBUG   Roam at (7.8, -7.8) heading (1, -1), tracked, 104 ms old, pace 0.98
+15:56:01 DEBUG   Roam at (12.1, -12.1) heading (0, 1), tracked, 98 ms old, pace 0.98
+15:56:01 DEBUG   Roam at (13.1, -9.4) heading (-1, 1), tracked, 125 ms old, pace 0.98
+15:56:01 DEBUG   Roam at (9.6, -4.6) heading (-1, 1), tracked, 102 ms old, pace 0.98
+15:56:02 DEBUG   Roam at (5.6, -0.6) heading (0, 1), tracked, 93 ms old, pace 0.97
+15:56:02 DEBUG   Roam at (4.9, 5.1) heading (0, -1), tracked, 94 ms old, pace 0.97
+15:56:02 DEBUG   Roam at (3.3, 2.3) heading (0, -1), tracked, 98 ms old, pace 0.97
+15:56:02 DEBUG   Roam at (3.3, -4.6) heading (-1, 1), tracked, 88 ms old, pace 0.97
+15:56:02 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+15:56:02 DEBUG   Roam at (-0.7, -2.7) heading (0, -1), tracked, 123 ms old, pace 0.97
+15:56:03 DEBUG   Roam at (-4.1, -3.2) heading (1, 1), tracked, 122 ms old, pace 0.97
+15:56:03 DEBUG   Roam at (-0.7, -3.2) heading (1, 1), tracked, 122 ms old, pace 0.97
+15:56:03 DEBUG   Roam at (5.2, 2.7) heading (0, -1), tracked, 106 ms old, pace 0.97
+15:56:03 DEBUG   Roam at (6.2, -2.7) heading (-1, 0), tracked, 124 ms old, pace 1.01
+15:56:03 DEBUG   Roam at (1.9, -8.0) heading (-1, 0), tracked, 115 ms old, pace 1.02
+15:56:04 DEBUG   Roam at (-6.5, -8.0) heading (-1, 0), tracked, 133 ms old, pace 1.01
+15:56:04 DEBUG   Roam at (-14.8, -8.1) heading (-1, 0), tracked, 119 ms old, pace 1.00
+15:56:04 DEBUG   Roam at (-23.1, -8.1) heading (-1, 0), tracked, 102 ms old, pace 1.00
+15:56:04 DEBUG   Roam at (-30.8, -8.1) heading (-1, 0), tracked, 108 ms old, pace 1.00
+15:56:04 DEBUG   Roam at (-39.1, -8.1) heading (1, 1), tracked, 123 ms old, pace 1.01
+15:56:04 DEBUG   Roam at (-41.9, -6.1) heading (1, 0), tracked, 112 ms old, pace 1.01
+15:56:05 DEBUG   Roam at (-34.6, -3.8) heading (1, 0), tracked, 120 ms old, pace 1.02
+15:56:05 DEBUG   Roam at (-26.2, -3.7) heading (1, 0), tracked, 133 ms old, pace 1.01
+15:56:05 DEBUG   Roam at (-17.2, -3.7) heading (1, 0), tracked, 122 ms old, pace 1.01
+15:56:05 DEBUG   A throw of rings: orange 29 studs off, seen 0.0 to 0.8 s, on it at 0.8, orange 52 studs off, seen 0.2 to 1.4 s, on it at 1.4; 0 stacks
+15:56:05 DEBUG   Roam at (-8.2, -3.8) heading (1, -1), tracked, 123 ms old, pace 1.01
+15:56:06 DEBUG   Roam at (-1.5, -8.1) heading (1, -1), tracked, 105 ms old, pace 1.01
+15:56:06 DEBUG   Roam at (3.8, -13.4) heading (1, -1), tracked, 122 ms old, pace 1.00
+15:56:06 DEBUG   Roam at (10.1, -19.7) heading (-1, 0), tracked, 135 ms old, pace 1.01
+15:56:06 DEBUG   Roam at (2.2, -20.2) heading (-1, 0), tracked, 112 ms old, pace 1.02
+15:56:06 DEBUG   Roam at (-5.7, -19.2) heading (-1, 0), tracked, 123 ms old, pace 1.02
+15:56:07 DEBUG   Roam at (-14.1, -19.2) heading (0, 1), tracked, 111 ms old, pace 1.01
+15:56:07 DEBUG   Roam at (-15.4, -12.2) heading (-1, 0), tracked, 125 ms old, pace 1.00
+15:56:07 DEBUG   Roam at (-21.9, -9.7) heading (-1, 0), tracked, 134 ms old, pace 1.00
+15:56:07 DEBUG   Roam at (-29.6, -8.3) heading (-1, 0), tracked, 118 ms old, pace 1.00
+15:56:07 DEBUG   Roam at (-38.6, -8.3) heading (-1, -1), tracked, 120 ms old, pace 1.00
+15:56:08 DEBUG   Roam at (-44.9, -13.0) heading (-1, -1), tracked, 108 ms old, pace 1.00
+15:56:08 DEBUG   Roam at (-50.5, -18.6) heading (0, -1), tracked, 124 ms old, pace 1.00
+15:56:08 DEBUG   Roam at (-54.0, -26.0) heading (0, -1), tracked, 128 ms old, pace 1.00
+15:56:08 DEBUG   Roam at (-53.9, -34.3) heading (1, 1), tracked, 113 ms old, pace 0.99
