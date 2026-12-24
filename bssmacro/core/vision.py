@@ -839,9 +839,6 @@ def draw_off_field(frame: np.ndarray) -> np.ndarray:
     return out
 
 
-NIGHT_LEAVES = 100.0     # green of the leaves: about 140-160 by day, 65 by night
-
-
 def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     """Percent of red, blue and white flower pixels on the ground round the
     player. Each field has its own mix (clover: all three; blue flower: blue
@@ -857,22 +854,21 @@ def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     return float(red * 100), float(blue * 100), float(white * 100)
 
 
-def night_flowers(frame: np.ndarray) -> tuple[float, float, float] | None:
+def flowers_among_leaves(frame: np.ndarray) -> tuple[float, float, float]:
     """Percent of red flower, blue flower and leaf pixels on the ground round
-    the player by night; None by day, when ``flower_signature`` can tell.
+    the player, by how the colours compare with each other and the leaves.
 
-    By night everything is less than half as bright, and ``flower_signature``
-    finds no flowers at all: live (Dec 23, lap 5) two good cannon landings on
-    cactus counted as misses. So go by how the colours compare with each other
-    and with the leaves.
+    ``flower_signature`` wants them as bright as in full daylight, and white
+    ones too: live (Dec 23, laps 5 and 6) good cannon landings on cactus
+    counted as misses, by night (less than half as bright) and by day.
     """
     h, w = frame.shape[:2]
     reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.float32)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     leaf = g > 1.15 * np.maximum(r, b)
-    light = float(np.median(g[leaf])) if leaf.any() else 0.0
-    if not 0.0 < light < NIGHT_LEAVES:
-        return None
+    if not leaf.any():
+        return 0.0, 0.0, 0.0
+    light = float(np.median(g[leaf]))           # about 140-160 by day, 65 by night
     red = (r > 1.8 * g) & (r > 1.8 * b) & (r > 0.7 * light)
     blue = (b > 1.35 * g) & (b > 1.6 * r) & (b > 0.7 * light)
     return float(red.mean() * 100), float(blue.mean() * 100), float(leaf.mean() * 100)

@@ -65,7 +65,9 @@ FIELD_CHECK_SECONDS = 1.5
 FIELD_CHECK_MIN_TEXT = 40     # bright pixels in the pollen counter crop
 SPRINKLER_RETRY_SECONDS = 2.0
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
-NIGHT_LEAF_PERCENT = 40.0   # leaves round us by night (cactus 63-80; the red cannon 10, blue HQ 3-9)
+# Or red flowers, blue ones and leaves by how the colours compare: cactus from
+# the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
+AMONG_LEAVES_PERCENT = (1.5, 2.0, 40.0)
 
 
 
@@ -646,8 +648,9 @@ class Game:
             frame = self.grab()
             red, blue, white = vision.flower_signature(frame)[:3]
             there = min(red, blue) >= FLOWERS_MIN_PERCENT and white >= 5.0
-            if not there and (dark := vision.night_flowers(frame)) is not None:
-                there = min(dark[:2]) >= FLOWERS_MIN_PERCENT and dark[2] >= NIGHT_LEAF_PERCENT
+            if not there:           # by night, or only a strip of the field in view
+                among = vision.flowers_among_leaves(frame)
+                there = all(got >= least for got, least in zip(among, AMONG_LEAVES_PERCENT))
             votes += there
         return votes >= 2
 

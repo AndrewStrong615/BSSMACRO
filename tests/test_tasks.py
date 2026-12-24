@@ -1235,9 +1235,10 @@ def test_cactus_arrival_needs_cactus_flowers(make_game, monkeypatch):
     assert "o" in game.inp.pressed_keys()  # zoomed out before looking
 
 
-def test_cactus_arrival_by_night(make_game, monkeypatch):
-    """Two good cannon landings by night (live, lap 5, Dec 23) counted as
-    misses; still no flowers by the red cannon or in Blue HQ by night."""
+def test_cactus_arrival_from_the_cannon(make_game, monkeypatch):
+    """Good cannon landings by night (live, lap 5, Dec 23) counted as misses,
+    as they would by day; still no flowers by the red
+    cannon or in Blue HQ."""
     from pathlib import Path
 
     import cv2
@@ -1245,13 +1246,18 @@ def test_cactus_arrival_by_night(make_game, monkeypatch):
 
     game = make_game()
     strips = cv2.imread(str(Path(__file__).parent / "data" / "night_ground.png"))[:, :, ::-1]
-    seen = []
-    for strip in np.split(strips, 4):
+
+    def there(strip) -> bool:
         frame = np.zeros((382, 640, 3), np.uint8)
         frame[210:362, 128:512] = strip
-        monkeypatch.setattr(game, "grab", lambda frame=frame: frame)
-        seen.append(game._on_flowers("cactus"))
-    assert seen == [True, True, False, False]
+        monkeypatch.setattr(game, "grab", lambda: frame)
+        return game._on_flowers("cactus")
+
+    landed1, landed2, cannon, blue_hq = np.split(strips, 4)
+    assert there(landed1) and there(landed2)
+    assert not there(cannon) and not there(blue_hq)
+    for strip in (landed1, landed2):
+        assert there(np.clip(strip * 2.2, 0, 255))
 
 
 def test_a_lost_hive_search_gives_up_in_time(make_game, monkeypatch, caplog):
