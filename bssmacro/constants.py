@@ -48,6 +48,11 @@ def goes_home_by(field: str, method: str) -> str:
     return "reset" if FIELDS.get(field, {}).get("reset_home") else method
 
 
+# Routes that go by the red cannon on the walk setting too. On foot Brown Bear was
+# reached 1 time in 4, by cannon at the first try; andrew asked for it (Dec 24).
+ALWAYS_BY_CANNON = {"quest_brown_bear"}
+
+
 # Cooldowns (seconds) of collectibles. Approximate: check them in game and
 # edit here if the game changes them.
 DISPENSER_COOLDOWNS: dict[str, int] = {

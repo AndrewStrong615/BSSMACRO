@@ -432,6 +432,13 @@ def test_walk_setting_skips_the_cannon(make_game):
     assert "e" not in game.inp.pressed_keys()
 
 
+def test_brown_bear_goes_by_cannon_on_the_walk_setting_too(make_game):
+    game = _cannon_game(make_game, {"on": True})
+    game.cfg.character.move_method = "walk"
+    assert game.travel("quest_brown_bear")
+    assert "e" in game.inp.pressed_keys()
+
+
 # ------------------------------------------------------------------- hive
 def test_hive_prompt_detection():
     from bssmacro.core import vision
