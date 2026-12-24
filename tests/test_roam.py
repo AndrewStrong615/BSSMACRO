@@ -365,6 +365,14 @@ def test_the_trip_ends_where_the_walk_home_starts(monkeypatch, caplog):
     assert len(said) == 2 and all("(where we landed)" not in m and "known" in m for m in said)
 
 
+@pytest.mark.parametrize("field, seed", [("cactus", 4), ("cactus", 6), ("pumpkin", 1)])
+def test_the_walk_home_starts_right_with_a_slow_screen(field, seed):
+    """Live (clover, laps 14 and 22, Dec 24) looks took up to 4 seconds: the time
+    to walk back ran out with our place unseen, and we set off 30 studs away."""
+    world = sim.World.live(see_seconds=1.0, hiccups=0.4)
+    assert sim.run_trip(field, world=world, minutes=0.3, seed=seed).astray == 0
+
+
 def test_dandelions_walk_home_starts_a_little_further_up(monkeypatch):
     # Live (lap 7, Dec 24) from where we land it came out beside hive 1 and went
     # in behind it; from 20 studs up or more the shop's fence stopped it (laps 5, 11).
@@ -773,11 +781,46 @@ def test_the_saturator_check_isnt_asked_when_the_place_is_known(monkeypatch):
     assert walked == [(0, 0)] and not asked
     gather._back_to_start(SimpleNamespace(mover=mover), None, False)
     assert asked and len(walked) == 1           # 7 studs unseen on a guess: no
-    # We'd landed 40 studs from the usual spot, and put the saturator down there.
     asked.clear()
     mover.offset = (3.0, 1.0)
-    gather._back_to_start(SimpleNamespace(mover=mover), None, False, False)
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False, None)
     assert not asked and walked[-1] == (0, 0)
+
+
+@pytest.mark.parametrize("saturator, ends", [
+    ((0.0, 0.0), (0.0, 0.0)),
+    ((17.0, 2.0), (0.0, 0.0)),      # we landed 17 studs off the usual spot: walk on to it
+    ((40.0, 0.0), (40.0, 0.0)),     # too far to walk unseen: from the saturator, like Natro
+])
+def test_with_our_place_lost_the_saturator_says_where_we_are(monkeypatch, saturator, ends):
+    """Live (clover, laps 14 and 22, Dec 24) the walk home started 30 studs off."""
+    from types import SimpleNamespace
+
+    from bssmacro.tasks import gather
+
+    class Mover:
+        x, z = -30.0, 6.0               # where we think we are
+        real = [-12.0, 9.0]             # where we are
+
+        @property
+        def offset(self):
+            return self.x, self.z
+
+        def jump(self):
+            pass
+
+        def walk_to(self, x, z):
+            self.real = [self.real[0] + x - self.x, self.real[1] + z - self.z]
+            self.x, self.z = x, z
+    mover = Mover()
+
+    def lines_up(game):
+        mover.real = list(saturator)
+        mover.x = mover.z = 0.0
+        return True
+    monkeypatch.setattr(gather, "correct_drift", lines_up)
+    gather._back_to_start(SimpleNamespace(mover=mover), None, False, saturator)
+    assert mover.real == pytest.approx(ends)
 
 
 def test_the_way_out_is_the_way_in_backwards():

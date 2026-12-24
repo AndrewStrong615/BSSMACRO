@@ -59,7 +59,8 @@ class GatherTrip:
         self.skipped: Counter = Counter()   # in reach but not taken, by reason
         self.apart: tuple[int, int] | None = None   # separate tokens seen, and taken
         self.place_known = False            # the overview walk ended where it meant to
-        self.saturator_at_start = True      # the way home starts where we put it down
+        # Where we put the saturator down, in studs from where the way home starts.
+        self.saturator: tuple[float, float] | None = (0.0, 0.0)
         self.start_outside = False          # and that is beside the field, or right at its edge
         self.walking_out = False            # the trip is over: on the way back out to there
         self.idle: float | None = None      # seconds stood still (counted by the overview walk)
@@ -227,7 +228,7 @@ class GatherTask(Task):
             game.inp.release_all()
             try:
                 if reason not in ("stopped", "disconnected", NO_HONEY_REASON):
-                    _back_to_start(game, slot, trip.place_known, trip.saturator_at_start)
+                    _back_to_start(game, slot, trip.place_known, trip.saturator)
                 vision.set_view("tilted")
                 if overview:
                     game.set_camera_pitch()   # back to the reset pitch the routes home expect
@@ -488,10 +489,12 @@ def create_eyes():
 
 HOP = 6.0            # studs from the start of the way home that we jump, not just walk
 HOP_EVERY = 16.0     # ... once for every so many: a jump lasts 0.7 s
+LINED_UP = 4.0       # studs from the saturator that lining up on it doesn't tell apart
+FROM_SATURATOR = 30.0   # ... and that we still walk from it to the start of the way home
 
 
 def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
-                   saturator: bool = True) -> None:
+                   saturator: tuple[float, float] | None = (0.0, 0.0)) -> None:
     """Stand where the route into the field ended, so the route home starts right.
 
     Routes home are dead reckoning from that spot. After minutes of patterns
@@ -506,9 +509,11 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
     up, and in 9 of 17 trips it walked at something that got no closer
     (Dec 22), so it could only make that worse.
 
-    ``saturator``: it stands at that start. It's put down where we land, and
-    when that isn't the usual spot, lining up on it took us 40 studs away
-    from the start (pumpkin, simulator).
+    ``saturator``: where it stands, from that start. It's put down where we
+    land, which can be 40 studs off the usual spot (pumpkin, simulator), so walk
+    on from there, unless that's far: then set off at the saturator, as Natro
+    always does. Live (clover, laps 14 and 22, Dec 24) we'd lost our place, left
+    30 studs off without looking for it, and never came to the hives.
 
     More than ``HOP`` studs off, we landed beside the field and the walk
     didn't get back there. The field's side can be too high to walk up, and we
@@ -518,6 +523,13 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
         log.info("Going to the start of the way home from (%.1f, %.1f).", *game.mover.offset)
     elif saturator and correct_drift(game):
         log.info("Lined up on the saturator before heading home.")
+        off = math.hypot(*saturator)
+        if off > FROM_SATURATOR:
+            return
+        if off > LINED_UP:
+            log.info("The way home starts %.0f studs from it.", off)
+            game.mover.x, game.mover.z = saturator
+            known = True
     if not known and vision.view() is not vision.VIEWS["tilted"] and math.hypot(*game.mover.offset) > 6.0:
         # The walk has just looked for the way back and didn't get there;
         # going straight for it unseen can lead over an edge.
