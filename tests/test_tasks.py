@@ -635,6 +635,23 @@ def test_convert_keeps_going_while_the_digits_count_down(make_game, clock):
     assert count["n"] >= 30                             # ran until the bag emptied
 
 
+@pytest.mark.parametrize("honey_at, waited", [
+    (lambda t: 1000 + 10 * min(int(t), 8), (12, 15)),   # comes in for 8 s, as live
+    (lambda t: 1000, (5, 7)),                           # nothing left when the wait starts
+    (lambda t: 1000 if t < 4 else 2000, (9, 11)),       # a slow start
+    (lambda t: 1000 + int(t), (20, 21)),                # a big balloon: to the limit
+    (lambda t: None, (20, 21)),                         # can't be read: as long as before
+])
+def test_wait_at_the_hive_ends_with_the_honey(make_game, clock, monkeypatch, honey_at, waited):
+    from bssmacro.core import honey
+
+    game = make_game()
+    start = clock.t
+    monkeypatch.setattr(honey, "honey_total", lambda frame: honey_at(clock.t - start))
+    game._wait_for_last_honey(20)
+    assert waited[0] <= clock.t - start <= waited[1]
+
+
 def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog, monkeypatch):
     from bssmacro.core import honey
 

@@ -44,6 +44,14 @@ def _grow(mask: np.ndarray, cells: int) -> np.ndarray:
     return out
 
 
+def _planes(part: np.ndarray) -> tuple:
+    """Red, green and blue apart, and the most and the least of the three. The
+    walk waits for this at every look, and numpy takes ten times as long."""
+    cv2 = vision.cv2
+    r, g, b = cv2.split(part)
+    return r, g, b, cv2.max(cv2.max(r, g), b), cv2.min(cv2.min(r, g), b)
+
+
 class FieldMap:
     """What's flowers and what isn't, in squares of ``CELL`` studs."""
 
@@ -277,13 +285,13 @@ class FieldMap:
         size = int(xs[1] - xs[0])
         top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
         part = frame[top:top + size * len(ys), left:left + size * len(xs), :3]
-        low = part.min(axis=2) > 0.7 * part.max(axis=2)     # white or grey, not green
+        r, g, b, most, least = _planes(part)
+        low = least > 0.7 * most                            # white or grey, not green
         # White is lighter than the leaves, by night too: judged by day's light
         # no field had any, so ours counted as the other one and we stood at
         # its edge all trip (simulator, Dec 22).
-        most = part.max(axis=2)
-        leaf = part[..., 1] > 1.15 * np.maximum(part[..., 0], part[..., 2])
-        light = low & (most > (min(140.0, 1.1 * float(np.median(part[..., 1][leaf])))
+        leaf = g > 1.15 * vision.cv2.max(r, b)
+        light = low & (most > (min(140.0, 1.1 * float(np.median(g[leaf])))
                                if leaf.any() else 140.0))
         share = vision.cv2.resize(light.astype(np.float32), (len(xs), len(ys)),
                                   interpolation=vision.cv2.INTER_AREA)
@@ -394,9 +402,8 @@ class FieldMap:
         size = int(xs[1] - xs[0])
         top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
         part = frame[top:top + size * len(ys), left:left + size * len(xs), :3].astype(np.float32)
-        r, g, b = part[..., 0], part[..., 1], part[..., 2]
-        most, least = part.max(axis=2), part.min(axis=2)
-        leaf = g > 1.15 * np.maximum(r, b)
+        r, g, b, most, least = _planes(part)
+        leaf = g > 1.15 * vision.cv2.max(r, b)
         light = float(np.median(g[leaf])) if leaf.any() else 140.0      # less by night
         red = (r > 1.8 * g) & (r > 1.8 * b) & (r > 0.7 * light)
         blue = (b > 1.35 * g) & (b > 1.6 * r) & (b > 0.7 * light)

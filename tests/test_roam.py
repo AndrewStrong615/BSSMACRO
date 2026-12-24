@@ -9,7 +9,7 @@ import pytest
 
 from bssmacro.config import Config
 from bssmacro.core import vision
-from bssmacro.core.fieldmap import HALF, FieldMap
+from bssmacro.core.fieldmap import HALF, FieldMap, _planes
 from bssmacro.core.groundmosaic import GroundMosaic
 from bssmacro.core.tokens import Token
 from bssmacro.tasks.gather import GatherTrip, LeaveField
@@ -76,6 +76,14 @@ def test_the_map_is_kept_where_the_saturator_is():
     m = seen(field_frame(left=-30, right=14), pose=(10.0, 0.0))
     assert m.is_safe(-16, 0) and m.is_safe(20, 0)
     assert not m.is_safe(-22, 0) and not m.is_safe(26, 0)
+
+
+@pytest.mark.parametrize("kind", (np.uint8, np.float32))
+def test_the_most_and_least_of_a_pictures_colours(kind):
+    part = np.random.default_rng(3).integers(0, 256, (40, 60, 3)).astype(kind)[4:30, 5:50]
+    r, g, b, most, least = _planes(part)
+    assert (np.dstack((r, g, b)) == part).all() and most.dtype == kind
+    assert (most == part.max(axis=2)).all() and (least == part.min(axis=2)).all()
 
 
 def test_a_close_up_look_doesnt_spoil_the_map():

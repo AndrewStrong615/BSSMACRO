@@ -2,7 +2,8 @@
 
 Natro Macro plays every walk in a process of its own, set to "above normal", so
 other programs can't hold it up between two keys. Ours walks in the one process
-it has, so it asks for the same while a route plays and gives it back after.
+it has, so it asks for the same while a route plays or it gathers (Natro walks its
+patterns in the field that way too) and gives it back after.
 """
 
 from __future__ import annotations

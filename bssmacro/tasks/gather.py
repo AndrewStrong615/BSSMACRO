@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import AI_STYLES, FieldSlot
-from ..core import vision
+from ..core import priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
@@ -180,6 +180,12 @@ class GatherTask(Task):
         return slot
 
     def run(self, game: "Game") -> None:
+        # Live (Dec 24) gathering stood still for want of a look up to 214 s in a
+        # lap, while routes, which had this already, never waited 0.2 s for one.
+        with priority.above_normal():
+            self._trip(game)
+
+    def _trip(self, game: "Game") -> None:
         cycle_start = game.control.now()
         slot = self.next_slot(game)
         tcfg = game.cfg.training

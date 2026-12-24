@@ -150,7 +150,7 @@ class ConvertSettings:
     min_backpack: int = 30
     max_backpack: int = 80
     convert_timeout: int = 300      # give up waiting for honey after this
-    balloon_wait: int = 20          # extra seconds to let the balloon convert
+    balloon_wait: int = 20          # at most this long for the balloon's honey
 
 
 @dataclass
