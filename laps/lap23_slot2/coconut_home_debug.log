@@ -1,0 +1,34 @@
+09:35:08 INFO    Travelling: coconut_to_hive
+09:35:12 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:12 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:12 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:12 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:12 INFO    Speed changed during a 2.7 s leg (x1.10 to x1.10); held 2.4 s.
+09:35:14 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:14 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:14 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:14 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:14 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:14 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:15 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:15 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:15 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:15 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:15 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:15 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:15 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+09:35:15 DEBUG   Speed buffs: haste 1, walking x1.10
+09:35:16 INFO    Speed changed during a 3.8 s leg (x1.10 to x1.10); held 3.3 s.
+09:35:18 DEBUG   Speed buffs: haste 2, walking x1.20
+09:35:18 DEBUG   Speed buffs: haste 0, walking x1.00
+09:35:18 DEBUG   Speed buffs: haste 2, walking x1.20
+09:35:19 INFO    Speed changed during a 4.0 s leg (x1.10 to x1.20); held 3.5 s.
+09:35:37 DEBUG   Not seen in 891 looks over 15.0 s, at most 0.03 s apart (copying the screen up to 0.02 s, reading it up to 0.01 s).
+09:35:37 INFO    Prompts on the way, none of them ours: no prompt at all.
+09:35:37 WARNING Couldn't walk back to the hive from coconut; resetting (the pollen in the bag is lost).
+09:35:39 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_coconut.png for diagnosis.
+09:35:48 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_coconut_looks.png for diagnosis.
+09:35:49 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_coconut_way.png for diagnosis.
+09:35:49 INFO    Resetting to hive
+09:36:02 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+09:36:05 INFO    Converting honey
