@@ -592,7 +592,7 @@ def test_a_miss_leaves_pictures_of_the_way_there(make_game):
     game._travel_home = walk
     game.return_to_hive()
     way = Image.open(game.debug_dir / "missed_hive_from_cactus_way.png")
-    assert way.size == (8 * 320, 180)       # a quarter of the window's middle
+    assert way.size == (8 * 320, 200)       # a third of the window's middle
     assert not (game.debug_dir / "missed_hive_from_cactus_looks.png").exists()
 
 

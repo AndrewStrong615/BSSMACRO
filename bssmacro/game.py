@@ -50,7 +50,7 @@ log = logging.getLogger(__name__)
 # Natro resets and walks to the red cannon again this often before it gives up.
 CANNON_TRIES = 10
 
-TRAIL_SIZE = 1280, 760          # of the window's middle, in a picture of the way
+TRAIL_SIZE = 960, 600          # of the window's middle, in a picture of the way
 HIVE_COUNT = 6
 FLOWERS_REQUIRED = {"cactus"}  # mixed fields whose flower mix we check on arrival
 HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
@@ -181,11 +181,12 @@ class Game:
         return frame
 
     def grab_middle(self) -> np.ndarray:
-        """Us and what's around us, a quarter the size: to look back at a walk."""
+        """Us and what's around us, a third the size: to look back at a walk.
+        Less than twice as much to copy as one look at the buff bar."""
         r = self.screen.rect
         w, h = min(r.width, TRAIL_SIZE[0]), min(r.height, TRAIL_SIZE[1])
         return self.screen.grab(Rect(r.left + (r.width - w) // 2, r.top + (r.height - h) // 2,
-                                     w, h))[::4, ::4].copy()
+                                     w, h))[::3, ::3].copy()
 
     def look(self) -> np.ndarray | None:
         """A picture for a check made with a key held down: the newest one
