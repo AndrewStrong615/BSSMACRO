@@ -262,6 +262,15 @@ def test_converter_picks_walk_branch_and_parses_send():
     ]
 
 
+def test_converter_sends_nothing_for_a_key_autohotkey_hasnt_got():
+    """gtc-blueberrydis has "{FwdKey down}" inside the quotes. AutoHotkey sends
+    nothing for it, so Natro jumps on the spot. We held W there and flew past
+    the dispenser, live on Dec 24."""
+    assert port.convert('send "{FwdKey down}{space down}"') == [{"down": ["space"]}]
+    route = (ROOT / "bssmacro/builtin_routes/dispenser_blueberry_dispenser_cannon.yaml").read_text()
+    assert "- down: [space]\n" in route and "w, space" not in route
+
+
 def test_converter_switch_loop_and_conditions():
     ahk = '''
     If ((HiveBees < 25) || (MoveMethod = "Walk")) {

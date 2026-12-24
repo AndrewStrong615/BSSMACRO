@@ -84,6 +84,9 @@ class PortError(Exception):
 
 
 MOVE_METHOD = "walk"   # which branch of MoveMethod checks to keep
+# Names only Natro's scripts know. Inside a string AutoHotkey reads them as keys
+# it hasn't got, and sends nothing: "{FwdKey down}" in gtc-blueberrydis.ahk.
+NOT_A_KEY = {k for k in KEYS if k not in ("space", "e", "lshift")}
 JUMP_MS = 1400         # how long gtc-nightmm's Jump() lasts at least
 
 
@@ -205,6 +208,8 @@ def send_steps(text: str) -> list[dict]:
     for token in re.findall(r"\{([^}]*)\}", text):
         parts = token.split()
         key = parts[0].lower()
+        if key in NOT_A_KEY:
+            continue
         key = KEYS.get(key, key)
         arg = parts[1].lower() if len(parts) > 1 else "1"
         if key in (",", "."):
