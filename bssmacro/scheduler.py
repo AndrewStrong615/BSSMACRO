@@ -11,8 +11,24 @@ from typing import TYPE_CHECKING
 
 from . import constants
 from .tasks.base import Task
-from .tasks.collect import BoosterTask, BugRunTask, DispenserTask, ExtraTask, MondoTask
+from .tasks.collect import (
+    AntPassTask,
+    BeesmasTask,
+    BoosterTask,
+    BugRunTask,
+    DispenserTask,
+    ExtraTask,
+    GlueTask,
+    MondoTask,
+)
 from .tasks.gather import GatherTask
+from .tasks.machines import (
+    BlenderTask,
+    StickerPrinterTask,
+    StickerStackTask,
+    WindShrineTask,
+)
+from .tasks.memory import MemoryMatchTask
 from .tasks.planters import PlanterTask
 from .tasks.questbook import QuestBookTask
 from .tasks.quests import GIVERS, QuestTask
@@ -33,8 +49,11 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [PlanterTask(i) for i in range(len(cfg.planters.planters))]
     tasks.append(MondoTask())
     tasks += [ExtraTask(name) for name in constants.EXTRA_COOLDOWNS]
-    tasks += [DispenserTask(name) for name in constants.DISPENSER_COOLDOWNS
-              if name in cfg.collect.dispensers]
+    special = {"glue dispenser": GlueTask, "ant pass dispenser": AntPassTask}
+    tasks += [special.get(name, DispenserTask)(name) for name in constants.DISPENSER_COOLDOWNS]
+    tasks += [MemoryMatchTask(name) for name in constants.MEMORY_COOLDOWNS]
+    tasks += [BeesmasTask(name) for name in constants.BEESMAS_COOLDOWNS]
+    tasks += [BlenderTask(), WindShrineTask(), StickerPrinterTask(), StickerStackTask()]
     tasks += [QuestTask(giver) for giver in GIVERS]
     tasks.append(QuestBookTask())
     tasks += [BugRunTask(mob) for mob in constants.BUG_FIELDS]

@@ -10,6 +10,11 @@ zaappiix, noobyguy, dully176, rpertusio, Lorddrak, misc and SP, as credited
 in the original files). `tools/port_natro_paths.py` does the conversion and
 can be re-run on newer Natro paths.
 
+The pictures in `bssmacro/core/pictures/` (buttons, menus, items) are Natro
+Macro's too, cut out by `tools/port_natro_pictures.py`. `bssmacro/menus.py`,
+`bssmacro/tasks/memory.py` and `bssmacro/tasks/machines.py` follow how Natro
+plays the game's windows; its memory match player is by OfficerAC.
+
 The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 

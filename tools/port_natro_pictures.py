@@ -1,0 +1,78 @@
+"""Cut Natro Macro's button and item pictures out of its AutoHotkey files.
+
+Natro Macro (https://github.com/NatroTeam/NatroMacro, GPL-3.0) knows the
+game's buttons, menus and items by small pictures, kept as base64 in
+``nm_image_assets/*/bitmaps.ahk``. This writes the ones BSSMacro looks for to
+PNG files, unchanged, with names that say where they belong:
+
+    yes, dialog, e_button, ...      as Natro calls them
+    bag_Gumdrops                    a row of the bag (nm_InventorySearch)
+    blender_Glue, shrine_Glue       the item in the blender's and wind shrine's window
+    MMTreat1, MMTitle, Chances1     memory match
+    digit_0 ... digit_), sticker*   sticker stack
+
+Usage:  python tools/port_natro_pictures.py <natro macro dir> bssmacro/core/pictures
+"""
+
+from __future__ import annotations
+
+import base64
+import re
+import shutil
+import sys
+from pathlib import Path
+
+# Natro only reads the last two chances left: "1" is in "10" too.
+UNUSED = re.compile(r"Chances[3-8]")
+GENERAL = {"e_button", "dialog", "yes", "no", "itemmenu", "questlog", "beemenu",
+           "badgelist", "settingsmenu", "shopmenu"}
+BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
+FILES = ("3Planters.PNG", "planteralready.PNG", "standing.png")
+LINE = re.compile(r'(bitmaps|Shrine)((?:\["?[^"\]]+"?\])+)\s*:=.*?FromBase64\("([^"]+)"\)')
+
+
+def name_of(folder: str, table: str, keys: list[str]) -> str | None:
+    """What we call a picture, or None for one we have no use for."""
+    key = keys[-1]
+    if table == "Shrine":
+        return f"shrine_{key}"
+    if folder == "general":
+        if key in GENERAL | BLENDER:
+            return key
+        if key == "FieldWaxB":      # the picture is the field dice; Natro named it wrong
+            return "blender_FieldDice"
+        return f"blender_{key[:-1]}" if re.fullmatch(r"[A-Z]\w+B", key) else None
+    if folder == "inventory":
+        return key if key == "item" else f"bag_{key}" \
+            if key == "Gumdrops" or "Planter" in key else None
+    if UNUSED.fullmatch(key):
+        return None
+    if keys[0] == "stickerstackdigits":
+        return "digit_close" if key == ")" else f"digit_{key}"
+    return key
+
+
+def main(natro: Path, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for folder, file in (("general", "bitmaps"), ("gui", "blendershrine_bitmaps"),
+                         ("collect", "bitmaps"), ("inventory", "bitmaps"),
+                         ("memorymatch", "bitmaps"), ("stickerstack", "bitmaps"),
+                         ("stickerprinter", "bitmaps")):
+        text = (natro / "nm_image_assets" / folder / f"{file}.ahk").read_text("utf-8-sig")
+        for table, keys, data in LINE.findall(text):
+            parts = re.findall(r'\["?([^"\]]+)"?\]', keys)
+            name = name_of("general" if folder == "gui" else folder, table, parts)
+            if name:
+                (out / f"{name}.png").write_bytes(base64.b64decode(data))
+                count += 1
+    for file in FILES:
+        shutil.copyfile(natro / "nm_image_assets" / file, out / f"{Path(file).stem}.png")
+        count += 1
+    print(f"{count} pictures in {out}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]), Path(sys.argv[2]))
