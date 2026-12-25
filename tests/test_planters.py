@@ -10,7 +10,7 @@ from PIL import Image
 
 from bssmacro import planting
 from bssmacro.config import Config, NectarGoal, PlanterTrack
-from bssmacro.core import pictures, vision
+from bssmacro.core import letters, messages, pictures, vision
 from bssmacro.core.nectar import draw_nectar, read_nectars
 from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from bssmacro.scheduler import Scheduler
@@ -380,13 +380,41 @@ def test_every_planter_has_its_picture_of_the_bag():
         assert pictures.size(f"bag_{task_module.bag_name(planter)}")
 
 
-@pytest.mark.parametrize("name, result", task_module.POPUPS)
-def test_reads_the_message_after_placing(name, result):
+@pytest.mark.parametrize("name, result", task_module.POPUPS.items())
+@pytest.mark.parametrize("wide", [0.97, 1.0, 1.04])
+def test_reads_the_message_after_placing(name, result, wide):
+    words = Image.fromarray(pictures.load(name)[0])
+    words = np.array(words.resize((round(words.width * wide), words.height), Image.BILINEAR))
+    h, w = words.shape[:2]
+    for x, says in ((300, None), (2200, result)):       # the left half is the chat's
+        frame = blank_frame(2560, 1529)
+        frame[1200:1221, x:x + 340] = messages.RED
+        frame[1200:1200 + h, x + 90:x + 90 + w] = words
+        assert task_module.popup(frame) == says
+
+
+def test_other_messages_are_no_refusal():
+    """The live messages after placing and harvesting, and the same ones in red."""
+    for name in ("placed", "harvested"):
+        live = np.array(Image.open(Path(__file__).parent / f"data/prompts/{name}.png")
+                        .convert("RGB"))
+        frame = blank_frame(2560, 1529)
+        frame[1160:1160 + live.shape[0], 2190:2190 + live.shape[1]] = live
+        assert task_module.popup(frame) is None
+        red = letters.ink(live, (34, 87, 168), (255, 255, 255))[..., None]
+        frame[1160:1160 + live.shape[0], 2190:2190 + live.shape[1]] = \
+            np.array(messages.RED) * (1 - red) + 255 * red
+        assert len(list(messages._lines(frame))) >= 4
+        assert task_module.popup(frame) is None
+
+
+def test_a_nectar_that_is_nearly_gone_is_zero():
+    """Live, a minute after the harvest gave 12 minutes of satisfying nectar."""
+    live = np.array(Image.open(Path(__file__).parent / "data/prompts/satisfying_12_min.png")
+                    .convert("RGB"))
     frame = blank_frame(2560, 1529)
-    pictures.draw(frame, name, 300, 1200)       # the left half is the chat's
-    assert task_module.popup(frame) is None
-    pictures.draw(frame, name, 2200, 1200)
-    assert task_module.popup(frame) == result
+    frame[:live.shape[0], :live.shape[1]] = live
+    assert not any(read_nectars(frame).values())
 
 
 def test_sees_a_planters_prompt_in_the_strip_grabbed_on_the_move():

@@ -65,9 +65,6 @@ DISPENSER_COOLDOWNS: dict[str, int] = {
     "coconut dispenser":   4 * 60 * 60,
     "royal jelly dispenser": 22 * 60 * 60,
     "ant pass dispenser":  2 * 60 * 60,
-    "stockings":           60 * 60,
-    "honey wreath":        30 * 60,
-    "samovar":             6 * 60 * 60,
 }
 
 # Mob respawn cooldowns (seconds) for bug runs. Also approximate.
@@ -106,7 +103,67 @@ FIELD_BOOSTERS: dict[str, int] = {
 # Other collectables with their own routes ("collect_<name>").
 EXTRA_COOLDOWNS: dict[str, int] = {
     "honeystorm": 4 * 60 * 60,
+    "robo pass": 22 * 60 * 60,
 }
+
+# Memory match boards ("memory_<name>"). Playing costs 25,000 (normal), 500,000
+# (mega) or 25 million honey (extreme), or 100 snowflakes (winter, in Beesmas).
+MEMORY_COOLDOWNS: dict[str, int] = {
+    "normal": 2 * 60 * 60, "mega": 4 * 60 * 60,
+    "extreme": 8 * 60 * 60, "winter": 4 * 60 * 60,
+}
+
+# What only stands there during Beesmas ("collect_<name>").
+BEESMAS_COOLDOWNS: dict[str, int] = {
+    "stockings": 60 * 60,
+    "beesmas feast": 90 * 60,
+    "gingerbread house": 2 * 60 * 60,
+    "snow machine": 2 * 60 * 60,
+    "candles": 4 * 60 * 60,
+    "samovar": 6 * 60 * 60,
+    "lid art": 8 * 60 * 60,
+    "gummy beacon": 8 * 60 * 60,
+    "robo party de-level": 3 * 60 * 60,
+    "honey wreath": 30 * 60,
+}
+
+SHRINE_COOLDOWN = 60 * 60
+STICKER_PRINTER_COOLDOWN = 60 * 60
+BLENDER_SECONDS_EACH = 5 * 60       # the blender takes this long per item
+
+# The game's items by our names, with the names of Natro's pictures of them.
+_SHARED_ITEMS: dict[str, str] = {
+    "red extract": "RedExtract", "blue extract": "BlueExtract", "enzymes": "Enzymes",
+    "oil": "Oil", "glue": "Glue", "tropical drink": "TropicalDrink", "gumdrops": "Gumdrops",
+    "moon charms": "MoonCharms", "glitter": "Glitter", "purple potion": "PurplePotion",
+    "soft wax": "SoftWax", "hard wax": "HardWax", "swirled wax": "SwirledWax",
+    "caustic wax": "CausticWax", "field dice": "FieldDice", "smooth dice": "SmoothDice",
+    "loaded dice": "LoadedDice", "turpentine": "Turpentine",
+}
+BLENDER_ITEMS: dict[str, str] = {
+    **_SHARED_ITEMS, "star jelly": "StarJelly", "super smoothie": "SuperSmoothie",
+}
+SHRINE_ITEMS: dict[str, str] = {
+    **_SHARED_ITEMS, "star jelly": "Starjelly", "blueberries": "Blueberry",
+    "pineapples": "Pineapple", "strawberries": "Strawberry", "sunflower seeds": "Sunflower",
+    "cloud vial": "CloudVial", "ant pass": "AntPass",
+}
+MEMORY_ITEMS: dict[str, str] = {
+    "treats": "Treat", "sunflower seeds": "SunflowerSeed", "blueberries": "Blueberry",
+    "strawberries": "Strawberry", "pineapples": "Pineapple", "royal jelly": "RoyalJelly",
+    "gumdrops": "Gumdrop", "moon charms": "MoonCharm", "tickets": "Ticket",
+    "jelly beans": "JellyBean", "micro-converters": "MicroConverter", "field dice": "FieldDice",
+    "magic beans": "MagicBean", "oil": "Oil", "enzymes": "Enzyme", "glitter": "Glitter",
+    "night bells": "NightBell", "glue": "Glue", "red extract": "RedExtract",
+    "blue extract": "BlueExtract", "stingers": "Stinger", "coconuts": "Coconut",
+    "star jelly": "StarJelly", "tropical drink": "TropicalDrink", "cyan sticker": "CyanTrim",
+    "cloud vials": "CloudVial", "soft wax": "SoftWax", "hard wax": "HardWax",
+    "swirled wax": "SwirledWax", "honeysuckles": "Honeysuckle",
+    "super smoothies": "SuperSmoothie", "smooth dice": "SmoothDice", "neonberries": "Neonberry",
+    "gingerbread bears": "Gingerbread", "silver eggs": "SilverEgg", "gold eggs": "GoldEgg",
+    "diamond eggs": "DiamondEgg",
+}
+PRINTER_EGGS = ("basic", "silver", "gold", "diamond", "mythic")
 
 SPRINKLER_COUNTS: dict[str, int] = {
     "none": 0, "basic": 1, "silver": 2, "golden": 3, "diamond": 4, "supreme": 1,

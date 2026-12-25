@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .buffs import BAR, TILE, TILE_TOP
+from .buffs import BAR, TILE
 
 COLOURS = {
     "comforting": (0x7E, 0x9E, 0xB3),
@@ -19,6 +19,7 @@ COLOURS = {
     "refreshing": (0x78, 0xB3, 0x75),
     "invigorating": (0xB3, 0x59, 0x51),
 }
+TILE_TOP = 58           # the tiles' first row, from the window's top (live)
 WIDE = 3                # columns side by side that must show the same height
 HOURS_FULL = 24.0       # a full nectar lasts this long
 

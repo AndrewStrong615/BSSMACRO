@@ -3,7 +3,8 @@
 ``python -m bssmacro round cactus stump`` plays three short trips to each of
 those fields; ``round --all`` plays all 17 (overnight: ``--all --laps 3``).
 ``round --travel stump`` only goes there and back, to try a travel fix quickly.
-Only gathering runs, so nothing else can spoil or lengthen the test, and it
+``python -m bssmacro stops "wealth clock"`` uses stops that aren't fields.
+In a round only gathering runs, so nothing else can spoil or lengthen the test, and it
 stops by itself. Each round gets a folder in ``data/rounds``:
 
 * ``round.json``: the commit, fields and settings it ran with, and the score;
@@ -29,6 +30,8 @@ from .. import constants
 from ..config import DATA_DIR, ROOT, Config, FieldSlot
 from ..core.vision import cv2
 from ..engine import Engine
+from ..state import State
+from ..tasks.quests import GIVERS
 from .scoreboard import Failure, Scoreboard, Scorer
 
 log = logging.getLogger(__name__)
@@ -62,11 +65,12 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
         slot.gather_minutes = minutes
         slot.return_method = "walk"         # the walk home is part of the test
     cfg.gather.rotate_fields, cfg.gather.disable_gathering = True, False
-    for group in (cfg.collect.dispensers, cfg.collect.bug_runs, cfg.collect.field_boosters,
-                  cfg.collect.extras):
+    c = cfg.collect
+    for group in (c.dispensers, c.bug_runs, c.field_boosters, c.extras, c.memory_match, c.beesmas):
         for name in group:
             group[name] = False
-    cfg.collect.mondo = "off"
+    c.blender, c.wind_shrine, c.ant_challenge = [], [], False
+    c.mondo = c.sticker_printer = c.sticker_stack = "off"
     cfg.planters.enabled = cfg.vichop.enabled = False
     for name in ("polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear", "honey_bee",
                  "follow_quests"):
@@ -261,3 +265,136 @@ def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
         "fields": fields, "laps": laps, "minutes": minutes, "finished": left[0] <= 0,
         **board.to_dict()}, indent=2), encoding="utf-8")
     return board
+
+
+# ------------------------------------------------------ stops that aren't fields
+class StopFilm(Film):
+    """Also keeps whole pictures, in full size, of what pressing E brought up:
+    small ones are no use for finding a button in."""
+
+    AFTER_E = (0.0, 0.7, 1.5, 3.0, 6.0)     # seconds
+
+    def __init__(self, clock=time.time):
+        super().__init__(clock)
+        self.shots = deque(maxlen=400)      # over two minutes: a memory match takes long
+        self.whole: list[tuple[float, bytes]] = []
+        self._wanted: list[float] = []
+
+    def listen(self, inp) -> None:
+        press = inp.press
+
+        def press_and_note(key, *args, **kwargs):
+            if key == "e" and len(self.whole) < 40:
+                self._wanted = [self.clock() + wait for wait in self.AFTER_E]
+            return press(key, *args, **kwargs)
+        inp.press = press_and_note
+
+    def offer(self, frame) -> None:
+        super().offer(frame)
+        now = self.clock()
+        if cv2 is None or not self._wanted or now < self._wanted[0]:
+            return
+        self._wanted = [when for when in self._wanted if when > now]
+        ok, png = cv2.imencode(".png", frame[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        if ok:
+            self.whole.append((now, png.tobytes()))
+
+    def finish(self, folder: Path) -> None:
+        """Save this stop's pictures and begin the next one's."""
+        self.save(folder)
+        for i, (_, png) in enumerate(self.whole):
+            (folder / f"full_{i:02d}.png").write_bytes(png)
+        self.shots.clear()
+        self.whole, self._wanted = [], []
+
+
+def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]:
+    """andrew's preset with only these stops on, and the timer each one has."""
+    cfg = round_config(cfg, [], SHORT_MINUTES)
+    cfg.gather.disable_gathering = True
+    timers = {}
+    for name in names:
+        giver, board = name.replace(" ", "_"), name.removesuffix(" memory match")
+        for group, item, kind in ((cfg.collect.dispensers, name, "dispenser"),
+                                  (cfg.collect.field_boosters, name, "booster"),
+                                  (cfg.collect.extras, name, "collect"),
+                                  (cfg.collect.beesmas, name,
+                                   "memory" if board == "winter" else "collect"),
+                                  (cfg.collect.memory_match, board, "memory")):
+            if item in group and (group is not cfg.collect.memory_match or board != name):
+                group[item] = True
+                timers[name] = f"{kind}:{board if kind == 'memory' else item}"
+        if giver in GIVERS:
+            setattr(cfg.quests, giver, True)
+            timers[name] = f"quest:{giver}"
+        if name not in timers:
+            raise ValueError(f"No such stop: {name}. The blender, wind shrine and sticker "
+                             "machines use up items and can't be tried this way.")
+    return cfg, timers
+
+
+MACHINES = ("blender", "wind shrine", "sticker printer", "sticker stack")
+
+
+def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Path | None = None,
+               engine_factory=Engine, state: State | None = None, look: bool = False) -> dict[str, str]:
+    """Go to each of these stops once and use it, whatever its timer says.
+
+    What came of each: "used", "failed" (there, but it didn't work), "missed",
+    "nothing to do" (on cooldown, say), or "not tried".
+
+    With ``look``, only open the window of these machines, take pictures and
+    close it ("looked"): that costs nothing.
+    """
+    if not names:
+        raise ValueError("Which stops?")
+    if look and set(names) - set(MACHINES):
+        raise ValueError(f"Only these can be looked at: {', '.join(MACHINES)}.")
+    cfg, timers = stops_config(cfg, [] if look else names)
+    commit, _ = version()
+    folder = folder or ROUND_DIR / f"{datetime.now():%Y%m%d-%H%M}-{commit[:7] or 'unknown'}-stops"
+    state = state or State()
+    for timer in timers.values():
+        state.clear(timer)
+    film, results = StopFilm(), dict.fromkeys(names, "not tried")
+    with recording(folder, film):
+        log.info("Stops on %s: %s", commit[:7] or "an unknown version", ", ".join(names))
+        engine = engine_factory(cfg)
+        before: dict[str, int] = {}
+
+        def done(task) -> None:
+            name = task.name.removeprefix("quest: ")
+            now = dict(engine.game.stats.counters)
+            new = [k for k, n in now.items() if n > before.get(k, 0)]
+            before.clear()
+            before.update(now)
+            if results.get(name) != "not tried":
+                return
+            results[name] = ("missed" if "missed stops" in new else
+                             "looked" if f"looked at {name}" in new else
+                             "failed" if any(k.endswith("(failed)") for k in new) else
+                             "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
+                                           or k == f"memory {name.removesuffix(' memory match')}"
+                                           for k in new) else "nothing to do")
+            log.info("Stop %s: %s", name, results[name])
+            film.finish(folder / name.replace(" ", "_"))
+            if "not tried" not in results.values():
+                engine.control.stop()
+
+        engine.on_task_done = done
+        engine.start()
+        engine.game.debug_dir = folder
+        if look:
+            engine.game.only_look.update(names)
+        film.watch(engine.game.screen)
+        film.listen(engine.game.inp)
+        try:
+            engine.thread.join(minutes * 60)
+        finally:
+            engine.stop()           # out of time, or Ctrl+C
+        left = [name for name, came in results.items() if came == "not tried"]
+        if left:                    # stopped in the middle of one: what was on screen
+            film.finish(folder / "unfinished")
+    (folder / "stops.json").write_text(json.dumps({"commit": commit, "stops": results}, indent=2),
+                                       encoding="utf-8")
+    return results

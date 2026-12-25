@@ -1,0 +1,644 @@
+"""Doing the job at every stop that isn't a field, against pretend windows."""
+
+import random
+
+import pytest
+
+from bssmacro import constants, menus
+from bssmacro.config import BlenderSlot, Config, ShrineSlot
+from bssmacro.core import bag, pictures
+from bssmacro.core.routes import Route
+from bssmacro.scheduler import Scheduler
+from bssmacro.tasks import collect, machines, stops
+from bssmacro.tasks.memory import WIDE, Board, MemoryMatchTask
+from bssmacro.tasks.quests import QuestTask
+
+from .window import H, W, Stop
+
+def with_route(game, name):
+    """A way there that takes no time, so the test is about what happens there."""
+    Route(name=name, steps=[{"wait": 0.1}]).save(game.routes.directory)
+    game.routes.reload()
+    return game
+
+
+def steps_walked(game):
+    return sum(1 for e in game.inp.events if e[0] == "key" and e[1] in "wasd" and e[2])
+
+
+# ----------------------------------------------------------------- arriving
+@pytest.mark.parametrize("ready,note,found", [
+    (True, None, "ready"), (False, "cooldown", "cooldown"),
+    (False, "full", "full"), (False, "none", "none")])
+def test_knows_what_a_stop_offers(make_game, ready, note, found):
+    game = with_route(Stop(make_game, ready=ready, note=note).game, "x")
+    assert stops.arrive(game, "x", "x") == found
+
+
+def test_goes_again_when_there_is_no_e(make_game):
+    stop = Stop(make_game, ready=False)
+    game = with_route(stop.game, "x")
+    trips, travel = [], game.travel
+
+    def second_time_right(name, **k):
+        trips.append(name)
+        stop.ready = len(trips) == 2
+        return travel(name, **k)
+
+    game.travel = second_time_right
+    game.read_text = lambda image, **k: ""
+    assert stops.arrive(game, "x", "x") == "ready" and len(trips) == 2
+
+
+def test_a_missed_stop_is_said_and_presses_nothing(make_game):
+    stop = Stop(make_game, ready=False)
+    game = with_route(stop.game, "dispenser_wealth clock")
+    game.read_text = lambda image, **k: ""
+    task = collect.DispenserTask("wealth clock")
+    task.run(game)
+    assert game.stats.counters["missed stops"] == 1
+    assert "dispenser wealth clock" not in game.stats.counters
+    assert "e" not in game.inp.pressed_keys()
+
+
+def test_a_cooldown_told_only_in_words(make_game):
+    game = with_route(Stop(make_game, ready=False).game, "x")
+    game.read_text = lambda image, **k: "Wealth Clock\n(Cooldown: 12:31)"
+    assert stops.arrive(game, "x", "x") == "cooldown"
+
+
+def test_presses_e_again_when_the_game_missed_it(make_game):
+    class Deaf(Stop):
+        def used(self):
+            self.ready = self.uses < 3
+
+    stop = Deaf(make_game)
+    assert stops.take(stop.game, "x") and stop.uses == 3
+
+
+def test_every_stop_that_can_be_switched_on_has_a_way_there(make_game):
+    cfg = Config()
+    c = cfg.collect
+    for group in (c.dispensers, c.field_boosters, c.extras, c.memory_match, c.beesmas):
+        for name in group:
+            group[name] = True
+    c.blender, c.wind_shrine = [BlenderSlot("oil")], [ShrineSlot("oil")]
+    c.sticker_printer, c.sticker_stack = "basic", "both"
+    game = make_game(cfg, builtin_routes=True)
+    tasks = [t for t in Scheduler(game).tasks if isinstance(t, stops.TimedRouteTask)]
+    assert len(tasks) >= 9 + 3 + 2 + 4 + 10 + 4
+    assert [t.name for t in tasks if not t.enabled(game)] == []
+    assert len({t.key for t in tasks}) == len(tasks)
+
+
+def test_nothing_that_spends_is_on_by_default(make_game):
+    game = make_game(Config(), builtin_routes=True)
+    on = {t.kind for t in Scheduler(game).tasks
+          if isinstance(t, stops.TimedRouteTask) and t.enabled(game)}
+    assert on <= {"dispenser", "booster"}
+    assert not game.cfg.collect.dispensers["glue dispenser"]     # takes a gumdrop
+
+
+# --------------------------------------------------------------- dispensers
+class Lair(Stop):
+    """The glue dispenser: its E shows once a gumdrop was dropped and we walked in."""
+
+    def __init__(self, make_game, gumdrops=1):
+        self.gumdrops, self.dropped, self.open = gumdrops, False, False
+        super().__init__(make_game, ready=False)
+
+    def paint(self, frame):
+        super().paint(frame)
+        if self.open:
+            pictures.draw(frame, "itemmenu", 10, 108)
+            for i in range(5):
+                y = menus.BAG_TOP + 90 * i
+                frame[y:y + 32, 96:306] = bag.HEAD
+            if self.gumdrops:
+                pictures.draw(frame, "bag_Gumdrops", 98, menus.BAG_TOP + 92)
+
+    def clicked(self, x, y):
+        if y < 200 and abs(x - menus.TABS["itemmenu"]) < 25:
+            self.open = not self.open
+
+    def dragged(self, start, end):
+        self.gumdrops -= 1
+        self.dropped = True
+
+    def pressed(self, key):
+        super().pressed(key)
+        if key == "w" and self.dropped and not self.uses:
+            self.ready = True
+
+
+def test_glue_takes_a_gumdrop_and_walks_in(make_game):
+    lair = Lair(make_game)
+    game = with_route(lair.game, "dispenser_glue dispenser")
+    collect.GlueTask("glue dispenser").run(game)
+    assert lair.uses == 1 and lair.gumdrops == 0 and not lair.open
+    assert game.stats.counters["dispenser glue dispenser"] == 1
+
+
+def test_no_gumdrop_no_glue(make_game):
+    lair = Lair(make_game, gumdrops=0)
+    game = with_route(lair.game, "dispenser_glue dispenser")
+    collect.GlueTask("glue dispenser").run(game)
+    assert lair.uses == 0 and not lair.open
+    assert game.stats.counters["dispenser glue dispenser (failed)"] == 1
+
+
+def test_ten_ant_passes_can_wait(make_game, clock):
+    game = with_route(Stop(make_game, ready=False, note="full").game,
+                      "dispenser_ant pass dispenser")
+    task = collect.AntPassTask("ant pass dispenser")
+    task.run(game)
+    clock.t += 7 * 3600
+    assert not task.due(game)
+    clock.t += 3601
+    assert task.due(game)
+
+
+def test_ant_challenge_after_the_pass(make_game, monkeypatch):
+    class Ants(Stop):
+        def pressed(self, key):
+            super().pressed(key)
+            if key == "d" and self.uses == 1:
+                self.ready = True           # the challenge's own E, further on
+
+    cfg = Config()
+    cfg.collect.ant_challenge = True
+    ants = Ants(make_game, cfg)
+    game = with_route(ants.game, "dispenser_ant pass dispenser")
+    began = game.control.now()
+    monkeypatch.setattr(collect.vision, "amulet_keep_old",
+                        lambda frame: (1, 1) if ants.uses == 2
+                        and game.control.now() > began + 60 else None)
+    collect.AntPassTask("ant pass dispenser").run(game)
+    assert ants.uses == 2 and game.stats.counters["ant challenges"] == 1
+    assert not game.inp.mouse_held and not game.inp.held
+
+
+# ----------------------------------------------------------------- boosters
+def test_a_missed_booster_is_tried_again_soon(make_game, clock):
+    game = with_route(Stop(make_game, ready=False).game, "booster_blue field booster")
+    game.read_text = lambda image, **k: ""
+    task = collect.BoosterTask("blue field booster")
+    task.run(game)
+    assert not task.due(game)
+    clock.t += task.MISSED_AGAIN + 1
+    assert task.due(game)
+
+
+def test_a_used_booster_waits_out_its_cooldown(make_game, clock):
+    stop = Stop(make_game)
+    game = with_route(stop.game, "booster_blue field booster")
+    game.read_text = lambda image, **k: ""
+    task = collect.BoosterTask("blue field booster")
+    task.run(game)
+    clock.t += constants.FIELD_BOOSTERS["blue field booster"] - 200
+    assert stop.uses == 1 and not task.due(game)
+
+
+# ------------------------------------------------------------------ Beesmas
+@pytest.mark.parametrize("item", list(constants.BEESMAS_COOLDOWNS))
+def test_beesmas_stops_are_used_and_swept(make_game, item):
+    stop = Stop(make_game)
+    game = with_route(stop.game, f"collect_{item}")
+    collect.BeesmasTask(item).run(game)
+    assert stop.uses == 1 and game.stats.counters[f"collect {item}"] == 1
+    if collect.BEESMAS_LOOT.get(item, (0, []))[1] or item == "snow machine":
+        assert steps_walked(game) >= 3
+    assert not game.inp.held and not game.inp.mouse_held
+
+
+# ------------------------------------------------------------------- quests
+class Giver(Stop):
+    """Hands in a quest, then gives the next: two talks, then no more E."""
+
+    def __init__(self, make_game, talks=2, lines=4):
+        self.talks, self.length, self.lines = talks, lines, 0
+        super().__init__(make_game)
+
+    def paint(self, frame):
+        super().paint(frame)
+        if self.lines:
+            pictures.draw(frame, "dialog", W // 2 - 10, 600)
+
+    def used(self):
+        self.lines = self.length
+
+    def clicked(self, x, y):
+        if self.lines and abs(x - W // 2) < 100 and 540 < y < 610:
+            self.lines -= 1
+            self.ready = not self.lines and self.uses < self.talks
+
+
+@pytest.mark.parametrize("talks", [1, 2])
+def test_quest_givers_are_heard_out(make_game, talks):
+    giver = Giver(make_game, talks)
+    game = with_route(giver.game, "quest_black_bear")
+    QuestTask("black_bear").run(game)
+    assert giver.uses == talks and giver.lines == 0
+    assert game.stats.counters["quest visits black_bear"] == 1
+
+
+# ------------------------------------------------------------- memory match
+PRIZES = [n for n in constants.MEMORY_ITEMS.values() if n != "Stinger"]
+
+
+class Match(Stop):
+    """A memory match board that plays by the game's rules."""
+
+    def __init__(self, make_game, kind="normal", turns=5, seed=1, cfg=None, opens=True):
+        self.wide, self.opens = kind in WIDE, opens
+        self.n = 20 if self.wide else 16
+        self.prizes = 2 * PRIZES[:self.n // 2]
+        random.Random(seed).shuffle(self.prizes)
+        self.turns, self.up, self.won, self.playing = turns, [], [], False
+        self.looked: list[int] = []
+        self.hide_at = None
+        super().__init__(make_game, cfg)
+        self.board = Board(self.game, self.wide)
+
+    def used(self):
+        self.playing = self.opens
+
+    def paint(self, frame):
+        super().paint(frame)
+        now = self.game.control.now() if hasattr(self, "game") else 0
+        if self.hide_at and now >= self.hide_at:    # both seen: won, or turned back
+            self.up, self.hide_at = [], None
+            self.playing = self.turns > 0
+        if not self.playing:
+            return
+        mx, my = W // 2, H // 2
+        pictures.draw(frame, "MMTitleWide" if self.wide else "MMTitle",
+                      mx - (200 if self.wide else 150), my - 200)
+        if self.turns <= 2:
+            pictures.draw(frame, f"Chances{max(1, self.turns)}",
+                          mx - 260 - self.board.left, my - 130)
+        for i, (x, y) in enumerate(self.board.tiles):
+            pictures.draw(frame, "MMBorder", x - 34, y - 15)
+            if i in self.up + self.won:
+                pictures.draw(frame, f"MM{self.prizes[i]}1", x - 5, y - 5)
+            else:
+                pictures.draw(frame, "MMEmptyTile", x - 5, y - 5)
+
+    def clicked(self, x, y):
+        if not self.playing or self.hide_at:
+            return
+        for i, (tx, ty) in enumerate(self.board.tiles):
+            if abs(x - tx) < 35 and abs(y - ty) < 35 and i not in self.up + self.won:
+                self.up.append(i)
+                self.looked.append(i)
+                if len(self.up) == 2:
+                    self.turns -= 1
+                    self.hide_at = self.game.control.now() + 1.0
+                    if len({self.prizes[j] for j in self.up}) == 1:
+                        self.won += self.up
+                return
+
+
+@pytest.mark.parametrize("kind", ["normal", "mega", "extreme", "winter"])
+def test_plays_the_whole_board(make_game, kind):
+    match = Match(make_game, kind)
+    game = with_route(match.game, f"memory_{kind}")
+    MemoryMatchTask(kind).run(game)
+    assert match.uses == 1 and match.turns == 0 and not match.playing
+    assert not game.inp.mouse_held
+
+
+def test_takes_a_pair_it_has_seen(make_game):
+    """With 30 turns the whole board can be won, so it must use what it saw."""
+    match = Match(make_game, turns=30)
+    with_route(match.game, "memory_normal")
+    MemoryMatchTask("normal").run(match.game)
+    assert match.game.stats.counters["memory match pairs"] == len(match.won) // 2 >= 6
+    # every pair whose two tiles were both seen before the last turn is won
+    seen = match.looked[:-2]
+    both = {match.prizes[i] for i in seen
+            if any(j != i and match.prizes[j] == match.prizes[i] for j in seen)}
+    assert both <= {match.prizes[i] for i in match.won}
+
+
+def test_leaves_prizes_we_dont_want(make_game):
+    match = Match(make_game)
+    match.uses, match.playing = 1, True
+    board = Board(match.game, False, ["Treats"])
+    treats = [i for i, prize in enumerate(match.prizes) if prize == "Treat"]
+    others = [i for i, prize in enumerate(match.prizes) if prize == "Blueberry"]
+    for pair in (treats, others):
+        for i in pair:
+            assert board._turn_over(i)
+        match.game.control.sleep(2)
+        match.frame()
+        if pair is treats:
+            assert board.unwanted == set(treats) and board._known_pair() is None
+            assert set(board._known_pair(unwanted_too=True)) == set(treats)
+    assert set(board._known_pair()) == set(others)
+
+
+def test_pressed_e_but_no_board(make_game):
+    match = Match(make_game, opens=False)
+    with_route(match.game, "memory_normal")
+    MemoryMatchTask("normal").run(match.game)
+    assert match.game.stats.counters["memory normal (failed)"] == 1
+    assert not match.looked
+
+
+# ----------------------------------------------------------------- machines
+class Blender(Stop):
+    """The blender's window: pages of items, an amount, and a craft that takes a while."""
+
+    def __init__(self, make_game, cfg, state="empty", have=True):
+        self.items = list(constants.BLENDER_ITEMS.values())
+        self.state, self.have, self.open = state, have, False
+        self.at, self.amount, self.choosing, self.made, self.handed = 0, 1, False, [], 0
+        super().__init__(make_game, cfg)
+
+    def used(self):
+        self.open, self.choosing = True, self.state == "empty"
+
+    def spot(self, x, y):
+        return W // 2 + x, int(0.48 * H) + y
+
+    def paint(self, frame):
+        super().paint(frame)
+        if not self.open:
+            return
+        pictures.draw(frame, "CloseGUI", *self.spot(-260, -215))
+        if self.state in ("busy", "done"):
+            pictures.draw(frame, "EndCraftR" if self.state == "busy" else "EndCraftG",
+                          *self.spot(-150, 110))
+        elif self.choosing:
+            pictures.draw(frame, f"blender_{self.items[self.at]}", *self.spot(-255, -100))
+            if not self.have:
+                pictures.draw(frame, "NoItems", *self.spot(-60, 80))
+
+    def clicked(self, x, y):
+        def near(px, py):
+            sx, sy = self.spot(px, py)
+            return abs(x - sx) < 20 and abs(y - sy) < 15
+        if not self.open:
+            return
+        if near(-248, -200):
+            self.open = False
+        elif self.state == "done" and near(-120, 120):
+            self.state, self.handed, self.choosing = "empty", self.handed + 1, True
+        elif self.state == "empty" and near(230, 110):
+            self.at = (self.at + 1) % len(self.items)
+        elif self.state == "empty" and near(-60, 140):
+            self.amount += 1
+        elif self.state == "empty" and near(70, 130):
+            self.made.append((self.items[self.at], self.amount))
+            self.state = "busy"
+
+
+def blend(make_game, *slots, **k):
+    cfg = Config()
+    cfg.collect.blender = list(slots)
+    b = Blender(make_game, cfg, **k)
+    with_route(b.game, "collect_blender")
+    return b, machines.BlenderTask()
+
+
+def test_blends_what_was_asked_and_takes_turns(make_game, clock):
+    b, task = blend(make_game, BlenderSlot("glue", 3, 1), BlenderSlot("oil", 2, 0))
+    game = b.game
+    assert task.enabled(game) and task.due(game)
+    task.run(game)
+    assert b.made == [("Glue", 3)] and not b.open
+    assert not task.due(game)                       # 5 minutes for each
+    clock.t += 3 * 300
+    assert task.due(game)
+    b.state, b.ready, b.amount, b.at = "done", True, 1, 0
+    task.run(game)
+    assert b.handed == 1 and b.made[1:] == [("Oil", 2)]
+    assert [slot.item for _, slot in task.to_do(game)] == ["oil"]    # glue was asked once
+
+
+def test_a_busy_blender_is_left_alone(make_game, clock):
+    b, task = blend(make_game, BlenderSlot("glue"), state="busy")
+    task.run(b.game)
+    assert b.made == [] and not b.open and not task.due(b.game)
+    clock.t += task.IN_USE_AGAIN + 1
+    assert task.due(b.game)
+
+
+def test_blender_without_the_ingredients(make_game):
+    b, task = blend(make_game, BlenderSlot("glue"), have=False)
+    task.run(b.game)
+    assert b.made == [] and not b.open and not task.enabled(b.game)
+
+
+class Shrine(Stop):
+    def __init__(self, make_game, cfg):
+        self.items = list(constants.SHRINE_ITEMS.values())
+        self.stage, self.at, self.amount, self.lines, self.given = None, 0, 1, 0, []
+        super().__init__(make_game, cfg)
+
+    def used(self):
+        self.stage = "ask"
+
+    def spot(self, x, y):
+        return int(0.515 * W) + x, int(0.535 * H) + y
+
+    def paint(self, frame):
+        super().paint(frame)
+        if self.stage == "choose":
+            pictures.draw(frame, f"shrine_{self.items[self.at]}", *self.spot(-40, -60))
+        elif self.lines:
+            pictures.draw(frame, "dialog", W // 2 - 10, 600)
+
+    def clicked(self, x, y):
+        def near(px, py):
+            sx, sy = self.spot(px, py)
+            return abs(x - sx) < 15 and abs(y - sy) < 15
+        if self.stage == "ask" and abs(y - 0.74 * H) < 15:
+            self.stage = "choose"
+        elif self.stage == "choose":
+            if near(157, -45):
+                self.at = (self.at + 1) % len(self.items)
+            elif near(157, 40):
+                self.amount += 1
+            elif near(-72, 116):
+                self.given.append((self.items[self.at], self.amount))
+                self.stage, self.lines = "thanks", 3
+        elif self.lines and y > 540:
+            self.lines -= 1
+
+
+def test_donates_to_the_wind_shrine(make_game):
+    cfg = Config()
+    cfg.collect.wind_shrine = [ShrineSlot("blueberries", 5, 1)]
+    shrine = Shrine(make_game, cfg)
+    game = with_route(shrine.game, "collect_wind shrine")
+    task = machines.WindShrineTask()
+    task.run(game)
+    assert shrine.given == [("Blueberry", 5)] and shrine.lines == 0
+    assert steps_walked(game) > 10                  # picked up what it gave
+    assert not task.enabled(game)                   # asked for one time
+
+
+class Stickers(Stop):
+    """Either sticker machine: its window, and the questions it asks."""
+
+    def __init__(self, make_game, cfg, printer=False, cooldown=False, eggs=("basic",),
+                 stickers=1, tickets=1, questions=1):
+        self.printer, self.cooldown, self.eggs = printer, cooldown, eggs
+        self.stickers, self.tickets, self.questions = stickers, tickets, questions
+        self.open, self.egg, self.left, self.spent = False, None, 0, []
+        super().__init__(make_game, cfg)
+
+    def used(self):
+        self.open = True
+
+    def spot(self, x, y):
+        return W // 2 + x, 4 * H // 10 + y
+
+    def paint(self, frame):
+        super().paint(frame)
+        if not self.open:
+            return
+        pictures.draw(frame, "CloseGUI", *self.spot(-262, -172))
+        if self.left:
+            pictures.draw(frame, "yes", W // 2 - 100, H // 2 + 30)
+            pictures.draw(frame, "no", W // 2 + 70, H // 2 + 30)
+        elif self.printer:
+            if self.cooldown or self.spent:
+                pictures.draw(frame, "stickerprinterCD", *self.spot(170, 180))
+            elif self.egg in self.eggs:
+                pictures.draw(frame, "stickerprinterConfirm", *self.spot(200, 180))
+        else:
+            x, y = self.spot(60, 12)
+            for i, c in enumerate("1510"):
+                pictures.draw(frame, f"digit_{c}", x + 8 * i, y)
+            pictures.draw(frame, "digit_close", x + 34, y - 1)
+            if self.stickers:
+                pictures.draw(frame, "stickernormal", *self.spot(-200, 90))
+
+    def clicked(self, x, y):
+        def near(px, py):
+            sx, sy = self.spot(px, py)
+            return abs(x - sx) < 20 and abs(y - sy) < 15
+        if self.left:
+            if abs(y - H // 2 - 37) < 12:
+                self.left = self.left - 1 if x < W // 2 else 0
+                if not self.left and x < W // 2:
+                    self.spent.append(self.asking)
+        elif near(-250, -157):
+            self.open = False
+        elif self.printer:
+            for egg, ex in machines.StickerPrinterTask.EGG_X.items():
+                if near(ex, -20):
+                    self.egg = egg
+            if near(225, 195) and self.egg in self.eggs and not self.spent:
+                self.ask(self.egg)
+        elif self.stickers and near(-174, 80):
+            self.stickers -= 1
+            self.ask("sticker")
+        elif self.tickets and near(105, -78):
+            self.tickets -= 1
+            self.ask("ticket")
+
+    def ask(self, what):
+        self.asking, self.left = what, self.questions
+
+
+def sticker(make_game, task, **k):
+    cfg = Config()
+    for name in ("sticker_printer", "sticker_stack"):
+        setattr(cfg.collect, name, k.pop(name, "off"))
+    m = Stickers(make_game, cfg, printer=isinstance(task, machines.StickerPrinterTask), **k)
+    game = with_route(m.game, task.route)
+    assert task.enabled(game)
+    task.run(game)
+    assert not m.open and not m.left
+    return m
+
+
+def test_prints_a_sticker_with_the_chosen_egg(make_game):
+    task = machines.StickerPrinterTask()
+    m = sticker(make_game, task, sticker_printer="gold", eggs=("basic", "gold"))
+    assert m.spent == ["gold"] and task.enabled(m.game) and not task.due(m.game)
+
+
+def test_no_egg_left_or_still_cooling_down(make_game):
+    task = machines.StickerPrinterTask()
+    m = sticker(make_game, task, sticker_printer="gold", eggs=("basic",))
+    assert m.spent == [] and not task.enabled(m.game)
+    task = machines.StickerPrinterTask()
+    m = sticker(make_game, task, sticker_printer="gold", eggs=("gold",), cooldown=True)
+    assert m.spent == [] and task.enabled(m.game)
+
+
+@pytest.mark.parametrize("mode,stickers,tickets,spent", [
+    ("stickers", 1, 1, ["sticker"]), ("tickets", 1, 1, ["ticket"]),
+    ("both", 1, 1, ["sticker"]), ("both", 0, 1, ["ticket"]),
+    ("stickers", 0, 1, []), ("tickets", 1, 0, [])])
+def test_stacks_what_was_asked(make_game, clock, mode, stickers, tickets, spent):
+    task = machines.StickerStackTask()
+    m = sticker(make_game, task, sticker_stack=mode, stickers=stickers, tickets=tickets)
+    assert m.spent == spent
+    assert task.enabled(m.game) == bool(spent)      # with nothing left it stops asking
+    if spent:                                       # "(15:10)": back when that's over
+        lasts = 910 + (10 if spent == ["sticker"] else 0)
+        assert task.cooldown(m.game) == lasts
+        clock.t += lasts
+        assert task.due(m.game)
+
+
+def test_a_sticker_the_game_keeps_asking_about_is_kept(make_game):
+    m = sticker(make_game, machines.StickerStackTask(), sticker_stack="stickers", questions=9)
+    assert m.spent == []
+
+
+# ---------------------------------------------------------- looking, not using
+def look_at(place, task, caplog):
+    game = with_route(place.game, task.route)
+    assert not task.enabled(game)               # it's off in the settings
+    game.only_look.add(task.item)
+    assert task.enabled(game) and task.due(game)
+    with caplog.at_level("INFO"):
+        task.run(game)
+    assert not task.enabled(game) and game.stats.counters[f"looked at {task.item}"] == 1
+    assert task.key not in game.state.timers
+    return sorted(p.name for p in game.debug_dir.glob("look_*.png"))
+
+
+def test_looks_at_every_blender_item_without_blending(make_game, caplog):
+    b = Blender(make_game, Config())
+    assert len(look_at(b, machines.BlenderTask(), caplog)) == 1 + 20 + 4
+    assert b.made == [] and not b.open
+    assert "20 of 20 items known" in caplog.text
+
+
+def test_looks_at_every_shrine_item_without_donating(make_game, caplog):
+    shrine = Shrine(make_game, Config())
+    look_at(shrine, machines.WindShrineTask(), caplog)
+    assert shrine.given == [] and "25 of 25 items known" in caplog.text
+
+
+def test_looks_at_the_sticker_machines_without_using_them(make_game, caplog):
+    printer = Stickers(make_game, Config(), printer=True, eggs=("basic",))
+    look_at(printer, machines.StickerPrinterTask(), caplog)
+    assert "a basic egg chosen it can print" in caplog.text
+    stack = Stickers(make_game, Config())
+    look_at(stack, machines.StickerStackTask(), caplog)
+    assert "reads 910 seconds" in caplog.text
+    assert printer.spent == stack.spent == [] and not printer.open and not stack.open
+
+
+# ----------------------------------------------------------------- settings
+def test_settings_for_stops_are_checked_and_kept(tmp_path):
+    cfg = Config()
+    cfg.collect.blender = [BlenderSlot("oil", 2, 0), BlenderSlot("bread")]
+    cfg.collect.wind_shrine = [ShrineSlot("ant pass", 0, 1)]
+    cfg.collect.memory_skip = ["Treats", "honey"]
+    cfg.collect.sticker_printer, cfg.collect.sticker_stack = "wooden", "skins"
+    said = "\n".join(cfg.validate())
+    for word in ("bread", "amount", "honey", "wooden", "sticker_stack"):
+        assert word in said
+    assert "Treats" not in said and "oil'" not in said
+    cfg.save(tmp_path / "x.yaml")
+    assert Config.load(tmp_path / "x.yaml").collect == cfg.collect

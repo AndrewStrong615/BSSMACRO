@@ -88,6 +88,18 @@ Only gathering runs, and it stops by itself. `data/rounds/<date>-<commit>/` then
 score, and for every failure the pictures and the log of the 45 seconds before it. A fix is good when its
 fields pass every trip of a short round; then merge it into `test`.
 
+Stops that aren't fields (dispensers, boosters, bears, memory match) have a test of their own:
+
+```
+python -m bssmacro stops "wealth clock" "blue field booster" "black bear"
+```
+
+It uses each once, whatever its timer says, and tells for each: used, failed, missed, or nothing to do.
+The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed.
+`stops --look blender "wind shrine" "sticker printer" "sticker stack"` opens those machines, leafs
+through what they offer for pictures, and closes them without using anything.
+Without `--look` it really spends what a stop costs (a gumdrop for glue, honey for a memory match).
+
 ## 5. Into andrew's version
 
 After a round of all 17 fields where each one passes (slow tokens don't hold it back for now):

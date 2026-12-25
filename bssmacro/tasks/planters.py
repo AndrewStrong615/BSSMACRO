@@ -12,7 +12,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from .. import menus, planting
-from ..core import nectar, pictures
+from ..core import messages, nectar
 from ..menus import prompt_shows
 from .base import Task
 
@@ -30,7 +30,7 @@ LATER = 600.0                   # s until we try again after that
 NOT_READY = 600.0               # s until we look again at a planter that isn't fully grown
 UNKNOWN_FOR = 3600.0            # s to leave a field alone with a planter we didn't place
 ASKS_FOR = 0.3                  # s it takes at most to ask about a planter still growing
-POPUPS = (("planteralready", "taken"), ("3Planters", "full"), ("standing", "missed"))
+POPUPS = {"planteralready": "taken", "3Planters": "full", "standing": "missed"}
 
 
 def load_garden(state) -> planting.Garden:
@@ -237,9 +237,7 @@ def bag_name(planter: str) -> str:
 
 def popup(frame) -> str | None:
     """What the red message at the lower right says about the planter we placed."""
-    h, w = frame.shape[:2]
-    return next((result for name, result in POPUPS
-                 if pictures.find(frame, name, 30, (w // 2, h // 2, w, h))), None)
+    return POPUPS.get(messages.shown(frame, tuple(POPUPS)))
 
 
 def search(game: Game) -> bool:

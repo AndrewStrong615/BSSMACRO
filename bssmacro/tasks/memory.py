@@ -1,0 +1,204 @@
+"""Memory match: go to the board and play it to the end.
+
+Ported from Natro Macro's nm_MemoryMatch and nm_SolveMemoryMatch (GPL-3.0) by
+OfficerAC. Each turn shows two tiles and a pair is won. So remember every tile
+seen, take the pairs we know, and otherwise turn over ones we haven't seen.
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from .. import constants, menus
+from ..core import pictures
+from .stops import TimedRouteTask, press_e
+
+if TYPE_CHECKING:
+    from ..game import Game
+
+log = logging.getLogger(__name__)
+
+WIDE = {"extreme", "winter"}        # five tiles across instead of four
+TILE = 80                           # pixels from one tile to the next
+MOST_TURNS = 14                     # you get 3 or 5, and one more for some badges
+OPEN_SECONDS = 10.0
+SHOW_SECONDS = 3.0                  # for a tile to turn over
+SAME = 10                           # how far two looks at one item may differ
+
+
+class Board:
+    def __init__(self, game: "Game", wide: bool, skip: list[str] = (),
+                 rng: random.Random | None = None):
+        self.game = game
+        self.rng = rng or random.Random()
+        self.skip = [constants.MEMORY_ITEMS[s.lower()] for s in skip]
+        r = game.screen.rect
+        self.mx, self.my = r.width // 2, r.height // 2
+        self.left = 40 if wide else 0
+        self.tiles = [(self.mx - 200 + TILE * col - self.left, self.my - 200 + TILE * row)
+                      for col in range(1, 6 if wide else 5) for row in range(1, 5)]
+        self.seen: dict[int, np.ndarray] = {}
+        self.unwanted: set[int] = set()
+        self.won: set[int] = set()
+        self.two_left = False
+
+    # ------------------------------------------------------------- reading
+    def _title(self, frame: np.ndarray) -> bool:
+        region = (self.mx - 250, self.my - 210, self.mx + 250, self.my - 160)
+        return any(pictures.find(frame, name, 8, region) for name in ("MMTitle", "MMTitleWide"))
+
+    def _face_down(self, frame: np.ndarray, i: int) -> bool:
+        x, y = self.tiles[i]
+        return pictures.find(frame, "MMEmptyTile", 1, (x - 10, y - 10, x + 10, y + 10)) is not None
+
+    def is_open(self, frame: np.ndarray) -> bool:
+        return self._title(frame) or sum(
+            self._face_down(frame, i) for i in range(len(self.tiles))) >= 4
+
+    def _shown(self, frame: np.ndarray, i: int) -> bool:
+        """A tile that lies there with something on it: its edge without its back."""
+        x, y = self.tiles[i]
+        return (pictures.find(frame, "MMBorder", 1, (x - 35, y - 20, x - 27, y)) is not None
+                and not self._face_down(frame, i))
+
+    def _chances_left(self, number: int) -> bool:
+        x, y = self.mx - 275 - self.left, self.my - 146
+        return pictures.find(self.game.grab(), f"Chances{number}", 10,
+                             (x, y, x + 100, y + 100)) is not None
+
+    def _last_chance(self) -> bool:
+        """"1" is in "10" too, so it only counts after a turn that had two left."""
+        if not self.two_left:
+            return False
+        end = self.game.control.now() + 10
+        while self.game.control.now() < end:
+            if self._chances_left(1):
+                return True
+            self.game.control.sleep(0.05)
+        return False
+
+    # ------------------------------------------------------------- choosing
+    def _match(self, i: int, unwanted_too: bool = False) -> int | None:
+        """A tile we know has the same as tile ``i``."""
+        for j, look in self.seen.items():
+            if j != i and j not in self.won and i in self.seen \
+                    and (unwanted_too or j not in self.unwanted) \
+                    and pictures.same(self.seen[i], look, SAME):
+                return j
+        return None
+
+    def _known_pair(self, unwanted_too: bool = False) -> tuple[int, int] | None:
+        for i in self.seen:
+            if i not in self.won and (unwanted_too or i not in self.unwanted):
+                j = self._match(i, unwanted_too)
+                if j is not None:
+                    return i, j
+        return None
+
+    def _fresh(self, but: int | None = None) -> int | None:
+        """One we haven't seen; failing that, any that is still in the game."""
+        left = [i for i in range(len(self.tiles)) if i not in self.won and i != but]
+        new = [i for i in left if i not in self.seen]
+        return self.rng.choice(new or left) if left else None
+
+    # -------------------------------------------------------------- playing
+    def _turn_over(self, i: int) -> bool:
+        """Click a tile, wait until it shows what it has, and remember that."""
+        game, (x, y) = self.game, self.tiles[i]
+        r = game.screen.rect
+        for _ in range(2):
+            game.inp.move_mouse(r.left + x, r.top + y)
+            game.control.sleep(0.4)
+            game.inp.mouse_down()
+            game.control.sleep(0.1)
+            game.inp.mouse_up()
+            game.control.sleep(0.1)
+            game.inp.move_mouse(r.left + self.mx, r.top + self.my - 190)
+            game.control.sleep(0.3)
+            end = game.control.now() + SHOW_SECONDS
+            while game.control.now() < end:
+                if self._shown(game.grab(), i):
+                    game.control.sleep(0.3)
+                    look = game.grab()[y - 25:y + 25, x - 25:x + 25].copy()
+                    self.seen[i] = look
+                    if any(pictures.find(look, f"MM{item}{n}", SAME)
+                           for item in self.skip for n in (1, 2)):
+                        self.unwanted.add(i)
+                    return True
+                game.control.sleep(0.05)
+        return False
+
+    def play(self) -> int | None:
+        """Play until the turns are up. The pairs won, or None if no board opened."""
+        game = self.game
+        end = game.control.now() + OPEN_SECONDS
+        while not self.is_open(game.grab()):
+            if game.control.now() >= end:
+                return None
+            game.control.sleep(0.2)
+        for turn in range(1, MOST_TURNS + 1):
+            last = self._last_chance()
+            if turn > 1 and not self.is_open(game.grab()):
+                break
+            pair = self._known_pair()
+            if pair is None and len(self.seen) == len(self.tiles):
+                pair = self._known_pair(unwanted_too=True)
+            first = pair[0] if pair else self._fresh()
+            if first is None:
+                break
+            shown = self._turn_over(first)
+            self.two_left = self._chances_left(2)
+            if pair:
+                second = pair[1]
+            else:
+                second = self._match(first, last) if last or first not in self.unwanted else None
+                if second is None:
+                    second = self._fresh(but=first)
+            if second is None:
+                break
+            shown = self._turn_over(second) and shown
+            if shown and pictures.same(self.seen[first], self.seen[second], SAME):
+                self.won |= {first, second}
+            log.debug("Memory match turn %d: tiles %d and %d%s.", turn, first + 1, second + 1,
+                      ", a pair" if second in self.won else "")
+            if last or len(self.won) == len(self.tiles):
+                break
+        game.park_mouse()
+        game.control.sleep(1.2)
+        end = game.control.now() + 12.5
+        while self.is_open(game.grab()) and game.control.now() < end:
+            game.control.sleep(0.25)
+        return len(self.won) // 2
+
+
+class MemoryMatchTask(TimedRouteTask):
+    kind = "memory"
+    priority = 34
+    cooldowns = constants.MEMORY_COOLDOWNS
+
+    def __init__(self, item: str):
+        super().__init__(item)
+        self.name = f"{item} memory match"
+
+    def wanted(self, game: "Game") -> bool:
+        c = game.cfg.collect
+        return (c.beesmas.get("winter memory match", False) if self.item == "winter"
+                else c.memory_match.get(self.item, False))
+
+    def use(self, game: "Game") -> bool:
+        press_e(game, 1.5)
+        board = Board(game, self.item in WIDE, game.cfg.collect.memory_skip)
+        pairs = board.play()
+        if pairs is None:
+            log.warning("Pressed E at the %s, but no board opened.", self.name)
+            game._save_debug_frame(game.grab(), "memory_match")
+        else:
+            log.info("Played the %s: %d pairs in %d tiles seen.", self.name, pairs,
+                     len(board.seen))
+            game.stats.add("memory match pairs", pairs)
+        menus.close_windows(game)
+        return bool(pairs)
