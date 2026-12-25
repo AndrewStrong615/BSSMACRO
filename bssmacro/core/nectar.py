@@ -20,7 +20,7 @@ COLOURS = {
     "invigorating": (0xB3, 0x59, 0x51),
 }
 TILE_TOP = 58           # the tiles' first row, from the window's top (live)
-WIDE = 4                # pixels a row must show; the icon hides most in some (6 at least, live)
+WIDE = 4                # pixels a row must show; the icon hides most in some (7 at least, live)
 HOURS_FULL = 24.0       # a full nectar lasts this long
 
 
