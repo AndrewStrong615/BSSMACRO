@@ -448,6 +448,7 @@ class Shrine(Stop):
         super().paint(frame)
         if self.stage == "choose":
             pictures.draw(frame, f"shrine_{self.items[self.at]}", *self.spot(-40, -60))
+            pictures.draw(frame, "CancelCraft", *self.spot(47, 112))
         elif self.lines:
             pictures.draw(frame, "dialog", W // 2 - 10, 600)
 
@@ -462,6 +463,8 @@ class Shrine(Stop):
                 self.at = (self.at + 1) % len(self.items)
             elif near(157, 40):
                 self.amount += 1
+            elif near(78, 126):
+                self.stage = None
             elif near(-72, 116):
                 self.given.append((self.items[self.at], self.amount))
                 self.stage, self.lines = "thanks", 3
@@ -565,13 +568,14 @@ def test_prints_a_sticker_with_the_chosen_egg(make_game):
     assert m.spent == ["gold"] and task.enabled(m.game) and not task.due(m.game)
 
 
-def test_no_egg_left_or_still_cooling_down(make_game):
+@pytest.mark.parametrize("eggs,cooldown", [(("basic",), False), (("gold",), True)])
+def test_no_egg_left_or_still_cooling_down(make_game, clock, eggs, cooldown):
+    """The printer's button looks the same for both, so it's asked again later."""
     task = machines.StickerPrinterTask()
-    m = sticker(make_game, task, sticker_printer="gold", eggs=("basic",))
-    assert m.spent == [] and not task.enabled(m.game)
-    task = machines.StickerPrinterTask()
-    m = sticker(make_game, task, sticker_printer="gold", eggs=("gold",), cooldown=True)
-    assert m.spent == [] and task.enabled(m.game)
+    m = sticker(make_game, task, sticker_printer="gold", eggs=eggs, cooldown=cooldown)
+    assert m.spent == [] and task.enabled(m.game) and not task.due(m.game)
+    clock.t += 3601
+    assert task.due(m.game)
 
 
 @pytest.mark.parametrize("mode,stickers,tickets,spent", [
@@ -635,6 +639,7 @@ def test_looks_at_every_shrine_item_without_donating(make_game, caplog, monkeypa
     monkeypatch.setattr(machines.WindShrineTask, "items", first(constants.SHRINE_ITEMS, 5))
     shrine = Shrine(make_game, Config())
     look_at(shrine, machines.WindShrineTask(), caplog)
+    assert shrine.stage is None             # its window is closed again
     assert shrine.given == [] and "5 of 5 items known" in caplog.text
 
 
