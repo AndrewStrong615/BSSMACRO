@@ -62,6 +62,10 @@ HIVE_PAD_TILES = 2.0          # from the hive wall out onto its pad
 HIVE_PROMPT_TILES = 3.8
 HIVE_ROW_TILES = HIVE_SPACING_TILES * HIVE_COUNT      # from the ramp end to past hive 6
 FIND_TRIES = 3                # walks along the row to see which hive is ours
+# Further than this share of a hive from the middle of any, a reading is walked again.
+# Live (Dec 25) 45.7 tiles, half a tile past the line from hive 5 to 6, was taken for 6;
+# the start before had read 39.0 for the same hive. Hive 2 read 12 to 15 in earlier laps.
+HIVE_DOUBT = 0.3
 HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
 # From the spawn pad to each hive's pad, facing the hives: keys and tiles (Natro's slotMove).
 SPAWN_TO_HIVE = (
@@ -1157,6 +1161,7 @@ class Game:
             return n * 4.0 / speed
 
         self.status("Finding our hive")
+        doubtful: list[tuple[float, int]] = []      # how far from the slot, and the slot
         for _ in range(FIND_TRIES):
             self.start_from_hive()
             with self._walking():
@@ -1167,19 +1172,28 @@ class Game:
                 walked = self._tiles_to_our_prompt()
             if walked is None:
                 continue
-            slot = min(HIVE_COUNT, max(1, round(
-                (walked - HIVE_PROMPT_TILES) / HIVE_SPACING_TILES) + 1))
             log.info("Our prompt showed %.1f tiles from the ramp end.", walked)
-            if slot != self.cfg.reconnect.hive_slot:
-                log.info("Found our own hive at hive %d (the setting said %d); using %d.",
-                         slot, self.cfg.reconnect.hive_slot, slot)
-            else:
-                log.info("Found our own hive at hive %d.", slot)
-            self.cfg.reconnect.hive_slot = slot
-            self.reset_character()
-            return True
+            at = (walked - HIVE_PROMPT_TILES) / HIVE_SPACING_TILES + 1
+            slot = min(HIVE_COUNT, max(1, round(at)))
+            seen_before = any(slot == other for _, other in doubtful)
+            doubtful.append((abs(at - slot), slot))
+            if abs(at - slot) <= HIVE_DOUBT or seen_before:
+                return self._our_hive_is(slot)
+            log.info("That's between two hives; walking it again.")
+        if doubtful:
+            return self._our_hive_is(min(doubtful)[1])
         log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
                     self.cfg.reconnect.hive_slot)
+        self.reset_character()
+        return True
+
+    def _our_hive_is(self, slot: int) -> bool:
+        if slot != self.cfg.reconnect.hive_slot:
+            log.info("Found our own hive at hive %d (the setting said %d); using %d.",
+                     slot, self.cfg.reconnect.hive_slot, slot)
+        else:
+            log.info("Found our own hive at hive %d.", slot)
+        self.cfg.reconnect.hive_slot = slot
         self.reset_character()
         return True
 

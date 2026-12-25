@@ -37,7 +37,7 @@ import numpy as np
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core import buffs, vision
+from ..core import blooms, buffs, vision
 from ..core.buffs import SpeedBuffs
 from ..core.control import Control
 from ..core.input import FakeInput
@@ -103,6 +103,9 @@ class World:
     ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
     ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
     ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
+    # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
+    blooms: float = 0.0             # first blooms a minute; each that pops grows the next
+    lobs: float = 0.0               # share of the tokens taken that lob another one
 
     @classmethod
     def live(cls, **changes) -> "World":
@@ -159,6 +162,12 @@ class Score:
     rings: int = 0                  # rings we were on
     stack_seconds: float = 0.0      # stacks of Precision times how long we had them
     ten_seconds: float = 0.0        # seconds with all ten
+    blooms: int = 0                 # that stood in the field
+    popped: int = 0
+    petals: int = 0                 # let fly
+    petals_caught: int = 0
+    lobs: int = 0                   # thrown
+    lobs_caught: int = 0
     astray: int = 0                 # walks home begun from the wrong spot
     story: list = field(default_factory=list)       # what went wrong, trip by trip
 
@@ -198,7 +207,9 @@ class Score:
                 f"{self.turns / minutes:9.0f} {self.backs / minutes:9.0f} {self.sets / minutes:8.1f} "
                 f"{self._share(self.full_sets, self.sets):8.0f}% {self._share(self.marks, self.sets):5.0f}% "
                 f"{self.stack_seconds / max(self.seconds, 1e-9):10.1f} "
-                f"{self._share(self.ten_seconds, self.seconds):6.0f}%")
+                f"{self._share(self.ten_seconds, self.seconds):6.0f}%"
+                + (f"   popped {self.popped}/{self.blooms}, petals {self.petals_caught}/{self.petals}, "
+                   f"lobs {self.lobs_caught}/{self.lobs}" if self.blooms or self.lobs else ""))
 
     def line(self) -> str:
         return (f"{self.right_tokens:5.0f}% {self.sees:5.0f}% {self.takes:5.0f}% "
@@ -685,10 +696,12 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
 
         trip = gather.GatherTrip
         fields = dict(constants.FIELDS)
+        signs = blooms.find_blooms if not world.blooms else pretend.air.signs
         if world.land:
             fields[name] = fields[name] | {"arrive": pretend.land.start}
         with _patched(constants, FIELDS=fields), \
                 _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
+                _patched(blooms, find_blooms=signs), \
                 _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):

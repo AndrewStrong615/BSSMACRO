@@ -125,6 +125,11 @@ class AIGatherSettings:
     # Walk over the Precise Bee's rings: all three for a stack of Precision, up
     # to ten; then only the purple one, for a Precise Mark.
     precise: bool = True
+    # Pop the blooms that stand in the field and catch the petals they let fly,
+    # and catch lobs, the tokens that abilities throw through the air. Both are
+    # gone once they land, so they come right after Token Links.
+    blooms: bool = True
+    lobs: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
@@ -153,6 +158,7 @@ class AIGatherSettings:
         "target practice": 200, "precise mark": 200, "token link": 150,
         "blue boost": 100, "red boost": 100, "bear morph": 99, "focus": 95, "haste": 90,
         "coconut": 90, "inspire": 110, "baby love": 140, "melody": 120, "bomb": 60, "bubble": 50,
+        "lob": 145, "petal": 142, "bloom": 125,
         "honey": 40, "flame": 40, "treat": 35, "generic": 10,
     })
     # Raise what top players of your hive colour go for (tokens.HIVE_PRIORITY),
