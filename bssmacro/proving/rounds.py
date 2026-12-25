@@ -371,8 +371,8 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
             if results.get(name) != "not tried":
                 return
             results[name] = ("missed" if "missed stops" in new else
-                             "looked" if f"looked at {name}" in new else
                              "failed" if any(k.endswith("(failed)") for k in new) else
+                             "looked" if f"looked at {name}" in new else
                              "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
                                            or k == f"memory {name.removesuffix(' memory match')}"
                                            for k in new) else "nothing to do")

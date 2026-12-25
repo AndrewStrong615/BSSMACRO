@@ -61,19 +61,19 @@ class ItemsTask(TimedRouteTask):
         """Click the arrow to the next item."""
         raise NotImplementedError
 
-    def _which(self, game: "Game") -> list[str]:
-        """The items whose picture shows; one, if all is well."""
+    def _shows(self, frame, game: "Game", item: str) -> bool:
+        """Whether the window shows the picture of this item."""
         raise NotImplementedError
 
     def look(self, game: "Game") -> None:
         """Leaf through every item once: do we know each by its picture?"""
         known = set()
         for n in range(len(self.items) + 4):
-            shows = self._which(game)
+            frame = game.grab()
+            shows = [item for item in self.items if self._shows(frame, game, item)]
             known.update(shows)
             log.info("The %s's item %d looks like: %s.", self.item, n + 1,
                      ", ".join(shows) or "nothing we know")
-            frame = game.grab()
             h, w = frame.shape[:2]
             game._save_debug_frame(frame[h // 2 - 300:h // 2 + 300, w // 2 - 350:w // 2 + 350],
                                    f"look_{self.item}_{n + 1:02d}")
@@ -108,11 +108,11 @@ class BlenderTask(ItemsTask):
         r = game.screen.rect
         return r.width // 2 + x, int(0.48 * r.height) + y
 
-    def _see(self, game: "Game", name: str, variation: int = 2, order: int = 1,
-             size: tuple[int, int] = (550, 400)) -> bool:
+    def _see(self, game: "Game", name: str, size: tuple[int, int] = (550, 400),
+             frame=None) -> bool:
         x, y = self._at(game, -275, -220)
-        return pictures.find(game.grab(), name, variation,
-                             (x, y, x + size[0], y + size[1]), order) is not None
+        return pictures.alike(game.grab() if frame is None else frame, name,
+                              (x, y, x + size[0], y + size[1])) is not None
 
     def _retry_in(self, game: "Game", seconds: int) -> bool:
         game.state.data["blender seconds"] = seconds
@@ -127,13 +127,13 @@ class BlenderTask(ItemsTask):
 
     def _blend(self, game: "Game") -> bool:
         press_e(game)
-        if self._see(game, "CancelCraft", order=7):
+        if self._see(game, "CancelCraft"):
             menus.click(game, *self._at(game, 230, 130))
             game.control.sleep(0.3)
-        if self._see(game, "EndCraftR", 3):
+        if self._see(game, "EndCraftR"):
             log.info("The blender is still busy.")
             return self._retry_in(game, self.IN_USE_AGAIN)
-        if self._see(game, "EndCraftG", 4):         # done: this hands it over
+        if self._see(game, "EndCraftG"):         # done: this hands it over
             menus.click(game, *self._at(game, -120, 120))
         game.control.sleep(0.8)
         for i, slot in self.to_do(game):
@@ -153,7 +153,7 @@ class BlenderTask(ItemsTask):
             game.control.sleep(0.2)
             menus.click(game, *self._at(game, 70, 130))
             game.control.sleep(0.6)
-            if not self._see(game, "EndCraftR", 3):
+            if not self._see(game, "EndCraftR"):
                 log.warning("Told the blender to make %d %s, but it isn't working on it.",
                             slot.amount, slot.item)
                 return self._retry_in(game, self.FAILED_AGAIN)
@@ -167,22 +167,19 @@ class BlenderTask(ItemsTask):
     def _next(self, game: "Game") -> None:
         menus.click(game, *self._at(game, 230, 110))
 
-    def _shows(self, game: "Game", item: str) -> bool:
-        return self._see(game, f"blender_{self.items[item]}", order=4, size=(170, 245))
-
-    def _which(self, game: "Game") -> list[str]:
-        return [item for item in self.items if self._shows(game, item)]
+    def _shows(self, frame, game: "Game", item: str) -> bool:
+        return self._see(game, f"blender_{self.items[item]}", (170, 245), frame)
 
     def look(self, game: "Game") -> None:
         for name in ("CancelCraft", "EndCraftR", "EndCraftG"):
-            if self._see(game, name, 4):
+            if self._see(game, name):
                 log.info("The blender shows %s, so there's nothing to leaf through.", name)
                 return
         super().look(game)
 
     def _find(self, game: "Game", item: str) -> bool:
         for _ in range(MOST_ITEMS):
-            if self._shows(game, item):
+            if self._shows(game.grab(), game, item):
                 return True
             self._next(game)
             game.control.sleep(0.15)
@@ -250,12 +247,8 @@ class WindShrineTask(ItemsTask):
 
     def _shows(self, frame, game: "Game", item: str) -> bool:
         x, y = self._at(game, -250, -100)
-        return pictures.find(frame, f"shrine_{self.items[item]}", 2,
-                             (x, y, x + 500, y + 300), order=4) is not None
-
-    def _which(self, game: "Game") -> list[str]:
-        frame = game.grab()
-        return [item for item in self.items if self._shows(frame, game, item)]
+        return pictures.alike(frame, f"shrine_{self.items[item]}",
+                              (x, y, x + 500, y + 300)) is not None
 
     def look(self, game: "Game") -> None:
         self._ask(game)
@@ -321,7 +314,7 @@ class StickerPrinterTask(StickerTask):
 
     def _button(self, game: "Game", name: str) -> bool:
         x, y = self._at(game, 150, 160)
-        return pictures.find(game.grab(), name, 10, (x, y, x + 100, y + 60)) is not None
+        return pictures.alike(game.grab(), name, (x, y, x + 100, y + 60)) is not None
 
     def use(self, game: "Game") -> bool:
         egg = game.cfg.collect.sticker_printer
@@ -361,18 +354,12 @@ class StickerStackTask(StickerTask):
         """The time in "(15:00)": what one more sticker makes the boost last."""
         h, w = frame.shape[:2]
         x, y = w // 2 - 275, 4 * h // 10
-        end = pictures.find(frame, "digit_close", 20, (x + 275, y, x + 550, y + 45))
-        if end is None:
+        at = pictures.nearest(frame, "digit_close", (x + 275, y, x + 550, y + 45), last=True)
+        if at is None:
             return None
-        digits = {}
-        for n in range(10):
-            for at in pictures.find_all(frame, f"digit_{n}", 20,
-                                        (end[0] - 60, y, end[0], y + 45)):
-                digits.setdefault(at[0], str(n))
-        text = "".join(digits[k] for k in sorted(digits))
-        if len(text) != 4 or text[3] != "0":
-            return None
-        return 60 * int(text[:2]) + int(text[2:])
+        text = "".join(pictures.digit(frame, at[0] + left, at[1]) or "?"
+                       for left in (-36, -29, -15, -8))         # "(30:50)", 7 pixels each
+        return 60 * int(text[:2]) + int(text[2:]) if text.isdigit() and text[3] == "0" else None
 
     def _sticker(self, game: "Game", frame) -> tuple[int, int] | None:
         x, y = self._at(game, -275, 0)

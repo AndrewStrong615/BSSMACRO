@@ -8,6 +8,7 @@ how Roblox lays these windows out.
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -28,7 +29,6 @@ BAG_TOP = TOP + 150
 BAG_BOTTOM = 80                 # the bag ends this far above the window's bottom (live)
 BAG_X, BAG_GRAB_Y = 30, 24      # where to take hold of an item, from its row's top
 CLICK = 100                     # pixels the bag moves per click of the wheel (live)
-TEXT_VARIATION = 6              # some white pixels come out a shade darker (live)
 
 
 def click(game: "Game", x: float, y: float, settle: float = 0.15, times: int = 1,
@@ -61,6 +61,27 @@ def prompt_note(frame: np.ndarray) -> str | None:
                          (w // 2 - 200, TOP + 36, w // 2 + 200, 177)):
             return note
     return None
+
+
+def prompt_refuses(frame: np.ndarray) -> bool:
+    """Whether the box at the top is the red one: we're there, but can't use it now.
+    It's see-through; live over grey, sky and gold it is at least this red."""
+    middle = frame.shape[1] // 2
+    box = frame[64:119, middle - 174:middle + 174, :3].astype(np.int16)
+    if not box.size:
+        return False
+    r, g, b = box[..., 0], box[..., 1], box[..., 2]
+    red = (r > 120) & (r - g > 70) & (r - b > 60)
+    white = box.min(axis=-1) > 215          # its words
+    return red.mean() > 0.6 and 0.03 < white.mean() < 0.35
+
+
+TIME_LEFT = re.compile(r"\d+\s*[:.]\s*\d\d\s*\)?")
+
+
+def says_wait(text: str) -> bool:
+    """"Use the Wealth Clock (59:59)" (live), or the word itself."""
+    return "cooldown" in text.lower() or TIME_LEFT.search(text) is not None
 
 
 # ------------------------------------------------------------- menus and bag
@@ -178,11 +199,14 @@ def question(frame: np.ndarray, answer: str = "yes") -> tuple[int, int] | None:
     """Where the "yes" or "no" button of a question in mid-screen is."""
     h, w = frame.shape[:2]
     x, y = w // 2 - 250, h // 2 - 52
-    at = pictures.find(frame, answer, TEXT_VARIATION, (x, y, x + 500, y + 150),
-                       order=2 if answer == "yes" else 3)
+    at = pictures.alike(frame, answer, (x, y, x + 500, y + 150))
     if at is None:
         return None
     pw, ph = pictures.size(answer)
+    # The button left of its word is one even colour; white flowers aren't.
+    button = frame[at[1]:at[1] + ph, max(0, at[0] - 22):max(0, at[0] - 6), :3]
+    if not button.size or button.std(axis=(0, 1)).max() > 6 or button.min() > 200:
+        return None
     return at[0] + pw // 2, at[1] + ph // 2
 
 
@@ -237,23 +261,35 @@ def talk(game: "Game", most: int = 300) -> int:
     return clicks
 
 
-def close_windows(game: "Game") -> None:
+def window_x(frame: np.ndarray) -> tuple[int, int] | None:
+    """The middle of the X that closes a machine's window, if one is open."""
+    h, w = frame.shape[:2]
+    for middle, top in ((0.48, 220), (0.40, 178)):      # the machines', the stickers'
+        x, y = w // 2 - 275, int(middle * h) - top
+        at = pictures.alike(frame, "CloseGUI", (x - 15, y - 15, x + 85, y + 85))
+        if at:
+            return at[0] + 12, at[1] + 15
+    return None
+
+
+def close_windows(game: "Game", tries: int = 4) -> bool:
     """Leave no conversation, question, machine window or menu open, as Natro
-    makes sure of before a reset."""
+    makes sure of before a reset. False if one won't close."""
     talk(game)
     if press_no(game, 0):
         game.control.sleep(0.3)
-    for middle, top in ((0.48, 220), (0.40, 178)):      # the machines', the stickers'
-        frame = game.grab()
-        h, w = frame.shape[:2]
-        x, y = w // 2 - 275, int(middle * h) - top
-        at = pictures.find(frame, "CloseGUI", 5, (x, y, x + 70, y + 70))
-        if at:
-            click(game, at[0] + 12, at[1] + 15)
-            game.control.sleep(0.3)
+    x = window_x(game.grab())
+    while x and tries:
+        click(game, *x)
+        game.park_mouse()
+        game.control.sleep(0.5)
+        x, tries = window_x(game.grab()), tries - 1
+    if x:
+        log.warning("A window won't close.")
     game.close_reward_popup()
     close_menus(game)
     game.park_mouse()
+    return x is None
 
 
 def read_prompt(game: "Game") -> str:
