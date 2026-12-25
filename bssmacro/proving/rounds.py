@@ -31,8 +31,8 @@ from .. import constants
 from ..config import DATA_DIR, ROOT, Config, FieldSlot
 from ..core.vision import cv2
 from ..engine import Engine
+from ..questdata import GIVERS
 from ..state import State
-from ..tasks.quests import GIVERS
 from .scoreboard import Failure, Scoreboard, Scorer
 
 log = logging.getLogger(__name__)
@@ -73,8 +73,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
     c.blender, c.wind_shrine, c.ant_challenge = [], [], False
     c.mondo = c.sticker_printer = c.sticker_stack = "off"
     cfg.planters.enabled = cfg.vichop.enabled = False
-    for name in ("polar_bear", "bucko_bee", "riley_bee", "black_bear", "brown_bear", "honey_bee",
-                 "follow_quests"):
+    for name in (*GIVERS, "do_quests"):
         setattr(cfg.quests, name, False)
     cfg.training.auto_tune = False
     if minutes <= SHORT_MINUTES:

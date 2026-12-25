@@ -199,6 +199,8 @@ def test_reads_the_names_in_a_live_bag():
 class Bag(Window):
     """A bag of ``rows`` items, one of them the one we look for."""
 
+    NAME = "bag_Gumdrops"
+
     def __init__(self, make_game, rows=30, item=20, asks=False):
         self.open, self.rows, self.item, self.asks = False, rows, item, asks
         self.top, self.used, self.asking = 0, 0, False
@@ -215,7 +217,7 @@ class Bag(Window):
             if y < menus.BAG_TOP or y + 80 > H - menus.BAG_BOTTOM:
                 continue
             frame[y:y + 32, 96:306] = bag.HEAD
-            pictures.draw(frame, "bag_Gumdrops" if row == self.item else "bag_CandyPlanter",
+            pictures.draw(frame, self.NAME if row == self.item else "bag_CandyPlanter",
                           98, y + 2)
 
     def clicked(self, x, y):
@@ -251,6 +253,51 @@ def test_drags_until_the_game_asks(make_game):
     assert menus.find_item(window.game, "Gumdrops", direction="up", prescroll=4)
     assert menus.drag_until_asked(window.game, "Gumdrops")
     assert window.used == 2
+
+
+class Fruit(Bag):
+    """Dropping a fruit on a bee opens a window with Feed and how many."""
+
+    NAME = "bag_Blueberry"
+
+    def __init__(self, make_game, feeds=True, **k):
+        self.feeds, self.feeding, self.clicks, self.typed = feeds, False, [], ""
+        super().__init__(make_game, **k)
+
+    def paint(self, frame):
+        super().paint(frame)
+        if self.feeding:
+            pictures.draw(frame, "feed", 54 * W // 100 - 200, 46 * H // 100)
+
+    def dragged(self, start, end):
+        if (start[1] - menus.BAG_TOP + self.top) // PITCH == self.item \
+                and abs(end[1] - 0.41 * H) < 20:
+            self.used += 1
+            self.feeding = self.feeds and self.used >= 2
+
+    def clicked(self, x, y):
+        super().clicked(x, y)
+        if self.feeding:
+            self.clicks.append((x - (54 * W // 100 - 200), y - 46 * H // 100))
+
+    def pressed(self, key):
+        self.typed += key
+
+
+def test_feeds_as_many_as_asked(make_game):
+    window = Fruit(make_game)
+    assert menus.feed(window.game, "Blueberry", 25)
+    window.frame()
+    assert window.used == 2 and window.typed == "25"
+    many, feed = window.clicks
+    assert abs(many[0] - 140) < 3 and abs(many[1] - 5) < 3
+    assert 10 < feed[0] < 50 and 3 < feed[1] < 17
+
+
+def test_no_window_to_feed_is_said(make_game):
+    window = Fruit(make_game, feeds=False)
+    assert not menus.feed(window.game, "Blueberry", 25) and window.typed == ""
+    assert not menus.feed(Fruit(make_game, item=99).game, "Blueberry", 25)
 
 
 class Asks(Window):

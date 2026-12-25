@@ -21,7 +21,7 @@ from ..engine import Engine
 from ..hotkeys import start_hotkeys
 from . import theme as T
 from . import widgets as W
-from .pages import GatherPage, HomePage, LogPage, Page, SettingsPage, _hm
+from .pages import GatherPage, HomePage, LogPage, Page, QuestsPage, SettingsPage, _hm
 from .planters import PlantersPage
 
 # (section, [(page key, sidebar label, config attr or None, subtitle)])
@@ -37,7 +37,7 @@ NAV = [
     ("Collect", [
         ("collect", "Stops & bugs", "collect", "Things to collect, use and play between trips."),
         ("planters", "Planters", None, ""),
-        ("quests", "Quests", "quests", "Quest givers to visit."),
+        ("quests", "Quests", "quests", "Bears and bees whose quests to do."),
     ]),
     ("Online", [
         ("vichop", "Vic hop", "vichop", "Hop servers to fight Vicious Bee."),
@@ -194,7 +194,8 @@ class App:
             else:
                 text, attr, sub = next((t, a, s) for _, items in NAV
                                        for k, t, a, s in items if k == key)
-                page = SettingsPage(self, self.main, text, attr, sub)
+                kind = QuestsPage if key == "quests" else SettingsPage
+                page = kind(self, self.main, text, attr, sub)
             self.pages[key] = page
         return self.pages[key]
 

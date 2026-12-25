@@ -87,7 +87,10 @@ def is_mobs(frame: np.ndarray, bar: Bar) -> bool:
     words = frame[bar.y:bar.y + bar.height, bar.x:bar.x + bar.width].min(axis=2) >= 170
     words = cv2.resize(words.astype(np.uint8) * 255, (round(bar.width * HP_ROWS / bar.height), HP_ROWS),
                        interpolation=cv2.INTER_AREA)
-    match = cv2.matchTemplate(words, pictures.load("bar_hp")[0][..., 0], cv2.TM_CCOEFF_NORMED)
+    hp = pictures.load("bar_hp")[0][..., 0]
+    if words.shape[0] < hp.shape[0] or words.shape[1] < hp.shape[1]:
+        return False                            # no room for it: half hidden, or no bar at all
+    match = cv2.matchTemplate(words, hp, cv2.TM_CCOEFF_NORMED)
     return bool(np.nan_to_num(match).max() >= HP_MATCH)
 
 

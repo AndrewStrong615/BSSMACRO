@@ -111,7 +111,7 @@ def required_routes(cfg: Config) -> list[str]:
         pl = cfg.planters
         names += [f"planter_{t.field}" for c in pl.cycles for t in c.tracks] \
             if pl.mode == "manual" else [f"planter_{f}" for f, on in pl.allowed_fields.items() if on]
-    from .tasks.quests import GIVERS
+    from .questdata import GIVERS
 
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
     if cfg.vichop.enabled:
@@ -324,6 +324,37 @@ def cmd_stops(args) -> int:
     return 0 if all(came in fine for came in results.values()) else 1
 
 
+def cmd_quests(args) -> int:
+    """Open the quest log, say what it asks, and close it. Uses nothing."""
+    from .core.control import Control
+    from .engine import Engine
+    from .questdata import GIVERS
+    from .tasks import quests
+
+    cfg = Config.load(args.preset)
+    # With a factory it starts no live view or Discord bot.
+    game = Engine(cfg, game_factory=lambda *_: None)._make_game(cfg, Control())
+    if not game.focus_roblox():
+        print("Roblox window not found. Open the game first.")
+        return 1
+    start = time.monotonic()
+    found = quests.LogReader().read(game, list(GIVERS))
+    if found is None:
+        print(f"Couldn't read the quest log. If a picture was taken, it's in {game.debug_dir}.")
+        return 1
+    for quest in found.values():
+        print(f"{quest.giver.replace('_', ' ').title()}: {quest.name}")
+        for ask in quest.objectives:
+            print(f"  [{'x' if ask.done else ' '}] {ask}")
+    print("No quest from: " + (", ".join(g.replace("_", " ") for g in GIVERS if g not in found)
+                               or "nobody"))
+    # Of the givers that are switched on, in the order the macro does them.
+    ours = [found[g] for g in quests.switched_on(game) if g in found]
+    print(f"Next field: {quests.field_wanted(game, ours) or 'your own'}. "
+          f"Took {time.monotonic() - start:.0f} s.")
+    return 0
+
+
 def cmd_scoreboard(args) -> int:
     """Score a round from its log: pass or fail per field, worst first."""
     from .proving.scoreboard import score_log
@@ -487,6 +518,7 @@ def main(argv: list[str] | None = None) -> int:
     stp.add_argument("--minutes", type=float, default=30.0, help="stop after this long at the latest")
     stp.add_argument("--look", action="store_true", help="for the blender, wind shrine, sticker "
                      "printer and sticker stack: open, take pictures and close, using nothing")
+    sub.add_parser("quests", help="read the quest log, live, and say what your quests ask")
     sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
     sco.add_argument("log", help="a log file, or a folder in data/rounds")
     sco.add_argument("fields", nargs="*", help="the fields the round was for (default: all 17)")
@@ -509,6 +541,7 @@ def main(argv: list[str] | None = None) -> int:
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
                 "replay": cmd_replay, "round": cmd_round, "stops": cmd_stops, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
+                "quests": cmd_quests,
                 "cases": cmd_cases, "release": cmd_release,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)

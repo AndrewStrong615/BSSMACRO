@@ -15,6 +15,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 import yaml
 
 from .planterdata import FIELD_PLANTERS, PLANTERS
+from .questdata import GIVERS
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ RETIRED = {
     "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
     "PlanterSettings": {"planters"},
+    "QuestSettings": {"follow_quests"},
 }
 
 # Natro Macro's nectar settings per hive colour (nm_NectarPreset, GPL-3.0): the
@@ -322,11 +324,16 @@ class QuestSettings:
     black_bear: bool = False
     brown_bear: bool = False
     honey_bee: bool = False
-    visit_minutes: int = 20
-    # Read the quest book every read_minutes and gather where the first
-    # unfinished objective needs pollen (its field, or a field of its colour).
-    follow_quests: bool = False     # opt in, like Revolution: it overrides your field rotation
-    read_minutes: int = 10
+    do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
+    gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
+    gather_minutes: float = 5.0     # longest trip to a field a quest asks for
+    use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
+    feed_bees: bool = False         # feed the fruit a quest asks for. Uses your blueberries and strawberries
+    read_minutes: float = 5.0       # how often to read the quest log
+    visit_minutes: int = 20         # how often to visit the givers when the quest log isn't read
+    # Higher goes first.
+    priority: dict[str, int] = field(default_factory=lambda: {
+        g.replace("_", " "): 0 for g in GIVERS})
 
 
 @dataclass

@@ -142,9 +142,20 @@ quests:
   black_bear: false
   brown_bear: false
   honey_bee: false
+  do_quests: true
+  gather_interrupt: false
+  gather_minutes: 5.0
+  use_ant_passes: false
+  feed_bees: false
+  read_minutes: 5.0
   visit_minutes: 20
-  follow_quests: false
-  read_minutes: 10
+  priority:
+    polar bear: 0
+    black bear: 0
+    bucko bee: 0
+    riley bee: 0
+    brown bear: 0
+    honey bee: 0
 vichop:
   enabled: false
   fields:
