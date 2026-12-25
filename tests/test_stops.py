@@ -387,9 +387,9 @@ def test_plays_the_live_board(make_game, turns, pairs):
 
 
 def test_a_board_without_a_pair_is_played_too(make_game, monkeypatch):
-    match = LiveMatch(make_game, turns=1)
-    match.prizes = [LIVE_ITEMS[i % 2] for i in range(16)]
-    order = iter([0, 1])            # an enzyme, then a gumdrop
+    match = LiveMatch(make_game, turns=3)
+    match.prizes[:6] = LIVE_ITEMS
+    order = iter(range(6))          # three turns, six different prizes
     monkeypatch.setattr(Board, "_fresh", lambda self, but=None: next(order))
     with_route(match.game, "memory_normal")
     MemoryMatchTask("normal").run(match.game)
