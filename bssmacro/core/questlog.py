@@ -2,8 +2,10 @@
 
 Natro Macro (GPL-3.0, nm_PolarQuestProg) knows the places in pixels at 100%
 display scale: titles are 30 high, bars 40, with 10 of the log's own blue
-between them. A bar is red until its objective is done, and fills with green
-from the left; once it's done all of it is another green.
+between them. Our pictures of Dec 25 agree, and show what Natro doesn't say:
+between two quests the log is see-through; a bar is red, and fills with green
+from the left as its objective gets done; and once it's done, its green keeps
+changing, from yellowish to bluish and from pale to dark.
 """
 
 from __future__ import annotations
@@ -13,12 +15,13 @@ from dataclasses import dataclass, field
 import numpy as np
 
 PANEL = slice(20, 290)                      # across: inside every title and bar
-TOP = 172                                   # below the menu's icons
+SIDE = slice(6, 14)                         # left of the bars, but inside the titles
+END = slice(299, 303)                       # the right end of a bar, which turns green last
+TOP = 170                                   # below the menu's icons and the log's edge
+UNDER = 80                                  # rows of the window below the log
 BLUE = np.array([150, 195, 222])            # the log itself (Natro's questbargap)
 TITLE = np.array([229, 240, 247])
-TODO = (np.array([244, 108, 85]), np.array([110, 255, 96]))     # not begun, and begun
-DONE = np.array([130, 255, 135])            # live, Dec 21
-EDGE = 4                                    # rows of a bar above its words
+EDGE = 5                                    # rows of a bar above its words
 LEAST, MOST = 12, 60                        # rows of a title or bar
 
 
@@ -42,37 +45,47 @@ def _near(rows: np.ndarray, colour: np.ndarray, off: int = 12) -> np.ndarray:
     return (np.abs(rows.astype(np.int16) - colour) <= off).all(axis=-1)
 
 
-def _boxes(frame: np.ndarray) -> list[tuple[int, int]]:
-    """(top, bottom) of everything that isn't the log's own blue."""
-    blue = _near(frame[TOP:, PANEL, :3], BLUE).mean(axis=1) > 0.9
-    if not blue.any():
-        return []
-    ends = np.flatnonzero(np.diff(np.r_[False, ~blue, False].astype(np.int8)))
-    return [(int(a) + TOP, int(b) + TOP) for a, b in zip(ends[::2], ends[1::2]) if b - a >= LEAST]
+def _runs(rows: np.ndarray) -> list[tuple[int, int]]:
+    """(first, last + 1) of every stretch of True, in rows of the window."""
+    ends = np.flatnonzero(np.diff(np.r_[False, rows, False].astype(np.int8)))
+    return [(int(a) + TOP, int(b) + TOP) for a, b in zip(ends[::2], ends[1::2])]
+
+
+def _titles(frame: np.ndarray) -> list[tuple[int, int]]:
+    """(top, bottom) of the titles, from the top down. Next to the bars the log is
+    blue from one quest to the next: what isn't, is a title and the gap above it."""
+    side = frame[TOP:, SIDE, :3]
+    pale = _near(side, TITLE).mean(axis=1) > 0.9
+    out = []
+    for top, bottom in _runs(_near(side, BLUE).mean(axis=1) <= 0.9):
+        titles = [run for run in _runs(pale) if top <= run[0] < bottom
+                  and run[1] - run[0] >= LEAST]
+        if titles:
+            out.append(titles[0])
+        elif LEAST < bottom - top <= MOST:
+            out.append((top, bottom))       # Beesmas quests have titles in other colours
+        if bottom - top > MOST:
+            break                           # below the log
+    return out
 
 
 def entries(frame: np.ndarray) -> list[Entry]:
-    """The quests whose title shows, from the top down. A box cut off by the menu's
-    icons or the window's edge doesn't count."""
-    out: list[Entry] = []
-    for top, bottom in _boxes(frame):
-        if top == TOP:
-            continue
-        if bottom >= frame.shape[0]:
-            break
-        rows = frame[top + 1:top + 1 + EDGE, PANEL, :3]
-        if _near(rows, TITLE).mean() > 0.5:
-            out.append(Entry(top, bottom))
-            continue
-        red, begun, done = (_near(rows, c).mean() for c in (*TODO, DONE))
-        if red + begun + done > 0.5:
-            if out:                         # else its title is scrolled out of view
-                out[-1].bars.append(Bar(top, bottom, done=done > red + begun))
-        elif bottom - top <= MOST:
-            out.append(Entry(top, bottom))  # Beesmas quests have titles in other colours
-        else:
-            break                           # not the log any more
-    return out
+    """The quests whose title shows, from the top down. One cut off by the menu's
+    icons or the log's lower edge doesn't count."""
+    titles = _titles(frame)
+    out = [Entry(top, bottom) for top, bottom in titles]
+    blue = _near(frame[TOP:, END, :3], BLUE).mean(axis=1) > 0.9
+    for top, bottom in _runs(~blue):
+        above = [e for e in out if e.bottom < top]
+        if not above or not LEAST <= bottom - top <= MOST or \
+                any(top < e.bottom and bottom > e.top for e in out):
+            continue                        # its title is out of view, or it's no bar
+        red, green, blue_ = np.median(
+            frame[top + 1:top + 1 + EDGE, END, :3].reshape(-1, 3).astype(int), axis=0)
+        if max(red, green) > blue_ + 40:    # else something that isn't the log's
+            above[-1].bars.append(Bar(top, bottom, done=bool(green > red + 40)))
+    return [e for e in out if e.top > TOP
+            and _near(frame[e.bottom:e.bottom + 1, SIDE, :3], BLUE).any()]
 
 
 def shows(frame: np.ndarray) -> bool:

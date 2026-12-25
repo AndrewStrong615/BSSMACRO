@@ -231,7 +231,9 @@ def from_words(text: str) -> Objective:
 
 def amount(text: str, most: int) -> int | None:
     """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20."""
-    t = (text or "").replace(",", "")
+    # Windows reads "380,000,000" as "380.000.OOO".
+    t = re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
+               .replace("O", "0").replace("o", "0"), text or "")
     of = re.search(r"(\d+)\s*/\s*(\d+)", t)
     if of:
         left = int(of[2]) - int(of[1])

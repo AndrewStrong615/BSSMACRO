@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .. import constants, menus, questdata
-from ..core import pictures, priority, questlog
+from ..core import priority, questlog
 from ..questdata import GIVERS, Objective, Quest
 from .base import Task
 from .stops import arrive, press_e, reachable, wait_for_prompt
@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 SCROLL_AT = (30, 221)       # where Natro puts the mouse to scroll the log
 SCREENS = 25                # more than any log has
 TALLEST = 350               # rows of the longest quest: a title and six bars
-CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro)
+CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro; 100 live)
 NOTHING_NEW = 30 * 60       # s until we ask a giver again who had no new quest
 MISSED_AGAIN = 10 * 60
 FEED_MOST = 100             # Natro always feeds a hundred
@@ -65,7 +65,8 @@ class LogReader:
     def _leaf_through(self, game: "Game", givers: set[str]) -> dict[str, Quest] | None:
         quests: dict[str, Quest] = {}
         read_any, before = None, None
-        step = max(1, (game.screen.rect.height - questlog.TOP - TALLEST) // CLICK_MOST)
+        step = max(1, (game.screen.rect.height - questlog.TOP - questlog.UNDER
+                       - TALLEST) // CLICK_MOST)
         frame = self._scroll(game, 50)
         if not questlog.shows(frame):
             log.warning("The quest log is open, but doesn't look as it should.")
@@ -73,10 +74,11 @@ class LogReader:
             return None
         for _ in range(SCREENS):
             shown = questlog.entries(frame)
-            place = [(e.top, len(e.bars)) for e in shown]
-            end = before is not None and before[0] == place and pictures.same(
-                before[1], frame[questlog.TOP:, questlog.PANEL], 10)
             texts = self._read_titles(game, frame, shown)
+            # At the end the log stays where it is. (Pictures of it are never the
+            # same twice: finished bars change colour, and the gaps are see-through.)
+            place = [(e.top, len(e.bars), text) for e, text in zip(shown, texts)]
+            end = place == before
             for i, (entry, text) in enumerate(zip(shown, texts)):
                 read_any = read_any or bool(text)
                 title = questdata.read_title(text)
@@ -87,7 +89,7 @@ class LogReader:
                     quests[title[0]] = quest
             if end or givers <= set(quests):
                 break
-            before = place, frame[questlog.TOP:, questlog.PANEL].copy()
+            before = place
             frame = self._scroll(game, -step)
         if read_any is False:
             log.warning("Couldn't read any words in the quest log.")

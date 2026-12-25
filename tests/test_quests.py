@@ -1,5 +1,8 @@
 """Quests: read from a pretend quest log, done, and handed in."""
 
+from pathlib import Path
+
+import cv2
 import numpy as np
 import pytest
 
@@ -15,8 +18,12 @@ from bssmacro.tasks.gather import GatherTask
 from .test_stops import with_route
 from .window import H, Window
 
+DATA = Path(__file__).parent / "data"
 INK = (27, 42, 53)
-RED, BEGUN = questlog.TODO
+RED, BEGUN = (244, 108, 85), (110, 255, 96)
+DONE = [(111, 240, 140), (144, 234, 95), (137, 211, 118)]      # it keeps changing
+SKY = (112, 143, 142)                   # through the gaps between quests
+LOW = H - questlog.UNDER
 
 
 # ------------------------------------------------------------ what they ask
@@ -66,7 +73,8 @@ def test_bars_are_understood_by_their_words(text, do, what):
 
 
 @pytest.mark.parametrize("text,left", [("Feed 25 Blueberries. 5/25", 20), ("Feed 25 Blueberries", 25),
-                                       ("Feed 2,500 Blueberries", 100), ("Feed Blueberries", None)])
+                                       ("Feed 2,500 Blueberries", 100), ("Feed Blueberries", None),
+                                       ("Feed 1.OOO Strawberries. 98O/1.OOO", 20)])
 def test_how_much_to_feed(text, left):
     assert questdata.amount(text, 100) == left
 
@@ -81,7 +89,7 @@ class Log(Window):
     def __init__(self, make_game, entries, cfg=None, words=None):
         self.entries, self.open, self.at, self.reads = entries, False, 0, 0
         self.words = words or {}            # (title, bar) -> its words
-        self.texts, self.works = [], True
+        self.texts, self.works, self.looks = [], True, 0
         super().__init__(make_game, cfg)
         self.game.read_text = self.read
 
@@ -90,16 +98,20 @@ class Log(Window):
             self.open, self.at = not self.open, self.at
 
     def scrolled(self, clicks):
-        tall = sum(40 + 50 * len(bars) for _, bars in self.entries)
-        self.at = max(0, min(max(0, tall - 400), self.at - clicks * self.STEP))
+        tall = sum(50 + 50 * len(bars) for _, bars in self.entries)
+        self.at = max(0, min(max(0, tall + 20 - (LOW - 170)), self.at - clicks * self.STEP))
 
-    def _box(self, frame, y, high, colour, text):
+    def _inside(self, y, high):
+        """The rows of the window for ``high`` rows of the log, as far as they show."""
         y += 180 - self.at
-        inside = slice(max(172, y), max(172, y + high))
-        frame[inside, 6:304] = colour
+        return slice(max(170, min(y, LOW)), max(170, min(y + high, LOW)))
+
+    def _box(self, frame, y, high, colour, text, left=16):
+        frame[self._inside(y, high), left:304] = colour
+        y += 180 - self.at
         if text not in self.texts:
             self.texts.append(text)
-        if y >= 172 and y + high <= H:
+        if y >= 170 and y + high <= LOW:
             code = self.texts.index(text) + 256
             for bit in range(9):
                 if code >> bit & 1:
@@ -109,19 +121,21 @@ class Log(Window):
         if not self.open:
             return
         pictures.draw(frame, "questlog", 60, 100)
-        frame[172:, :310] = questlog.BLUE
+        self.looks += 1
+        frame[170:LOW, :306] = SKY
         y = 0
         for title, bars in self.entries:
-            self._box(frame, y, 30, questlog.TITLE, title)
+            frame[self._inside(y, 40 + 50 * len(bars)), :306] = questlog.BLUE
+            self._box(frame, y, 30, questlog.TITLE, title, left=0)
             y += 40
             for i, bar in enumerate(bars):
-                colour = questlog.DONE if bar == "done" else RED
+                colour = DONE[self.looks % 3] if bar == "done" else RED
                 self._box(frame, y, 40, colour, self.words.get((title, i), f"{title} {i}"))
                 if bar == "begun":
-                    top = max(172, y + 180 - self.at)
-                    part = frame[top:max(top, y + 220 - self.at), 6:200]
+                    part = frame[self._inside(y, 40), 16:200]
                     part[(part == RED).all(axis=-1)] = BEGUN
                 y += 50
+            y += 10
 
     def read(self, image, **_):
         self.reads += 1
@@ -158,6 +172,26 @@ def test_a_look_at_the_log(make_game):
                                                              [True, False, False, True]]
     log.open = False
     assert questlog.entries(log.frame()) == [] and not questlog.shows(log.frame())
+
+
+def real(name):
+    return cv2.imread(str(DATA / f"questlog_{name}.png"))[..., ::-1]
+
+
+def test_a_look_at_the_real_log():
+    """andrew's, Dec 25, at the top and at the end."""
+    def bars(frame):
+        return ["".join("x" if bar.done else "." for bar in e.bars) for e in questlog.entries(frame)]
+    assert bars(real("top")) == ["x", "x..", "...", "...xx", ".", "xxxxxx"]
+    assert bars(real("end")) == ["...xx", ".", "xxxxxxxx.", "xxx.x"]
+
+
+def test_the_real_quests_ask_what_their_bars_say():
+    titles = ["Black Bear: Just Blue", "Brown Bear: Red-Stump-Mush", "Riley Bee: Petals",
+              "Bucko Bee: Tour", "Polar Bear: Prickly Pears"]
+    asked = [questdata.from_name(*questdata.read_title(t)) for t in titles]
+    assert [len(a) for a in asked] == [len(e.bars) for e in questlog.entries(real("top"))[:5]]
+    assert [o.what for o in asked[1]] == ["red", "stump", "mushroom"]
 
 
 def test_reads_the_whole_log_and_closes_it(make_game):
