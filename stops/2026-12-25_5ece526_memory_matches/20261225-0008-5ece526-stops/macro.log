@@ -1,0 +1,31 @@
+00:08:28 INFO    Stops on 5ece526: normal memory match
+00:08:29 INFO    Resetting to hive
+00:08:43 INFO    Facing the hive (hive score 0.26 before turning, 0.04 after)
+00:08:45 INFO    Already have a hive; finding which one along the row.
+00:08:45 INFO    Finding our hive
+00:08:45 INFO    Still at our hive since the last reset.
+00:08:45 DEBUG   Speed buffs: haste 7, walking x1.70
+00:08:51 INFO    Our prompt showed 15.7 tiles from the ramp end.
+00:08:51 INFO    Found our own hive at hive 2.
+00:08:51 INFO    Resetting to hive
+00:09:04 INFO    Facing the hive (hive score 0.27 before turning, 0.03 after)
+00:09:07 DEBUG   Running <MemoryMatchTask normal memory match>
+00:09:07 INFO    Still at our hive since the last reset.
+00:09:07 INFO    Travelling: memory_normal (cannon)
+00:09:07 DEBUG   Speed buffs: haste 0, walking x1.00
+00:09:12 INFO    At the cannon (try 1).
+00:09:24 INFO    Using the normal memory match
+00:09:30 DEBUG   Memory match turn 1: tile 4 (RoyalJelly) and tile 15 (Ticket).
+00:09:34 DEBUG   Memory match turn 2: tile 6 (MicroConverter) and tile 14 (RoyalJelly).
+00:09:38 DEBUG   Memory match turn 3: tile 4 (RoyalJelly) and tile 14 (RoyalJelly), a pair.
+00:09:42 DEBUG   Memory match turn 4: tile 13 (Blueberry) and tile 1 (MagicBean).
+00:09:45 DEBUG   Memory match turn 5: tile 9 (Pineapple) and tile 2 (MagicBean).
+00:09:49 DEBUG   Memory match turn 6: tile 1 (MagicBean) and tile 2 (MagicBean), a pair.
+00:09:52 INFO    Played the normal memory match: 2 pairs in 8 tiles seen. Won: MagicBean, RoyalJelly.
+00:09:53 INFO    Resetting to hive
+00:10:04 INFO    Facing the hive (hive score 0.00 before turning, 0.11 after)
+00:10:04 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+00:10:05 INFO    Resetting to hive
+00:10:18 INFO    Facing the hive (hive score 0.26 before turning, 0.08 after)
+00:10:19 INFO    Stop normal memory match: used
+00:10:19 INFO    Stopped by user
