@@ -62,22 +62,42 @@ class AntPassTask(DispenserTask):
     """Pick up an ant pass and, if asked, use one on the Ant Challenge."""
 
     FIGHT_SECONDS = 300
+    QUEST = "quest ants"            # a quest wants ants (see quests.timers_wanted)
+    NEXT_FIGHT, NEXT_PASS = 5 * 60, 2 * 60 * 60
+
+    def __init__(self, item: str):
+        super().__init__(item)
+        self.quest_again = 0.0      # when to try for a quest next
+
+    def _for_quest(self, game: "Game") -> bool:
+        return self.QUEST in game.quest_timers and game.control.now() >= self.quest_again
+
+    def wanted(self, game: "Game") -> bool:
+        return super().wanted(game) or self._for_quest(game)
+
+    def due(self, game: "Game") -> bool:
+        return self._for_quest(game) or super().due(game)
 
     def after(self, game: "Game", found: str) -> None:
-        if found == "missed":
-            return
-        if game.cfg.collect.ant_challenge:
-            self.challenge(game)
+        for_quest = self.QUEST in game.quest_timers
+        fought = False
+        if found != "missed" and (game.cfg.collect.ant_challenge or for_quest):
+            fought = self.challenge(game)
         elif found == "full":
             self.again_in(game, FULL_AGAIN)
+        if for_quest:
+            self.quest_again = game.control.now() + (self.NEXT_FIGHT if fought or found == "missed"
+                                                     else self.NEXT_PASS)
+            game.state.mark(self.QUEST)
 
-    def challenge(self, game: "Game") -> None:
+    def challenge(self, game: "Game") -> bool:
+        """Fight the ants with a pass. False if we couldn't start."""
         game.walk_steps([("wd", 12), ("w", 4)])
         game.control.sleep(0.5)
         if not wait_for_prompt(game):
             log.info("Can't start the Ant Challenge: %s.",
                      menus.prompt_note(game.grab()) or "no E to press")
-            return
+            return False
         game.status("Ant Challenge")
         press_e(game)
         game.inp.press(str(game.cfg.gather.sprinkler_slot))
@@ -94,6 +114,7 @@ class AntPassTask(DispenserTask):
                 game.control.sleep(1.0)
         finally:
             game.inp.mouse_up()
+        return True
 
 
 class BoosterTask(TimedRouteTask):
@@ -104,7 +125,8 @@ class BoosterTask(TimedRouteTask):
     MISSED_AGAIN = 20 * 60          # Natro comes back this soon after a miss
 
     def wanted(self, game: "Game") -> bool:
-        return game.cfg.collect.field_boosters.get(self.item, False)
+        return (game.cfg.collect.field_boosters.get(self.item, False)
+                or self.key in game.quest_timers)
 
     def after(self, game: "Game", found: str) -> None:
         if found == "missed":

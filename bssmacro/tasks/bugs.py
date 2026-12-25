@@ -102,7 +102,7 @@ class BugRunTask(Task):
 
     def _wanted(self, game: "Game") -> list[str]:
         return [mob for mob, on in game.cfg.collect.bug_runs.items()
-                if on and self._spots(game, [mob])]
+                if (on or f"mob:{mob}" in game.quest_timers) and self._spots(game, [mob])]
 
     def _due(self, game: "Game") -> list[str]:
         return [mob for mob in self._wanted(game) if game.state.ready(
@@ -110,6 +110,10 @@ class BugRunTask(Task):
 
     def enabled(self, game: "Game") -> bool:
         return bool(self._wanted(game))
+
+    def interrupts(self, game: "Game") -> bool:
+        return game.cfg.quests.gather_interrupt and any(
+            f"mob:{mob}" in game.quest_timers for mob in self._due(game))
 
     def due(self, game: "Game") -> bool:
         return bool(self._due(game))

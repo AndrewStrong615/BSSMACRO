@@ -177,13 +177,14 @@ def find_item(game: "Game", name: str, direction: str = "down", prescroll: int =
     return None
 
 
-def drag_item(game: "Game", name: str) -> bool:
-    """Drag an item that is in view onto the middle of the window, which uses it."""
+def drag_item(game: "Game", name: str, down: float = 0.5) -> bool:
+    """Drag an item that is in view onto the middle of the window, which uses it.
+    ``down`` is how far down the window to let go, as a share of its height."""
     at = _in_view(game, name)
     if at is None:
         return False
     r = game.screen.rect
-    to = r.width // 2, r.height // 2
+    to = r.width // 2, int(r.height * down)
     game.inp.mouse_up()
     game.inp.move_mouse(r.left + at[0], r.top + at[1])
     game.control.sleep(0.05)
@@ -209,6 +210,44 @@ def drag_until_asked(game: "Game", name: str, tries: int = 10) -> bool:
             break
         dragged = True
     return dragged or question(game.grab(), "yes") is not None
+
+
+def _feed_button(frame: np.ndarray) -> tuple[int, int] | None:
+    h, w = frame.shape[:2]
+    x, y = 54 * w // 100 - 300, TOP + 46 * h // 100 - 59
+    return pictures.alike(frame, "feed", (x, y, x + 250, y + 100))
+
+
+def feed(game: "Game", name: str, many: int) -> bool:
+    """Feed so many of a fruit to the bee in the middle of the window, standing
+    in front of our hive (nm_Feed)."""
+    if find_item(game, name) is None:
+        return False
+    at = None
+    for attempt in range(10):
+        at = _feed_button(game.grab())
+        if at or not drag_item(game, name, 0.41 - 10 * attempt / game.screen.rect.height):
+            break
+        game.control.sleep(0.5)
+    for _ in range(20):
+        at = at or _feed_button(game.grab())
+        if at:
+            break
+        game.control.sleep(0.1)
+    if at is None:
+        log.warning("No window to feed the bees %s showed.", name)
+        game._save_debug_frame(game.grab(), "feed")
+        return False
+    click(game, at[0] + 140, at[1] + 5)         # how many
+    game.control.sleep(0.1)
+    for digit in str(many):
+        game.inp.press(digit)
+    game.control.sleep(1.0)
+    w, h = pictures.size("feed")
+    click(game, at[0] + w // 2, at[1] + h // 2)
+    game.control.sleep(0.5)
+    game.park_mouse()
+    return True
 
 
 # ----------------------------------------------------------- questions, talks
