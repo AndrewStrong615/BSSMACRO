@@ -712,6 +712,23 @@ def test_booster_without_a_readable_announcement_keeps_the_rotation(make_game, t
     assert game.boosted_field is None
 
 
+def test_a_boosted_stump_is_left_alone_because_its_way_home_empties_the_bag(make_game, tmp_path):
+    from bssmacro.tasks.collect import BoosterTask
+    from bssmacro.tasks.gather import GatherTask
+
+    routes = tmp_path / "routes"
+    routes.mkdir()
+    for name in ("booster_blue_field_booster", "hive_to_stump", "hive_to_bamboo", "hive_to_pine tree"):
+        (routes / f"{name}.yaml").write_text(f"name: {name}\nsteps: []\n")
+    game = Stop(partial(make_game, routes_dir=routes)).game
+    game.cfg.use_hive("blue")
+    game.cfg.collect.field_boosters["blue field booster"] = True
+    for announced, field in (("Stump Field", "pine tree"), ("Bamboo Field", "bamboo")):
+        game.read_text = lambda image, text=announced: f'Activated "{text} Boost"'
+        assert BoosterTask("blue field booster").use(game)
+        assert GatherTask().next_slot(game).name == field
+
+
 def test_booster_announcement_is_kept_while_the_first_read_is_slow(make_game):
     from bssmacro.tasks.collect import BoosterTask
 
