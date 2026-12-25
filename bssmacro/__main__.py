@@ -348,7 +348,9 @@ def cmd_quests(args) -> int:
             print(f"  [{'x' if ask.done else ' '}] {ask}")
     print("No quest from: " + (", ".join(g.replace("_", " ") for g in GIVERS if g not in found)
                                or "nobody"))
-    print(f"Next field: {quests.field_wanted(game, list(found.values())) or 'your own'}. "
+    # Of the givers that are switched on, in the order the macro does them.
+    ours = [found[g] for g in quests.switched_on(game) if g in found]
+    print(f"Next field: {quests.field_wanted(game, ours) or 'your own'}. "
           f"Took {time.monotonic() - start:.0f} s.")
     return 0
 
