@@ -39,9 +39,10 @@ def _spread(inked: np.ndarray, by: int) -> np.ndarray:
                    for y in range(2 * by + 1) for x in range(2 * by + 1)], axis=0)
 
 
-def likeness(seen: np.ndarray, picture: np.ndarray) -> float:
+def likeness(seen: np.ndarray, picture: np.ndarray, room: int = 1) -> float:
     """From 0 to 1: how much of the picture is in ``seen``, equally wide, and the
-    other way round; the lower of the two, at the height where they fit best."""
+    other way round; the lower of the two, at the height where they fit best.
+    ``room`` is how many pixels the picture's letters may be off: 2 if they're thinner."""
     seen = np.pad(seen, ((3, 3), (0, 0)))
     if not seen.any() or picture.shape[0] > seen.shape[0]:
         return 0.0
@@ -49,7 +50,6 @@ def likeness(seen: np.ndarray, picture: np.ndarray) -> float:
     for y in range(seen.shape[0] - picture.shape[0] + 1):
         laid = np.zeros_like(seen)
         laid[y:y + picture.shape[0]] = picture
-        # The pictures' letters can be thinner, so they need more room around them.
         best = max(best, min((near_seen * laid).sum() / laid.sum(),
-                             (_spread(laid, 2) * seen).sum() / seen.sum()))
+                             (_spread(laid, room) * seen).sum() / seen.sum()))
     return float(best)

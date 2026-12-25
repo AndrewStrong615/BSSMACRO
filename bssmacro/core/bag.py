@@ -44,7 +44,7 @@ def _alike(seen: np.ndarray, name: str) -> bool:
     picture = _picture(name)
     if not seen.size or abs(picture.shape[1] / seen.shape[1] - 1) > WIDER:
         return False
-    return letters.likeness(seen, letters.widen(picture, seen.shape[1])) >= ALIKE
+    return letters.likeness(seen, letters.widen(picture, seen.shape[1]), room=2) >= ALIKE
 
 
 def find(frame: np.ndarray, name: str, top: int = 0) -> int | None:
