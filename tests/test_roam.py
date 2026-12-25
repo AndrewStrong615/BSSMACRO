@@ -1329,3 +1329,26 @@ def test_it_turns_off_for_target_practice_or_a_link_at_once():
     target = _lying(r, "target practice", 0.0, 12.0)
     r._plan()
     assert r.goal is target
+
+
+def test_baby_love_that_still_runs_is_passed_over_for_a_honey_token():
+    from collections import Counter
+
+    from bssmacro.tasks.roam import Spot, Tally
+
+    clock = [100.0]
+    r = _walker(clock)
+    r.trip.skipped = Counter()
+
+    def spot(kind, x):
+        return Spot(x, 0.0, kind, 0.9, 99.0, 100.0, hits=3, counted=True, entry=Tally(x, 0.0, 100.0))
+
+    love, melody = spot("baby love", 20.0), spot("melody", 30.0)
+    honey = r._worth(spot("honey", 5.0))
+    assert r._worth(love) > 5 * honey and r._worth(melody) > 5 * honey
+    r.memory.spots = [love, melody]
+    r._took("token link")                           # took them both, wherever they lay
+    assert r._worth(love) < honey and r._worth(melody) < honey
+    assert r.trip.skipped == {"baby love adds little": 1, "melody adds little": 1}
+    clock[0] = 125.0
+    assert r._worth(love) > 5 * honey

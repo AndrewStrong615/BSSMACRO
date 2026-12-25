@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from bssmacro.core import vision
-from bssmacro.tasks.choose import Precision, Tours, walk
+from bssmacro.tasks.choose import Buffs, Precision, Tours, walk
 
 cv2 = pytest.importorskip("cv2")
 
@@ -376,3 +376,27 @@ def test_a_beam_without_a_throw_is_nothing():
     p = Precision()
     p.beam(20.0, 0.0, False, 10.0)
     assert not p.throws and not p.plan((0.0, 0.0), (0, 0), 50.0, 10.0)
+
+
+def test_a_buff_that_still_runs_isnt_worth_another_token():
+    b = Buffs("white")
+    assert not b.enough("baby love", 100.0) and not b.enough("honey", 100.0)
+    b.took("baby love", 100.0)
+    assert b.enough("baby love", 110.0) and not b.enough("melody", 110.0)
+    assert not b.enough("baby love", 124.0)         # time to fetch the next
+
+
+def test_focus_is_worth_it_until_ten_stacks_and_again_before_they_run_out():
+    b = Buffs("white")
+    for i in range(9):
+        b.took("focus", 100.0 + i)
+        assert not b.enough("focus", 100.0 + i)
+    b.took("focus", 109.0)
+    assert b.enough("focus", 115.0) and not b.enough("focus", 123.0)
+    b.took("focus", 140.0)                          # they had run out: one again
+    assert not b.enough("focus", 141.0)
+
+
+def test_a_boost_is_for_flowers_of_its_colour():
+    assert Buffs("white").enough("red boost", 0.0) and Buffs("red").enough("blue boost", 0.0)
+    assert not Buffs("red").enough("red boost", 0.0) and not Buffs("mixed").enough("red boost", 0.0)
