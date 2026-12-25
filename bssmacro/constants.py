@@ -52,10 +52,9 @@ def goes_home_by(field: str, method: str) -> str:
 # reached 1 time in 4, by cannon at the first try; andrew asked for it (Dec 24).
 ALWAYS_BY_CANNON = {"quest_brown_bear"}
 # ... and that go on foot on the cannon setting too, also by Natro's own path. Home
-# from Pine Tree by the Blue Cannon found our hive 2 times in 5 (live, Dec 25). It
-# missed whenever haste or a bear morph was on until the flight, which is a fixed
-# 3.8 s and not made shorter for speed; walks are: on foot it was 19 of 21 (Dec 23-24).
-# A miss loses the bag.
+# from Pine Tree by the Blue Cannon found our hive 3 times in 8 (live, Dec 25), but
+# with the walk speed set 15% too high, which spoils any walk. On foot, with the right
+# speed, it was 19 of 21 (Dec 23-24); by cannon that hasn't been tried often enough.
 ALWAYS_ON_FOOT = {"pine tree_to_hive"}
 
 
