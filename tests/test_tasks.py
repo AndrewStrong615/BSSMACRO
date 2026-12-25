@@ -704,6 +704,10 @@ def test_boosted_field_names():
     assert vision.boosted_field('Activated "Pumpkin Patch Boost" x 2') == "pumpkin"
     assert vision.boosted_field('Activated "Pine Tree Forest Boost" x 3') == "pine tree"
     assert vision.boosted_field('Activated "Blue Flower Field Boost" x2') == "blue flower"
+    # the first boost has no "x 1" (live, Dec 25, the red field booster)
+    assert vision.boosted_field("Activated 'Rose Field Boost'") == "rose"
+    assert vision.boosted_field("+1 Blueberry\nActivated Mountain Top Field\nBoost") == "mountain top"
+    assert vision.boosted_field('Activated "Blue Boost" x 10') is None
     assert vision.boosted_field("A honeystorm has been summoned!") is None
 
 
