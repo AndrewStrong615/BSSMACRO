@@ -1,0 +1,2 @@
+Raw top strips, rows 0-160, full width 2560, unscaled.
+top_040927_after_tacky.png  04:09:27  read_nectars: comforting 0.0, motivating 0.0, satisfying 36.8, refreshing 0.0, invigorating 0.0  (Tacky harvested 04:04:45 from sunflower)
