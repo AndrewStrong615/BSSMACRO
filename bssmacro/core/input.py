@@ -29,6 +29,10 @@ SCANCODES: dict[str, int] = {
     "right": 0xE04D, "up": 0xE048, "down": 0xE050,
 }
 
+# Keys that walk, jump or change the view.
+MOVE_KEYS = frozenset({"w", "a", "s", "d", "space", "shift", "left", "right", "up", "down",
+                       ",", ".", "pageup", "pagedown", "i", "o"})
+
 
 class InputBackend:
     """Common interface. Subclasses implement the ``_raw_*`` methods."""
@@ -37,6 +41,7 @@ class InputBackend:
         self.key_delay = key_delay
         self.held: set[str] = set()
         self.mouse_held = False
+        self.moves = 0      # goes up whenever we may have moved or turned
         self._suspended: tuple[set[str], bool] | None = None
 
     # -------------------------------------------------------- keyboard
@@ -45,6 +50,7 @@ class InputBackend:
         if key not in self.held:
             self._raw_key(key, True)
             self.held.add(key)
+            self.moves += key in MOVE_KEYS
 
     def key_up(self, key: str) -> None:
         key = key.lower()
@@ -83,6 +89,7 @@ class InputBackend:
         """Let go of everything for a pause, remembering what was held."""
         held, mouse = set(self.held), self.mouse_held
         self.release_all()
+        self.moves += 1     # the player may walk about during a pause
         self._suspended = (held, mouse)
 
     def restore(self) -> None:
