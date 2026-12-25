@@ -135,7 +135,6 @@ class Game:
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
-        self.converters_used = 0       # Micro-Converters, since we started
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status

@@ -36,8 +36,6 @@ CHOICES: dict[str, list[str]] = {
 LABELS = {
     "max_backpack": "Leave at backpack %",
     "gather_minutes": "Leave after (minutes)",
-    "converter_slot": "Micro-Converter hotbar slot",
-    "converters": "Micro-Converters per run",
     "use_dipper": "Hold left click while gathering",
     "rotate_fields": "Rotate fields each trip",
     "hive_slot": "Hive slot",

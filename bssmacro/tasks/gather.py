@@ -52,7 +52,6 @@ class GatherTrip:
         self._honey_at = self.start         # when honey was last seen coming in
         self._no_honey = 0                  # looks in a row without
         self._full = 0                      # readings in a row that say the bag is full
-        self._converted: float | None = None        # when we used a Micro-Converter on this full bag
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
         self.tokens: Counter = Counter()    # tokens detoured for, by kind
@@ -115,45 +114,20 @@ class GatherTrip:
                 self._last_change = now
             self._last_counter = counter
             self._log_honey(frame, pct, now)
-            here = self._empties_here()
-            limit = FULL_BAG if here else self.slot.max_backpack
-            self._full = self._full + 1 if pct >= limit else 0
+            self._full = self._full + 1 if pct >= self.slot.max_backpack else 0
             if self._full == 1 and not force:
                 # One look can be wrong: 3 seconds into a trip with an empty
                 # bag it said 100% (mushroom, live, Dec 22). Look again soon.
                 self._last_check = now - self.CHECK_EVERY + 0.4
                 return
-            if not self._full:
-                self._converted = None
-            if self._full and not (here and self._empty_bag(now)):
+            if self._full:
                 raise LeaveField(f"backpack {pct}%")
-            if not here and convert_due(g, pct, minutes):
+            if convert_due(g, pct, minutes):
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
-
-    def _empties_here(self) -> bool:
-        """Have we Micro-Converters left to use, or is one at work?"""
-        c = self.game.cfg.convert
-        return self._converted is not None \
-            or c.converter_slot > 0 and self.game.converters_used < c.converters
-
-    def _empty_bag(self, now: float) -> bool:
-        """Use a Micro-Converter on the full bag; False if the last one didn't work."""
-        g = self.game
-        if self._converted is None:
-            g.inp.press(str(g.cfg.convert.converter_slot))
-            self._converted, g.last_convert = now, now
-            g.converters_used += 1
-            g.stats.add("used Micro-Converter")
-            log.info("The bag is full: used a Micro-Converter in the field.")
-        elif now - self._converted > CONVERTER_SECONDS:
-            log.info("The Micro-Converter didn't empty the bag; walking home from now on.")
-            self._converted, g.converters_used = None, g.cfg.convert.converters
-            return False
-        return True
 
     def _check_honey(self, frame, now: float) -> None:
         """Natro's "Inactive Honey": more than 30 s without honey coming in
@@ -604,7 +578,6 @@ NO_HONEY_REASON = "no honey coming in"
 NO_HONEY_SECONDS = 30.0
 FULL_BAG = 95               # the meter's colour from here on is that of a full bag
 HONEY_LOG_SECONDS = 10.0
-CONVERTER_SECONDS = 6.0     # in which a Micro-Converter must have emptied the bag
 NO_HONEY_LOOKS = 5          # and at least this many looks, if they come slowly
 
 

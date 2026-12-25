@@ -155,10 +155,6 @@ class ConvertSettings:
     max_backpack: int = 80
     convert_timeout: int = 300      # give up waiting for honey after this
     balloon_wait: int = 20          # at most this long for the balloon's honey
-    # Emptying a full bag in the field keeps ten stacks of Precision: they last
-    # a minute, and going home and back takes over a minute and a half.
-    converter_slot: int = 0         # hotbar slot with Micro-Converters, to empty a full bag in the field (0 = don't)
-    converters: int = 5             # use at most this many Micro-Converters each time the macro runs
 
 
 @dataclass
