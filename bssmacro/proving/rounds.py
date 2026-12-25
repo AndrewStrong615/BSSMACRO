@@ -307,7 +307,7 @@ class StopFilm(Film):
     def offer(self, frame) -> None:
         super().offer(frame)
         now = self.clock()
-        if cv2 is None or not self._wanted or now < self._wanted[0]:
+        if cv2 is None or not frame.size or not self._wanted or now < self._wanted[0]:
             return
         self._wanted = [when for when in self._wanted if when > now]
         self.whole.append((now, self._packer.submit(self._pack, frame)))
