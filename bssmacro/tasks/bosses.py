@@ -61,6 +61,8 @@ class Fight:
             return None
         self.looks += 1
         if self.news and mobs.news(frame, self.news):
+            log.info("The game says it's defeated.")
+            self.game._save_debug_frame(mobs.news_corner(frame), f"defeated_{self.news}")
             return "dead"
         if mobs.news(frame, "died"):
             return "died"

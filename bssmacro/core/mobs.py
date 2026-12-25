@@ -91,10 +91,14 @@ def is_mobs(frame: np.ndarray, bar: Bar) -> bool:
     return bool(np.nan_to_num(match).max() >= HP_MATCH)
 
 
+def news_corner(frame: np.ndarray) -> np.ndarray:
+    h, w = frame.shape[:2]
+    return frame[int(h * 0.80):, int(w * 0.70):]
+
+
 def news(frame: np.ndarray, word: str) -> bool:
     """Whether a message at the bottom right has this word (a ``news_`` picture)."""
-    h, w = frame.shape[:2]
-    corner = frame[int(h * 0.80):, int(w * 0.70):]
+    corner = news_corner(frame)
     name = f"news_{word}"
     if pictures.find(corner, name, NEWS_VARIATION):
         return True
