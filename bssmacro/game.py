@@ -24,7 +24,7 @@ import numpy as np
 
 from . import constants
 from .config import DATA_DIR, Config
-from .core import honey, priority, vision
+from .core import honey, messages, priority, vision
 from .core.blocked import BlockWatch
 from .core.buffs import SpeedReader, buff_bar_rows
 from .core.control import Control
@@ -41,6 +41,7 @@ from .core.routes import (
 )
 from .core.screen import Rect, Screen
 from .core.trail import Trail
+from .menus import prompt_shows
 from .questdata import Quest
 from .state import State
 from .stats import Stats
@@ -940,30 +941,54 @@ class Game:
                 last_change = self.control.now()
         if c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")
-            self._wait_for_last_honey(c.balloon_wait)
+            self._convert_balloon(c.balloon_wait)
         self.last_convert = self.control.now()
         self.stats.add("conversions")
         self.count_honey()
 
     HONEY_DONE = 5.0   # no honey for this long: the bag and balloon are done. After E the
     # first honey took 3.6 s to come in (live, Dec 22), so not much shorter.
+    HONEY_STOPPED = 12.0        # with an E still there: press it again after this long ...
+    HONEY_LOST = 30.0           # ... and give up after this (Natro's "Inactive Honey")
+    UNREAD = 20.0               # longest wait with nothing to tell how it goes
 
-    def _wait_for_last_honey(self, longest: float) -> None:
-        """Wait until no more honey comes in, ``longest`` seconds at most.
+    def _convert_balloon(self, longest: float) -> None:
+        """Wait until the balloon over the hive is done too, ``longest`` seconds at most.
 
-        Live the honey stopped 4 to 10 s into a fixed wait of 20 s, and every
-        trip paid for the rest. With the counter unreadable, wait it out.
+        As Natro: that's when the game says "Balloon Blessing", or when it no longer
+        offers an E. Without either, once no more honey comes in: live the honey of
+        a hive without a balloon stopped 4 to 10 s into the wait.
         """
         start = self.control.now()
-        last, since = None, start
-        while self.control.now() - start < longest:
-            self.control.sleep(min(1.0, max(0.05, longest - (self.control.now() - start))))
-            have = honey.honey_total(self.grab())
-            if have is None or have != last:
-                last, since = have, self.control.now()
-            elif self.control.now() - since >= self.HONEY_DONE:
-                log.debug("No more honey after %.0f s", self.control.now() - start)
-                return
+        last, since, pressed, read = None, start, False, False
+        empty = 0       # looks in a row that say there's nothing left
+        why = "time is up"
+        while (now := self.control.now()) - start < longest:
+            self.control.sleep(min(1.0, max(0.05, longest - (now - start))))
+            frame, now = self.grab(), self.control.now()
+            if messages.shown(frame, ("hiveballoon",), messages.BLUE):
+                why = "Balloon Blessing"
+                break
+            have = honey.honey_total(frame)
+            coming = vision.honey_coming_in(frame, self.cfg.character.hive_bees < 25)
+            read = read or coming or have is not None
+            if coming or have is not None and have != last:
+                since = now
+            last = last if have is None else have
+            idle = now - since
+            offered = prompt_shows(frame)
+            empty = empty + 1 if vision.empty_bag_prompt_visible(frame) else 0
+            if empty >= 2 and idle >= 2:
+                why = "nothing left to convert"
+                break
+            if offered and (idle < self.HONEY_LOST or not read):
+                if read and idle >= self.HONEY_STOPPED and not pressed:
+                    self.inp.press("e")
+                    pressed = True
+            elif idle >= (self.HONEY_DONE if read else self.UNREAD):
+                why = "no more honey"
+                break
+        log.info("Balloon: %s after %.0f s", why, self.control.now() - start)
 
     HONEY_LOOKS = 6    # looks at the honey counter before giving up
     MOST_HONEY = 0.1   # a visit that adds more than this share of all our honey is a misreading

@@ -542,6 +542,8 @@ def test_other_messages_are_no_refusal():
         frame = blank_frame(2560, 1529)
         frame[1160:1160 + live.shape[0], 2190:2190 + live.shape[1]] = live
         assert task_module.popup(frame) is None
+        assert len(list(messages._lines(frame, messages.BLUE))) >= 4
+        assert messages.shown(frame, ("hiveballoon",), messages.BLUE) is None
         blue, white = np.array([34, 87, 168]), np.array([255, 255, 255])
         inked = letters.ink(live, blue, white)[..., None]
         message = np.abs(blue * (1 - inked) + white * inked - live).max(axis=2) < 25

@@ -26,7 +26,7 @@ from pathlib import Path
 # Natro only reads the last two chances left: "1" is in "10" too.
 UNUSED = re.compile(r"Chances[3-8]")
 GENERAL = {"e_button", "dialog", "yes", "no", "itemmenu", "questlog", "beemenu",
-           "badgelist", "settingsmenu", "shopmenu", "feed"}
+           "badgelist", "settingsmenu", "shopmenu", "feed", "hiveballoon"}
 BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
 FILES = ("3Planters.PNG", "planteralready.PNG", "standing.png")
 RENAMED = {"BLove.PNG": "baby_love", "king.png": "news_king", "crab.png": "news_crab",

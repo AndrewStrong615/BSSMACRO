@@ -338,7 +338,10 @@ def create_detector(model_path: str, hive_color: str, use_coins: bool = True) ->
 # Target Practice, then Token Links (andrew, Dec 23), see AIGatherSettings.
 HIVE_PRIORITY: dict[str, dict[str, int]] = {
     "red": {"red boost": 100, "coconut": 90, "flame": 70, "bubble": 20},
-    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20},
+    # "generic" is every token the finder has no name for: on a blue hive mostly
+    # Inflate Balloons, Summon Frog and Blue Pulse, which fill the balloons and
+    # make bubbles. Boosters pick up every one of the first (bssmeta.org, Dec 2026).
+    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20, "generic": 90},
     "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
     "mixed": {"coconut": 90, "bubble": 50, "flame": 45},
 }

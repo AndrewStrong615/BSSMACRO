@@ -602,8 +602,45 @@ def test_wait_at_the_hive_ends_with_the_honey(make_game, clock, monkeypatch, hon
     game = make_game()
     start = clock.t
     monkeypatch.setattr(honey, "honey_total", lambda frame: honey_at(clock.t - start))
-    game._wait_for_last_honey(20)
+    game._convert_balloon(20)
     assert waited[0] <= clock.t - start <= waited[1]
+
+
+def _at_the_hive(says=None, message=False):
+    """The hive while converting: ``says`` "e" (an E is offered) or "empty"."""
+    from bssmacro.core import messages, pictures, vision
+
+    frame = blank_frame(2560, 1529)
+    if says == "e":
+        rgb, on = pictures.load("e_button")
+        frame[70:70 + rgb.shape[0], 1120:1120 + rgb.shape[1]][on] = rgb[on]
+    elif says == "empty":
+        vision.draw_hive_prompt(frame, claim=False, collect=True)
+    if message:
+        rgb, _ = pictures.load("hiveballoon")
+        frame[1300:1321, 2200:2500] = messages.BLUE
+        frame[1303:1303 + rgb.shape[0], 2350:2350 + rgb.shape[1]] = rgb
+    return frame
+
+
+@pytest.mark.parametrize("honey_until, look, waited, presses", [
+    # a blue hive's balloon takes minutes, and its honey can stop for a while
+    (999, lambda t: _at_the_hive("e", message=t >= 200), (200, 202), 0),
+    (150, lambda t: _at_the_hive("e" if t < 158 else "empty"), (158, 161), 0),
+    # it stopped making honey: E once more, then don't stand here for ever
+    (60, lambda t: _at_the_hive("e"), (88, 92), 1),
+    # no balloon: the pad says so
+    (3, lambda t: _at_the_hive("empty"), (4, 7), 0),
+])
+def test_stays_until_the_balloon_is_done(make_game, clock, monkeypatch, honey_until, look, waited, presses):
+    from bssmacro.core import honey
+
+    start = clock.t
+    game = make_game(frame_fn=lambda: look(clock.t - start))
+    monkeypatch.setattr(honey, "honey_total", lambda frame: 1000 + int(min(clock.t - start, honey_until)))
+    game._convert_balloon(600)
+    assert waited[0] <= clock.t - start <= waited[1]
+    assert game.inp.pressed_keys().count("e") == presses
 
 
 def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog, monkeypatch):

@@ -24,7 +24,6 @@ CHOICES: dict[str, list[str]] = {
     "FieldSlot.name": sorted(constants.FIELDS),
     "FieldSlot.style": ["", "smart", "hop"],
     "sprinkler": list(constants.SPRINKLER_COUNTS),
-    "hive_color": ["blue", "red", "white", "mixed"],
     "AIGatherSettings.style": ["smart", "hop"],
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
@@ -61,6 +60,7 @@ LABELS = {
     "use_dipper": "Hold left click while gathering",
     "rotate_fields": "Rotate fields each trip",
     "hive_slot": "Hive slot",
+    "balloon_wait": "Wait for the balloon at most (seconds)",
     "walkspeed": "Walk speed",
     "lan": "Allow phones on your Wi-Fi",
     "max_fps": "Max FPS",
@@ -73,7 +73,8 @@ LABELS = {
 }
 
 # Settings that live elsewhere in the window, not in the generic forms.
-HIDDEN = {"CaptureSettings.always_on_top", "GatherSettings.fields"}
+HIDDEN = {"CaptureSettings.always_on_top", "GatherSettings.fields",
+          "AIGatherSettings.hive_color"}
 
 
 def label_for(name: str) -> str:
