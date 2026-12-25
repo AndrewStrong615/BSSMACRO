@@ -1,11 +1,15 @@
 """Vic Hop: from server to server, to fight the Vicious Bee where it's night.
 
 The hopping is what Revolution Macro's Vic Hop does: public servers, none twice,
-and on to the next one if it's day. The search, the fight and how the bee is
-recognised are Natro Macro's (GPL-3.0, nm_locateVB and nm_killVB): it hides in
-one of six fields, attacks who comes near, and the game says so in the chat with
-a warning sign, and with a party popper once it's dead. It drops nothing to pick
-up: who hit it gets the stingers.
+and on to the next one if it's day. The search is Fuzzy Macro's (BSD 3-Clause):
+one walk past five fields, looking at each from below the ground, where the bee
+shows while it hides. Revolution looks at the same five.
+
+The fight and how we tell that it's on are Natro Macro's (GPL-3.0, nm_killVB): the
+bee attacks who comes near, and the game says so in the chat with a warning sign,
+and with a party popper once it's dead. It drops nothing to pick up: who hit it
+gets the stingers. Where we can't look from below we search as Natro does too
+(nm_locateVB), by walking through six fields until it attacks.
 """
 
 from __future__ import annotations
@@ -17,8 +21,10 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
-from ..core import mobs, pictures
+from ..core import mobs, pictures, viciousbee, vision
+from ..core.routes import STUDS_PER_TILE, RouteError, walk_to_ramp
 from ..game import FREE_SPOTS, GROWN, choose_server, fetch_public_servers
+from . import vicpaths
 from .base import Task
 from .bosses import Fight
 from .bugs import swinging
@@ -91,6 +97,16 @@ def chat_says(frame: np.ndarray) -> str | None:
     return None
 
 
+def shift_lock(frame: np.ndarray) -> bool | None:
+    """Whether shift lock is on, by its button in the lower left corner. None without
+    one: then it's switched off in Roblox's settings."""
+    h = frame.shape[0]
+    for state, name in ((False, "shift_lock_off"), (True, "shift_lock_on")):
+        if pictures.find(frame, name, 40, (0, h - 145, 130, h)):
+            return state
+    return None
+
+
 def keep(game: "Game", frame: np.ndarray, name: str) -> None:
     """Save a picture without waiting for it: that can take seconds, and it stings."""
     threading.Thread(target=game._save_debug_frame, args=(frame, name.replace(" ", "_")),
@@ -110,6 +126,8 @@ class VicHopTask(Task):
         self._chat = float("-inf")          # when we last touched it
         self._found = False                 # it's attacking
         self._announced = False             # and the chat said so
+        self._locked = False                # shift lock is on
+        self._spotted = None                # the field where we saw it from below
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.vichop.enabled
@@ -217,28 +235,156 @@ class VicHopTask(Task):
         """"killed", "gone" (someone else did), "not found", "lost" (it attacked,
         but we didn't meet it) or "too long"."""
         self._found = self._announced = False
+        self._spotted = None
         self._chat = float("-inf")
         self._end = game.control.now() + NIGHT_SECONDS
-        for name, area in AREAS.items():
-            if name not in game.cfg.vichop.fields or area.bees >= game.cfg.character.hive_bees:
-                continue
-            visits = 0
-            # Like Natro: once it's found, come back for as long as it's there.
-            while visits < VISITS or self._found:
-                if game.control.now() >= self._end:
-                    return "too long"
-                visits += 1
-                if not game.go_to_field(name, rest=REST):
-                    break
-                came = self.search(game, name, area)
-                if came == "dead":
-                    return "killed" if self._found else "gone"
-                if came != "died":
-                    break
-                log.info("We died in %s.", name)
+        bees = game.cfg.character.hive_bees
+        fields = [name for name, area in AREAS.items()
+                  if name in game.cfg.vichop.fields and area.bees < bees]
+        dead = False
+        # The walk goes through the gate to Pepper, whichever fields we want.
+        if AREAS["pepper"].bees < bees and set(fields) & set(vicpaths.APPROACH):
+            try:
+                dead, fields = self.hunt_below(game, fields)
+            except RouteError as exc:
+                log.warning("Can't look from below (%s); walking through the fields.", exc)
+        for name in fields:
+            if dead or game.control.now() >= self._end:
+                break
+            dead = self.visit(game, name)
+        if dead:
+            return "killed" if self._found else "gone"
         if game.control.now() >= self._end:
             return "too long"
         return "lost" if self._found else "not found"
+
+    def visit(self, game: "Game", name: str) -> bool:
+        """Natro's way: go there and walk about until it attacks. Whether it's dead."""
+        visits = 0
+        # Like Natro: once it's found, come back for as long as it's there.
+        while (visits < VISITS or self._found) and game.control.now() < self._end:
+            visits += 1
+            if not game.go_to_field(name, rest=REST):
+                break
+            came = self.search(game, name, AREAS[name])
+            if came != "died":
+                return came == "dead"
+            log.info("We died in %s.", name)
+        return False
+
+    def hunt_below(self, game: "Game", fields: list[str]) -> tuple[bool, list[str]]:
+        """Look from below the ground. Whether the bee is dead, and the fields still
+        to be walked through: the one where we saw it, if that wasn't the end of it."""
+        lock = shift_lock(game.grab())
+        if lock is None:
+            raise RouteError("no shift lock button; switch it on in Roblox's settings")
+        eyes = viciousbee.load()
+        if eyes is None:
+            raise RouteError("no detector")
+        self._locked = lock
+        self.lock(game, False)
+        game.start_from_hive()
+        game.control.sleep(REST)
+        start = game.control.now()
+        try:
+            with game._walking(), game.as_written():
+                walk_to_ramp(game.mover, game.cfg.character.walkspeed, game.cfg.reconnect.hive_slot)
+                for name, way, after in vicpaths.LOOKS:
+                    game.status(f"Looking for the Vicious Bee below {name}")
+                    self.follow(game, way)
+                    seen, says = self.look_below(game, eyes, name) if name in fields else (False, None)
+                    if says == "dead":
+                        return True, []
+                    self.follow(game, after)
+                    if seen:
+                        break
+                else:
+                    log.info("Nothing below any field, after %.0f s.", game.control.now() - start)
+                    return False, []
+                log.info("The Vicious Bee is in %s, seen after %.0f s.", name, game.control.now() - start)
+                self._spotted = name
+                self.follow(game, vicpaths.APPROACH[name])
+        finally:
+            self.lock(game, False)
+        says = chat_says(frame := self.look(game))
+        keep(game, frame, f"vicious_{says}_{name}")
+        self._announced = says == "found"
+        self._found = self._announced or self.bar(frame)
+        dead = says == "dead" or (self._found and self.fight(game, name) == "dead")
+        return dead, [name]
+
+    @staticmethod
+    def bar(frame: np.ndarray) -> bool:
+        return any(mobs.is_mobs(frame, bar) for bar in mobs.health_bars(frame))
+
+    def look_below(self, game: "Game", eyes: viciousbee.Detector, name: str) -> tuple[bool, str | None]:
+        """Whether the bee shows, and what the chat says."""
+        best = 0.0
+        for _ in range(2):
+            game.control.sleep(0.2)             # for the camera to get there
+            frame = self.look(game)
+            best = max(best, eyes.score(frame))
+        log.info("Below %s: %.2f sure it's there.", name, best)
+        keep(game, frame, f"vicious_below_{name}")
+        return best >= viciousbee.SURE, chat_says(frame)
+
+    def follow(self, game: "Game", steps: list) -> None:
+        """Walk a path of :mod:`vicpaths`, with Fuzzy Macro's timing."""
+        inp, sleep = game.inp, game.control.sleep
+
+        def press(key: str, hold: float = 0.02, rest: float = 0.03) -> None:
+            inp.key_down(key)
+            sleep(hold)
+            inp.key_up(key)
+            sleep(rest)
+
+        for what, much in steps:
+            if what == "sleep":
+                sleep(much)
+            elif what == "jump":
+                press("space", 0.05, much)
+            elif what in ("glide", "glide now"):
+                press("space", 0.05, 0.05 if what == "glide now" else 0.3)
+                press("space", 0.05, much)
+            elif what.startswith("hold "):
+                press(what[5:], much, 0.0)
+            elif what == "lock":
+                self.lock(game, much)
+            elif what == "drag":
+                inp.move_mouse(*game.screen.rect.center)
+                inp.drag_camera(*much)
+            elif what == "cannon":
+                if not vision.cannon_prompt_visible(game.grab_prompt()):
+                    log.info("Not at the cannon; going there from the hive.")
+                    self.lock(game, False)
+                    game.reset_character()
+                    walk_to_ramp(game.mover, game.cfg.character.walkspeed, game.cfg.reconnect.hive_slot)
+                    game.go_to_cannon()
+                    self.lock(game, True)
+                    self.follow(game, [(",", 2)])
+                press("e", 0.07, much)
+            elif set(what) <= set("wasd"):
+                # Fuzzy Macro lets go an eighth of a stud early.
+                game.mover.hold(list(what), (much * STUDS_PER_TILE - 0.125) / game.cfg.character.walkspeed)
+            else:
+                for _ in range(much):
+                    press(what)
+
+    def lock(self, game: "Game", on: bool) -> None:
+        """Shift lock on or off: with it on we face, and glide, where the camera looks."""
+        if self._locked == on:
+            return
+        if on:      # else the camera swings when Roblox puts the mouse there
+            game.inp.move_mouse(*game.screen.rect.center)
+        game.inp.press("shift")
+        self._locked = on
+        if not on:
+            game.control.sleep(0.3)
+            return
+        game.control.sleep(0.1)
+        if shift_lock(game.grab()) is False:
+            self._locked = False
+            raise RouteError("shift lock doesn't go on")
 
     def search(self, game: "Game", name: str, area: Area) -> str | None:
         """"dead" (the bee), "died" (we did), or None if it isn't here."""
@@ -257,11 +403,11 @@ class VicHopTask(Task):
                 if mobs.news(frame, "died"):
                     return "died"
                 # In case the chat is closed or looks different here.
-                if not noted and any(mobs.is_mobs(frame, bar) for bar in mobs.health_bars(frame)):
+                if not noted and self.bar(frame):
                     noted = True
                     log.info("A health bar in %s, but nothing in the chat.", name)
                     keep(game, frame, f"bar_without_chat_{name}")
-                    if name in BY_BAR:
+                    if name in BY_BAR or name == self._spotted:
                         self._found = True
                         break
             else:

@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from bssmacro.config import Config
-from bssmacro.core import mobs, pictures, vision
+from bssmacro.core import mobs, pictures, viciousbee, vision
 from bssmacro.proving import rounds
-from bssmacro.tasks import vichop
+from bssmacro.tasks import vichop, vicpaths
 
 from .conftest import blank_frame, draw_backpack
 from .window import H, W, Window
@@ -82,6 +82,112 @@ def world(make_game, monkeypatch):
 
 def killed(w):
     return w.game.stats.counters["vicious bees"]
+
+
+class Below(World):
+    """The same with shift lock and a detector that sees the bee from below its field."""
+
+    def __init__(self, make_game, monkeypatch, nights, sees=True, **k):
+        self.locked, self.allowed, self.below = False, True, []
+        super().__init__(make_game, monkeypatch, nights, **k)
+        monkeypatch.setattr(self.game, "start_from_hive", lambda: None)
+        monkeypatch.setattr(viciousbee, "load", lambda: self)
+        self.task, follow = vichop.VicHopTask(), vichop.VicHopTask.follow
+        self.sees = sees
+
+        def track(game, steps):
+            follow(self.task, game, steps)
+            for name, way, _ in vicpaths.LOOKS:
+                if steps is way:
+                    self.below.append(name)
+            for name, way in vicpaths.APPROACH.items():
+                if steps is way:
+                    self.field, self.arrived = name, game.control.now()
+        monkeypatch.setattr(self.task, "follow", track)
+
+    def score(self, frame):
+        return 0.9 if self.sees and self.below[-1] == self.nights[self.server] else 0.1
+
+    def pressed(self, key):
+        self.locked ^= key == "shift" and self.allowed
+
+    def paint(self, frame):
+        super().paint(frame)
+        pictures.draw(frame, f"shift_lock_{'on' if self.locked else 'off'}", 15, H - 42)
+        vision.draw_cannon_prompt(frame)
+
+
+@pytest.fixture
+def below(make_game, monkeypatch):
+    return lambda nights, **k: Below(make_game, monkeypatch, nights, **k)
+
+
+@pytest.mark.parametrize("field", vicpaths.APPROACH)
+def test_sees_the_bee_from_below_and_goes_to_it(below, field):
+    w = below({"0": field}, servers=0, hides=0.0)
+    w.task.run(w.game)
+    assert w.below[-1] == field and not w.trips and killed(w) == 1
+    assert not w.locked and not w.game.inp.held
+
+
+def test_looks_below_five_fields_in_one_walk(below):
+    w = below({"0": None}, servers=0)
+    start = w.game.control.now()
+    w.task.run(w.game)
+    w.handle()
+    assert w.below == ["pepper", "mountain top", "spider", "cactus", "cactus", "rose"]
+    assert not w.trips and not killed(w) and not w.locked
+    assert w.game.control.now() - start < 150       # it's night for 155
+
+
+def test_walks_through_the_field_if_the_bee_does_not_come_out(below):
+    w = below({"0": "spider"}, servers=0, hides=5.0)
+    w.task.run(w.game)
+    assert w.trips == ["spider"] and killed(w) == 1
+
+
+def test_a_health_bar_where_we_saw_the_bee_is_the_bees(below, monkeypatch):
+    monkeypatch.setattr(mobs, "is_mobs", lambda frame, bar: True)
+    w = below({"0": "rose"}, servers=0, hides=0.0)
+    w.silent = True                     # no sign in the chat
+    w.task.run(w.game)
+    assert not w.trips and killed(w) == 1
+
+
+def test_searches_as_natro_does_without_shift_lock_or_a_detector(below, monkeypatch):
+    w = below({"0": None}, servers=0)
+    w.allowed = False
+    w.task.run(w.game)
+    assert w.trips == FIELDS and not w.below
+    w = below({"0": None}, servers=0)
+    monkeypatch.setattr(viciousbee, "load", lambda: None)
+    w.task.run(w.game)
+    assert w.trips == FIELDS and not w.below
+    w = below({"0": None}, servers=0)
+    w.game.cfg.character.hive_bees = 30     # no way through the gate
+    w.task.run(w.game)
+    assert w.trips == FIELDS[1:] and not w.below
+
+
+def test_shift_lock_is_let_go_when_the_macro_is_stopped(below, monkeypatch):
+    w = below({"0": None}, servers=0)
+
+    def stop(*a):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(w.task, "look_below", stop)
+    with pytest.raises(KeyboardInterrupt):
+        w.task.run(w.game)
+    w.handle()
+    assert not w.locked
+
+
+def test_takes_only_the_detector_it_knows(tmp_path, monkeypatch):
+    import io
+    monkeypatch.setattr(viciousbee.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"other"))
+    with pytest.raises(OSError):
+        viciousbee.fetch(tmp_path / "m.onnx")
+    monkeypatch.setattr(viciousbee, "MODEL", tmp_path / "m.onnx")
+    assert viciousbee.load() is None and not list(tmp_path.iterdir())
 
 
 def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):

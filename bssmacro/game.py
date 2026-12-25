@@ -440,20 +440,26 @@ class Game:
         Dec 23): the keys and times of the path, the speed read at face value
         all the way, and nothing of ours in between. A player's own route also
         gets our look-out for walls."""
-        reader = self.mover.speed
-        exact = isinstance(reader, SpeedReader)
-        if exact:
-            reader.at_face_value = True
         watch = None
         if self.watch_blocks and not route.builtin:
             def watch():
                 return BlockWatch(self.look, self.control.now)
-        try:
+        with self.as_written():
             route.play(self.mover, self.cfg.character.walkspeed,
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
                               "watch": watch})
+
+    @contextmanager
+    def as_written(self):
+        """Walk just as far as a path says, with our speed read at face value."""
+        reader = self.mover.speed
+        exact = isinstance(reader, SpeedReader)
+        if exact:
+            reader.at_face_value = True
+        try:
+            yield
         finally:
             if exact:
                 reader.at_face_value = False
