@@ -1250,8 +1250,9 @@ def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
 
     closer = land.LandField._closer
     monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
-    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6000)
-    assert score.taken >= 15 and score.rings >= 3 and not score.left
+    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6003)
+    # A trip with several throws: seeds with only one say little about the rings.
+    assert score.taken >= 15 and score.rings >= score.sets >= 3 and not score.left
 
 
 def test_the_fields_middle_shows_from_two_of_its_edges():

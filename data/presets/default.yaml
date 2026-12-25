@@ -2,7 +2,7 @@ gather:
   fields:
   - name: pine tree
     style: ''
-    gather_minutes: 15.0
+    gather_minutes: 10.0
     max_backpack: 95
     return_method: reset
     turn_camera: 0
@@ -48,9 +48,9 @@ convert:
   min_minutes: 0.0
   max_minutes: 30.0
   min_backpack: 30
-  max_backpack: 80
+  max_backpack: 95
   convert_timeout: 300
-  balloon_wait: 20
+  balloon_wait: 600
 hotbar:
 - slot: 2
   enabled: false

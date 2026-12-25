@@ -330,6 +330,16 @@ class GatherPage(Page):
                  padx=22, pady=10).pack(side="right")
         W.Button(row, "+ Add field", self.add_field, padx=16, pady=10).pack(side="right", padx=8)
 
+        card = W.Card(body, padding=14)
+        card.pack(fill="x", pady=(0, 14))
+        self.hive = tk.StringVar(value=app.cfg.ai.hive_color)
+        W.label(card, "Your hive", font=T.F.bold).pack(side="left", padx=(0, 14))
+        W.Segmented(card, self.hive, [(c, c.title()) for c in ("blue", "red", "white", "mixed")],
+                    self._use_hive).pack(side="left")
+        W.label(card, "Sets which tokens to go for, when to go home and which nectars to grow. "
+                "Blue also gathers in Pine Tree, unless you have a blue field already.",
+                font=T.F.small, fg=T.MUTED, wraplength=360).pack(side="left", padx=(14, 0))
+
         main = tk.Frame(body, bg=T.BG)
         main.pack(fill="x")
         self.list_box = tk.Frame(main, bg=T.BG, width=220)
@@ -341,6 +351,18 @@ class GatherPage(Page):
         # The rest of GatherSettings and AI gather, as ordinary settings.
         self.form = Form(body, app.cfg.gather, "All fields")
         self.form.frame.pack(fill="x", pady=(18, 0))
+        self.render()
+
+    def _use_hive(self) -> None:
+        if not self.app.commit():       # keep what was typed on the other pages
+            self.hive.set(self.app.cfg.ai.hive_color)
+            return
+        self.app.cfg.use_hive(self.hive.get())
+        for key in ("convert", "planters"):     # they still show the old values
+            page = self.app.pages.pop(key, None)
+            if page is not None:
+                page.frame.destroy()
+        self.app.mark_dirty()
         self.render()
 
     # list of field cards -------------------------------------------

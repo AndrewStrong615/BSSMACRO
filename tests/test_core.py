@@ -287,6 +287,24 @@ def test_shipped_preset_has_no_unknown_settings(caplog):
     assert "Ignoring unknown setting" not in caplog.text
 
 
+def test_one_choice_sets_everything_for_a_blue_hive():
+    cfg = Config.from_dict({"convert": {"balloon_wait": 20, "max_backpack": 80},
+                            "gather": {"fields": [{"name": "pineapple"}]}})
+    assert cfg.convert.balloon_wait == 600          # saved before the balloon mattered
+    assert Config.from_dict({"convert": {"balloon_wait": 45}}).convert.balloon_wait == 45
+    cfg.use_hive("white")
+    assert [f.name for f in cfg.gather.fields] == ["pineapple"]
+    assert cfg.planters.goals[0].nectar == "satisfying" and cfg.convert.max_backpack == 80
+    cfg.use_hive("blue")
+    (field,) = cfg.gather.fields
+    assert (field.name, field.gather_minutes, field.max_backpack) == ("pine tree", 10, 95)
+    assert cfg.planters.goals[0].nectar == "comforting" and cfg.convert.max_backpack == 95
+    cfg.gather.fields[0].name = "bamboo"
+    cfg.use_hive("blue")
+    assert cfg.gather.fields[0].name == "bamboo"    # blue already: kept
+    assert not cfg.validate()
+
+
 def _live_topbar(w=2560, h=1529):
     """The top of andrew's real window: Roblox bar, then an empty meter."""
     f = np.full((h, w, 3), 90, dtype=np.uint8)

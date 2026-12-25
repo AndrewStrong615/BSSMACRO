@@ -520,6 +520,12 @@ _MAKE_HONEY_PROMPT = (
 _MAKE_HONEY_MASK = np.array([[c == "#" for c in row] for row in _MAKE_HONEY_PROMPT])
 
 
+def empty_bag_prompt_visible(frame: np.ndarray) -> bool:
+    """True when our own pad says "To Make Honey, Collect Pollen From Flower Fields"."""
+    return (_prompt_text_visible(frame, _COLLECT_MASK)
+            or _natros_text_visible(prompt_region(frame), _COLLECT_POLLEN_MASK))
+
+
 def own_hive_prompt_visible(frame: np.ndarray) -> bool:
     """True when we stand on our own pad: "Make Honey", or with an empty bag
     "To Make Honey, Collect Pollen From Flower Fields" (nm_ConfirmAtHive).
@@ -530,8 +536,7 @@ def own_hive_prompt_visible(frame: np.ndarray) -> bool:
     """
     return (_natros_text_visible(prompt_region(frame), _MAKE_HONEY_MASK)
             or make_honey_prompt_visible(frame)
-            or _prompt_text_visible(frame, _COLLECT_MASK)
-            or _natros_text_visible(prompt_region(frame), _COLLECT_POLLEN_MASK))
+            or empty_bag_prompt_visible(frame))
 
 
 def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,

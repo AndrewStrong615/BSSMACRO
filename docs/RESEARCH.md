@@ -54,7 +54,7 @@ screen and send normal keyboard and mouse input.
 | Start/pause/stop on F1/F2/F3 | Done | Configurable. Pause releases held keys. |
 | Field rotation and pattern cards | Done | Pattern, size, width, rotation, mirror, offset, time and backpack limits, return by reset or walk. 10 original patterns plus Natro's named community patterns (CornerXSnake, XSnake, SuperCat, Auryn, e_lol, Fork, Slimline...). |
 | Sprinklers, dipper | Done | Multi-sprinkler placement for silver/golden/diamond. |
-| Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, balloon wait. |
+| Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, wait for the balloon until "Balloon Blessing" or no E prompt (Natro), at most 10 min. |
 | Stuck detection | Done | Leaves if the backpack stops changing. |
 | AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
 | Blooms and lobs | Built, simulator only | Walks beside a bloom until it pops and catches its petals; follows tokens that fly (lobs) and meets them before they land. Blooms are read off our own live pictures; there's no picture of a lob yet. |
