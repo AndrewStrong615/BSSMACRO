@@ -1,0 +1,129 @@
+19:06:11 INFO    Stops on e4509c3: blender, wind shrine, sticker printer, sticker stack
+19:06:13 INFO    Resetting to hive
+19:06:38 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:06:43 INFO    Already have a hive; finding which one along the row.
+19:06:43 INFO    Finding our hive
+19:06:43 INFO    Resetting to hive
+19:06:59 INFO    Facing the hive (hive score 0.44 before turning, 0.09 after)
+19:07:02 DEBUG   Speed buffs: haste 1, walking x1.10
+19:07:03 DEBUG   Speed buffs: haste 2, walking x1.20
+19:07:10 INFO    Our prompt showed 14.3 tiles from the ramp end.
+19:07:10 INFO    Found our own hive at hive 2.
+19:07:10 INFO    Resetting to hive
+19:07:25 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:07:29 DEBUG   Running <StickerStackTask sticker stack>
+19:07:29 INFO    Resetting to hive
+19:07:48 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+19:07:51 INFO    Travelling: collect_sticker stack (cannon)
+19:07:51 DEBUG   Speed buffs: haste 1, walking x1.10
+19:07:55 INFO    At the cannon (try 1).
+19:08:46 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-1906-e4509c3-stops\look_sticker stack.png for diagnosis.
+19:08:58 INFO    The sticker stack's boost reads None seconds; a plain sticker is at (1018, 669).
+19:09:24 INFO    Resetting to hive
+19:09:35 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:09:35 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+19:09:35 INFO    Resetting to hive
+19:09:53 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:09:53 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+19:09:53 INFO    Resetting to hive
+19:10:12 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:10:12 WARNING Our hive isn't in view (try 3 of 10); resetting again.
+19:10:12 INFO    Resetting to hive
+19:10:29 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:10:29 WARNING Our hive isn't in view (try 4 of 10); resetting again.
+19:10:29 INFO    Resetting to hive
+19:10:45 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:10:45 WARNING Our hive isn't in view (try 5 of 10); resetting again.
+19:10:45 INFO    Resetting to hive
+19:11:02 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:11:02 WARNING Our hive isn't in view (try 6 of 10); resetting again.
+19:11:02 INFO    Resetting to hive
+19:11:20 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:11:20 WARNING Our hive isn't in view (try 7 of 10); resetting again.
+19:11:20 INFO    Resetting to hive
+19:11:41 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:11:41 WARNING Our hive isn't in view (try 8 of 10); resetting again.
+19:11:41 INFO    Resetting to hive
+19:12:02 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:12:02 WARNING Our hive isn't in view (try 9 of 10); resetting again.
+19:12:02 INFO    Resetting to hive
+19:12:30 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:12:36 INFO    Stop sticker stack: looked
+19:12:45 DEBUG   Running <BlenderTask blender>
+19:12:46 INFO    Resetting to hive
+19:13:05 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:13:05 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+19:13:05 INFO    Resetting to hive
+19:13:24 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:13:24 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+19:13:24 INFO    Resetting to hive
+19:13:45 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:13:45 WARNING Our hive isn't in view (try 3 of 10); resetting again.
+19:13:45 INFO    Resetting to hive
+19:14:03 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:14:03 WARNING Our hive isn't in view (try 4 of 10); resetting again.
+19:14:03 INFO    Resetting to hive
+19:14:23 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:14:23 WARNING Our hive isn't in view (try 5 of 10); resetting again.
+19:14:23 INFO    Resetting to hive
+19:14:47 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:14:47 WARNING Our hive isn't in view (try 6 of 10); resetting again.
+19:14:47 INFO    Resetting to hive
+19:15:12 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:15:12 WARNING Our hive isn't in view (try 7 of 10); resetting again.
+19:15:12 INFO    Resetting to hive
+19:15:32 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:15:32 WARNING Our hive isn't in view (try 8 of 10); resetting again.
+19:15:32 INFO    Resetting to hive
+19:15:52 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:15:52 WARNING Our hive isn't in view (try 9 of 10); resetting again.
+19:15:52 INFO    Resetting to hive
+19:16:14 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:16:17 INFO    Travelling: collect_blender (cannon)
+19:16:17 DEBUG   Speed buffs: haste 3, walking x1.30
+19:16:30 DEBUG   Not seen in 1167 looks over 10.0 s, at most 0.03 s apart (copying the screen up to 0.02 s, reading it up to 0.00 s).
+19:16:30 INFO    Didn't reach the cannon (try 1 of 10).
+19:16:30 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-1906-e4509c3-stops\missed_cannon.png for diagnosis.
+19:16:30 INFO    Resetting to hive
+19:16:41 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:16:41 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+19:16:41 INFO    Resetting to hive
+19:16:53 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:16:53 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+19:16:53 INFO    Resetting to hive
+19:17:06 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:17:06 WARNING Our hive isn't in view (try 3 of 10); resetting again.
+19:17:06 INFO    Resetting to hive
+19:17:20 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:17:20 WARNING Our hive isn't in view (try 4 of 10); resetting again.
+19:17:20 INFO    Resetting to hive
+19:17:35 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:17:35 WARNING Our hive isn't in view (try 5 of 10); resetting again.
+19:17:35 INFO    Resetting to hive
+19:17:51 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:17:51 WARNING Our hive isn't in view (try 6 of 10); resetting again.
+19:17:51 INFO    Resetting to hive
+19:18:08 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:18:08 WARNING Our hive isn't in view (try 7 of 10); resetting again.
+19:18:08 INFO    Resetting to hive
+19:18:26 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:18:26 WARNING Our hive isn't in view (try 8 of 10); resetting again.
+19:18:26 INFO    Resetting to hive
+19:18:45 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:18:45 WARNING Our hive isn't in view (try 9 of 10); resetting again.
+19:18:45 INFO    Resetting to hive
+19:19:05 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:19:06 DEBUG   Speed buffs: haste 1, walking x1.10
+19:19:07 DEBUG   Speed buffs: haste 0, walking x1.00
+19:19:09 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.7 s.
+19:19:19 DEBUG   Not seen in 1030 looks over 10.0 s, at most 0.03 s apart (copying the screen up to 0.03 s, reading it up to 0.00 s).
+19:19:19 INFO    Didn't reach the cannon (try 2 of 10).
+19:19:19 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-1906-e4509c3-stops\missed_cannon.png for diagnosis.
+19:19:19 INFO    Resetting to hive
+19:19:30 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:19:30 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+19:19:30 INFO    Resetting to hive
+19:19:42 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+19:19:42 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+19:19:42 INFO    Resetting to hive
+19:19:55 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
