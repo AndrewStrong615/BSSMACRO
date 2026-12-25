@@ -102,8 +102,10 @@ def time_left(text: str) -> int | None:
 
 
 # ------------------------------------------------------------- menus and bag
-def _tab_open(frame: np.ndarray, tab: str) -> bool:
-    return pictures.find(frame, tab, 2, TAB_REGION) is not None
+def is_open(frame: np.ndarray, tab: str) -> bool:
+    """Whether a menu is open: its icon is white then. A red "!" may cover the
+    icon's upper right (live, Dec 25)."""
+    return pictures.find(frame, tab, 2, TAB_REGION, badge=True) is not None
 
 
 def open_menu(game: "Game", tab: str | None = None) -> bool:
@@ -111,7 +113,7 @@ def open_menu(game: "Game", tab: str | None = None) -> bool:
     for other in TABS:
         if other != tab:
             for _ in range(10):
-                if not _tab_open(game.grab(), other):
+                if not is_open(game.grab(), other):
                     break
                 click(game, TABS[other], TAB_Y)
                 game.park_mouse()
@@ -119,7 +121,7 @@ def open_menu(game: "Game", tab: str | None = None) -> bool:
     if tab is None:
         return True
     for _ in range(10):
-        if _tab_open(game.grab(), tab):
+        if is_open(game.grab(), tab):
             return True
         click(game, TABS[tab], TAB_Y)
         game.park_mouse()
@@ -130,6 +132,44 @@ def open_menu(game: "Game", tab: str | None = None) -> bool:
 
 def close_menus(game: "Game") -> None:
     open_menu(game, None)
+
+
+def bag_unreadable(game: "Game") -> bool:
+    """Whether the bag is open and shows no item we could read the name of, for 2 s.
+    Then nobody can say what isn't in it. Since the game's update of Dec 25 it
+    has a Grid View, which is no list of names."""
+    for _ in range(40):
+        frame = game.grab()
+        if not is_open(frame, "itemmenu") or bag.rows(frame, BAG_TOP):
+            return False
+        game.control.sleep(0.05)
+    return True
+
+
+def _grid_view(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where the box is that switches the bag between a list and a grid. It's
+    left of its words, above the first item (live, Dec 25)."""
+    at = pictures.alike(frame, "grid_view", (0, BAG_TOP, 320, BAG_TOP + 160))
+    return at and (at[0] - 17, at[1] + 6)
+
+
+def show_list(game: "Game") -> bool:
+    """Switch an open bag that shows no names from the grid back to the list."""
+    r = game.screen.rect
+    game.inp.move_mouse(r.left + BAG_X, r.top + BAG_TOP + 50)
+    for _ in range(100):
+        game.inp.scroll(1)
+        game.control.sleep(0.05)
+    game.park_mouse()
+    game.control.sleep(0.5)
+    box = _grid_view(game.grab())
+    if box is None:
+        return False
+    log.info("The bag shows no names; switching its Grid View off.")
+    click(game, *box)
+    game.park_mouse()
+    game.control.sleep(0.5)
+    return not bag_unreadable(game)
 
 
 def _in_view(game: "Game", name: str) -> tuple[int, int] | None:
@@ -151,18 +191,27 @@ def find_item(game: "Game", name: str, direction: str = "down", prescroll: int =
     ``prescroll`` scrolls that far first, for something likely near where the
     bag was left; then it goes to the other end and through the whole bag, up to
     ``tries`` clicks of the wheel, half of what shows at a time. Names are
-    Natro's: "Gumdrops", "PaperPlanter", "ThePlanterOfPlenty".
+    Natro's: "Gumdrops", "PaperPlanter", "ThePlanterOfPlenty". None can also
+    mean :func:`bag_unreadable`. A bag shown as a grid is switched to the list.
     """
     if not open_menu(game, "itemmenu"):
         return None
     way = -1 if direction == "down" else 1
     r = game.screen.rect
     step = max(1, (r.height - BAG_BOTTOM - BAG_TOP) // 2 // CLICK)
-    gone, turned = 0, False
+    gone, turned, switched = 0, False, False
     while gone < tries:
         at = _in_view(game, name)
         if at:
             return at
+        if bag_unreadable(game):
+            if not switched and show_list(game):
+                switched = True
+                continue
+            log.warning("Can't read the bag. If it shows a grid of pictures, switch off Grid "
+                        "View at its top to get the list back.")
+            game._save_debug_frame(game.grab(), "bag_unreadable")
+            return None
         game.inp.move_mouse(r.left + BAG_X, r.top + BAG_TOP + 50)
         if gone >= prescroll and not turned:
             turned, clicks = True, [-way] * 100

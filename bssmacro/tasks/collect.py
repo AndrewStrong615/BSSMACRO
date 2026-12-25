@@ -43,9 +43,11 @@ class GlueTask(DispenserTask):
                 return
             game.status("Using a gumdrop to get to the glue")
             dropped = menus.find_item(game, "Gumdrops") and menus.drag_item(game, "Gumdrops")
+            unreadable = not dropped and menus.bag_unreadable(game)
             menus.close_menus(game)
             if not dropped:
-                log.warning("No gumdrops in the bag, so no way to the glue dispenser.")
+                log.warning("%s, so no way to the glue dispenser.",
+                            "Can't read the bag" if unreadable else "No gumdrops in the bag")
                 game.stats.add("dispenser glue dispenser (failed)")
                 break
             game.control.sleep(0.5)
