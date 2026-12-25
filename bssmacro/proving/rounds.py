@@ -346,16 +346,24 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
     return cfg, timers
 
 
+MACHINES = ("blender", "wind shrine", "sticker printer", "sticker stack")
+
+
 def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Path | None = None,
-               engine_factory=Engine, state: State | None = None) -> dict[str, str]:
+               engine_factory=Engine, state: State | None = None, look: bool = False) -> dict[str, str]:
     """Go to each of these stops once and use it, whatever its timer says.
 
     What came of each: "used", "failed" (there, but it didn't work), "missed",
     "nothing to do" (on cooldown, say), or "not tried".
+
+    With ``look``, only open the window of these machines, take pictures and
+    close it ("looked"): that costs nothing.
     """
     if not names:
         raise ValueError("Which stops?")
-    cfg, timers = stops_config(cfg, names)
+    if look and set(names) - set(MACHINES):
+        raise ValueError(f"Only these can be looked at: {', '.join(MACHINES)}.")
+    cfg, timers = stops_config(cfg, [] if look else names)
     commit, _ = version()
     folder = folder or ROUND_DIR / f"{datetime.now():%Y%m%d-%H%M}-{commit[:7] or 'unknown'}-stops"
     state = state or State()
@@ -382,6 +390,7 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
                 results[name] = (
                     "used" if f"killed {name}" in new else
                     "missed" if "missed stops" in new else
+                    "looked" if f"looked at {name}" in new else
                     "failed" if any(k.endswith("(failed)") for k in new) else
                     "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
                                   or k == f"memory {name.removesuffix(' memory match')}"
@@ -393,6 +402,9 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
 
         engine.on_task_done = done
         engine.start()
+        engine.game.debug_dir = folder
+        if look:
+            engine.game.only_look.update(names)
         film.watch(engine.game.screen)
         film.listen(engine.game)
         try:

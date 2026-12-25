@@ -100,7 +100,9 @@ Bosses go the same way (`"king beetle"`, `"tunnel bear"`, `"stump snail"`, `"com
 So do bugs (`"ladybug"`, `"spider"`, ...) and `"mondo chick"`; start that one just before the full hour.
 The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed
 or a stage of a fight began.
-It really spends what a stop costs (a gumdrop for glue, honey for a memory match).
+`stops --look blender "wind shrine" "sticker printer" "sticker stack"` opens those machines, leafs
+through what they offer for pictures, and closes them without using anything.
+Without `--look` it really spends what a stop costs (a gumdrop for glue, honey for a memory match).
 
 ## 5. Into andrew's version
 

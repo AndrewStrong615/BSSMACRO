@@ -109,6 +109,7 @@ class Game:
     reset_wait: float | None = None
     reset_tries: int = 10      # resets until we see our hive, as Natro
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
+    only_look: set[str] = field(default_factory=set)    # stops to open, picture and close again
     check_arrival: bool = False            # test rounds: look whether we landed in the field
     watch_blocks: bool = True              # routes notice a wall in the way (core/blocked.py)
 

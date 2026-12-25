@@ -314,12 +314,13 @@ def cmd_stops(args) -> int:
     from .proving import rounds
 
     try:
-        results = rounds.play_stops(Config.load(args.preset), args.stops, args.minutes)
+        results = rounds.play_stops(Config.load(args.preset), args.stops, args.minutes,
+                                    look=args.look)
     except ValueError as exc:
         print(exc)
         return 2
     print("\n" + "\n".join(f"{name}: {came}" for name, came in results.items()))
-    return 0 if all(came == "used" for came in results.values()) else 1
+    return 0 if all(came in ("used", "looked") for came in results.values()) else 1
 
 
 def cmd_scoreboard(args) -> int:
@@ -483,6 +484,8 @@ def main(argv: list[str] | None = None) -> int:
     stp.add_argument("stops", nargs="+", help="like \"wealth clock\" \"black bear\" "
                                               "\"normal memory match\"")
     stp.add_argument("--minutes", type=float, default=30.0, help="stop after this long at the latest")
+    stp.add_argument("--look", action="store_true", help="for the blender, wind shrine, sticker "
+                     "printer and sticker stack: open, take pictures and close, using nothing")
     sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
     sco.add_argument("log", help="a log file, or a folder in data/rounds")
     sco.add_argument("fields", nargs="*", help="the fields the round was for (default: all 17)")

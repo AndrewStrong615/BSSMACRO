@@ -1068,7 +1068,7 @@ def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, c
     assert calls == ["hive_to_clover", "hive_to_clover"]
     assert "starting over" in caplog.text
     calls.clear()
-    monkeypatch.setattr(game, "travel", lambda route: travel(route, blocked=9))
+    monkeypatch.setattr(game, "travel", lambda route, **k: travel(route, blocked=9))
     assert not game.go_to_field("clover") and len(calls) == 2
 
 

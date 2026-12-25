@@ -13,7 +13,7 @@ from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import bosses
 
-from .conftest import blank_frame, draw_backpack
+from .conftest import blank_frame
 from .window import H, W, Window
 
 LIVE = Path(__file__).parent / "data" / "mobs"
