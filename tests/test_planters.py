@@ -251,7 +251,7 @@ class World:
 
     def __init__(self, game, monkeypatch, bag):
         self.game, self.bag, self.fields = game, list(bag), {}
-        self.asks_when_growing = True
+        self.asks_when_growing = self.readable = True
         self.log: list[str] = []
         self.at = self.dialog = self.dragged = None
         self.prompt = False
@@ -262,7 +262,8 @@ class World:
         monkeypatch.setattr(task_module, "prompt_shows", lambda frame: self.prompt)
         monkeypatch.setattr(task_module, "search", lambda game: False)
         monkeypatch.setattr(task_module, "popup", lambda frame: self.popup)
-        for name in ("find_item", "drag_until_asked", "press_yes", "press_no", "close_menus"):
+        for name in ("find_item", "drag_until_asked", "press_yes", "press_no", "close_menus",
+                     "bag_unreadable"):
             monkeypatch.setattr(task_module.menus, name, getattr(self, name))
 
     def reset(self):
@@ -276,7 +277,11 @@ class World:
         return True
 
     def find_item(self, game, item, **_):
-        return (30, 200) if item in map(task_module.bag_name, self.bag) else None
+        there = self.readable and item in map(task_module.bag_name, self.bag)
+        return (30, 200) if there else None
+
+    def bag_unreadable(self, game):
+        return not self.readable
 
     def drag_until_asked(self, game, item):
         self.dragged = next((p for p in self.bag if task_module.bag_name(p) == item), None)
@@ -359,6 +364,28 @@ def test_a_planter_we_do_not_have_costs_no_trip(world):
     assert task.missing == {"pesticide"}
     assert len(w.log) == 1 and [p for p, _ in w.fields.values()] == ["candy"]
     assert not task.due(w.game)
+
+
+def test_a_bag_it_cant_read_changes_nothing(world, clock):
+    """After an update of the game: no planter counts as gone, and none is forgotten."""
+    w = world(settings(motivating=80, satisfying=80), bag=["pesticide", "tacky"])
+    w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
+    task = PlanterTask()
+    w.readable = False
+    task.run(w.game)
+    assert not w.log and not task.missing and not task.due(w.game)
+    clock.t += task_module.LATER + 1
+    w.readable = True
+    assert task.due(w.game)
+    task.run(w.game)
+    assert len(load_garden(w.game.state).out) == 2
+
+    w.fields.clear()                    # neither in the field nor, for all we know, in the bag
+    w.readable = False
+    for _ in range(2 * task_module.TRIES):
+        clock.t += 20 * HOUR
+        task.run(w.game)
+    assert len(load_garden(w.game.state).out) == 2
 
 
 def test_a_field_with_someone_elses_planter_is_left_alone(world):

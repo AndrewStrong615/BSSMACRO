@@ -116,6 +116,31 @@ def _looks_take_no_time(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def natro_says(monkeypatch):
+    """What Natro's page says about Beesmas ("1": it's on); no test asks the real one.
+    Answers at once, instead of on a thread."""
+    import queue
+    import threading
+    from types import SimpleNamespace
+
+    from bssmacro import beesmas
+
+    said = SimpleNamespace(text="1", asked=0)
+
+    def fetch():
+        said.asked += 1
+        if said.text is None:
+            raise OSError("no network")
+        return said.text
+
+    monkeypatch.setattr(beesmas, "_fetch", fetch)
+    monkeypatch.setattr(beesmas, "_answers", queue.SimpleQueue())
+    monkeypatch.setattr(beesmas, "_asking", threading.Event())
+    monkeypatch.setattr(beesmas, "_ask_aside", beesmas._ask)
+    return said
+
+
+@pytest.fixture(autouse=True)
 def _models_load_afresh(monkeypatch):
     import bssmacro.core.tokens as tokens
     monkeypatch.setattr(tokens, "_loaded", None)

@@ -349,10 +349,31 @@ def cmd_quests(args) -> int:
     print("No quest from: " + (", ".join(g.replace("_", " ") for g in GIVERS if g not in found)
                                or "nobody"))
     # Of the givers that are switched on, in the order the macro does them.
-    ours = [found[g] for g in quests.switched_on(game) if g in found]
-    print(f"Next field: {quests.field_wanted(game, ours) or 'your own'}. "
+    print(f"Next field: {quests.field_wanted(game, quests.in_order(game, found)) or 'your own'}. "
           f"Took {time.monotonic() - start:.0f} s.")
     return 0
+
+
+def cmd_screens(args) -> int:
+    """Say what the macro can read on the screen, or in pictures. Uses nothing."""
+    from .core.control import Control
+    from .engine import Engine
+    from .proving import screens
+
+    cfg = Config.load(args.preset)
+    if args.pictures:
+        looks = [(path, screens.read(screens.load(path), cfg.capture.backpack_offset))
+                 for path in args.pictures]
+    else:
+        # With a factory it starts no live view or Discord bot.
+        game = Engine(cfg, game_factory=lambda *_: None)._make_game(cfg, Control())
+        if not game.focus_roblox():
+            print("Roblox window not found. Open the game first.")
+            return 1
+        looks = [(f"The game now (pictures in {game.debug_dir})", screens.look(game))]
+    for title, reads in looks:
+        print(f"{title}\n{screens.report(reads)}")
+    return 0 if all(r.ok for _, reads in looks for r in reads) else 1
 
 
 def cmd_scoreboard(args) -> int:
@@ -519,6 +540,9 @@ def main(argv: list[str] | None = None) -> int:
     stp.add_argument("--look", action="store_true", help="for the blender, wind shrine, sticker "
                      "printer and sticker stack: open, take pictures and close, using nothing")
     sub.add_parser("quests", help="read the quest log, live, and say what your quests ask")
+    scr = sub.add_parser("screens", help="after a game update: what of the screen can still be read")
+    scr.add_argument("pictures", nargs="*", metavar="PICTURE",
+                     help="pictures of the whole Roblox window, instead of the game")
     sco = sub.add_parser("scoreboard", help="pass or fail per field from a round's log")
     sco.add_argument("log", help="a log file, or a folder in data/rounds")
     sco.add_argument("fields", nargs="*", help="the fields the round was for (default: all 17)")
@@ -541,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
                 "update": cmd_update, "launch": cmd_launch,
                 "label": cmd_label, "train-tokens": cmd_train_tokens, "training": cmd_training,
                 "replay": cmd_replay, "round": cmd_round, "stops": cmd_stops, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
-                "quests": cmd_quests,
+                "quests": cmd_quests, "screens": cmd_screens,
                 "cases": cmd_cases, "release": cmd_release,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
