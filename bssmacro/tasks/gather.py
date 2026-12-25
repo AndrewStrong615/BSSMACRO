@@ -190,8 +190,9 @@ class GatherTask(Task):
             same = [s for s in fields if s.name == game.boosted_field]
             return same[0] if same else replace(fields[0], name=game.boosted_field)
         if game.quest_field and game.routes.has(f"hive_to_{game.quest_field}"):
-            same = [s for s in fields if s.name == game.quest_field]
-            return same[0] if same else replace(fields[0], name=game.quest_field)
+            same = [s for s in fields if s.name == game.quest_field] or [fields[0]]
+            minutes = min(same[0].gather_minutes, game.cfg.quests.gather_minutes)
+            return replace(same[0], name=game.quest_field, gather_minutes=minutes)
         slot = fields[self.index % len(fields)]
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)

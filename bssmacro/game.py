@@ -41,6 +41,7 @@ from .core.routes import (
 )
 from .core.screen import Rect, Screen
 from .core.trail import Trail
+from .questdata import Quest
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
@@ -102,8 +103,11 @@ class Game:
     # boost_until (control time). See BoosterTask.
     boosted_field: str | None = None
     boost_until: float = 0.0
-    # The field the quest book says to gather in next (QuestBookTask).
+    # What the quest log says (QuestLogTask): our quests by giver, or None if it
+    # wasn't read; the field to gather in next; and the timers of what else they need.
+    quests: dict[str, Quest] | None = None
     quest_field: str | None = None
+    quest_timers: set[str] = field(default_factory=set)
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None

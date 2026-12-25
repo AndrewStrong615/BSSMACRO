@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from . import constants
+from . import constants, questdata
 from .core import priority
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
@@ -31,8 +31,7 @@ from .tasks.machines import (
 )
 from .tasks.memory import MemoryMatchTask
 from .tasks.planters import PlanterTask
-from .tasks.questbook import QuestBookTask
-from .tasks.quests import GIVERS, QuestTask
+from .tasks.quests import FeedTask, QuestLogTask, QuestTask
 from .tasks.system import ConvertTask, HotbarTask, ReconnectTask
 from .tasks.vichop import VicHopTask
 
@@ -55,8 +54,9 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [MemoryMatchTask(name) for name in constants.MEMORY_COOLDOWNS]
     tasks += [BeesmasTask(name) for name in constants.BEESMAS_COOLDOWNS]
     tasks += [BlenderTask(), WindShrineTask(), StickerPrinterTask(), StickerStackTask()]
-    tasks += [QuestTask(giver) for giver in GIVERS]
-    tasks.append(QuestBookTask())
+    tasks.append(QuestLogTask())
+    tasks += [QuestTask(giver) for giver in questdata.GIVERS]
+    tasks += [FeedTask(fruit) for fruit in questdata.FRUITS.values()]
     tasks.append(BugRunTask())
     tasks += [boss() for boss in BOSSES]
     tasks.append(GatherTask())
@@ -92,7 +92,7 @@ class Scheduler:
     def gather_interrupted(self) -> bool:
         """True if a task flagged ``interrupts_gather`` is due right now."""
         for t in self.enabled_tasks():
-            if t.interrupts_gather and not isinstance(t, ReconnectTask):
+            if t.interrupts(self.game) and not isinstance(t, ReconnectTask):
                 try:
                     if t.due(self.game):
                         return True
