@@ -13,7 +13,6 @@ first to save `data/calibration.png` and work out the box.
 | `hive`         | Your hive's honeycomb, seen from the hive pad     | Facing the hive after a reset |
 | `disconnected` | The title of Roblox's "Disconnected" dialog       | Faster disconnect check |
 | `sprinkler`    | Your sprinkler seen from the gather camera        | Drift correction      |
-| `vicious`      | The Vicious Bee (or its health bar)               | Vic Hop               |
 
 Every template is optional. Without one the macro falls back to simpler
 checks.

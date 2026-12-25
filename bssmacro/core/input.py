@@ -128,6 +128,17 @@ class InputBackend:
     def scroll(self, clicks: int) -> None:
         self._raw_scroll(clicks)
 
+    def drag_camera(self, dx: int, dy: int) -> None:
+        """Turn the camera with the right mouse button held, from where the mouse is."""
+        self._raw_mouse(True, right=True)
+        try:
+            time.sleep(0.1)
+            self._raw_shove(dx, dy)
+            time.sleep(0.1)
+        finally:
+            self._raw_mouse(False, right=True)
+        self.moves += 1
+
     # -------------------------------------------------------- raw hooks
     def _raw_key(self, key: str, down: bool) -> None:
         raise NotImplementedError
@@ -135,7 +146,11 @@ class InputBackend:
     def _raw_move(self, x: int, y: int) -> None:
         raise NotImplementedError
 
-    def _raw_mouse(self, down: bool) -> None:
+    def _raw_mouse(self, down: bool, right: bool = False) -> None:
+        raise NotImplementedError
+
+    def _raw_shove(self, dx: int, dy: int) -> None:
+        """Move the mouse by so much, which turns the camera while the right button is held."""
         raise NotImplementedError
 
     def _raw_scroll(self, clicks: int) -> None:
@@ -204,9 +219,15 @@ class WindowsInput(InputBackend):
             inp.u.mi = self._MOUSEINPUT(dx, 0, 0, 0x0001, 0, 0)
             self._send(inp)
 
-    def _raw_mouse(self, down: bool) -> None:
+    def _raw_mouse(self, down: bool, right: bool = False) -> None:
+        flag = (0x0008 if down else 0x0010) if right else (0x0002 if down else 0x0004)
         inp = self._INPUT(type=0)
-        inp.u.mi = self._MOUSEINPUT(0, 0, 0, 0x0002 if down else 0x0004, 0, 0)
+        inp.u.mi = self._MOUSEINPUT(0, 0, 0, flag, 0, 0)
+        self._send(inp)
+
+    def _raw_shove(self, dx: int, dy: int) -> None:
+        inp = self._INPUT(type=0)
+        inp.u.mi = self._MOUSEINPUT(dx, dy, 0, 0x0001, 0, 0)
         self._send(inp)
 
     def _raw_scroll(self, clicks: int) -> None:
@@ -243,8 +264,12 @@ class PynputInput(InputBackend):
     def _raw_move(self, x: int, y: int) -> None:
         self._mouse.position = (x, y)
 
-    def _raw_mouse(self, down: bool) -> None:
-        (self._mouse.press if down else self._mouse.release)(self._Button.left)
+    def _raw_mouse(self, down: bool, right: bool = False) -> None:
+        button = self._Button.right if right else self._Button.left
+        (self._mouse.press if down else self._mouse.release)(button)
+
+    def _raw_shove(self, dx: int, dy: int) -> None:
+        self._mouse.move(dx, dy)
 
     def _raw_scroll(self, clicks: int) -> None:
         self._mouse.scroll(0, clicks)
@@ -263,8 +288,11 @@ class FakeInput(InputBackend):
     def _raw_move(self, x: int, y: int) -> None:
         self.events.append(("move", x, y))
 
-    def _raw_mouse(self, down: bool) -> None:
-        self.events.append(("mouse", down))
+    def _raw_mouse(self, down: bool, right: bool = False) -> None:
+        self.events.append(("right mouse" if right else "mouse", down))
+
+    def _raw_shove(self, dx: int, dy: int) -> None:
+        self.events.append(("shove", dx, dy))
 
     def _raw_scroll(self, clicks: int) -> None:
         self.events.append(("scroll", clicks))

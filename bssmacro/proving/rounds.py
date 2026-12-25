@@ -116,8 +116,8 @@ class Film:
 
     def offer(self, frame) -> None:
         now = self.clock()
-        if cv2 is None or now - self._last < self.EVERY:
-            return
+        if cv2 is None or now - self._last < self.EVERY or not frame.size:
+            return                  # no size: the window is minimized (live, Dec 25)
         self._last = now
         h, w = frame.shape[:2]
         if w >= 1600:           # half the size, as the gatherer itself looks at it
@@ -307,7 +307,7 @@ class StopFilm(Film):
     def offer(self, frame) -> None:
         super().offer(frame)
         now = self.clock()
-        if cv2 is None or not self._wanted or now < self._wanted[0]:
+        if cv2 is None or not frame.size or not self._wanted or now < self._wanted[0]:
             return
         self._wanted = [when for when in self._wanted if when > now]
         self.whole.append((now, self._packer.submit(self._pack, frame)))
@@ -345,6 +345,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
             timers[name] = f"quest:{giver}"
         if name == "mondo chick":       # he only comes at the top of the hour
             cfg.collect.mondo, timers[name] = "kill", "mob:mondo chick"
+        if name == "vic hop":
+            cfg.vichop.enabled, timers[name] = True, "vic hop"
         if name not in timers:
             raise ValueError(f"No such stop: {name}. The blender, wind shrine and sticker "
                              "machines use up items and can't be tried this way.")
