@@ -11,7 +11,7 @@ from . import letters, pictures
 
 RED, WHITE = (201, 41, 30), (255, 255, 255)
 VARIATION = 30                  # Natro's
-WIDE = 100                      # red pixels in a row of a message, letters and all
+WIDE = 60                       # red pixels in a row of a message, letters and all
 TALL = range(17, 27)            # rows of a message; they're 21 (live)
 WIDTHS = 0.96, 1.08             # as many times as wide as in Natro's pictures
 ALIKE = 0.88                    # live: right words 0.92, wrong ones up to 0.83
