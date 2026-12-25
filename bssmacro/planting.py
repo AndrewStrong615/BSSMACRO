@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 
-from .config import PlanterSettings
+from .config import GatherSettings, PlanterSettings
 from .core.nectar import drained
 from .planterdata import FIELD_PLANTERS, NECTAR_FIELDS
 
@@ -120,13 +120,25 @@ def best_planter(cfg: PlanterSettings, field_name: str, unusable: Collection[str
     return None
 
 
+def gathered(cfg: PlanterSettings, gather: GatherSettings) -> tuple[str, ...]:
+    """The fields we gather in whose nectar is grown there and nowhere else, so
+    that the bees sip more of it from the planter."""
+    if not cfg.where_gathering or cfg.mode != "auto" or gather.disable_gathering:
+        return ()
+    slots = gather.fields if gather.rotate_fields else gather.fields[:1]
+    return tuple(dict.fromkeys(s.name for s in slots if s.name in FIELD_NECTAR))
+
+
 def next_field(cfg: PlanterSettings, nectar: str, last: str | None, busy: Collection[str],
-               unusable: Collection[str] = ()) -> str | None:
-    """The field after ``last`` for this nectar that a planter can go in now."""
+               unusable: Collection[str] = (), here: Collection[str] = ()) -> str | None:
+    """The field after ``last`` for this nectar that a planter can go in now.
+    ``here``: the fields from ``gathered``."""
     fields = NECTAR_FIELDS[nectar]
+    ours = [f for f in fields if f in here]
     start = fields.index(last) + 1 if last in fields else 0
     for f in fields[start:] + fields[:start]:
-        if cfg.allowed_fields.get(f) and f not in busy and best_planter(cfg, f, unusable):
+        allowed = f in ours if ours else cfg.allowed_fields.get(f)
+        if allowed and f not in busy and best_planter(cfg, f, unusable):
             return f
     return None
 
@@ -157,10 +169,12 @@ def grow_hours(cfg: PlanterSettings, planter: str, field_name: str, have: float,
 
 
 def choose(cfg: PlanterSettings, garden: Garden, levels: dict[str, float],
-           unusable: Collection[str] = (), taken: Collection[str] = ()) -> Plan | None:
+           unusable: Collection[str] = (), taken: Collection[str] = (),
+           here: Collection[str] = ()) -> Plan | None:
     """The next planter to place, or None if there's none to place now.
 
-    ``unusable`` planters we don't have, ``taken`` fields have one we don't know of.
+    ``unusable`` planters we don't have, ``taken`` fields have one we don't know of,
+    ``here`` are the fields from ``gathered``.
     """
     if len(garden.out) >= CYCLES:
         return None
@@ -171,7 +185,7 @@ def choose(cfg: PlanterSettings, garden: Garden, levels: dict[str, float],
     upkeep = sum(p.upkeep for p in garden.out)
 
     def plan(goal, topping_up: bool) -> Plan | None:
-        f = next_field(cfg, goal.nectar, garden.last_field.get(goal.nectar), busy, gone)
+        f = next_field(cfg, goal.nectar, garden.last_field.get(goal.nectar), busy, gone, here)
         if f is None:
             return None
         planter = best_planter(cfg, f, gone)
@@ -193,19 +207,27 @@ def choose(cfg: PlanterSettings, garden: Garden, levels: dict[str, float],
     return None
 
 
-def overfull(cfg: PlanterSettings, garden: Garden, levels: dict[str, float]) -> list[int]:
-    """Cycles to harvest early, because their nectar would go to waste (automatic only)."""
-    if cfg.mode != "auto" or cfg.harvest != "auto":
+def early(cfg: PlanterSettings, garden: Garden, levels: dict[str, float],
+          here: Collection[str] = ()) -> list[int]:
+    """Cycles to harvest early (automatic only): their nectar would go to waste, or
+    it's to be grown in a field from ``gathered`` and they're in another."""
+    if cfg.mode != "auto" or cfg.harvest == "full":
         return []
+    ours = {FIELD_NECTAR[f] for f in here}
     out = []
     for i, p in enumerate(garden.cycles):
+        if p and p.nectar in ours and p.field not in here:
+            out.append(i)
+            continue
+        if cfg.harvest != "auto":
+            continue
         level = levels.get(p.nectar, 0.0) if p else 0.0
         if level > 99 or level > 90 and level + garden.expected(p.nectar) > 110:
             out.append(i)
     return out
 
 
-def problems(cfg: PlanterSettings) -> list[str]:
+def problems(cfg: PlanterSettings, here: Collection[str] = ()) -> list[str]:
     """Why no planter can be placed with these settings, in words for the player."""
     if not any(cfg.allowed_planters.values()):
         return ["Choose which planters you have first."]
@@ -224,7 +246,7 @@ def problems(cfg: PlanterSettings) -> list[str]:
     if cfg.harvest == "hours" and cfg.min_hours > cfg.max_hours:
         out.append("The minimum hours are more than the maximum hours.")
     if not out:
-        none = [n for n in goals if next_field(cfg, n, None, ()) is None]
+        none = [n for n in goals if next_field(cfg, n, None, (), here=here) is None]
         if none:
             out.append(f"No planter and field left for {', '.join(none)}. "
                        "Enable one of its fields and a planter for it, or set its goal to 0%.")
@@ -262,7 +284,7 @@ class Bar:
 
 
 def forecast(cfg: PlanterSettings, garden: Garden, levels: dict[str, float], now: float,
-             hours: float, at: Collection[int] = (0,) * CYCLES
+             hours: float, at: Collection[int] = (0,) * CYCLES, here: Collection[str] = ()
              ) -> tuple[list[Bar], dict[str, list[float]]]:
     """What will be planted over the next ``hours``, and each nectar's percent
     every quarter of an hour, if every trip works out."""
@@ -283,9 +305,9 @@ def forecast(cfg: PlanterSettings, garden: Garden, levels: dict[str, float], now
     for quarter in range(int(hours * 4)):
         t = quarter / 4
         clock = now + t * 3600
-        early = overfull(cfg, garden, levels)
+        now_due = early(cfg, garden, levels, here)
         for i, p in enumerate(garden.cycles):
-            if p and (p.harvest_at <= clock or i in early):
+            if p and (p.harvest_at <= clock or i in now_due):
                 levels[p.nectar] = min(100.0, levels.get(p.nectar, 0.0) + p.percent)
                 open_bars[i].end = t
                 garden.cycles[i] = None
@@ -297,7 +319,7 @@ def forecast(cfg: PlanterSettings, garden: Garden, levels: dict[str, float], now
                 if found:
                     at[i], plan = found[0] + 1, found[1]
             else:
-                plan = found = choose(cfg, garden, levels)
+                plan = found = choose(cfg, garden, levels, here=here)
             if found:
                 garden.put(i, plan.planted(clock), cfg.harvest == "auto")
                 show(i, garden.cycles[i], t)

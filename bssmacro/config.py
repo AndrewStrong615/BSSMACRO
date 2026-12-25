@@ -303,6 +303,9 @@ class PlanterSettings:
     max_hours: float = 4.0
     build_nectars: int = 3          # planters for nectars below their goal
     maintain_nectars: int = 0       # planters to top up nectars that reached it
+    # Natro's "Gather Field Nectar Sipping" (automatic only): a nectar of a field we
+    # gather in is grown there, allowed or not, so the bees sip more of it.
+    where_gathering: bool = False
     auto_loot: bool = True          # walk over what a harvested planter drops
     # Harvest every planter that's out, grown or not, and place none until this is
     # off again. Also works with planters switched off.
