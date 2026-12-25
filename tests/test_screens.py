@@ -32,6 +32,14 @@ def test_the_top_left_is_read_as_before():
     assert levels["motivating"] == 50.0 and 86 < levels["satisfying"] < 88
 
 
+@pytest.mark.parametrize("when,honey", [("day", 431_355_864_236), ("night", 431_356_957_380)])
+def test_the_honey_and_pollen_bars_are_read_as_before(when, honey):
+    frame = np.zeros((1529, 2560, 3), np.uint8)
+    frame[10:70, 960:1600] = screens.load(DATA.parent / f"update_bars_{when}.png")
+    found = reads(frame)
+    assert found["honey"].result == f"{honey:,}" and found["pollen bar"].result == "0%"
+
+
 @pytest.mark.parametrize("tab", menus.TABS)
 def test_a_red_mark_on_an_open_menus_icon(tab):
     mark = updated()[105:125, 151:171]              # the "!" on the bees' icon, 140 across
