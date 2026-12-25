@@ -35,7 +35,7 @@ from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import Token, priorities_for
-from .choose import Precision, Tours, beside
+from .choose import Buffs, Precision, Tours, beside
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -444,6 +444,8 @@ class Roamer:
         self.targets: list = []                     # rings we're walking to
         self.barred = -math.inf                     # when we last read the buff bar's stacks
         self.prio = priorities_for(self.ai)
+        self.buffs = Buffs(constants.FIELDS.get(field, {}).get("color"))
+        self.passed: set[int] = set()               # tokens passed over as they add little
         self.counters = counters
         self.path: list[tuple[float, float]] = []
         self.goal: Spot | None = None
@@ -1609,8 +1611,20 @@ class Roamer:
         return True
 
     # ------------------------------------------------------------ planning
+    def _took(self, kind: str) -> None:
+        """Remember what a token gives; a link also takes every other ability token."""
+        for k in (kind, *(s.kind for s in self.memory.spots if s.counted)) if kind == "token link" else (kind,):
+            self.buffs.took(k, self.now())
+
+    def _priority(self, kind: str) -> int:
+        prio = self.prio.get(kind, self.prio.get("generic", 10))
+        return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
+
     def _worth(self, s: Spot) -> float:
-        prio = self.prio.get(s.kind, self.prio.get("generic", 10))
+        prio = self._priority(s.kind)
+        if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
+            self.passed.add(id(s.entry))
+            self.trip.skipped[f"{s.kind} adds little"] += 1
         return self.tours.worth(prio) * s.conf / (1 + s.tries)
 
     def _way_lost(self) -> bool:
@@ -1694,7 +1708,7 @@ class Roamer:
         order = tour.order
         # For Target Practice or a link we turn off at once, whatever we were after.
         better = bool(order) and self.goal is not None \
-            and self.prio.get(order[0].kind, 0) > max(self.FIRST_RATE, self.prio.get(self.goal.kind, 0))
+            and self._priority(order[0].kind) > max(self.FIRST_RATE, self._priority(self.goal.kind))
         if self.goal is not None and self.path and not better and tour.worth < self.SWITCH * going_on \
                 and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
                         for p in self.path) and self._way_is_safe():
@@ -1956,15 +1970,19 @@ class Roamer:
         for s in self.memory.touched(*here, self.now(), was):
             if s.counted:
                 self.trip.tokens[s.kind] += 1
+                self._took(s.kind)
                 self.game.stats.add(f"tokens: {s.kind}")
             if s is self.goal:
                 self.goal = None
             if s.kind == "target practice":
                 self.precision.due = self.now()
             self.replan = True
-        for r in self.precision.walked(was, *here, self.now()):
+        now = self.now()
+        for r in self.precision.walked(was, *here, now):
             self.trip.rings[r.colour] += 1
             self.replan = True
+            if self.precision.full_at == now:
+                self._took("token link")        # a full set takes them all, as a link does
         self.coverage.visit(*self.mover.offset, self.now())
         if not self.homing and self.now() - self.begun < self.CAME and \
                 (not self.came or math.dist(self.came[-1], here) >= 1.0):
