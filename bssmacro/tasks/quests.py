@@ -11,6 +11,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from .. import menus
+from ..core import priority
 from .base import Task
 from .stops import arrive, press_e, reachable, wait_for_prompt
 
@@ -54,8 +55,9 @@ class QuestTask(Task):
             if not wait_for_prompt(game):
                 break
             game.status(f"Talking to {who}")
-            press_e(game, 2.0)
-            clicks = menus.talk(game)
+            with priority.above_normal():
+                press_e(game, 2.0)
+                clicks = menus.talk(game)
             if clicks:
                 talks += 1
                 log.info("Talked to %s: %d clicks.", who, clicks)

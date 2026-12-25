@@ -67,8 +67,8 @@ class Board:
 
     def _chances_left(self, number: int) -> bool:
         x, y = self.mx - 275 - self.left, self.my - 146
-        return pictures.find(self.game.grab(), f"Chances{number}", 10,
-                             (x, y, x + 100, y + 100)) is not None
+        return pictures.alike(self.game.grab(), f"Chances{number}",
+                              (x, y, x + 100, y + 100)) is not None
 
     def _last_chance(self) -> bool:
         """"1" is in "10" too, so it only counts after a turn that had two left."""
@@ -125,7 +125,7 @@ class Board:
                     game.control.sleep(0.3)
                     look = game.grab()[y - 25:y + 25, x - 25:x + 25].copy()
                     self.seen[i] = look
-                    if any(pictures.find(look, f"MM{item}{n}", SAME)
+                    if any(pictures.alike(look, f"MM{item}{n}")
                            for item in self.skip for n in (1, 2)):
                         self.unwanted.add(i)
                     return True

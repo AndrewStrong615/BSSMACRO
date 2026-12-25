@@ -45,6 +45,102 @@ def test_e_prompts_on_live_pictures():
     assert not menus.prompt_shows(live("empty_bag"))        # an orange box: nothing to press
 
 
+def window(name, x, y, w=2560, h=1529):
+    """A live crop back in its place in andrew's window."""
+    frame, crop = np.zeros((h, w, 3), np.uint8), live(name)
+    frame[y:y + crop.shape[0], x:x + crop.shape[1]] = crop
+    return frame
+
+
+@pytest.mark.parametrize("name", ["cooldown_sky", "cooldown_grey", "cooldown_gold"])
+def test_a_red_prompt_means_wait(name):
+    frame = window(name, 1280 - 450 + 260, 60)
+    assert menus.prompt_refuses(frame) and not menus.prompt_shows(frame)
+
+
+def test_only_red_boxes_with_words_refuse():
+    for colour in ((68, 124, 197), (190, 40, 30), (255, 255, 255), (0, 0, 0)):
+        assert not menus.prompt_refuses(np.full((200, 900, 3), colour, np.uint8))
+
+
+@pytest.mark.parametrize("text,wait", [
+    ("Use the Wealth Clock (59:59)", True), ("Ant Pass Dispenser (1:59:07)", True),
+    ("Cooldown", True), ("Use the Wealth Clock", False), ("", False)])
+def test_reads_that_a_stop_must_wait(text, wait):
+    assert menus.says_wait(text) is wait
+
+
+def test_a_live_question():
+    frame = window("question", 730 + 320, 314 + 340)
+    for answer, x in (("yes", 1177), ("no", 1382)):
+        at = menus.question(frame, answer)
+        assert abs(at[0] - x) <= 3 and abs(at[1] - 817) <= 3
+    frame = window("no_question", 730 + 320, 314 + 340)
+    assert menus.question(frame, "yes") is menus.question(frame, "no") is None
+
+
+def test_the_live_sticker_stack_window():
+    from bssmacro.tasks.machines import StickerStackTask
+
+    frame = window("sticker_stack", 730 + 260, 314 + 120)
+    assert menus.window_x(frame) in ((1036, 477), (1037, 478))
+    assert StickerStackTask().boost_seconds(frame) == 30 * 60 + 50
+    assert menus.window_x(window("question", 1050, 654)) is None
+
+
+def test_reads_every_small_digit():
+    for n in "0123456789":
+        frame = np.full((40, 40, 3), (33, 87, 168), np.uint8)
+        pictures.draw(frame, f"digit_{n}", 15, 12)
+        assert pictures.digit(frame, 15, 12) == n
+
+
+def test_buttons_with_letters_are_told_apart():
+    """Half a pixel to the side and a little narrower, as the game draws them now."""
+    names = ["CloseGUI", "EndCraftR", "EndCraftG", "CancelCraft", "NoItems"]
+    for name in names:
+        rgb, _ = pictures.load(name)
+        frame = np.full((90, 130, 3), rgb[0, 0], np.uint8)
+        pictures.draw(frame, name, 20, 20)
+        moved = np.array(Image.fromarray(frame).transform(
+            (130, 90), Image.Transform.AFFINE, (1.03, 0, 0.4, 0, 1, 0.4), Image.Resampling.BICUBIC))
+        assert pictures.find(moved, name, 5) is None
+        assert [n for n in names if pictures.alike(moved, n)] == [name]
+
+
+def test_says_so_when_a_window_wont_close(make_game):
+    class Stuck(Window):
+        clicks = 0
+
+        def paint(self, frame):
+            pictures.draw(frame, "CloseGUI", W // 2 - 255, 4 * H // 10 - 149)
+
+        def clicked(self, x, y):
+            self.clicks += 1
+
+    stuck = Stuck(make_game)
+    assert menus.close_windows(stuck.game) is False and stuck.clicks >= 3
+
+
+def test_a_window_left_open_is_closed_when_the_hive_wont_show(make_game):
+    """Live, Dec 24: one hid the hive through nineteen resets."""
+    class Left(Window):
+        open = True
+
+        def paint(self, frame):
+            if self.open:
+                pictures.draw(frame, "CloseGUI", W // 2 - 255, 4 * H // 10 - 149)
+
+        def clicked(self, x, y):
+            self.open = self.open and not (abs(x - W // 2 + 243) < 15 and abs(y - 154) < 15)
+
+    left = Left(make_game)
+    left.game.reset_tries = left.game._resets = 2
+    left.game.reset_character()
+    left.frame()
+    assert not left.open
+
+
 # ------------------------------------------------------------------- menus
 class Bag(Window):
     """A bag of ``rows`` items, one of them the one we look for."""
