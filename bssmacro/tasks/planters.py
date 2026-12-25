@@ -67,7 +67,7 @@ class PlanterTask(Task):
             return self.interrupts_gather
         if not game.cfg.planters.enabled:
             return False
-        if wrong := planting.problems(game.cfg.planters):
+        if wrong := planting.problems(game.cfg.planters, self._here(game)):
             if wrong != self.wrong:
                 log.warning("Planters are on, but can't be used: %s", " ".join(wrong))
             self.wrong = wrong
@@ -87,10 +87,14 @@ class PlanterTask(Task):
         if self._ready(game, garden):
             return True
         levels = self.read_levels(game)
-        if planting.overfull(cfg, garden, levels):
+        if planting.early(cfg, garden, levels, self._here(game)):
             return True
         return (game.control.now() >= self.wait_until
                 and self._next(game, garden, levels) is not None)
+
+    @staticmethod
+    def _here(game: Game) -> tuple[str, ...]:
+        return planting.gathered(game.cfg.planters, game.cfg.gather)
 
     def _ready(self, game: Game, garden: planting.Garden) -> list[int]:
         now, home = game.state.clock(), game.cfg.planters.bring_home
@@ -109,7 +113,8 @@ class PlanterTask(Task):
                 if found := planting.next_track(cfg, i, at[i], garden, self.missing, taken):
                     return i, *found
             return None
-        plan = planting.choose(cfg, garden, levels, self.missing, taken) if free else None
+        plan = (planting.choose(cfg, garden, levels, self.missing, taken, self._here(game))
+                if free else None)
         return (free[0], 0, plan) if plan else None
 
     @staticmethod
@@ -122,7 +127,7 @@ class PlanterTask(Task):
     def run(self, game: Game) -> None:
         cfg, garden = game.cfg.planters, load_garden(game.state)
         levels = self.read_levels(game)
-        early = planting.overfull(cfg, garden, levels)
+        early = planting.early(cfg, garden, levels, self._here(game))
         for i in sorted({*self._ready(game, garden), *early}):
             self._harvest(game, garden, i)
         if self._ready(game, garden):

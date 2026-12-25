@@ -178,14 +178,15 @@ class PlantersPage(Page):
                 + ". It has to be running." if out else "No planters are out, and none are "
                 "placed until you press the button again."))
             return
-        wrong = planting.problems(self.cfg)
+        here = planting.gathered(self.cfg, self.app.cfg.gather)
+        wrong = planting.problems(self.cfg, here)
         if wrong:
             self.note.configure(text="\n".join(wrong), fg=T.STOP_TEXT)
             return
         garden, levels = load_garden(state), nectar_levels(state)
         at = state.data.get("planter tracks", [0] * planting.CYCLES)
         bars, course = planting.forecast(self.cfg, garden, levels, time.time(),
-                                         max(span, AHEAD), at)
+                                         max(span, AHEAD), at, here)
         for b in bars:
             if b.start < span:
                 self._bar(b, per_hour, min(b.end, span), garden)
@@ -367,6 +368,16 @@ class PlantersPage(Page):
         W.label(card, "Planters to top up nectars that have reached it, lowest first.",
                 font=T.F.small, fg=T.MUTED).pack(fill="x")
         tk.Frame(card, bg=T.BORDER, height=1).pack(fill="x", pady=16)
+        row = tk.Frame(card, bg=T.CARD)
+        row.pack(fill="x")
+        here = tk.BooleanVar(value=cfg.where_gathering)
+        W.Toggle(row, here, lambda: self.set(where_gathering=here.get())).pack(side="left")
+        W.label(row, "Plant in the field you gather in").pack(side="left", padx=(8, 0))
+        W.label(card, "Bees sip from a planter in the field they're in, for much more of its "
+                "nectar. That nectar is then grown only there, even if the field is off under "
+                "Fields. A planter growing it in another field is harvested right away.",
+                font=T.F.small, fg=T.MUTED,
+                wraplength=720).pack(fill="x", pady=(2, 12))
         self._loot(card)
 
     def _loot(self, card) -> None:
