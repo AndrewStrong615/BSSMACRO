@@ -1073,7 +1073,7 @@ class Game:
             from PIL import Image
             self.debug_dir.mkdir(parents=True, exist_ok=True)
             path = self.debug_dir / f"{name}.png"
-            Image.fromarray(frame).save(path)
+            Image.fromarray(frame).save(path, compress_level=1)     # live, the usual 6 took 5 s
             log.info("Saved %s for diagnosis.", path)
         except Exception as exc:  # never let a debug save stop the macro
             log.debug("Couldn't save %s: %s", name, exc)

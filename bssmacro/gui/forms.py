@@ -24,7 +24,6 @@ CHOICES: dict[str, list[str]] = {
     "FieldSlot.name": sorted(constants.FIELDS),
     "FieldSlot.style": ["", "smart", "hop"],
     "sprinkler": list(constants.SPRINKLER_COUNTS),
-    "planter": sorted(constants.PLANTER_GROWTH_HOURS),
     "hive_color": ["blue", "red", "white", "mixed"],
     "AIGatherSettings.style": ["smart", "hop"],
     "return_method": ["walk", "reset"],

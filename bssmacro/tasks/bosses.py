@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from .. import constants
 from ..core import mobs, pictures, vision
 from .base import Task
@@ -26,6 +28,8 @@ SEARCH_SECONDS = 5.0        # for its health bar to show
 GONE_SECONDS = 15.0         # no bar for this long after we saw one: it's dead
 BABY_LOVE_SECONDS = 30.0
 HEALTH_LOG_SECONDS = 60.0
+LOOK_COUNTS = 1.0           # s; live (Dec 24) single looks took so long that we missed "You died!"
+MIN_LOOKS = 5               # before we say it isn't there
 ABSENT_AGAIN = 2 * 60 * 60  # it wasn't there: look again then
 ALIVE_AGAIN = 30 * 60       # it was, but we couldn't finish it
 
@@ -44,27 +48,34 @@ class Fight:
         self.planters = planters            # a full bar may be a ripe planter's sign: read it
         self.hurt = hurt                    # a full bar can't be the one we're after
         self.seen: float | None = None      # when its bar last showed
+        self.unseen = 0.0                   # s without it, counting only what we watched
+        self.looks = 0
+        self._last = game.control.now()
+        self._signs: list[tuple[np.ndarray, bool]] = []     # full bars we read: a planter's?
         self.health = 100.0
         self._logged = game.control.now()
 
-    def look(self) -> str | None:
+    def look(self, frame: np.ndarray | None = None) -> str | None:
         """"dead" or "died" (we did), or None while it goes on."""
-        frame = self.game.look()
+        frame = self.game.look() if frame is None else frame
         if frame is None:       # the first look of a walk isn't there yet
             return None
+        self.looks += 1
         if self.news and mobs.news(frame, self.news):
             return "dead"
         if mobs.news(frame, "died"):
             return "died"
         now = self.game.control.now()
+        self.unseen += min(now - self._last, LOOK_COUNTS)
+        self._last = now
         bars = [b for b in mobs.health_bars(frame, self.right_half) if b.percent < 100
                 or not (self.hurt or self.planters and self._planter(frame, b))]
         if bars:
-            self.seen, self.health = now, min(b.percent for b in bars)
+            self.seen, self.unseen, self.health = now, 0.0, min(b.percent for b in bars)
             if now - self._logged >= HEALTH_LOG_SECONDS:
                 self._logged = now
                 log.info("Its health is at %.0f%%.", self.health)
-        elif self.gone is not None and self.seen is not None and now - self.seen >= self.gone:
+        elif self.gone is not None and self.seen is not None and self.unseen >= self.gone:
             log.info("No health bar for %.0f s (it was at %.0f%%): taking it for dead.",
                      self.gone, self.health)
             if self.news:           # we waited for the game to say so
@@ -84,18 +95,25 @@ class Fight:
 
     def find(self, seconds: float = SEARCH_SECONDS) -> str | None:
         """Wait for its health bar: "found", or what :meth:`look` says, or None."""
-        begin = self.game.control.now()
+        begin, looks = self.game.control.now(), self.looks
         while True:
             came = self.look()
             if came is None and self.seen is not None and self.seen >= begin:
                 return "found"
-            if came or self.game.control.now() >= begin + seconds:
+            if came or (self.game.control.now() >= begin + seconds
+                        and self.looks >= looks + MIN_LOOKS):
                 return came
             self.game.control.sleep(0.25)
 
     def _planter(self, frame, bar: mobs.Bar) -> bool:
+        """Reading takes seconds, so each sign only once."""
+        sign = mobs.sign(frame, bar)
+        for known, planter in self._signs:
+            if mobs.same_sign(sign, known):
+                return planter
         text = self.game.read_text(frame[bar.y:bar.y + bar.height, bar.x:bar.x + bar.width])
-        return "planter" in text.lower()
+        self._signs.append((sign, "planter" in text.lower()))
+        return self._signs[-1][1]
 
 
 class BossTask(Task):
@@ -132,7 +150,7 @@ class BossTask(Task):
         game.state.mark(self.key, game.state.clock() - self.cooldown(game) + seconds)
 
     def run(self, game: "Game") -> None:
-        came, self._died = "missed", False
+        came, self._died, met = "missed", False, False
         for attempt in range(1, self.tries + 1):
             if not self.go(game):
                 came = "missed"
@@ -142,6 +160,9 @@ class BossTask(Task):
             finally:
                 game.inp.mouse_up()
             log.info("%s: %s (try %d of %d).", self.boss.capitalize(), came, attempt, self.tries)
+            if came == "absent" and met:        # it was there a moment ago
+                came = "lost"
+            met = met or came not in ("absent", "missed")
             if came == "dead":
                 game.status(f"Looting {self.boss}")
                 self.loot(game)
@@ -287,10 +308,11 @@ class TunnelBearTask(BossTask):
         game.inp.tap("pageup", 3)
         for _ in range(self.ROUNDS):
             for _ in range(15):         # his black fur fills the view above us: he's near
-                if not mobs.plain_block(game.grab(), self.FUR, 10, 5, "top"):
+                frame = game.grab()
+                if (came := fight.look(frame)) or not mobs.plain_block(frame, self.FUR, 10, 5, "top"):
                     break
                 game.walk_steps([("s", 0.9)])
-            if came := fight.wait(1.0):
+            if came := came or fight.wait(1.0):
                 break
         game.inp.tap("pagedown", 3)
         return came if came in ("dead", "died") else "too long"
@@ -308,7 +330,8 @@ class StumpSnailTask(BossTask):
     ROUND = [("d", 2.5), ("w", 2.5), ("a", 2.5), ("s", 5), ("a", 2.5), ("w", 2.5), ("d", 5),
              ("s", 2.5), ("a", 2.5), ("w", 5), ("a", 2.5), ("s", 2.5), ("d", 2.5)]
     ROUND_SECONDS = 30.0
-    NO_HONEY = 10       # looks in a row, half a second apart: we aren't in the field any more
+    NO_HONEY = 10       # looks in a row, half a second apart, without honey or his bar
+    NO_BAR = 10.0       # s; live (Dec 24) no honey came in though he was right there
 
     def hunt(self, game: "Game") -> str:
         game.status("Searching for the Stump Snail")
@@ -336,10 +359,10 @@ class StumpSnailTask(BossTask):
                 return "dead"
             if came := fight.look():
                 return came
-            no_honey = 0 if vision.honey_coming_in(
+            no_honey = 0 if fight.unseen < self.NO_BAR or vision.honey_coming_in(
                 frame, game.cfg.character.hive_bees < 25) else no_honey + 1
             if no_honey >= self.NO_HONEY:
-                log.info("No honey coming in at the Stump Snail; starting over.")
+                log.info("No honey coming in and no Stump Snail in view; starting over.")
                 return "lost"
             if interrupted(game):
                 return "interrupted"

@@ -62,6 +62,20 @@ def test_reads_the_news_by_its_shape():
     assert not mobs.news(blank_frame(), "died")
 
 
+def test_you_died_also_while_it_fades_away():
+    assert mobs.news(on_screen("died_fading", corner=True), "died")
+
+
+def test_knows_a_planters_sign_again_from_nearer_or_further():
+    def sign(cut):
+        return mobs.sign(cut, mobs.health_bars(cut)[0])
+    planter = live("planter")
+    near = np.asarray(Image.fromarray(planter).resize((336, 72), Image.NEAREST))
+    assert mobs.same_sign(sign(planter), sign(near))
+    for mob in ("snail", "crab"):
+        assert not mobs.same_sign(sign(planter), sign(live(mob)))
+
+
 def test_finds_a_plain_block():
     frame = blank_frame(value=10)
     frame[100:125, 50:75] = (130, 140, 140)
@@ -235,6 +249,8 @@ def test_no_honey_means_we_left_the_stump_field(lair):
     def no_honey(frame):
         paint(frame)
         frame[:34] = 120
+        if place.here > 10:             # and he's out of view
+            frame[300:330, 800:1000] = 120
     place.paint = no_honey
     task.run(place.game)
     assert len(place.trips) == 2 and place.game.stats.counters["boss stump snail (failed)"] == 1
@@ -296,3 +312,74 @@ def test_the_climb_to_the_chick_goes_by_our_speed(make_game, walkspeed, first):
 def test_a_boss_can_be_tried_like_any_stop():
     cfg, timers = rounds.stops_config(Config(), ["king beetle"])
     assert timers == {"king beetle": "mob:king beetle"} and cfg.collect.bosses["king beetle"]
+
+
+# ------------------------------------------------- what went wrong live (Dec 24)
+def test_dying_to_the_bear_is_never_a_kill(lair, clock):
+    """His fur, or something as dark, stayed in view when we died: we stepped
+    back again and again without a look, and the message was gone by then."""
+    w, task = at(lair, "tunnel bear", hurt=0.0, dies_at=10.0)
+    paint = w.paint
+
+    def dark_too(frame):
+        paint(frame)
+        if 6 < w.here:
+            frame[60:120, 400:500] = task.FUR
+            if w.here > 14:             # the message has gone
+                frame[-80:, -240:] = 60
+    w.paint = dark_too
+    walk = w.game.walk_steps
+    w.game.walk_steps = lambda steps, *a: (walk(steps, *a), clock.sleep(0.5))
+    task.tries = 1
+    task.run(w.game)
+    assert not w.game.stats.counters["boss tunnel bear"]
+    assert w.game.stats.counters["boss tunnel bear (failed)"] == 1
+
+
+def test_a_look_that_takes_long_is_not_long_without_him(lair, clock):
+    w, task = at(lair, "king beetle")
+    fight = bosses.Fight(w.game, gone=15.0)
+    w.arrived = w.game.control.now()
+    assert fight.find() == "found"
+    w.there = False
+    clock.sleep(20)
+    assert fight.look() is None and fight.unseen <= 1.0
+    assert fight.wait(16) == "dead"
+
+
+def test_the_crab_that_killed_us_is_not_absent(lair):
+    w, task = at(lair, "coconut crab", hurt=0.0, dies_at=5.0)
+    travel = w.game.travel
+
+    def gone_later(name, **k):
+        w.there = not w.trips
+        return travel(name, **k)
+    w.game.travel = gone_later
+    task.run(w.game)
+    assert len(w.trips) == task.tries
+    assert w.game.stats.counters["boss coconut crab (failed)"] == 1
+
+
+def test_the_snail_in_view_without_honey_is_fought_on(lair):
+    w, task = at(lair, "stump snail", hurt=0.0)
+    w.game.cfg.collect.snail_minutes = 3
+    paint = w.paint
+
+    def no_honey(frame):
+        paint(frame)
+        frame[:34] = 60
+    w.paint = no_honey
+    task.run(w.game)
+    assert len(w.trips) == 1
+    assert w.game.control.now() - w.arrived > 170
+
+
+def test_reads_a_planters_sign_only_once(lair):
+    w, _ = at(lair, "stump snail")
+    reads = []
+    w.game.read_text = lambda image, **k: reads.append(1) or "Candy Planter (100.0%)"
+    frame = on_screen("planter")
+    fight = bosses.Fight(w.game, planters=True)
+    for _ in range(5):
+        fight.look(frame)
+    assert fight.seen is None and len(reads) == 1

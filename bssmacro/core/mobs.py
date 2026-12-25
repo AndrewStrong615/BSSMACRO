@@ -29,7 +29,11 @@ MIN_WIDTH, MIN_HEIGHT = 30, 8       # px; from all the way zoomed out they are 2
 # "You died!" scores 0.82 live. In 25 pictures the best of anything else was 0.71
 # ("crab", on the word Treat).
 NEWS_MATCH = 0.77
+# Live (Dec 24) it was 0.77 while fading away, and nothing else came over 0.64.
+NEWS_MATCHES = {"died": 0.72}
 NEWS_VARIATION = 50
+SIGN_SIZE = (96, 14)
+SAME_SIGN = 0.75    # planters' signs from near and far: 0.87 or more; with a mob's: 0.32 at most
 
 
 class Bar(NamedTuple):
@@ -75,6 +79,23 @@ def health_bars(frame: np.ndarray, right_half: bool = False) -> list[Bar]:
     return found
 
 
+def sign(frame: np.ndarray, bar: Bar) -> np.ndarray:
+    """The white words on a bar, as a small picture of always the same size."""
+    words = frame[bar.y:bar.y + bar.height, bar.x:bar.x + bar.width].min(axis=2) >= 170
+    w, h = SIGN_SIZE
+    ys = np.arange(h + 1) * bar.height // h
+    xs = np.arange(w + 1) * bar.width // w
+    sums = np.pad(words.cumsum(0).cumsum(1), ((1, 0), (1, 0)))[np.ix_(ys, xs)]
+    cells = np.maximum(1, np.outer(np.diff(ys), np.diff(xs)))
+    return np.diff(np.diff(sums, axis=0), axis=1) / cells
+
+
+def same_sign(one: np.ndarray, other: np.ndarray) -> bool:
+    a, b = one - one.mean(), other - other.mean()
+    size = np.sqrt((a * a).sum() * (b * b).sum())
+    return bool((a * b).sum() >= SAME_SIGN * size) if size else not (one.any() or other.any())
+
+
 def news(frame: np.ndarray, word: str) -> bool:
     """Whether a message at the bottom right has this word (a ``news_`` picture)."""
     h, w = frame.shape[:2]
@@ -90,7 +111,7 @@ def news(frame: np.ndarray, word: str) -> bool:
     match = cv2.matchTemplate(grey, word_grey, cv2.TM_CCOEFF_NORMED)
     _, score, _, (x, y) = cv2.minMaxLoc(np.where(np.isfinite(match), match, 0.0))
     # On a plain surface the score means nothing.
-    return score >= NEWS_MATCH and grey[y:y + ph, x:x + pw].std() > 10
+    return score >= NEWS_MATCHES.get(word, NEWS_MATCH) and grey[y:y + ph, x:x + pw].std() > 5
 
 
 def plain_block(frame: np.ndarray, colour: tuple[int, int, int], size: int, variation: int,

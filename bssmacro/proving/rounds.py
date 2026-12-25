@@ -23,6 +23,7 @@ import subprocess
 import threading
 import time
 from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -277,8 +278,14 @@ class StopFilm(Film):
     def __init__(self, clock=time.time):
         super().__init__(clock)
         self.shots = deque(maxlen=400)      # over two minutes: a memory match takes long
-        self.whole: list[tuple[float, bytes]] = []
+        self.whole: list[tuple[float, Future[bytes]]] = []
         self._wanted: list[float] = []
+        # One takes about half a second to pack, too long to wait for in a fight.
+        self._packer = ThreadPoolExecutor(1, "stop film")
+
+    @staticmethod
+    def _pack(frame) -> bytes:
+        return cv2.imencode(".png", frame[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
 
     def _note(self) -> None:
         if len(self.whole) < 40:
@@ -304,15 +311,13 @@ class StopFilm(Film):
         if cv2 is None or not self._wanted or now < self._wanted[0]:
             return
         self._wanted = [when for when in self._wanted if when > now]
-        ok, png = cv2.imencode(".png", frame[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1])
-        if ok:
-            self.whole.append((now, png.tobytes()))
+        self.whole.append((now, self._packer.submit(self._pack, frame)))
 
     def finish(self, folder: Path) -> None:
         """Save this stop's pictures and begin the next one's."""
         self.save(folder)
         for i, (_, png) in enumerate(self.whole):
-            (folder / f"full_{i:02d}.png").write_bytes(png)
+            (folder / f"full_{i:02d}.png").write_bytes(png.result())
         self.shots.clear()
         self.whole, self._wanted = [], []
 

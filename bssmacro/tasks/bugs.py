@@ -182,8 +182,7 @@ class BugRunTask(Task):
                 came, end = None, game.control.now() + game.cfg.collect.bug_kill_seconds
                 while game.control.now() < end and not (came := fight.look()):
                     # Halfway to calling it dead: is it only out of view?
-                    if spot.aside and game.control.now() - fight.seen >= spot.gone / 2 \
-                            and not turned:
+                    if spot.aside and fight.unseen >= spot.gone / 2 and not turned:
                         turned = 2
                         game.inp.tap(",", turned)
                     game.control.sleep(0.1)
