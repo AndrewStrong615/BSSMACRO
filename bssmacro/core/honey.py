@@ -218,8 +218,8 @@ def honey_text(frame: np.ndarray) -> str:
     for x, y, w, h, _area in sorted(tuple(int(v) for v in s) for s in found[1:]):
         digit = 10 <= h <= 14 and w <= 11 and 16 <= y <= 23
         comma = 3 <= h <= 8 and w <= 6 and 25 <= y <= 32
-        if not (digit or comma):
-            continue
+        if not digit and (right is None or not comma):
+            continue                    # no number starts with a comma: that's what's behind
         if right is None and x > FIRST:
             return ""
         row = row or (y, h)             # every digit of the number is as high
