@@ -156,6 +156,12 @@ class PlanterTask(Task):
                 log.warning("No %s planter in the inventory; going on without it until the "
                             "macro is started again.", plan.planter)
                 self.missing.add(plan.planter)
+            elif result == "unreadable":
+                self.wait_until = game.control.now() + LATER
+                game.notify("Can't read your bag", "So no planter was placed; trying again in 10 "
+                            "minutes. If the bag shows a grid of pictures, press Grid View at its "
+                            "top to get the list back.", "warn", screenshot=True)
+                break
             elif result == "taken":
                 log.warning("There's already a planter in %s that we didn't place.", plan.field)
                 self.taken[plan.field] = game.control.now() + UNKNOWN_FOR
@@ -184,19 +190,20 @@ class PlanterTask(Task):
 
     # ------------------------------------------------------- placing
     def _place(self, game: Game, plan: Plan) -> str:
-        """placed, missing, taken, full, missed (not in a field) or lost (no way there)."""
+        """placed, missing, unreadable (the bag), taken, full, missed (not in a field)
+        or lost (no way there)."""
         item, name = f"{plan.planter} planter", bag_name(plan.planter)
         game.start_from_hive()
         game.status(f"Looking for the {item}")
         if menus.find_item(game, name, direction="up", prescroll=4) is None:
-            return "missing"
+            return self._not_found(game)
         game.park_mouse()               # the bag stays open on the way, as in Natro
         if not game.travel(f"planter_{plan.field}", from_reset=False):
             return "lost"
         game.current_field = plan.field
         game.status(f"Placing the {item} in {plan.field}")
         if menus.find_item(game, name, direction="up", prescroll=4) is None:
-            return "missing"
+            return self._not_found(game)
         if not menus.drag_until_asked(game, name) or not menus.press_yes(game, 5.0):
             return "missing"
         for _ in range(10):
@@ -206,11 +213,15 @@ class PlanterTask(Task):
         log.info("Placed the %s in %s for %.1f h.", item, plan.field, plan.hours)
         return "placed"
 
+    @staticmethod
+    def _not_found(game: Game) -> str:
+        return "unreadable" if menus.bag_unreadable(game) else "missing"
+
     # ---------------------------------------------------- harvesting
     def _harvest(self, game: Game, garden: planting.Garden, i: int) -> None:
         p = garden.cycles[i]
         result = self._pick_up(game, p)
-        if result == "growing":
+        if result in ("growing", "unreadable"):
             p.harvest_at = game.state.clock() + NOT_READY
         elif result == "failed":
             self.failed[i] = self.failed.get(i, 0) + 1
@@ -222,13 +233,14 @@ class PlanterTask(Task):
             game.notify("Failed to harvest a planter", f"{p.planter} in {p.field}, {TRIES} trips. "
                         "Forgetting it; pick it up yourself if it's still there.", "bad",
                         screenshot=True)
-        if result != "growing":
+        if result not in ("growing", "unreadable"):
             garden.cycles[i] = None
         self.failed.pop(i, None)
         self._save(game, garden)
 
     def _pick_up(self, game: Game, p: Planted) -> str:
-        """harvested, growing, gone (it's in the inventory) or failed."""
+        """harvested, growing, gone (it's in the inventory), unreadable (it's not in
+        the field, and we can't tell whether it's in the inventory) or failed."""
         game.status(f"Harvesting the {p.planter} planter in {p.field}")
         if not game.travel(f"planter_{p.field}"):
             return "failed"
@@ -236,7 +248,10 @@ class PlanterTask(Task):
         if not game._wait_for(prompt_shows, 1.0, 0.2, game.grab_prompt) and not search(game):
             game.reset_character()      # the inventory opens as well at the hive, and it's safe
             if menus.find_item(game, bag_name(p.planter), direction="up", prescroll=4) is None:
-                return "failed"
+                if self._not_found(game) == "missing":
+                    return "failed"
+                menus.close_menus(game)
+                return "unreadable"
             log.warning("The %s planter isn't in %s but in the inventory.", p.planter, p.field)
             menus.close_menus(game)
             return "gone"
