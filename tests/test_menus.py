@@ -71,6 +71,14 @@ def test_reads_that_a_stop_must_wait(text, wait):
     assert menus.says_wait(text) is wait
 
 
+@pytest.mark.parametrize("text,seconds", [
+    ("Use the Wealth Clock (59:59)", 3599), ("(Cooldown: 12:31)", 751), ("0:07", 7),
+    ("Spend 25,000 Honey to Play Memory Match (1:59:49)", 7189), ("(1:75:20)", None),
+    ("Spend 25,000 Honey to Play Memory Match", None), ("", None)])
+def test_reads_how_long_a_stop_must_wait(text, seconds):
+    assert menus.time_left(text) == seconds
+
+
 def test_a_live_question():
     frame = window("question", 730 + 320, 314 + 340)
     for answer, x in (("yes", 1177), ("no", 1382)):
