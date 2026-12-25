@@ -85,7 +85,7 @@ class ConvertTask(Task):
         return pct is not None and pct >= game.cfg.convert.max_backpack
 
     def run(self, game: "Game") -> None:
-        game.reset_character()
+        game.start_from_hive()
         game.convert()
 
 
