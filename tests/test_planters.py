@@ -54,6 +54,22 @@ def test_reads_nectar_levels(percent):
     assert levels["comforting"] == levels["motivating"] == levels["invigorating"] == 0
 
 
+@pytest.mark.parametrize("picture,rows,planter,field,hours", [
+    ("satisfying_42", {"satisfying": 16}, "tacky", "sunflower", 5.34),
+    ("motivating_53", {"motivating": 20, "satisfying": 17}, "pesticide", "spider", 6.25),
+])
+def test_what_a_planter_gives_live(picture, rows, planter, field, hours):
+    """Minutes after two harvests on Dec 25; both nectars were at 0 before."""
+    live = np.array(Image.open(Path(__file__).parent / f"data/prompts/{picture}.png")
+                    .convert("RGB"))
+    frame = blank_frame(2560, 1529)
+    frame[:live.shape[0], :live.shape[1]] = live
+    levels = read_nectars(frame)
+    assert {n: round(p * 38 / 100) for n, p in levels.items() if p} == rows
+    planted = planting.Plan(planter, field, hours).planted(0)
+    assert planted.percent == pytest.approx(levels[planted.nectar], abs=2)
+
+
 def test_the_ground_behind_the_bar_is_no_nectar():
     from bssmacro.core.nectar import COLOURS, TILE, TILE_TOP
 
