@@ -6,6 +6,7 @@ and how many top up the others, allowed planters and fields, and when to
 harvest. Revolution doesn't publish how it picks, so the picking and the harvest
 times are those of Natro Macro's Planters+ (GPL-3.0, NatroTeam: ba_planter,
 ba_getLastField, ba_getNextPlanter, ba_SavePlacedPlanter).
+Its estimate of the nectar leaves out the growth speed, which counts (live).
 
 Nothing in here looks at the screen or presses a key.
 """
@@ -21,7 +22,7 @@ from .planterdata import FIELD_PLANTERS, NECTAR_FIELDS
 
 CYCLES = 3                              # the game lets you have three planters out
 FIELD_NECTAR = {f: n for n, fields in NECTAR_FIELDS.items() for f in fields}
-PERCENT_PER_HOUR = 100.0 / 24.0         # nectar an hour of growing is worth, times the bonus
+PERCENT_PER_HOUR = 100.0 / 24.0         # nectar an hour is worth, times bonus and growth speed
 OVERFULL = 110.0                        # a planter that would take a nectar past this is a waste
 
 
@@ -59,8 +60,9 @@ class Plan:
         return FIELD_NECTAR[self.field]
 
     def planted(self, now: float) -> Planted:
+        nectar, speed, _ = traits(self.planter, self.field)
         return Planted(self.planter, self.field, now, now + self.hours * 3600,
-                       round(self.hours * traits(self.planter, self.field)[0] * PERCENT_PER_HOUR, 1),
+                       round(self.hours * nectar * speed * PERCENT_PER_HOUR, 1),
                        self.upkeep, self.grown, self.interrupt)
 
 
@@ -148,7 +150,7 @@ def grow_hours(cfg: PlanterSettings, planter: str, field_name: str, have: float,
     hours = min(full, auto * more, to_cap * more)
     # Natro's own times can go over what it calls overfull, and it then
     # harvests the planter it has just placed.
-    hours = min(hours, max(0.25, (OVERFULL - have) / (nectar * PERCENT_PER_HOUR)))
+    hours = min(hours, max(0.25, (OVERFULL - have) / (nectar * speed * PERCENT_PER_HOUR)))
     if cfg.harvest == "hours":
         hours = min(full, max(cfg.min_hours, min(cfg.max_hours, hours)))
     return hours
