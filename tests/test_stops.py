@@ -1,9 +1,11 @@
 """Doing the job at every stop that isn't a field, against pretend windows."""
 
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from bssmacro import constants, menus
 from bssmacro.config import BlenderSlot, Config, ShrineSlot
@@ -11,7 +13,7 @@ from bssmacro.core import bag, pictures
 from bssmacro.core.routes import Route
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import collect, machines, stops
-from bssmacro.tasks.memory import WIDE, Board, MemoryMatchTask
+from bssmacro.tasks.memory import BACK, GOLD, INSIDE, WIDE, Board, MemoryMatchTask
 from bssmacro.tasks.quests import QuestTask
 
 from .window import H, W, Stop
@@ -279,11 +281,13 @@ class Match(Stop):
             pictures.draw(frame, f"Chances{max(1, self.turns)}",
                           mx - 260 - self.board.left, my - 130)
         for i, (x, y) in enumerate(self.board.tiles):
-            pictures.draw(frame, "MMBorder", x - 34, y - 15)
+            frame[y - 40:y + 42, x - 40:x + 42] = GOLD
+            frame[y - 32:y + 32, x - 32:x + 32] = BACK
             if i in self.up + self.won:
+                frame[y - 36:y + 36, x - 36:x + 36] = BACK
+                frame[y - 30:y + 30, x - 30:x + 30] = INSIDE
+                pictures.draw(frame, "MMBorder", x - 34, y - 15)
                 pictures.draw(frame, f"MM{self.prizes[i]}1", x - 5, y - 5)
-            else:
-                pictures.draw(frame, "MMEmptyTile", x - 5, y - 5)
 
     def clicked(self, x, y):
         if not self.playing or self.hide_at:
@@ -337,6 +341,72 @@ def test_leaves_prizes_we_dont_want(make_game):
             assert board.unwanted == set(treats) and board._known_pair() is None
             assert set(board._known_pair(unwanted_too=True)) == set(treats)
     assert set(board._known_pair()) == set(others)
+
+
+MEMORY = {path.stem: np.asarray(Image.open(path).convert("RGB"))
+          for path in (Path(__file__).parent / "data" / "memory").glob("*.png")}
+LIVE_ITEMS = ["Enzyme", "Gumdrop", "Honeysuckle", "MoonCharm", "Pineapple", "Ticket"]
+
+
+class LiveMatch(Match):
+    """The same rules on the board as Roblox drew it (live, Dec 24)."""
+
+    def __init__(self, make_game, **k):
+        super().__init__(make_game, **k)
+        self.prizes = 2 * (LIVE_ITEMS + ["Enzyme", "Ticket"])
+        random.Random(3).shuffle(self.prizes)
+
+    def paint(self, frame):
+        def paste(name, x, y):
+            cut = MEMORY[name]
+            frame[y:y + cut.shape[0], x:x + cut.shape[1]] = cut
+        super().paint(frame)
+        if not self.playing:
+            return
+        mx, my = W // 2, H // 2
+        paste("board", mx - 295, my - 214)
+        if self.turns <= 2:
+            paste(f"chances_{max(1, self.turns)}", mx - 272, my - 146)
+        for i in self.up + self.won:
+            x, y = self.board.tiles[i]
+            paste(self.prizes[i], x - 41, y - 41)
+
+
+@pytest.mark.parametrize("turns,pairs", [(6, 1), (30, 6)])
+def test_plays_the_live_board(make_game, turns, pairs):
+    """It paid for this board and then didn't see it, with the title a bit off."""
+    match = LiveMatch(make_game, turns=turns)
+    match.playing = True
+    board = Board(match.game, False)
+    assert pictures.find(match.frame(), "MMTitle", 8) is None and board.is_open(match.frame())
+    match.playing = False
+    with_route(match.game, "memory_normal")
+    MemoryMatchTask("normal").run(match.game)
+    assert match.uses == 1 and (match.turns == 0 or turns == 30)
+    assert match.game.stats.counters["memory match pairs"] == len(match.won) // 2 >= pairs
+
+
+def test_a_board_without_a_pair_is_played_too(make_game, monkeypatch):
+    match = LiveMatch(make_game, turns=1)
+    match.prizes = [LIVE_ITEMS[i % 2] for i in range(16)]
+    order = iter([0, 1])            # an enzyme, then a gumdrop
+    monkeypatch.setattr(Board, "_fresh", lambda self, but=None: next(order))
+    with_route(match.game, "memory_normal")
+    MemoryMatchTask("normal").run(match.game)
+    assert match.uses == 1 and not match.won
+    assert "memory normal (failed)" not in match.game.stats.counters
+
+
+@pytest.mark.parametrize("item", LIVE_ITEMS)
+def test_names_the_live_prizes(make_game, item):
+    match = LiveMatch(make_game)
+    match.uses, match.playing = 1, True
+    skip = next(name for name, picture in constants.MEMORY_ITEMS.items() if picture == item)
+    board = Board(match.game, False, [skip])
+    i, other = match.prizes.index(item), next(
+        j for j, prize in enumerate(match.prizes) if prize != item)
+    assert board._turn_over(i) and board._turn_over(other)
+    assert board.items == {i: item, other: match.prizes[other]} and board.unwanted == {i}
 
 
 def test_pressed_e_but_no_board(make_game):
