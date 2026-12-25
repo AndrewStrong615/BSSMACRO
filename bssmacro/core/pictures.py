@@ -8,6 +8,7 @@ by tools/port_natro_pictures.py, and are true to size at 100% display scale.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 
@@ -187,12 +188,9 @@ def same(a: np.ndarray, b: np.ndarray, variation: int, share: float = 0.99) -> b
     return bool(((low - variation <= b) & (b <= high + variation)).all(axis=-1).mean() >= share)
 
 
-def nearest(frame: np.ndarray, name: str, region: Region, within: float = 20.0,
-            last: bool = False) -> tuple[int, int] | None:
-    """Where a tiny picture is least far off, on average at most ``within``;
-    with ``last``, the rightmost such place."""
-    x0, y0, x1, y1 = region
-    area = frame[y0:y1, x0:x1, :3].astype(np.int16)
+def _off(area: np.ndarray, name: str) -> np.ndarray | None:
+    """How far off a picture is on average, at every place in the area."""
+    area = area[:, :, :3].astype(np.int16)
     dys, dxs, colours = _pixels(name)
     pw, ph = size(name)
     rows, cols = area.shape[0] - ph + 1, area.shape[1] - pw + 1
@@ -201,12 +199,29 @@ def nearest(frame: np.ndarray, name: str, region: Region, within: float = 20.0,
     off = np.zeros((rows, cols))
     for dy, dx, colour in zip(dys, dxs, colours):
         off += np.abs(area[dy:dy + rows, dx:dx + cols] - colour).mean(axis=-1)
-    off /= len(dys)
+    return off / len(dys)
+
+
+def nearest(frame: np.ndarray, name: str, region: Region, within: float = 20.0,
+            last: bool = False) -> tuple[int, int] | None:
+    """Where a tiny picture is least far off, on average at most ``within``;
+    with ``last``, the rightmost such place."""
+    x0, y0, x1, y1 = region
+    off = _off(frame[y0:y1, x0:x1], name)
+    if off is None:
+        return None
     ys, xs = np.nonzero(off <= within)
     if not ys.size:
         return None
     i = max(range(ys.size), key=lambda k: (xs[k] if last else 0, -off[ys[k], xs[k]]))
     return int(xs[i]) + x0, int(ys[i]) + y0
+
+
+def most_like(cut: np.ndarray, names: Iterable[str], within: float) -> str | None:
+    """Which of the pictures is in this cut of the screen: the one least far off."""
+    offs = {name: off.min() for name in names if (off := _off(cut, name)) is not None}
+    best = min(offs, key=offs.get, default=None)
+    return best if best is not None and offs[best] <= within else None
 
 
 def _ink(rgb: np.ndarray) -> np.ndarray:
