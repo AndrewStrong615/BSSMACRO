@@ -56,9 +56,10 @@ PICK_ROWS = 13          # from the top, where the pick hides how far the purple 
 # was on in a quarter of 1,772 saved pictures: every walk then ran 14% too far
 # (bamboo and dandelion's walks home, lap 3, Dec 23).
 BUFF_ROWS = slice(TILE_TOP + 37, TILE_TOP + 40)
-# Natro allows 8 a colour, and a picture straight off the screen fits exactly.
-# Pictures saved as JPEG are up to 36 off with a morph on, and from 40 without.
-BEAR_TOLERANCE = 30
+# As Natro: a picture straight off the screen fits a morph exactly (0 off, in the
+# five we have). We allowed 30 so that pictures saved as JPEG fit too, which are up
+# to 36 off; but ground behind the see-through bar comes within 35 with no morph on.
+BEAR_TOLERANCE = 8
 BEAR_ROWS = (
     "a17d55a17d55d0bca4b3a596524c48302e2d302e2d524c48b3a596d0bca4a17d55a17d55",
     "656c73666d73797a75d0b982b9a171534c3f302e2d302e2d534c3fb9a171d0b982797a75"
@@ -225,12 +226,12 @@ def _shows(frame: np.ndarray, row: str, tolerance: int) -> bool:
     return True
 
 
-def read_speed_buffs(frame: np.ndarray) -> SpeedBuffs:
+def read_speed_buffs(frame: np.ndarray, bear_tolerance: int = BEAR_TOLERANCE) -> SpeedBuffs:
     tiles = find_haste_tiles(frame)
     # Haste is the leftmost running man; a second one is coconut haste.
     return SpeedBuffs(haste=read_stacks(frame, *tiles[0]) if tiles else 0,
                       coconut=len(tiles) >= 2,
-                      bear=any(_shows(frame, row, BEAR_TOLERANCE) for row in BEAR_ROWS),
+                      bear=any(_shows(frame, row, bear_tolerance) for row in BEAR_ROWS),
                       haste_plus=_shows(frame, HASTE_PLUS_ROW, 0),
                       oil=_shows(frame, OIL_ROW, 4), smoothie=_shows(frame, SMOOTHIE_ROW, 4))
 
