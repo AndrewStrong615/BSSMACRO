@@ -1448,6 +1448,50 @@ def test_a_trip_logs_how_the_honey_grows(make_game, monkeypatch, caplog):
         "After 18 s in the field: honey 1,060,000,000, bag 75%, 0 stacks"]
 
 
+@pytest.mark.parametrize("works", [True, False])
+def test_a_full_bag_is_emptied_in_the_field(make_game, monkeypatch, works):
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import GatherTrip, LeaveField
+
+    bag = [10]
+    monkeypatch.setattr(vision, "backpack_percent", lambda *a, **k: bag[0])
+    monkeypatch.setattr(vision, "honey_coming_in", lambda *a, **k: True)
+    game = make_game(Config())
+    game.cfg.convert.converter_slot, game.cfg.convert.converters = 6, 2
+    pressed = []
+
+    def press(key):
+        pressed.append(key)
+        bag[0] = 0 if works else 100
+    game.inp.press = press
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10))
+
+    def fill():
+        for bag[0] in (50, 85, 100):        # 85: no walking home at 80% now
+            game.control.sleep(2.1)
+            trip.check()
+        for _ in range(5):
+            game.control.sleep(2.1)
+            trip.check()
+
+    if works:
+        fill()
+        fill()
+        assert pressed == ["6", "6"]
+        with pytest.raises(LeaveField, match="85%"):    # both used: as ever
+            fill()
+    else:
+        with pytest.raises(LeaveField, match="backpack 100%"):
+            fill()
+        assert pressed == ["6"] and not trip._empties_here()
+
+
+def test_micro_converters_are_off_by_default(make_game):
+    from bssmacro.tasks.gather import GatherTrip
+
+    assert not GatherTrip(make_game(Config()), FieldSlot(name="rose"))._empties_here()
+
+
 def test_a_trip_without_honey_ends_in_a_reset(make_game, monkeypatch):
     from bssmacro.tasks import gather
 
