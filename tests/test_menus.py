@@ -7,12 +7,13 @@ import pytest
 from PIL import Image
 
 from bssmacro import menus
-from bssmacro.core import pictures
+from bssmacro.core import bag, pictures
 
 from .conftest import blank_frame
 
 DATA = Path(__file__).parent / "data" / "prompts"
 W, H = 1280, 720
+PITCH = 90          # from one item in the bag to the next
 
 
 def live(name):
@@ -90,6 +91,16 @@ def test_e_prompts_on_live_pictures():
     assert not menus.prompt_shows(live("empty_bag"))        # an orange box: nothing to press
 
 
+def test_reads_the_names_in_a_live_bag():
+    frame = live("bag_planters")
+    names = [p.stem.removeprefix("bag_") for p in pictures.PICTURE_DIR.glob("bag_*.png")]
+    found = {name: bag.find(frame, name) for name in names}
+    assert {n: y for n, y in found.items() if y is not None} == {
+        "PaperPlanter": 335, "TicketPlanter": 425, "PlasticPlanter": 515, "RedClayPlanter": 605,
+        "BlueClayPlanter": 695, "TackyPlanter": 785, "PesticidePlanter": 875}
+    assert len(bag.rows(frame)) == 14       # the one cut off at the top doesn't count
+
+
 # ------------------------------------------------------------------- menus
 class Bag(Window):
     """A bag of ``rows`` items, one of them the one we look for."""
@@ -105,48 +116,47 @@ class Bag(Window):
         if not self.open:
             return
         pictures.draw(frame, "itemmenu", 10, 108)
-        for i in range(7):
-            y = menus.BAG_TOP + i * 80 - self.top % 80
-            row = self.top // 80 + i
-            if row >= self.rows or y + 80 > H or y < menus.BAG_TOP:
+        for row in range(self.rows):
+            y = menus.BAG_TOP + row * PITCH - self.top
+            if y < menus.BAG_TOP or y + 80 > H - menus.BAG_BOTTOM:
                 continue
-            pictures.draw(frame, "item", 0, y + 60)
-            if row == self.item:
-                pictures.draw(frame, "bag_Gumdrops", 60, y + 4)
+            frame[y:y + 32, 96:306] = bag.HEAD
+            pictures.draw(frame, "bag_Gumdrops" if row == self.item else "bag_CandyPlanter",
+                          98, y + 2)
 
     def clicked(self, x, y):
         if y < 200 and abs(x - menus.TABS["itemmenu"]) < 25:
             self.open = not self.open
 
     def scrolled(self, clicks):
-        self.top = max(0, min(self.rows * 80 - 400, self.top - clicks * 60))
+        self.top = max(0, min(self.rows * PITCH - 400, self.top - clicks * menus.CLICK))
 
     def dragged(self, start, end):
-        row = (start[1] - menus.BAG_TOP + self.top) // 80
+        row = (start[1] - menus.BAG_TOP + self.top) // PITCH
         if row == self.item and end == (W // 2, H // 2):
             self.used += 1
             self.asking = self.asks and self.used >= 2
 
 
 def test_finds_an_item_far_down_the_bag_and_drags_it_out(make_game):
-    bag = Bag(make_game)
-    assert menus.find_item(bag.game, "Gumdrops")
-    assert menus.drag_item(bag.game, "Gumdrops")
-    menus.close_menus(bag.game)
-    assert bag.used == 1 and not bag.open
-    assert not bag.game.inp.mouse_held
+    window = Bag(make_game)
+    assert menus.find_item(window.game, "Gumdrops")
+    assert menus.drag_item(window.game, "Gumdrops")
+    menus.close_menus(window.game)
+    assert window.used == 1 and not window.open
+    assert not window.game.inp.mouse_held
 
 
 def test_an_item_we_dont_have(make_game):
-    bag = Bag(make_game, item=99)
-    assert menus.find_item(bag.game, "Gumdrops", tries=30) is None
+    window = Bag(make_game, item=99)
+    assert menus.find_item(window.game, "Gumdrops", tries=30) is None
 
 
 def test_drags_until_the_game_asks(make_game):
-    bag = Bag(make_game, asks=True)
-    assert menus.find_item(bag.game, "Gumdrops", direction="up", prescroll=4)
-    assert menus.drag_until_asked(bag.game, "Gumdrops")
-    assert bag.used == 2
+    window = Bag(make_game, asks=True)
+    assert menus.find_item(window.game, "Gumdrops", direction="up", prescroll=4)
+    assert menus.drag_until_asked(window.game, "Gumdrops")
+    assert window.used == 2
 
 
 class Asks(Window):
