@@ -55,10 +55,12 @@ class GlueTask(DispenserTask):
         game.reset_character()
 
 
+FULL_AGAIN = 8 * 60 * 60        # with ten passes there's no hurry
+
+
 class AntPassTask(DispenserTask):
     """Pick up an ant pass and, if asked, use one on the Ant Challenge."""
 
-    FULL_AGAIN = 8 * 60 * 60        # with ten passes there's no hurry
     FIGHT_SECONDS = 300
 
     def after(self, game: "Game", found: str) -> None:
@@ -67,7 +69,7 @@ class AntPassTask(DispenserTask):
         if game.cfg.collect.ant_challenge:
             self.challenge(game)
         elif found == "full":
-            self.again_in(game, self.FULL_AGAIN)
+            self.again_in(game, FULL_AGAIN)
 
     def challenge(self, game: "Game") -> None:
         game.walk_steps([("wd", 12), ("w", 4)])
@@ -170,6 +172,10 @@ class ExtraTask(TimedRouteTask):
         if self.item == "honeystorm":
             sweep_storm(game)
         return used
+
+    def after(self, game: "Game", found: str) -> None:
+        if found == "full":
+            self.again_in(game, FULL_AGAIN)
 
 
 def _to_and_fro(times: int, out: str, back: str, long: float, side: str,

@@ -48,13 +48,16 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
         frame = game.grab()
         note = menus.prompt_note(frame)
         text = "" if note in ("full", "none") else menus.read_prompt(game)
-        if not note and (menus.says_wait(text) or menus.prompt_refuses(frame)):
+        if menus.says_full(text):
+            note = "full"
+        elif not note and (menus.says_wait(text) or menus.prompt_refuses(frame)):
             note = "cooldown"
         if note:
             if note == "cooldown":
                 game.told_to_wait = menus.time_left(text)
             log.info("At the %s, but nothing to do there: %s%s.", what, note,
                      "" if game.told_to_wait is None else f", {game.told_to_wait} s left")
+            log.debug("The game says: '%s'", text)
             return note
         log.info("No E to press at the %s (try %d of %d). The game says: '%s'",
                  what, attempt, tries, text)
