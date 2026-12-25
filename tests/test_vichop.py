@@ -91,8 +91,14 @@ def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
     assert sorted(w.joined[:4]) == ["1", "2", "3", "4"]         # each of them once
     assert w.claimed[0] == "3" and killed(w) == 1
     assert w.trips == ["pepper", "mountain top", "rose"]        # and no further
-    # Fresh lists of the fullest, and at the end the emptiest: there a hive is free.
-    assert len(w.lists) > 2 and set(w.lists[:-1]) == {"Desc"} and w.lists[-1] == "Asc"
+
+
+def test_hops_to_the_fullest_and_ends_on_one_of_the_emptiest(world):
+    w = world({}, servers=8)
+    vichop.VicHopTask().run(w.game)
+    hunting = w.lists[:w.lists.index("Asc")]
+    assert len(hunting) >= 2 and set(hunting) == {"Desc"}           # a fresh list now and then
+    assert set(w.lists[len(hunting):]) == {"Asc"} and w.claimed     # there a hive is free
 
 
 def test_looks_first_on_the_server_it_is_on(world):
