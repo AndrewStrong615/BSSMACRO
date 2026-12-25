@@ -278,7 +278,7 @@ class VicHopTask(Task):
         lock = shift_lock(game.grab())
         if lock is None:
             raise RouteError("no shift lock button; switch it on in Roblox's settings")
-        eyes = viciousbee.load()
+        eyes = viciousbee.load(game.cfg.vichop.download_detector)
         if eyes is None:
             raise RouteError("no detector")
         self._locked = lock

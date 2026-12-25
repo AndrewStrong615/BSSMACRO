@@ -73,6 +73,7 @@ LABELS = {
     "max_servers": "Servers to try in one go",
     "every_minutes": "Go again after (minutes)",
     "hop_timeout_seconds": "Longest wait for a server (seconds)",
+    "download_detector": "Download Fuzzy Macro's bee detector (11 MB)",
 }
 
 # Settings that live elsewhere in the window, not in the generic forms.

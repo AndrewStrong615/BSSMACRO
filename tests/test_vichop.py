@@ -91,7 +91,7 @@ class Below(World):
         self.locked, self.allowed, self.below = False, True, []
         super().__init__(make_game, monkeypatch, nights, **k)
         monkeypatch.setattr(self.game, "start_from_hive", lambda: None)
-        monkeypatch.setattr(viciousbee, "load", lambda: self)
+        monkeypatch.setattr(viciousbee, "load", lambda download: self)
         self.task, follow = vichop.VicHopTask(), vichop.VicHopTask.follow
         self.sees = sees
 
@@ -162,7 +162,7 @@ def test_searches_as_natro_does_without_shift_lock_or_a_detector(below, monkeypa
     w.task.run(w.game)
     assert w.trips == FIELDS and not w.below
     w = below({"0": None}, servers=0)
-    monkeypatch.setattr(viciousbee, "load", lambda: None)
+    monkeypatch.setattr(viciousbee, "load", lambda download: None)
     w.task.run(w.game)
     assert w.trips == FIELDS and not w.below
     w = below({"0": None}, servers=0)
@@ -187,9 +187,22 @@ def test_takes_only_the_detector_it_knows(tmp_path, monkeypatch):
     import io
     monkeypatch.setattr(viciousbee.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"other"))
     with pytest.raises(OSError):
-        viciousbee.fetch(tmp_path / "m.onnx")
+        viciousbee.fetch(tmp_path / "m.onnx", True)
     monkeypatch.setattr(viciousbee, "MODEL", tmp_path / "m.onnx")
-    assert viciousbee.load() is None and not list(tmp_path.iterdir())
+    assert viciousbee.load(True) is None and not list(tmp_path.iterdir())
+
+
+def test_downloads_nothing_unless_told_to(tmp_path, monkeypatch, below):
+    def refuse(*a, **k):
+        raise AssertionError("went online")
+    monkeypatch.setattr(viciousbee.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(viciousbee, "MODEL", tmp_path / "m.onnx")
+    load = viciousbee.load
+    w = below({"0": None}, servers=0)       # its detector is pretend: ours again
+    monkeypatch.setattr(viciousbee, "load", load)
+    w.task.run(w.game)
+    assert not Config().vichop.enabled and not Config().vichop.download_detector
+    assert w.trips == FIELDS and not w.below
 
 
 def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
