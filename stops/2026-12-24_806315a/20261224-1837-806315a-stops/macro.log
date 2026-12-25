@@ -1,0 +1,53 @@
+18:37:09 INFO    Stops on 806315a: treat dispenser, blue field booster, black bear
+18:37:11 INFO    Resetting to hive
+18:37:24 INFO    Facing the hive (hive score 0.27 before turning, 0.06 after)
+18:37:26 INFO    Already have a hive; finding which one along the row.
+18:37:26 INFO    Finding our hive
+18:37:26 INFO    Resetting to hive
+18:37:38 INFO    Facing the hive (hive score 0.25 before turning, 0.10 after)
+18:37:40 DEBUG   Speed buffs: haste 1, walking x1.10
+18:37:47 DEBUG   Speed buffs: haste 0, walking x1.00
+18:37:47 INFO    Speed changed during a 6.1 s leg (x1.10 to x1.00); held 5.6 s.
+18:37:49 INFO    Our prompt showed 13.6 tiles from the ramp end.
+18:37:49 INFO    Found our own hive at hive 2.
+18:37:49 INFO    Resetting to hive
+18:38:01 INFO    Facing the hive (hive score 0.28 before turning, 0.06 after)
+18:38:03 DEBUG   Running <BoosterTask blue field booster>
+18:38:03 INFO    Resetting to hive
+18:38:16 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+18:38:19 INFO    Travelling: booster_blue field booster (cannon)
+18:38:19 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+18:38:23 INFO    At the cannon (try 1).
+18:38:43 INFO    Using the blue field booster
+18:38:45 INFO    Used the blue field booster.
+18:38:59 DEBUG   Reading text took 4.0 s
+18:39:01 DEBUG   Reading text took 2.3 s
+18:39:06 DEBUG   Reading text took 5.3 s
+18:39:06 INFO    The blue field booster boosted blue flower: gathering there for 15 min.
+18:39:06 INFO    Resetting to hive
+18:39:19 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+18:39:21 INFO    Stop blue field booster: used
+18:39:21 DEBUG   Running <DispenserTask treat dispenser>
+18:39:21 INFO    Resetting to hive
+18:39:34 INFO    Facing the hive (hive score 0.26 before turning, 0.11 after)
+18:39:37 INFO    Travelling: dispenser_treat dispenser (cannon)
+18:39:37 DEBUG   Speed buffs: haste 1, walking x1.10
+18:39:41 INFO    At the cannon (try 1).
+18:39:46 INFO    Using the treat dispenser
+18:39:48 INFO    Used the treat dispenser.
+18:39:48 INFO    Resetting to hive
+18:40:06 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+18:40:08 INFO    Stop treat dispenser: used
+18:40:11 DEBUG   Running <QuestTask quest: black bear>
+18:40:11 INFO    Resetting to hive
+18:40:23 INFO    Facing the hive (hive score 0.27 before turning, 0.02 after)
+18:40:25 INFO    Travelling: quest_black_bear
+18:40:25 DEBUG   Speed buffs: haste 0, walking x1.00
+18:40:36 INFO    Talking to black bear
+18:40:45 INFO    Talked to black bear: 2 clicks.
+18:40:45 INFO    Talking to black bear
+18:40:49 INFO    Talked to black bear: 3 clicks.
+18:40:50 INFO    Resetting to hive
+18:41:06 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+18:41:09 INFO    Stop black bear: used
+18:41:10 INFO    Stopped by user
