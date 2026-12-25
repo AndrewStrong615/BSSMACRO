@@ -36,8 +36,13 @@ def test_every_page_builds_and_saves(root, tmp_path, monkeypatch):
     gather.select(1)
     gather.add_field()
     assert len(app.cfg.gather.fields) == 3
+    gather.hive.set("red")
+    gather._use_hive()
+    assert app.cfg.planters.goals[0].nectar == "invigorating"
+    app.show("convert")
     app.save()
     loaded = Config.load(preset)
+    assert loaded.ai.hive_color == "red" and loaded.convert.max_backpack == 80
     assert [f.name for f in loaded.gather.fields] == [f.name for f in app.cfg.gather.fields]
     app.compact(True)
     app._refresh_minibar()

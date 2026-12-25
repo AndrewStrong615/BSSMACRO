@@ -61,6 +61,14 @@ NECTAR_PRESETS: dict[str, tuple[dict[str, int], tuple[str, ...]]] = {
 }
 
 
+# Bag % to go home at. The fields' own is 95, as Natro's for all of them, but this
+# one ends a trip first. On a white hive (Pineapple, live, Dec 24) leaving at 80
+# made more honey than staying with a full bag. Blue ones fill balloons too:
+# Natro has 95% and 10 minutes for Pine Tree, Revolution's blue setup 98 and 10.
+BAG_LIMIT = {"blue": 95}
+OTHER_BAG_LIMIT = 80
+
+
 def nectar_goals(hive: str) -> list["NectarGoal"]:
     return [NectarGoal(n, p) for n, p in NECTAR_PRESETS[hive][0].items()]
 
@@ -165,6 +173,9 @@ OLD_PRIORITIES = ({"target practice": 95, "precise mark": 98, "token link": 75},
                   {"inspire": 85, "baby love": 80, "melody": 70})
 
 
+OLD_BALLOON_WAIT = 20       # ... and this until Dec 25: a blue hive's balloon was left half full
+
+
 @dataclass
 class TrainingSettings:
     """Teaching the macro from its own runs (see bssmacro/training)."""
@@ -186,9 +197,11 @@ class ConvertSettings:
     min_minutes: float = 0.0
     max_minutes: float = 30.0
     min_backpack: int = 30
-    max_backpack: int = 80
+    max_backpack: int = BAG_LIMIT["blue"]
     convert_timeout: int = 300      # give up waiting for honey after this
-    balloon_wait: int = 20          # at most this long for the balloon's honey
+    # At most this many seconds for the balloon over the hive, as Natro. A blue
+    # hive has much of its pollen in there; without one we leave in seconds.
+    balloon_wait: int = 600
 
 
 @dataclass
@@ -301,11 +314,11 @@ class PlanterSettings:
     enabled: bool = False
     mode: str = "auto"              # auto (nectar goals) or manual (your own schedule)
     # Highest priority first.
-    goals: list[NectarGoal] = field(default_factory=lambda: nectar_goals("white"))
+    goals: list[NectarGoal] = field(default_factory=lambda: nectar_goals("blue"))
     # The ones the player has. None until they say so: nothing else is ever used.
     allowed_planters: dict[str, bool] = field(default_factory=lambda: dict.fromkeys(PLANTERS, False))
     allowed_fields: dict[str, bool] = field(default_factory=lambda: {
-        f: f in NECTAR_PRESETS["white"][1] for f in FIELD_PLANTERS})
+        f: f in NECTAR_PRESETS["blue"][1] for f in FIELD_PLANTERS})
     blocked: list[str] = field(default_factory=list)    # "pesticide in spider": never that pair
     harvest: str = "auto"           # auto, full (fully grown) or hours
     min_hours: float = 1.0
@@ -440,6 +453,26 @@ class Config:
     character: CharacterSettings = field(default_factory=CharacterSettings)
     capture: CaptureSettings = field(default_factory=CaptureSettings)
 
+    def use_hive(self, colour: str) -> None:
+        """Set everything that depends on the hive's colour. Fields are only
+        changed for a blue hive that gathers in no blue one: to Pine Tree."""
+        from . import constants
+
+        self.ai.hive_color = colour
+        self.convert.max_backpack = BAG_LIMIT.get(colour, OTHER_BAG_LIMIT)
+        if colour in NECTAR_PRESETS:
+            self.planters.goals = nectar_goals(colour)
+            allowed = NECTAR_PRESETS[colour][1]
+            self.planters.allowed_fields = {f: f in allowed for f in FIELD_PLANTERS}
+        if colour == "blue":
+            self.convert.convert_balloon = True
+            if not any(constants.FIELDS.get(f.name, {}).get("color") == "blue"
+                       for f in self.gather.fields):
+                self.gather.fields[:] = [FieldSlot()]
+            for f in self.gather.fields:
+                if f.name == "pine tree":
+                    f.gather_minutes, f.max_backpack = 10.0, 95
+
     # ----------------------------------------------------------------- io
     def to_dict(self) -> dict[str, Any]:
         return _to_plain(dataclasses.asdict(self))
@@ -546,6 +579,8 @@ def _build(cls: type, data: dict[str, Any], where: str):
             log.warning("Ignoring unknown setting %s.%s", where, key)
             continue
         coerced = _coerce(hints[key], value, f"{where}.{key}")
+        if cls is ConvertSettings and key == "balloon_wait" and coerced == OLD_BALLOON_WAIT:
+            continue
         current = getattr(obj, key)
         if isinstance(current, dict) and isinstance(coerced, dict):
             for old in OLD_PRIORITIES if key == "token_priority" else ():
