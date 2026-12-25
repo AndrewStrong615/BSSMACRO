@@ -141,7 +141,11 @@ class BoosterTask(TimedRouteTask):
     def use(self, game: "Game") -> bool:
         used = take(game, self.item)
         boosted = self._read_boost(game) if game.cfg.collect.gather_boosted_field else None
-        if boosted:
+        if boosted and constants.goes_home_by(boosted, "walk") == "reset":
+            # Going home from there costs the bag, so a full boosted one is lost.
+            log.info("The %s boosted %s: not gathering there, the way home empties the bag.",
+                     self.item, boosted)
+        elif boosted:
             game.boosted_field = boosted
             game.boost_until = game.control.now() + game.cfg.collect.boost_minutes * 60
             log.info("The %s boosted %s: gathering there for %d min.", self.item, boosted,
