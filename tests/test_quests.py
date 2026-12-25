@@ -106,8 +106,8 @@ class Log(Window):
         y += 180 - self.at
         return slice(max(170, min(y, LOW)), max(170, min(y + high, LOW)))
 
-    def _box(self, frame, y, high, colour, text, left=16):
-        frame[self._inside(y, high), left:304] = colour
+    def _box(self, frame, y, high, colour, text, inside=slice(16, 304)):
+        frame[self._inside(y, high), inside] = colour
         y += 180 - self.at
         if text not in self.texts:
             self.texts.append(text)
@@ -126,7 +126,7 @@ class Log(Window):
         y = 0
         for title, bars in self.entries:
             frame[self._inside(y, 40 + 50 * len(bars)), :306] = questlog.BLUE
-            self._box(frame, y, 30, questlog.TITLE, title, left=0)
+            self._box(frame, y, 30, questlog.TITLE, title, slice(0, 306))
             y += 40
             for i, bar in enumerate(bars):
                 colour = DONE[self.looks % 3] if bar == "done" else RED
@@ -184,6 +184,10 @@ def test_a_look_at_the_real_log():
         return ["".join("x" if bar.done else "." for bar in e.bars) for e in questlog.entries(frame)]
     assert bars(real("top")) == ["x", "x..", "...", "...xx", ".", "xxxxxx"]
     assert bars(real("end")) == ["...xx", ".", "xxxxxxxx.", "xxx.x"]
+    # After the update of that day: faces and buttons in the titles, rounder bars.
+    new = real("new_end")
+    assert bars(new) == ["x..xx", "xxxxxxxx.", "xxx.x"]
+    assert questlog.words(new, questlog.entries(new)[0]).shape[1] < 240     # only the words
 
 
 def test_the_real_quests_ask_what_their_bars_say():
@@ -220,6 +224,22 @@ def test_an_unknown_quest_is_done_by_its_words(make_game):
               words={(title, 1): "Collect 5,000 Pollen from the Pumpkin Patch."})
     quest = quests.LogReader().read(log.game, ["polar_bear"])["polar_bear"]
     assert [(o.do, o.what) for o in quest.left("collect")] == [("collect", "pumpkin")]
+
+
+def test_a_log_that_looks_different_is_not_an_empty_one(make_game, monkeypatch):
+    """Live, Dec 25: the game changed it, and Polar Bear got a visit for nothing."""
+    log = Log(make_game, MANY)
+    monkeypatch.setattr(questlog, "entries", lambda frame, real=questlog.entries: [
+        questlog.Entry(e.top, e.bottom) for e in real(frame)])
+    assert quests.LogReader().read(log.game, ["polar_bear"]) is None and not log.open
+
+
+def test_says_how_many_bugs_it_got(make_game):
+    title = "Polar Bear: Ladybug Poppers"
+    log = Log(make_game, [(title, ["done", "begun"])],
+              words={(title, 1): "Defeat 10 Ladybugs. 3/10"})
+    quest = quests.LogReader().read(log.game, ["polar_bear"])["polar_bear"]
+    assert [str(o) for o in quest.left("kill")] == ["defeat ladybug (3/10)"]
 
 
 def test_no_words_no_quests(make_game):

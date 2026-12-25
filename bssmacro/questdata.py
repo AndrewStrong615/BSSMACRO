@@ -138,12 +138,14 @@ class Objective:
     what: str = ""
     done: bool = False
     count: int | None = None    # how much to feed, if the bar says so
+    so_far: str = ""            # of bugs: "3/10"
 
     def __str__(self) -> str:
         what = "any pollen" if self.what == "any" else self.what
         return {"collect": f"gather in {what}" if what in constants.FIELDS
                 else what if self.what == "any" else f"{what} pollen",
-                "kill": "defeat bugs" if what == "all" else f"defeat {what}",
+                "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
+                        + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": "ant challenge", "boost": f"use the {what} field booster",
                 "feed": f"feed {what}"}.get(self.do, "something we can't do")
 
@@ -227,6 +229,12 @@ def from_words(text: str) -> Objective:
         colour = re.search(r"\b(red|blue|white)\b", t)
         return Objective("collect", colour[1] if colour else "any")
     return Objective("unknown")
+
+
+def so_far(text: str) -> str:
+    """"3/10" of "Defeat 10 Ladybugs. 3/10"."""
+    of = re.search(r"(\d+)\s*/\s*(\d+)", text or "")
+    return f"{of[1]}/{of[2]}" if of else ""
 
 
 def amount(text: str, most: int) -> int | None:

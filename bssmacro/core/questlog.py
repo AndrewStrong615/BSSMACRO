@@ -6,6 +6,10 @@ between them. Our pictures of Dec 25 agree, and show what Natro doesn't say:
 between two quests the log is see-through; a bar is red, and fills with green
 from the left as its objective gets done; and once it's done, its green keeps
 changing, from yellowish to bluish and from pale to dark.
+
+The game's update of Dec 25 changed the log: titles got the giver's face on the
+left and a button on the right, and bars are round, a bit narrower and further
+to the left. Everything here works on both.
 """
 
 from __future__ import annotations
@@ -15,8 +19,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 PANEL = slice(20, 290)                      # across: inside every title and bar
-SIDE = slice(6, 14)                         # left of the bars, but inside the titles
-END = slice(299, 303)                       # the right end of a bar, which turns green last
+SIDE = slice(304, 306)                      # right of the bars, but inside the titles
+END = slice(290, 294)                       # the right end of a bar, which turns green last
+BUTTON = slice(286, 296)                    # in a title, since Dec 25
 TOP = 170                                   # below the menu's icons and the log's edge
 UNDER = 80                                  # rows of the window below the log
 BLUE = np.array([150, 195, 222])            # the log itself (Natro's questbargap)
@@ -95,4 +100,8 @@ def shows(frame: np.ndarray) -> bool:
 
 def words(frame: np.ndarray, box: Entry | Bar) -> np.ndarray:
     """The part of the picture to read a title or a bar from."""
-    return frame[box.top:box.bottom, 6:304]
+    if isinstance(box, Entry):
+        middle = (box.top + box.bottom) // 2
+        if not _near(frame[middle - 2:middle + 2, BUTTON, :3], TITLE).any():
+            return frame[box.top:box.bottom, 44:280]    # without the face and the button
+    return frame[box.top:box.bottom, 9:304]

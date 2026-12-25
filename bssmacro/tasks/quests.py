@@ -87,12 +87,17 @@ class LogReader:
                 quest = self._quest(game, frame, entry, *title, whole=end or i + 1 < len(shown))
                 if quest:
                     quests[title[0]] = quest
+                elif i + 1 < len(shown) or end:
+                    # Live, Dec 25: an update changed the log. Don't take it for no quest.
+                    log.warning("No bars under '%s' in the quest log.", title[1])
+                    game._save_debug_frame(frame, "quest_log")
+                    return None
             if end or givers <= set(quests):
                 break
             before = place
             frame = self._scroll(game, -step)
-        if read_any is False:
-            log.warning("Couldn't read any words in the quest log.")
+        if not read_any:
+            log.warning("Couldn't read any quest in the log.")
             return None
         return quests
 
@@ -126,8 +131,13 @@ class LogReader:
         """The words of each. One read costs as much for all as for one, so they
         go in one picture; one by one if that doesn't give a line for each."""
         if len(crops) > 1:
-            gap = np.full((14, crops[0].shape[1], 3), questlog.TITLE, np.uint8)
-            stack = [part for crop in crops for part in (gap, crop[..., :3])] + [gap]
+            wide = max(crop.shape[1] for crop in crops)
+            gap = np.full((14, wide, 3), questlog.TITLE, np.uint8)
+            stack = [gap]
+            for crop in crops:
+                line = np.full((crop.shape[0], wide, 3), questlog.TITLE, np.uint8)
+                line[:, :crop.shape[1]] = crop[..., :3]
+                stack += [line, gap]
             lines = [x.strip() for x in game.read_text(np.vstack(stack)).splitlines() if x.strip()]
             if len(lines) == len(crops):
                 return lines
@@ -136,14 +146,10 @@ class LogReader:
     @staticmethod
     def _quest(game: "Game", frame: np.ndarray, entry: questlog.Entry, giver: str, name: str,
                whole: bool) -> Quest | None:
-        """The quest, or None if it isn't all in view yet."""
+        """The quest, or None if it isn't all in view yet, or shows no bars."""
         asks = questdata.from_name(giver, name)
         if asks is None or len(asks) != len(entry.bars):
-            if not whole:
-                return None
-            if not entry.bars:
-                log.warning("No bars under '%s' in the quest log.", name)
-                game._save_debug_frame(frame, "quest_log")
+            if not whole or not entry.bars:
                 return None
             log.info("Reading what '%s' asks.", name)
             asks = [Objective("unknown") if bar.done else questdata.from_words(
@@ -152,6 +158,8 @@ class LogReader:
             ask.done = bar.done
             if ask.do == "feed" and not bar.done:
                 ask.count = questdata.amount(game.read_text(questlog.words(frame, bar)), FEED_MOST)
+            if ask.do == "kill" and not bar.done:
+                ask.so_far = questdata.so_far(game.read_text(questlog.words(frame, bar)))
         return Quest(giver, name, asks)
 
 
