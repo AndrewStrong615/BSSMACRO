@@ -250,7 +250,9 @@ class CollectSettings:
     wind_shrine: list[ShrineSlot] = field(default_factory=list)
     sticker_printer: str = "off"    # the egg to print stickers with, every hour
     sticker_stack: str = "off"      # what to stack: stickers, tickets, or tickets once the stickers run out
-    # Only while Beesmas is on.
+    # auto asks Natro Macro's page whether it's Beesmas, as Natro does.
+    beesmas_time: str = "auto"      # whether to visit the Beesmas stops: auto (only while the event is on), on or off
+    beesmas_interrupt: bool = False  # cut a gather trip short when a Beesmas stop is ready
     beesmas: dict[str, bool] = field(default_factory=lambda: {
         "stockings": False, "beesmas feast": False, "gingerbread house": False,
         "snow machine": False, "candles": False, "samovar": False, "lid art": False,
@@ -478,6 +480,8 @@ class Config:
                                 + ", ".join(constants.MEMORY_ITEMS) + ".")
         if self.collect.sticker_printer not in ("off", *constants.PRINTER_EGGS):
             problems.append(f"The sticker printer takes no '{self.collect.sticker_printer}' egg.")
+        if self.collect.beesmas_time not in ("auto", "on", "off"):
+            problems.append("collect.beesmas_time must be auto, on or off.")
         if self.collect.sticker_stack not in STICKER_STACK:
             problems.append("collect.sticker_stack must be " + ", ".join(STICKER_STACK) + ".")
         if self.ai.style not in AI_STYLES:

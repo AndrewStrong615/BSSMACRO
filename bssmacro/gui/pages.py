@@ -587,6 +587,9 @@ def _enabled_extras(cfg: Config) -> list[str]:
     boards = [k for k, v in c.memory_match.items() if v]
     if boards:
         out.append("Memory match: " + ", ".join(boards))
+    stops = [k for k, v in c.beesmas.items() if v]
+    if stops and c.beesmas_time != "off":
+        out.append(f"{len(stops)} Beesmas stop{'s' if len(stops) > 1 else ''}")
     machines = [name for name, on in (
         ("blender", any(s.item != "none" for s in c.blender)),
         ("wind shrine", any(s.item != "none" for s in c.wind_shrine)),

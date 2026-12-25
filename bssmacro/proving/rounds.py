@@ -326,6 +326,7 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
     """andrew's preset with only these stops on, and the timer each one has."""
     cfg = round_config(cfg, [], SHORT_MINUTES)
     cfg.gather.disable_gathering = True
+    cfg.collect.beesmas_time = "on"     # asked for by name: go, whatever the date
     timers = {}
     for name in names:
         giver, board = name.replace(" ", "_"), name.removesuffix(" memory match")
