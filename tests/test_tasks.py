@@ -298,6 +298,13 @@ def test_choose_server_skips_full_and_visited():
     assert choose_server(servers, {"b", "c"}) is None
 
 
+def test_choose_server_wants_two_free_spots_and_some_players():
+    servers = [{"id": str(n), "playing": n, "maxPlayers": 6} for n in range(1, 7)]
+    assert {choose_server(servers, set()) for _ in range(50)} == {"3", "4"}
+    assert choose_server(servers, {"3", "4"}) == "2"
+    assert choose_server(servers[4:], set()) is None        # one spot left, or none
+
+
 def test_webhook_payload():
     hook = Webhook("https://discord.com/api/webhooks/x", ping_user_id="42")
     p = hook.build_payload("Hi", "body", "good", has_image=True, ping=True)

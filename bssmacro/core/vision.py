@@ -599,6 +599,29 @@ def is_night(frame: np.ndarray, threshold: float = 0.33) -> bool:
     return brightness(frame) < threshold
 
 
+NIGHT_GROUND = (23, 72, 31), (86, 100, 107)     # grass and snow (Natro's nm_confirmNight)
+
+
+def night_ground(frame: np.ndarray) -> bool:
+    """Whether the lower half shows ground in the colour it only has by night.
+
+    How light the picture is doesn't tell: hives and fields glow. The grass had
+    this very colour in both of andrew's night pictures, and in none by day.
+    """
+    from .mobs import plain_block
+    side = frame.shape[1] // 8          # the lists of players and quests
+    return any(plain_block(frame[:, side:-side], colour, 10, 2, "bottom") for colour in NIGHT_GROUND)
+
+
+LOADING_BLUE = (34, 87, 168)
+
+
+def game_loading(frame: np.ndarray) -> bool:
+    """The game's plain blue loading screen (Natro's "loading")."""
+    from .mobs import plain_block
+    return plain_block(frame[:300], LOADING_BLUE, 100, 4, "top")
+
+
 # ------------------------------------------------------- frame changing
 def frame_difference(a: np.ndarray, b: np.ndarray) -> float:
     """Mean absolute difference (0..1) between two equally sized frames."""

@@ -40,7 +40,7 @@ NAV = [
         ("quests", "Quests", "quests", "Bears and bees whose quests to do."),
     ]),
     ("Online", [
-        ("vichop", "Vic hop", "vichop", "Hop servers to fight Vicious Bee."),
+        ("vichop", "Vic hop", "vichop", "Join server after server, and fight the Vicious Bee where it's night."),
         ("reconnect", "Reconnect", "reconnect", "Rejoin after a disconnect."),
         ("discord", "Discord", "discord", "Reports and remote control."),
         ("dashboard", "Live view", "dashboard", "A web page with the macro's screen."),

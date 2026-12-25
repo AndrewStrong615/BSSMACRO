@@ -70,6 +70,10 @@ LABELS = {
     "ping_user_id": "Your Discord user ID",
     "webhook_url": "Webhook URL",
     "private_server_link": "Private server link",
+    "max_servers": "Servers to try in one go",
+    "every_minutes": "Go again after (minutes)",
+    "hop_timeout_seconds": "Longest wait for a server (seconds)",
+    "download_detector": "Download Fuzzy Macro's bee detector (11 MB)",
 }
 
 # Settings that live elsewhere in the window, not in the generic forms.
