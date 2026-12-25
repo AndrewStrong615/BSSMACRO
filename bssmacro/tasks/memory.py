@@ -53,6 +53,8 @@ class Board:
         self.items: dict[int, str] = {}
         self.unwanted: set[int] = set()
         self.won: set[int] = set()
+        self.unsure: tuple[int, int] | None = None      # won last turn, by the looks of it
+        self.no_pair: set[frozenset[int]] = set()       # looked like one and wasn't
         self.two_left = False
 
     # ------------------------------------------------------------- reading
@@ -93,14 +95,31 @@ class Board:
         return False
 
     # ------------------------------------------------------------- choosing
+    def _alike(self, i: int, j: int) -> bool:
+        """By name too: one item can be drawn a bit differently on two tiles (live,
+        Dec 25: Enzymes x3 twice, and the pair was left lying)."""
+        if i not in self.seen or j not in self.seen or frozenset((i, j)) in self.no_pair:
+            return False
+        return (self.items[i] == self.items[j] != "?"
+                or pictures.same(self.seen[i], self.seen[j], SAME))
+
     def _match(self, i: int, unwanted_too: bool = False) -> int | None:
         """A tile we know has the same as tile ``i``."""
-        for j, look in self.seen.items():
-            if j != i and j not in self.won and i in self.seen \
-                    and (unwanted_too or j not in self.unwanted) \
-                    and pictures.same(self.seen[i], look, SAME):
+        for j in self.seen:
+            if j != i and j not in self.won and (unwanted_too or j not in self.unwanted) \
+                    and self._alike(i, j):
                 return j
         return None
+
+    def _check_last_pair(self) -> None:
+        """A pair stays turned over. By the end of the next turn, others are back."""
+        if self.unsure:
+            frame = self.game.grab()
+            if any(self._face_down(frame, i) for i in self.unsure):
+                log.debug("Tiles %d and %d weren't a pair.", *(i + 1 for i in self.unsure))
+                self.won -= set(self.unsure)
+                self.no_pair.add(frozenset(self.unsure))
+        self.unsure = None
 
     def _known_pair(self, unwanted_too: bool = False) -> tuple[int, int] | None:
         for i in self.seen:
@@ -117,6 +136,18 @@ class Board:
         return self.rng.choice(new or left) if left else None
 
     # -------------------------------------------------------------- playing
+    def _still(self, i: int) -> np.ndarray:
+        """The item on a tile, once it has stopped growing."""
+        x, y = self.tiles[i]
+        look = None
+        for _ in range(8):
+            before = look
+            look = self.game.grab()[y - 25:y + 25, x - 25:x + 25].copy()
+            if before is not None and (np.abs(look.astype(int) - before) <= SAME).all():
+                break
+            self.game.control.sleep(0.1)
+        return look
+
     def _turn_over(self, i: int) -> bool:
         """Click a tile, wait until it shows what it has, and remember that."""
         game, (x, y) = self.game, self.tiles[i]
@@ -134,7 +165,7 @@ class Board:
             while game.control.now() < end:
                 if self._shown(game.grab(), i):
                     game.control.sleep(0.3)
-                    look = game.grab()[y - 25:y + 25, x - 25:x + 25].copy()
+                    look = self._still(i)
                     self.seen[i] = look
                     self.items[i] = PICTURES.get(pictures.most_like(look, PICTURES, ITEM), "?")
                     if self.items[i] in self.skip:
@@ -172,8 +203,10 @@ class Board:
             if second is None:
                 break
             shown = self._turn_over(second) and shown
-            if shown and pictures.same(self.seen[first], self.seen[second], SAME):
+            self._check_last_pair()
+            if shown and self._alike(first, second):
                 self.won |= {first, second}
+                self.unsure = first, second
             log.debug("Memory match turn %d: tile %d (%s) and tile %d (%s)%s.", turn,
                       first + 1, self.items.get(first, "not seen"), second + 1,
                       self.items.get(second, "not seen"),
