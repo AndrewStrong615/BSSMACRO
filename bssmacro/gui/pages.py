@@ -337,7 +337,8 @@ class GatherPage(Page):
         W.Segmented(card, self.hive, [(c, c.title()) for c in ("blue", "red", "white", "mixed")],
                     self._use_hive).pack(side="left")
         W.label(card, "Sets which tokens to go for, when to go home and which nectars to grow. "
-                "Blue also gathers in Pine Tree, unless you have a blue field already.",
+                "Blue also gathers in Pine Tree, unless you have a blue field already. "
+                "Check your walk speed too: it changes with your bees.",
                 font=T.F.small, fg=T.MUTED, wraplength=360).pack(side="left", padx=(14, 0))
 
         main = tk.Frame(body, bg=T.BG)
