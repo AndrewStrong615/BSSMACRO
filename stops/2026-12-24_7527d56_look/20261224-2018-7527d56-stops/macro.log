@@ -1,0 +1,37 @@
+20:18:20 INFO    Stops on 7527d56: sticker printer
+20:18:21 INFO    Resetting to hive
+20:18:41 INFO    Facing the hive (hive score 0.35 before turning, 0.04 after)
+20:18:49 INFO    Already have a hive; finding which one along the row.
+20:18:49 INFO    Finding our hive
+20:18:49 INFO    Resetting to hive
+20:19:07 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:19:22 INFO    Our prompt showed 13.8 tiles from the ramp end.
+20:19:22 INFO    Found our own hive at hive 2.
+20:19:22 INFO    Resetting to hive
+20:19:38 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:19:46 DEBUG   Running <StickerPrinterTask sticker printer>
+20:19:46 INFO    Resetting to hive
+20:20:03 INFO    Facing the hive (hive score 0.44 before turning, 0.03 after)
+20:20:09 INFO    Travelling: collect_sticker printer (cannon)
+20:20:09 DEBUG   Speed buffs: haste 3, walking x1.30
+20:20:10 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+20:20:10 DEBUG   Speed buffs: haste 3, walking x1.30
+20:20:10 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+20:20:11 INFO    Speed changed during a 1.7 s leg (x1.30 to x1.48); held 1.2 s.
+20:20:13 INFO    At the cannon (try 1).
+20:20:25 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer.png for diagnosis.
+20:20:25 INFO    The sticker printer is on cooldown.
+20:20:26 INFO    With a basic egg chosen it can't print.
+20:20:26 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer_basic.png for diagnosis.
+20:20:27 INFO    With a silver egg chosen it can print.
+20:20:27 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer_silver.png for diagnosis.
+20:20:28 INFO    With a gold egg chosen it can't print.
+20:20:28 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer_gold.png for diagnosis.
+20:20:29 INFO    With a diamond egg chosen it can't print.
+20:20:29 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer_diamond.png for diagnosis.
+20:20:30 INFO    With a mythic egg chosen it can't print.
+20:20:31 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2018-7527d56-stops\look_sticker printer_mythic.png for diagnosis.
+20:20:32 INFO    Resetting to hive
+20:20:51 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:20:54 INFO    Stop sticker printer: looked
+20:20:55 INFO    Stopped by user

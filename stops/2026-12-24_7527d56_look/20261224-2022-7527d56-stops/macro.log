@@ -1,0 +1,80 @@
+20:22:30 INFO    Stops on 7527d56: blender
+20:22:32 INFO    Resetting to hive
+20:22:51 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:23:02 INFO    Already have a hive; finding which one along the row.
+20:23:02 INFO    Finding our hive
+20:23:02 INFO    Resetting to hive
+20:23:21 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+20:23:26 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+20:23:33 INFO    Our prompt showed 11.5 tiles from the ramp end.
+20:23:33 INFO    Found our own hive at hive 2.
+20:23:33 INFO    Resetting to hive
+20:23:57 INFO    Facing the hive (hive score 0.44 before turning, 0.09 after)
+20:24:07 DEBUG   Running <BlenderTask blender>
+20:24:07 INFO    Resetting to hive
+20:24:30 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:24:35 INFO    Travelling: collect_blender (cannon)
+20:24:35 DEBUG   Speed buffs: haste 1, walking x1.10
+20:24:39 INFO    At the cannon (try 1).
+20:24:52 DEBUG   Speed buffs: haste 0, walking x1.00
+20:25:11 DEBUG   Reading text took 5.3 s
+20:25:11 INFO    No E to press at the blender (try 1 of 2). The game says: 'Honey Pollen 0'
+20:25:19 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\missed_stop.png for diagnosis.
+20:25:19 INFO    Resetting to hive
+20:25:34 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:25:37 INFO    Travelling: collect_blender (cannon)
+20:25:42 INFO    At the cannon (try 1).
+20:26:05 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender.png for diagnosis.
+20:26:06 INFO    The blender's item 1 looks like: red extract.
+20:26:06 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_01.png for diagnosis.
+20:26:07 INFO    The blender's item 2 looks like: blue extract.
+20:26:07 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_02.png for diagnosis.
+20:26:08 INFO    The blender's item 3 looks like: enzymes.
+20:26:08 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_03.png for diagnosis.
+20:26:08 INFO    The blender's item 4 looks like: oil.
+20:26:08 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_04.png for diagnosis.
+20:26:09 INFO    The blender's item 5 looks like: glue.
+20:26:10 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_05.png for diagnosis.
+20:26:10 INFO    The blender's item 6 looks like: tropical drink.
+20:26:10 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_06.png for diagnosis.
+20:26:11 INFO    The blender's item 7 looks like: gumdrops.
+20:26:11 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_07.png for diagnosis.
+20:26:12 INFO    The blender's item 8 looks like: moon charms.
+20:26:12 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_08.png for diagnosis.
+20:26:13 INFO    The blender's item 9 looks like: glitter.
+20:26:13 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_09.png for diagnosis.
+20:26:14 INFO    The blender's item 10 looks like: star jelly.
+20:26:14 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_10.png for diagnosis.
+20:26:15 INFO    The blender's item 11 looks like: nothing we know.
+20:26:15 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_11.png for diagnosis.
+20:26:16 INFO    The blender's item 12 looks like: soft wax.
+20:26:16 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_12.png for diagnosis.
+20:26:17 INFO    The blender's item 13 looks like: hard wax.
+20:26:17 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_13.png for diagnosis.
+20:26:18 INFO    The blender's item 14 looks like: swirled wax.
+20:26:18 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_14.png for diagnosis.
+20:26:18 INFO    The blender's item 15 looks like: caustic wax.
+20:26:19 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_15.png for diagnosis.
+20:26:19 INFO    The blender's item 16 looks like: field dice.
+20:26:19 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_16.png for diagnosis.
+20:26:20 INFO    The blender's item 17 looks like: smooth dice.
+20:26:20 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_17.png for diagnosis.
+20:26:21 INFO    The blender's item 18 looks like: loaded dice.
+20:26:21 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_18.png for diagnosis.
+20:26:22 INFO    The blender's item 19 looks like: super smoothie.
+20:26:22 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_19.png for diagnosis.
+20:26:23 INFO    The blender's item 20 looks like: turpentine.
+20:26:23 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_20.png for diagnosis.
+20:26:24 INFO    The blender's item 21 looks like: red extract.
+20:26:24 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_21.png for diagnosis.
+20:26:25 INFO    The blender's item 22 looks like: blue extract.
+20:26:25 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_22.png for diagnosis.
+20:26:26 INFO    The blender's item 23 looks like: enzymes.
+20:26:26 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_23.png for diagnosis.
+20:26:27 INFO    The blender's item 24 looks like: oil.
+20:26:27 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2022-7527d56-stops\look_blender_24.png for diagnosis.
+20:26:27 INFO    The blender: 19 of 20 items known by their picture. Not seen: purple potion.
+20:26:29 INFO    Resetting to hive
+20:26:50 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:26:54 INFO    Stop blender: looked
+20:27:00 INFO    Stopped by user

@@ -1,0 +1,33 @@
+20:12:58 INFO    Stops on 7527d56: sticker stack
+20:12:59 INFO    Resetting to hive
+20:13:14 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+20:13:17 INFO    Already have a hive; finding which one along the row.
+20:13:17 INFO    Finding our hive
+20:13:17 INFO    Resetting to hive
+20:13:30 INFO    Facing the hive (hive score 0.42 before turning, 0.05 after)
+20:13:34 DEBUG   Speed buffs: haste 4, walking x1.40
+20:13:41 INFO    Our prompt showed 14.1 tiles from the ramp end.
+20:13:41 INFO    Found our own hive at hive 2.
+20:13:41 INFO    Resetting to hive
+20:14:03 INFO    Facing the hive (hive score 0.44 before turning, 0.02 after)
+20:14:17 DEBUG   Running <StickerStackTask sticker stack>
+20:14:17 INFO    Resetting to hive
+20:14:32 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+20:14:35 INFO    Travelling: collect_sticker stack (cannon)
+20:14:35 DEBUG   Speed buffs: haste 3, walking x1.30
+20:14:38 INFO    At the cannon (try 1).
+20:14:46 DEBUG   Speed buffs: haste 0, walking x1.00
+20:14:48 INFO    Speed changed during a 2.6 s leg (x1.30 to x1.00); held 2.6 s.
+20:15:04 DEBUG   Reading text took 4.3 s
+20:15:04 INFO    No E to press at the sticker stack (try 1 of 2). The game says: 'Honey Pollen o'
+20:15:30 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2012-7527d56-stops\missed_stop.png for diagnosis.
+20:15:30 INFO    Resetting to hive
+20:15:54 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:15:59 INFO    Travelling: collect_sticker stack (cannon)
+20:16:03 INFO    At the cannon (try 1).
+20:16:26 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2012-7527d56-stops\look_sticker stack.png for diagnosis.
+20:16:26 INFO    The sticker stack's boost reads 1850 seconds; a plain sticker is at (1018, 669).
+20:16:28 INFO    Resetting to hive
+20:16:46 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:16:49 INFO    Stop sticker stack: looked
+20:16:49 INFO    Stopped by user

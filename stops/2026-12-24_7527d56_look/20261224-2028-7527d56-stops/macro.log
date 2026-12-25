@@ -1,0 +1,114 @@
+20:28:22 INFO    Stops on 7527d56: wind shrine
+20:28:25 INFO    Resetting to hive
+20:28:42 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+20:28:45 INFO    Already have a hive; finding which one along the row.
+20:28:45 INFO    Finding our hive
+20:28:45 INFO    Resetting to hive
+20:28:57 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+20:29:00 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:29:08 INFO    Our prompt showed 13.7 tiles from the ramp end.
+20:29:08 INFO    Found our own hive at hive 2.
+20:29:08 INFO    Resetting to hive
+20:29:29 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:29:31 DEBUG   Running <WindShrineTask wind shrine>
+20:29:31 INFO    Resetting to hive
+20:29:45 INFO    Facing the hive (hive score 0.44 before turning, 0.03 after)
+20:29:47 INFO    Travelling: collect_wind shrine
+20:29:47 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+20:29:50 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:29:50 DEBUG   Speed buffs: haste 0, walking x1.00
+20:29:50 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:29:52 INFO    Speed changed during a 3.6 s leg (x1.25 to x1.14); held 3.1 s.
+20:30:05 DEBUG   Speed buffs: haste 0, walking x1.00
+20:30:06 INFO    Speed changed during a 2.3 s leg (x1.14 to x1.00); held 2.1 s.
+20:30:20 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine.png for diagnosis.
+20:30:22 INFO    The wind shrine's item 1 looks like: nothing we know.
+20:30:22 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_01.png for diagnosis.
+20:30:24 INFO    The wind shrine's item 2 looks like: gumdrops.
+20:30:24 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_02.png for diagnosis.
+20:30:26 INFO    The wind shrine's item 3 looks like: nothing we know.
+20:30:26 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_03.png for diagnosis.
+20:30:28 INFO    The wind shrine's item 4 looks like: nothing we know.
+20:30:28 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_04.png for diagnosis.
+20:30:30 INFO    The wind shrine's item 5 looks like: nothing we know.
+20:30:30 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_05.png for diagnosis.
+20:30:32 INFO    The wind shrine's item 6 looks like: nothing we know.
+20:30:32 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_06.png for diagnosis.
+20:30:34 INFO    The wind shrine's item 7 looks like: nothing we know.
+20:30:34 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_07.png for diagnosis.
+20:30:36 INFO    The wind shrine's item 8 looks like: field dice.
+20:30:36 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_08.png for diagnosis.
+20:30:38 INFO    The wind shrine's item 9 looks like: smooth dice.
+20:30:38 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_09.png for diagnosis.
+20:30:40 INFO    The wind shrine's item 10 looks like: loaded dice.
+20:30:40 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_10.png for diagnosis.
+20:30:42 INFO    The wind shrine's item 11 looks like: nothing we know.
+20:30:42 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_11.png for diagnosis.
+20:30:44 INFO    The wind shrine's item 12 looks like: red extract.
+20:30:44 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_12.png for diagnosis.
+20:30:45 INFO    The wind shrine's item 13 looks like: blue extract.
+20:30:45 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_13.png for diagnosis.
+20:30:47 INFO    The wind shrine's item 14 looks like: glitter.
+20:30:47 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_14.png for diagnosis.
+20:30:49 INFO    The wind shrine's item 15 looks like: glue.
+20:30:49 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_15.png for diagnosis.
+20:30:51 INFO    The wind shrine's item 16 looks like: oil, moon charms.
+20:30:51 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_16.png for diagnosis.
+20:30:53 INFO    The wind shrine's item 17 looks like: enzymes.
+20:30:53 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_17.png for diagnosis.
+20:30:55 INFO    The wind shrine's item 18 looks like: tropical drink.
+20:30:55 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_18.png for diagnosis.
+20:30:57 INFO    The wind shrine's item 19 looks like: nothing we know.
+20:30:57 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_19.png for diagnosis.
+20:30:59 INFO    The wind shrine's item 20 looks like: cloud vial.
+20:30:59 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_20.png for diagnosis.
+20:31:01 INFO    The wind shrine's item 21 looks like: nothing we know.
+20:31:01 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_21.png for diagnosis.
+20:31:03 INFO    The wind shrine's item 22 looks like: ant pass.
+20:31:03 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_22.png for diagnosis.
+20:31:04 INFO    The wind shrine's item 23 looks like: nothing we know.
+20:31:04 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_23.png for diagnosis.
+20:31:06 INFO    The wind shrine's item 24 looks like: nothing we know.
+20:31:06 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_24.png for diagnosis.
+20:31:08 INFO    The wind shrine's item 25 looks like: sunflower seeds.
+20:31:08 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_25.png for diagnosis.
+20:31:10 INFO    The wind shrine's item 26 looks like: strawberries.
+20:31:10 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_26.png for diagnosis.
+20:31:12 INFO    The wind shrine's item 27 looks like: pineapples.
+20:31:12 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_27.png for diagnosis.
+20:31:14 INFO    The wind shrine's item 28 looks like: blueberries.
+20:31:14 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_28.png for diagnosis.
+20:31:16 INFO    The wind shrine's item 29 looks like: nothing we know.
+20:31:16 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2028-7527d56-stops\look_wind shrine_29.png for diagnosis.
+20:31:16 INFO    The wind shrine: 18 of 25 items known by their picture. Not seen: caustic wax, hard wax, purple potion, soft wax, star jelly, swirled wax, turpentine.
+20:31:17 INFO    Resetting to hive
+20:31:34 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:31:34 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+20:31:35 INFO    Resetting to hive
+20:31:58 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:31:58 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+20:32:11 INFO    Resetting to hive
+20:32:31 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:32:31 WARNING Our hive isn't in view (try 3 of 10); resetting again.
+20:32:57 INFO    Resetting to hive
+20:33:16 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:33:16 WARNING Our hive isn't in view (try 4 of 10); resetting again.
+20:33:38 INFO    Resetting to hive
+20:33:55 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:33:55 WARNING Our hive isn't in view (try 5 of 10); resetting again.
+20:34:00 INFO    Resetting to hive
+20:34:20 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:34:20 WARNING Our hive isn't in view (try 6 of 10); resetting again.
+20:34:26 INFO    Resetting to hive
+20:34:48 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:34:48 WARNING Our hive isn't in view (try 7 of 10); resetting again.
+20:34:58 INFO    Resetting to hive
+20:35:20 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:35:20 WARNING Our hive isn't in view (try 8 of 10); resetting again.
+20:35:28 INFO    Resetting to hive
+20:35:48 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:35:48 WARNING Our hive isn't in view (try 9 of 10); resetting again.
+20:35:52 INFO    Resetting to hive
+20:36:19 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+20:36:22 INFO    Stop wind shrine: looked
+20:36:31 INFO    Stopped by user
