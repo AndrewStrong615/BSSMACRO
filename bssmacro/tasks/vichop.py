@@ -10,10 +10,11 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from .. import constants
 from ..core import vision
+from ..core.patterns import build_pattern
 from ..game import choose_server, fetch_public_servers
 from .base import Task
-from .collect import collect_loot, fight
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -82,3 +83,24 @@ class VicHopTask(Task):
         self.visited.add(server)
         game.status("Hopping server")
         game.rejoin(instance_id=server, load_seconds=game.cfg.vichop.server_wait_seconds)
+
+
+def fight(game: "Game", field_name: str, seconds: float) -> None:
+    """Keep moving in small circles and jumping so mobs miss while bees attack."""
+    size = constants.field_extent(field_name)
+    circle = build_pattern("orbit", size, width=1)
+    end = game.control.now() + seconds
+    while game.control.now() < end:
+        for x, z in circle:
+            game.mover.walk_to(x, z)
+            if game.control.now() >= end:
+                break
+        game.mover.jump()
+
+
+def collect_loot(game: "Game", field_name: str) -> None:
+    """Sweep the field once so dropped tokens get picked up."""
+    size = constants.field_extent(field_name)
+    for x, z in build_pattern("snake", size, width=2, size=0.8)[:12]:
+        game.mover.walk_to(x, z)
+    game.mover.walk_to(0, 0)

@@ -38,6 +38,10 @@ CHOICES: dict[str, list[str]] = {
 }
 
 LABELS = {
+    "boss_baby_love": "Wait for Baby Love before a boss",
+    "snail_minutes": "Stump Snail: leave after (minutes)",
+    "chick_minutes": "Commando Chick: leave after (minutes)",
+    "monster_respawn_percent": "Monster respawn time bonus %",
     "extras": "Honeystorm and robo pass",
     "memory_skip": "Memory match prizes to skip",
     "sticker_printer": "Sticker printer egg",

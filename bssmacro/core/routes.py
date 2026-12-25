@@ -240,7 +240,8 @@ class Route:
         if walkspeed <= 0:
             raise ValueError("walkspeed must be positive")
         scale = self.recorded_walkspeed / walkspeed
-        names = {"hive_slot": hive_slot or 6, "hive_bees": hive_bees}
+        names = {"hive_slot": hive_slot or 6, "hive_bees": hive_bees,
+                 "walkspeed": walkspeed}
         self._hooks = hooks or {}
 
         # Shift sideways if a stud route was recorded from a different hive.
