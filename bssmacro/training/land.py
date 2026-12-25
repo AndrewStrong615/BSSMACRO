@@ -20,6 +20,7 @@ from ..config import Config
 from ..core import vision
 from ..core.tokens import Token
 from . import lands
+from .air import PretendAir
 from .sim import ANCHOR, H, STUDS_PER_PIXEL, W, PretendField, World
 from .sim import DROPS as sim_drops
 
@@ -145,6 +146,7 @@ class LandField(PretendField):
         self.been: deque = deque([(self.t, self.x, self.z, 0.0)], maxlen=80)
         self.trail: list[tuple[float, float, float]] = []       # once a second or so, for reports
         self.next_use = self.t
+        self.air = PretendAir(self, seed)
         self.thrown: list[_Set] = []
         self.stacks, self.stacked_at = 0, -math.inf
         self.rings = [(rng.uniform(-30, 30), rng.uniform(-25, 25), rng.uniform(8, 18)) for _ in range(3)]
@@ -292,6 +294,7 @@ class LandField(PretendField):
             self._use_up()
             if self.world.precise:
                 self._precision(dt)
+            self.air.step(dt)
 
     def _walk(self, dx: int, dz: int, dt: float) -> bool:
         """Walk, unless something is in the way; then slide along it."""
@@ -399,7 +402,7 @@ class LandField(PretendField):
 
     def detect(self, frame):
         """The token finder takes the rings for tokens that lie on the ground."""
-        out = super().detect(frame)
+        out = super().detect(frame) + self.air.tokens()
         for r in self._lying():
             sx, sy = self._on_screen((r.x - self.x) * self.zoom / STUDS_PER_PIXEL + ANCHOR[0] * W,
                                      ANCHOR[1] * H - (r.z - self.z) * self.zoom / STUDS_PER_PIXEL)
@@ -525,6 +528,7 @@ class LandField(PretendField):
             if not d.taken and d.born <= self.t < d.dies:
                 dot(d.x, d.z, 1.7, (235, 190, 60) if d.kind == "honey" else (240, 240, 240), 2.0)
                 dot(d.x, d.z, 0.9, (40, 40, 40), 2.0)
+        self.air.draw(out, at)
         for n in range(12):
             bx = x + 22 * math.sin(self.t * (0.9 + 0.13 * n) + n * 1.7)
             bz = z + 16 * math.sin(self.t * (1.1 + 0.11 * n) + n * 2.9)

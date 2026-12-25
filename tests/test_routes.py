@@ -611,6 +611,21 @@ def test_our_hive_is_found_with_haste_and_slow_looks(make_game, own, haste):
     assert not game.inp.held
 
 
+@pytest.mark.parametrize("readings, slot, walks", [
+    ([45.7, 39.0], 5, 2),           # live, Dec 25: 45.7 alone was taken for hive 6
+    ([39.0], 5, 1),
+    ([45.7, 46.0], 6, 2),           # twice the same: believed
+    ([45.7, 44.0, None], 5, 3),     # never sure: the one nearest to a hive
+])
+def test_a_reading_between_two_hives_is_walked_again(make_game, monkeypatch, readings, slot, walks):
+    game = _HiveRow(own=5).play(make_game, 2)
+    left = list(readings)
+    monkeypatch.setattr(game, "_tiles_to_our_prompt", lambda: left.pop(0))
+    assert game.ensure_hive()
+    assert game.cfg.reconnect.hive_slot == slot
+    assert len(readings) - len(left) == walks
+
+
 @pytest.mark.parametrize("own, tiles", [(5, 40.7), (3, 22.0)])
 def test_where_our_prompt_came_up_live_gives_our_hive(make_game, monkeypatch, own, tiles):
     """Measured live in laps 18 and 17 (Dec 24). A third of a hive either way must
