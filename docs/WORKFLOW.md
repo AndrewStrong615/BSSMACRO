@@ -95,7 +95,10 @@ python -m bssmacro stops "wealth clock" "blue field booster" "black bear"
 ```
 
 It uses each once, whatever its timer says, and tells for each: used, failed, missed, or nothing to do.
-The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed.
+Bosses go the same way (`"king beetle"`, `"tunnel bear"`, `"stump snail"`, `"commando chick"`,
+`"coconut crab"`); one that isn't there counts as nothing to do.
+The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed
+or a stage of a fight began.
 It really spends what a stop costs (a gumdrop for glue, honey for a memory match).
 
 ## 5. Into andrew's version

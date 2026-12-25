@@ -62,6 +62,7 @@ screen and send normal keyboard and mouse input.
 | Dispensers and other stops | Built, not yet tried in Roblox | Every stop presses E, checks that it took, and does what's there: nine dispensers and the honeystorm, robo pass, field boosters, Memory Match (normal, mega, extreme, winter), blender, wind shrine, sticker printer and stack, Ant Challenge, and the Beesmas stops. Those that spend items or honey are off until you switch them on. |
 | Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
 | Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
+| Bosses | Built, not yet tried in Roblox | King Beetle, Tunnel Bear, Stump Snail, Commando Chick and Coconut Crab, each fought Natro's way with its own timer; off until you switch them on. Health bars and "You died!" are read as they show on andrew's screen. |
 | Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |
 | Quests | Partial | Visits quest givers on a timer and talks to the end, to turn in and accept. Does not read quest text yet. |
 | Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |

@@ -105,6 +105,8 @@ def required_routes(cfg: Config) -> list[str]:
     for mob, on in cfg.collect.bug_runs.items():
         if on:
             names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]
+    from .tasks.bosses import BOSSES
+    names += [boss.route for boss in BOSSES if cfg.collect.bosses.get(boss.boss)]
     if cfg.planters.enabled:
         for p in cfg.planters.planters:
             if p.enabled:

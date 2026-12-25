@@ -189,6 +189,15 @@ class CollectSettings:
         "ladybug": False, "rhino beetle": False, "spider": False,
         "mantis": False, "scorpion": False, "werewolf": False,
     })
+    # Fought as Natro does. They cost nothing but time (and the pollen in the bag).
+    bosses: dict[str, bool] = field(default_factory=lambda: {
+        "king beetle": False, "tunnel bear": False, "stump snail": False,
+        "commando chick": False, "coconut crab": False,
+    })
+    boss_baby_love: bool = False    # wait up to 30 s for Baby Love before the King Beetle and Tunnel Bear, for more loot
+    snail_minutes: int = 15         # longest fight with the Stump Snail; it keeps its damage (0 = until it's dead)
+    chick_minutes: int = 15         # longest fight with the Commando Chick (0 = until it's dead)
+    monster_respawn_percent: int = 0  # your Monster Respawn Time bonus in %, so bugs and bosses are visited that much sooner
     bug_kill_seconds: int = 20
     collect_loot: bool = True
     field_boosters: dict[str, bool] = field(default_factory=lambda: {

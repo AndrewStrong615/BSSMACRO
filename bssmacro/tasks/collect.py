@@ -274,7 +274,8 @@ class BugRunTask(Task):
         return any(game.routes.has(f"hive_to_{f}") for f in constants.BUG_FIELDS[self.mob])
 
     def due(self, game: "Game") -> bool:
-        return game.state.ready(f"mob:{self.mob}", constants.MOB_COOLDOWNS[self.mob])
+        return game.state.ready(f"mob:{self.mob}", constants.mob_cooldown(
+            self.mob, game.cfg.collect.monster_respawn_percent))
 
     def run(self, game: "Game") -> None:
         c = game.cfg.collect

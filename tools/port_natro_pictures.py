@@ -10,6 +10,7 @@ PNG files, unchanged, with names that say where they belong:
     blender_Glue, shrine_Glue       the item in the blender's and wind shrine's window
     MMTreat1, MMTitle, Chances1     memory match
     digit_0 ... digit_), sticker*   sticker stack
+    news_king, news_died, ...       words of the game's messages, bottom right
 
 Usage:  python tools/port_natro_pictures.py <natro macro dir> bssmacro/core/pictures
 """
@@ -28,6 +29,9 @@ GENERAL = {"e_button", "dialog", "yes", "no", "itemmenu", "questlog", "beemenu",
            "badgelist", "settingsmenu", "shopmenu"}
 BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
 FILES = ("3Planters.PNG", "planteralready.PNG", "standing.png")
+RENAMED = {"BLove.PNG": "baby_love", "king.png": "news_king", "crab.png": "news_crab",
+           "tunnelbeardead.PNG": "news_tunnel", "ChickDead.png": "news_chick",
+           "ChickFled.png": "news_fled", "died.png": "news_died"}
 LINE = re.compile(r'(bitmaps|Shrine)((?:\["?[^"\]]+"?\])+)\s*:=.*?FromBase64\("([^"]+)"\)')
 
 
@@ -68,6 +72,9 @@ def main(natro: Path, out: Path) -> None:
                 count += 1
     for file in FILES:
         shutil.copyfile(natro / "nm_image_assets" / file, out / f"{Path(file).stem}.png")
+        count += 1
+    for file, name in RENAMED.items():
+        shutil.copyfile(natro / "nm_image_assets" / file, out / f"{name}.png")
         count += 1
     print(f"{count} pictures in {out}")
 

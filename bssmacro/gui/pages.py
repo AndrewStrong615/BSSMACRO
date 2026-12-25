@@ -574,6 +574,9 @@ def _enabled_extras(cfg: Config) -> list[str]:
     bugs = [k for k, v in c.bug_runs.items() if v]
     if bugs:
         out.append("Bug runs: " + ", ".join(bugs))
+    bosses = [k for k, v in c.bosses.items() if v]
+    if bosses:
+        out.append("Bosses: " + ", ".join(bosses))
     if c.mondo == "kill":
         out.append("Mondo Chick every hour")
     boosters = [k for k, v in c.field_boosters.items() if v]

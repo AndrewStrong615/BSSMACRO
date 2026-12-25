@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from . import constants
 from .tasks.base import Task
+from .tasks.bosses import BOSSES
 from .tasks.collect import (
     AntPassTask,
     BeesmasTask,
@@ -57,6 +58,7 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [QuestTask(giver) for giver in GIVERS]
     tasks.append(QuestBookTask())
     tasks += [BugRunTask(mob) for mob in constants.BUG_FIELDS]
+    tasks += [boss() for boss in BOSSES]
     tasks.append(GatherTask())
     return sorted(tasks, key=lambda t: t.priority)
 

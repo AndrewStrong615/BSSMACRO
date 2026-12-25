@@ -82,6 +82,14 @@ MOB_COOLDOWNS: dict[str, int] = {
     "commando chick": 30 * 60,
 }
 
+BOSSES = ("king beetle", "tunnel bear", "stump snail", "commando chick", "coconut crab")
+
+
+def mob_cooldown(mob: str, faster_percent: float = 0.0) -> float:
+    """Seconds until a mob is back, with that much off its respawn time."""
+    return MOB_COOLDOWNS[mob] * (1.0 - min(90.0, max(0.0, faster_percent)) / 100.0)
+
+
 BUG_FIELDS: dict[str, list[str]] = {
     "ladybug": ["strawberry", "mushroom", "clover"],
     "rhino beetle": ["blue flower", "clover", "bamboo"],
