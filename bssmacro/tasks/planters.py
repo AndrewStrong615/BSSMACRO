@@ -59,6 +59,9 @@ class PlanterTask(Task):
 
     # ---------------------------------------------------------- when
     def enabled(self, game: Game) -> bool:
+        if game.cfg.planters.bring_home:
+            self.interrupts_gather = bool(load_garden(game.state).out)
+            return self.interrupts_gather
         if not game.cfg.planters.enabled:
             return False
         if wrong := planting.problems(game.cfg.planters):
@@ -74,6 +77,8 @@ class PlanterTask(Task):
 
     def due(self, game: Game) -> bool:
         cfg, garden = game.cfg.planters, load_garden(game.state)
+        if cfg.bring_home:
+            return bool(garden.out)
         if game.boosted_field and game.control.now() < game.boost_until:
             return False                # a field boost is worth more, as in Natro
         if self._ready(game, garden):
@@ -85,8 +90,8 @@ class PlanterTask(Task):
                 and self._next(game, garden, levels) is not None)
 
     def _ready(self, game: Game, garden: planting.Garden) -> list[int]:
-        now = game.state.clock()
-        return [i for i, p in enumerate(garden.cycles) if p and p.harvest_at <= now]
+        now, home = game.state.clock(), game.cfg.planters.bring_home
+        return [i for i, p in enumerate(garden.cycles) if p and (home or p.harvest_at <= now)]
 
     def _next(self, game: Game, garden, levels) -> tuple[int, int, Plan] | None:
         """(cycle, place in a schedule made by hand, what to place)."""
@@ -117,6 +122,10 @@ class PlanterTask(Task):
             self._harvest(game, garden, i)
         if self._ready(game, garden):
             return                      # one is still out there: the next turn tries it again
+        if cfg.bring_home:
+            game.notify("No planters are out any more", "None are placed until you switch off "
+                        "bringing them home.")
+            return
         for _ in range(PLACE_TRIES):
             found = self._next(game, garden, self.read_levels(game))
             if found is None:
@@ -215,7 +224,7 @@ class PlanterTask(Task):
             return "failed"
         game.control.sleep(0.05)
         # It asks before it lets you take one that isn't fully grown.
-        if p.grown:
+        if p.grown and not game.cfg.planters.bring_home:
             if menus.press_no(game, ASKS_FOR):
                 log.info("The %s planter in %s isn't fully grown yet.", p.planter, p.field)
                 return "growing"

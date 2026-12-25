@@ -72,6 +72,8 @@ class PlantersPage(Page):
         W.label(head, "Schedule", font=T.F.h2).pack(side="left")
         W.Button(head, "Clear schedule", self.clear, kind="ghost", padx=8,
                  pady=3).pack(side="right")
+        self.home = W.Button(head, "", self._bring_home, padx=10, pady=3)
+        self.home.pack(side="right", padx=(0, 8))
         W.Segmented(head, self.span, [(h, f"{h} h") for h in ("12", "24", "48")],
                     self.redraw).pack(side="right", padx=(0, 8))
         self.canvas = tk.Canvas(card, height=3 * ROW_H + AXIS_H, bg=T.CARD, highlightthickness=0)
@@ -108,6 +110,9 @@ class PlantersPage(Page):
         if self.state is None:
             self.state = State()
         return self.state
+
+    def _bring_home(self) -> None:
+        self.set(bring_home=not self.cfg.bring_home)
 
     def clear(self) -> None:
         if not messagebox.askyesno("Clear schedule", "Forget which planters are out and start the "
@@ -164,6 +169,15 @@ class PlantersPage(Page):
         for i in range(planting.CYCLES):
             c.create_text(0, (i + 0.5) * ROW_H, text=f"Cycle {i + 1}", font=T.F.small,
                           fill=T.MUTED, anchor="w")
+        self.home.configure(text="Place planters again" if self.cfg.bring_home
+                            else "Bring planters home")
+        if self.cfg.bring_home:
+            out = [f"{nice(p.planter)} in {nice(p.field)}" for p in load_garden(state).out]
+            self.note.configure(fg=T.MUTED, text=(
+                "The macro harvests these now, grown or not, and places none: " + ", ".join(out)
+                + ". It has to be running." if out else "No planters are out, and none are "
+                "placed until you press the button again."))
+            return
         wrong = planting.problems(self.cfg)
         if wrong:
             self.note.configure(text="\n".join(wrong), fg=T.STOP_TEXT)
