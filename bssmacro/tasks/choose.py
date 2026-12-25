@@ -347,9 +347,11 @@ class Tours:
         return (max(priority, 1.0) / 100) ** self.BEST
 
     def plan(self, tokens: list[tuple[object, float, float, float]], here: Point,
-             heading: tuple[int, int], speed: float, first=None) -> Tour:
+             heading: tuple[int, int], speed: float, first=None, until: dict | None = None) -> Tour:
         """The best tour through ``tokens``: (token, x, z, worth). ``first``: only
-        tours that start with this one."""
+        tours that start with this one. ``until``: seconds after which a token
+        is gone, by its id()."""
+        until = until or {}
         speed = max(speed, 1.0)
         near = sorted(tokens, key=lambda t: -t[3] * math.exp(
             -walk(here, (t[1], t[2])) / speed / self.HURRY))[:self.TOKENS]
@@ -365,6 +367,8 @@ class Tours:
                         continue
                     new = _toward(at, (x, z))
                     t2 = t + walk(at, (x, z)) / speed + self.TURN * _turn(way, new)
+                    if order and t2 > until.get(id(token), math.inf):
+                        continue
                     grown.append((value + w * math.exp(-t2 / self.HURRY), t2, (x, z),
                                   new if new != (0, 0) else way, (*order, i)))
             if not grown:
