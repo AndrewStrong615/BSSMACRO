@@ -45,6 +45,13 @@ def switched_on(game: "Game") -> list[str]:
                   key=lambda g: -q.priority.get(g.replace("_", " "), 0))
 
 
+def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
+    """As we do them: by giver, and an event's after all the usual ones."""
+    givers = switched_on(game)
+    return sorted((q for q in (quests or {}).values() if q.giver in givers),
+                  key=lambda q: (q.extra, givers.index(q.giver)))
+
+
 # ------------------------------------------------------------ reading the log
 class LogReader:
     """Reads the quest log. Reading words takes seconds, but titles don't change,
@@ -54,7 +61,8 @@ class LogReader:
         self._titles: list[tuple[np.ndarray, str]] = []
 
     def read(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
-        """Our quests by giver, or None if the log couldn't be read."""
+        """Our quests, or None if the log couldn't be read: by giver the one they
+        always have, and any others by "giver: name"."""
         if not menus.open_menu(game, "questlog"):
             return None
         try:
@@ -63,7 +71,7 @@ class LogReader:
             menus.close_menus(game)
 
     def _leaf_through(self, game: "Game", givers: set[str]) -> dict[str, Quest] | None:
-        quests: dict[str, Quest] = {}
+        quests: dict[tuple[str, str], Quest] = {}
         read_any, before = None, None
         step = max(1, (game.screen.rect.height - questlog.TOP - questlog.UNDER
                        - TALLEST) // CLICK_MOST)
@@ -82,24 +90,37 @@ class LogReader:
             for i, (entry, text) in enumerate(zip(shown, texts)):
                 read_any = read_any or bool(text)
                 title = questdata.read_title(text)
-                if title is None or title[0] not in givers or title[0] in quests:
+                if title is None or title[0] not in givers or title in quests:
                     continue
                 quest = self._quest(game, frame, entry, *title, whole=end or i + 1 < len(shown))
                 if quest:
-                    quests[title[0]] = quest
+                    quest.extra = questdata.of_an_event(text)
+                    quests[title] = quest
                 elif i + 1 < len(shown) or end:
                     # Live, Dec 25: an update changed the log. Don't take it for no quest.
                     log.warning("No bars under '%s' in the quest log.", title[1])
                     game._save_debug_frame(frame, "quest_log")
                     return None
-            if end or givers <= set(quests):
+            if end:
                 break
             before = place
             frame = self._scroll(game, -step)
         if not read_any:
             log.warning("Couldn't read any quest in the log.")
             return None
-        return quests
+        return self._by_giver(quests.values())
+
+    @staticmethod
+    def _by_giver(found) -> dict[str, Quest]:
+        """If a giver has more than one, the usual one is the one we know by name."""
+        usual, extras = {}, {}
+        for quest in sorted(found, key=lambda q: questdata.from_name(q.giver, q.name) is None):
+            quest.extra = quest.extra or quest.giver in usual
+            if quest.extra:
+                extras[f"{quest.giver}: {quest.name}"] = quest
+            else:
+                usual[quest.giver] = quest
+        return usual | extras
 
     @staticmethod
     def _scroll(game: "Game", clicks: int) -> np.ndarray:
@@ -180,11 +201,12 @@ def timers_wanted(game: "Game", quests: list[Quest]) -> set[str]:
 
 def field_wanted(game: "Game", quests: list[Quest]) -> str | None:
     """Where the first quest that needs pollen wants it: a field if it names one,
-    since that pollen has a colour too, or a field of its colour."""
+    since that pollen has a colour too, or a field of its colour. Petals come after
+    all of that: blooms are few, so a quest for them would hold up the others."""
     bees = game.cfg.character.hive_bees
     own = [s.name for s in game.cfg.gather.fields]
-    for quest in quests:
-        asked = [ask.what for ask in quest.left("collect")]
+    for quest, do in [(q, "collect") for q in quests] + [(q, "petals") for q in quests]:
+        asked = [ask.what for ask in quest.left(do)]
         fields = [what for what in asked if what in constants.FIELDS]
         for colour in (what for what in asked if what in questdata.COLOURS):
             mine = [f for f in own if constants.FIELDS.get(f, {}).get("color") == colour]
@@ -228,12 +250,12 @@ class QuestLogTask(Task):
         if game.quests is None:
             log.warning("Visiting the quest givers every %d min instead.",
                         game.cfg.quests.visit_minutes)
-        have = [game.quests[g] for g in givers if g in (game.quests or {})]
+        have = in_order(game, game.quests)
         for quest in have:
             log.info("%s: %s. Still to do: %s.", quest.giver.replace("_", " ").title(),
                      quest.name, ", ".join(str(o) for o in quest.objectives if not o.done)
                      or "nothing, hand it in")
-            old = before.get(quest.giver)
+            old = None if quest.extra else before.get(quest.giver)
             if old and old.finished and not quest.finished \
                     and game.state.last(f"quest:{quest.giver}") > last_read:
                 game.stats.add("quests finished")
@@ -271,7 +293,8 @@ class QuestTask(Task):
         if game.quests is None:
             return game.state.ready(self.key, game.cfg.quests.visit_minutes * 60)
         quest = game.quests.get(self.giver)
-        if quest and not quest.finished:
+        extra = any(q.extra and q.giver == self.giver and q.finished for q in game.quests.values())
+        if quest and not quest.finished and not extra:
             self.visited = False
             return False
         wait = questdata.NEXT_QUEST.get(self.giver, 0)

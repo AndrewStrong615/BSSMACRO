@@ -84,7 +84,7 @@ QUESTS: dict[str, dict[str, str]] = {
         "tango": "collect blue, collect any, kill mantis",
         "tour": "collect blue flower, collect bamboo, collect pine tree, "
             "kill rhino beetle, kill mantis",
-        "petals": "collect pine tree, collect clover, collect pineapple",
+        "petals": "petals pine tree, petals clover, petals pineapple",
     },
     "riley_bee": {
         "abilities": "collect any",
@@ -103,7 +103,7 @@ QUESTS: dict[str, dict[str, str]] = {
         "strawberries": "collect strawberry",
         "tango": "collect red, collect any, kill scorpion",
         "tour": "collect mushroom, collect strawberry, collect rose, kill ladybug, kill scorpion",
-        "petals": "collect strawberry, collect clover, collect spider",
+        "petals": "petals strawberry, petals clover, petals spider",
     },
     "honey_bee": {"honey hunt": "collect any"},
 }
@@ -131,10 +131,11 @@ FRUITS = {"blueberr": "blueberry", "strawberr": "strawberry"}
 
 @dataclass
 class Objective:
-    """``what`` is a field, a colour or "any" to collect; a mob or "all" to kill;
+    """``what`` is a field, a colour or "any" to collect; a field whose blooms drop
+    petals; a mob or "all" to kill;
     a booster's colour; or a fruit to feed the bees."""
 
-    do: str                     # collect, kill, ants, boost, feed or unknown
+    do: str                     # collect, petals, kill, ants, boost, feed or unknown
     what: str = ""
     done: bool = False
     count: int | None = None    # how much to feed, if the bar says so
@@ -144,6 +145,7 @@ class Objective:
         what = "any pollen" if self.what == "any" else self.what
         return {"collect": f"gather in {what}" if what in constants.FIELDS
                 else what if self.what == "any" else f"{what} pollen",
+                "petals": f"catch petals in {what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": "ant challenge", "boost": f"use the {what} field booster",
@@ -155,6 +157,7 @@ class Quest:
     giver: str
     name: str
     objectives: list[Objective] = field(default_factory=list)
+    extra: bool = False         # an event's, next to the one the giver always has
 
     @property
     def finished(self) -> bool:
@@ -189,6 +192,11 @@ def read_title(text: str) -> tuple[str, str] | None:
     return giver, quest[0] if quest else rest
 
 
+def of_an_event(text: str) -> bool:
+    """"Polar Bear's Beesmas Feast", where the usual ones are "Polar Bear: Trail Mix"."""
+    return bool(re.match(r"\W*\w+\s+(bear|bee)\W?s\b", (text or "").lower()))
+
+
 def from_name(giver: str, name: str) -> list[Objective] | None:
     """What a quest asks by its name alone, or None if that doesn't tell."""
     asked = QUESTS.get(giver, {}).get(name)
@@ -214,11 +222,15 @@ def from_words(text: str) -> Objective:
     fruit = next((f for word, f in FRUITS.items() if word in t), None)
     if "feed" in t and fruit:
         return Objective("feed", fruit)
-    boost = re.search(r"\b(red|blue)\b.*\bboost", t)
+    boost = re.search(r"\b(red|blue)\b.*\bbooster", t)     # not "Blue Boost Tokens"
     if boost:
         return Objective("boost", boost[1])
     if re.search(r"\bants?\b", t):
-        return Objective("ants")
+        passes = re.search(r"\bpass|\bamulet", t)      # those we can't promise
+        return Objective("unknown" if passes else "ants")
+    if "petal" in t:
+        name = next((f for f in sorted(constants.FIELDS, key=len, reverse=True) if f in t), None)
+        return Objective("petals", name) if name else Objective("unknown")
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
         return Objective("kill", mob) if mob else Objective("unknown")
