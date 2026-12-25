@@ -411,13 +411,15 @@ class Game:
         the red cannon can't be reached.
 
         With ``character.move_method: cannon`` the ``<route>_cannon`` version
-        is played when there is one, and for ``constants.ALWAYS_BY_CANNON`` always.
+        is played when there is one, and for ``constants.ALWAYS_BY_CANNON`` always,
+        for ``constants.ALWAYS_ON_FOOT`` never.
         ``rest``: seconds to wait after the reset, for the bees to come back out.
         """
         route = self.routes.get(route_name)
         cannon = (self.routes.get(f"{route_name}_cannon")
-                  if self.cfg.character.move_method == "cannon"
-                  or route_name in constants.ALWAYS_BY_CANNON else None)
+                  if route_name in constants.ALWAYS_BY_CANNON
+                  or self.cfg.character.move_method == "cannon"
+                  and route_name not in constants.ALWAYS_ON_FOOT else None)
         if route is None and cannon is None:
             log.warning("No route named '%s'. Record it with: "
                         "python -m bssmacro record \"%s\"", route_name, route_name)

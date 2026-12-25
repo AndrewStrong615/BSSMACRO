@@ -80,7 +80,8 @@ tab, the default) the macro walks from the ramp onto the red cannon, waits
 for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
 a parachute. If it can't reach the cannon it resets and tries again, up to ten
 times, as Natro does, then leaves that trip. Set **Move method** to `walk` if
-that keeps happening. Brown Bear is always reached by cannon.
+that keeps happening. Brown Bear is always reached by cannon, and the way home
+from Pine Tree is always walked.
 
 Misses are handled Natro's way too. A trip with no honey coming in for 30
 seconds ends with a reset, and so does a walk home that doesn't find your hive.
