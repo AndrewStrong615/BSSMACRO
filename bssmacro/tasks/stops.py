@@ -39,6 +39,7 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
     "ready" when E can be pressed. "cooldown", "full" (ten passes) or "none"
     (no pass left) when we're there but it can't. "missed" when we aren't.
     """
+    game.told_to_wait = None
     for attempt in range(1, tries + 1):
         if not game.travel(route):
             return "missed"
@@ -46,11 +47,14 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
             return "ready"
         frame = game.grab()
         note = menus.prompt_note(frame)
-        text = "" if note else menus.read_prompt(game)
+        text = "" if note in ("full", "none") else menus.read_prompt(game)
         if not note and (menus.says_wait(text) or menus.prompt_refuses(frame)):
             note = "cooldown"
         if note:
-            log.info("At the %s, but nothing to do there: %s.", what, note)
+            if note == "cooldown":
+                game.told_to_wait = menus.time_left(text)
+            log.info("At the %s, but nothing to do there: %s%s.", what, note,
+                     "" if game.told_to_wait is None else f", {game.told_to_wait} s left")
             return note
         log.info("No E to press at the %s (try %d of %d). The game says: '%s'",
                  what, attempt, tries, text)
@@ -125,6 +129,8 @@ class TimedRouteTask(Task):
             return
         found = arrive(game, self.route, self.name)
         game.state.mark(self.key)       # like Natro, also when we missed it
+        if game.told_to_wait is not None:
+            self.again_in(game, game.told_to_wait + 5)
         if found == "ready":
             game.status(f"Using the {self.name}")
             with priority.above_normal():       # looks took seconds without (live)
