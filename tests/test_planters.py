@@ -435,6 +435,15 @@ def test_reads_the_message_after_placing(name, result, wide):
         assert task_module.popup(frame) == says
 
 
+def test_reads_a_live_refusal():
+    """Strawberry, Dec 24, 11:47 PM: a few seconds old, so it's fading."""
+    live = np.array(Image.open(Path(__file__).parent / "data/prompts/three_planters.png")
+                    .convert("RGB"))
+    frame = blank_frame(2560, 1529)
+    frame[-live.shape[0]:, -live.shape[1]:] = live
+    assert task_module.popup(frame) == "full"
+
+
 def test_other_messages_are_no_refusal():
     """The live messages after placing and harvesting, and the same ones in red."""
     for name in ("placed", "harvested"):
