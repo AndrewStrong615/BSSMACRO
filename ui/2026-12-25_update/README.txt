@@ -7,4 +7,4 @@ Bottom-right (rows 1220-1529 x cols 1790-2560) of quest_log.png and bar_without_
 try2_hive_prompt_honey_warnings.txt: hive/prompt/honey/WARNING lines of vic hop try 2, scrubbed.
 bag_left_104056.png: bar_without_chat_cactus.png left 340 columns, full height, unscaled: the Inventory (item menu) panel open, new look.
 film_left170_104017_182 / 104022_422 / 104055_769 / 104100_865.png: vic hop try 2 film (half size, 1280x764), left 170 columns: the same Inventory panel open at 10:40:17-10:41:00 during the cactus "fight".
-No dialog or Yes/No question appears in the film around then.
+I did not scan the film for dialogs or Yes/No questions; only frames with the left panel open were picked (by brightness), 37 of them between 10:37:13 and 10:41:00.
