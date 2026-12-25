@@ -681,6 +681,30 @@ def test_each_visit_to_the_hive_logs_the_honey_earned(make_game, clock, caplog, 
         "Honey: 172,000,000,000, 100,000,000"]
 
 
+@pytest.mark.parametrize("misread", [False, True])
+def test_the_honey_of_a_big_balloon_is_counted(make_game, clock, caplog, monkeypatch, misread):
+    from bssmacro.core import honey
+
+    # live, Dec 25: 280 s at the hive took it from 72 to 120 billion
+    before, after = 72_377_222_349, 120_194_902_367
+    game = make_game(frame_fn=lambda: _at_the_hive("e"))
+    start = clock.t
+    looks = []
+
+    def total(frame):
+        looks.append(clock.t)
+        if misread and len(looks) == 20:
+            return 7_000_000_000                # one look that missed a digit
+        return before + int((after - before) * min(1.0, (clock.t - start) / 280))
+
+    monkeypatch.setattr(honey, "honey_total", total)
+    game._honey = (before, start)
+    with caplog.at_level("INFO"):
+        game._convert_balloon(600)
+        game.count_honey()
+    assert any("Honey: 120,194,902,367, 47,817,680,018 more" in r.getMessage() for r in caplog.records)
+
+
 def test_booster_reads_the_boosted_field_and_gathers_there(make_game, tmp_path):
     from bssmacro.tasks.collect import BoosterTask
     from bssmacro.tasks.gather import GatherTask
