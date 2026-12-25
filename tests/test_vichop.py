@@ -1,0 +1,215 @@
+"""Vic Hop: which servers it joins, how it searches the fields, and when a fight is over."""
+
+import numpy as np
+import pytest
+
+from bssmacro.config import Config
+from bssmacro.core import mobs, pictures, vision
+from bssmacro.proving import rounds
+from bssmacro.tasks import vichop
+
+from .conftest import blank_frame, draw_backpack
+from .window import H, W, Window
+
+FIELDS = list(vichop.AREAS)
+
+
+class World(Window):
+    """Servers "0" (where we begin), "1", ...; ``nights`` maps those where it's night
+    to the field with the bee (None: there is none). It attacks after ``hides``
+    seconds in its field, and dies after ``lives`` more."""
+
+    def __init__(self, make_game, monkeypatch, nights, servers=4, hides=5.0, lives=30.0, cfg=None):
+        cfg = cfg or Config()
+        cfg.vichop.enabled, cfg.vichop.max_servers = True, servers
+        cfg.character.hive_bees = 50
+        self.nights, self.hides, self.lives = nights, hides, lives
+        self.server, self.joined, self.claimed, self.trips = "0", [], [], []
+        self.arrived = self.field = self.attacks = None
+        self.others_kill = self.full = self.kills_us = self.elsewhere = False
+        super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn), cfg)
+        game = self.game
+        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order: (
+            [{"id": str(n), "playing": 1, "maxPlayers": 6} for n in range(1, servers + 1)], ""))
+        monkeypatch.setattr(game, "join_server", self.join)
+        monkeypatch.setattr(game, "night", lambda: self.server in self.nights)
+        monkeypatch.setattr(game, "ensure_hive", self.claim)
+        monkeypatch.setattr(game, "go_to_field", self.go)
+
+    def join(self, server, seconds):
+        self.server, self.arrived, self.attacks = server, None, None
+        self.joined.append(server)
+        self.game.control.sleep(40)
+        return True
+
+    def claim(self):
+        self.claimed.append(self.server)
+        return not self.full
+
+    def go(self, name, rest=0.0):
+        self.game.control.sleep(20)
+        self.field, self.arrived = name, self.game.control.now()
+        self.trips.append(name)
+        return True
+
+    def paint(self, frame):
+        if self.arrived is None:
+            return
+        now = self.game.control.now()
+        here = self.field == self.nights.get(self.server)
+        if here and self.attacks is None and now - self.arrived >= self.hides:
+            self.attacks = now
+        if self.elsewhere or self.attacks is not None:
+            pictures.draw(frame, "vicious_found3", 60, 120)
+        if self.others_kill:
+            pictures.draw(frame, "vicious_dead2", 60, 140)
+        if self.attacks is None:
+            return
+        if now - self.attacks >= self.lives:
+            pictures.draw(frame, "vicious_dead2", 60, 140)
+        elif here:
+            frame[300:330, 800:1000] = mobs.DAMAGE
+            frame[300:330, 800:900] = mobs.HEALTH
+            if self.kills_us and 3 < now - self.arrived - self.hides < 6 and len(self.trips) == 1:
+                pictures.draw(frame, "news_died", W - 200, H - 60)
+
+
+@pytest.fixture
+def world(make_game, monkeypatch):
+    return lambda nights, **k: World(make_game, monkeypatch, nights, **k)
+
+
+def killed(w):
+    return w.game.stats.counters["vicious bees"]
+
+
+def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
+    w = world({"3": "rose"})
+    vichop.VicHopTask().run(w.game)
+    assert sorted(w.joined[:4]) == ["1", "2", "3", "4"]         # each of them once
+    assert w.claimed[0] == "3" and killed(w) == 1
+    assert w.trips == ["pepper", "mountain top", "rose"]        # and no further
+
+
+def test_looks_first_on_the_server_it_is_on(world):
+    w = world({"0": "pepper"}, servers=1)
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["pepper"] and killed(w) == 1
+
+
+def test_searches_all_fields_we_can_get_into(world):
+    w = world({"0": None}, servers=0)
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == FIELDS and not killed(w)
+    w.trips.clear()
+    w.game.cfg.character.hive_bees = 20
+    w.game.cfg.vichop.fields = ["pepper", "cactus", "clover"]
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["cactus", "clover"]
+
+
+def test_next_server_when_someone_else_killed_it_or_no_hive_is_free(world):
+    w = world({"0": None}, servers=0)
+    w.others_kill = True
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["pepper"] and not killed(w)
+    w = world({"1": "pepper", "2": "pepper"}, servers=2)
+    w.full = True
+    vichop.VicHopTask().run(w.game)
+    assert not w.trips and sorted(w.joined[:2]) == ["1", "2"]
+
+
+def test_goes_back_in_after_dying(world):
+    w = world({"0": "pepper"}, servers=0, lives=60)
+    w.kills_us = True
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["pepper", "pepper"] and killed(w) == 1
+
+
+def test_a_bee_that_attacks_in_another_field_is_looked_for_there(world):
+    w = world({"0": "cactus"}, servers=0, hides=0.0)
+    w.elsewhere = True                  # the chat's sign shows from the first field on
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["pepper", "mountain top", "rose", "cactus"] and killed(w) == 1
+
+
+def test_gives_up_when_the_night_is_over(world):
+    w = world({"0": "pepper"}, servers=0, lives=1e9)
+    start = w.game.control.now()
+    vichop.VicHopTask().run(w.game)
+    assert w.trips == ["pepper"] and not killed(w)
+    assert w.game.control.now() - start < vichop.NIGHT_SECONDS + 20
+
+
+def test_goes_again_after_a_while_and_ends_with_a_hive(world, clock):
+    w, task = world({}, servers=2), vichop.VicHopTask()
+    assert task.due(w.game)
+    task.run(w.game)
+    assert w.claimed == [w.server]
+    assert not task.due(w.game)
+    clock.t += w.game.cfg.vichop.every_minutes * 60 + 1
+    assert task.due(w.game)
+    w.game.cfg.reconnect.private_server_link = "https://x?privateServerLinkCode=abc"
+    back = []
+    w.game.rejoin = lambda: back.append(1)
+    task.run(w.game)
+    assert back
+
+
+def test_the_list_of_servers_can_fail(world, monkeypatch):
+    w = world({}, servers=2)
+
+    def refuse(order):
+        raise OSError("429")
+    monkeypatch.setattr(vichop, "fetch_public_servers", refuse)
+    vichop.VicHopTask().run(w.game)
+    assert not w.joined and w.game.stats.counters["vic hop (failed)"] == 1
+
+
+def test_the_search_covers_what_natro_walks():
+    walk = vichop.search_path(vichop.AREAS["rose"])
+    bits = vichop.pieces(walk)
+    assert max(tiles for _, tiles in bits) <= vichop.LOOK_TILES
+    for key in "wasd":
+        assert sum(t for k, t in bits if k == key) == pytest.approx(sum(t for k, t in walk if k == key))
+
+
+def test_the_chat_is_read_in_the_upper_corners_only():
+    for x, y, says in ((60, 120, "found"), (W - 300, 200, "found"), (W // 2, 120, None), (60, 600, None)):
+        frame = pictures.draw(blank_frame(W, H), "vicious_found2", x, y)
+        assert vichop.chat_says(frame) == says
+    pictures.draw(frame := pictures.draw(blank_frame(W, H), "vicious_found2", 60, 120),
+                  "vicious_dead3", 60, 140)
+    assert vichop.chat_says(frame) == "dead"
+
+
+def test_night_shows_in_the_ground():
+    day, night = blank_frame(W, H), blank_frame(W, H)
+    day[400:] = (57, 155, 71)               # grass at the hives by day and by night (live)
+    night[400:] = (23, 72, 31)
+    assert vision.night_ground(night) and not vision.night_ground(day)
+
+
+@pytest.mark.parametrize("screens,joined", [
+    (("loading", "loading", "game"), True), (("loading",), False), (("disconnected",), False)])
+def test_waits_for_the_game_to_load(make_game, monkeypatch, screens, joined):
+    looks = list(screens)
+
+    def frame():
+        now = looks.pop(0) if len(looks) > 1 else looks[0]
+        if now == "game":
+            return draw_backpack(blank_frame(), 0)
+        return np.full((H, W, 3), vision.LOADING_BLUE if now == "loading" else 57, np.uint8)
+    game = make_game(Config(), frame_fn=frame)
+    opened = []
+    monkeypatch.setattr(game, "close_roblox", lambda: None)
+    monkeypatch.setattr(game, "launch_url", opened.append)
+    start = game.control.now()
+    assert game.join_server("abc", 60) is joined
+    assert "gameInstanceId=abc" in opened[0] and game.control.now() - start < 70
+
+
+def test_can_be_tried_by_itself():
+    cfg, timers = rounds.stops_config(Config(), ["vic hop"])
+    assert cfg.vichop.enabled and timers == {"vic hop": "vic hop"}
+    assert vichop.VicHopTask.name == "vic hop"

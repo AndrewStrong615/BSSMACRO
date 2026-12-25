@@ -345,6 +345,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
             timers[name] = f"quest:{giver}"
         if name == "mondo chick":       # he only comes at the top of the hour
             cfg.collect.mondo, timers[name] = "kill", "mob:mondo chick"
+        if name == "vic hop":
+            cfg.vichop.enabled, timers[name] = True, "vic hop"
         if name not in timers:
             raise ValueError(f"No such stop: {name}. The blender, wind shrine and sticker "
                              "machines use up items and can't be tried this way.")

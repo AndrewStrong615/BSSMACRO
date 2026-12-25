@@ -38,6 +38,7 @@ RETIRED = {
     "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
     "PlanterSettings": {"planters"},
+    "VicHopSettings": {"fight_seconds", "server_wait_seconds"},
 }
 
 # Natro Macro's nectar settings per hive colour (nm_NectarPreset, GPL-3.0): the
@@ -327,11 +328,12 @@ class QuestSettings:
 @dataclass
 class VicHopSettings:
     enabled: bool = False
+    # Fields to look for it in. Those your hive is too small for are left out.
     fields: list[str] = field(default_factory=lambda: [
         "pepper", "mountain top", "rose", "cactus", "spider", "clover"])
-    max_servers: int = 30
-    fight_seconds: int = 90
-    server_wait_seconds: int = 25
+    max_servers: int = 30           # servers to try, then back to everything else
+    every_minutes: int = 60         # from the end of one hunt to the start of the next
+    hop_timeout_seconds: int = 90   # try another server if one hasn't loaded by then
 
 
 @dataclass

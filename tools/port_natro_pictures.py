@@ -11,6 +11,7 @@ PNG files, unchanged, with names that say where they belong:
     MMTreat1, MMTitle, Chances1     memory match
     digit_0 ... digit_), sticker*   sticker stack
     news_king, news_died, ...       words of the game's messages, bottom right
+    vicious_found2, vicious_dead2   signs in what the chat says of the Vicious Bee
 
 Usage:  python tools/port_natro_pictures.py <natro macro dir> bssmacro/core/pictures
 """
@@ -50,6 +51,8 @@ def name_of(folder: str, table: str, keys: list[str]) -> str | None:
     if folder == "inventory":
         return key if key == "item" else f"bag_{key}" \
             if key == "Gumdrops" or "Planter" in key else None
+    if folder == "kill":
+        return f"vicious_{keys[1]}{key}" if keys[0] == "viciousbee" else None
     if UNUSED.fullmatch(key):
         return None
     if keys[0] == "stickerstackdigits":
@@ -63,7 +66,7 @@ def main(natro: Path, out: Path) -> None:
     for folder, file in (("general", "bitmaps"), ("gui", "blendershrine_bitmaps"),
                          ("collect", "bitmaps"), ("inventory", "bitmaps"),
                          ("memorymatch", "bitmaps"), ("stickerstack", "bitmaps"),
-                         ("stickerprinter", "bitmaps")):
+                         ("stickerprinter", "bitmaps"), ("kill", "bitmaps")):
         text = (natro / "nm_image_assets" / folder / f"{file}.ahk").read_text("utf-8-sig")
         for table, keys, data in LINE.findall(text):
             parts = re.findall(r'\["?([^"\]]+)"?\]', keys)

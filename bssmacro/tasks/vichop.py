@@ -1,106 +1,242 @@
-"""Vic Hop: hop between public servers at night hunting Vicious Bees.
+"""Vic Hop: from server to server, to fight the Vicious Bee where it's night.
 
-Experimental. Detecting the Vicious Bee itself needs a captured template
-(``data/templates/vicious.png``, capture it with ``bssmacro calibrate``).
-Without one, the macro patrols each spawn field for a short time instead.
+The hopping is what Revolution Macro's Vic Hop does: public servers, none twice,
+and on to the next one if it's day. The search, the fight and how the bee is
+recognised are Natro Macro's (GPL-3.0, nm_locateVB and nm_killVB): it hides in
+one of six fields, attacks who comes near, and the game says so in the chat with
+a warning sign, and with a party popper once it's dead. It drops nothing to pick
+up: who hit it gets the stingers.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
-from .. import constants
-from ..core import vision
-from ..core.patterns import build_pattern
+import numpy as np
+
+from ..core import mobs, pictures
 from ..game import choose_server, fetch_public_servers
 from .base import Task
+from .bosses import Fight
+from .bugs import swinging
 
 if TYPE_CHECKING:
     from ..game import Game
 
 log = logging.getLogger(__name__)
 
+NIGHT_SECONDS = 300.0       # it leaves after that (Natro)
+VISITS = 3                  # to a field, if we die there before we've found it
+REST = 2.0                  # s at the hive before we set out
+CHAT_SECONDS = 35.0         # the chat's text is gone after 40 s without a touch
+LOOK_TILES = 4.0            # walked between two looks at the chat
+LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another field
+HOME_TRIES = 5              # servers, to find a free hive at the end
+
+
+class Area(NamedTuple):
+    """How Natro searches a field, in tiles from where the route ends."""
+
+    bees: int       # with no more than this we can't get in
+    lanes: int      # there and back again
+    across: float
+    down: float     # from lane to lane
+    right: float    # to the corner where the first lane begins
+    up: float
+
+
+AREAS = {
+    "pepper": Area(35, 1, 20, 7, 10, 7),
+    "mountain top": Area(25, 2, 17, 5.5, 8.5, 10.5),
+    "rose": Area(15, 2, 13, 6, 6.5, 12),
+    "cactus": Area(15, 1, 26, 5.5, 13, 3.7),
+    "spider": Area(5, 2, 21, 5.7, 10.5, 9.5),
+    "clover": Area(0, 2, 22, 5.7, 11, 10),
+}
+SQUARE = [step for key in "wdsa" for step in ((key, 4), ("wait", 1.0))]
+
+
+def search_path(area: Area) -> list:
+    lane = [("a", area.across), ("s", area.down), ("d", area.across), ("s", area.down)]
+    return [("d", area.right), ("w", area.up), *area.lanes * lane, ("a", area.across)]
+
+
+def pieces(steps: list) -> list:
+    """The same walk in short bits, to look in between."""
+    bits = []
+    for keys, tiles in steps:
+        while tiles > LOOK_TILES:
+            bits.append((keys, LOOK_TILES))
+            tiles -= LOOK_TILES
+        bits.append((keys, tiles))
+    return bits
+
+
+def chat_says(frame: np.ndarray) -> str | None:
+    """"dead" or "found" if the chat has the sign of it. The chat is in one of
+    the upper corners."""
+    h, w = frame.shape[:2]
+    corners = [(0, 40, w * 7 // 20, h // 2), (w * 13 // 20, 40, w, h // 2)]
+    for what in ("dead", "found"):
+        if any(pictures.find(frame, f"vicious_{what}{n}", 5, corner)
+               for n in (2, 3) for corner in corners):
+            return what
+    return None
+
 
 class VicHopTask(Task):
     name = "vic hop"
     priority = 10
 
-    def __init__(self):
-        self.visited: set[str] = set()
-        self.servers_tried = 0
+    def __init__(self) -> None:
+        self._servers: list[dict] = []
+        self._visited: set[str] = set()
+        self._chat = float("-inf")          # when we last touched it
+        self._found = False                 # the chat said it's attacking
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.vichop.enabled
 
     def due(self, game: "Game") -> bool:
-        return self.servers_tried < game.cfg.vichop.max_servers
+        return game.state.ready(self.name, game.cfg.vichop.every_minutes * 60)
 
     def run(self, game: "Game") -> None:
-        v = game.cfg.vichop
-        if game.night():
-            game.status("Night server: hunting Vicious Bee")
-            self.hunt(game)
-        self.hop(game)
-        self.servers_tried += 1
-        if self.servers_tried >= v.max_servers:
-            game.notify("Vic Hop finished", f"Tried {self.servers_tried} servers.")
-            self.servers_tried = 0
-            self.visited.clear()
-            if game.cfg.reconnect.private_server_link:
-                game.rejoin()
-
-    def hunt(self, game: "Game") -> None:
-        v = game.cfg.vichop
-        template = vision.has_template("vicious")
-        for field_name in v.fields:
-            if not game.go_to_field(field_name):
-                continue
-            if template:
-                frame = game.grab()
-                if not vision.template_visible(frame, "vicious", 0.75):
+        """One go through ``max_servers`` servers, after a look at the one we're on."""
+        self._servers, self._visited = [], set()
+        joined = nights = killed = 0
+        has_hive = True
+        for n in range(game.cfg.vichop.max_servers + 1):
+            if n:
+                if not self.hop(game):
                     continue
-                game.notify("Vicious Bee found", f"In {field_name}.", "good",
-                            screenshot=True)
-                fight(game, field_name, v.fight_seconds)
-                collect_loot(game, field_name)
-                game.stats.add("vicious bees fought")
-                return
-            # No template: patrol and fight briefly in every spawn field.
-            fight(game, field_name, 8)
+                joined, has_hive = joined + 1, False
+            if not game.night():
+                log.info("Server %d: it's day.", n)
+                continue
+            nights += 1
+            log.info("Server %d: it's night.", n)
+            if n:
+                has_hive = game.ensure_hive()
+                if not has_hive:
+                    continue
+            came = self.hunt(game)
+            log.info("Vicious Bee: %s.", came)
+            if came == "killed":
+                killed += 1
+                game.stats.add("vicious bees")
+                game.notify("Vicious Bee defeated", f"Server {n}.", "good", screenshot=True)
+        game.status("Vic Hop finished")
+        game.notify("Vic Hop finished", f"{joined} servers, {nights} by night, "
+                    f"{killed} Vicious Bees defeated.")
+        log.info("Vic Hop: %d servers joined, %d by night, %d Vicious Bees defeated.",
+                 joined, nights, killed)
+        game.stats.add(self.name if joined else f"{self.name} (failed)")
+        self.go_home(game, has_hive)
+        game.state.mark(self.name)
 
-    def hop(self, game: "Game") -> None:
-        try:
-            servers, _ = fetch_public_servers()
-        except Exception as exc:
-            log.warning("Could not list servers: %s", exc)
-            game.control.sleep(10)
-            return
-        server = choose_server(servers, self.visited)
+    def hop(self, game: "Game") -> bool:
+        """Join a server we haven't been on. The emptiest come first: there a hive
+        is free, and nobody else fights the bee."""
+        if choose_server(self._servers, self._visited) is None:
+            try:
+                self._servers, _ = fetch_public_servers(order="Asc")
+            except (OSError, ValueError) as exc:
+                log.warning("Couldn't get the list of servers: %s", exc)
+                self._servers = []
+        server = choose_server(self._servers, self._visited)
         if server is None:
-            self.visited.clear()
+            log.warning("No server left that we haven't been on.")
+            self._visited.clear()
+            game.control.sleep(15)          # the list is only given out so often
+            return False
+        self._visited.add(server)
+        return game.join_server(server, game.cfg.vichop.hop_timeout_seconds)
+
+    def go_home(self, game: "Game", has_hive: bool) -> None:
+        """Back to the private server; without one, stay if we have a hive here."""
+        if game.cfg.reconnect.private_server_link:
+            game.rejoin()
             return
-        self.visited.add(server)
-        game.status("Hopping server")
-        game.rejoin(instance_id=server, load_seconds=game.cfg.vichop.server_wait_seconds)
+        for _ in range(HOME_TRIES):
+            if has_hive:
+                return
+            has_hive = self.hop(game) and game.ensure_hive()
+        if not has_hive:
+            log.warning("No free hive on %d servers.", HOME_TRIES)
 
+    # ------------------------------------------------------- on one server
+    def hunt(self, game: "Game") -> str:
+        """"killed", "gone" (someone else did), "not found", "lost" (it attacked,
+        but we didn't meet it) or "too long"."""
+        self._found, self._chat = False, float("-inf")
+        self._end = game.control.now() + NIGHT_SECONDS
+        for name, area in AREAS.items():
+            if name not in game.cfg.vichop.fields or area.bees >= game.cfg.character.hive_bees:
+                continue
+            visits = 0
+            # Like Natro: once it's found, come back for as long as it's there.
+            while visits < VISITS or self._found:
+                if game.control.now() >= self._end:
+                    return "too long"
+                visits += 1
+                if not game.go_to_field(name, rest=REST):
+                    break
+                came = self.search(game, name, area)
+                if came == "dead":
+                    return "killed" if self._found else "gone"
+                if came != "died":
+                    break
+                log.info("We died in %s.", name)
+        if game.control.now() >= self._end:
+            return "too long"
+        return "lost" if self._found else "not found"
 
-def fight(game: "Game", field_name: str, seconds: float) -> None:
-    """Keep moving in small circles and jumping so mobs miss while bees attack."""
-    size = constants.field_extent(field_name)
-    circle = build_pattern("orbit", size, width=1)
-    end = game.control.now() + seconds
-    while game.control.now() < end:
-        for x, z in circle:
-            game.mover.walk_to(x, z)
-            if game.control.now() >= end:
-                break
-        game.mover.jump()
+    def search(self, game: "Game", name: str, area: Area) -> str | None:
+        """"dead" (the bee), "died" (we did), or None if it isn't here."""
+        if self._found:
+            return self.fight(game, name)
+        game.status(f"Searching for the Vicious Bee in {name}")
+        with swinging(game):
+            for step in [("wait", 0.0), *pieces(search_path(area))]:
+                game.walk_steps([step])
+                frame = self.look(game)
+                if says := chat_says(frame):
+                    self._found = says == "found"
+                    game._save_debug_frame(frame, f"vicious_{says}")
+                    break
+                if mobs.news(frame, "died"):
+                    return "died"
+            else:
+                return None
+        return self.fight(game, name) if self._found else "dead"
 
+    def fight(self, game: "Game", name: str) -> str | None:
+        """Around in a square, a second in each corner. Unlike Natro's this ends
+        when no health bar shows for a while: the chat also tells of a bee that
+        attacks someone in another field, and stays there after it."""
+        game.status(f"Fighting the Vicious Bee in {name}")
+        fight = Fight(game, gone=None, planters=True)
+        with swinging(game):
+            while game.control.now() < self._end:
+                for step in SQUARE:
+                    game.walk_steps([step])
+                    frame = self.look(game)
+                    if chat_says(frame) == "dead":
+                        return "dead"
+                    if fight.look(frame) == "died":
+                        return "died"
+                if fight.unseen >= LOST_SECONDS:
+                    log.info("No health bar in %s: it isn't here.", name)
+                    return None
+        return None
 
-def collect_loot(game: "Game", field_name: str) -> None:
-    """Sweep the field once so dropped tokens get picked up."""
-    size = constants.field_extent(field_name)
-    for x, z in build_pattern("snake", size, width=2, size=0.8)[:12]:
-        game.mover.walk_to(x, z)
-    game.mover.walk_to(0, 0)
+    def look(self, game: "Game") -> np.ndarray:
+        """The screen, with the chat's text still showing (Natro's nm_OpenChat)."""
+        if game.control.now() - self._chat >= CHAT_SECONDS:
+            game.inp.press("/")
+            game.control.sleep(0.1)
+            game.inp.press("enter")
+            game.control.sleep(0.1)
+            self._chat = game.control.now()
+        return game.grab()

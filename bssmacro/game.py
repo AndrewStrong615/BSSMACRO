@@ -235,7 +235,13 @@ class Game:
         return vision.is_disconnected(self.grab())
 
     def night(self) -> bool:
-        return vision.is_night(self.grab())
+        """Look down at the ground around us (Natro's nm_confirmNight). The next
+        reset puts the camera back."""
+        self.focus_roblox()
+        self.inp.tap("pageup", 10)
+        self.inp.tap("o", 7)
+        self.control.sleep(0.5)
+        return vision.night_ground(self.grab())
 
     # ------------------------------------------------------------- focus
     def focus_roblox(self) -> bool:
@@ -1046,25 +1052,57 @@ class Game:
         """
         self.status("Reconnecting")
         self.notify("Reconnecting", "Rejoining Bee Swarm Simulator.", "warn")
-        self.inp.release_all()
-        self.close_roblox()
-        self.control.sleep(3)
-        self.launch_url(self.join_url(instance_id))
-        deadline = self.control.now() + 90
-        while self.control.now() < deadline:
-            self.control.sleep(2)
-            if self.screen.locate():
-                break
-        else:
-            log.warning("Roblox did not open")
+        if not self._open_roblox(instance_id, 90):
             return False
-        self.screen.activate()
         self.control.sleep(load_seconds)
         if self.disconnected():
             return False
         self.ensure_hive()
         self.stats.add("reconnects")
         return True
+
+    def _open_roblox(self, instance_id: str | None, seconds: float) -> bool:
+        """Close Roblox and join again; True once its window is there."""
+        self.inp.release_all()
+        self.close_roblox()
+        self.control.sleep(3)
+        self.launch_url(self.join_url(instance_id))
+        deadline = self.control.now() + seconds
+        while self.control.now() < deadline:
+            self.control.sleep(2)
+            if self.screen.locate():
+                self.screen.activate()
+                return True
+        log.warning("Roblox did not open")
+        return False
+
+    def join_server(self, instance_id: str, seconds: float) -> bool:
+        """Join this public server. True once the game has loaded, which leaves us
+        on the spawn pad without a hive; False if it hasn't after ``seconds``."""
+        self.status("Joining another server")
+        start = self.control.now()
+        self._reset_moves = None        # we don't stand at our hive any more
+        self.at_hive, self.current_field = False, None
+        self._honey = None
+        if not self._open_roblox(instance_id, seconds):
+            return False
+        while self.control.now() - start < seconds:
+            self.control.sleep(1.0)
+            if not self.screen.locate():
+                continue
+            frame = self.grab()
+            if vision.is_disconnected(frame):
+                log.info("That server didn't let us in.")
+                return False
+            # The pollen counter is there once we're in the game.
+            if not vision.game_loading(frame) and vision.backpack_percent(
+                    frame, self.cfg.capture.backpack_offset) is not None:
+                log.info("In the game after %.0f s.", self.control.now() - start)
+                self.control.sleep(2.0)
+                return True
+        log.warning("The game hadn't loaded after %.0f s.", seconds)
+        self._save_debug_frame(self.grab(), "not_loaded")
+        return False
 
     def owns_hive_here(self, looks: int = 4) -> bool:
         """After a reset: see if we stand on our own hive.
@@ -1285,10 +1323,11 @@ def private_link_code(link: str) -> str | None:
 
 
 def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
-                         timeout: float = 10) -> tuple[list[dict], str]:
-    """One page of public servers from the Roblox games API."""
+                         timeout: float = 10, order: str = "Desc") -> tuple[list[dict], str]:
+    """One page of public servers from the Roblox games API; with ``order``
+    "Asc" the emptiest first."""
     url = (f"https://games.roblox.com/v1/games/{place_id}/servers/Public"
-           f"?sortOrder=Desc&excludeFullGames=true&limit=100")
+           f"?sortOrder={order}&excludeFullGames=true&limit=100")
     if cursor:
         url += f"&cursor={cursor}"
     req = urllib.request.Request(url, headers={"User-Agent": "BSSMacro"})
