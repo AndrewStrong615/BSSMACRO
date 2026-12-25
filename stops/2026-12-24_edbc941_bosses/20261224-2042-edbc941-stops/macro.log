@@ -1,0 +1,40 @@
+20:42:41 INFO    Stops on edbc941: tunnel bear
+20:42:43 INFO    Resetting to hive
+20:43:11 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:43:17 INFO    Already have a hive; finding which one along the row.
+20:43:17 INFO    Finding our hive
+20:43:17 INFO    Resetting to hive
+20:43:32 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:43:35 DEBUG   Speed buffs: haste 10, walking x2.00
+20:43:37 DEBUG   Speed buffs: haste 0, walking x1.00
+20:43:41 INFO    Speed changed during a 6.1 s leg (x2.00 to x1.00); held 4.9 s.
+20:43:43 INFO    Our prompt showed 13.0 tiles from the ramp end.
+20:43:43 INFO    Found our own hive at hive 2.
+20:43:43 INFO    Resetting to hive
+20:43:55 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+20:43:57 DEBUG   Running <TunnelBearTask tunnel bear>
+20:43:58 INFO    Resetting to hive
+20:44:16 INFO    Facing the hive (hive score 0.40 before turning, 0.10 after)
+20:44:35 INFO    Travelling: boss_tunnel bear (cannon)
+20:44:35 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:44:35 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+20:44:37 INFO    Speed changed during a 1.7 s leg (x1.14 to x1.25); held 1.4 s.
+20:44:38 INFO    At the cannon (try 1).
+20:44:48 DEBUG   Speed buffs: haste 1, walking x1.10
+20:44:48 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+20:44:59 INFO    Searching for the Tunnel Bear
+20:45:00 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:45:02 INFO    Speed changed during a 3.2 s leg (x1.25 to x1.14); held 2.8 s.
+20:45:08 INFO    Tunnel bear: absent (try 1 of 2).
+20:45:08 INFO    Resetting to hive
+20:45:21 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:45:38 INFO    Travelling: boss_tunnel bear (cannon)
+20:45:38 DEBUG   Speed buffs: haste 0, walking x1.00
+20:45:42 INFO    At the cannon (try 1).
+20:46:05 INFO    Searching for the Tunnel Bear
+20:46:05 DEBUG   Speed buffs: haste 1, walking x1.10
+20:46:20 INFO    Tunnel bear: died (try 2 of 2).
+20:46:21 INFO    Resetting to hive
+20:46:39 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:46:42 INFO    Stop tunnel bear: failed
+20:46:42 INFO    Stopped by user

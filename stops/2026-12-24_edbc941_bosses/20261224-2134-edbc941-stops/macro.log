@@ -1,0 +1,94 @@
+21:34:23 INFO    Stops on edbc941: coconut crab
+21:34:25 INFO    Resetting to hive
+21:34:42 INFO    Facing the hive (hive score 0.29 before turning, 0.07 after)
+21:34:45 INFO    Already have a hive; finding which one along the row.
+21:34:45 INFO    Finding our hive
+21:34:45 INFO    Resetting to hive
+21:34:58 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:34:59 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+21:35:08 INFO    Our prompt showed 12.5 tiles from the ramp end.
+21:35:08 INFO    Found our own hive at hive 2.
+21:35:08 INFO    Resetting to hive
+21:35:24 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+21:35:27 DEBUG   Running <CoconutCrabTask coconut crab>
+21:35:27 INFO    Resetting to hive
+21:35:41 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+21:35:58 INFO    Travelling: hive_to_coconut
+21:35:58 DEBUG   Speed buffs: haste 1, walking x1.10
+21:35:59 DEBUG   Speed buffs: haste 0, walking x1.00
+21:35:59 DEBUG   Speed buffs: haste 2, walking x1.20
+21:35:59 DEBUG   Speed buffs: haste 0, walking x1.00
+21:35:59 DEBUG   Speed buffs: haste 2, walking x1.20
+21:36:00 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.20); held 1.5 s.
+21:36:16 DEBUG   Walked 0.32 s without looking at our speed.
+21:36:17 INFO    Searching for the Coconut Crab
+21:36:24 DEBUG   Reading text took 3.7 s
+21:36:24 INFO    Fighting the Coconut Crab
+21:36:25 DEBUG   Speed buffs: haste 0, walking x1.00
+21:36:34 DEBUG   Speed buffs: haste 1, walking x1.10
+21:36:34 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+21:36:51 DEBUG   Speed buffs: haste 1, walking x1.10
+21:36:52 INFO    Coconut crab: died (try 1 of 6).
+21:36:52 INFO    Resetting to hive
+21:37:10 INFO    Facing the hive (hive score 0.41 before turning, 0.08 after)
+21:37:33 INFO    Travelling: hive_to_coconut
+21:37:33 DEBUG   Speed buffs: haste 2, walking x1.20
+21:37:47 DEBUG   Speed buffs: haste 0, walking x1.00
+21:37:48 INFO    Speed changed during a 1.6 s leg (x1.20 to x1.00); held 1.5 s.
+21:37:56 DEBUG   Walked 3.01 s without looking at our speed.
+21:37:56 INFO    Searching for the Coconut Crab
+21:38:00 INFO    Coconut crab: died (try 2 of 6).
+21:38:00 INFO    Resetting to hive
+21:38:18 INFO    Facing the hive (hive score 0.41 before turning, 0.05 after)
+21:38:43 INFO    Travelling: hive_to_coconut
+21:38:44 DEBUG   Speed buffs: haste 4, walking x1.40
+21:38:44 DEBUG   Speed buffs: haste 0, walking x1.00
+21:38:44 DEBUG   Speed buffs: haste 5, walking x1.50
+21:38:45 INFO    Speed changed during a 1.7 s leg (x1.40 to x1.50); held 1.2 s.
+21:39:00 DEBUG   Speed buffs: haste 6, walking x1.60
+21:39:00 DEBUG   Walked 0.84 s without looking at our speed.
+21:39:00 INFO    Speed changed during a 1.4 s leg (x1.50 to x1.60); held 1.5 s.
+21:39:00 DEBUG   Walked 0.33 s without looking at our speed.
+21:39:00 INFO    Searching for the Coconut Crab
+21:39:05 DEBUG   Reading text took 4.6 s
+21:39:05 INFO    Fighting the Coconut Crab
+21:39:07 INFO    Coconut crab: died (try 3 of 6).
+21:39:07 INFO    Resetting to hive
+21:39:22 INFO    Facing the hive (hive score 0.41 before turning, 0.05 after)
+21:39:46 INFO    Travelling: hive_to_coconut
+21:39:46 DEBUG   Speed buffs: haste 3, walking x1.30
+21:39:47 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+21:39:47 DEBUG   Speed buffs: haste 3, walking x1.30
+21:39:47 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+21:39:48 INFO    Speed changed during a 1.7 s leg (x1.30 to x1.48); held 1.2 s.
+21:40:02 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+21:40:02 DEBUG   Walked 0.52 s without looking at our speed.
+21:40:02 INFO    Speed changed during a 1.4 s leg (x1.48 to x1.14); held 1.2 s.
+21:40:03 DEBUG   Walked 0.55 s without looking at our speed.
+21:40:03 INFO    Searching for the Coconut Crab
+21:40:12 DEBUG   Reading text took 7.7 s
+21:40:12 INFO    Fighting the Coconut Crab
+21:40:12 DEBUG   Speed buffs: haste 0, walking x1.00
+21:40:13 INFO    Coconut crab: died (try 4 of 6).
+21:40:13 INFO    Resetting to hive
+21:40:16 DEBUG   A look at the screen took 2.6 s on the way.
+21:40:28 INFO    Facing the hive (hive score 0.44 before turning, 0.07 after)
+21:40:49 INFO    Travelling: hive_to_coconut
+21:40:49 DEBUG   Speed buffs: haste 2, walking x1.20
+21:41:08 DEBUG   Speed buffs: haste 3, walking x1.30
+21:41:10 DEBUG   Walked 2.21 s without looking at our speed.
+21:41:12 DEBUG   Walked 1.10 s without looking at our speed.
+21:41:12 INFO    Searching for the Coconut Crab
+21:41:13 INFO    Fighting the Coconut Crab
+21:41:16 INFO    Coconut crab: died (try 5 of 6).
+21:41:16 INFO    Resetting to hive
+21:41:38 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+21:42:04 INFO    Travelling: hive_to_coconut
+21:42:04 DEBUG   Speed buffs: haste 1, walking x1.10
+21:42:28 INFO    Searching for the Coconut Crab
+21:42:31 INFO    Fighting the Coconut Crab
+21:42:32 INFO    Coconut crab: died (try 6 of 6).
+21:42:32 INFO    Resetting to hive
+21:42:45 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+21:42:46 INFO    Stop coconut crab: failed
+21:42:47 INFO    Stopped by user
