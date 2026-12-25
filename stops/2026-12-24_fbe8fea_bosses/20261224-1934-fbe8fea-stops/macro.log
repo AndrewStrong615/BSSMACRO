@@ -1,0 +1,52 @@
+19:34:33 INFO    Stops on fbe8fea: tunnel bear
+19:34:35 INFO    Resetting to hive
+19:34:48 INFO    Facing the hive (hive score 0.35 before turning, 0.10 after)
+19:34:51 INFO    Already have a hive; finding which one along the row.
+19:34:51 INFO    Finding our hive
+19:34:51 INFO    Resetting to hive
+19:35:03 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+19:35:14 DEBUG   Speed buffs: haste 1, walking x1.10
+19:35:15 INFO    Our prompt showed 14.0 tiles from the ramp end.
+19:35:15 INFO    Found our own hive at hive 2.
+19:35:15 INFO    Resetting to hive
+19:35:27 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+19:35:30 DEBUG   Running <TunnelBearTask tunnel bear>
+19:35:30 INFO    Resetting to hive
+19:35:43 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:36:00 INFO    Travelling: boss_tunnel bear (cannon)
+19:36:00 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:36:01 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:36:02 INFO    Speed changed during a 1.7 s leg (x1.25 to x1.37); held 1.3 s.
+19:36:04 INFO    At the cannon (try 1).
+19:36:12 DEBUG   Speed buffs: haste 2, walking x1.20
+19:36:13 INFO    Speed changed during a 1.2 s leg (x1.37 to x1.20); held 1.0 s.
+19:36:14 DEBUG   Speed buffs: haste 0, walking x1.00
+19:36:14 DEBUG   Speed buffs: haste 2, walking x1.20
+19:36:15 INFO    Speed changed during a 1.8 s leg (x1.20 to x1.20); held 1.5 s.
+19:36:23 INFO    Searching for the Tunnel Bear
+19:36:24 DEBUG   Speed buffs: haste 0, walking x1.00
+19:36:25 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:36:26 INFO    Speed changed during a 3.2 s leg (x1.20 to x1.14); held 2.9 s.
+19:36:34 INFO    Fighting the Tunnel Bear
+19:36:34 DEBUG   Speed buffs: haste 0, walking x1.00
+19:36:38 INFO    Tunnel bear: died (try 1 of 2).
+19:36:38 INFO    Resetting to hive
+19:36:50 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:37:12 INFO    Travelling: boss_tunnel bear (cannon)
+19:37:16 INFO    At the cannon (try 1).
+19:37:37 INFO    Searching for the Tunnel Bear
+19:37:45 INFO    Fighting the Tunnel Bear
+19:37:49 DEBUG   Speed buffs: haste 1, walking x1.10
+19:38:01 INFO    No health bar for 15 s (it was at 79%): taking it for dead.
+19:38:06 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-1934-fbe8fea-stops\boss_gone.png for diagnosis.
+19:38:06 INFO    Tunnel bear: dead (try 2 of 2).
+19:38:06 INFO    Looting tunnel bear
+19:38:06 DEBUG   Speed buffs: haste 0, walking x1.00
+19:38:12 INFO    Speed changed during a 6.5 s leg (x1.10 to x1.00); held 6.4 s.
+19:38:22 INFO    Resetting to hive
+19:38:41 INFO    Facing the hive (hive score 0.09 before turning, 0.04 after)
+19:38:41 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+19:38:41 INFO    Resetting to hive
+19:38:57 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+19:38:59 INFO    Stop tunnel bear: used
+19:38:59 INFO    Stopped by user

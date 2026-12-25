@@ -1,0 +1,29 @@
+19:25:07 INFO    Stops on fbe8fea: spider
+19:25:09 INFO    Resetting to hive
+19:25:22 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+19:25:24 INFO    Already have a hive; finding which one along the row.
+19:25:24 INFO    Finding our hive
+19:25:24 INFO    Resetting to hive
+19:25:37 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:25:39 DEBUG   Speed buffs: haste 1, walking x1.10
+19:25:40 DEBUG   Speed buffs: haste 2, walking x1.20
+19:25:47 INFO    Our prompt showed 13.9 tiles from the ramp end.
+19:25:47 INFO    Found our own hive at hive 2.
+19:25:47 INFO    Resetting to hive
+19:25:59 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+19:26:01 DEBUG   Running <BugRunTask bug run>
+19:26:01 INFO    Resetting to hive
+19:26:13 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+19:26:30 INFO    Travelling: hive_to_spider (cannon)
+19:26:33 INFO    At the cannon (try 1).
+19:26:39 INFO    Searching for spider in spider
+19:26:43 DEBUG   Reading text took 3.1 s
+19:26:43 INFO    Fighting spider in spider
+19:26:47 INFO    No health bar for 2 s (it was at 78%): taking it for dead.
+19:26:47 INFO    Spider in spider: dead.
+19:26:47 INFO    Looting spider
+19:26:47 DEBUG   Speed buffs: haste 1, walking x1.10
+19:26:55 INFO    Resetting to hive
+19:27:10 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:27:11 INFO    Stop spider: used
+19:27:12 INFO    Stopped by user
