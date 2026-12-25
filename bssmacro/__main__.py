@@ -320,7 +320,8 @@ def cmd_stops(args) -> int:
         print(exc)
         return 2
     print("\n" + "\n".join(f"{name}: {came}" for name, came in results.items()))
-    return 0 if all(came in ("used", "looked") for came in results.values()) else 1
+    fine = ("used", "looked", "nothing to do")
+    return 0 if all(came in fine for came in results.values()) else 1
 
 
 def cmd_scoreboard(args) -> int:
