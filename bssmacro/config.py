@@ -202,7 +202,7 @@ class CollectSettings:
     snail_minutes: int = 15         # longest fight with the Stump Snail; it keeps its damage (0 = until it's dead)
     chick_minutes: int = 15         # longest fight with the Commando Chick (0 = until it's dead)
     monster_respawn_percent: int = 0  # your Monster Respawn Time bonus in %, so bugs and bosses are visited that much sooner
-    bug_kill_seconds: int = 20
+    bug_kill_seconds: int = 20      # longest fight in one field; it ends sooner once the health bars are gone
     collect_loot: bool = True
     field_boosters: dict[str, bool] = field(default_factory=lambda: {
         "blue field booster": False, "red field booster": False,
@@ -234,8 +234,7 @@ class CollectSettings:
         "winter memory match": False,
     })
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
-    mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour
-    mondo_seconds: int = 180        # how long to fight before collecting the loot
+    mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour, until he is dead or leaves
     mondo_window_minutes: int = 10  # only go if it's at most this many minutes past the hour
 
 

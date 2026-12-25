@@ -328,6 +328,7 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
                                   (cfg.collect.field_boosters, name, "booster"),
                                   (cfg.collect.extras, name, "collect"),
                                   (cfg.collect.bosses, name, "mob"),
+                                  (cfg.collect.bug_runs, name, "mob"),
                                   (cfg.collect.beesmas, name,
                                    "memory" if board == "winter" else "collect"),
                                   (cfg.collect.memory_match, board, "memory")):
@@ -337,6 +338,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
         if giver in GIVERS:
             setattr(cfg.quests, giver, True)
             timers[name] = f"quest:{giver}"
+        if name == "mondo chick":       # he only comes at the top of the hour
+            cfg.collect.mondo, timers[name] = "kill", "mob:mondo chick"
         if name not in timers:
             raise ValueError(f"No such stop: {name}. The blender, wind shrine and sticker "
                              "machines use up items and can't be tried this way.")
@@ -365,20 +368,26 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
         before: dict[str, int] = {}
 
         def done(task) -> None:
-            name = task.name.removeprefix("quest: ")
+            what = task.name.removeprefix("quest: ")
             now = dict(engine.game.stats.counters)
             new = [k for k, n in now.items() if n > before.get(k, 0)]
             before.clear()
             before.update(now)
-            if results.get(name) != "not tried":
+            # A bug run goes for several of them at once.
+            tried = [name for name in getattr(task, "went_for", [what])
+                     if results.get(name) == "not tried"]
+            if not tried:
                 return
-            results[name] = ("missed" if "missed stops" in new else
-                             "failed" if any(k.endswith("(failed)") for k in new) else
-                             "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
-                                           or k == f"memory {name.removesuffix(' memory match')}"
-                                           for k in new) else "nothing to do")
-            log.info("Stop %s: %s", name, results[name])
-            film.finish(folder / name.replace(" ", "_"))
+            for name in tried:
+                results[name] = (
+                    "used" if f"killed {name}" in new else
+                    "missed" if "missed stops" in new else
+                    "failed" if any(k.endswith("(failed)") for k in new) else
+                    "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
+                                  or k == f"memory {name.removesuffix(' memory match')}"
+                                  for k in new) else "nothing to do")
+                log.info("Stop %s: %s", name, results[name])
+            film.finish(folder / what.replace(" ", "_"))
             if "not tried" not in results.values():
                 engine.control.stop()
 

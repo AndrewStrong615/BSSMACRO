@@ -30,7 +30,7 @@ ABSENT_AGAIN = 2 * 60 * 60  # it wasn't there: look again then
 ALIVE_AGAIN = 30 * 60       # it was, but we couldn't finish it
 
 
-def _sweep(length: float, times: int, side: str) -> list:
+def sweep(length: float, times: int, side: str) -> list:
     """Natro's nm_loot: up and down, a step and a half further each time."""
     return times * [("w", length), (side, 1.5), ("s", length), (side, 1.5)]
 
@@ -39,8 +39,10 @@ class Fight:
     """What we've seen of a boss so far, and what became of it."""
 
     def __init__(self, game: "Game", news: str | None = None, gone: float | None = GONE_SECONDS,
-                 right_half: bool = False):
+                 right_half: bool = False, planters: bool = False, hurt: bool = False):
         self.game, self.news, self.gone, self.right_half = game, news, gone, right_half
+        self.planters = planters            # a full bar may be a ripe planter's sign: read it
+        self.hurt = hurt                    # a full bar can't be the one we're after
         self.seen: float | None = None      # when its bar last showed
         self.health = 100.0
         self._logged = game.control.now()
@@ -55,7 +57,8 @@ class Fight:
         if mobs.news(frame, "died"):
             return "died"
         now = self.game.control.now()
-        bars = mobs.health_bars(frame, self.right_half)
+        bars = [b for b in mobs.health_bars(frame, self.right_half) if b.percent < 100
+                or not (self.hurt or self.planters and self._planter(frame, b))]
         if bars:
             self.seen, self.health = now, min(b.percent for b in bars)
             if now - self._logged >= HEALTH_LOG_SECONDS:
@@ -64,7 +67,8 @@ class Fight:
         elif self.gone is not None and self.seen is not None and now - self.seen >= self.gone:
             log.info("No health bar for %.0f s (it was at %.0f%%): taking it for dead.",
                      self.gone, self.health)
-            self.game._save_debug_frame(frame, "boss_gone")
+            if self.news:           # we waited for the game to say so
+                self.game._save_debug_frame(frame, "boss_gone")
             return "dead"
         return None
 
@@ -78,20 +82,14 @@ class Fight:
                 return came
             self.game.control.sleep(min(every, left))
 
-    def find(self, seconds: float = SEARCH_SECONDS, planters: bool = False) -> str | None:
-        """Wait for its health bar: "found", or what :meth:`look` says, or None.
-
-        With ``planters`` a full bar may be a ripe planter's sign, so read it."""
-        end = self.game.control.now() + seconds
+    def find(self, seconds: float = SEARCH_SECONDS) -> str | None:
+        """Wait for its health bar: "found", or what :meth:`look` says, or None."""
+        begin = self.game.control.now()
         while True:
-            frame = self.game.grab()
-            for bar in mobs.health_bars(frame, self.right_half):
-                if planters and bar.percent >= 100 and self._planter(frame, bar):
-                    continue
-                self.seen, self.health = self.game.control.now(), bar.percent
-                return "found"
             came = self.look()
-            if came or self.game.control.now() >= end:
+            if came is None and self.seen is not None and self.seen >= begin:
+                return "found"
+            if came or self.game.control.now() >= begin + seconds:
                 return came
             self.game.control.sleep(0.25)
 
@@ -168,10 +166,8 @@ class BossTask(Task):
     def go(self, game: "Game") -> bool:
         """The way there, once the bees are back out: after we died, or in a small
         hive, that takes them a while (Natro)."""
-        game.reset_character()
         rest = 20 if self._died else min(20, max(0, 50 - game.cfg.character.hive_bees))
-        game.control.sleep(rest)
-        if not game.travel(self.route, from_reset=False):
+        if not game.travel(self.route, rest=rest):
             return False
         game.standard_camera()
         return True
@@ -259,7 +255,7 @@ class KingBeetleTask(BossTask):
     def loot(self, game: "Game") -> None:
         game.walk_steps(self._to_loot)
         game.close_reward_popup()       # his amulet
-        game.walk_steps(_sweep(13.5, 7, "d"))
+        game.walk_steps(sweep(13.5, 7, "d"))
         game.close_reward_popup()
 
 
@@ -316,8 +312,8 @@ class StumpSnailTask(BossTask):
 
     def hunt(self, game: "Game") -> str:
         game.status("Searching for the Stump Snail")
-        fight = Fight(game, gone=None)      # his bar is often off the screen
-        came = fight.find(planters=True)
+        fight = Fight(game, gone=None, planters=True)      # his bar is often off the screen
+        came = fight.find()
         if came != "found":
             return came or "absent"
         game.status("Fighting the Stump Snail")
@@ -409,8 +405,8 @@ class CoconutCrabTask(BossTask):
         game.mover.hold(["d"], 1.4)
         game.mover.hold(["s"], 1.0)
         game.status("Searching for the Coconut Crab")
-        self.fight = Fight(game, "crab")
-        came = self.fight.find(planters=True)
+        self.fight = Fight(game, "crab", planters=True)
+        came = self.fight.find()
         if came != "found":
             return came or "absent"
         game.status("Fighting the Coconut Crab")
@@ -451,7 +447,7 @@ class CoconutCrabTask(BossTask):
     def loot(self, game: "Game") -> None:
         game.mover.walk_to(*self.HOME)
         for side in 3 * "da":
-            game.walk_steps(_sweep(9, 4, side))
+            game.walk_steps(sweep(9, 4, side))
 
 
 BOSSES = (TunnelBearTask, KingBeetleTask, StumpSnailTask, CommandoChickTask, CoconutCrabTask)

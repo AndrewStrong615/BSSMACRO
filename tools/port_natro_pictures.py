@@ -31,7 +31,8 @@ BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
 FILES = ("3Planters.PNG", "planteralready.PNG", "standing.png")
 RENAMED = {"BLove.PNG": "baby_love", "king.png": "news_king", "crab.png": "news_crab",
            "tunnelbeardead.PNG": "news_tunnel", "ChickDead.png": "news_chick",
-           "ChickFled.png": "news_fled", "died.png": "news_died"}
+           "ChickFled.png": "news_fled", "mondo3.png": "news_mondo",
+           "mondobuff.png": "mondo_buff", "died.png": "news_died"}
 LINE = re.compile(r'(bitmaps|Shrine)((?:\["?[^"\]]+"?\])+)\s*:=.*?FromBase64\("([^"]+)"\)')
 
 

@@ -360,12 +360,13 @@ class Game:
             self.inp.press("o")
             self.control.sleep(0.03)
 
-    def travel(self, route_name: str, from_reset: bool = True) -> bool:
+    def travel(self, route_name: str, from_reset: bool = True, rest: float = 0.0) -> bool:
         """Play a route. Returns False (and logs why) if it is missing, or if
         the red cannon can't be reached.
 
         With ``character.move_method: cannon`` the ``<route>_cannon`` version
         is played when there is one, and for ``constants.ALWAYS_BY_CANNON`` always.
+        ``rest``: seconds to wait after the reset, for the bees to come back out.
         """
         route = self.routes.get(route_name)
         cannon = (self.routes.get(f"{route_name}_cannon")
@@ -378,6 +379,7 @@ class Game:
             return False
         if from_reset:
             self.reset_character()
+            self.control.sleep(rest)
         self.status(f"Travelling: {route_name}{' (cannon)' if cannon else ''}")
         try:
             self._play(cannon or route)
@@ -544,7 +546,7 @@ class Game:
                   looks, last - start, longest, copying, reading)
         return False
 
-    def go_to_field(self, field_name: str, sprinklers: bool = False) -> bool:
+    def go_to_field(self, field_name: str, sprinklers: bool = False, rest: float = 0.0) -> bool:
         """Travel to a field and, with ``sprinklers``, place them there.
 
         Like Natro, trust the route: whether we really are in the field shows
@@ -555,12 +557,12 @@ class Game:
         """
         route = f"hive_to_{field_name}"
         try:
-            travelled = self.travel(route)
+            travelled = self.travel(route, rest=rest)
         except RouteBlocked as exc:     # a player's own route; Natro's never stop for a wall
             log.warning("%s.", exc)
             self.stats.add("blocked routes")
             try:
-                travelled = self.travel(route)
+                travelled = self.travel(route, rest=rest)
             except RouteBlocked as again:
                 log.warning("%s.", again)
                 travelled = False

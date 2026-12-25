@@ -921,7 +921,7 @@ def test_late_landing_still_counts_as_arrived(make_game):
     """The glide can still be coming down at the first check: look again."""
     game = make_game()
     game.check_arrival = True
-    game.travel = lambda route: True
+    game.travel = lambda route, **k: True
     arrived = iter([False, True])
     game.in_a_field = lambda: next(arrived)
     resets = []
@@ -1055,7 +1055,7 @@ def test_go_to_field_starts_over_after_a_blocked_route(make_game, monkeypatch, c
     game = make_game()
     calls = []
 
-    def travel(route, blocked=1):
+    def travel(route, blocked=1, **k):
         calls.append(route)
         if len(calls) <= blocked:
             raise RouteBlocked("Blocked on route hive_to_clover step 3 (w) with 20.0 of 30.0 "

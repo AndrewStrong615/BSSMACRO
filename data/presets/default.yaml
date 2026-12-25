@@ -112,7 +112,6 @@ collect:
     honeystorm: false
   honeystorm_seconds: 30
   mondo: 'off'
-  mondo_seconds: 180
   mondo_window_minutes: 10
 planters:
   enabled: false

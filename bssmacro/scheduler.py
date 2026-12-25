@@ -12,15 +12,14 @@ from typing import TYPE_CHECKING
 from . import constants
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
+from .tasks.bugs import BugRunTask, MondoTask
 from .tasks.collect import (
     AntPassTask,
     BeesmasTask,
     BoosterTask,
-    BugRunTask,
     DispenserTask,
     ExtraTask,
     GlueTask,
-    MondoTask,
 )
 from .tasks.gather import GatherTask
 from .tasks.machines import (
@@ -57,7 +56,7 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [BlenderTask(), WindShrineTask(), StickerPrinterTask(), StickerStackTask()]
     tasks += [QuestTask(giver) for giver in GIVERS]
     tasks.append(QuestBookTask())
-    tasks += [BugRunTask(mob) for mob in constants.BUG_FIELDS]
+    tasks.append(BugRunTask())
     tasks += [boss() for boss in BOSSES]
     tasks.append(GatherTask())
     return sorted(tasks, key=lambda t: t.priority)
