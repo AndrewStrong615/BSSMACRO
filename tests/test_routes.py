@@ -453,6 +453,19 @@ def test_brown_bear_goes_by_cannon_on_the_walk_setting_too(make_game):
     assert "e" in game.inp.pressed_keys()
 
 
+def test_home_from_pine_tree_goes_on_foot_on_the_cannon_setting_too(make_game):
+    """Live (Dec 25) the Blue Cannon missed our hive 3 times in 5, and each miss
+    cost the bag. On foot, by Natro's other path, 19 of 21 laps got home."""
+    def keys(method):
+        game = make_game(builtin_routes=True)
+        game.cfg.character.move_method = method
+        game.cfg.character.hive_bees = 50
+        assert game.travel("pine tree_to_hive", from_reset=False)
+        return game.inp.pressed_keys()
+    assert "e" not in keys("cannon")
+    assert keys("cannon") == keys("walk")
+
+
 # ------------------------------------------------------------------- hive
 def test_hive_prompt_detection():
     from bssmacro.core import vision
