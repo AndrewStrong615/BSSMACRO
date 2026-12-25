@@ -6,6 +6,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from .. import constants, menus
+from ..core import priority
 from .base import Task
 
 if TYPE_CHECKING:
@@ -43,9 +44,10 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
             return "missed"
         if wait_for_prompt(game):
             return "ready"
-        note = menus.prompt_note(game.grab())
+        frame = game.grab()
+        note = menus.prompt_note(frame)
         text = "" if note else menus.read_prompt(game)
-        if not note and "cooldown" in text.lower():
+        if not note and (menus.says_wait(text) or menus.prompt_refuses(frame)):
             note = "cooldown"
         if note:
             log.info("At the %s, but nothing to do there: %s.", what, note)
@@ -125,7 +127,8 @@ class TimedRouteTask(Task):
         game.state.mark(self.key)       # like Natro, also when we missed it
         if found == "ready":
             game.status(f"Using the {self.name}")
-            used = self.use(game)
+            with priority.above_normal():       # looks took seconds without (live)
+                used = self.use(game)
             game.stats.add(f"{self.kind} {self.item}" + ("" if used else " (failed)"))
         self.after(game, found)
         if found != "missed":
@@ -134,11 +137,12 @@ class TimedRouteTask(Task):
     def _visit(self, game: "Game") -> None:
         game.only_look.discard(self.item)
         if arrive(game, self.route, self.name) == "ready":
-            press_e(game, 2.0)
-            game._save_debug_frame(game.grab(), f"look_{self.item}")
-            self.look(game)
-            menus.close_windows(game)
-            game.stats.add(f"looked at {self.item}")
+            with priority.above_normal():
+                press_e(game, 2.0)
+                game._save_debug_frame(game.grab(), f"look_{self.item}")
+                self.look(game)
+                closed = menus.close_windows(game)
+            game.stats.add(f"looked at {self.item}" + ("" if closed else " (failed)"))
             game.reset_character()
 
     def look(self, game: "Game") -> None:
