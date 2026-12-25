@@ -1,0 +1,28 @@
+21:57:58 INFO    Stops on 8295377: wealth clock
+21:57:59 INFO    Resetting to hive
+21:58:17 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+21:58:19 INFO    Already have a hive; finding which one along the row.
+21:58:19 INFO    Finding our hive
+21:58:19 INFO    Resetting to hive
+21:58:31 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+21:58:33 DEBUG   Speed buffs: haste 1, walking x1.10
+21:58:35 DEBUG   Speed buffs: haste 2, walking x1.20
+21:58:40 INFO    Speed changed during a 6.1 s leg (x1.10 to x1.20); held 5.2 s.
+21:58:42 INFO    Our prompt showed 12.8 tiles from the ramp end.
+21:58:42 INFO    Found our own hive at hive 2.
+21:58:42 INFO    Resetting to hive
+21:58:55 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+21:58:57 DEBUG   Running <DispenserTask wealth clock>
+21:58:57 INFO    Resetting to hive
+21:59:10 INFO    Facing the hive (hive score 0.36 before turning, 0.10 after)
+21:59:13 INFO    Travelling: dispenser_wealth clock (cannon)
+21:59:13 DEBUG   Speed buffs: haste 1, walking x1.10
+21:59:17 INFO    At the cannon (try 1).
+21:59:26 DEBUG   Speed buffs: haste 0, walking x1.00
+21:59:28 INFO    Speed changed during a 1.8 s leg (x1.10 to x1.00); held 1.8 s.
+21:59:29 INFO    Using the wealth clock
+21:59:31 INFO    Used the wealth clock.
+21:59:31 INFO    Resetting to hive
+21:59:44 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:59:46 INFO    Stop wealth clock: used
+21:59:47 INFO    Stopped by user
