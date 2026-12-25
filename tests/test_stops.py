@@ -272,8 +272,10 @@ class Match(Stop):
         if self.hide_at and now >= self.hide_at:    # both seen: won, or turned back
             self.up, self.hide_at = [], None
             self.playing = self.turns > 0
-        if not self.playing:
-            return
+        if self.playing:
+            self.paint_board(frame)
+
+    def paint_board(self, frame):
         mx, my = W // 2, H // 2
         pictures.draw(frame, "MMTitleWide" if self.wide else "MMTitle",
                       mx - (200 if self.wide else 150), my - 200)
@@ -356,13 +358,10 @@ class LiveMatch(Match):
         self.prizes = 2 * (LIVE_ITEMS + ["Enzyme", "Ticket"])
         random.Random(3).shuffle(self.prizes)
 
-    def paint(self, frame):
+    def paint_board(self, frame):
         def paste(name, x, y):
             cut = MEMORY[name]
             frame[y:y + cut.shape[0], x:x + cut.shape[1]] = cut
-        super().paint(frame)
-        if not self.playing:
-            return
         mx, my = W // 2, H // 2
         paste("board", mx - 295, my - 214)
         if self.turns <= 2:
@@ -384,6 +383,38 @@ def test_plays_the_live_board(make_game, turns, pairs):
     MemoryMatchTask("normal").run(match.game)
     assert match.uses == 1 and (match.turns == 0 or turns == 30)
     assert match.game.stats.counters["memory match pairs"] == len(match.won) // 2 >= pairs
+
+
+def test_takes_a_pair_drawn_a_bit_differently(make_game, monkeypatch):
+    """Two Enzymes, one of them still growing when we look: it's still a pair."""
+    smaller = MEMORY["Enzyme"].copy()
+    smaller[:] = BACK
+    smaller[4:79, 4:79] = np.asarray(Image.fromarray(MEMORY["Enzyme"]).resize((75, 75)))
+    monkeypatch.setitem(MEMORY, "Smaller", smaller)
+    match = LiveMatch(make_game, turns=2)
+    match.prizes[:4] = ["Enzyme", "Ticket", "Pineapple", "Smaller"]
+    match.uses, match.playing = 1, True
+    board = Board(match.game, False)
+    for i in (0, 1, 2, 3):
+        assert board._turn_over(i)
+        match.game.control.sleep(1.1)
+        match.frame()
+    assert not pictures.same(board.seen[0], board.seen[3], 10)
+    assert board._known_pair() == (0, 3)
+
+
+def test_two_that_only_look_like_a_pair_are_tried_once(make_game, monkeypatch):
+    """The game says what a pair is: if the tiles go back, don't take them again."""
+    match = LiveMatch(make_game, turns=6)
+    monkeypatch.setitem(MEMORY, "Other", MEMORY["Enzyme"])
+    match.prizes[:12] = ["Enzyme", "Other", "Ticket", "Pineapple", "Gumdrop", "MoonCharm",
+                         "Honeysuckle", "Ticket", "Pineapple", "Gumdrop", "MoonCharm", "Honeysuckle"]
+    monkeypatch.setattr(Board, "_fresh", lambda self, but=None: next(
+        i for i in range(16) if i not in self.seen and i != but))
+    with_route(match.game, "memory_normal")
+    MemoryMatchTask("normal").run(match.game)
+    assert match.looked[:2] == [0, 1] and not {0, 1} & set(match.looked[2:])
+    assert match.game.stats.counters["memory match pairs"] == len(match.won) // 2 > 0
 
 
 def test_a_board_without_a_pair_is_played_too(make_game, monkeypatch):
