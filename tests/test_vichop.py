@@ -29,7 +29,8 @@ class World(Window):
         self.silent = self.others_kill = self.full = self.kills_us = self.elsewhere = False
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn), cfg)
         game = self.game
-        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order: (
+        self.lists = []
+        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order: self.lists.append(order) or (
             [{"id": str(n), "playing": 1, "maxPlayers": 6} for n in range(1, servers + 1)], ""))
         monkeypatch.setattr(game, "join_server", self.join)
         monkeypatch.setattr(game, "night", lambda: self.server in self.nights)
@@ -90,6 +91,8 @@ def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
     assert sorted(w.joined[:4]) == ["1", "2", "3", "4"]         # each of them once
     assert w.claimed[0] == "3" and killed(w) == 1
     assert w.trips == ["pepper", "mountain top", "rose"]        # and no further
+    # Fresh lists of the fullest, and at the end the emptiest: there a hive is free.
+    assert len(w.lists) > 2 and set(w.lists[:-1]) == {"Desc"} and w.lists[-1] == "Asc"
 
 
 def test_looks_first_on_the_server_it_is_on(world):
@@ -217,6 +220,15 @@ def test_waits_for_the_game_to_load(make_game, monkeypatch, screens, joined):
     start = game.control.now()
     assert game.join_server("abc", 60) is joined
     assert "gameInstanceId=abc" in opened[0] and game.control.now() - start < 70
+
+
+def test_a_server_that_opens_no_window_costs_little(make_game, monkeypatch):
+    game = make_game(Config())
+    monkeypatch.setattr(game, "close_roblox", lambda: None)
+    monkeypatch.setattr(game, "launch_url", lambda url: None)
+    monkeypatch.setattr(game.screen, "locate", lambda: False)
+    start = game.control.now()
+    assert not game.join_server("abc", 60) and game.control.now() - start < 40
 
 
 def test_can_be_tried_by_itself():

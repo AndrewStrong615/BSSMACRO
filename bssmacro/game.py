@@ -1084,8 +1084,9 @@ class Game:
         self._reset_moves = None        # we don't stand at our hive any more
         self.at_hive, self.current_field = False, None
         self._honey = None
-        if not self._open_roblox(instance_id, seconds):
+        if not self._open_roblox(instance_id, min(seconds, WINDOW_SECONDS)):
             return False
+        log.info("Roblox is open after %.0f s.", self.control.now() - start)
         while self.control.now() - start < seconds:
             self.control.sleep(1.0)
             if not self.screen.locate():
@@ -1320,6 +1321,11 @@ def roblox_command(url: str) -> list[str] | None:
 def private_link_code(link: str) -> str | None:
     m = re.search(r"privateServerLinkCode=([\w-]+)", link or "")
     return m.group(1) if m else None
+
+
+# For Roblox to open when hopping. Live (Dec 25) the game had loaded 13 to 23 s after
+# the launch; twice no window came at all, and we waited 90 s for it.
+WINDOW_SECONDS = 30.0
 
 
 def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",

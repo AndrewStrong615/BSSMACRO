@@ -32,6 +32,7 @@ VISITS = 3                  # to a field, if we die there before we've found it
 REST = 2.0                  # s at the hive before we set out
 CHAT_SECONDS = 35.0         # the chat's text is gone after 40 s without a touch
 LOOK_TILES = 4.0            # walked between two looks at the chat
+LIST_SECONDS = 120.0        # the list of servers is out of date after that
 LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another field
 BY_BAR = ("pepper", "cactus")       # no other mob lives there: a health bar is the bee's
 HOME_TRIES = 5              # servers, to find a free hive at the end
@@ -99,6 +100,7 @@ class VicHopTask(Task):
 
     def __init__(self) -> None:
         self._servers: list[dict] = []
+        self._listed = float("-inf")        # when we got them
         self._visited: set[str] = set()
         self._chat = float("-inf")          # when we last touched it
         self._found = False                 # it's attacking
@@ -112,7 +114,7 @@ class VicHopTask(Task):
 
     def run(self, game: "Game") -> None:
         """One go through ``max_servers`` servers, after a look at the one we're on."""
-        self._servers, self._visited = [], set()
+        self._listed, self._visited = float("-inf"), set()
         joined = nights = killed = 0
         has_hive = True
         for n in range(game.cfg.vichop.max_servers + 1):
@@ -144,12 +146,15 @@ class VicHopTask(Task):
         self.go_home(game, has_hive)
         game.state.mark(self.name)
 
-    def hop(self, game: "Game") -> bool:
-        """Join a server we haven't been on. The emptiest come first: there a hive
-        is free, and nobody else fights the bee."""
-        if choose_server(self._servers, self._visited) is None:
+    def hop(self, game: "Game", order: str = "Desc") -> bool:
+        """Join a server we haven't been on, from the fullest that have room. It's
+        night for 2.5 minutes after 10 to 30 of day (wiki), and all of the emptiest
+        had one player: likely just started, so by day (live, Dec 25: 0 of 7)."""
+        if (game.control.now() - self._listed >= LIST_SECONDS
+                or choose_server(self._servers, self._visited) is None):
+            self._listed = game.control.now()
             try:
-                self._servers, _ = fetch_public_servers(order="Asc")
+                self._servers, _ = fetch_public_servers(order=order)
             except (OSError, ValueError) as exc:
                 log.warning("Couldn't get the list of servers: %s", exc)
                 self._servers = []
@@ -163,14 +168,16 @@ class VicHopTask(Task):
         return game.join_server(server, game.cfg.vichop.hop_timeout_seconds)
 
     def go_home(self, game: "Game", has_hive: bool) -> None:
-        """Back to the private server; without one, stay if we have a hive here."""
+        """Back to the private server; without one, stay if we have a hive here,
+        or go to one of the emptiest, where there's a free one."""
         if game.cfg.reconnect.private_server_link:
             game.rejoin()
             return
+        self._listed = float("-inf")
         for _ in range(HOME_TRIES):
             if has_hive:
                 return
-            has_hive = self.hop(game) and game.ensure_hive()
+            has_hive = self.hop(game, "Asc") and game.ensure_hive()
         if not has_hive:
             log.warning("No free hive on %d servers.", HOME_TRIES)
 
