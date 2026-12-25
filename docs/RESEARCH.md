@@ -57,6 +57,7 @@ screen and send normal keyboard and mouse input.
 | Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, balloon wait. |
 | Stuck detection | Done | Leaves if the backpack stops changing. |
 | AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
+| Blooms and lobs | Built, simulator only | Walks beside a bloom until it pops and catches its petals; follows tokens that fly (lobs) and meets them before they land. Blooms are read off our own live pictures; there's no picture of a lob yet. |
 | Drift detection | Partial | Dead reckoning, plus sprinkler template matching if you capture a template. |
 | Hotbar timers | Done | In-field and anytime slots. |
 | Dispensers and other stops | Built, not yet tried in Roblox | Every stop presses E, checks that it took, and does what's there: nine dispensers and the honeystorm, robo pass, field boosters, Memory Match (normal, mega, extreme, winter), blender, wind shrine, sticker printer and stack, Ant Challenge, and the Beesmas stops. Those that spend items or honey are off until you switch them on. |

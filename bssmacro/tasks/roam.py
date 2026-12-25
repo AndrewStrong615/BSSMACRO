@@ -29,13 +29,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .. import constants
-from ..core import vision
+from ..core import blooms, vision
 from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import Token, priorities_for
 from .choose import Buffs, Precision, Tours, beside
+from .flying import Air, Flower, Flyer, Garden
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -156,6 +157,8 @@ class View:
     rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
     beam: tuple | None = None   # (right, up, way, cut off) of the purple ring's beam, if only that shows
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
+    blooms: list | None = None  # (right, up, seconds left, filled, hues) of each; None if not looked for
+    petals: list = field(default_factory=list)  # (right, up, length, plain to tell) of those flying
     told: bool = True           # False: it doesn't show how close the camera was
     copying: float = 0.0        # seconds it took to copy the picture off the screen
 
@@ -390,6 +393,8 @@ class Roamer:
     ROOM = 60               # squares of field we must know to walk about on it
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
+    BLOOMS_EVERY = 0.5      # seconds between looks for blooms
+    BLOOM_EVERY = 0.2       # ... while we're popping one
     HOLD = 0.3              # seconds a heading is kept before a mere correction
     BY_RING = 8.0           # studs from the last ring of a set within which to take tokens before going on
     RIM_SECONDS = 1.5       # a step onto the rim takes less
@@ -440,6 +445,9 @@ class Roamer:
         self.precision = getattr(game, "precision", None) or Precision()    # stacks outlast a trip
         self.precision.throws.clear()
         game.precision = self.precision
+        self.air, self.garden = Air(), Garden()     # what flies, and the blooms
+        self.sought = -math.inf                     # when we last looked for those
+        self.hues: tuple = ()                       # colours of petals that may be flying
         self.tours = Tours()
         self.targets: list = []                     # rings we're walking to
         self.barred = -math.inf                     # when we last read the buff bar's stacks
@@ -786,7 +794,24 @@ class Roamer:
             if begun - self.barred >= self.BAR_EVERY:
                 self.barred = begun
                 view.stacks = read_precision(full)
+        if self.ai.blooms and zoom < self.RINGS:
+            self._see_blooms(view, whole, begun)
         return view
+
+    def _see_blooms(self, view: View, whole: np.ndarray, begun: float) -> None:
+        """Blooms by their signs, now and then, and in every look the petals of
+        one that popped or is about to."""
+        size, zoom, hues = whole.shape[:2], view.zoom, self.hues
+        if begun - self.sought >= (self.BLOOM_EVERY if hues else self.BLOOMS_EVERY):
+            self.sought, view.blooms = begun, []
+            k = whole.shape[1] / view.full.shape[1]
+            for b in blooms.find_blooms(view.full):
+                b.x, b.y = vision.flat_point(b.x * k, b.y * k, size)
+                view.blooms.append((*studs_from_us(b, size, zoom), b.seconds, b.filled,
+                                    tuple(dict.fromkeys(c[0] for c in b.colours))))
+        if hues:
+            view.petals = [(*studs_from_us(p, size, zoom), p.length / zoom, p.hue >= 0)
+                           for p in blooms.find_petals(whole, hues)]
 
     def _read(self, flat: np.ndarray, zoom: float) -> tuple:
         """The rest of a View, for a camera that was ``zoom`` times too close."""
@@ -1196,6 +1221,8 @@ class Roamer:
             self.replan = True
         if look.beam is not None and self.tracked:
             self._along_beam(look, pose)
+        if self.tracked and look.zoom < self.RINGS:
+            self._blooms(look, pose, in_view)
         if self.tracked:
             self.golds.clear()
         else:
@@ -1215,6 +1242,17 @@ class Roamer:
         self._zoom_out(look.zoom, now, read)
         if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.FIND:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
+
+    def _blooms(self, look: View, pose: tuple[float, float], in_view) -> None:
+        """Note where the blooms stand, and where petals fly."""
+        if look.blooms is not None:
+            self.garden.look([(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.blooms],
+                             look.at, in_view)
+        self.hues = self.garden.hues()
+        petals = [(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.petals]
+        self.air.petals([p for p in petals if self.garden.threw(*p[:2])], look.at, in_view)
+        if self.garden.flowers or self.air.flyers:
+            self.replan = True
 
     def _zoom_out(self, zoom: float, now: float, read: float) -> None:
         """Finish zooming out if the setup before the trip didn't: on cactus
@@ -1506,8 +1544,17 @@ class Roamer:
                 continue
             placed.append((x, z, t))
         half = 0.46 * w * per_px, 0.40 * h * per_px / v["vscale"]
-        self.memory.look(placed, self.now(),
-                         lambda x, z: abs(x - px) < half[0] and abs(z - pz) < half[1], taken)
+
+        def in_view(x: float, z: float) -> bool:
+            return abs(x - px) < half[0] and abs(z - pz) < half[1]
+
+        if self.ai.lobs:
+            placed = self.air.tokens(placed, self.memory.spots, taken, in_view, self.memory.walked)
+            for f in self.air.flyers:       # its first looks made tokens of it
+                if f.kind == "lob":
+                    self.memory.spots = [s for s in self.memory.spots if s.counted
+                                         or all(math.dist((s.x, s.z), p[1:]) > self.memory.SAME for p in f.seen)]
+        self.memory.look(placed, self.now(), in_view, taken)
         for s in self.memory.spots:
             if not s.counted and s.hits >= 2:
                 if self.memory.count(s):
@@ -1620,7 +1667,7 @@ class Roamer:
         prio = self.prio.get(kind, self.prio.get("generic", 10))
         return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
 
-    def _worth(self, s: Spot) -> float:
+    def _worth(self, s) -> float:
         prio = self._priority(s.kind)
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
@@ -1698,24 +1745,31 @@ class Roamer:
             if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
                 continue
             near.append((s, s.x, s.z, self._worth(s)))
+        # What flies or stands for seconds only: where we'd get it, and until when.
+        passing = [(s, left) for s, left in self._passing(here, speed) if math.dist(here, s.meet) <= reach]
+        until = {id(s): left for s, left in passing}
+        near += [(s, *s.meet, self._worth(s)) for s, _left in passing]
         going_on = 0.0
         if self.goal is not None and self.goal.tries < 3 \
-                and any(s is self.goal for s in self.memory.spots):
+                and (id(self.goal) in until or any(s is self.goal for s in self.memory.spots)):
             if not any(t[0] is self.goal for t in near):
                 near.append((self.goal, self.goal.x, self.goal.z, self._worth(self.goal)))
-            going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal).worth
-        tour = self.tours.plan(near, here, self.heading, speed)
+            going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).worth
+        tour = self.tours.plan(near, here, self.heading, speed, until=until)
         order = tour.order
         # For Target Practice or a link we turn off at once, whatever we were after.
         better = bool(order) and self.goal is not None \
             and self._priority(order[0].kind) > max(self.FIRST_RATE, self._priority(self.goal.kind))
-        if self.goal is not None and self.path and not better and tour.worth < self.SWITCH * going_on \
+        same = not better and tour.worth < self.SWITCH * going_on
+        if same and isinstance(self.goal, (Flyer, Flower)):     # keep after it, where it is by now
+            order = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).order
+        elif self.goal is not None and self.path and same \
                 and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
                         for p in self.path) and self._way_is_safe():
             return                      # what we're doing is about as good: keep to it
         for i, s in enumerate(order):
             path = self.map.route(here if i == 0 else self.path[-1],
-                                  self.map.nearest_safe(s.x, s.z),
+                                  self.map.nearest_safe(*(s.meet if id(s) in until else (s.x, s.z))),
                                   self.heading if i == 0 else (0, 0))
             if path is None:
                 if i == 0:
@@ -1733,6 +1787,16 @@ class Roamer:
         if had_goal is None and self.path and self._way_is_safe():
             return                      # keep on to the flowers we were walking to
         self.path = self._flowers(here)
+
+    def _passing(self, here, speed: float) -> list[tuple]:
+        """Lobs, petals and blooms we can still get to, each with the seconds
+        it has left."""
+        def stand(x: float, z: float) -> tuple[float, float] | None:
+            to = self.map.nearest_safe(x, z)
+            return to if math.dist(to, (x, z)) <= 3.0 and not self._is_dim(*to) else None
+
+        now = self.now()
+        return self.air.reachable(here, speed, now, stand) + self.garden.reachable(here, speed, now, stand)
 
     def _go_for_rings(self, here) -> bool:
         """Walk over the Precise Bee's targets while they last."""
@@ -1978,6 +2042,14 @@ class Roamer:
                 self.precision.due = self.now()
             self.replan = True
         now = self.now()
+        self.garden.step(here, now)
+        for f in self.air.step(was, here, now):
+            self.trip.tokens[f.kind] += 1
+            self.game.stats.add(f"tokens: {f.kind}")
+            self.replan = True
+        if self.goal is not None and isinstance(self.goal, (Flyer, Flower)) \
+                and self.goal not in self.air.flyers and self.goal not in self.garden.flowers:
+            self.goal, self.replan = None, True     # caught, landed, or popped
         for r in self.precision.walked(was, *here, now):
             self.trip.rings[r.colour] += 1
             self.replan = True
@@ -2154,6 +2226,10 @@ class Roamer:
             at = self.start or (0.0, 0.0)
             self.trip.saturator = at[0] - sx, at[1] - sz
             self.trip.apart = self.memory.apart
+            if self.garden.seen or any(self.air.seen.values()):
+                log.info("Blooms: %d seen, %d popped, %d of %d petals caught; %d of %d lobs caught",
+                         self.garden.seen, self.garden.pops, self.air.caught["petal"], self.air.seen["petal"],
+                         self.air.caught["lob"], self.air.seen["lob"])
             self.mover.x, self.mover.z = x - sx, z - sz     # from here on that's (0, 0)
             raise
         finally:
