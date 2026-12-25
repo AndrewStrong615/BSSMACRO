@@ -85,6 +85,21 @@ def test_comes_back_when_the_cooldown_told_is_over(make_game, clock, told, wait)
     assert task.due(game)
 
 
+@pytest.mark.parametrize("task,route,words", [
+    (collect.AntPassTask("ant pass dispenser"), "dispenser_ant pass dispenser",
+     "You Already Have 10 or More Ant Passes"),
+    (collect.ExtraTask("robo pass"), "collect_robo pass", "You Already Have 10 or More Robo Passes")])
+def test_ten_passes_arent_a_cooldown(make_game, monkeypatch, caplog, task, route, words):
+    """The box is as red as on cooldown (live, Dec 25), so its words decide."""
+    monkeypatch.setattr(menus, "prompt_refuses", lambda frame: True)
+    game = with_route(Stop(make_game, ready=False).game, route)
+    game.read_text = lambda image, **k: words
+    with caplog.at_level("INFO"):
+        task.run(game)
+    assert "nothing to do there: full" in caplog.text
+    assert game.state.remaining(task.key, task.cooldown(game)) == pytest.approx(8 * 3600, abs=60)
+
+
 def test_presses_e_again_when_the_game_missed_it(make_game):
     class Deaf(Stop):
         def used(self):
