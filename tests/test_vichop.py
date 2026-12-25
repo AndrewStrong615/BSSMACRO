@@ -26,7 +26,7 @@ class World(Window):
         self.nights, self.hides, self.lives = nights, hides, lives
         self.server, self.joined, self.claimed, self.trips = "0", [], [], []
         self.arrived = self.field = self.attacks = None
-        self.others_kill = self.full = self.kills_us = self.elsewhere = False
+        self.silent = self.others_kill = self.full = self.kills_us = self.elsewhere = False
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn), cfg)
         game = self.game
         monkeypatch.setattr(vichop, "fetch_public_servers", lambda order: (
@@ -59,14 +59,15 @@ class World(Window):
         here = self.field == self.nights.get(self.server)
         if here and self.attacks is None and now - self.arrived >= self.hides:
             self.attacks = now
-        if self.elsewhere or self.attacks is not None:
+        if not self.silent and (self.elsewhere or self.attacks is not None):
             pictures.draw(frame, "vicious_found3", 60, 120)
         if self.others_kill:
             pictures.draw(frame, "vicious_dead2", 60, 140)
         if self.attacks is None:
             return
         if now - self.attacks >= self.lives:
-            pictures.draw(frame, "vicious_dead2", 60, 140)
+            if not self.silent:
+                pictures.draw(frame, "vicious_dead2", 60, 140)
         elif here:
             frame[300:330, 800:1000] = mobs.DAMAGE
             frame[300:330, 800:900] = mobs.HEALTH
@@ -131,6 +132,15 @@ def test_a_bee_that_attacks_in_another_field_is_looked_for_there(world):
     w.elsewhere = True                  # the chat's sign shows from the first field on
     vichop.VicHopTask().run(w.game)
     assert w.trips == ["pepper", "mountain top", "rose", "cactus"] and killed(w) == 1
+
+
+@pytest.mark.parametrize("field,kills", [("pepper", 1), ("cactus", 1), ("spider", 0)])
+def test_without_the_chat_it_goes_by_the_health_bar_where_only_the_bee_has_one(world, monkeypatch, field, kills):
+    monkeypatch.setattr(mobs, "is_mobs", lambda frame, bar: True)
+    w = world({"0": field}, servers=0)
+    w.silent = True
+    vichop.VicHopTask().run(w.game)
+    assert w.trips[-1] == (field if kills else FIELDS[-1]) and killed(w) == kills
 
 
 def test_gives_up_when_the_night_is_over(world):

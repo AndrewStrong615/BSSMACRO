@@ -11,6 +11,7 @@ up: who hit it gets the stingers.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
@@ -32,6 +33,7 @@ REST = 2.0                  # s at the hive before we set out
 CHAT_SECONDS = 35.0         # the chat's text is gone after 40 s without a touch
 LOOK_TILES = 4.0            # walked between two looks at the chat
 LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another field
+BY_BAR = ("pepper", "cactus")       # no other mob lives there: a health bar is the bee's
 HOME_TRIES = 5              # servers, to find a free hive at the end
 
 
@@ -85,6 +87,12 @@ def chat_says(frame: np.ndarray) -> str | None:
     return None
 
 
+def keep(game: "Game", frame: np.ndarray, name: str) -> None:
+    """Save a picture without waiting for it: that can take seconds, and it stings."""
+    threading.Thread(target=game._save_debug_frame, args=(frame, name.replace(" ", "_")),
+                     daemon=True).start()
+
+
 class VicHopTask(Task):
     name = "vic hop"
     priority = 10
@@ -93,7 +101,8 @@ class VicHopTask(Task):
         self._servers: list[dict] = []
         self._visited: set[str] = set()
         self._chat = float("-inf")          # when we last touched it
-        self._found = False                 # the chat said it's attacking
+        self._found = False                 # it's attacking
+        self._announced = False             # and the chat said so
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.vichop.enabled
@@ -169,7 +178,8 @@ class VicHopTask(Task):
     def hunt(self, game: "Game") -> str:
         """"killed", "gone" (someone else did), "not found", "lost" (it attacked,
         but we didn't meet it) or "too long"."""
-        self._found, self._chat = False, float("-inf")
+        self._found = self._announced = False
+        self._chat = float("-inf")
         self._end = game.control.now() + NIGHT_SECONDS
         for name, area in AREAS.items():
             if name not in game.cfg.vichop.fields or area.bees >= game.cfg.character.hive_bees:
@@ -196,17 +206,26 @@ class VicHopTask(Task):
         """"dead" (the bee), "died" (we did), or None if it isn't here."""
         if self._found:
             return self.fight(game, name)
+        noted = False
         game.status(f"Searching for the Vicious Bee in {name}")
         with swinging(game):
             for step in [("wait", 0.0), *pieces(search_path(area))]:
                 game.walk_steps([step])
                 frame = self.look(game)
                 if says := chat_says(frame):
-                    self._found = says == "found"
-                    game._save_debug_frame(frame, f"vicious_{says}")
+                    self._found = self._announced = says == "found"
+                    keep(game, frame, f"vicious_{says}_{name}")
                     break
                 if mobs.news(frame, "died"):
                     return "died"
+                # In case the chat is closed or looks different here.
+                if not noted and any(mobs.is_mobs(frame, bar) for bar in mobs.health_bars(frame)):
+                    noted = True
+                    log.info("A health bar in %s, but nothing in the chat.", name)
+                    keep(game, frame, f"bar_without_chat_{name}")
+                    if name in BY_BAR:
+                        self._found = True
+                        break
             else:
                 return None
         return self.fight(game, name) if self._found else "dead"
@@ -214,7 +233,8 @@ class VicHopTask(Task):
     def fight(self, game: "Game", name: str) -> str | None:
         """Around in a square, a second in each corner. Unlike Natro's this ends
         when no health bar shows for a while: the chat also tells of a bee that
-        attacks someone in another field, and stays there after it."""
+        attacks someone in another field, and stays there after it. If the chat
+        never told us, that's also how we know it's dead."""
         game.status(f"Fighting the Vicious Bee in {name}")
         fight = Fight(game, gone=None, planters=True)
         with swinging(game):
@@ -222,11 +242,15 @@ class VicHopTask(Task):
                 for step in SQUARE:
                     game.walk_steps([step])
                     frame = self.look(game)
-                    if chat_says(frame) == "dead":
+                    says = chat_says(frame)
+                    self._announced |= says is not None
+                    if says == "dead":
                         return "dead"
                     if fight.look(frame) == "died":
                         return "died"
                 if fight.unseen >= LOST_SECONDS:
+                    if fight.seen is not None and not self._announced:
+                        return "dead"
                     log.info("No health bar in %s: it isn't here.", name)
                     return None
         return None
