@@ -443,6 +443,10 @@ def test_precise_then_links_come_first_for_every_hive_and_in_old_presets():
     assert Config.from_dict({"ai": {"token_priority": old}}).ai.token_priority["honey"] == 55
     mine = Config.from_dict({"ai": {"token_priority": {**old, "token link": 20}}}).ai.token_priority
     assert (mine["token link"], mine["target practice"]) == (20, 95)      # chosen: kept
+    saved = {"token link": 150, "inspire": 85, "baby love": 80, "melody": 70}
+    assert Config.from_dict({"ai": {"token_priority": saved}}).ai.token_priority["baby love"] == 140
+    mine = Config.from_dict({"ai": {"token_priority": {**saved, "melody": 5}}}).ai.token_priority
+    assert (mine["melody"], mine["baby love"]) == (5, 80)
 
 
 def test_synth_makes_labelled_frames_and_trains_with_them(tmp_path, monkeypatch):
