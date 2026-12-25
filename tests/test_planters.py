@@ -1,0 +1,439 @@
+"""Nectar levels, which planter goes where, and the trips to place and harvest them."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from bssmacro import planting
+from bssmacro.config import Config, NectarGoal, PlanterTrack
+from bssmacro.core import letters, messages, pictures, vision
+from bssmacro.core.nectar import draw_nectar, read_nectars
+from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
+from bssmacro.scheduler import Scheduler
+from bssmacro.tasks import planters as task_module
+from bssmacro.tasks.planters import PlanterTask, load_garden
+
+from .conftest import blank_frame
+
+HOUR = 3600.0
+
+
+def settings(**goals):
+    """Settings with only these goals (in this order), every planter and field allowed."""
+    cfg = Config().planters
+    cfg.enabled = True
+    rest = [n for n in NECTAR_FIELDS if n not in goals]
+    cfg.goals = [NectarGoal(n, p) for n, p in goals.items()] + [NectarGoal(n, 0) for n in rest]
+    cfg.allowed_planters = dict.fromkeys(PLANTERS, True)
+    cfg.allowed_fields = dict.fromkeys(FIELD_PLANTERS, True)
+    return cfg
+
+
+def fill(cfg, garden, levels, now=0.0):
+    """Place planters until there's none to place; their plans."""
+    plans = []
+    while plan := planting.choose(cfg, garden, levels):
+        garden.put(garden.cycles.index(None), plan.planted(now))
+        plans.append(plan)
+    return plans
+
+
+# ------------------------------------------------------------ nectar levels
+@pytest.mark.parametrize("percent", [0, 5, 50, 100])
+def test_reads_nectar_levels(percent):
+    frame = blank_frame(2560, 1529)
+    draw_nectar(frame, "satisfying", percent)
+    draw_nectar(frame, "refreshing", 30, slot=8)
+    levels = read_nectars(frame)
+    assert levels["satisfying"] == pytest.approx(percent, abs=1.5)
+    assert levels["refreshing"] == pytest.approx(30, abs=1.5)
+    assert levels["comforting"] == levels["motivating"] == levels["invigorating"] == 0
+
+
+def test_the_ground_behind_the_bar_is_no_nectar():
+    from bssmacro.core.nectar import COLOURS, TILE, TILE_TOP
+
+    frame = blank_frame(2560, 1529)
+    frame[TILE_TOP:TILE_TOP + TILE - 4, 400:440] = COLOURS["refreshing"]    # ends above the bottom
+    frame[:, 700:702] = COLOURS["motivating"]                               # too narrow
+    assert not any(read_nectars(frame).values())
+
+
+# ----------------------------------------------------------------- choosing
+def test_the_data_covers_every_field_and_planter():
+    assert sorted(f for fields in NECTAR_FIELDS.values() for f in fields) == sorted(FIELD_PLANTERS)
+    for rows in FIELD_PLANTERS.values():
+        assert sorted(r[0] for r in rows) == sorted(PLANTERS)
+
+
+def test_each_short_nectar_gets_a_planter_highest_priority_first():
+    cfg = settings(satisfying=70, motivating=80, refreshing=80, comforting=80)
+    plans = fill(cfg, planting.Garden(), {"motivating": 90})
+    assert [p.nectar for p in plans] == ["satisfying", "refreshing", "comforting"]
+    assert plans[0].planter == "petal"          # the best there is for pineapple
+    assert len({p.planter for p in plans}) == len({p.field for p in plans}) == 3
+
+
+def test_goals_change_what_is_grown():
+    cfg = settings(invigorating=60)
+    assert {p.nectar for p in fill(cfg, planting.Garden(), {})} == {"invigorating"}
+    assert fill(cfg, planting.Garden(), {"invigorating": 65}) == []
+    cfg.build_nectars, cfg.maintain_nectars = 2, 1
+    assert [p.upkeep for p in fill(cfg, planting.Garden(), {"invigorating": 65})] == [True]
+
+
+def test_only_what_is_allowed():
+    cfg = settings(motivating=80)
+    cfg.allowed_planters = {"pesticide": True, "plastic": True}
+    cfg.allowed_fields = {"spider": True, "rose": True}
+    cfg.blocked = [planting.pair("pesticide", "spider")]
+    plans = fill(cfg, planting.Garden(), {})
+    assert [(p.planter, p.field) for p in plans] == [("plastic", "spider"), ("pesticide", "rose")]
+
+
+def test_fields_take_turns():
+    cfg = settings(satisfying=80)
+    garden = planting.Garden(last_field={"satisfying": "pineapple"})
+    assert planting.choose(cfg, garden, {}).field == "sunflower"
+    assert planting.choose(cfg, garden, {}, taken=["sunflower"]).field == "pumpkin"
+
+
+def test_harvest_settings():
+    cfg = settings(motivating=80)
+    full = planting.traits("pesticide", "spider")[2]
+    cfg.harvest = "full"
+    assert planting.grow_hours(cfg, "pesticide", "spider", 0, 80) == full
+    cfg.harvest, cfg.min_hours, cfg.max_hours = "hours", 2, 2
+    assert planting.grow_hours(cfg, "pesticide", "spider", 0, 80) == 2
+    cfg.harvest = "auto"
+    assert planting.grow_hours(cfg, "pesticide", "spider", 75, 80) < full
+
+
+@pytest.mark.parametrize("goal", [40, 60, 80, 100])
+def test_automatic_never_harvests_what_it_just_placed(goal):
+    """Natro's harvest times could take a nectar past what it calls overfull."""
+    for field, rows in FIELD_PLANTERS.items():
+        nectar = planting.FIELD_NECTAR[field]
+        cfg = settings(**{nectar: goal})
+        for planter, *_ in rows:
+            for have in range(0, 91, 10):
+                hours = planting.grow_hours(cfg, planter, field, have, goal)
+                planted = planting.Plan(planter, field, hours).planted(0)
+                garden = planting.Garden([planted, None, None])
+                assert planting.overfull(cfg, garden, {nectar: have}) == []
+                assert have + planted.percent <= planting.OVERFULL + 0.1
+
+
+def test_three_nectars_hold_near_their_goals():
+    cfg = settings(satisfying=60, motivating=60, refreshing=60)
+    bars, course = planting.forecast(cfg, planting.Garden(), {}, 0, 96)
+    for nectar in ("satisfying", "motivating", "refreshing"):
+        late = course[nectar][192:]
+        assert 50 <= sum(late) / len(late) <= 85, nectar
+    for bar in bars:            # never the same planter or field twice at once
+        for other in bars:
+            if other is not bar and other.start < bar.end and bar.start < other.end:
+                assert other.planter != bar.planter and other.field != bar.field
+
+
+def test_says_what_is_wrong_with_the_settings():
+    assert planting.problems(settings(comforting=50)) == []
+    assert "goals are zero" in planting.problems(settings())[0]
+    cfg = settings(comforting=50, satisfying=50)
+    cfg.allowed_fields["dandelion"] = cfg.allowed_fields["bamboo"] = False
+    cfg.allowed_fields["pine tree"] = False
+    assert "comforting" in planting.problems(cfg)[0]
+    cfg.allowed_planters = {}
+    assert "which planters you have" in planting.problems(cfg)[0]
+    cfg.mode = "manual"
+    assert "which planters you have" in planting.problems(cfg)[0]
+    cfg.allowed_planters = {"candy": True}
+    assert "empty" in planting.problems(cfg)[0]
+    cfg.cycles[0].tracks = [PlanterTrack("tacky", "rose")]
+    assert "don't have" in planting.problems(cfg)[0]
+
+
+@pytest.mark.parametrize("mode", ["auto", "manual"])
+def test_uses_no_planter_until_you_say_which_you_have(world, caplog, mode):
+    cfg = Config().planters
+    cfg.enabled, cfg.mode = True, mode
+    cfg.cycles[0].tracks = [PlanterTrack("tacky", "sunflower"), PlanterTrack("candy", "rose")]
+    w, task = world(cfg), PlanterTask()
+    assert not task.enabled(w.game) and not task.enabled(w.game)
+    assert caplog.text.count("which planters you have") == 1
+    cfg.allowed_planters["candy"] = True
+    assert task.enabled(w.game)
+    task.run(w.game)
+    assert [p for p, _ in w.fields.values()] == ["candy"]
+
+
+def test_settings_survive_saving_and_old_presets_load(tmp_path):
+    cfg = Config()
+    cfg.planters = settings(refreshing=55)
+    cfg.planters.cycles[1].tracks.append(PlanterTrack("candy", "rose", 2.5, True))
+    cfg.save(tmp_path / "p.yaml")
+    assert Config.load(tmp_path / "p.yaml").planters == cfg.planters
+    old = Config.from_dict({"planters": {"enabled": False, "planters": [{"planter": "festive"}]}})
+    assert old.planters == Config().planters
+    assert Config().validate() == []
+    cfg.planters.goals[0].nectar = "sweet"
+    cfg.planters.maintain_nectars = 1
+    assert len(cfg.validate()) == 2
+
+
+# ------------------------------------------------------------ in the game
+class World:
+    """Planters in a bag and in fields, behind the menus and prompts the task uses."""
+
+    def __init__(self, game, monkeypatch, bag):
+        self.game, self.bag, self.fields = game, list(bag), {}
+        self.asks_when_growing = True
+        self.log: list[str] = []
+        self.at = self.dialog = self.dragged = None
+        self.prompt = False
+        self.popup = None
+        monkeypatch.setattr(game, "travel", self.travel)
+        monkeypatch.setattr(game, "reset_character", self.reset)
+        monkeypatch.setattr(game.inp, "press", self.press)
+        monkeypatch.setattr(task_module, "prompt_shows", lambda frame: self.prompt)
+        monkeypatch.setattr(task_module, "search", lambda game: False)
+        monkeypatch.setattr(task_module, "popup", lambda frame: self.popup)
+        for name in ("find_item", "drag_until_asked", "press_yes", "press_no", "close_menus"):
+            monkeypatch.setattr(task_module.menus, name, getattr(self, name))
+
+    def reset(self):
+        self.at, self.prompt = "hive", False
+
+    def travel(self, route, from_reset=True):
+        self.log.append(route)
+        if route != "planter_loot":
+            self.at = route.removeprefix("planter_")
+            self.prompt = self.at in self.fields
+        return True
+
+    def find_item(self, game, item, **_):
+        return (30, 200) if item in map(task_module.bag_name, self.bag) else None
+
+    def drag_until_asked(self, game, item):
+        self.dragged = next((p for p in self.bag if task_module.bag_name(p) == item), None)
+        return self.dragged is not None
+
+    def press(self, key, hold=None):
+        if key == "e" and self.prompt:
+            planter, grown_at = self.fields[self.at]
+            self.prompt = False
+            if self.game.state.clock() < grown_at:
+                self.dialog = "early"
+            else:
+                self.pick_up()
+
+    def pick_up(self):
+        self.bag.append(self.fields.pop(self.at)[0])
+
+    def press_yes(self, game, seconds=1.0):
+        if self.dialog == "early":
+            self.dialog = None
+            self.pick_up()
+        elif self.dragged:
+            if self.at in self.fields:
+                self.popup = "taken"
+            else:
+                self.popup = None
+                self.bag.remove(self.dragged)
+                full = planting.traits(self.dragged, self.at)[2]
+                self.fields[self.at] = self.dragged, self.game.state.clock() + full * HOUR
+            self.dragged = None
+        else:
+            return False
+        return True
+
+    def press_no(self, game, seconds=1.0):
+        was, self.dialog = self.dialog, None
+        return was == "early"
+
+    def close_menus(self, game):
+        pass
+
+
+@pytest.fixture
+def world(make_game, monkeypatch):
+    def factory(cfg_planters, bag=("pesticide", "tacky", "candy")):
+        cfg = Config()
+        cfg.planters = cfg_planters
+        return World(make_game(cfg), monkeypatch, bag)
+    return factory
+
+
+def test_places_harvests_loots_and_places_again(world, clock):
+    w = world(settings(motivating=80, satisfying=60, refreshing=60))
+    w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
+    task = PlanterTask()
+    assert task.enabled(w.game) and task.due(w.game)
+    task.run(w.game)
+    assert len(w.fields) == 3 and not w.bag
+    assert not task.due(w.game)
+    garden = load_garden(w.game.state)
+    assert {p.field: p.planter for p in garden.out} == {f: p for f, (p, _) in w.fields.items()}
+
+    first = min(garden.out, key=lambda p: p.harvest_at)
+    clock.t = first.harvest_at + 1
+    w.log.clear()
+    assert task.due(w.game)
+    task.run(w.game)
+    assert w.log[:2] == [f"planter_{first.field}", "planter_loot"]
+    assert len(w.fields) == 3 and first.field not in w.fields       # its fields take turns
+    assert w.game.stats.counters["planters harvested"] >= 1
+
+
+def test_a_planter_we_do_not_have_costs_no_trip(world):
+    w = world(settings(motivating=80), bag=["candy"])
+    w.game.cfg.planters.allowed_planters = {"pesticide": True, "candy": True}
+    task = PlanterTask()
+    task.run(w.game)
+    assert task.missing == {"pesticide"}
+    assert len(w.log) == 1 and [p for p, _ in w.fields.values()] == ["candy"]
+    assert not task.due(w.game)
+
+
+def test_a_field_with_someone_elses_planter_is_left_alone(world):
+    w = world(settings(motivating=80), bag=["candy"])
+    w.game.cfg.planters.allowed_planters = {"candy": True}
+    w.fields["stump"] = "plastic", 0
+    PlanterTask().run(w.game)
+    assert w.log == ["planter_stump", "planter_spider"]
+    assert w.fields["spider"][0] == "candy"
+
+
+def test_three_planters_already_out(world, monkeypatch):
+    w = world(settings(motivating=80))
+    monkeypatch.setattr(task_module.menus, "press_yes", lambda game, seconds: True)
+    w.popup = "full"
+    task = PlanterTask()
+    task.run(w.game)
+    assert len(w.log) == 1 and not load_garden(w.game.state).out
+    assert not task.due(w.game)
+
+
+def test_a_planter_that_is_not_fully_grown_is_left(world, clock):
+    cfg = settings(motivating=80)
+    cfg.harvest = "full"
+    cfg.build_nectars = 1
+    w = world(cfg)
+    task = PlanterTask()
+    task.run(w.game)
+    (field, (planter, _)), = w.fields.items()
+    w.fields[field] = planter, clock.t + 100 * HOUR         # it grows slower than we thought
+    clock.t = load_garden(w.game.state).cycles[0].harvest_at + 1
+    task.run(w.game)
+    assert field in w.fields
+    assert not task.due(w.game)
+    clock.t += task_module.NOT_READY + 1
+    assert task.due(w.game)
+
+
+def test_a_planter_that_is_gone_is_forgotten(world, clock):
+    cfg = settings(motivating=80)
+    cfg.build_nectars = 1
+    w = world(cfg)
+    task = PlanterTask()
+    task.run(w.game)
+    (field, (planter, _)), = w.fields.items()
+    clock.t = load_garden(w.game.state).cycles[0].harvest_at + 1
+    del w.fields[field]
+    for _ in range(task_module.TRIES):          # neither there nor in the bag
+        assert load_garden(w.game.state).cycles[0].field == field
+        task.run(w.game)
+    now_out = load_garden(w.game.state).cycles[0]
+    assert now_out is None or now_out.field != field
+
+    clock.t += 100 * HOUR
+    if now_out:                                 # picked up by hand: known after one trip
+        w.bag.append(w.fields.pop(now_out.field)[0])
+        task.run(w.game)
+        assert load_garden(w.game.state).cycles[0].field != now_out.field
+
+
+def test_a_schedule_made_by_hand(world, clock):
+    cfg = settings()
+    cfg.mode = "manual"
+    cfg.cycles[0].tracks = [PlanterTrack("tacky", "sunflower", 1), PlanterTrack("candy", "rose")]
+    cfg.cycles[1].tracks = [PlanterTrack("tacky", "clover"), PlanterTrack("pesticide", "spider", 2, True)]
+    w = world(cfg)
+    task = PlanterTask()
+    task.run(w.game)
+    assert {f: p for f, (p, _) in w.fields.items()} == {"sunflower": "tacky", "spider": "pesticide"}
+    clock.t += HOUR + 1
+    assert task.enabled(w.game) and task.due(w.game) and not task.interrupts_gather
+    task.run(w.game)
+    assert {f: p for f, (p, _) in w.fields.items()} == {"rose": "candy", "spider": "pesticide"}
+    clock.t += HOUR
+    sched = Scheduler(w.game, [task])
+    assert sched.gather_interrupted()           # the pesticide planter asked for that
+
+
+def test_every_planter_has_its_picture_of_the_bag():
+    for planter in PLANTERS:
+        assert pictures.size(f"bag_{task_module.bag_name(planter)}")
+
+
+@pytest.mark.parametrize("name, result", task_module.POPUPS.items())
+@pytest.mark.parametrize("wide", [0.97, 1.0, 1.04])
+def test_reads_the_message_after_placing(name, result, wide):
+    words = Image.fromarray(pictures.load(name)[0])
+    words = np.array(words.resize((round(words.width * wide), words.height), Image.BILINEAR))
+    h, w = words.shape[:2]
+    for x, says in ((300, None), (2200, result)):       # the left half is the chat's
+        frame = blank_frame(2560, 1529)
+        frame[1200:1221, x:x + 340] = messages.RED
+        frame[1200:1200 + h, x + 90:x + 90 + w] = words
+        assert task_module.popup(frame) == says
+
+
+def test_other_messages_are_no_refusal():
+    """The live messages after placing and harvesting, and the same ones in red."""
+    for name in ("placed", "harvested"):
+        live = np.array(Image.open(Path(__file__).parent / f"data/prompts/{name}.png")
+                        .convert("RGB"))
+        frame = blank_frame(2560, 1529)
+        frame[1160:1160 + live.shape[0], 2190:2190 + live.shape[1]] = live
+        assert task_module.popup(frame) is None
+        blue, white = np.array([34, 87, 168]), np.array([255, 255, 255])
+        inked = letters.ink(live, blue, white)[..., None]
+        message = np.abs(blue * (1 - inked) + white * inked - live).max(axis=2) < 25
+        frame[1160:1160 + live.shape[0], 2190:2190 + live.shape[1]][message] = \
+            (np.array(messages.RED) * (1 - inked) + white * inked)[message]
+        assert len(list(messages._lines(frame))) >= 4
+        assert task_module.popup(frame) is None
+
+
+def test_a_nectar_that_is_nearly_gone_is_zero():
+    """Live, a minute after the harvest gave 12 minutes of satisfying nectar."""
+    live = np.array(Image.open(Path(__file__).parent / "data/prompts/satisfying_12_min.png")
+                    .convert("RGB"))
+    frame = blank_frame(2560, 1529)
+    frame[:live.shape[0], :live.shape[1]] = live
+    assert not any(read_nectars(frame).values())
+
+
+def test_sees_a_planters_prompt_in_the_strip_grabbed_on_the_move():
+    live = np.array(Image.open(Path(__file__).parent / "data/prompts/harvest_planter.png")
+                    .convert("RGB"))
+    live[vision.PROMPT_BOX_ROWS[1]:] = 0        # Game.grab_prompt
+    assert task_module.prompt_shows(live)
+
+
+def test_walks_a_spiral_when_the_prompt_does_not_show(make_game, monkeypatch):
+    game = make_game()
+    looks = []
+
+    def prompt(frame):
+        looks.append(1)
+        return len(looks) > 400
+    monkeypatch.setattr(task_module, "prompt_shows", prompt)
+    assert task_module.search(game)
+    keys = game.inp.pressed_keys()
+    assert "w" in keys and keys.count(".") >= 2 and not game.inp.held

@@ -7,7 +7,7 @@ import pytest
 
 from bssmacro import constants, menus
 from bssmacro.config import BlenderSlot, Config, ShrineSlot
-from bssmacro.core import pictures
+from bssmacro.core import bag, pictures
 from bssmacro.core.routes import Route
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import collect, machines, stops
@@ -113,9 +113,10 @@ class Lair(Stop):
         if self.open:
             pictures.draw(frame, "itemmenu", 10, 108)
             for i in range(5):
-                pictures.draw(frame, "item", 0, menus.BAG_TOP + 80 * i + 60)
+                y = menus.BAG_TOP + 90 * i
+                frame[y:y + 32, 96:306] = bag.HEAD
             if self.gumdrops:
-                pictures.draw(frame, "bag_Gumdrops", 60, menus.BAG_TOP + 84)
+                pictures.draw(frame, "bag_Gumdrops", 98, menus.BAG_TOP + 92)
 
     def clicked(self, x, y):
         if y < 200 and abs(x - menus.TABS["itemmenu"]) < 25:

@@ -46,7 +46,7 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks: list[Task] = [ReconnectTask(), ConvertTask(), VicHopTask()]
     tasks += [HotbarTask(i) for i in range(len(cfg.hotbar))]
     tasks += [BoosterTask(name) for name in constants.FIELD_BOOSTERS]
-    tasks += [PlanterTask(i) for i in range(len(cfg.planters.planters))]
+    tasks.append(PlanterTask())
     tasks.append(MondoTask())
     tasks += [ExtraTask(name) for name in constants.EXTRA_COOLDOWNS]
     special = {"glue dispenser": GlueTask, "ant pass dispenser": AntPassTask}

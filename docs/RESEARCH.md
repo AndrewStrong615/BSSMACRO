@@ -62,7 +62,7 @@ screen and send normal keyboard and mouse input.
 | Dispensers and other stops | Built, not yet tried in Roblox | Every stop presses E, checks that it took, and does what's there: nine dispensers and the honeystorm, robo pass, field boosters, Memory Match (normal, mega, extreme, winter), blender, wind shrine, sticker printer and stack, Ant Challenge, and the Beesmas stops. Those that spend items or honey are off until you switch them on. |
 | Field boosters | Done | Interrupts gathering when due. Does not read which field got boosted. |
 | Bug runs | Done | Six mob types across their fields, timers, loot sweep. |
-| Planters | Done, simpler | Per-slot planter, field rotation, growth timers, harvest and loot. Placing needs the planter on the hotbar. |
+| Planters | Done; one planter placed and harvested live | Set up as in Revolution: goals per nectar in priority order, allowed planters, fields and pairs, harvest times, or a schedule by hand on a timeline. What to plant follows Natro's Planters+, since Revolution's own method isn't public. The schedule is planned again from the levels on screen at each harvest. No glitter; no gaps in a schedule made by hand. |
 | Quests | Partial | Visits quest givers on a timer and talks to the end, to turn in and accept. Does not read quest text yet. |
 | Vic Hop | Experimental | Public server list API, night check, patrols spawn fields; precise detection needs a captured template. |
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .core import pictures
+from .core import bag, pictures
 
 if TYPE_CHECKING:
     from .game import Game
@@ -25,10 +25,10 @@ TABS = {"itemmenu": 30, "questlog": 85, "beemenu": 140, "badgelist": 195,
         "settingsmenu": 250, "shopmenu": 305}       # across, in pixels
 TAB_Y = 130                                         # their middle, live at 2560x1529
 TAB_REGION = (0, 72, 350, 200)
-BAG_WIDTH = 306
 BAG_TOP = TOP + 150
-BAG_ROW = 80
-BAG_X, BAG_GRAB_Y = 30, 30      # where to take hold of an item, from its name's top
+BAG_BOTTOM = 80                 # the bag ends this far above the window's bottom (live)
+BAG_X, BAG_GRAB_Y = 30, 24      # where to take hold of an item, from its row's top
+CLICK = 100                     # pixels the bag moves per click of the wheel (live)
 
 
 def click(game: "Game", x: float, y: float, settle: float = 0.15, times: int = 1,
@@ -115,25 +115,16 @@ def close_menus(game: "Game") -> None:
     open_menu(game, None)
 
 
-def _bag(game: "Game") -> tuple[np.ndarray, int] | None:
-    """A look at the open bag, and where its last whole row ends. The red rim
-    when we're hurt hides the rows, so give it 2 s."""
+def _in_view(game: "Game", name: str) -> tuple[int, int] | None:
+    """Where to grab an item, if it shows. The red rim when we're hurt hides the
+    rows, so give it 2 s."""
     for _ in range(40):
         frame = game.grab()
-        rows = pictures.find(frame, "item", 2, (0, BAG_TOP, 6, frame.shape[0]), order=6)
-        if rows:
-            return frame, rows[1] + pictures.size("item")[1] - BAG_ROW
+        if bag.rows(frame, BAG_TOP):
+            y = bag.find(frame, name, BAG_TOP)
+            return None if y is None else (BAG_X, y + BAG_GRAB_Y)
         game.control.sleep(0.05)
     return None
-
-
-def _in_view(game: "Game", name: str) -> tuple[int, int] | None:
-    look = _bag(game)
-    if look is None:
-        return None
-    frame, end = look
-    at = pictures.find(frame, f"bag_{name}", 10, (0, BAG_TOP, BAG_WIDTH, end), order=5)
-    return (BAG_X, at[1] + BAG_GRAB_Y) if at else None
 
 
 def find_item(game: "Game", name: str, direction: str = "down", prescroll: int = 0,
@@ -141,24 +132,28 @@ def find_item(game: "Game", name: str, direction: str = "down", prescroll: int =
     """Open the bag and scroll until an item shows. Where to grab it, or None.
 
     ``prescroll`` scrolls that far first, for something likely near where the
-    bag was left; then it goes to the other end and through the whole bag.
-    Names are Natro's: "Gumdrops", "PaperPlanter", "ThePlanterOfPlenty".
+    bag was left; then it goes to the other end and through the whole bag, up to
+    ``tries`` clicks of the wheel, half of what shows at a time. Names are
+    Natro's: "Gumdrops", "PaperPlanter", "ThePlanterOfPlenty".
     """
     if not open_menu(game, "itemmenu"):
         return None
     way = -1 if direction == "down" else 1
     r = game.screen.rect
-    for i in range(tries):
+    step = max(1, (r.height - BAG_BOTTOM - BAG_TOP) // 2 // CLICK)
+    gone, turned = 0, False
+    while gone < tries:
         at = _in_view(game, name)
         if at:
             return at
         game.inp.move_mouse(r.left + BAG_X, r.top + BAG_TOP + 50)
-        if i == prescroll:
-            for _ in range(100):
-                game.inp.scroll(-way)
-                game.control.sleep(0.05)
+        if gone >= prescroll and not turned:
+            turned, clicks = True, [-way] * 100
         else:
-            game.inp.scroll(way)
+            clicks = [way] * (step if turned else min(step, prescroll - gone))
+            gone += len(clicks)
+        for click_ in clicks:
+            game.inp.scroll(click_)
             game.control.sleep(0.05)
         game.control.sleep(0.5)
     log.info("No %s in the bag.", name)
