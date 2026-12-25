@@ -28,6 +28,14 @@ MOST_TURNS = 14                     # you get 3 or 5, and one more for some badg
 OPEN_SECONDS = 10.0
 SHOW_SECONDS = 3.0                  # for a tile to turn over
 SAME = 10                           # how far two looks at one item may differ
+ITEM = 15                           # how far off an item's picture may be, on average
+GOLD, BACK = (235, 200, 76), (177, 128, 62)     # the board, and a tile face down
+INSIDE = (159, 115, 56)             # behind the item on a turned tile
+PICTURES = {f"MM{item}{n}": item for item in constants.MEMORY_ITEMS.values() for n in (1, 2)}
+
+
+def _plain(area: np.ndarray, colour: tuple[int, int, int], off: int = 12) -> bool:
+    return bool(area.size and (np.abs(area[..., :3].astype(int) - colour) <= off).all())
 
 
 class Board:
@@ -42,6 +50,7 @@ class Board:
         self.tiles = [(self.mx - 200 + TILE * col - self.left, self.my - 200 + TILE * row)
                       for col in range(1, 6 if wide else 5) for row in range(1, 5)]
         self.seen: dict[int, np.ndarray] = {}
+        self.items: dict[int, str] = {}
         self.unwanted: set[int] = set()
         self.won: set[int] = set()
         self.two_left = False
@@ -49,21 +58,23 @@ class Board:
     # ------------------------------------------------------------- reading
     def _title(self, frame: np.ndarray) -> bool:
         region = (self.mx - 250, self.my - 210, self.mx + 250, self.my - 160)
-        return any(pictures.find(frame, name, 8, region) for name in ("MMTitle", "MMTitleWide"))
+        return any(pictures.alike(frame, name, region) for name in ("MMTitle", "MMTitleWide"))
 
     def _face_down(self, frame: np.ndarray, i: int) -> bool:
+        """The plain back of a tile, with the board showing past its corner."""
         x, y = self.tiles[i]
-        return pictures.find(frame, "MMEmptyTile", 1, (x - 10, y - 10, x + 10, y + 10)) is not None
+        return (_plain(frame[y - 20:y + 20, x - 20:x + 20], BACK)
+                and _plain(frame[y + 39:y + 42, x + 39:x + 42], GOLD))
 
     def is_open(self, frame: np.ndarray) -> bool:
         return self._title(frame) or sum(
             self._face_down(frame, i) for i in range(len(self.tiles))) >= 4
 
     def _shown(self, frame: np.ndarray, i: int) -> bool:
-        """A tile that lies there with something on it: its edge without its back."""
+        """A tile that is turned over, with its item on it already."""
         x, y = self.tiles[i]
-        return (pictures.find(frame, "MMBorder", 1, (x - 35, y - 20, x - 27, y)) is not None
-                and not self._face_down(frame, i))
+        return (pictures.alike(frame, "MMBorder", (x - 35, y - 20, x - 27, y)) is not None
+                and not _plain(frame[y - 10:y + 10, x - 10:x + 10], INSIDE))
 
     def _chances_left(self, number: int) -> bool:
         x, y = self.mx - 275 - self.left, self.my - 146
@@ -125,8 +136,8 @@ class Board:
                     game.control.sleep(0.3)
                     look = game.grab()[y - 25:y + 25, x - 25:x + 25].copy()
                     self.seen[i] = look
-                    if any(pictures.alike(look, f"MM{item}{n}")
-                           for item in self.skip for n in (1, 2)):
+                    self.items[i] = PICTURES.get(pictures.most_like(look, PICTURES, ITEM), "?")
+                    if self.items[i] in self.skip:
                         self.unwanted.add(i)
                     return True
                 game.control.sleep(0.05)
@@ -163,7 +174,9 @@ class Board:
             shown = self._turn_over(second) and shown
             if shown and pictures.same(self.seen[first], self.seen[second], SAME):
                 self.won |= {first, second}
-            log.debug("Memory match turn %d: tiles %d and %d%s.", turn, first + 1, second + 1,
+            log.debug("Memory match turn %d: tile %d (%s) and tile %d (%s)%s.", turn,
+                      first + 1, self.items.get(first, "not seen"), second + 1,
+                      self.items.get(second, "not seen"),
                       ", a pair" if second in self.won else "")
             if last or len(self.won) == len(self.tiles):
                 break
@@ -197,8 +210,9 @@ class MemoryMatchTask(TimedRouteTask):
             log.warning("Pressed E at the %s, but no board opened.", self.name)
             game._save_debug_frame(game.grab(), "memory_match")
         else:
-            log.info("Played the %s: %d pairs in %d tiles seen.", self.name, pairs,
-                     len(board.seen))
+            log.info("Played the %s: %d pairs in %d tiles seen. Won: %s.", self.name, pairs,
+                     len(board.seen),
+                     ", ".join(sorted({board.items[i] for i in board.won})) or "nothing")
             game.stats.add("memory match pairs", pairs)
         menus.close_windows(game)
-        return bool(pairs)
+        return pairs is not None        # a board without a pair is played too
