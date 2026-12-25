@@ -454,7 +454,7 @@ def test_brown_bear_goes_by_cannon_on_the_walk_setting_too(make_game):
 
 
 def test_home_from_pine_tree_goes_on_foot_on_the_cannon_setting_too(make_game):
-    """Live (Dec 25) the Blue Cannon missed our hive 3 times in 5, and each miss
+    """Live (Dec 25) the Blue Cannon missed our hive 5 times in 8, and each miss
     cost the bag. On foot, by Natro's other path, 19 of 21 laps got home."""
     def keys(method):
         game = make_game(builtin_routes=True)
@@ -637,6 +637,22 @@ def test_a_reading_between_two_hives_is_walked_again(make_game, monkeypatch, rea
     assert game.ensure_hive()
     assert game.cfg.reconnect.hive_slot == slot
     assert len(readings) - len(left) == walks
+
+
+@pytest.mark.parametrize("walkspeed, readings, says", [
+    (33.35, [45.7, 46.8], "29 would fit"),      # live, Dec 25: no gifted Hasty Bee any more
+    (29.0, [35.4, 35.3], "33.35 would fit"),    # and one that's new
+    (29.0, [40.7], None),
+])
+def test_prompts_between_the_hives_put_the_walk_speed_in_doubt(
+        make_game, monkeypatch, caplog, walkspeed, readings, says):
+    game = _HiveRow(own=5).play(make_game, 5)
+    game.cfg.character.walkspeed = walkspeed
+    left = list(readings)
+    monkeypatch.setattr(game, "_tiles_to_our_prompt", lambda: left.pop(0))
+    assert game.ensure_hive()
+    warned = [r.getMessage() for r in caplog.records if "Walk speed" in r.getMessage()]
+    assert (says is None and not warned) or (len(warned) == 1 and says in warned[0])
 
 
 @pytest.mark.parametrize("own, tiles", [(5, 40.7), (3, 22.0)])

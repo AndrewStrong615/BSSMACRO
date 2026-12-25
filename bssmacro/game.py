@@ -66,6 +66,8 @@ FIND_TRIES = 3                # walks along the row to see which hive is ours
 # Live (Dec 25) 45.7 tiles, half a tile past the line from hive 5 to 6, was taken for 6;
 # the start before had read 39.0 for the same hive. Hive 2 read 12 to 15 in earlier laps.
 HIVE_DOUBT = 0.3
+# What a gifted Hasty Bee, Hasty Guard or both make of the walk speed.
+HASTY_BOOSTS = 1.15, 1.1, 1.265
 HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
 # From the spawn pad to each hive's pad, facing the hives: keys and tiles (Natro's slotMove).
 SPAWN_TO_HIVE = (
@@ -1278,15 +1280,38 @@ class Game:
             slot = min(HIVE_COUNT, max(1, round(at)))
             seen_before = any(slot == other for _, other in doubtful)
             doubtful.append((abs(at - slot), slot))
-            if abs(at - slot) <= HIVE_DOUBT or seen_before:
+            if abs(at - slot) <= HIVE_DOUBT:
+                return self._our_hive_is(slot)
+            if seen_before:
+                self._doubt_walkspeed(walked)
                 return self._our_hive_is(slot)
             log.info("That's between two hives; walking it again.")
         if doubtful:
+            self._doubt_walkspeed(walked)
             return self._our_hive_is(min(doubtful)[1])
         log.warning("Didn't see our hive's pad along the row; keeping hive slot %d.",
                     self.cfg.reconnect.hive_slot)
         self.reset_character()
         return True
+
+    def _doubt_walkspeed(self, walked: float | None) -> None:
+        """Say that the walk speed in the settings may be wrong, and which would fit.
+
+        Live (Dec 25) andrew changed to a blue hive without a gifted Hasty Bee and
+        the setting stayed at 33.35 for 29. Every walk ended 13% short: 6 of 9 walks
+        home missed, and hive 5's prompt came up at 45.7 to 47.3 tiles, not 40.6.
+        """
+        speed = self.cfg.character.walkspeed
+        fits = []
+        for change in [1 / b for b in HASTY_BOOSTS] + list(HASTY_BOOSTS):
+            at = ((walked or 0.0) * change - HIVE_PROMPT_TILES) / HIVE_SPACING_TILES + 1
+            if 1 <= round(at) <= HIVE_COUNT:
+                fits.append((abs(at - round(at)), speed * change))
+        off, better = min(fits, default=(1.0, speed))
+        log.warning("Our hive's prompt doesn't come up where any hive is. Check Walk speed on "
+                    "the Character page (now %g): it changes with your bees, like a gifted "
+                    "Hasty Bee's 15%%.%s", speed,
+                    f" {better:.4g} would fit." if off <= HIVE_DOUBT / 2 else "")
 
     def _our_hive_is(self, slot: int) -> bool:
         if slot != self.cfg.reconnect.hive_slot:
