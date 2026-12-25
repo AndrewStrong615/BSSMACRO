@@ -122,6 +122,8 @@ class VicHopTask(Task):
         self._listed, self._visited = float("-inf"), set()
         self._cursors, self._pages = {"Desc": "", "Asc": ""}, {"Desc": 0, "Asc": 0}
         joined = nights = killed = 0
+        start = game.control.now()
+        hunting = 0.0
         has_hive = True
         for n in range(game.cfg.vichop.max_servers + 1):
             if n:
@@ -137,7 +139,9 @@ class VicHopTask(Task):
                 has_hive = game.ensure_hive()
                 if not has_hive:
                     continue
+            began = game.control.now()
             came = self.hunt(game)
+            hunting += game.control.now() - began
             log.info("Vicious Bee: %s.", came)
             if came == "killed":
                 killed += 1
@@ -148,6 +152,8 @@ class VicHopTask(Task):
                     f"{killed} Vicious Bees defeated.")
         log.info("Vic Hop: %d servers joined, %d by night, %d Vicious Bees defeated.",
                  joined, nights, killed)
+        log.info("%.0f s a server, without the hunts.",
+                 (game.control.now() - start - hunting) / max(1, joined))
         game.stats.add(self.name if joined else f"{self.name} (failed)")
         self.go_home(game, has_hive)
         game.state.mark(self.name)

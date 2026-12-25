@@ -333,7 +333,7 @@ class VicHopSettings:
         "pepper", "mountain top", "rose", "cactus", "spider", "clover"])
     max_servers: int = 30           # servers to try, then back to everything else
     every_minutes: int = 60         # from the end of one hunt to the start of the next
-    hop_timeout_seconds: int = 60   # try another server if one hasn't loaded by then
+    hop_timeout_seconds: int = 30   # try another server if one hasn't loaded by then
 
 
 @dataclass

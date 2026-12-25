@@ -130,6 +130,7 @@ class Game:
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = 3
+        self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
         self.at_hive = False
         self.current_field: str | None = None
@@ -235,13 +236,21 @@ class Game:
         return vision.is_disconnected(self.grab())
 
     def night(self) -> bool:
-        """Look down at the ground around us (Natro's nm_confirmNight). The next
-        reset puts the camera back."""
+        """Whether it's night here. A light picture is day at once; else look down
+        at the ground around us (Natro's nm_confirmNight), and once more in case
+        the game isn't all there yet. The next reset puts the camera back."""
+        light = vision.brightness(self.grab())
+        log.debug("Brightness %.2f", light)
+        if light >= DAYLIGHT:
+            return False
         self.focus_roblox()
         self.inp.tap("pageup", 10)
         self.inp.tap("o", 7)
-        self.control.sleep(0.5)
-        return vision.night_ground(self.grab())
+        for _ in range(3):
+            self.control.sleep(0.7)
+            if vision.night_ground(self.grab()):
+                return True
+        return False
 
     # ------------------------------------------------------------- focus
     def focus_roblox(self) -> bool:
@@ -1078,31 +1087,62 @@ class Game:
 
     def join_server(self, instance_id: str, seconds: float) -> bool:
         """Join this public server. True once the game has loaded, which leaves us
-        on the spawn pad without a hive; False if it hasn't after ``seconds``."""
+        on the spawn pad without a hive; False if it hasn't after ``seconds``.
+
+        From a game that's running, only open the link, as Natro does on some of
+        its tries: that saves closing and starting Roblox. If the game doesn't
+        take the link, this and later ones are joined the slow way."""
         self.status("Joining another server")
         start = self.control.now()
         self._reset_moves = None        # we don't stand at our hive any more
         self.at_hive, self.current_field = False, None
         self._honey = None
-        if not self._open_roblox(instance_id, min(seconds, WINDOW_SECONDS)):
-            return False
-        log.info("Roblox is open after %.0f s.", self.control.now() - start)
+        self.inp.release_all()
+        how = "switched"
+        if not (self._switches and self._in_game() and self._switch(instance_id)):
+            how, start = "opened", self.control.now()
+            if not self._open_roblox(instance_id, min(seconds, WINDOW_SECONDS)):
+                return False
+            log.debug("Roblox is open after %.1f s.", self.control.now() - start)
         while self.control.now() - start < seconds:
-            self.control.sleep(1.0)
+            self.control.sleep(HOP_LOOK)
             if not self.screen.locate():
                 continue
             frame = self.grab()
             if vision.is_disconnected(frame):
                 log.info("That server didn't let us in.")
                 return False
-            # The pollen counter is there once we're in the game.
-            if not vision.game_loading(frame) and vision.backpack_percent(
-                    frame, self.cfg.capture.backpack_offset) is not None:
-                log.info("In the game after %.0f s.", self.control.now() - start)
-                self.control.sleep(2.0)
+            if self._in_game(frame):
+                self.screen.activate()
+                log.info("In the game after %.1f s (%s).", self.control.now() - start, how)
                 return True
-        log.warning("The game hadn't loaded after %.0f s.", seconds)
+        log.warning("The game hadn't loaded after %.0f s (%s).", seconds, how)
         self._save_debug_frame(self.grab(), "not_loaded")
+        return False
+
+    def _in_game(self, frame: np.ndarray | None = None) -> bool:
+        """The pollen counter is there once we're in the game."""
+        frame = self.grab() if frame is None else frame
+        return not vision.game_loading(frame) and vision.backpack_percent(
+            frame, self.cfg.capture.backpack_offset) is not None
+
+    def _switch(self, instance_id: str) -> bool:
+        """Open the link in the running Roblox. True once the old server is gone."""
+        self.launch_url(self.join_url(instance_id))
+        end, gone = self.control.now() + SWITCH_SECONDS, 0
+        while self.control.now() < end:
+            self.control.sleep(HOP_LOOK)
+            if not self.screen.locate():
+                return True
+            frame = self.grab()
+            if vision.game_loading(frame):
+                return True
+            # Something may cover the counter for a moment.
+            gone = 0 if self._in_game(frame) else gone + 1
+            if gone >= 3:
+                return True
+        log.info("Roblox stayed on the old server; closing it before each hop from now on.")
+        self._switches = False
         return False
 
     def owns_hive_here(self, looks: int = 4) -> bool:
@@ -1325,7 +1365,11 @@ def private_link_code(link: str) -> str | None:
 
 # For Roblox to open when hopping. Live (Dec 25) the game had loaded 13 to 23 s after
 # the launch; twice no window came at all, and we waited 90 s for it.
-WINDOW_SECONDS = 30.0
+WINDOW_SECONDS = 15.0
+SWITCH_SECONDS = 6.0        # for a running game to leave the old server
+HOP_LOOK = 0.25             # s between looks meanwhile
+# How light the picture is: 0.47 to 0.58 in three by day, 0.22 and 0.28 in two by night.
+DAYLIGHT = 0.42
 FREE_SPOTS = 2              # a server has to have
 GROWN = 3                   # players: a server that isn't just starting or emptying
 

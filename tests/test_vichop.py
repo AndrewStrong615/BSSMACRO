@@ -218,32 +218,60 @@ def test_night_shows_in_the_ground():
     assert vision.night_ground(night) and not vision.night_ground(day)
 
 
-@pytest.mark.parametrize("screens,joined", [
-    (("loading", "loading", "game"), True), (("loading",), False), (("disconnected",), False)])
-def test_waits_for_the_game_to_load(make_game, monkeypatch, screens, joined):
-    looks = list(screens)
+@pytest.fixture
+def hopper(make_game, monkeypatch, clock):
+    """A game whose window shows ``show(seconds since the last link, closed before it)``."""
+    def make(show, window=True):
+        game = make_game(Config(), frame_fn=lambda: {
+            "game": draw_backpack(blank_frame(), 0),
+            "loading": np.full((H, W, 3), vision.LOADING_BLUE, np.uint8),
+            "error": np.full((H, W, 3), 57, np.uint8),
+        }[show(clock.t - game.opened[-1][0], game.opened[-1][1]) if game.opened else "game"])
+        game.opened, game.closed = [], False
+        monkeypatch.setattr(game, "close_roblox", lambda: setattr(game, "closed", True))
 
-    def frame():
-        now = looks.pop(0) if len(looks) > 1 else looks[0]
-        if now == "game":
-            return draw_backpack(blank_frame(), 0)
-        return np.full((H, W, 3), vision.LOADING_BLUE if now == "loading" else 57, np.uint8)
-    game = make_game(Config(), frame_fn=frame)
-    opened = []
-    monkeypatch.setattr(game, "close_roblox", lambda: None)
-    monkeypatch.setattr(game, "launch_url", opened.append)
-    start = game.control.now()
-    assert game.join_server("abc", 60) is joined
-    assert "gameInstanceId=abc" in opened[0] and game.control.now() - start < 70
+        def launch(url):
+            game.opened.append((clock.t, game.closed))
+            assert "gameInstanceId=" in url
+            game.closed = False
+        monkeypatch.setattr(game, "launch_url", launch)
+        monkeypatch.setattr(game.screen, "locate", lambda: window)
+        return game
+    return make
 
 
-def test_a_server_that_opens_no_window_costs_little(make_game, monkeypatch):
-    game = make_game(Config())
-    monkeypatch.setattr(game, "close_roblox", lambda: None)
-    monkeypatch.setattr(game, "launch_url", lambda url: None)
-    monkeypatch.setattr(game.screen, "locate", lambda: False)
-    start = game.control.now()
-    assert not game.join_server("abc", 60) and game.control.now() - start < 40
+def test_switches_server_without_closing_roblox(hopper, clock):
+    game = hopper(lambda t, closed: "game" if t < 1 or t > 4 else "loading")
+    start = clock.t
+    assert game.join_server("abc", 30)
+    assert [closed for _, closed in game.opened] == [False] and clock.t - start < 5
+
+
+def test_closes_roblox_when_it_does_not_take_the_link(hopper):
+    game = hopper(lambda t, closed: "game" if not closed or t > 4 else "loading")
+    assert game.join_server("abc", 30) and game.join_server("def", 30)
+    # Tried once the quick way, and never again.
+    assert [closed for _, closed in game.opened] == [False, True, True]
+
+
+@pytest.mark.parametrize("screen", ["loading", "error"])
+def test_gives_up_on_a_server_that_does_not_load(hopper, clock, screen):
+    game, start = hopper(lambda t, closed: screen), clock.t
+    assert not game.join_server("abc", 30) and clock.t - start < 35
+    assert not game.join_server("def", 30) and game.opened[-1][1]   # not in a game: closed first
+
+
+def test_a_server_that_opens_no_window_costs_little(hopper, clock):
+    game, start = hopper(lambda t, closed: "error", window=False), clock.t
+    game._switches = False
+    assert not game.join_server("abc", 30) and clock.t - start < 22
+
+
+@pytest.mark.parametrize("colour,night", [((57, 155, 71), False), ((23, 72, 31), True), ((60, 60, 60), False)])
+def test_day_is_seen_at_once_and_night_by_the_ground(make_game, clock, colour, night):
+    game, start = make_game(Config(), frame_fn=lambda: np.full((H, W, 3), colour, np.uint8)), clock.t
+    assert game.night() is night
+    assert night or colour[1] < 100 or clock.t == start
 
 
 def test_can_be_tried_by_itself():
