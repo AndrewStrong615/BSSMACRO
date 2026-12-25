@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from bssmacro import planting
-from bssmacro.config import Config, NectarGoal, PlanterTrack
+from bssmacro.config import Config, FieldSlot, NectarGoal, PlanterTrack
 from bssmacro.core import letters, messages, pictures, vision
 from bssmacro.core.nectar import draw_nectar, read_nectars
 from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
@@ -140,7 +140,7 @@ def test_automatic_never_harvests_what_it_just_placed(goal):
                 hours = planting.grow_hours(cfg, planter, field, have, goal)
                 planted = planting.Plan(planter, field, hours).planted(0)
                 garden = planting.Garden([planted, None, None])
-                assert planting.overfull(cfg, garden, {nectar: have}) == []
+                assert planting.early(cfg, garden, {nectar: have}) == []
                 assert have + planted.percent <= planting.OVERFULL + 0.1
 
 
@@ -154,6 +154,50 @@ def test_three_nectars_hold_near_their_goals():
         for other in bars:
             if other is not bar and other.start < bar.end and bar.start < other.end:
                 assert other.planter != bar.planter and other.field != bar.field
+
+
+def test_plants_where_we_gather():
+    """Natro's "Gather Field Nectar Sipping"."""
+    cfg, gather = settings(satisfying=70, motivating=80), Config().gather
+    gather.fields = [FieldSlot("pineapple"), FieldSlot("coconut")]
+    assert planting.gathered(cfg, gather) == ()
+    cfg.where_gathering = True
+    here = planting.gathered(cfg, gather)
+    assert here == ("pineapple", "coconut")
+    gather.rotate_fields = False
+    assert planting.gathered(cfg, gather) == ("pineapple",)
+
+    cfg.allowed_fields["pineapple"] = False                 # as in Natro, it doesn't matter
+    garden = planting.Garden(last_field={"satisfying": "pineapple"})
+    first = planting.choose(cfg, garden, {}, here=here)
+    assert first.field == "pineapple"
+    garden.put(0, first.planted(0))
+    assert planting.early(cfg, garden, {}, here) == []
+    second = planting.choose(cfg, garden, {}, here=here)
+    assert second.nectar == "motivating"                    # not gathered in: any allowed field
+    garden.put(1, second.planted(0))
+    garden.put(2, planting.Plan("candy", "sunflower", 4).planted(0))
+    assert planting.early(cfg, garden, {}, here) == [2]     # that nectar belongs in pineapple
+    cfg.harvest = "full"
+    assert planting.early(cfg, garden, {}, here) == []
+    cfg.harvest = "auto"
+    bars, _ = planting.forecast(cfg, garden, {}, 0, 48, here=here)
+    assert {b.field for b in bars if b.start and b.field in NECTAR_FIELDS["satisfying"]} \
+        == {"pineapple"}
+
+
+def test_moves_a_planter_to_the_field_we_gather_in(world):
+    cfg = settings(satisfying=70)
+    cfg.build_nectars = 1
+    cfg.allowed_fields["pineapple"] = False
+    w, task = world(cfg), PlanterTask()
+    w.game.cfg.gather.fields = [FieldSlot("pineapple")]
+    task.run(w.game)
+    assert list(w.fields) == ["sunflower"] and not task.due(w.game)
+    cfg.where_gathering = True
+    assert task.due(w.game)
+    task.run(w.game)
+    assert list(w.fields) == ["pineapple"] and not task.due(w.game)
 
 
 def test_says_what_is_wrong_with_the_settings():
@@ -379,7 +423,7 @@ def test_a_planter_that_is_not_fully_grown_is_left(world, clock):
 
 
 @pytest.mark.parametrize("on", [True, False])
-def test_brings_every_planter_home(world, on):
+def test_brings_every_planter_home(world, on, caplog):
     w = world(settings(motivating=80, satisfying=60, refreshing=60))
     w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
     w.game.cfg.planters.harvest = "full"        # would ask before it takes an ungrown one
@@ -388,7 +432,10 @@ def test_brings_every_planter_home(world, on):
     assert len(w.fields) == 3 and not task.due(w.game)
     w.game.cfg.planters.bring_home, w.game.cfg.planters.enabled = True, on
     assert task.enabled(w.game) and task.due(w.game) and task.interrupts_gather
-    task.run(w.game)
+    with caplog.at_level("INFO"):
+        task.run(w.game)
+    assert caplog.text.count("Harvested the ") == 3
+    assert "No planters are out any more" in caplog.text
     assert not w.fields and sorted(w.bag) == ["candy", "pesticide", "tacky"]
     assert not task.enabled(w.game) and not task.interrupts_gather
 

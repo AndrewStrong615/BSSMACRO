@@ -146,12 +146,14 @@ def test_walks_through_the_field_if_the_bee_does_not_come_out(below):
     assert w.trips == ["spider"] and killed(w) == 1
 
 
-def test_a_health_bar_where_we_saw_the_bee_is_the_bees(below, monkeypatch):
+@pytest.mark.parametrize("field,kills", [("pepper", 1), ("rose", 0)])
+def test_a_health_bar_after_seeing_the_bee_counts_only_where_no_other_mob_comes(
+        below, monkeypatch, field, kills):
     monkeypatch.setattr(mobs, "is_mobs", lambda frame, bar: True)
-    w = below({"0": "rose"}, servers=0, hides=0.0)
+    w = below({"0": field}, servers=0, hides=0.0)
     w.silent = True                     # no sign in the chat
     w.task.run(w.game)
-    assert not w.trips and killed(w) == 1
+    assert killed(w) == kills
 
 
 def test_searches_as_natro_does_without_shift_lock_or_a_detector(below, monkeypatch):
@@ -258,7 +260,7 @@ def test_a_bee_that_attacks_in_another_field_is_looked_for_there(world):
     assert w.trips == ["pepper", "mountain top", "rose", "cactus"] and killed(w) == 1
 
 
-@pytest.mark.parametrize("field,kills", [("pepper", 1), ("cactus", 1), ("spider", 0)])
+@pytest.mark.parametrize("field,kills", [("pepper", 1), ("cactus", 0), ("spider", 0)])
 def test_without_the_chat_it_goes_by_the_health_bar_where_only_the_bee_has_one(world, monkeypatch, field, kills):
     monkeypatch.setattr(mobs, "is_mobs", lambda frame, bar: True)
     w = world({"0": field}, servers=0)
@@ -332,6 +334,7 @@ def hopper(make_game, monkeypatch, clock):
             "game": draw_backpack(blank_frame(), 0),
             "loading": np.full((H, W, 3), vision.LOADING_BLUE, np.uint8),
             "error": np.full((H, W, 3), 57, np.uint8),
+            "minimized": np.zeros((0, 0, 3), np.uint8),
         }[show(clock.t - game.opened[-1][0], game.opened[-1][1]) if game.opened else "game"])
         game.opened, game.closed = [], False
         monkeypatch.setattr(game, "close_roblox", lambda: setattr(game, "closed", True))
@@ -360,17 +363,25 @@ def test_closes_roblox_when_it_does_not_take_the_link(hopper):
     assert [closed for _, closed in game.opened] == [False, True, True]
 
 
-@pytest.mark.parametrize("screen", ["loading", "error"])
+def keeper(grab):
+    """As a live try keeps its film."""
+    screen = type("Screen", (), {"grab": staticmethod(grab)})()
+    rounds.Film().watch(screen)
+    return screen.grab
+
+
+@pytest.mark.parametrize("screen", ["loading", "error", "minimized"])
 def test_gives_up_on_a_server_that_does_not_load(hopper, clock, screen):
     game, start = hopper(lambda t, closed: screen), clock.t
-    assert not game.join_server("abc", 30) and clock.t - start < 35
+    game.screen.grab = keeper(game.screen.grab)
+    assert not game.join_server("abc", 30) and clock.t - start < 38
     assert not game.join_server("def", 30) and game.opened[-1][1]   # not in a game: closed first
 
 
 def test_a_server_that_opens_no_window_costs_little(hopper, clock):
     game, start = hopper(lambda t, closed: "error", window=False), clock.t
     game._switches = False
-    assert not game.join_server("abc", 30) and clock.t - start < 22
+    assert not game.join_server("abc", 30) and clock.t - start < 32
 
 
 @pytest.mark.parametrize("colour,night", [((57, 155, 71), False), ((23, 72, 31), True), ((60, 60, 60), False)])

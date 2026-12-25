@@ -22,6 +22,10 @@ class Task:
         """Return True when the task should run now."""
         raise NotImplementedError
 
+    def interrupts(self, game: "Game") -> bool:
+        """Whether a gather trip ends early for this task."""
+        return self.interrupts_gather
+
     def run(self, game: "Game") -> None:
         raise NotImplementedError
 

@@ -43,14 +43,16 @@ LIST_SECONDS = 120.0        # the list of servers is out of date after that
 PAGES = 8                   # of 100 servers, to look through in one go
 ENOUGH = 10                 # servers of the right size on a page
 LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another field
-BY_BAR = ("pepper", "cactus")       # no other mob lives there: a health bar is the bee's
+# No other mob comes there: a health bar is the bee's. In Cactus it was a Werewolf's,
+# and got counted as a kill (live, Dec 25).
+BY_BAR = ("pepper",)
 HOME_TRIES = 5              # servers, to find a free hive at the end
 
 
 class Area(NamedTuple):
     """How Natro searches a field, in tiles from where the route ends."""
 
-    bees: int       # with no more than this we can't get in
+    bees: int       # needed to get in
     lanes: int      # there and back again
     across: float
     down: float     # from lane to lane
@@ -127,7 +129,6 @@ class VicHopTask(Task):
         self._found = False                 # it's attacking
         self._announced = False             # and the chat said so
         self._locked = False                # shift lock is on
-        self._spotted = None                # the field where we saw it from below
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.vichop.enabled
@@ -235,15 +236,14 @@ class VicHopTask(Task):
         """"killed", "gone" (someone else did), "not found", "lost" (it attacked,
         but we didn't meet it) or "too long"."""
         self._found = self._announced = False
-        self._spotted = None
         self._chat = float("-inf")
         self._end = game.control.now() + NIGHT_SECONDS
         bees = game.cfg.character.hive_bees
         fields = [name for name, area in AREAS.items()
-                  if name in game.cfg.vichop.fields and area.bees < bees]
+                  if name in game.cfg.vichop.fields and area.bees <= bees]
         dead = False
         # The walk goes through the gate to Pepper, whichever fields we want.
-        if AREAS["pepper"].bees < bees and set(fields) & set(vicpaths.APPROACH):
+        if AREAS["pepper"].bees <= bees and set(fields) & set(vicpaths.APPROACH):
             try:
                 dead, fields = self.hunt_below(game, fields)
             except RouteError as exc:
@@ -302,14 +302,13 @@ class VicHopTask(Task):
                     log.info("Nothing below any field, after %.0f s.", game.control.now() - start)
                     return False, []
                 log.info("The Vicious Bee is in %s, seen after %.0f s.", name, game.control.now() - start)
-                self._spotted = name
                 self.follow(game, vicpaths.APPROACH[name])
         finally:
             self.lock(game, False)
         says = chat_says(frame := self.look(game))
         keep(game, frame, f"vicious_{says}_{name}")
         self._announced = says == "found"
-        self._found = self._announced or self.bar(frame)
+        self._found = self._announced or (name in BY_BAR and self.bar(frame))
         dead = says == "dead" or (self._found and self.fight(game, name) == "dead")
         return dead, [name]
 
@@ -407,7 +406,7 @@ class VicHopTask(Task):
                     noted = True
                     log.info("A health bar in %s, but nothing in the chat.", name)
                     keep(game, frame, f"bar_without_chat_{name}")
-                    if name in BY_BAR or name == self._spotted:
+                    if name in BY_BAR:
                         self._found = True
                         break
             else:

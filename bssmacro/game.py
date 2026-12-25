@@ -41,6 +41,7 @@ from .core.routes import (
 )
 from .core.screen import Rect, Screen
 from .core.trail import Trail
+from .questdata import Quest
 from .state import State
 from .stats import Stats
 from .webhook import Webhook
@@ -102,8 +103,11 @@ class Game:
     # boost_until (control time). See BoosterTask.
     boosted_field: str | None = None
     boost_until: float = 0.0
-    # The field the quest book says to gather in next (QuestBookTask).
+    # What the quest log says (QuestLogTask): our quests by giver, or None if it
+    # wasn't read; the field to gather in next; and the timers of what else they need.
+    quests: dict[str, Quest] | None = None
     quest_field: str | None = None
+    quest_timers: set[str] = field(default_factory=set)
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
@@ -1115,6 +1119,8 @@ class Game:
             if not self.screen.locate():
                 continue
             frame = self.grab()
+            if not frame.size:
+                continue
             if vision.is_disconnected(frame):
                 log.info("That server didn't let us in.")
                 return False
@@ -1129,6 +1135,8 @@ class Game:
     def _in_game(self, frame: np.ndarray | None = None) -> bool:
         """The pollen counter is there once we're in the game."""
         frame = self.grab() if frame is None else frame
+        if not frame.size:          # the window is minimized (live, Dec 25)
+            return False
         return not vision.game_loading(frame) and vision.backpack_percent(
             frame, self.cfg.capture.backpack_offset) is not None
 
@@ -1371,7 +1379,7 @@ def private_link_code(link: str) -> str | None:
 
 # For Roblox to open when hopping. Live (Dec 25) the game had loaded 13 to 23 s after
 # the launch; twice no window came at all, and we waited 90 s for it.
-WINDOW_SECONDS = 15.0
+WINDOW_SECONDS = 25.0
 SWITCH_SECONDS = 6.0        # for a running game to leave the old server
 HOP_LOOK = 0.25             # s between looks meanwhile
 # How light the picture is: 0.47 to 0.58 in three by day, 0.22 and 0.28 in two by night.

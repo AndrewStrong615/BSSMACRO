@@ -75,6 +75,13 @@ def test_tells_a_ripe_planter_from_a_mob_by_hp(scale):
         assert mobs.is_mobs(cut, mobs.health_bars(cut)[0]) is mob
 
 
+def test_a_bar_too_narrow_for_its_words_is_nothing():
+    """It crashed two bug runs (live, Dec 25)."""
+    frame = blank_frame(value=10)
+    frame[100:140, 50:80] = mobs.HEALTH
+    assert mobs.is_mobs(frame, mobs.Bar(50, 100, 30, 40, 100.0)) is False
+
+
 def test_finds_a_plain_block():
     frame = blank_frame(value=10)
     frame[100:125, 50:75] = (130, 140, 140)

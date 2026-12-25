@@ -27,7 +27,7 @@ from pathlib import Path
 # Natro only reads the last two chances left: "1" is in "10" too.
 UNUSED = re.compile(r"Chances[3-8]")
 GENERAL = {"e_button", "dialog", "yes", "no", "itemmenu", "questlog", "beemenu",
-           "badgelist", "settingsmenu", "shopmenu"}
+           "badgelist", "settingsmenu", "shopmenu", "feed"}
 BLENDER = {"EndCraftG", "EndCraftR", "CancelCraft", "CloseGUI", "NoItems"}
 FILES = ("3Planters.PNG", "planteralready.PNG", "standing.png")
 RENAMED = {"BLove.PNG": "baby_love", "king.png": "news_king", "crab.png": "news_crab",
@@ -50,7 +50,7 @@ def name_of(folder: str, table: str, keys: list[str]) -> str | None:
         return f"blender_{key[:-1]}" if re.fullmatch(r"[A-Z]\w+B", key) else None
     if folder == "inventory":
         return key if key == "item" else f"bag_{key}" \
-            if key == "Gumdrops" or "Planter" in key else None
+            if key in ("Gumdrops", "Blueberry", "Strawberry") or "Planter" in key else None
     if folder == "kill":
         return f"vicious_{keys[1]}{key}" if keys[0] == "viciousbee" else None
     if UNUSED.fullmatch(key):

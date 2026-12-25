@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import Config, FieldSlot
+from ..questdata import GIVERS, Quest
 from . import theme as T
 from . import widgets as W
 from .forms import Form, ListForm, label_for
@@ -67,6 +68,43 @@ class SettingsPage(Page):
 
     def commit(self) -> None:
         self.form.commit()
+
+
+# ------------------------------------------------------------------- quests
+class QuestsPage(SettingsPage):
+    """The settings, under what the quest log said when it was last read."""
+
+    def __init__(self, app, parent, *args):
+        super().__init__(app, parent, *args)
+        form = self.form.frame
+        self.now = W.Card(form.master, padding=14)
+        self.now.pack(fill="x", pady=(0, 14), before=form)
+        self._shown: list[str] | None = None
+
+    def refresh(self) -> None:
+        game = getattr(self.app.engine, "game", None) if self.app.engine else None
+        lines = quest_lines(game.quests if game else None)
+        if lines == self._shown:
+            return
+        self._shown = lines
+        for child in self.now.winfo_children():
+            child.destroy()
+        W.caps(self.now, "Your quests now").pack(fill="x", pady=(0, 6))
+        for line in lines:
+            W.label(self.now, line, fg=T.MUTED if line.startswith("   ") else T.TEXT).pack(fill="x")
+
+
+def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
+    if not quests:
+        return ["Switch on the givers you want below. What their quests ask shows here "
+                "while the macro runs."]
+    out = []
+    for giver, quest in quests.items():
+        out.append(f"{nice(giver.replace('_', ' '))}: {nice(quest.name)}"
+                   + (" · done, handing it in" if quest.finished else ""))
+        out += [f"   {'✓' if o.done else '○'}  {str(o)[:1].upper()}{str(o)[1:]}"
+                for o in quest.objectives]
+    return out
 
 
 # --------------------------------------------------------------------- home
@@ -597,7 +635,7 @@ def _enabled_extras(cfg: Config) -> list[str]:
     if cfg.planters.enabled:
         out.append("Planters")
     quests = [label_for(k).replace(" bee", "").replace(" bear", "")
-              for k, v in vars(cfg.quests).items() if v is True]
+              for k in GIVERS if getattr(cfg.quests, k)]
     if quests:
         out.append("Quests: " + ", ".join(quests))
     if cfg.vichop.enabled:

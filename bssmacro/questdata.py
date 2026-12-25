@@ -1,0 +1,255 @@
+"""The quests we can do: who gives them, and what each one asks.
+
+The quest log only shows a quest's name and a bar per objective, so the name
+tells most. What each quest asks is Natro Macro's list (GPL-3.0, nm_PolarBear and
+the others), from the top bar down. Quests that aren't on it, and those of the
+Brown Bear, who makes them up, are understood by their words.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher, get_close_matches
+
+from . import constants
+
+# In Natro's order: whose quests are followed first.
+GIVERS = ["polar_bear", "black_bear", "bucko_bee", "riley_bee", "brown_bear", "honey_bee"]
+
+HOUR = 3600
+# These two only have a new quest an hour after the last one (nm_BlackQuest, nm_BrownQuest).
+NEXT_QUEST: dict[str, int] = {"black_bear": HOUR, "brown_bear": HOUR}
+
+QUESTS: dict[str, dict[str, str]] = {
+    "polar_bear": {
+        "aromatic pie": "collect rose, collect pine tree, kill mantis, kill ladybug",
+        "beetle brew": "collect pineapple, collect dandelion, kill ladybug, kill rhino beetle",
+        "candied beetles": "collect strawberry, collect blue flower, kill rhino beetle",
+        "exotic salad": "collect cactus, collect rose, collect blue flower, collect clover",
+        "extreme stir-fry": "collect cactus, collect bamboo, collect dandelion, kill spider, "
+            "kill scorpion, kill werewolf",
+        "high protein": "collect sunflower, kill mantis, kill scorpion, kill spider",
+        "ladybug poppers": "collect blue flower, kill ladybug",
+        "mantis meatballs": "collect pine tree, kill mantis",
+        "prickly pears": "collect cactus",
+        "pumpkin pie": "collect pumpkin, collect sunflower, kill mantis",
+        "scorpion salad": "collect rose, kill scorpion",
+        "spiced kebab": "collect clover, collect bamboo, kill werewolf",
+        "spider pot-pie": "collect mushroom, kill spider",
+        "spooky stew": "collect spider, collect mushroom, kill spider, kill werewolf",
+        "strawberry skewers": "collect strawberry, collect bamboo, kill scorpion",
+        "teriyaki jerky": "collect pineapple, collect spider, kill werewolf",
+        "thick smoothie": "collect strawberry, collect pumpkin",
+        "trail mix": "collect sunflower, collect pineapple",
+        "petal tabbouleh": "collect pineapple, collect strawberry, kill rhino beetle",
+        "mashed blooms": "collect pumpkin, collect spider, collect bamboo, kill spider",
+    },
+    "black_bear": {
+        "just white": "collect white",
+        "just red": "collect red",
+        "just blue": "collect blue",
+        "a bit of both": "collect red, collect blue",
+        "any pollen": "collect any",
+        "the whole lot": "collect red, collect blue, collect white",
+        "between the bamboo": "collect blue, collect bamboo",
+        "play in the pumpkins": "collect white, collect pumpkin",
+        "plundering pineapples": "collect any, collect pineapple",
+        "stroll in the strawberries": "collect red, collect strawberry",
+        "mid-level mission": "collect spider, collect strawberry, collect bamboo",
+        "blue flower bliss": "collect blue flower",
+        "delve into dandelions": "collect dandelion",
+        "fun in the sunflowers": "collect sunflower",
+        "mission for mushrooms": "collect mushroom",
+        "leisurely lowlands": "collect sunflower, collect dandelion, "
+            "collect mushroom, collect blue flower",
+        "triple trek": "collect mountain top, collect pepper, collect coconut",
+        "pepper patrol": "collect pepper",
+    },
+    "bucko_bee": {
+        "abilities": "collect any",
+        "bamboo": "collect bamboo",
+        "bombard": "collect any, kill rhino beetle, ants, ants",
+        "booster": "collect any, boost blue",
+        "clean-up": "collect blue flower, collect bamboo, collect pine tree",
+        "extraction": "collect clover, collect cactus, collect pumpkin",
+        "flowers": "collect blue flower",
+        "goo": "collect blue",
+        "medley": "collect any, collect bamboo, collect pine tree",
+        "picnic": "collect blue flower, collect blue, feed blueberry, ants, ants",
+        "pine trees": "collect pine tree",
+        "pollen": "collect blue",
+        "scavenge": "collect blue, collect any, collect blue",
+        "skirmish": "collect blue flower, kill rhino beetle",
+        "tango": "collect blue, collect any, kill mantis",
+        "tour": "collect blue flower, collect bamboo, collect pine tree, "
+            "kill rhino beetle, kill mantis",
+        "petals": "collect pine tree, collect clover, collect pineapple",
+    },
+    "riley_bee": {
+        "abilities": "collect any",
+        "booster": "collect any, boost red",
+        "clean-up": "collect mushroom, collect strawberry, collect rose",
+        "extraction": "collect clover, collect cactus, collect pumpkin",
+        "goo": "collect red",
+        "medley": "collect any, collect strawberry, collect rose",
+        "mushrooms": "collect mushroom",
+        "picnic": "collect mushroom, collect strawberry, feed strawberry, ants",
+        "pollen": "collect red",
+        "rampage": "kill all, kill ladybug, ants",
+        "roses": "collect rose",
+        "scavenge": "collect red, collect any, collect strawberry",
+        "skirmish": "collect mushroom, kill ladybug",
+        "strawberries": "collect strawberry",
+        "tango": "collect red, collect any, kill scorpion",
+        "tour": "collect mushroom, collect strawberry, collect rose, kill ladybug, kill scorpion",
+        "petals": "collect strawberry, collect clover, collect spider",
+    },
+    "honey_bee": {"honey hunt": "collect any"},
+}
+
+# How the Brown Bear shortens fields: "Brown Bear: Sun-Rose-Spide-Pump".
+SHORT_FIELDS: dict[str, str] = {
+    "sun": "sunflower", "sunf": "sunflower", "dand": "dandelion", "mush": "mushroom",
+    "bluf": "blue flower", "clove": "clover", "straw": "strawberry", "spide": "spider",
+    "bamb": "bamboo", "pinap": "pineapple", "stump": "stump", "cact": "cactus",
+    "pump": "pumpkin", "pine": "pine tree", "rose": "rose", "mount": "mountain top",
+    "pepp": "pepper", "coco": "coconut", "red": "red", "blue": "blue", "white": "white",
+}
+COLOURS = ("red", "blue", "white")
+# Where to gather a colour, by how many bees let us in there (Natro).
+COLOUR_FIELDS: dict[str, list[tuple[int, str]]] = {
+    "red": [(35, "pepper"), (15, "rose"), (5, "strawberry"), (0, "mushroom")],
+    "blue": [(15, "pine tree"), (5, "bamboo"), (0, "blue flower")],
+    "white": [(10, "pineapple"), (5, "spider"), (0, "sunflower")],
+}
+# Words in an objective that name a mob.
+MOB_WORDS = {"ladybug": "ladybug", "rhino": "rhino beetle", "mantis": "mantis",
+             "scorpion": "scorpion", "werewol": "werewolf", "spider": "spider"}
+FRUITS = {"blueberr": "blueberry", "strawberr": "strawberry"}
+
+
+@dataclass
+class Objective:
+    """``what`` is a field, a colour or "any" to collect; a mob or "all" to kill;
+    a booster's colour; or a fruit to feed the bees."""
+
+    do: str                     # collect, kill, ants, boost, feed or unknown
+    what: str = ""
+    done: bool = False
+    count: int | None = None    # how much to feed, if the bar says so
+    so_far: str = ""            # of bugs: "3/10"
+
+    def __str__(self) -> str:
+        what = "any pollen" if self.what == "any" else self.what
+        return {"collect": f"gather in {what}" if what in constants.FIELDS
+                else what if self.what == "any" else f"{what} pollen",
+                "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
+                        + (f" ({self.so_far})" if self.so_far else ""),
+                "ants": "ant challenge", "boost": f"use the {what} field booster",
+                "feed": f"feed {what}"}.get(self.do, "something we can't do")
+
+
+@dataclass
+class Quest:
+    giver: str
+    name: str
+    objectives: list[Objective] = field(default_factory=list)
+
+    @property
+    def finished(self) -> bool:
+        return all(o.done for o in self.objectives)
+
+    def left(self, do: str) -> list[Objective]:
+        return [o for o in self.objectives if o.do == do and not o.done]
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z\- ]", " ", (text or "").lower()).split())
+
+
+def read_title(text: str) -> tuple[str, str] | None:
+    """(giver, quest) for "Polar Bear: Aromatic Pie", read by OCR and so with a
+    letter wrong here and there. None for a quest of someone else."""
+    text = " ".join((text or "").split())
+    if not text:
+        return None
+    if SequenceMatcher(None, "honey hunt", _plain(text)[-10:]).ratio() > 0.8:
+        return "honey_bee", "honey hunt"
+    # Two words for who gives it, whether or not the colon was read.
+    words = re.sub(r"[:;.,]", " ", text).split()
+    who = _plain(" ".join(words[:2]))
+    known = {g.replace("_", " "): g for g in GIVERS}
+    near = get_close_matches(who, known, n=1, cutoff=0.75)
+    if not near:
+        return None
+    giver, rest = known[near[0]], _plain(" ".join(words[2:]))
+    names = QUESTS.get(giver, {})
+    quest = get_close_matches(rest, names, n=1, cutoff=0.7)
+    return giver, quest[0] if quest else rest
+
+
+def from_name(giver: str, name: str) -> list[Objective] | None:
+    """What a quest asks by its name alone, or None if that doesn't tell."""
+    asked = QUESTS.get(giver, {}).get(name)
+    if asked:
+        return [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
+    if giver != "brown_bear":
+        return None
+    out = []
+    for part in re.split(r"[\s\-]+", name):
+        if part == "solo" or not part:
+            continue
+        near = get_close_matches(part, SHORT_FIELDS, n=1, cutoff=0.7)
+        if not near:
+            return None
+        out.append(Objective("collect", SHORT_FIELDS[near[0]]))
+    return out or None
+
+
+def from_words(text: str) -> Objective:
+    """What a bar asks: "Collect 50,000 Pollen from the Sunflower Field.",
+    "Collect 250,000,000 Red Pollen.", "Defeat 3 Mantises.", "Feed 25 Blueberries"."""
+    t = " ".join((text or "").lower().split())
+    fruit = next((f for word, f in FRUITS.items() if word in t), None)
+    if "feed" in t and fruit:
+        return Objective("feed", fruit)
+    boost = re.search(r"\b(red|blue)\b.*\bboost", t)
+    if boost:
+        return Objective("boost", boost[1])
+    if re.search(r"\bants?\b", t):
+        return Objective("ants")
+    if re.search(r"\b(defeat|kill)", t):
+        mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
+        return Objective("kill", mob) if mob else Objective("unknown")
+    if "pollen" in t or "goo" in t.split():
+        for name in sorted(constants.FIELDS, key=len, reverse=True):
+            if name in t:
+                return Objective("collect", name)
+        colour = re.search(r"\b(red|blue|white)\b", t)
+        return Objective("collect", colour[1] if colour else "any")
+    return Objective("unknown")
+
+
+def so_far(text: str) -> str:
+    """"3/10" of "Defeat 10 Ladybugs. 3/10"."""
+    of = re.search(r"(\d+)\s*/\s*(\d+)", text or "")
+    return f"{of[1]}/{of[2]}" if of else ""
+
+
+def amount(text: str, most: int) -> int | None:
+    """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20."""
+    # Windows reads "380,000,000" as "380.000.OOO".
+    t = re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
+               .replace("O", "0").replace("o", "0"), text or "")
+    of = re.search(r"(\d+)\s*/\s*(\d+)", t)
+    if of:
+        left = int(of[2]) - int(of[1])
+    else:
+        first = re.search(r"\d+", t)
+        left = int(first[0]) if first else 0
+    return min(left, most) if left > 0 else None
+
+
+def colour_field(colour: str, bees: int) -> str:
+    return next(name for least, name in COLOUR_FIELDS[colour] if bees >= least)
