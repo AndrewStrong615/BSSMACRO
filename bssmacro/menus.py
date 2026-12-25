@@ -79,6 +79,12 @@ def prompt_refuses(frame: np.ndarray) -> bool:
 TIME_LEFT = re.compile(r"(?:(\d{1,2})\s*[:.]\s*)?(\d{1,2})\s*[:.]\s*(\d\d)(?!\d)")
 
 
+def says_full(text: str) -> bool:
+    """"You Already Have 10 or More Ant Passes" (live; red like a cooldown)."""
+    text = text.lower()
+    return "already have" in text or "or more" in text
+
+
 def says_wait(text: str) -> bool:
     """"Use the Wealth Clock (59:59)" (live), or the word itself."""
     return "cooldown" in text.lower() or time_left(text) is not None
