@@ -23,6 +23,7 @@ import subprocess
 import threading
 import time
 from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -66,7 +67,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
         slot.return_method = "walk"         # the walk home is part of the test
     cfg.gather.rotate_fields, cfg.gather.disable_gathering = True, False
     c = cfg.collect
-    for group in (c.dispensers, c.bug_runs, c.field_boosters, c.extras, c.memory_match, c.beesmas):
+    for group in (c.dispensers, c.bug_runs, c.bosses, c.field_boosters, c.extras, c.memory_match, c.beesmas):
         for name in group:
             group[name] = False
     c.blender, c.wind_shrine, c.ant_challenge = [], [], False
@@ -269,25 +270,40 @@ def play(cfg: Config, fields: list[str], laps: int = 3, minutes: float = 3.0,
 
 # ------------------------------------------------------ stops that aren't fields
 class StopFilm(Film):
-    """Also keeps whole pictures, in full size, of what pressing E brought up:
-    small ones are no use for finding a button in."""
+    """Also keeps whole pictures, in full size, of what pressing E brought up and
+    of each stage of a boss fight: small ones are no use for finding a button in."""
 
     AFTER_E = (0.0, 0.7, 1.5, 3.0, 6.0)     # seconds
 
     def __init__(self, clock=time.time):
         super().__init__(clock)
         self.shots = deque(maxlen=400)      # over two minutes: a memory match takes long
-        self.whole: list[tuple[float, bytes]] = []
+        self.whole: list[tuple[float, Future[bytes]]] = []
         self._wanted: list[float] = []
+        # One takes about half a second to pack, too long to wait for in a fight.
+        self._packer = ThreadPoolExecutor(1, "stop film")
 
-    def listen(self, inp) -> None:
-        press = inp.press
+    @staticmethod
+    def _pack(frame) -> bytes:
+        return cv2.imencode(".png", frame[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+
+    def _note(self) -> None:
+        if len(self.whole) < 40:
+            self._wanted = [self.clock() + wait for wait in self.AFTER_E]
+
+    def listen(self, game) -> None:
+        press, status = game.inp.press, game.status
 
         def press_and_note(key, *args, **kwargs):
-            if key == "e" and len(self.whole) < 40:
-                self._wanted = [self.clock() + wait for wait in self.AFTER_E]
+            if key == "e":
+                self._note()
             return press(key, *args, **kwargs)
-        inp.press = press_and_note
+
+        def status_and_note(text):
+            if text.startswith(("Searching", "Fighting", "Looting")):
+                self._note()
+            return status(text)
+        game.inp.press, game.status = press_and_note, status_and_note
 
     def offer(self, frame) -> None:
         super().offer(frame)
@@ -295,15 +311,13 @@ class StopFilm(Film):
         if cv2 is None or not self._wanted or now < self._wanted[0]:
             return
         self._wanted = [when for when in self._wanted if when > now]
-        ok, png = cv2.imencode(".png", frame[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1])
-        if ok:
-            self.whole.append((now, png.tobytes()))
+        self.whole.append((now, self._packer.submit(self._pack, frame)))
 
     def finish(self, folder: Path) -> None:
         """Save this stop's pictures and begin the next one's."""
         self.save(folder)
         for i, (_, png) in enumerate(self.whole):
-            (folder / f"full_{i:02d}.png").write_bytes(png)
+            (folder / f"full_{i:02d}.png").write_bytes(png.result())
         self.shots.clear()
         self.whole, self._wanted = [], []
 
@@ -318,6 +332,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
         for group, item, kind in ((cfg.collect.dispensers, name, "dispenser"),
                                   (cfg.collect.field_boosters, name, "booster"),
                                   (cfg.collect.extras, name, "collect"),
+                                  (cfg.collect.bosses, name, "mob"),
+                                  (cfg.collect.bug_runs, name, "mob"),
                                   (cfg.collect.beesmas, name,
                                    "memory" if board == "winter" else "collect"),
                                   (cfg.collect.memory_match, board, "memory")):
@@ -327,6 +343,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
         if giver in GIVERS:
             setattr(cfg.quests, giver, True)
             timers[name] = f"quest:{giver}"
+        if name == "mondo chick":       # he only comes at the top of the hour
+            cfg.collect.mondo, timers[name] = "kill", "mob:mondo chick"
         if name not in timers:
             raise ValueError(f"No such stop: {name}. The blender, wind shrine and sticker "
                              "machines use up items and can't be tried this way.")
@@ -363,21 +381,27 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
         before: dict[str, int] = {}
 
         def done(task) -> None:
-            name = task.name.removeprefix("quest: ")
+            what = task.name.removeprefix("quest: ")
             now = dict(engine.game.stats.counters)
             new = [k for k, n in now.items() if n > before.get(k, 0)]
             before.clear()
             before.update(now)
-            if results.get(name) != "not tried":
+            # A bug run goes for several of them at once.
+            tried = [name for name in getattr(task, "went_for", [what])
+                     if results.get(name) == "not tried"]
+            if not tried:
                 return
-            results[name] = ("missed" if "missed stops" in new else
-                             "failed" if any(k.endswith("(failed)") for k in new) else
-                             "looked" if f"looked at {name}" in new else
-                             "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
-                                           or k == f"memory {name.removesuffix(' memory match')}"
-                                           for k in new) else "nothing to do")
-            log.info("Stop %s: %s", name, results[name])
-            film.finish(folder / name.replace(" ", "_"))
+            for name in tried:
+                results[name] = (
+                    "used" if f"killed {name}" in new else
+                    "missed" if "missed stops" in new else
+                    "failed" if any(k.endswith("(failed)") for k in new) else
+                    "looked" if f"looked at {name}" in new else
+                    "used" if any(name.replace(" ", "_") in k.replace(" ", "_")
+                                  or k == f"memory {name.removesuffix(' memory match')}"
+                                  for k in new) else "nothing to do")
+                log.info("Stop %s: %s", name, results[name])
+            film.finish(folder / what.replace(" ", "_"))
             if "not tried" not in results.values():
                 engine.control.stop()
 
@@ -387,7 +411,7 @@ def play_stops(cfg: Config, names: list[str], minutes: float = 30.0, folder: Pat
         if look:
             engine.game.only_look.update(names)
         film.watch(engine.game.screen)
-        film.listen(engine.game.inp)
+        film.listen(engine.game)
         try:
             engine.thread.join(minutes * 60)
         finally:

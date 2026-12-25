@@ -102,9 +102,11 @@ def required_routes(cfg: Config) -> list[str]:
     names += [f"booster_{b}" for b, on in cfg.collect.field_boosters.items() if on]
     names += [f"memory_{m}" for m, on in cfg.collect.memory_match.items() if on]
     names += [f"collect_{e}" for e, on in cfg.collect.extras.items() if on]
-    for mob, on in cfg.collect.bug_runs.items():
-        if on:
-            names += [f"hive_to_{f}" for f in constants.BUG_FIELDS[mob]]
+    from .tasks.bosses import BOSSES
+    from .tasks.bugs import SPOTS
+    names += [f"hive_to_{spot.field}" for spot in SPOTS
+              if any(cfg.collect.bug_runs.get(mob) for mob in spot.mobs)]
+    names += [boss.route for boss in BOSSES if cfg.collect.bosses.get(boss.boss)]
     if cfg.planters.enabled:
         pl = cfg.planters
         names += [f"planter_{t.field}" for c in pl.cycles for t in c.tracks] \

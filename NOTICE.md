@@ -11,7 +11,7 @@ in the original files). `tools/port_natro_paths.py` does the conversion and
 can be re-run on newer Natro paths.
 
 The pictures in `bssmacro/core/pictures/` (buttons, menus, items) are Natro
-Macro's too, cut out by `tools/port_natro_pictures.py`. `bssmacro/menus.py`,
+Macro's too, cut out by `tools/port_natro_pictures.py`, except `bar_hp.png`. `bssmacro/menus.py`,
 `bssmacro/tasks/memory.py` and `bssmacro/tasks/machines.py` follow how Natro
 plays the game's windows; its memory match player is by OfficerAC.
 

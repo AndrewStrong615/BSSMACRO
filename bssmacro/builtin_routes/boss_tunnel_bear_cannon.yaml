@@ -1,0 +1,29 @@
+# Ported by hand from Natro Macro's nm_Bugrun ("natro_macro.ahk", MoveMethod cannon)
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team.
+name: boss_tunnel bear_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- {sleep: 1000}
+- down: [a]
+- {sleep: 100}
+- {press: space, times: 2}
+- {sleep: 900}
+- up: [a]
+- {sleep: 6000}
+- go: [w, a]
+  tiles: 10
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 15
+- go: [s]
+  tiles: 10
+- {sleep: 3000}
+- {turn: 4}
+- {press: pageup, times: 3}

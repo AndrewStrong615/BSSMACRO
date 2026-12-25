@@ -10,16 +10,17 @@ import logging
 from typing import TYPE_CHECKING
 
 from . import constants
+from .core import priority
 from .tasks.base import Task
+from .tasks.bosses import BOSSES
+from .tasks.bugs import BugRunTask, MondoTask
 from .tasks.collect import (
     AntPassTask,
     BeesmasTask,
     BoosterTask,
-    BugRunTask,
     DispenserTask,
     ExtraTask,
     GlueTask,
-    MondoTask,
 )
 from .tasks.gather import GatherTask
 from .tasks.machines import (
@@ -56,7 +57,8 @@ def default_tasks(game: "Game") -> list[Task]:
     tasks += [BlenderTask(), WindShrineTask(), StickerPrinterTask(), StickerStackTask()]
     tasks += [QuestTask(giver) for giver in GIVERS]
     tasks.append(QuestBookTask())
-    tasks += [BugRunTask(mob) for mob in constants.BUG_FIELDS]
+    tasks.append(BugRunTask())
+    tasks += [boss() for boss in BOSSES]
     tasks.append(GatherTask())
     return sorted(tasks, key=lambda t: t.priority)
 
@@ -104,5 +106,8 @@ class Scheduler:
             self.game.control.sleep(1.0)
             return None
         log.debug("Running %s", task)
-        task.run(self.game)
+        # At normal priority single looks at the screen took seconds on andrew's PC:
+        # in the field, and in front of bosses, which don't wait (live, Dec 24).
+        with priority.above_normal():
+            task.run(self.game)
         return task

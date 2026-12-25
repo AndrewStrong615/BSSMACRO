@@ -1,0 +1,109 @@
+# Ported by hand from Natro Macro's nm_Bugrun ("natro_macro.ahk", MoveMethod cannon)
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team.
+name: boss_commando chick_cannon
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- {cannon: true}
+- down: [e]
+- {sleep: 100}
+- up: [e]
+- {sleep: 400}
+- down: [a, w]
+- {sleep: 1050}
+- {press: space, times: 2}
+- {sleep: 5850}
+- up: [w]
+- {sleep: 750}
+- {press: space}
+- {turn: -2}
+- {sleep: 1500}
+- up: [a]
+- go: [s]
+  tiles: 4
+- go: [a]
+  tiles: 4.5
+- go: [a]
+  tiles: 10
+- {sleep: 50}
+- go: [d]
+  tiles: 6
+- {sleep: 50}
+- go: [a]
+  tiles: 2
+- {sleep: 50}
+- go: [w]
+  tiles: 7
+- {sleep: 750}
+- if: walkspeed < 34
+  then:
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 5.5
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 6
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 6
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 6
+  - {sleep: 750}
+  else:
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 4.5
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 5
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 5
+  - {sleep: 750}
+  - down: [space]
+  - {sleep: 50}
+  - up: [space]
+  - go: [w]
+    tiles: 5
+  - {sleep: 750}
+- go: [w]
+  tiles: 1
+- down: [space]
+- {sleep: 50}
+- up: [space]
+- go: [w]
+  tiles: 6
+- {sleep: 750}
+- go: [w]
+  tiles: 5
+- {sleep: 50}
+- go: [s]
+  tiles: 9
+- {sleep: 4000}
+- down: [space]
+- {sleep: 50}
+- up: [space]
+- go: [s]
+  tiles: 0.5
+- {sleep: 1500}

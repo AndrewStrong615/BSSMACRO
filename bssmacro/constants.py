@@ -67,14 +67,14 @@ DISPENSER_COOLDOWNS: dict[str, int] = {
     "ant pass dispenser":  2 * 60 * 60,
 }
 
-# Mob respawn cooldowns (seconds) for bug runs. Also approximate.
+# Seconds until a mob is back; for the bugs half a minute more, as Natro.
 MOB_COOLDOWNS: dict[str, int] = {
-    "ladybug":  5 * 60,      # strawberry, mushroom, clover
-    "rhino beetle": 5 * 60,  # blue flower, clover, bamboo
-    "spider":   30 * 60,     # spider field
-    "mantis":   20 * 60,     # pineapple, pine tree
-    "scorpion": 20 * 60,     # rose
-    "werewolf": 60 * 60,     # cactus, pumpkin, pine tree
+    "ladybug": 330,
+    "rhino beetle": 330,
+    "spider": 1830,
+    "mantis": 1230,
+    "scorpion": 1230,
+    "werewolf": 3630,
     "king beetle": 24 * 60 * 60,
     "tunnel bear": 48 * 60 * 60,
     "stump snail": 96 * 60 * 60,
@@ -82,14 +82,13 @@ MOB_COOLDOWNS: dict[str, int] = {
     "commando chick": 30 * 60,
 }
 
-BUG_FIELDS: dict[str, list[str]] = {
-    "ladybug": ["strawberry", "mushroom", "clover"],
-    "rhino beetle": ["blue flower", "clover", "bamboo"],
-    "spider": ["spider"],
-    "mantis": ["pineapple", "pine tree"],
-    "scorpion": ["rose"],
-    "werewolf": ["cactus"],
-}
+BOSSES = ("king beetle", "tunnel bear", "stump snail", "commando chick", "coconut crab")
+
+
+def mob_cooldown(mob: str, faster_percent: float = 0.0) -> float:
+    """Seconds until a mob is back, with that much off its respawn time."""
+    return MOB_COOLDOWNS[mob] * (1.0 - min(90.0, max(0.0, faster_percent)) / 100.0)
+
 
 # Fields where a Vicious Bee may spawn at night.
 VICIOUS_FIELDS = ["pepper", "mountain top", "rose", "cactus", "spider", "clover"]

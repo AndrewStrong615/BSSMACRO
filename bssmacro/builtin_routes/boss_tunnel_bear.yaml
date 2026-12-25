@@ -1,0 +1,49 @@
+# Ported by hand from Natro Macro's nm_Bugrun ("natro_macro.ahk", MoveMethod walk)
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team.
+name: boss_tunnel bear
+units: tiles
+start: hive
+steps:
+- {ramp: true}
+- go: [s, a]
+  tiles: 67.5
+- {turn: 4}
+- go: [w]
+  tiles: 23.5
+- go: [w, d]
+  tiles: 31.5
+- go: [d]
+  tiles: 10
+- {turn: 2}
+- go: [w]
+  tiles: 28
+- go: [a]
+  tiles: 13
+- go: [d]
+  tiles: 25
+- down: [space, w]
+- {tiles: 12}
+- up: [space, w]
+- {turn: -2}
+- go: [w]
+  tiles: 35
+- go: [d]
+  tiles: 25
+- go: [w]
+  tiles: 12
+- go: [d]
+  tiles: 3.5
+- {turn: 4}
+- go: [w]
+  tiles: 37
+- go: [w, a]
+  tiles: 10
+- go: [s]
+  tiles: 5
+- go: [d]
+  tiles: 15
+- go: [s]
+  tiles: 10
+- {sleep: 3000}
+- {turn: 4}
+- {press: pageup, times: 3}

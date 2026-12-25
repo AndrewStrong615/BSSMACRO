@@ -1,15 +1,12 @@
-"""Dispensers, field boosters, Beesmas stops and bug runs."""
+"""Dispensers, field boosters and Beesmas stops."""
 
 from __future__ import annotations
 
 import logging
-import time
 from typing import TYPE_CHECKING
 
 from .. import constants, menus
 from ..core import vision
-from ..core.patterns import build_pattern
-from .base import Task
 from .stops import TimedRouteTask, press_e, take, wait_for_prompt
 
 if TYPE_CHECKING:
@@ -223,91 +220,3 @@ class BeesmasTask(TimedRouteTask):
                 game.stats.add("collect honeystorm")
             game.state.mark("collect:honeystorm")
         sweep_storm(game)
-
-
-class MondoTask(Task):
-    """Mondo Chick lands on Mountain Top at the top of every hour: fight it
-    while dodging, then sweep up the loot."""
-
-    name = "mondo chick"
-    priority = 15
-    interrupts_gather = True
-
-    @staticmethod
-    def _hour(game: "Game") -> tuple[int, int]:
-        now = game.wall_clock()
-        return int(now // 3600), time.localtime(now).tm_min
-
-    def enabled(self, game: "Game") -> bool:
-        return (game.cfg.collect.mondo == "kill"
-                and game.routes.has("hive_to_mountain_top"))
-
-    def due(self, game: "Game") -> bool:
-        hour, minute = self._hour(game)
-        return (minute < game.cfg.collect.mondo_window_minutes
-                and game.state.data.get("mondo_hour") != hour)
-
-    def run(self, game: "Game") -> None:
-        hour, _ = self._hour(game)
-        game.state.data["mondo_hour"] = hour   # one try per hour, even if it fails
-        if not game.go_to_field("mountain top"):
-            return
-        game.status("Fighting Mondo Chick")
-        fight(game, "mountain top", game.cfg.collect.mondo_seconds)
-        collect_loot(game, "mountain top")
-        game.stats.add("mondo chick")
-        game.reset_character()
-
-
-class BugRunTask(Task):
-    """Visit each field a mob lives in, let the bees fight, grab the loot."""
-
-    priority = 40
-
-    def __init__(self, mob: str):
-        self.mob = mob
-        self.name = f"bug run: {mob}"
-
-    def enabled(self, game: "Game") -> bool:
-        if not game.cfg.collect.bug_runs.get(self.mob, False):
-            return False
-        return any(game.routes.has(f"hive_to_{f}") for f in constants.BUG_FIELDS[self.mob])
-
-    def due(self, game: "Game") -> bool:
-        return game.state.ready(f"mob:{self.mob}", constants.MOB_COOLDOWNS[self.mob])
-
-    def run(self, game: "Game") -> None:
-        c = game.cfg.collect
-        for field_name in constants.BUG_FIELDS[self.mob]:
-            if not game.routes.has(f"hive_to_{field_name}"):
-                continue
-            if not game.go_to_field(field_name):
-                continue
-            game.status(f"Killing {self.mob} in {field_name}")
-            fight(game, field_name, c.bug_kill_seconds)
-            if c.collect_loot:
-                collect_loot(game, field_name)
-            game.stats.add(f"killed {self.mob}")
-        game.state.mark(f"mob:{self.mob}")
-        game.reset_character()
-
-
-def fight(game: "Game", field_name: str, seconds: float) -> None:
-    """Keep moving in small circles and jumping so mobs miss while bees attack."""
-    size = constants.field_extent(field_name)
-    circle = build_pattern("orbit", size, width=1)
-    end = game.control.now() + seconds
-    while game.control.now() < end:
-        for x, z in circle:
-            game.mover.walk_to(x, z)
-            if game.control.now() >= end:
-                break
-        game.mover.jump()
-
-
-def collect_loot(game: "Game", field_name: str) -> None:
-    """Sweep the field once so dropped tokens get picked up."""
-    size = constants.field_extent(field_name)
-    for x, z in build_pattern("snake", size, width=2, size=0.8)[:12]:
-        game.mover.walk_to(x, z)
-    game.mover.walk_to(0, 0)
