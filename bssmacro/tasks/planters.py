@@ -29,6 +29,7 @@ PLACE_TRIES = 10                # planters and fields to try per visit
 LATER = 600.0                   # s until we try again after that
 NOT_READY = 600.0               # s until we look again at a planter that isn't fully grown
 UNKNOWN_FOR = 3600.0            # s to leave a field alone with a planter we didn't place
+OTHERS_FOR = 6 * 3600.0         # s to count on planters we didn't place still being out
 ASKS_FOR = 0.3                  # s it takes at most to ask about a planter still growing
 POPUPS = {"planteralready": "taken", "3Planters": "full", "standing": "missed"}
 
@@ -54,6 +55,8 @@ class PlanterTask(Task):
         self.missing: set[str] = set()
         self.taken: dict[str, float] = {}
         self.wait_until = float("-inf")
+        self.others = 0                         # planters out that we didn't place
+        self.others_until = float("-inf")
         self.wrong: list[str] = []              # what's wrong with the settings, once logged
         self.failed: dict[int, int] = {}        # harvest trips that failed, per cycle
 
@@ -98,6 +101,8 @@ class PlanterTask(Task):
         cfg, now = game.cfg.planters, game.control.now()
         taken = {f for f, until in self.taken.items() if now < until}
         free = [i for i, p in enumerate(garden.cycles) if p is None]
+        if now < self.others_until:
+            free = free[:max(0, len(free) - self.others)]       # they fill places too
         if cfg.mode == "manual":
             at = game.state.data.get("planter tracks", [0] * planting.CYCLES)
             for i in free:
@@ -149,12 +154,19 @@ class PlanterTask(Task):
                 log.warning("There's already a planter in %s that we didn't place.", plan.field)
                 self.taken[plan.field] = game.control.now() + UNKNOWN_FOR
             elif result == "full":
-                self.wait_until = game.control.now() + UNKNOWN_FOR
-                game.notify("Three planters are already out", "At least one of them wasn't placed "
-                            "by the macro. Pick it up so it can use that place.", "warn")
+                self.others = planting.CYCLES - len(garden.out)
+                self.others_until = game.control.now() + OTHERS_FOR
+                text = (f"{self.others} of them the macro didn't place. Pick up what you don't "
+                        "need out, so it can use that place.")
+                log.warning("Three planters are already out, and %s", text)
+                game.notify("Three planters are already out", text, "warn")
                 break
+            else:
+                log.info("Couldn't place the %s planter in %s: %s.", plan.planter, plan.field,
+                         "we weren't in the field" if result == "missed" else "no way there")
         else:
             self.wait_until = game.control.now() + LATER
+            log.warning("Couldn't place a planter in %d tries.", PLACE_TRIES)
             game.notify("Couldn't place a planter", f"Gave up after {PLACE_TRIES} tries; trying "
                         "again in 10 minutes.", "warn", screenshot=True)
         menus.close_menus(game)

@@ -239,7 +239,9 @@ class World:
             self.dialog = None
             self.pick_up()
         elif self.dragged:
-            if self.at in self.fields:
+            if len(self.fields) == 3:
+                self.popup = "full"
+            elif self.at in self.fields:
                 self.popup = "taken"
             else:
                 self.popup = None
@@ -316,6 +318,31 @@ def test_three_planters_already_out(world, monkeypatch):
     task.run(w.game)
     assert len(w.log) == 1 and not load_garden(w.game.state).out
     assert not task.due(w.game)
+
+
+def test_works_round_a_planter_someone_else_put_out(world, clock, caplog, monkeypatch):
+    """Live, Dec 24: with a candy planter still at stump, the third one was refused."""
+    w = world(settings(motivating=80, satisfying=60, refreshing=60),
+              bag=("pesticide", "tacky", "blue clay"))
+    w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
+    w.fields["stump"] = "candy", clock.t + 1000 * HOUR
+    monkeypatch.setattr(task_module, "OTHERS_FOR", 24 * HOUR)   # longer than ours take to grow
+    w.game.cfg.planters.allowed_fields["stump"] = False
+    task = PlanterTask()
+    task.run(w.game)
+    assert len(load_garden(w.game.state).out) == 2 and len(w.log) == 3
+    assert "Three planters are already out" in caplog.text
+    clock.t += HOUR
+    assert not task.due(w.game)                 # no more trips for nothing
+    clock.t = min(p.harvest_at for p in load_garden(w.game.state).out) + 1
+    w.log.clear()
+    task.run(w.game)
+    assert len(w.fields) == 3 and w.fields["stump"][0] == "candy"
+    assert len(w.log) == 3                      # harvest, loot, and one planter placed
+    del w.fields["stump"]                       # picked up by hand: noticed later
+    clock.t += task_module.OTHERS_FOR + 1
+    task.run(w.game)
+    assert len(load_garden(w.game.state).out) == 3
 
 
 def test_a_planter_that_is_not_fully_grown_is_left(world, clock):
