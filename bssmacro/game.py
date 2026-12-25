@@ -129,6 +129,7 @@ class Game:
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = 3
+        self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
         self.at_hive = False
         self.current_field: str | None = None
         self.last_convert = self.control.now()
@@ -288,6 +289,7 @@ class Game:
         # second longer each time. Live (lap 10, Dec 24) the game froze during
         # a reset, no hive showed either way we looked, and the walk to
         # Dandelion went into the hives behind us.
+        seen = False
         tries = min(self._resets, self.reset_tries)
         for attempt in range(1, tries + 1):
             self.status("Resetting to hive")
@@ -302,6 +304,7 @@ class Game:
             self.set_camera_pitch()
             if self.face_hive():
                 self._resets = self.reset_tries
+                seen = True
                 break
             if attempt < tries:
                 log.warning("Our hive isn't in view (try %d of %d); resetting again.",
@@ -317,7 +320,22 @@ class Game:
         self.mover.reset_origin()
         self.at_hive = True
         self.current_field = None
+        self._reset_moves = self.inp.moves if seen else None
         self.stats.add("resets")
+
+    def start_from_hive(self) -> None:
+        """Stand as after a reset, with no second one if we still do.
+
+        Live (Dec 24) every start reset four times, twice of them standing on
+        the pad where the reset before had just put us. A reset is only left
+        out if it showed our hive, no key has moved or turned us since, and
+        our own prompt is still up; making honey in between is fine.
+        """
+        if (self._reset_moves == self.inp.moves
+                and self._wait_for(vision.own_hive_prompt_visible, 1.0, grab=self.grab_prompt)):
+            log.info("Still at our hive since the last reset.")
+            return
+        self.reset_character()
 
     def face_hive(self) -> bool:
         """You respawn facing toward or away from your hive. Look both ways
@@ -380,7 +398,7 @@ class Game:
             self.stats.add("missing routes")
             return False
         if from_reset:
-            self.reset_character()
+            self.start_from_hive()
         self.status(f"Travelling: {route_name}{' (cannon)' if cannon else ''}")
         try:
             self._play(cannon or route)
@@ -1108,7 +1126,7 @@ class Game:
 
         self.status("Finding our hive")
         for _ in range(FIND_TRIES):
-            self.reset_character()
+            self.start_from_hive()
             with self._walking():
                 self.mover.hold(["w"], tiles(HIVE_WALL_TILES))
                 walk_to_ramp(self.mover, speed, HIVE_COUNT)  # overshoot: stops at the ramp end

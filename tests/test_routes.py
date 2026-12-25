@@ -622,6 +622,66 @@ def test_where_our_prompt_came_up_live_gives_our_hive(make_game, monkeypatch, ow
         assert game.cfg.reconnect.hive_slot == own
 
 
+@pytest.fixture
+def at_our_hive(make_game, monkeypatch):
+    """A game that owns hive 2, sees it after a reset, and has a route from it."""
+    from bssmacro.core import vision
+    row = _HiveRow(own=2)
+    game = row.play(make_game, 2)
+    monkeypatch.setattr(vision, "hive_score", lambda f: 0.44)
+    monkeypatch.setattr(game, "go_to_cannon", lambda: None)
+    return game
+
+
+def _resets(game):
+    return game.inp.pressed_keys().count("r")
+
+
+def test_a_start_resets_twice_not_four_times(at_our_hive):
+    """Live (Dec 24, every start) it reset before looking for our hive, before
+    walking along the row, after finding it, and before the first trip."""
+    game = at_our_hive
+    assert game.ensure_hive() and game.cfg.reconnect.hive_slot == 2
+    assert _resets(game) == 2       # to see the pad, and to get back from the walk
+    assert game.travel("hive_to_clover")
+    assert _resets(game) == 2
+    assert game.travel("hive_to_clover")
+    assert _resets(game) == 3       # we've walked away since
+
+
+def test_making_honey_does_not_need_another_reset(at_our_hive):
+    game = at_our_hive
+    game.reset_character()
+    game.convert()
+    game.start_from_hive()
+    assert _resets(game) == 1
+
+
+@pytest.mark.parametrize("moved", [
+    lambda game: game.mover.hold(["w"], 0.1),
+    lambda game: game.mover.turn(1),
+    lambda game: game.mover.jump(),
+    lambda game: (game.inp.suspend(), game.inp.restore()),      # paused: the player may have walked
+    lambda game: setattr(game, "grab_prompt", blank_frame),     # our prompt is gone
+])
+def test_it_resets_again_unless_we_surely_stand_there(at_our_hive, moved):
+    game = at_our_hive
+    game.reset_character()
+    moved(game)
+    game.start_from_hive()
+    assert _resets(game) == 2
+
+
+def test_a_reset_that_showed_no_hive_is_not_trusted(at_our_hive, monkeypatch):
+    from bssmacro.core import vision
+    game = at_our_hive
+    monkeypatch.setattr(vision, "hive_score", lambda f: 0.0)
+    game.reset_character()
+    before = _resets(game)
+    game.start_from_hive()
+    assert _resets(game) > before
+
+
 def test_rejoining_claims_a_free_hive_when_the_settings_is_taken(make_game, monkeypatch):
     # Live (lap 12, Dec 24) we rejoined with another player at the setting's
     # hive: E did nothing there and we played on without a hive.

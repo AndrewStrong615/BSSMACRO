@@ -168,7 +168,7 @@ class PlanterTask(Task):
     def _place(self, game: Game, plan: Plan) -> str:
         """placed, missing, taken, full, missed (not in a field) or lost (no way there)."""
         item, name = f"{plan.planter} planter", bag_name(plan.planter)
-        game.reset_character()
+        game.start_from_hive()
         game.status(f"Looking for the {item}")
         if menus.find_item(game, name, direction="up", prescroll=4) is None:
             return "missing"
