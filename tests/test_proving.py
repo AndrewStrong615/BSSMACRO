@@ -470,3 +470,12 @@ def test_a_travel_round_hardly_stays_in_the_field():
     assert cfg.gather.fields[0].return_method == "walk"
     assert not cfg.convert.convert_balloon
     assert rounds.round_config(Config(), ["rose"], 3).convert.convert_balloon
+
+
+@pytest.mark.parametrize("came,code", [("used", 0), ("looked", 0), ("nothing to do", 0),
+                                       ("missed", 1), ("failed", 1), ("not tried", 1)])
+def test_stops_ends_with_an_error_only_when_one_went_wrong(monkeypatch, came, code):
+    from bssmacro.__main__ import main
+
+    monkeypatch.setattr(rounds, "play_stops", lambda *a, **k: {"wealth clock": "used", "robo pass": came})
+    assert main(["stops", "wealth clock", "robo pass"]) == code

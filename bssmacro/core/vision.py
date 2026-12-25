@@ -727,21 +727,16 @@ def announcement_region(frame: np.ndarray) -> np.ndarray:
 def boosted_field(text: str) -> str | None:
     """The field a booster announcement names, as a gather field name.
 
-    'Activated "Pine Tree Forest Boost" x 2' -> "pine tree".
+    'Activated "Pine Tree Forest Boost" x 2' -> "pine tree". The first boost has
+    no "x 1" behind it (live, Dec 25: 'Activated "Rose Field Boost"').
     """
     import re
 
     from .. import constants
 
-    for m in re.finditer(r'"?([A-Za-z ]+?) Boost"?\s*x', text or ""):
-        name = m.group(1).strip().lower()
-        for suffix in _FIELD_SUFFIXES:
-            if name.endswith(suffix):
-                name = name[: -len(suffix)]
-                break
-        if name in constants.FIELDS:
-            return name
-    return None
+    m = re.search(rf"\b({'|'.join(constants.FIELDS)})({'|'.join(_FIELD_SUFFIXES)})? boost\b",
+                  " ".join((text or "").lower().split()))
+    return m.group(1) if m else None
 
 
 # ------------------------------------------------------------- quest book
