@@ -96,7 +96,9 @@ python -m bssmacro stops "wealth clock" "blue field booster" "black bear"
 
 It uses each once, whatever its timer says, and tells for each: used, failed, missed, or nothing to do.
 The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed.
-It really spends what a stop costs (a gumdrop for glue, honey for a memory match).
+`stops --look blender "wind shrine" "sticker printer" "sticker stack"` opens those machines, leafs
+through what they offer for pictures, and closes them without using anything.
+Without `--look` it really spends what a stop costs (a gumdrop for glue, honey for a memory match).
 
 ## 5. Into andrew's version
 

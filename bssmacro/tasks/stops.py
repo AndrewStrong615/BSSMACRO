@@ -98,7 +98,7 @@ class TimedRouteTask(Task):
         raise NotImplementedError
 
     def enabled(self, game: "Game") -> bool:
-        if not self.wanted(game):
+        if not self.wanted(game) and self.item not in game.only_look:
             return False
         if not reachable(game, self.route):
             if not self._missing_logged:
@@ -111,13 +111,16 @@ class TimedRouteTask(Task):
         return self.cooldowns[self.item]
 
     def due(self, game: "Game") -> bool:
-        return game.state.ready(self.key, self.cooldown(game))
+        return self.item in game.only_look or game.state.ready(self.key, self.cooldown(game))
 
     def again_in(self, game: "Game", seconds: float) -> None:
         """Be due again in ``seconds``, whatever the cooldown."""
         game.state.mark(self.key, game.state.clock() - self.cooldown(game) + seconds)
 
     def run(self, game: "Game") -> None:
+        if self.item in game.only_look:
+            self._visit(game)
+            return
         found = arrive(game, self.route, self.name)
         game.state.mark(self.key)       # like Natro, also when we missed it
         if found == "ready":
@@ -127,6 +130,19 @@ class TimedRouteTask(Task):
         self.after(game, found)
         if found != "missed":
             game.reset_character()
+
+    def _visit(self, game: "Game") -> None:
+        game.only_look.discard(self.item)
+        if arrive(game, self.route, self.name) == "ready":
+            press_e(game, 2.0)
+            game._save_debug_frame(game.grab(), f"look_{self.item}")
+            self.look(game)
+            menus.close_windows(game)
+            game.stats.add(f"looked at {self.item}")
+            game.reset_character()
+
+    def look(self, game: "Game") -> None:
+        """Leaf through the window E opened, for pictures, without using anything."""
 
     def use(self, game: "Game") -> bool:
         """What to do in front of it. Whether that worked."""

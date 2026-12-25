@@ -592,6 +592,42 @@ def test_a_sticker_the_game_keeps_asking_about_is_kept(make_game):
     assert m.spent == []
 
 
+# ---------------------------------------------------------- looking, not using
+def look_at(place, task, caplog):
+    game = with_route(place.game, task.route)
+    assert not task.enabled(game)               # it's off in the settings
+    game.only_look.add(task.item)
+    assert task.enabled(game) and task.due(game)
+    with caplog.at_level("INFO"):
+        task.run(game)
+    assert not task.enabled(game) and game.stats.counters[f"looked at {task.item}"] == 1
+    assert task.key not in game.state.timers
+    return sorted(p.name for p in game.debug_dir.glob("look_*.png"))
+
+
+def test_looks_at_every_blender_item_without_blending(make_game, caplog):
+    b = Blender(make_game, Config())
+    assert len(look_at(b, machines.BlenderTask(), caplog)) == 1 + 20 + 4
+    assert b.made == [] and not b.open
+    assert "20 of 20 items known" in caplog.text
+
+
+def test_looks_at_every_shrine_item_without_donating(make_game, caplog):
+    shrine = Shrine(make_game, Config())
+    look_at(shrine, machines.WindShrineTask(), caplog)
+    assert shrine.given == [] and "25 of 25 items known" in caplog.text
+
+
+def test_looks_at_the_sticker_machines_without_using_them(make_game, caplog):
+    printer = Stickers(make_game, Config(), printer=True, eggs=("basic",))
+    look_at(printer, machines.StickerPrinterTask(), caplog)
+    assert "a basic egg chosen it can print" in caplog.text
+    stack = Stickers(make_game, Config())
+    look_at(stack, machines.StickerStackTask(), caplog)
+    assert "reads 910 seconds" in caplog.text
+    assert printer.spent == stack.spent == [] and not printer.open and not stack.open
+
+
 # ----------------------------------------------------------------- settings
 def test_settings_for_stops_are_checked_and_kept(tmp_path):
     cfg = Config()

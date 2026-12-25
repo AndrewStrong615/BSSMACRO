@@ -328,6 +328,11 @@ def test_tries_stops_once_each_and_keeps_pictures(make_game, tmp_path, monkeypat
     assert json.loads((tmp_path / "s" / "stops.json").read_text())["stops"] == results
 
 
+def test_only_machines_are_looked_at():
+    with pytest.raises(ValueError, match="blender"):
+        rounds.play_stops(Config(), ["wealth clock"], look=True)
+
+
 @pytest.mark.parametrize("name", ["blender", "sticker stack", "normal", "nowhere"])
 def test_stops_that_cant_be_tried(name):
     with pytest.raises(ValueError, match=name):
