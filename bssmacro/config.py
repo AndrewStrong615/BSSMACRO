@@ -14,6 +14,8 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import yaml
 
+from .planterdata import FIELD_PLANTERS, PLANTERS
+
 log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,7 +37,29 @@ RETIRED = {
     "GatherSettings": {"drift_tilt"},
     "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
+    "PlanterSettings": {"planters"},
 }
+
+# Natro Macro's nectar settings per hive colour (nm_NectarPreset, GPL-3.0): the
+# nectars by priority with the percent to keep, and the fields to grow them in.
+NECTAR_PRESETS: dict[str, tuple[dict[str, int], tuple[str, ...]]] = {
+    "blue": ({"comforting": 70, "motivating": 80, "satisfying": 80, "refreshing": 80,
+              "invigorating": 40},
+             ("dandelion", "pine tree", "spider", "rose", "sunflower", "pineapple",
+              "blue flower", "strawberry", "clover", "cactus", "pepper")),
+    "red": ({"invigorating": 70, "refreshing": 80, "motivating": 80, "satisfying": 80,
+             "comforting": 40},
+            ("cactus", "pepper", "blue flower", "strawberry", "spider", "rose", "sunflower",
+             "pineapple", "pumpkin", "dandelion", "bamboo", "pine tree")),
+    "white": ({"satisfying": 70, "motivating": 80, "refreshing": 80, "comforting": 80,
+               "invigorating": 40},
+              ("sunflower", "pineapple", "spider", "rose", "blue flower", "strawberry",
+               "dandelion", "bamboo", "pine tree", "clover", "cactus", "pepper")),
+}
+
+
+def nectar_goals(hive: str) -> list["NectarGoal"]:
+    return [NectarGoal(n, p) for n, p in NECTAR_PRESETS[hive][0].items()]
 
 
 @dataclass
@@ -231,20 +255,47 @@ class CollectSettings:
 
 
 @dataclass
-class PlanterSlot:
-    planter: str = "paper"
-    fields: list[str] = field(default_factory=lambda: ["sunflower"])
-    hotbar_slot: int = 0            # 0 = not on the hotbar, use the menu
-    harvest_full: bool = True       # wait for full growth before harvesting
-    enabled: bool = False
+class NectarGoal:
+    nectar: str = "comforting"
+    percent: int = 0                # keep this much of it; 0 = don't care
+
+
+@dataclass
+class PlanterTrack:
+    """One planter in a schedule made by hand."""
+
+    planter: str = "plastic"
+    field: str = "sunflower"
+    hours: float = 0.0              # harvest after this long; 0 = when it's fully grown
+    interrupt: bool = False         # cut a gather trip short when this one is due
+
+
+@dataclass
+class PlanterCycle:
+    tracks: list[PlanterTrack] = field(default_factory=list)
 
 
 @dataclass
 class PlanterSettings:
+    """As Revolution Macro's Planters page; see planting.py."""
+
     enabled: bool = False
-    planters: list[PlanterSlot] = field(default_factory=lambda: [
-        PlanterSlot(), PlanterSlot(), PlanterSlot()])
-    auto_loot: bool = True
+    mode: str = "auto"              # auto (nectar goals) or manual (your own schedule)
+    # Highest priority first.
+    goals: list[NectarGoal] = field(default_factory=lambda: nectar_goals("white"))
+    # The ones the player has. None until they say so: nothing else is ever used.
+    allowed_planters: dict[str, bool] = field(default_factory=lambda: dict.fromkeys(PLANTERS, False))
+    allowed_fields: dict[str, bool] = field(default_factory=lambda: {
+        f: f in NECTAR_PRESETS["white"][1] for f in FIELD_PLANTERS})
+    blocked: list[str] = field(default_factory=list)    # "pesticide in spider": never that pair
+    harvest: str = "auto"           # auto, full (fully grown) or hours
+    min_hours: float = 1.0
+    max_hours: float = 4.0
+    build_nectars: int = 3          # planters for nectars below their goal
+    maintain_nectars: int = 0       # planters to top up nectars that reached it
+    auto_loot: bool = True          # walk over what a harvested planter drops
+    cycles: list[PlanterCycle] = field(default_factory=lambda: [
+        PlanterCycle() for _ in range(3)])
 
 
 @dataclass
@@ -421,9 +472,17 @@ class Config:
             problems.append("character.amulet_popup must be keep_old or leave.")
         if self.character.move_method not in ("cannon", "walk"):
             problems.append("Move method must be cannon or walk.")
-        for p in self.planters.planters:
-            if p.enabled and p.planter not in constants.PLANTER_GROWTH_HOURS:
-                problems.append(f"Unknown planter '{p.planter}'.")
+        pl = self.planters
+        if pl.mode not in ("auto", "manual") or pl.harvest not in ("auto", "full", "hours"):
+            problems.append("planters.mode must be auto or manual, and planters.harvest "
+                            "auto, full or hours.")
+        if sorted(g.nectar for g in pl.goals) != sorted(NECTAR_PRESETS["white"][0]):
+            problems.append("planters.goals must name each of the five nectars once.")
+        if not 1 <= pl.build_nectars <= 3 or not 0 <= pl.maintain_nectars <= 3 - pl.build_nectars:
+            problems.append("Build (1 to 3) and maintain nectars can't be more than 3 together.")
+        for t in (t for c in pl.cycles for t in c.tracks):
+            if t.planter not in PLANTERS or t.field not in FIELD_PLANTERS:
+                problems.append(f"Unknown planter or field: {t.planter} in {t.field}.")
         return problems
 
 
