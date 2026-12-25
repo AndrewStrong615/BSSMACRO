@@ -165,13 +165,6 @@ MEMORY_ITEMS: dict[str, str] = {
 }
 PRINTER_EGGS = ("basic", "silver", "gold", "diamond", "mythic")
 
-PLANTER_GROWTH_HOURS: dict[str, float] = {
-    "paper": 1.0, "ticket": 2.0, "plastic": 2.0, "candy": 4.0,
-    "red clay": 6.0, "blue clay": 6.0, "tacky": 8.0, "pesticide": 10.0,
-    "heat-treated": 12.0, "hydroponic": 12.0, "petal": 14.0,
-    "planter of plenty": 16.0, "festive": 4.0,
-}
-
 SPRINKLER_COUNTS: dict[str, int] = {
     "none": 0, "basic": 1, "silver": 2, "golden": 3, "diamond": 4, "supreme": 1,
 }

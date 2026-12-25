@@ -1,100 +1,262 @@
-"""Planters: place them on a rotation of fields, harvest when grown."""
+"""Planters: harvest the ones that are done and place new ones.
+
+What goes where is decided in planting.py. How it's done is Natro Macro's
+(GPL-3.0, NatroTeam: ba_placePlanter, ba_harvestPlanter, nm_searchForE), with
+one difference: we look for the planter in the inventory at the hive, before
+the walk, so one we don't have costs no trip.
+"""
 
 from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING
 
-from .. import constants
+from .. import menus, planting
+from ..core import messages, nectar
+from ..menus import prompt_shows
 from .base import Task
 
 if TYPE_CHECKING:
     from ..game import Game
+    from ..planting import Plan, Planted
 
 log = logging.getLogger(__name__)
 
+STATE = "planters"              # in state.data: the Garden
+LEVELS = "nectar"               # in state.data: the last levels read, and when
+TRIES = 5                       # trips to harvest a planter before we give it up
+PLACE_TRIES = 10                # planters and fields to try per visit
+LATER = 600.0                   # s until we try again after that
+NOT_READY = 600.0               # s until we look again at a planter that isn't fully grown
+UNKNOWN_FOR = 3600.0            # s to leave a field alone with a planter we didn't place
+ASKS_FOR = 0.3                  # s it takes at most to ask about a planter still growing
+POPUPS = {"planteralready": "taken", "3Planters": "full", "standing": "missed"}
+
+
+def load_garden(state) -> planting.Garden:
+    return planting.Garden.load(state.data.get(STATE))
+
+
+def nectar_levels(state) -> dict[str, float]:
+    """The levels last read, less what has drained since."""
+    seen = state.data.get(LEVELS) or {}
+    hours = (state.clock() - seen.get("at", 0.0)) / 3600
+    return {n: nectar.drained(p, hours) for n, p in seen.get("levels", {}).items()}
+
 
 class PlanterTask(Task):
+    name = "planters"
     priority = 25
 
-    def __init__(self, index: int):
-        self.index = index
-        self.name = f"planter {index + 1}"
+    def __init__(self):
+        # Until the macro is started again: what turned out not to be in the bag,
+        # and fields with a planter we don't know of.
+        self.missing: set[str] = set()
+        self.taken: dict[str, float] = {}
+        self.wait_until = float("-inf")
+        self.wrong: list[str] = []              # what's wrong with the settings, once logged
+        self.failed: dict[int, int] = {}        # harvest trips that failed, per cycle
 
-    def _slot(self, game: "Game"):
-        return game.cfg.planters.planters[self.index]
-
-    def _key(self, suffix: str) -> str:
-        return f"planter:{self.index}:{suffix}"
-
-    def enabled(self, game: "Game") -> bool:
-        p = game.cfg.planters
-        if not p.enabled or self.index >= len(p.planters):
+    # ---------------------------------------------------------- when
+    def enabled(self, game: Game) -> bool:
+        if not game.cfg.planters.enabled:
             return False
-        slot = self._slot(game)
-        if not slot.enabled or not slot.fields:
+        if wrong := planting.problems(game.cfg.planters):
+            if wrong != self.wrong:
+                log.warning("Planters are on, but can't be used: %s", " ".join(wrong))
+            self.wrong = wrong
             return False
-        if slot.hotbar_slot <= 0:
-            log.debug("%s needs a hotbar slot to be placed", self.name)
-            return False
+        self.wrong = []
+        # The scheduler asks this right before it asks whether we interrupt.
+        garden = load_garden(game.state)
+        self.interrupts_gather = any(garden.cycles[i].interrupt for i in self._ready(game, garden))
         return True
 
-    def placed_field(self, game: "Game") -> str | None:
-        return game.state.data.get(self._key("field"))
-
-    def growth_seconds(self, game: "Game") -> float:
-        slot = self._slot(game)
-        hours = constants.PLANTER_GROWTH_HOURS.get(slot.planter, 4.0)
-        return hours * 3600 * (1.0 if slot.harvest_full else 0.5)
-
-    def due(self, game: "Game") -> bool:
-        if self.placed_field(game) is None:
+    def due(self, game: Game) -> bool:
+        cfg, garden = game.cfg.planters, load_garden(game.state)
+        if game.boosted_field and game.control.now() < game.boost_until:
+            return False                # a field boost is worth more, as in Natro
+        if self._ready(game, garden):
             return True
-        return game.state.ready(self._key("placed"), self.growth_seconds(game))
+        levels = self.read_levels(game)
+        if planting.overfull(cfg, garden, levels):
+            return True
+        return (game.control.now() >= self.wait_until
+                and self._next(game, garden, levels) is not None)
 
-    def next_field(self, game: "Game") -> str:
-        slot = self._slot(game)
-        i = int(game.state.data.get(self._key("cycle"), 0))
-        return slot.fields[i % len(slot.fields)]
+    def _ready(self, game: Game, garden: planting.Garden) -> list[int]:
+        now = game.state.clock()
+        return [i for i, p in enumerate(garden.cycles) if p and p.harvest_at <= now]
 
-    def run(self, game: "Game") -> None:
-        placed = self.placed_field(game)
-        if placed is not None:
-            self.harvest(game, placed)
-        self.place(game, self.next_field(game))
+    def _next(self, game: Game, garden, levels) -> tuple[int, int, Plan] | None:
+        """(cycle, place in a schedule made by hand, what to place)."""
+        cfg, now = game.cfg.planters, game.control.now()
+        taken = {f for f, until in self.taken.items() if now < until}
+        free = [i for i, p in enumerate(garden.cycles) if p is None]
+        if cfg.mode == "manual":
+            at = game.state.data.get("planter tracks", [0] * planting.CYCLES)
+            for i in free:
+                if found := planting.next_track(cfg, i, at[i], garden, self.missing, taken):
+                    return i, *found
+            return None
+        plan = planting.choose(cfg, garden, levels, self.missing, taken) if free else None
+        return (free[0], 0, plan) if plan else None
 
     @staticmethod
-    def _go_to(game: "Game", field_name: str) -> bool:
-        """Natro has a path of its own to each field's planter spot, in a corner."""
-        if not game.travel(f"planter_{field_name}"):
-            return False
-        game.current_field = field_name
-        return True
+    def read_levels(game: Game) -> dict[str, float]:
+        levels = nectar.read_nectars(game.grab())
+        game.state.data[LEVELS] = {"levels": levels, "at": game.state.clock()}
+        return levels
 
-    def harvest(self, game: "Game", field_name: str) -> None:
-        if not self._go_to(game, field_name):
-            return
-        game.status(f"Harvesting {self.name} in {field_name}")
-        for _ in range(3):
-            game.inp.press("e")
-            game.control.sleep(0.8)
-        game.control.sleep(2)
-        if game.cfg.planters.auto_loot:
-            game.travel("planter_loot", from_reset=False)
-        game.state.data.pop(self._key("field"), None)
-        game.state.data[self._key("cycle")] = int(
-            game.state.data.get(self._key("cycle"), 0)) + 1
+    # ----------------------------------------------------------- run
+    def run(self, game: Game) -> None:
+        cfg, garden = game.cfg.planters, load_garden(game.state)
+        levels = self.read_levels(game)
+        early = planting.overfull(cfg, garden, levels)
+        for i in sorted({*self._ready(game, garden), *early}):
+            self._harvest(game, garden, i)
+        if self._ready(game, garden):
+            return                      # one is still out there: the next turn tries it again
+        for _ in range(PLACE_TRIES):
+            found = self._next(game, garden, self.read_levels(game))
+            if found is None:
+                break
+            cycle, track, plan = found
+            result = self._place(game, plan)
+            if result == "placed":
+                garden.put(cycle, plan.planted(game.state.clock()),
+                           cfg.mode == "auto" and cfg.harvest == "auto")
+                if cfg.mode == "manual":
+                    at = list(game.state.data.get("planter tracks", [0] * planting.CYCLES))
+                    at[cycle] = track + 1
+                    game.state.data["planter tracks"] = at
+                self._save(game, garden)
+                game.stats.add("planters placed")
+            elif result == "missing":
+                log.warning("No %s planter in the inventory; going on without it until the "
+                            "macro is started again.", plan.planter)
+                self.missing.add(plan.planter)
+            elif result == "taken":
+                log.warning("There's already a planter in %s that we didn't place.", plan.field)
+                self.taken[plan.field] = game.control.now() + UNKNOWN_FOR
+            elif result == "full":
+                self.wait_until = game.control.now() + UNKNOWN_FOR
+                game.notify("Three planters are already out", "At least one of them wasn't placed "
+                            "by the macro. Pick it up so it can use that place.", "warn")
+                break
+        else:
+            self.wait_until = game.control.now() + LATER
+            game.notify("Couldn't place a planter", f"Gave up after {PLACE_TRIES} tries; trying "
+                        "again in 10 minutes.", "warn", screenshot=True)
+        menus.close_menus(game)
+
+    @staticmethod
+    def _save(game: Game, garden: planting.Garden) -> None:
+        game.state.data[STATE] = garden.dump()
         game.state.save()
-        game.stats.add("planters harvested")
 
-    def place(self, game: "Game", field_name: str) -> None:
-        if not self._go_to(game, field_name):
-            return
-        slot = self._slot(game)
-        game.status(f"Placing {slot.planter} planter in {field_name}")
-        game.inp.press(str(slot.hotbar_slot))
-        game.control.sleep(1.0)
-        game.state.data[self._key("field")] = field_name
-        game.state.mark(self._key("placed"))
-        game.stats.add("planters placed")
+    # ------------------------------------------------------- placing
+    def _place(self, game: Game, plan: Plan) -> str:
+        """placed, missing, taken, full, missed (not in a field) or lost (no way there)."""
+        item, name = f"{plan.planter} planter", bag_name(plan.planter)
         game.reset_character()
+        game.status(f"Looking for the {item}")
+        if menus.find_item(game, name, direction="up", prescroll=4) is None:
+            return "missing"
+        game.park_mouse()               # the bag stays open on the way, as in Natro
+        if not game.travel(f"planter_{plan.field}", from_reset=False):
+            return "lost"
+        game.current_field = plan.field
+        game.status(f"Placing the {item} in {plan.field}")
+        if menus.find_item(game, name, direction="up", prescroll=4) is None:
+            return "missing"
+        if not menus.drag_until_asked(game, name) or not menus.press_yes(game, 5.0):
+            return "missing"
+        for _ in range(10):
+            game.control.sleep(0.1)
+            if result := popup(game.grab()):
+                return result
+        log.info("Placed the %s in %s for %.1f h.", item, plan.field, plan.hours)
+        return "placed"
+
+    # ---------------------------------------------------- harvesting
+    def _harvest(self, game: Game, garden: planting.Garden, i: int) -> None:
+        p = garden.cycles[i]
+        result = self._pick_up(game, p)
+        if result == "growing":
+            p.harvest_at = game.state.clock() + NOT_READY
+        elif result == "failed":
+            self.failed[i] = self.failed.get(i, 0) + 1
+            if self.failed[i] < TRIES:
+                return
+            game.notify("Failed to harvest a planter", f"{p.planter} in {p.field}, {TRIES} trips. "
+                        "Forgetting it; pick it up yourself if it's still there.", "bad",
+                        screenshot=True)
+        if result != "growing":
+            garden.cycles[i] = None
+        self.failed.pop(i, None)
+        self._save(game, garden)
+
+    def _pick_up(self, game: Game, p: Planted) -> str:
+        """harvested, growing, gone (it's in the inventory) or failed."""
+        game.status(f"Harvesting the {p.planter} planter in {p.field}")
+        if not game.travel(f"planter_{p.field}"):
+            return "failed"
+        game.current_field = p.field
+        if not game._wait_for(prompt_shows, 1.0, 0.2, game.grab_prompt) and not search(game):
+            game.reset_character()      # the inventory opens as well at the hive, and it's safe
+            if menus.find_item(game, bag_name(p.planter), direction="up", prescroll=4) is None:
+                return "failed"
+            log.warning("The %s planter isn't in %s but in the inventory.", p.planter, p.field)
+            menus.close_menus(game)
+            return "gone"
+        game.inp.press("e", 0.1)
+        if not game._wait_for(lambda f: not prompt_shows(f), 5.0, 0.1, game.grab_prompt):
+            return "failed"
+        game.control.sleep(0.05)
+        # It asks before it lets you take one that isn't fully grown.
+        if p.grown:
+            if menus.press_no(game, ASKS_FOR):
+                log.info("The %s planter in %s isn't fully grown yet.", p.planter, p.field)
+                return "growing"
+        else:
+            menus.press_yes(game, ASKS_FOR)
+        game.stats.add("planters harvested")
+        if game.cfg.planters.auto_loot:
+            game.control.sleep(1.0)
+            game.travel("planter_loot", from_reset=False)
+        return "harvested"
+
+
+def bag_name(planter: str) -> str:
+    """A planter's name among the pictures of the bag ("HeatTreatedPlanter")."""
+    if planter == "planter of plenty":
+        return "ThePlanterOfPlenty"
+    return planter.replace("-", " ").title().replace(" ", "") + "Planter"
+
+
+def popup(frame) -> str | None:
+    """What the red message at the lower right says about the planter we placed."""
+    return POPUPS.get(messages.shown(frame, tuple(POPUPS)))
+
+
+def search(game: Game) -> bool:
+    """Natro's nm_searchForE: walk a growing square spiral until a prompt shows."""
+    log.info("No prompt at the planter's spot; looking round.")
+    second = 4.0 / game.cfg.character.walkspeed         # per tile
+    for i in range(1, 9):
+        for _ in range(2):
+            game.inp.keys_down(["w"])
+            try:
+                seen = game._wait_for(prompt_shows, 3 * i * second, game._look_gap, game.grab_prompt)
+            finally:
+                game.inp.keys_up(["w"])
+            if seen:
+                for _ in range(9):      # make sure we didn't run past it
+                    game.control.sleep(0.5)
+                    if prompt_shows(game.grab_prompt()):
+                        return True
+                    game.mover.hold(["s"], 1.5 * second)
+                return False
+            game.mover.turn(2)
+    return False

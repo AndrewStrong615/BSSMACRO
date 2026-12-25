@@ -15,6 +15,10 @@ Macro's too, cut out by `tools/port_natro_pictures.py`. `bssmacro/menus.py`,
 `bssmacro/tasks/memory.py` and `bssmacro/tasks/machines.py` follow how Natro
 plays the game's windows; its memory match player is by OfficerAC.
 
+`bssmacro/planterdata.py` (which planter grows best where), `bssmacro/planting.py`
+(what to plant next and when to harvest), `bssmacro/core/nectar.py` (reading the
+nectar levels) and `bssmacro/tasks/planters.py` follow Natro's Planters+.
+
 The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
