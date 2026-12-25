@@ -70,6 +70,21 @@ def test_a_cooldown_told_only_in_words(make_game):
     assert stops.arrive(game, "x", "x") == "cooldown"
 
 
+@pytest.mark.parametrize("told,wait", [("Use the Wealth Clock (12:31)", 751 + 5),
+                                       ("Cooldown", 3600)])
+def test_comes_back_when_the_cooldown_told_is_over(make_game, clock, told, wait):
+    """Not a whole cooldown later: someone may have used it by hand."""
+    game = with_route(Stop(make_game, ready=False).game, "dispenser_wealth clock")
+    game.read_text = lambda image, **k: told
+    task = collect.DispenserTask("wealth clock")
+    task.run(game)
+    assert game.state.remaining(task.key, task.cooldown(game)) == pytest.approx(wait, abs=60)
+    clock.t += wait - 120
+    assert not task.due(game)
+    clock.t += 121
+    assert task.due(game)
+
+
 def test_presses_e_again_when_the_game_missed_it(make_game):
     class Deaf(Stop):
         def used(self):

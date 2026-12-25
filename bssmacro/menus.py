@@ -76,12 +76,23 @@ def prompt_refuses(frame: np.ndarray) -> bool:
     return red.mean() > 0.6 and 0.03 < white.mean() < 0.35
 
 
-TIME_LEFT = re.compile(r"\d+\s*[:.]\s*\d\d\s*\)?")
+TIME_LEFT = re.compile(r"(?:(\d{1,2})\s*[:.]\s*)?(\d{1,2})\s*[:.]\s*(\d\d)(?!\d)")
 
 
 def says_wait(text: str) -> bool:
     """"Use the Wealth Clock (59:59)" (live), or the word itself."""
-    return "cooldown" in text.lower() or TIME_LEFT.search(text) is not None
+    return "cooldown" in text.lower() or time_left(text) is not None
+
+
+def time_left(text: str) -> int | None:
+    """The seconds in "(59:59)" or "(1:59:49)", None if there's no such time."""
+    found = TIME_LEFT.search(text)
+    if not found:
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in found.groups())
+    if minutes > 59 and hours or seconds > 59:
+        return None
+    return 3600 * hours + 60 * minutes + seconds
 
 
 # ------------------------------------------------------------- menus and bag
