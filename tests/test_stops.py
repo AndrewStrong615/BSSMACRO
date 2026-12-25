@@ -2,6 +2,7 @@
 
 import random
 
+import numpy as np
 import pytest
 
 from bssmacro import constants, menus
@@ -351,7 +352,7 @@ class Blender(Stop):
     """The blender's window: pages of items, an amount, and a craft that takes a while."""
 
     def __init__(self, make_game, cfg, state="empty", have=True):
-        self.items = list(constants.BLENDER_ITEMS.values())
+        self.items = list(machines.BlenderTask.items.values())
         self.state, self.have, self.open = state, have, False
         self.at, self.amount, self.choosing, self.made, self.handed = 0, 1, False, [], 0
         super().__init__(make_game, cfg)
@@ -433,7 +434,7 @@ def test_blender_without_the_ingredients(make_game):
 
 class Shrine(Stop):
     def __init__(self, make_game, cfg):
-        self.items = list(constants.SHRINE_ITEMS.values())
+        self.items = list(machines.WindShrineTask.items.values())
         self.stage, self.at, self.amount, self.lines, self.given = None, 0, 1, 0, []
         super().__init__(make_game, cfg)
 
@@ -511,9 +512,10 @@ class Stickers(Stop):
                 pictures.draw(frame, "stickerprinterConfirm", *self.spot(200, 180))
         else:
             x, y = self.spot(60, 12)
-            for i, c in enumerate("1510"):
-                pictures.draw(frame, f"digit_{c}", x + 8 * i, y)
-            pictures.draw(frame, "digit_close", x + 34, y - 1)
+            frame[y - 5:y + 20, x - 20:x + 60] = (33, 87, 168)
+            for at, c in zip((0, 7, 21, 28), "1510"):       # "(15:10)", 7 pixels each
+                pictures.draw(frame, f"digit_{c}", x + at, y)
+            pictures.draw(frame, "digit_close", x + 36, y)
             if self.stickers:
                 pictures.draw(frame, "stickernormal", *self.spot(-200, 90))
 
@@ -594,6 +596,21 @@ def test_a_sticker_the_game_keeps_asking_about_is_kept(make_game):
 
 
 # ---------------------------------------------------------- looking, not using
+def first(items, n):
+    return dict(list(items.items())[:n])
+
+
+@pytest.mark.parametrize("kind,items", [("blender", constants.BLENDER_ITEMS),
+                                        ("shrine", constants.SHRINE_ITEMS)])
+def test_no_item_is_taken_for_another(kind, items):
+    names = [f"{kind}_{item}" for item in items.values()]
+    for name in names:
+        w, h = pictures.size(name)
+        frame = np.full((h + 40, w + 40, 3), (34, 87, 168), np.uint8)
+        pictures.draw(frame, name, 20, 20)
+        assert [n for n in names if pictures.alike(frame, n)] == [name]
+
+
 def look_at(place, task, caplog):
     game = with_route(place.game, task.route)
     assert not task.enabled(game)               # it's off in the settings
@@ -606,17 +623,19 @@ def look_at(place, task, caplog):
     return sorted(p.name for p in game.debug_dir.glob("look_*.png"))
 
 
-def test_looks_at_every_blender_item_without_blending(make_game, caplog):
+def test_looks_at_every_blender_item_without_blending(make_game, caplog, monkeypatch):
+    monkeypatch.setattr(machines.BlenderTask, "items", first(constants.BLENDER_ITEMS, 6))
     b = Blender(make_game, Config())
-    assert len(look_at(b, machines.BlenderTask(), caplog)) == 1 + 20 + 4
+    assert len(look_at(b, machines.BlenderTask(), caplog)) == 1 + 6 + 4
     assert b.made == [] and not b.open
-    assert "20 of 20 items known" in caplog.text
+    assert "6 of 6 items known" in caplog.text
 
 
-def test_looks_at_every_shrine_item_without_donating(make_game, caplog):
+def test_looks_at_every_shrine_item_without_donating(make_game, caplog, monkeypatch):
+    monkeypatch.setattr(machines.WindShrineTask, "items", first(constants.SHRINE_ITEMS, 5))
     shrine = Shrine(make_game, Config())
     look_at(shrine, machines.WindShrineTask(), caplog)
-    assert shrine.given == [] and "25 of 25 items known" in caplog.text
+    assert shrine.given == [] and "5 of 5 items known" in caplog.text
 
 
 def test_looks_at_the_sticker_machines_without_using_them(make_game, caplog):

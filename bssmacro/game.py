@@ -306,6 +306,8 @@ class Game:
             if attempt < tries:
                 log.warning("Our hive isn't in view (try %d of %d); resetting again.",
                             attempt, tries)
+                from . import menus
+                menus.close_windows(self)       # one left open hides it (live, Dec 24)
         else:
             if self._resets < self.reset_tries:     # never seen it: don't try again
                 self._resets = 1

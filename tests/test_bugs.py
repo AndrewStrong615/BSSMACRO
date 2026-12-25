@@ -30,7 +30,6 @@ class Meadow(Window):
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn, builtin_routes=True), cfg)
         game = self.game
         game.travel, game.interrupt_check = self.travel, lambda: False
-        game.read_text = lambda image, **k: "Candy Planter (100%)" if self.planter else "HP: 900"
         status, walk = game.status, game.walk_steps
         self.walked = []
 

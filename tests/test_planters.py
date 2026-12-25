@@ -335,6 +335,21 @@ def test_a_planter_that_is_not_fully_grown_is_left(world, clock):
     assert task.due(w.game)
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_brings_every_planter_home(world, on):
+    w = world(settings(motivating=80, satisfying=60, refreshing=60))
+    w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
+    w.game.cfg.planters.harvest = "full"        # would ask before it takes an ungrown one
+    task = PlanterTask()
+    task.run(w.game)
+    assert len(w.fields) == 3 and not task.due(w.game)
+    w.game.cfg.planters.bring_home, w.game.cfg.planters.enabled = True, on
+    assert task.enabled(w.game) and task.due(w.game) and task.interrupts_gather
+    task.run(w.game)
+    assert not w.fields and sorted(w.bag) == ["candy", "pesticide", "tacky"]
+    assert not task.enabled(w.game) and not task.interrupts_gather
+
+
 def test_a_planter_that_is_gone_is_forgotten(world, clock):
     cfg = settings(motivating=80)
     cfg.build_nectars = 1

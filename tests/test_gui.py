@@ -79,5 +79,8 @@ def test_planters_page_edits_goals_and_schedule(root, tmp_path, monkeypatch):
     tracks = [t for c in cfg.cycles for t in c.tracks]
     assert len({t.field for t in tracks}) == len({t.planter for t in tracks}) == 3
     assert {t.planter for t in tracks} == set(page.owned())
+    page._bring_home()
+    page.redraw()
+    assert cfg.bring_home
     app.save()
     assert Config.load(preset).planters == cfg

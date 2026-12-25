@@ -8,7 +8,7 @@ from PIL import Image
 
 from bssmacro import constants
 from bssmacro.config import Config
-from bssmacro.core import mobs, pictures, vision
+from bssmacro.core import mobs, pictures, priority, vision
 from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import bosses
@@ -66,14 +66,13 @@ def test_you_died_also_while_it_fades_away():
     assert mobs.news(on_screen("died_fading", corner=True), "died")
 
 
-def test_knows_a_planters_sign_again_from_nearer_or_further():
-    def sign(cut):
-        return mobs.sign(cut, mobs.health_bars(cut)[0])
-    planter = live("planter")
-    near = np.asarray(Image.fromarray(planter).resize((336, 72), Image.NEAREST))
-    assert mobs.same_sign(sign(planter), sign(near))
-    for mob in ("snail", "crab"):
-        assert not mobs.same_sign(sign(planter), sign(live(mob)))
+@pytest.mark.parametrize("scale", [0.8, 1.0, 1.3])
+def test_tells_a_ripe_planter_from_a_mob_by_hp(scale):
+    """Without reading, which took up to 8 s in front of the crab (live, Dec 24)."""
+    for name, mob in (("snail", True), ("crab", True), ("planter", False)):
+        cut = Image.fromarray(live(name))
+        cut = np.asarray(cut.resize([round(n * scale) for n in cut.size], Image.NEAREST))
+        assert mobs.is_mobs(cut, mobs.health_bars(cut)[0]) is mob
 
 
 def test_finds_a_plain_block():
@@ -96,11 +95,10 @@ class Lair(Window):
         self.boss, self.full, self.hurt, self.news = boss, health, hurt, news
         self.dies_at = dies_at          # s into the first fight that we die
         self.trips, self.arrived, self.popup = [], None, False
-        self.there = True
+        self.there = self.hp = True     # hp: its bar says so
         self.floor = None               # what shows that we're there
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn, builtin_routes=True), cfg)
         self.game.travel = self.travel
-        self.game.read_text = lambda image, **k: ""
         self.game.interrupt_check = lambda: False
 
     def travel(self, name, **k):
@@ -126,8 +124,10 @@ class Lair(Window):
         if self.dies_at is not None and len(self.trips) == 1 and self.here >= self.dies_at:
             pictures.draw(frame, "news_died", W - 200, H - 60)
         elif self.health > 0:
-            frame[300:330, 800:1000] = mobs.DAMAGE
-            frame[300:330, 800:800 + int(2 * self.health)] = mobs.HEALTH
+            frame[300:336, 800:1000] = mobs.DAMAGE
+            frame[300:336, 800:800 + int(2 * self.health)] = mobs.HEALTH
+            if self.hp and self.health > 40:
+                pictures.draw(frame, "bar_hp", 815, 309)
         elif self.there and self.news and self.here < self.full / self.hurt + 8:
             pictures.draw(frame, f"news_{self.news}", W - 200, H - 60)
         if self.popup and self.there and self.health == 0:
@@ -236,7 +236,7 @@ def test_a_disconnect_or_mondo_ends_the_snail_for_now(lair):
 
 def test_a_ripe_planter_is_no_snail(lair):
     place, task = at(lair, "stump snail", hurt=0.0)
-    place.game.read_text = lambda image, **k: "Candy Planter (100.0%)"
+    place.hp = False
     task.run(place.game)
     assert not any(k.startswith("boss") for k in place.game.stats.counters)
 
@@ -250,7 +250,7 @@ def test_no_honey_means_we_left_the_stump_field(lair):
         paint(frame)
         frame[:34] = 120
         if place.here > 10:             # and he's out of view
-            frame[300:330, 800:1000] = 120
+            frame[300:336, 800:1000] = 120
     place.paint = no_honey
     task.run(place.game)
     assert len(place.trips) == 2 and place.game.stats.counters["boss stump snail (failed)"] == 1
@@ -374,12 +374,12 @@ def test_the_snail_in_view_without_honey_is_fought_on(lair):
     assert w.game.control.now() - w.arrived > 170
 
 
-def test_reads_a_planters_sign_only_once(lair):
-    w, _ = at(lair, "stump snail")
-    reads = []
-    w.game.read_text = lambda image, **k: reads.append(1) or "Candy Planter (100.0%)"
-    frame = on_screen("planter")
-    fight = bosses.Fight(w.game, planters=True)
-    for _ in range(5):
-        fight.look(frame)
-    assert fight.seen is None and len(reads) == 1
+def test_every_task_runs_at_a_higher_priority(make_game, monkeypatch):
+    """At normal priority a look took up to 6 s, and the Tunnel Bear had us (live, Dec 24)."""
+    had, during = [], []
+    monkeypatch.setattr(priority, "_set", lambda to: had.append(to))
+    task = bosses.TunnelBearTask()
+    task.enabled = task.due = lambda game: True
+    task.run = lambda game: during.append(had[-1])
+    Scheduler(make_game(), [task]).step()
+    assert during == [priority.ABOVE_NORMAL] and had[-1] is None

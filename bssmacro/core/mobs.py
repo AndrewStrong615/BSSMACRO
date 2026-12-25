@@ -5,7 +5,7 @@ bar, and a kill by the words of the game's message at the bottom right. Both
 hold on andrew's screen, with two things to mind there (pictures of Dec 21-22):
 
 * a bloom's bar and a ripe planter's sign have the same green. A bloom's bar has
-  round ends and grey for what's missing; a planter's can only be told by its words;
+  round ends and grey for what's missing; a planter's doesn't say "HP:";
 * the message's letters aren't Natro's to the pixel ("You died!" isn't found even
   at a variation of 70), so they are compared by shape.
 """
@@ -32,8 +32,9 @@ NEWS_MATCH = 0.77
 # Live (Dec 24) it was 0.77 while fading away, and nothing else came over 0.64.
 NEWS_MATCHES = {"died": 0.72}
 NEWS_VARIATION = 50
-SIGN_SIZE = (96, 14)
-SAME_SIGN = 0.75    # planters' signs from near and far: 0.87 or more; with a mob's: 0.32 at most
+# "bar_hp" was cut from a bar on andrew's screen of this many rows. Other mobs' bars
+# score 0.83 or more, planters' signs 0.41 at most.
+HP_ROWS, HP_MATCH = 36, 0.65
 
 
 class Bar(NamedTuple):
@@ -79,21 +80,15 @@ def health_bars(frame: np.ndarray, right_half: bool = False) -> list[Bar]:
     return found
 
 
-def sign(frame: np.ndarray, bar: Bar) -> np.ndarray:
-    """The white words on a bar, as a small picture of always the same size."""
+def is_mobs(frame: np.ndarray, bar: Bar) -> bool:
+    """Whether a bar says "HP:". A ripe planter's sign is a full one that doesn't."""
+    if cv2 is None:
+        return True
     words = frame[bar.y:bar.y + bar.height, bar.x:bar.x + bar.width].min(axis=2) >= 170
-    w, h = SIGN_SIZE
-    ys = np.arange(h + 1) * bar.height // h
-    xs = np.arange(w + 1) * bar.width // w
-    sums = np.pad(words.cumsum(0).cumsum(1), ((1, 0), (1, 0)))[np.ix_(ys, xs)]
-    cells = np.maximum(1, np.outer(np.diff(ys), np.diff(xs)))
-    return np.diff(np.diff(sums, axis=0), axis=1) / cells
-
-
-def same_sign(one: np.ndarray, other: np.ndarray) -> bool:
-    a, b = one - one.mean(), other - other.mean()
-    size = np.sqrt((a * a).sum() * (b * b).sum())
-    return bool((a * b).sum() >= SAME_SIGN * size) if size else not (one.any() or other.any())
+    words = cv2.resize(words.astype(np.uint8) * 255, (round(bar.width * HP_ROWS / bar.height), HP_ROWS),
+                       interpolation=cv2.INTER_AREA)
+    match = cv2.matchTemplate(words, pictures.load("bar_hp")[0][..., 0], cv2.TM_CCOEFF_NORMED)
+    return bool(np.nan_to_num(match).max() >= HP_MATCH)
 
 
 def news(frame: np.ndarray, word: str) -> bool:

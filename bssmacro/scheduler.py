@@ -10,6 +10,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from . import constants
+from .core import priority
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
 from .tasks.bugs import BugRunTask, MondoTask
@@ -105,5 +106,8 @@ class Scheduler:
             self.game.control.sleep(1.0)
             return None
         log.debug("Running %s", task)
-        task.run(self.game)
+        # At normal priority single looks at the screen took seconds on andrew's PC:
+        # in the field, and in front of bosses, which don't wait (live, Dec 24).
+        with priority.above_normal():
+            task.run(self.game)
         return task

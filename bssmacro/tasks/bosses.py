@@ -45,13 +45,12 @@ class Fight:
     def __init__(self, game: "Game", news: str | None = None, gone: float | None = GONE_SECONDS,
                  right_half: bool = False, planters: bool = False, hurt: bool = False):
         self.game, self.news, self.gone, self.right_half = game, news, gone, right_half
-        self.planters = planters            # a full bar may be a ripe planter's sign: read it
+        self.planters = planters            # a full bar may be a ripe planter's sign
         self.hurt = hurt                    # a full bar can't be the one we're after
         self.seen: float | None = None      # when its bar last showed
         self.unseen = 0.0                   # s without it, counting only what we watched
         self.looks = 0
         self._last = game.control.now()
-        self._signs: list[tuple[np.ndarray, bool]] = []     # full bars we read: a planter's?
         self.health = 100.0
         self._logged = game.control.now()
 
@@ -69,7 +68,7 @@ class Fight:
         self.unseen += min(now - self._last, LOOK_COUNTS)
         self._last = now
         bars = [b for b in mobs.health_bars(frame, self.right_half) if b.percent < 100
-                or not (self.hurt or self.planters and self._planter(frame, b))]
+                or not (self.hurt or self.planters and not mobs.is_mobs(frame, b))]
         if bars:
             self.seen, self.unseen, self.health = now, 0.0, min(b.percent for b in bars)
             if now - self._logged >= HEALTH_LOG_SECONDS:
@@ -104,16 +103,6 @@ class Fight:
                         and self.looks >= looks + MIN_LOOKS):
                 return came
             self.game.control.sleep(0.25)
-
-    def _planter(self, frame, bar: mobs.Bar) -> bool:
-        """Reading takes seconds, so each sign only once."""
-        sign = mobs.sign(frame, bar)
-        for known, planter in self._signs:
-            if mobs.same_sign(sign, known):
-                return planter
-        text = self.game.read_text(frame[bar.y:bar.y + bar.height, bar.x:bar.x + bar.width])
-        self._signs.append((sign, "planter" in text.lower()))
-        return self._signs[-1][1]
 
 
 class BossTask(Task):
