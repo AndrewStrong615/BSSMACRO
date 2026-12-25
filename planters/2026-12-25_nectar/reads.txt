@@ -1,2 +1,8 @@
 Raw top strips, rows 0-160, full width 2560, unscaled.
 top_040927_after_tacky.png  04:09:27  read_nectars: comforting 0.0, motivating 0.0, satisfying 36.8, refreshing 0.0, invigorating 0.0  (Tacky harvested 04:04:45 from sunflower)
+top_050120_before_pesticide.png  05:01:20  read_nectars: motivating 0.0, satisfying 36.8, others 0.0  (at the hive, converting)
+top_050152_before_pesticide.png  05:01:52  read_nectars: motivating 0.0, satisfying 36.8, others 0.0  (same second as "Harvesting the pesticide planter in spider")
+top_050611_after_pesticide.png   05:06:11  read_nectars: motivating 52.6, satisfying 36.8, others 0.0  (Pesticide re-placed in rose 05:03:06)
+Note: the two before-strips show NO pink heart icon in the buff row, yet satisfying still reads 36.8.
+The pink lightning-swirl icon (5th from left) is present in every strip, so the satisfying read may be coming from it.
+Hive pad name blacked out in the before-strips (rows 55-160, x 1080-1580).
