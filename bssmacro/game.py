@@ -145,6 +145,7 @@ class Game:
         self.current_field: str | None = None
         self.last_convert = self.control.now()
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
+        self._honey_seen: list[int] = []    # honey read while the balloon converted
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
@@ -997,6 +998,8 @@ class Game:
                 why = "Balloon Blessing"
                 break
             have = honey.honey_total(frame)
+            if have is not None:
+                self._honey_seen.append(have)
             coming = vision.honey_coming_in(frame, self.cfg.character.hive_bees < 25)
             read = read or coming or have is not None
             if coming or have is not None and have != last:
@@ -1018,7 +1021,7 @@ class Game:
         log.info("Balloon: %s after %.0f s", why, self.control.now() - start)
 
     HONEY_LOOKS = 6    # looks at the honey counter before giving up
-    MOST_HONEY = 0.1   # a visit that adds more than this share of all our honey is a misreading
+    MOST_HONEY = 0.1   # more than this share of all our honey at once is a misreading
 
     def count_honey(self) -> None:
         """Log the honey the game says we have, and what we earned since the
@@ -1040,13 +1043,20 @@ class Game:
             last = seen
             self.control.sleep(0.3)
         now = self.control.now()
+        seen_before, self._honey_seen = self._honey_seen, []
         if have is None:
             log.debug("Couldn't read the honey counter: %r", honey.honey_text(frame))
             return
         if self._honey is not None:
             before, then = self._honey
             earned = have - before
-            if not 0 <= earned <= before * self.MOST_HONEY:
+            # A big balloon adds far more than that in one visit (live, Dec 25: 72 to
+            # 120 billion in 280 s), but then we saw it climb there bit by bit.
+            climbed = before
+            for seen in seen_before:
+                if climbed <= seen <= climbed * (1 + self.MOST_HONEY):
+                    climbed = seen
+            if not (earned >= 0 and have <= climbed * (1 + self.MOST_HONEY)):
                 # One of the two is misread, or honey was spent: start afresh.
                 log.debug("Honey went from %s to %s; not counted", f"{before:,}", f"{have:,}")
             else:
