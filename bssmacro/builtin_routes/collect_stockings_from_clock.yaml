@@ -1,0 +1,18 @@
+# Ported from Natro Macro's path "natro_macro.ahk, nm_Stockings"
+# https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
+# path contributors. Converted by tools/port_natro_paths.py; edit freely.
+name: collect_stockings from clock
+units: tiles
+start: wealth clock
+steps:
+- down: [w]
+- {tiles: 6.5}
+- down: [space]
+- {sleep: 100}
+- up: [space]
+- {tiles: 6.5}
+- up: [w]
+- go: [d]
+  tiles: 24.5
+- go: [w]
+  tiles: 3
