@@ -124,16 +124,31 @@ def test_a_bear_morph_is_seen_in_real_pictures():
     # Panda, polar, brown and mother bear, cut out of saved live pictures. They
     # were looked for 22 rows too high, so none was ever seen, and every walk
     # under one ran 14% too far (bamboo's walk home, lap 3, Dec 23).
-    def bears(name):
+    def bears(name, tolerance=30):       # most were saved as JPEG
         bars, seen = _picture(name), ""
         for i in range(0, len(bars), 52):
             f = np.zeros((1529, 640, 3), np.uint8)
             f[50:102] = bars[i : i + 52]
-            seen += "x" if buffs.read_speed_buffs(f).bear else "."
+            seen += "x" if buffs.read_speed_buffs(f, tolerance).bear else "."
         return seen
 
     assert bears("bear_bars.png") == "xxxx"
     assert bears("haste_bars.png") == "xxxxx..x..x"     # just as they show a bear's face
+    # Straight off the screen, as in play, it fits at Natro's own tolerance.
+    assert bears("haste_bars.png", buffs.BEAR_TOLERANCE) == "..x.x..x..x"
+
+
+def test_what_only_looks_like_a_bear_morph_is_none():
+    """Live (Dec 25) a morph came and went within a second on the way home from
+    pine tree. Walking x1.14 ends every leg an eighth short, and the cannon home
+    was missed. Natro allows 8 a colour; we allowed 30."""
+    for row in buffs.BEAR_ROWS:
+        pixels = np.frombuffer(bytes.fromhex(row), np.uint8).reshape(-1, 3).astype(int)
+        for off, bear in ((8, True), (9, False), (25, False)):
+            f = np.full((400, 2560, 3), 90, np.uint8)
+            f[buffs.TILE_TOP + 38, 100 : 100 + len(pixels)] = np.where(
+                pixels > 127, pixels - off, pixels + off)
+            assert buffs.read_speed_buffs(f).bear == bear
 
 
 def test_second_runner_is_coconut_haste():
