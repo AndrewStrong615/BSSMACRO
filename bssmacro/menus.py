@@ -146,6 +146,32 @@ def bag_unreadable(game: "Game") -> bool:
     return True
 
 
+def _grid_view(frame: np.ndarray) -> tuple[int, int] | None:
+    """Where the box is that switches the bag between a list and a grid. It's
+    left of its words, above the first item (live, Dec 25)."""
+    at = pictures.alike(frame, "grid_view", (0, BAG_TOP, 320, BAG_TOP + 160))
+    return at and (at[0] - 17, at[1] + 6)
+
+
+def show_list(game: "Game") -> bool:
+    """Switch an open bag that shows no names from the grid back to the list."""
+    r = game.screen.rect
+    game.inp.move_mouse(r.left + BAG_X, r.top + BAG_TOP + 50)
+    for _ in range(100):
+        game.inp.scroll(1)
+        game.control.sleep(0.05)
+    game.park_mouse()
+    game.control.sleep(0.5)
+    box = _grid_view(game.grab())
+    if box is None:
+        return False
+    log.info("The bag shows no names; switching its Grid View off.")
+    click(game, *box)
+    game.park_mouse()
+    game.control.sleep(0.5)
+    return not bag_unreadable(game)
+
+
 def _in_view(game: "Game", name: str) -> tuple[int, int] | None:
     """Where to grab an item, if it shows. The red rim when we're hurt hides the
     rows, so give it 2 s."""
@@ -166,21 +192,24 @@ def find_item(game: "Game", name: str, direction: str = "down", prescroll: int =
     bag was left; then it goes to the other end and through the whole bag, up to
     ``tries`` clicks of the wheel, half of what shows at a time. Names are
     Natro's: "Gumdrops", "PaperPlanter", "ThePlanterOfPlenty". None can also
-    mean :func:`bag_unreadable`.
+    mean :func:`bag_unreadable`. A bag shown as a grid is switched to the list.
     """
     if not open_menu(game, "itemmenu"):
         return None
     way = -1 if direction == "down" else 1
     r = game.screen.rect
     step = max(1, (r.height - BAG_BOTTOM - BAG_TOP) // 2 // CLICK)
-    gone, turned = 0, False
+    gone, turned, switched = 0, False, False
     while gone < tries:
         at = _in_view(game, name)
         if at:
             return at
         if bag_unreadable(game):
-            log.warning("Can't read the bag. If it shows a grid of pictures, press Grid View "
-                        "at its top to get the list back.")
+            if not switched and show_list(game):
+                switched = True
+                continue
+            log.warning("Can't read the bag. If it shows a grid of pictures, switch off Grid "
+                        "View at its top to get the list back.")
             game._save_debug_frame(game.grab(), "bag_unreadable")
             return None
         game.inp.move_mouse(r.left + BAG_X, r.top + BAG_TOP + 50)

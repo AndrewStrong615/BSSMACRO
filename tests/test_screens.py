@@ -61,12 +61,47 @@ class Grid(Bag):
             frame[menus.BAG_TOP:, :306] = (212, 221, 218)
 
 
+def new_bag():
+    frame = np.zeros((1529, 2560, 3), np.uint8)
+    left = screens.load(DATA.parent / "update_bag.png")
+    frame[95:95 + left.shape[0], :left.shape[1]] = left
+    return frame
+
+
+def test_the_new_bag_is_read_as_before():
+    frame = new_bag()
+    assert reads(frame)["bag"].result == "5 items, of which we know: Gumdrops"
+    x, y = menus._grid_view(frame)
+    assert abs(x - 47) <= 3 and abs(y - 274) <= 3
+    assert menus._grid_view(window("bag_planters", 0, 0)) is None       # it scrolls out of view
+
+
+def test_a_grid_is_switched_to_the_list(make_game):
+    class Switch(Bag):
+        grid = True
+
+        def paint(self, frame):
+            if not self.grid:
+                super().paint(frame)
+            elif self.open:
+                left = new_bag()[95:290, :306]          # no names, but the words Grid View
+                frame[95:290, :306] = left
+
+        def clicked(self, x, y):
+            super().clicked(x, y)
+            if self.open and abs(x - 47) < 8 and abs(y - 274) < 8:
+                self.grid = not self.grid
+
+    bag = Switch(make_game)
+    assert menus.find_item(bag.game, "Gumdrops") and not bag.grid
+
+
 def test_a_bag_we_cant_read_isnt_empty(make_game, caplog):
     grid = Grid(make_game)
     before = grid.game.control.now()
     assert menus.find_item(grid.game, "Gumdrops") is None
     assert menus.bag_unreadable(grid.game)
-    assert "Grid View" in caplog.text and grid.game.control.now() - before < 10
+    assert "Grid View" in caplog.text and grid.game.control.now() - before < 20
     assert (grid.game.debug_dir / "bag_unreadable.png").exists()
 
     bag = Bag(make_game, item=99)

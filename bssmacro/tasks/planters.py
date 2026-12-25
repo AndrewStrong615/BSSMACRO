@@ -159,8 +159,8 @@ class PlanterTask(Task):
             elif result == "unreadable":
                 self.wait_until = game.control.now() + LATER
                 game.notify("Can't read your bag", "So no planter was placed; trying again in 10 "
-                            "minutes. If the bag shows a grid of pictures, press Grid View at its "
-                            "top to get the list back.", "warn", screenshot=True)
+                            "minutes. If the bag shows a grid of pictures, switch off Grid View "
+                            "at its top to get the list back.", "warn", screenshot=True)
                 break
             elif result == "taken":
                 log.warning("There's already a planter in %s that we didn't place.", plan.field)
