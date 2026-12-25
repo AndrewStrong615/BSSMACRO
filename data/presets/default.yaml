@@ -85,7 +85,7 @@ hotbar:
 collect:
   dispensers:
     wealth clock: true
-    glue dispenser: true
+    glue dispenser: false
     honey dispenser: false
     treat dispenser: false
     blueberry dispenser: false

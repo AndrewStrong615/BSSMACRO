@@ -25,6 +25,7 @@ STATE_FILE = DATA_DIR / "state.json"
 
 
 AI_STYLES = ("smart", "hop")
+STICKER_STACK = ("off", "stickers", "tickets", "both")
 
 # Settings from before gathering became AI only (Dec 2026). Old presets still
 # name them; they are dropped without a warning.
@@ -167,9 +168,23 @@ class HotbarSlot:
 
 
 @dataclass
+class BlenderSlot:
+    item: str = "none"
+    amount: int = 1                 # how many to blend at a time (5 minutes each)
+    repeat: int = 1                 # how many times (0 = keep going)
+
+
+@dataclass
+class ShrineSlot:
+    item: str = "none"
+    amount: int = 1                 # how many to donate at a time
+    repeat: int = 1                 # how many times (0 = keep going)
+
+
+@dataclass
 class CollectSettings:
     dispensers: dict[str, bool] = field(default_factory=lambda: {
-        "wealth clock": True, "glue dispenser": True, "honey dispenser": False,
+        "wealth clock": True, "glue dispenser": False, "honey dispenser": False,
         "treat dispenser": False, "blueberry dispenser": False,
         "strawberry dispenser": False, "coconut dispenser": False,
         "royal jelly dispenser": False, "ant pass dispenser": False,
@@ -188,7 +203,27 @@ class CollectSettings:
     # announcement, bottom right) and gather there for boost_minutes.
     gather_boosted_field: bool = True
     boost_minutes: int = 15
-    extras: dict[str, bool] = field(default_factory=lambda: {"honeystorm": False})
+    extras: dict[str, bool] = field(default_factory=lambda: {
+        "honeystorm": False, "robo pass": False,
+    })
+    ant_challenge: bool = False     # do the Ant Challenge after picking up the ant pass
+    # Plays the whole board. Costs honey: 25K normal, 500K mega, 25M extreme.
+    memory_match: dict[str, bool] = field(default_factory=lambda: {
+        "normal": False, "mega": False, "extreme": False,
+    })
+    memory_skip: list[str] = field(default_factory=list)  # memory match prizes you don't want, like treats, oil
+    # These use up your own items, so they do nothing until you fill them in.
+    blender: list[BlenderSlot] = field(default_factory=list)
+    wind_shrine: list[ShrineSlot] = field(default_factory=list)
+    sticker_printer: str = "off"    # the egg to print stickers with, every hour
+    sticker_stack: str = "off"      # what to stack: stickers, tickets, or tickets once the stickers run out
+    # Only while Beesmas is on.
+    beesmas: dict[str, bool] = field(default_factory=lambda: {
+        "stockings": False, "beesmas feast": False, "gingerbread house": False,
+        "snow machine": False, "candles": False, "samovar": False, "lid art": False,
+        "gummy beacon": False, "robo party de-level": False, "honey wreath": False,
+        "winter memory match": False,
+    })
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
     mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour
     mondo_seconds: int = 180        # how long to fight before collecting the loot
@@ -363,6 +398,23 @@ class Config:
             problems.append("Walk speed must be above 0.")
         if self.collect.mondo not in ("off", "kill"):
             problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
+        for slots, known, where in (
+                (self.collect.blender, constants.BLENDER_ITEMS, "blender"),
+                (self.collect.wind_shrine, constants.SHRINE_ITEMS, "wind shrine")):
+            for item in slots:
+                if item.item != "none" and item.item not in known:
+                    problems.append(f"The {where} doesn't take '{item.item}'.")
+                elif item.amount < 1 or item.repeat < 0:
+                    problems.append(f"The {where} needs an amount of 1 or more, "
+                                    "and a repeat of 0 or more.")
+        for name in self.collect.memory_skip:
+            if name.lower() not in constants.MEMORY_ITEMS:
+                problems.append(f"Memory match has no '{name}'. It has: "
+                                + ", ".join(constants.MEMORY_ITEMS) + ".")
+        if self.collect.sticker_printer not in ("off", *constants.PRINTER_EGGS):
+            problems.append(f"The sticker printer takes no '{self.collect.sticker_printer}' egg.")
+        if self.collect.sticker_stack not in STICKER_STACK:
+            problems.append("collect.sticker_stack must be " + ", ".join(STICKER_STACK) + ".")
         if self.ai.style not in AI_STYLES:
             problems.append(f"AI style must be smart or hop, not '{self.ai.style}'.")
         if self.character.amulet_popup not in ("keep_old", "leave"):

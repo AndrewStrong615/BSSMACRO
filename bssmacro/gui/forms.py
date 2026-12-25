@@ -15,6 +15,7 @@ from functools import cache
 from typing import Any, get_args, get_origin, get_type_hints
 
 from .. import constants
+from ..config import STICKER_STACK
 from . import theme as T
 from . import widgets as W
 
@@ -29,11 +30,18 @@ CHOICES: dict[str, list[str]] = {
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
     "mondo": ["off", "kill"],
+    "BlenderSlot.item": ["none", *sorted(constants.BLENDER_ITEMS)],
+    "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
+    "sticker_printer": ["off", *constants.PRINTER_EGGS],
+    "sticker_stack": list(STICKER_STACK),
     "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
 }
 
 LABELS = {
+    "extras": "Honeystorm and robo pass",
+    "memory_skip": "Memory match prizes to skip",
+    "sticker_printer": "Sticker printer egg",
     "max_backpack": "Leave at backpack %",
     "gather_minutes": "Leave after (minutes)",
     "use_dipper": "Hold left click while gathering",

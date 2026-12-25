@@ -34,7 +34,7 @@ NAV = [
         ("hotbar", "Hotbar", "hotbar", "Items to use on a timer."),
     ]),
     ("Collect", [
-        ("collect", "Dispensers & bugs", "collect", "Things to collect between trips."),
+        ("collect", "Stops & bugs", "collect", "Things to collect, use and play between trips."),
         ("planters", "Planters", "planters", ""),
         ("quests", "Quests", "quests", "Quest givers to visit."),
     ]),
