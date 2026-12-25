@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections import Counter
 from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
 from ..core import mobs, pictures
-from ..game import choose_server, fetch_public_servers
+from ..game import FREE_SPOTS, GROWN, choose_server, fetch_public_servers
 from .base import Task
 from .bosses import Fight
 from .bugs import swinging
@@ -33,6 +34,8 @@ REST = 2.0                  # s at the hive before we set out
 CHAT_SECONDS = 35.0         # the chat's text is gone after 40 s without a touch
 LOOK_TILES = 4.0            # walked between two looks at the chat
 LIST_SECONDS = 120.0        # the list of servers is out of date after that
+PAGES = 8                   # of 100 servers, to look through in one go
+ENOUGH = 10                 # servers of the right size on a page
 LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another field
 BY_BAR = ("pepper", "cactus")       # no other mob lives there: a health bar is the bee's
 HOME_TRIES = 5              # servers, to find a free hive at the end
@@ -101,6 +104,8 @@ class VicHopTask(Task):
     def __init__(self) -> None:
         self._servers: list[dict] = []
         self._listed = float("-inf")        # when we got them
+        self._cursors = {"Desc": "", "Asc": ""}     # how far we got in the list, from each end
+        self._pages = {"Desc": 0, "Asc": 0}
         self._visited: set[str] = set()
         self._chat = float("-inf")          # when we last touched it
         self._found = False                 # it's attacking
@@ -115,6 +120,7 @@ class VicHopTask(Task):
     def run(self, game: "Game") -> None:
         """One go through ``max_servers`` servers, after a look at the one we're on."""
         self._listed, self._visited = float("-inf"), set()
+        self._cursors, self._pages = {"Desc": "", "Asc": ""}, {"Desc": 0, "Asc": 0}
         joined = nights = killed = 0
         has_hive = True
         for n in range(game.cfg.vichop.max_servers + 1):
@@ -146,38 +152,57 @@ class VicHopTask(Task):
         self.go_home(game, has_hive)
         game.state.mark(self.name)
 
-    def hop(self, game: "Game", order: str = "Desc") -> bool:
-        """Join a server we haven't been on, from the fullest that have room. It's
-        night for 2.5 minutes after 10 to 30 of day (wiki), and all of the emptiest
-        had one player: likely just started, so by day (live, Dec 25: 0 of 7)."""
+    def hop(self, game: "Game") -> bool:
+        """Join a server we haven't been on, one with room to spare."""
         if (game.control.now() - self._listed >= LIST_SECONDS
                 or choose_server(self._servers, self._visited) is None):
-            self._listed = game.control.now()
-            try:
-                self._servers, _ = fetch_public_servers(order=order)
-            except (OSError, ValueError) as exc:
-                log.warning("Couldn't get the list of servers: %s", exc)
-                self._servers = []
+            self.list_servers(game)
         server = choose_server(self._servers, self._visited)
         if server is None:
-            log.warning("No server left that we haven't been on.")
+            log.warning("No server with room that we haven't been on.")
             self._visited.clear()
             game.control.sleep(15)          # the list is only given out so often
             return False
         self._visited.add(server)
         return game.join_server(server, game.cfg.vichop.hop_timeout_seconds)
 
+    def list_servers(self, game: "Game") -> None:
+        """Look for servers with a few players and room to spare. It's night for 2.5
+        minutes after 10 to 30 of day (wiki), and the emptiest have likely just
+        started: by day (live, Dec 25: 0 of 7). Those we want are somewhere in the
+        middle of a long list, so go in from both ends, and from where we were."""
+        self._listed, self._servers = game.control.now(), []
+        for page in range(PAGES):
+            order = min(self._cursors, key=lambda o: self._pages[o])
+            try:
+                servers, self._cursors[order] = fetch_public_servers(
+                    order=order, cursor=self._cursors[order])
+            except (OSError, ValueError) as exc:
+                log.warning("Couldn't get the list of servers: %s", exc)
+                break
+            self._pages[order] += 1
+            self._servers += servers
+            good = [s for s in servers if GROWN <= s.get("playing", 0)
+                    <= s.get("maxPlayers", 6) - FREE_SPOTS]
+            if not self._cursors[order]:
+                self._pages[order] = 0      # that was the last page: from the start again
+            if len(good) >= ENOUGH:
+                # Go on from here next time, not from the other end.
+                self._pages[order] = min(self._pages.values()) - 1
+                break
+            game.control.sleep(1.0)
+        log.debug("%d servers listed after %d pages, players: %s", len(self._servers), page + 1,
+                  sorted(Counter(s.get("playing", 0) for s in self._servers).items()))
+
     def go_home(self, game: "Game", has_hive: bool) -> None:
-        """Back to the private server; without one, stay if we have a hive here,
-        or go to one of the emptiest, where there's a free one."""
+        """Back to the private server; without one, stay if we have a hive here."""
         if game.cfg.reconnect.private_server_link:
             game.rejoin()
             return
-        self._listed = float("-inf")
         for _ in range(HOME_TRIES):
             if has_hive:
                 return
-            has_hive = self.hop(game, "Asc") and game.ensure_hive()
+            has_hive = self.hop(game) and game.ensure_hive()
         if not has_hive:
             log.warning("No free hive on %d servers.", HOME_TRIES)
 

@@ -1326,6 +1326,8 @@ def private_link_code(link: str) -> str | None:
 # For Roblox to open when hopping. Live (Dec 25) the game had loaded 13 to 23 s after
 # the launch; twice no window came at all, and we waited 90 s for it.
 WINDOW_SECONDS = 30.0
+FREE_SPOTS = 2              # a server has to have
+GROWN = 3                   # players: a server that isn't just starting or emptying
 
 
 def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
@@ -1344,9 +1346,15 @@ def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
 
 def choose_server(servers: list[dict], visited: set[str],
                   rng: random.Random | None = None) -> str | None:
-    """Pick a random server that has room and that we have not visited."""
+    """Pick a random server that we have not visited, from the fullest with room.
+
+    A server with one free spot counts as full: the list is a little old, and
+    live (Dec 25) such servers were often full by the time we got there.
+    """
     rng = rng or random
-    options = [s["id"] for s in servers
+    options = [(s.get("playing", 0), s["id"]) for s in servers
                if s.get("id") not in visited
-               and s.get("playing", 0) < s.get("maxPlayers", 6)]
+               and s.get("playing", 0) <= s.get("maxPlayers", 6) - FREE_SPOTS]
+    enough = min(GROWN, max(options, default=(0, ""))[0])
+    options = [server for playing, server in options if playing >= enough]
     return rng.choice(options) if options else None

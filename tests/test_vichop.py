@@ -29,8 +29,7 @@ class World(Window):
         self.silent = self.others_kill = self.full = self.kills_us = self.elsewhere = False
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn), cfg)
         game = self.game
-        self.lists = []
-        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order: self.lists.append(order) or (
+        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order, cursor: (
             [{"id": str(n), "playing": 1, "maxPlayers": 6} for n in range(1, servers + 1)], ""))
         monkeypatch.setattr(game, "join_server", self.join)
         monkeypatch.setattr(game, "night", lambda: self.server in self.nights)
@@ -93,12 +92,22 @@ def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
     assert w.trips == ["pepper", "mountain top", "rose"]        # and no further
 
 
-def test_hops_to_the_fullest_and_ends_on_one_of_the_emptiest(world):
-    w = world({}, servers=8)
-    vichop.VicHopTask().run(w.game)
-    hunting = w.lists[:w.lists.index("Asc")]
-    assert len(hunting) >= 2 and set(hunting) == {"Desc"}           # a fresh list now and then
-    assert set(w.lists[len(hunting):]) == {"Asc"} and w.claimed     # there a hive is free
+def test_finds_servers_with_room_in_the_middle_of_the_list(world, monkeypatch):
+    # From the fullest: 3 pages of 5 players, then 4, ...; from the emptiest: 10 pages of 1.
+    asked = []
+
+    def page(order, cursor):
+        n = int(cursor or 0)
+        asked.append((order, n))
+        playing = 1 if order == "Asc" else 5 if n < 3 else 4
+        return [{"id": f"{order}{n}.{i}", "playing": playing, "maxPlayers": 6} for i in range(100)], str(n + 1)
+    w, task = world({}, servers=8), vichop.VicHopTask()
+    monkeypatch.setattr(vichop, "fetch_public_servers", page)
+    task.run(w.game)
+    assert len(w.joined) >= 8 and all(s.startswith("Desc") and int(s[4:].split(".")[0]) >= 3 for s in w.joined)
+    found = asked.index(("Desc", 3)) + 1
+    assert found <= vichop.PAGES
+    assert asked[found:] == [("Desc", 4 + i) for i in range(len(asked) - found)] != []
 
 
 def test_looks_first_on_the_server_it_is_on(world):
@@ -178,7 +187,7 @@ def test_goes_again_after_a_while_and_ends_with_a_hive(world, clock):
 def test_the_list_of_servers_can_fail(world, monkeypatch):
     w = world({}, servers=2)
 
-    def refuse(order):
+    def refuse(order, cursor):
         raise OSError("429")
     monkeypatch.setattr(vichop, "fetch_public_servers", refuse)
     vichop.VicHopTask().run(w.game)
