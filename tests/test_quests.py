@@ -49,6 +49,7 @@ def test_every_quest_we_know_can_be_done():
         for name in known:
             for ask in questdata.from_name(giver, name):
                 assert ask.do in {"ants", "boost", "feed"} \
+                    or ask.do == "petals" and ask.what in questdata.constants.FIELDS \
                     or ask.do == "collect" and ask.what in {*questdata.constants.FIELDS,
                                                             *questdata.COLOURS, "any"} \
                     or ask.do == "kill" and ask.what in {*questdata.constants.MOB_COOLDOWNS, "all"}
@@ -66,6 +67,9 @@ def test_brown_bears_names_say_the_fields():
     ("Collect 250,000,000 Red Pollen.", "collect", "red"), ("Collect 9 Pollen.", "collect", "any"),
     ("Defeat 3 Mantises. 0/3", "kill", "mantis"), ("Defeat 2 Werewolves.", "kill", "werewolf"),
     ("Feed 25 Blueberries to your bees.", "feed", "blueberry"), ("Defeat 40 Ants.", "ants", ""),
+    ("Catch 15 Red Bloom Petals in the Clover Field. 1/15", "petals", "clover"),
+    ("Use the Blue Field Booster 3 times.", "boost", "blue"),
+    ("Collect 5 Blue Boost Tokens.", "unknown", ""), ("Collect 10 Ant Passes.", "unknown", ""),
     ("Pop 5 Rare Puffshrooms in the Cactus Field. 0/5", "unknown", "")])
 def test_bars_are_understood_by_their_words(text, do, what):
     ask = questdata.from_words(text)
@@ -216,6 +220,39 @@ def test_titles_are_read_only_once(make_game):
     assert 0 < reads < len(MANY)
     reader.read(log.game, ["bucko_bee"])
     assert log.reads == reads
+
+
+def test_an_events_quest_doesnt_hide_the_usual_one(make_game, clock, visits):
+    """Beesmas gives every giver a long one, much of it nothing we can do."""
+    event = "Polar Bear's Beesmas Feast"
+    log = Log(make_game, [(event, ["red"] * 4), ("Polar Bear: Trail Mix", ["done", "done"])],
+              log_config("polar_bear"),
+              {(event, 0): "Collect 5 Anomalies.", (event, 1): "Catch 50 Lobs.",
+               (event, 2): "Collect 10 Blue Boost Tokens.",
+               (event, 3): "Collect 5,000 Pollen from the Rose Field."})
+    game = routes(log.game, "quest_polar_bear", "hive_to_rose", "hive_to_sunflower")
+    reader, polar = quests.QuestLogTask(), quests.QuestTask("polar_bear")
+    reader.run(game)
+    usual, extra = game.quests.values()
+    assert (usual.name, extra.extra) == ("trail mix", True)
+    assert polar.due(game)              # the usual one is finished, the event's isn't
+    assert game.quest_field == "rose" and not game.quest_timers
+    log.entries = [(event, ["done"] * 4), ("Polar Bear: Trail Mix", ["red", "done"])]
+    reader.run(game)
+    assert game.quest_field == "sunflower" and polar.due(game)      # now the other way round
+
+
+def test_petals_dont_hold_up_the_other_quests(make_game):
+    log = Log(make_game, [("Riley Bee: Petals", ["red"] * 3),
+                          ("Brown Bear: Red-Stump", ["done", "red"])],
+              log_config("riley_bee", "brown_bear"))
+    game = routes(log.game, "hive_to_strawberry", "hive_to_stump")
+    task = quests.QuestLogTask()
+    task.run(game)
+    assert game.quest_field == "stump"
+    log.entries[1] = ("Brown Bear: Red-Stump", ["done", "done"])
+    task.run(game)
+    assert game.quest_field == "strawberry"
 
 
 def test_an_unknown_quest_is_done_by_its_words(make_game):
