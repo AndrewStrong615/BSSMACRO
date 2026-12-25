@@ -84,9 +84,44 @@ def test_the_live_sticker_stack_window():
     from bssmacro.tasks.machines import StickerStackTask
 
     frame = window("sticker_stack", 730 + 260, 314 + 120)
-    assert menus.window_x(frame) in ((1036, 477), (1037, 478))
+    assert menus.way_out(frame) in ((1036, 477), (1037, 478))
     assert StickerStackTask().boost_seconds(frame) == 30 * 60 + 50
-    assert menus.window_x(window("question", 1050, 654)) is None
+    assert menus.way_out(window("question", 1050, 654)) is None
+
+
+def test_the_live_wind_shrine_window():
+    from bssmacro.constants import SHRINE_ITEMS
+    from bssmacro.tasks.machines import ALIKE
+
+    frame = window("wind_shrine_oil", 930 + 165, 464 + 160)
+    x, y = menus.way_out(frame)
+    assert abs(x - 1396) < 40 and abs(y - 944) < 15         # on Cancel, which is 123 x 50
+    region = (1068, 718, 1568, 1018)
+    assert [i for i, name in SHRINE_ITEMS.items()
+            if pictures.alike(frame, f"shrine_{name}", region, ALIKE)] == ["oil"]
+
+
+def test_the_live_blender_window():
+    from bssmacro.constants import BLENDER_ITEMS
+    from bssmacro.tasks.machines import ALIKE
+
+    frame = window("blender_swirled_wax", 930 + 65, 464 + 50)
+    assert menus.way_out(frame) is not None
+    region = (1005, 513, 1175, 758)
+    assert [i for i, name in BLENDER_ITEMS.items()
+            if pictures.alike(frame, f"blender_{name}", region, ALIKE)] == ["swirled wax"]
+
+
+@pytest.mark.parametrize("egg,can", [("silver", True), ("gold", False)])
+def test_the_live_sticker_printer_window(make_game, egg, can):
+    from bssmacro.core.screen import FakeScreen
+    from bssmacro.tasks.machines import StickerPrinterTask
+
+    frame = window(f"printer_{egg}", 730 + 265, 314 + 120)
+    assert menus.way_out(frame) is not None
+    game = make_game()
+    game.screen = FakeScreen(lambda: frame, (2560, 1529))
+    assert StickerPrinterTask()._button(game, "stickerprinterConfirm") is can
 
 
 def test_reads_every_small_digit():

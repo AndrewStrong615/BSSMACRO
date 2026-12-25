@@ -261,9 +261,14 @@ def talk(game: "Game", most: int = 300) -> int:
     return clicks
 
 
-def window_x(frame: np.ndarray) -> tuple[int, int] | None:
-    """The middle of the X that closes a machine's window, if one is open."""
+def way_out(frame: np.ndarray) -> tuple[int, int] | None:
+    """The middle of what closes a machine's window, if one is open: its X, or
+    the wind shrine's Cancel."""
     h, w = frame.shape[:2]
+    x, y = int(0.515 * w), int(0.535 * h)
+    at = pictures.alike(frame, "CancelCraft", (x + 10, y + 85, x + 150, y + 170))
+    if at:
+        return at[0] + 31, at[1] + 14
     for middle, top in ((0.48, 220), (0.40, 178)):      # the machines', the stickers'
         x, y = w // 2 - 275, int(middle * h) - top
         at = pictures.alike(frame, "CloseGUI", (x - 15, y - 15, x + 85, y + 85))
@@ -278,18 +283,19 @@ def close_windows(game: "Game", tries: int = 4) -> bool:
     talk(game)
     if press_no(game, 0):
         game.control.sleep(0.3)
-    x = window_x(game.grab())
-    while x and tries:
-        click(game, *x)
+    out = way_out(game.grab())
+    while out and tries:
+        click(game, *out)
         game.park_mouse()
         game.control.sleep(0.5)
-        x, tries = window_x(game.grab()), tries - 1
-    if x:
+        talk(game)          # the wind shrine may have a last word
+        out, tries = way_out(game.grab()), tries - 1
+    if out:
         log.warning("A window won't close.")
     game.close_reward_popup()
     close_menus(game)
     game.park_mouse()
-    return x is None
+    return out is None
 
 
 def read_prompt(game: "Game") -> str:
