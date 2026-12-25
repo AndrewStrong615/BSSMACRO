@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+ALIKE = 0.97            # right items are 0.98 and up on live pictures, wrong ones up to 0.96
 MOST_ITEMS = 60         # presses of "next" before we give up on finding an item
 
 
@@ -69,8 +70,12 @@ class ItemsTask(TimedRouteTask):
         """Leaf through every item once: do we know each by its picture?"""
         known = set()
         for n in range(len(self.items) + 4):
-            frame = game.grab()
-            shows = [item for item in self.items if self._shows(frame, game, item)]
+            for wait in (0.0, 1.0):         # a picture can take a moment to load (live)
+                game.control.sleep(wait)
+                frame = game.grab()
+                shows = [item for item in self.items if self._shows(frame, game, item)]
+                if shows:
+                    break
             known.update(shows)
             log.info("The %s's item %d looks like: %s.", self.item, n + 1,
                      ", ".join(shows) or "nothing we know")
@@ -108,11 +113,9 @@ class BlenderTask(ItemsTask):
         r = game.screen.rect
         return r.width // 2 + x, int(0.48 * r.height) + y
 
-    def _see(self, game: "Game", name: str, size: tuple[int, int] = (550, 400),
-             frame=None) -> bool:
+    def _see(self, game: "Game", name: str) -> bool:
         x, y = self._at(game, -275, -220)
-        return pictures.alike(game.grab() if frame is None else frame, name,
-                              (x, y, x + size[0], y + size[1])) is not None
+        return pictures.alike(game.grab(), name, (x, y, x + 550, y + 400)) is not None
 
     def _retry_in(self, game: "Game", seconds: int) -> bool:
         game.state.data["blender seconds"] = seconds
@@ -168,7 +171,9 @@ class BlenderTask(ItemsTask):
         menus.click(game, *self._at(game, 230, 110))
 
     def _shows(self, frame, game: "Game", item: str) -> bool:
-        return self._see(game, f"blender_{self.items[item]}", (170, 245), frame)
+        x, y = self._at(game, -275, -220)
+        return pictures.alike(frame, f"blender_{self.items[item]}", (x, y, x + 170, y + 245),
+                              ALIKE) is not None
 
     def look(self, game: "Game") -> None:
         for name in ("CancelCraft", "EndCraftR", "EndCraftG"):
@@ -248,7 +253,7 @@ class WindShrineTask(ItemsTask):
     def _shows(self, frame, game: "Game", item: str) -> bool:
         x, y = self._at(game, -250, -100)
         return pictures.alike(frame, f"shrine_{self.items[item]}",
-                              (x, y, x + 500, y + 300)) is not None
+                              (x, y, x + 500, y + 300), ALIKE) is not None
 
     def look(self, game: "Game") -> None:
         self._ask(game)
@@ -303,8 +308,6 @@ class StickerPrinterTask(StickerTask):
 
     def look(self, game: "Game") -> None:
         """Choose each egg; only the button below would use one."""
-        log.info("The sticker printer is %son cooldown.",
-                 "" if self._button(game, "stickerprinterCD") else "not ")
         for egg, x in self.EGG_X.items():
             menus.click(game, *self._at(game, x, -20), settle=0.2)
             game.control.sleep(0.4)
@@ -319,14 +322,15 @@ class StickerPrinterTask(StickerTask):
     def use(self, game: "Game") -> bool:
         egg = game.cfg.collect.sticker_printer
         press_e(game, 1.0)
-        if self._button(game, "stickerprinterCD"):
-            log.info("The sticker printer is on cooldown.")
-            self._close(game)
-            return False
         menus.click(game, *self._at(game, self.EGG_X[egg], -20), settle=0.2)
         game.control.sleep(0.3)
+        # Its button is just as dull without such an egg as on cooldown, and before
+        # an egg is chosen (live, Dec 24), so ask again in an hour.
         if not self._button(game, "stickerprinterConfirm"):
-            return self._nothing_left(game, f"{egg} eggs")
+            log.info("The sticker printer can't print now: it's on cooldown, or you have no "
+                     "%s egg.", egg)
+            self._close(game)
+            return False
         menus.click(game, *self._at(game, 225, 195), settle=0.2)
         printed = menus.yes_to_all(game) > 0
         game.control.sleep(self.PRINT_SECONDS if printed else 0)
