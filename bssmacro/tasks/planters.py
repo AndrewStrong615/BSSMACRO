@@ -128,6 +128,7 @@ class PlanterTask(Task):
         if self._ready(game, garden):
             return                      # one is still out there: the next turn tries it again
         if cfg.bring_home:
+            log.info("No planters are out any more; none are placed while bringing them home.")
             game.notify("No planters are out any more", "None are placed until you switch off "
                         "bringing them home.")
             return
@@ -209,7 +210,10 @@ class PlanterTask(Task):
         elif result == "failed":
             self.failed[i] = self.failed.get(i, 0) + 1
             if self.failed[i] < TRIES:
+                log.info("Couldn't harvest the %s planter in %s; trying again.", p.planter, p.field)
                 return
+            log.warning("Forgetting the %s planter in %s after %d failed trips.", p.planter,
+                        p.field, TRIES)
             game.notify("Failed to harvest a planter", f"{p.planter} in {p.field}, {TRIES} trips. "
                         "Forgetting it; pick it up yourself if it's still there.", "bad",
                         screenshot=True)
@@ -242,6 +246,7 @@ class PlanterTask(Task):
                 return "growing"
         else:
             menus.press_yes(game, ASKS_FOR)
+        log.info("Harvested the %s planter in %s.", p.planter, p.field)
         game.stats.add("planters harvested")
         if game.cfg.planters.auto_loot:
             game.control.sleep(1.0)

@@ -379,7 +379,7 @@ def test_a_planter_that_is_not_fully_grown_is_left(world, clock):
 
 
 @pytest.mark.parametrize("on", [True, False])
-def test_brings_every_planter_home(world, on):
+def test_brings_every_planter_home(world, on, caplog):
     w = world(settings(motivating=80, satisfying=60, refreshing=60))
     w.game.cfg.planters.allowed_planters = {p: p in w.bag for p in PLANTERS}
     w.game.cfg.planters.harvest = "full"        # would ask before it takes an ungrown one
@@ -388,7 +388,10 @@ def test_brings_every_planter_home(world, on):
     assert len(w.fields) == 3 and not task.due(w.game)
     w.game.cfg.planters.bring_home, w.game.cfg.planters.enabled = True, on
     assert task.enabled(w.game) and task.due(w.game) and task.interrupts_gather
-    task.run(w.game)
+    with caplog.at_level("INFO"):
+        task.run(w.game)
+    assert caplog.text.count("Harvested the ") == 3
+    assert "No planters are out any more" in caplog.text
     assert not w.fields and sorted(w.bag) == ["candy", "pesticide", "tacky"]
     assert not task.enabled(w.game) and not task.interrupts_gather
 
