@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .. import constants, menus
+from .. import beesmas, constants, menus
 from ..core import pictures
 from .stops import TimedRouteTask, press_e
 
@@ -232,8 +232,10 @@ class MemoryMatchTask(TimedRouteTask):
 
     def wanted(self, game: "Game") -> bool:
         c = game.cfg.collect
-        return (c.beesmas.get("winter memory match", False) if self.item == "winter"
-                else c.memory_match.get(self.item, False))
+        if self.item != "winter":
+            return c.memory_match.get(self.item, False)
+        self.interrupts_gather = c.beesmas_interrupt
+        return beesmas.wanted(game, self.name)
 
     def use(self, game: "Game") -> bool:
         press_e(game, 1.5)

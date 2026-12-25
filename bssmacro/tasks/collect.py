@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from .. import constants, menus
+from .. import beesmas, constants, menus
 from ..core import vision
 from .stops import TimedRouteTask, press_e, take, wait_for_prompt
 
@@ -28,6 +28,10 @@ class DispenserTask(TimedRouteTask):
             game.control.sleep(10)      # it hands them out one by one
         return used
 
+    def after(self, game: "Game", found: str) -> None:
+        if self.item == "wealth clock" and found != "missed":
+            BeesmasTask("stockings").from_the_clock(game)
+
 
 class GlueTask(DispenserTask):
     """The glue dispenser is in the Gummy Bear's lair: a gumdrop lets us in."""
@@ -39,9 +43,11 @@ class GlueTask(DispenserTask):
                 return
             game.status("Using a gumdrop to get to the glue")
             dropped = menus.find_item(game, "Gumdrops") and menus.drag_item(game, "Gumdrops")
+            unreadable = not dropped and menus.bag_unreadable(game)
             menus.close_menus(game)
             if not dropped:
-                log.warning("No gumdrops in the bag, so no way to the glue dispenser.")
+                log.warning("%s, so no way to the glue dispenser.",
+                            "Can't read the bag" if unreadable else "No gumdrops in the bag")
                 game.stats.add("dispenser glue dispenser (failed)")
                 break
             game.control.sleep(0.5)
@@ -227,7 +233,23 @@ class BeesmasTask(TimedRouteTask):
     cooldowns = constants.BEESMAS_COOLDOWNS
 
     def wanted(self, game: "Game") -> bool:
-        return game.cfg.collect.beesmas.get(self.item, False)
+        # Natro never leaves a field for the wreath either.
+        self.interrupts_gather = (game.cfg.collect.beesmas_interrupt
+                                  and self.item != "honey wreath")
+        return beesmas.wanted(game, self.item)
+
+    def from_the_clock(self, game: "Game") -> None:
+        """The stockings hang near the wealth clock: go on from there when they're
+        (almost) ready, as Natro does. If we miss them, their own trip follows."""
+        route = f"{self.route} from clock"
+        if (not self.enabled(game) or not game.routes.has(route)
+                or game.state.remaining(self.key, self.cooldown(game)) > 20):
+            return
+        game.control.sleep(0.5)
+        if game.travel(route, from_reset=False) and wait_for_prompt(game):
+            used = self.use(game)
+            game.state.mark(self.key)
+            game.stats.add(f"{self.kind} {self.item}" + ("" if used else " (failed)"))
 
     def use(self, game: "Game") -> bool:
         used = take(game, self.item)

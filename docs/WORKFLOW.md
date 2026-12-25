@@ -104,6 +104,10 @@ or a stage of a fight began.
 through what they offer for pictures, and closes them without using anything.
 Without `--look` it really spends what a stop costs (a gumdrop for glue, honey for a memory match).
 
+After an update of the game, first try `python -m bssmacro screens`: it opens the bag and the quest log
+for a moment and says what can still be read, with pictures in `data/debug`. It walks nowhere and uses
+nothing. `screens picture.png ...` reads saved pictures of the whole window instead.
+
 ## 5. Into andrew's version
 
 After a round of all 17 fields where each one passes (slow tokens don't hold it back for now):

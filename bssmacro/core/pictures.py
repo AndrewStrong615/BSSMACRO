@@ -40,9 +40,13 @@ def size(name: str) -> tuple[int, int]:
 
 
 @lru_cache(maxsize=None)
-def _pixels(name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The pixels that count, in a mixed order: neighbours tell the least."""
+def _pixels(name: str, badge: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The pixels that count, in a mixed order: neighbours tell the least.
+    With ``badge``, not those of the upper right, where the game puts one."""
     rgb, counts = load(name)
+    if badge:
+        counts = counts.copy()
+        counts[:counts.shape[0] // 2, counts.shape[1] // 2:] = False
     ys, xs = np.nonzero(counts)
     order = np.random.default_rng(0).permutation(len(ys))
     ys, xs = ys[order], xs[order]
@@ -50,11 +54,13 @@ def _pixels(name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def find_all(frame: np.ndarray, name: str, variation: int = 0,
-             region: Region | None = None, order: int = 1) -> list[tuple[int, int]]:
+             region: Region | None = None, order: int = 1,
+             badge: bool = False) -> list[tuple[int, int]]:
     """The top left corner of every place in ``frame`` that shows the picture.
 
     ``region`` limits where the whole picture may be. ``order`` is Natro's
     SearchDirection: 1 from the top, 2 from the bottom, 5 from the left, ...
+    With ``badge``, its upper right may be covered.
     """
     h, w = frame.shape[:2]
     x0, y0, x1, y1 = region or (0, 0, w, h)
@@ -64,7 +70,7 @@ def find_all(frame: np.ndarray, name: str, variation: int = 0,
         return []
     area = frame[y0:y1, x0:x1, :3]
     rows, cols = y1 - y0 - ph + 1, x1 - x0 - pw + 1
-    dys, dxs, colours = _pixels(name)
+    dys, dxs, colours = _pixels(name, badge)
 
     def fits(got: np.ndarray, colour: np.ndarray) -> np.ndarray:
         return (np.abs(got.astype(np.int16) - colour) <= variation).all(axis=-1)
@@ -85,9 +91,10 @@ def find_all(frame: np.ndarray, name: str, variation: int = 0,
 
 
 def find(frame: np.ndarray, name: str, variation: int = 0,
-         region: Region | None = None, order: int = 1) -> tuple[int, int] | None:
+         region: Region | None = None, order: int = 1,
+         badge: bool = False) -> tuple[int, int] | None:
     """The first place that shows the picture (its top left corner), or None."""
-    places = find_all(frame, name, variation, region, order)
+    places = find_all(frame, name, variation, region, order, badge)
     return places[0] if places else None
 
 

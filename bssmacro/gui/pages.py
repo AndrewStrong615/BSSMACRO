@@ -99,8 +99,8 @@ def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
         return ["Switch on the givers you want below. What their quests ask shows here "
                 "while the macro runs."]
     out = []
-    for giver, quest in quests.items():
-        out.append(f"{nice(giver.replace('_', ' '))}: {nice(quest.name)}"
+    for quest in quests.values():
+        out.append(f"{nice(quest.giver.replace('_', ' '))}: {nice(quest.name)}"
                    + (" · done, handing it in" if quest.finished else ""))
         out += [f"   {'✓' if o.done else '○'}  {str(o)[:1].upper()}{str(o)[1:]}"
                 for o in quest.objectives]
@@ -625,6 +625,9 @@ def _enabled_extras(cfg: Config) -> list[str]:
     boards = [k for k, v in c.memory_match.items() if v]
     if boards:
         out.append("Memory match: " + ", ".join(boards))
+    stops = [k for k, v in c.beesmas.items() if v]
+    if stops and c.beesmas_time != "off":
+        out.append(f"{len(stops)} Beesmas stop{'s' if len(stops) > 1 else ''}")
     machines = [name for name, on in (
         ("blender", any(s.item != "none" for s in c.blender)),
         ("wind shrine", any(s.item != "none" for s in c.wind_shrine)),

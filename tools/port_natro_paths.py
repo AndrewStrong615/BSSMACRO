@@ -457,6 +457,22 @@ HEADER = """\
 """
 
 
+# Paths Natro has in natro_macro.ahk itself, not in a file: (where, text, start).
+FROM_SCRIPT = {
+    "collect_stockings from clock": ("nm_Stockings", """
+Send "{" FwdKey " down}"
+Walk(6.5)
+Send "{space down}"
+Sleep 100
+Send "{space up}"
+Walk(6.5)
+Send "{" FwdKey " up}"
+nm_Walk(24.5, RightKey)
+nm_Walk(3, FwdKey)
+""", "wealth clock"),
+}
+
+
 def main(src_dir: str, out_dir: str) -> int:
     src, out = Path(src_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -489,6 +505,13 @@ def main(src_dir: str, out_dir: str) -> int:
                               + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
                                           default_flow_style=None, width=100))
             ok += 1
+    for rname, (where, text, start) in FROM_SCRIPT.items():
+        doc = {"name": rname, "units": "tiles", "start": start, "steps": convert(text, "walk")}
+        (out / (rname.replace(" ", "_") + ".yaml")).write_text(
+            HEADER.format(src=f"natro_macro.ahk, {where}")
+            + yaml.dump(doc, Dumper=NoAliasDumper, sort_keys=False,
+                        default_flow_style=None, width=100))
+        ok += 1
     print(f"Converted {ok} paths")
     for f in failed:
         print("  skipped", f)

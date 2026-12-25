@@ -1063,6 +1063,27 @@ def _flat_matrix(w: int, h: int) -> np.ndarray:
 
 LOW = 0.87      # share of the window above the hotbar
 
+QUESTS_WIDE = 322       # pixels from the left that the quest log and its scroll bar take
+QUESTS_LEAST = 24       # rows of it that tell; a title has 30, a bar 40
+# Its title, its own blue, and what's left of a bar (live, Dec 25).
+QUEST_COLOURS = np.array([[229, 240, 247], [150, 195, 222], [244, 108, 85]], np.int16)
+
+
+def pinned_quests(frame: np.ndarray) -> slice:
+    """The rows that quests take at the left of the window. Since the game's update
+    of Dec 25 they can stay there with the menu closed, and their bars pass for
+    flowers. UNPROVEN: taken to look as in the quest log, no picture of it yet.
+    """
+    # Every eighth pixel; words hide some of them.
+    few = frame[:, 40:290:8, :3].astype(np.int16)
+    panel = np.zeros(few.shape[:2], bool)
+    for colour in QUEST_COLOURS:
+        panel |= (np.abs(few - colour) <= 6).all(axis=2)
+    rows = np.flatnonzero(panel.mean(axis=1) >= 0.5)
+    if rows.size < QUESTS_LEAST:
+        return slice(0, 0)
+    return slice(max(0, int(rows[0]) - 10), int(rows[-1]) + 50)     # a green bar may follow
+
 
 def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
     """An overview frame as if taken from straight above: every stud of ground
@@ -1074,6 +1095,7 @@ def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
     h, w = frame.shape[:2]
     img = frame[..., :3].copy()
     img[:int(0.09 * h)] = 0
+    img[pinned_quests(frame), :QUESTS_WIDE] = 0
     if whole:
         img[int(LOW * h):, int(0.37 * w):int(0.69 * w)] = 0
     else:
