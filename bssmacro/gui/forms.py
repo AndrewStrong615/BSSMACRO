@@ -33,6 +33,7 @@ CHOICES: dict[str, list[str]] = {
     "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
     "sticker_printer": ["off", *constants.PRINTER_EGGS],
     "sticker_stack": list(STICKER_STACK),
+    "beesmas_time": ["auto", "on", "off"],
     "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
 }
@@ -50,6 +51,9 @@ LABELS = {
     "read_minutes": "Read the quest log every (minutes)",
     "visit_minutes": "Visit without the log every (minutes)",
     "extras": "Honeystorm and robo pass",
+    "beesmas_time": "Beesmas stops",
+    "beesmas_interrupt": "Leave the field for Beesmas stops",
+    "beesmas": "Which Beesmas stops",
     "memory_skip": "Memory match prizes to skip",
     "sticker_printer": "Sticker printer egg",
     "max_backpack": "Leave at backpack %",

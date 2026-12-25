@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from bssmacro import constants, menus
+from bssmacro import beesmas, constants, menus
 from bssmacro.config import BlenderSlot, Config, ShrineSlot
 from bssmacro.core import bag, pictures
-from bssmacro.core.routes import Route
+from bssmacro.core.routes import BUILTIN_ROUTE_DIR, Route
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import collect, machines, stops
 from bssmacro.tasks.memory import BACK, GOLD, INSIDE, WIDE, Board, MemoryMatchTask
@@ -116,7 +116,7 @@ def test_every_stop_that_can_be_switched_on_has_a_way_there(make_game):
         for name in group:
             group[name] = True
     c.blender, c.wind_shrine = [BlenderSlot("oil")], [ShrineSlot("oil")]
-    c.sticker_printer, c.sticker_stack = "basic", "both"
+    c.sticker_printer, c.sticker_stack, c.beesmas_time = "basic", "both", "on"
     game = make_game(cfg, builtin_routes=True)
     tasks = [t for t in Scheduler(game).tasks if isinstance(t, stops.TimedRouteTask)]
     assert len(tasks) >= 9 + 3 + 2 + 4 + 10 + 4
@@ -242,6 +242,86 @@ def test_beesmas_stops_are_used_and_swept(make_game, item):
     if collect.BEESMAS_LOOT.get(item, (0, []))[1] or item == "snow machine":
         assert steps_walked(game) >= 3
     assert not game.inp.held and not game.inp.mouse_held
+
+
+def beesmas_game(make_game, stop="candles", **collect_settings):
+    cfg = Config()
+    cfg.collect.beesmas[stop] = True
+    for name, value in collect_settings.items():
+        setattr(cfg.collect, name, value)
+    return with_route(Stop(make_game, cfg).game, f"collect_{stop}")
+
+
+@pytest.mark.parametrize("when,natro,visits", [
+    ("auto", "1", True), ("auto", "0", False), ("auto", "", False), ("auto", None, False),
+    ("auto", "<html>", False), ("on", "0", True), ("off", "1", False)])
+def test_beesmas_stops_wait_for_beesmas(make_game, natro_says, when, natro, visits):
+    natro_says.text = natro
+    game = beesmas_game(make_game, beesmas_time=when)
+    task = collect.BeesmasTask("candles")
+    task.enabled(game)                  # asks; the answer is there at the next look
+    assert task.enabled(game) == visits
+    assert natro_says.asked == (when == "auto")
+
+
+def test_the_last_word_on_beesmas_counts_without_network(make_game, clock, natro_says):
+    game = beesmas_game(make_game)
+    task = collect.BeesmasTask("candles")
+    task.enabled(game)
+    assert task.enabled(game) and natro_says.asked == 1
+    natro_says.text = None
+    clock.t += beesmas.ASK_AGAIN + 1
+    for _ in range(5):
+        assert task.enabled(game)
+    assert natro_says.asked == 2        # and doesn't keep asking
+    natro_says.text = "0"
+    clock.t += beesmas.RETRY + 1
+    task.enabled(game)
+    assert not task.enabled(game)
+
+
+def test_nothing_is_asked_without_a_beesmas_stop(make_game, natro_says):
+    Scheduler(make_game(Config(), builtin_routes=True)).next_task()
+    assert natro_says.asked == 0
+
+
+@pytest.mark.parametrize("stop,cut,leaves", [
+    ("candles", True, True), ("candles", False, False), ("honey wreath", True, False),
+    ("winter memory match", True, True), ("winter memory match", False, False)])
+def test_leaving_the_field_for_a_beesmas_stop(make_game, stop, cut, leaves):
+    game = beesmas_game(make_game, stop, beesmas_time="on", beesmas_interrupt=cut)
+    with_route(game, "memory_winter")
+    game.cfg.collect.dispensers = dict.fromkeys(game.cfg.collect.dispensers, False)
+    assert Scheduler(game).gather_interrupted() == leaves
+
+
+@pytest.mark.parametrize("on,since,there,taken", [
+    (True, 3590, True, True), (True, 3000, True, False),
+    (False, 9999, True, False), (True, 3590, False, False)])
+def test_stockings_on_the_way_from_the_clock(make_game, clock, on, since, there, taken):
+    class Clock(Stop):
+        def pressed(self, key):
+            super().pressed(key)
+            if key == "d" and self.uses == 1:
+                self.ready = there          # the stockings' own E, to the right
+
+    clock.t = 1e6
+    cfg = Config()
+    cfg.collect.beesmas_time, cfg.collect.beesmas["stockings"] = "on", on
+    stop = Clock(make_game, cfg)
+    game = with_route(stop.game, "dispenser_wealth clock")
+    with_route(game, "collect_stockings")
+    name = "collect_stockings_from_clock.yaml"
+    (game.routes.directory / name).write_text((BUILTIN_ROUTE_DIR / name).read_text())
+    game.routes.reload()
+    before = clock.t - since
+    game.state.mark("collect:stockings", before)
+    collect.DispenserTask("wealth clock").run(game)
+    assert game.stats.counters["dispenser wealth clock"] == 1
+    assert game.stats.counters.get("collect stockings", 0) == taken
+    # Missed or skipped, the timer stays as it was, so that their own trip follows.
+    assert (game.state.last("collect:stockings") == before) != taken
+    assert not game.inp.held
 
 
 # ------------------------------------------------------------------- quests
