@@ -341,7 +341,8 @@ HIVE_PRIORITY: dict[str, dict[str, int]] = {
     # "generic" is every token the finder has no name for: on a blue hive mostly
     # Inflate Balloons, Summon Frog and Blue Pulse, which fill the balloons and
     # make bubbles. Boosters pick up every one of the first (bssmeta.org, Dec 2026).
-    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20, "generic": 90},
+    # Not above boosts and haste: some of them are no such thing.
+    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20, "generic": 60},
     "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
     "mixed": {"coconut": 90, "bubble": 50, "flame": 45},
 }

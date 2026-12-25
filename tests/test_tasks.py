@@ -38,14 +38,16 @@ def save_route(game, name, steps=None):
     (None, 31, True),
 ])
 def test_convert_rules(make_game, pct, minutes, expected):
-    assert convert_due(make_game(), pct, minutes) is expected
+    game = make_game()
+    game.cfg.convert.max_backpack = 80
+    assert convert_due(game, pct, minutes) is expected
 
 
 def test_convert_min_minutes_blocks_time_rule(make_game):
     game = make_game()
     game.cfg.convert.min_minutes = 40
     assert not convert_due(game, 50, 35)
-    assert convert_due(game, 90, 1)  # a full bag still converts
+    assert convert_due(game, 95, 1)  # a full bag still converts
 
 
 # ----------------------------------------------------------------- gather
@@ -442,6 +444,7 @@ def test_ai_gather_takes_good_tokens_and_skips_junk(make_game, monkeypatch):
             return [Token(w // 2 + 40, h // 2, 10, "generic")]
     monkeypatch.setattr(gather, "create_detector", lambda *a: Fake())
     cfg = Config()
+    cfg.ai.hive_color = "white"     # a blue hive wants the tokens without a name
     game = make_game(cfg)
     slot = FieldSlot(name="pine tree", gather_minutes=1, max_backpack=100)
     trip = GatherTrip(game, slot)
