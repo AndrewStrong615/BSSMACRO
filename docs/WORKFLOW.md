@@ -132,3 +132,5 @@ People who installed Honeywise Macro with the setup get **releases**, not every 
    the website, and every installed copy offers it when it opens.
 
 `packaging/` has the recipe, `docs/index.html` is the website (GitHub Pages, from `main`, `/docs`).
+Its animation and planters work with the macro's own numbers: after changing tokens or planters, run
+`python packaging/page_data.py` (tests/test_page.py says when).
