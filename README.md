@@ -18,36 +18,25 @@ It only looks at the screen and presses keys. It never injects into Roblox,
 reads memory or edits files, which is the kind of macro the game's developer
 has said is allowed.
 
-> **Status: v0.2, not yet run in the live game.** The logic and every route
-> are covered by automated tests, but screen reading (backpack bar, hive
-> check) and timing still need a check on a real PC. Run `calibrate` and
-> watch the first trip.
-
 ## Install
+
+**Windows 10 or 11:** download
+[BSSMacro-Setup.exe](https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/BSSMacro-Setup.exe)
+and open it. It puts BSSMacro on your desktop, with nothing else to install. Windows may say it
+"protected your PC", because the app is new: choose **More info**, then **Run anyway**.
+
+It tells you when there is a new version and installs it if you say yes. Your settings, routes and
+log are in `%LOCALAPPDATA%\BSSMacro`; updating or uninstalling leaves them alone.
+
+**From the source code** (also on a Mac, which is hardly tested):
 
 1. Install [Python 3.10+](https://www.python.org/downloads/) (tick "Add to PATH").
 2. Download this repository.
 3. Windows: double-click `start.bat`. macOS: double-click `start.command`
    (allow Accessibility and Screen Recording for Terminal when asked).
 
-Or by hand:
-
-```
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt     # macOS: .venv/bin/pip
-.venv\Scripts\python -m bssmacro                  # opens the settings window
-```
-
-## Updating
-
-You only download BSSMacro once. Every time you open it with `start.bat`
-(or `start.command`), it checks GitHub, installs the newest version and any
-new requirements, then opens. The **Check for updates** button at the bottom left of the
-window does the same while it is open.
-
-Updates keep your settings (`data/presets/`), your own routes
-(`data/routes/`), templates and timers. If you are offline, the current
-version simply starts. By hand: `python -m bssmacro update`.
+`start.bat` gets the newest `main` every time it opens, so also what isn't in a release yet. The
+commands below, `python -m bssmacro ...`, are for this version. Its settings are in `data/`.
 
 ## First-time setup
 
