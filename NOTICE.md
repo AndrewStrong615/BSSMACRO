@@ -1,6 +1,6 @@
 # Credits
 
-BSSMacro is free software under the GNU General Public License v3.0 (see
+Honeywise Macro is free software under the GNU General Public License v3.0 (see
 `LICENSE`).
 
 The built-in routes in `bssmacro/builtin_routes/` are converted from the
@@ -19,7 +19,7 @@ plays the game's windows; its memory match player is by OfficerAC.
 (what to plant next and when to harvest), `bssmacro/core/nectar.py` (reading the
 nectar levels) and `bssmacro/tasks/planters.py` follow Natro's Planters+.
 
-The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
+The rest of Honeywise Macro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
 The window uses **Qt** through PySide6 (LGPL-3.0), which isn't part of this repository but does
@@ -56,7 +56,7 @@ project on labelled screenshots, starting from the YOLOv8n weights of
 ground) is converted from **Fuzzy Macro** (https://github.com/Fuzzy-Team/Fuzzy-Macro),
 and the pictures `shift_lock_on.png` and `shift_lock_off.png` are Fuzzy Macro's too.
 Its detector, which `bssmacro/core/viciousbee.py` can fetch from Fuzzy Macro's own page,
-isn't part of BSSMacro. Fuzzy Macro's licence:
+isn't part of Honeywise Macro. Fuzzy Macro's licence:
 
 ```
 BSD 3-Clause License

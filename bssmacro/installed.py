@@ -1,7 +1,7 @@
-"""What only the installed program does (BSSMacro.exe, built by ``packaging/``).
+"""What only the installed program does (Honeywise Macro.exe, built by ``packaging/``).
 
 Its folder is replaced by every update, so settings, routes and the log live in
-``%LOCALAPPDATA%\\BSSMacro``. It updates by running the setup of the newest
+``%LOCALAPPDATA%\\Honeywise Macro``. It updates by running the setup of the newest
 release on GitHub, which starts the program again when it's done.
 """
 
@@ -26,10 +26,23 @@ from .updater import REPO, UpdateInfo, _get
 
 log = logging.getLogger(__name__)
 
-SETUP = "BSSMacro-Setup.exe"
-MUTEX = "BSSMacro.running"          # packaging/setup.iss looks for it too
+SETUP = "Honeywise-Macro-Setup.exe"
+MUTEX = "HoneywiseMacro.running"          # packaging/setup.iss looks for it too
+
+# What the program was called until version 0.3.0 (Dec 2026).
+OLD_DATA_DIR = DATA_DIR.with_name("BSSMacro")
 
 _mutex = None
+
+
+def bring_settings(old: Path = OLD_DATA_DIR, new: Path = DATA_DIR) -> None:
+    """Take over the settings, routes and log from under the old name, once."""
+    if new.exists() or not old.is_dir():
+        return
+    try:
+        old.rename(new)
+    except OSError:         # something in it is open: leave it, and take a copy
+        shutil.copytree(old, new, dirs_exist_ok=True)
 
 
 def first_files(source: Path = ROOT / "data", target: Path = DATA_DIR) -> None:
@@ -42,7 +55,7 @@ def first_files(source: Path = ROOT / "data", target: Path = DATA_DIR) -> None:
 
 
 def first_copy() -> bool:
-    """False if BSSMacro is open already, which then comes to the front: two would both play."""
+    """False if Honeywise Macro is open already, which then comes to the front: two would both play."""
     global _mutex
     import ctypes
     from ctypes import wintypes
@@ -58,7 +71,7 @@ def first_copy() -> bool:
     user32.FindWindowW.restype = wintypes.HWND
     user32.IsWindowVisible.argtypes = user32.SetForegroundWindow.argtypes = [wintypes.HWND]
     user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    window = user32.FindWindowW(None, "BSSMacro")
+    window = user32.FindWindowW(None, "Honeywise Macro")
     # Hidden means it's playing, as its small bar: leave the keyboard with the game.
     if window and user32.IsWindowVisible(window):
         user32.ShowWindow(window, 9)        # SW_RESTORE
@@ -94,7 +107,7 @@ def check(fetch: Callable[[str], bytes] = _get, current: str = __version__) -> U
     setup = next((a for a in release["assets"] if a["name"] == SETUP), None)
     if setup is None or _number(latest) <= _number(current):
         return UpdateInfo(False, latest, current)
-    return UpdateInfo(True, latest, current, f"BSSMacro {latest}",
+    return UpdateInfo(True, latest, current, f"Honeywise Macro {latest}",
                       setup["browser_download_url"],
                       (setup.get("digest") or "").removeprefix("sha256:"))
 
@@ -102,9 +115,9 @@ def check(fetch: Callable[[str], bytes] = _get, current: str = __version__) -> U
 def download(info: UpdateInfo, progress: Callable[[int], None] = lambda pct: None,
              open_url=urllib.request.urlopen) -> Path:
     """Fetch the new version's setup, and make sure it's the file GitHub has."""
-    path = Path(tempfile.mkdtemp(prefix="BSSMacro-")) / SETUP
+    path = Path(tempfile.mkdtemp(prefix="HoneywiseMacro-")) / SETUP
     seen, got, told = hashlib.sha256(), 0, -1
-    request = urllib.request.Request(info.setup, headers={"User-Agent": "BSSMacro-updater"})
+    request = urllib.request.Request(info.setup, headers={"User-Agent": "HoneywiseMacro-updater"})
     with open_url(request, timeout=60) as resp, path.open("wb") as out:
         size = int(resp.headers.get("Content-Length") or 0)
         while block := resp.read(1 << 18):

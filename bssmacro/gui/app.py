@@ -69,7 +69,7 @@ NAV = [
     ("Setup", [
         ("character", "Character", "user-round", "character", "What the macro has to know of you."),
         ("hotkeys", "Hotkeys", "command", "hotkeys", "They work while you're in the game. "
-         "Click one to change it, then restart BSSMacro."),
+         "Click one to change it, then restart Honeywise Macro."),
         ("capture", "Game window", "app-window", "capture",
          "How the macro finds and reads Roblox."),
         ("training", "Training", "graduation-cap", "training", "Teach the AI from its own runs."),
@@ -198,7 +198,7 @@ class Brand(QWidget):
         T.draw_logo(p, QRectF(5, 3, 32, 32))
         p.setFont(T.font(17, 700, T.DISPLAY))
         p.setPen(QColor(T.C.text))
-        p.drawText(self.rect().adjusted(46, 0, 0, -1), Qt.AlignmentFlag.AlignVCenter, "BSSMacro")
+        p.drawText(self.rect().adjusted(46, 0, 0, -1), Qt.AlignmentFlag.AlignVCenter, "Honeywise Macro")
 
 
 class Found(QFrame):
@@ -374,7 +374,7 @@ class MiniBar(QWidget):
                          | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFixedSize(*self.SIZE)
-        self.setWindowTitle("BSSMacro")
+        self.setWindowTitle("Honeywise Macro bar")     # installed.first_copy looks for the window
         self._grab = None
         self.dot = W.Dot("good")
         self.time = W.label("", "strong")
@@ -448,7 +448,7 @@ class App:
 
         T.apply(self.cfg.capture.theme)
         self.window = Window(self)
-        self.window.setWindowTitle("BSSMacro")
+        self.window.setWindowTitle("Honeywise Macro")
         self.window.setWindowIcon(T.window_icon())
         self.window.setMinimumSize(1120, 640)
         self.window.resize(1220, 830)
@@ -762,7 +762,7 @@ class App:
         if self.small:          # it started playing meanwhile; it asks again next time
             return
         if not W.ask(self.window, "A new version is ready", f"{info.message}\n\nInstalling it "
-                     "restarts BSSMacro. Your settings are kept.", "Install and restart",
+                     "restarts Honeywise Macro. Your settings are kept.", "Install and restart",
                      "Not now"):
             return
         if APP:
@@ -847,7 +847,7 @@ def restart_app() -> None:
 def run_gui(preset: Path) -> None:
     if sys.platform == "win32":         # its own icon in the taskbar, not Python's
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BSSMacro")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HoneywiseMacro")
     qt = QApplication.instance() or QApplication(sys.argv[:1])
     qt.setQuitOnLastWindowClosed(False)     # the window hides while the macro runs
     app = App(preset)

@@ -1,8 +1,8 @@
-"""Convert Natro Macro's AutoHotkey walk paths into BSSMacro route files.
+"""Convert Natro Macro's AutoHotkey walk paths into Honeywise Macro route files.
 
 Natro Macro (https://github.com/NatroTeam/NatroMacro, GPL-3.0) ships paths
 that thousands of players have tested. This script translates the small
-subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
+subset of AutoHotkey those paths use into Honeywise Macro's YAML route steps:
 
     nm_gotoramp()               -> {ramp: true}
     nm_Walk(n, K1[, K2])        -> {go: [k1, k2], tiles: n}
@@ -17,7 +17,7 @@ subset of AutoHotkey those paths use into BSSMacro's YAML route steps:
 
 Paths with a cannon branch (or another way for those who use it) are converted twice: the walking branch becomes
 ``<route>`` and the cannon branch ``<route>_cannon``. nm_gotocannon() becomes
-{cannon: true}, which BSSMacro plays by watching for the cannon's E prompt.
+{cannon: true}, which Honeywise Macro plays by watching for the cannon's E prompt.
 
 Some built-in routes were tuned by hand after live tests (look for comments
 saying "tested live"); re-running this script overwrites them, so diff first.

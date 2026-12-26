@@ -1,4 +1,4 @@
-# Working on BSSMacro
+# Working on Honeywise Macro
 
 Read [docs/WORKFLOW.md](docs/WORKFLOW.md) before changing how the macro plays. In short:
 

@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 API = "https://discord.com/api/v10"
 PREFIX = "!"
 HELP = (
-    "**BSSMacro commands**\n"
+    "**Honeywise Macro commands**\n"
     "`!status`: runtime, current task and counts\n"
     "`!ss`: screenshot of the game\n"
     "`!pause` / `!resume`: pause or resume the macro\n"
@@ -127,7 +127,7 @@ class DiscordBot:
     # ------------------------------------------------------------ REST
     def _headers(self, content_type: str = "application/json") -> dict:
         return {"Authorization": f"Bot {self.token}", "Content-Type": content_type,
-                "User-Agent": "DiscordBot (https://github.com, 1.0) BSSMacro"}
+                "User-Agent": "DiscordBot (https://github.com, 1.0) HoneywiseMacro"}
 
     def fetch(self) -> list[dict]:
         url = f"{API}/channels/{self.channel}/messages?limit=20"
