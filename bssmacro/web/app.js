@@ -1,0 +1,429 @@
+/* The page that shows what the macro does. The same files serve two places:
+   http://localhost:8765 on the PC itself, and the website in site/, where what follows
+   the # in the address says whose macro to show. It only ever reads. */
+'use strict';
+const $ = (id) => document.getElementById(id);
+const DEMO = typeof demo === 'function' && (window.DEMO || location.hash === '#demo');
+const ROOM = /^#[0-9a-f]{32}$/.test(location.hash) ? location.hash.slice(1) : '';
+const LOCAL = !DEMO && !ROOM && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+const KEY = new URLSearchParams(location.search).get('key');
+const API = LOCAL ? '/api/local' : `/api/${ROOM}`;
+const EVERY = 5000, AWAY = 100;         // ms between looks; s without news before we say so
+const KINDS = [['g', 'Gathering'], ['h', 'Making honey'], ['o', 'Everything else'], ['p', 'Paused']];
+const NECTAR = {comforting: '#6DB9EA', motivating: '#B295FF', satisfying: '#F4A9C6', refreshing: '#6FD18F', invigorating: '#F47A68'};
+let doc = null, skew = 0, picked = null, shot = '', shotAt = 0, failed = false, table = false;
+
+/* ---------------------------------------------------------------- small helpers */
+function h(tag, props = {}, ...kids) {
+  const svg = /^(svg|g|rect|path|line|text|use|defs|symbol|circle|title|polygon)$/.test(tag);
+  const el = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') for (const [p, x] of Object.entries(v)) el.style.setProperty(p, x);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(9).filter((x) => x != null && x !== false));
+  return el;
+}
+const now = () => Date.now() / 1000 - skew;
+const nice = (s) => s.replace(/(^|[\s-])(\w)/g, (m) => m.toUpperCase());
+const first = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function short(n) {                     // as the game writes it: 72.4B
+  if (n == null) return '–';
+  const units = [[1e18, 'Qn'], [1e15, 'Qd'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  for (const [size, unit] of units) if (n >= size * 0.9995) {
+    const x = n / size;
+    return (x >= 99.95 ? Math.round(x) : x >= 9.995 ? x.toFixed(1) : x.toFixed(2)).toString().replace(/\.0+$/, '') + unit;
+  }
+  return Math.round(n).toLocaleString();
+}
+function span(s) {
+  const m = Math.max(0, Math.round(s / 60));
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+const hourName = (t) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric'});
+function dayName(t) {
+  const day = (x) => new Date(x * 1000).setHours(0, 0, 0, 0);
+  const days = Math.round((day(now()) - day(t)) / 864e5);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(t * 1000).toLocaleDateString([], {weekday: 'long'});
+}
+const sum = (list) => list.reduce((a, b) => a + (b || 0), 0);
+const active = (secs) => sum(['g', 'h', 'o'].map((k) => secs[k]));
+function ceiling(n) {                       // a round number at or above n, for an axis
+  if (!n) return 1;
+  const p = 10 ** Math.floor(Math.log10(n));
+  return [1, 1.5, 2, 3, 4, 5, 8, 10].map((x) => x * p).find((x) => x >= n * 0.999);
+}
+const hourWithNothing = (t) => ({t, honey: Array(60).fill(0), bag: Array(60).fill(null), did: ' '.repeat(60), seen: '.'.repeat(60), secs: {}, fields: {}, counts: {}, buffs: {}, none: true});
+
+/* A part of the page is only drawn again when what it shows changed, and never while
+   somebody points at it. */
+const parts = new Map();
+function part(name, shows, draw) {
+  const key = JSON.stringify(shows);
+  let box = parts.get(name);
+  if (!box) parts.set(name, box = {el: h('section', {id: name}), key: null});
+  if (box.key !== key && !(box.key && box.el.querySelector('.plotbox:hover'))) {
+    const focus = box.el.contains(document.activeElement) ? document.activeElement.id : '';
+    box.key = key;
+    const {cls, kids} = draw();
+    box.el.className = cls;
+    box.el.replaceChildren(...[kids].flat(9).filter(Boolean));
+    if (focus) $(focus)?.focus({preventScroll: true});
+  }
+  return box.el;
+}
+
+/* ------------------------------------------------------------------- live status */
+function stateNow() {
+  const quiet = now() - doc.at;
+  if (quiet > AWAY) return ['away', `Last heard from ${dayName(doc.at).toLowerCase()} at ${clock(doc.at)}`];
+  if (doc.state === 'stopped') return ['stopped', 'Stopped'];
+  const ran = doc.session ? span(now() - doc.session.started) : '';
+  return doc.state === 'paused' ? ['paused', 'Paused'] : ['running', `Running for ${ran}`];
+}
+function showState() {
+  const [cls, text] = failed ? ['away', 'No connection. Trying again'] : doc ? stateNow() : ['', 'Waiting for the macro'];
+  $('state').className = cls;
+  if ($('state').lastElementChild.textContent !== text) $('state').lastElementChild.textContent = text;
+}
+
+function comb(share) {                  // the backpack as honeycomb, like in the macro's window
+  const n = 48, on = Math.round(share * n), cells = [];
+  for (let i = 0; i < n; i++) {
+    const col = Math.floor(i / 2), low = i % 2;
+    cells.push(h('use', {href: '#cell', x: col * 16 + low * 8, y: low * 14, class: i < on ? 'on' : null}));
+  }
+  return h('svg', {class: 'comb', viewBox: '0 0 392 33', 'aria-hidden': 'true'},
+    h('defs', {}, h('symbol', {id: 'cell', overflow: 'visible'}, h('polygon', {points: '7.5,0 15,4.3 15,13 7.5,17.3 0,13 0,4.3'}))), cells);
+}
+const COLOURS = {blue: '#5AA8FF', red: '#FF6B5E', white: '#F7F4E8'};
+const FIELDS = {'Pine Tree': 'bbw', 'Blue Flower': 'bbbw', Bamboo: 'bbbw', Stump: 'bbw', Rose: 'rrw', Strawberry: 'rrw', Mushroom: 'rrrw', Pepper: 'rrw', Sunflower: 'wwrb', Dandelion: 'wwwb', Clover: 'wrb', Spider: 'w', Pumpkin: 'wwrb', Pineapple: 'wwrb', Cactus: 'rb', Coconut: 'w', 'Mountain Top': 'rb'};
+function meadow(field) {
+  const mix = [...(FIELDS[field] || 'bwr')].map((c) => COLOURS[{b: 'blue', r: 'red', w: 'white'}[c]]);
+  const bits = [], W = 11, H = 7, S = 56;
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if ((x + y) % 2) bits.push(h('rect', {x: x * S, y: y * S, width: S, height: S, style: 'fill:var(--tile2)'}));
+    const c = mix[Math.floor(rnd() * mix.length)], r = 7 + rnd() * 4, cx = (x + .5) * S, cy = (y + .5) * S;
+    bits.push(h('g', {transform: `translate(${cx} ${cy}) rotate(${Math.floor(rnd() * 60)})`},
+      [0, 72, 144, 216, 288].map((a) => h('circle', {r, cy: -r * 1.05, fill: c, transform: `rotate(${a})`})), h('circle', {r: r * .55, fill: '#FFC038'})));
+  }
+  return h('svg', {viewBox: `0 0 ${W * S} ${H * S}`, preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true'}, bits);
+}
+function hero() {
+  const [cls] = stateNow(), live = cls === 'running' || cls === 'paused';
+  const field = live && doc.doing === 'Gathering in' ? doc.where : (doc.round || [])[0] || '';
+  const fresh = shot && live;
+  return part('live', [cls, doc.doing, doc.where, doc.bag, doc.bag_limit, field, fresh && shot], () => ({cls: 'card hero', kids: [
+    h('div', {},
+      h('b', {}, cls === 'paused' ? 'Paused' : live ? doc.doing : cls === 'away' ? 'Out of touch' : 'Not running'),
+      h('span', {class: 'big'}, live ? doc.where : cls === 'away' ? 'The PC is off, asleep or offline' : 'Press Start on the PC'),
+      cls === 'paused' && h('span', {class: 'muted'}, doc.where),
+      h('span', {class: 'fill'}),
+      live && doc.bag != null && [comb(doc.bag / 100), h('p', {class: 'bag'}, h('b', {}, `Backpack ${doc.bag}%`), doc.bag_limit ? h('span', {class: 'muted'}, `goes home at ${doc.bag_limit}%`) : null)]),
+    h('figure', {}, fresh
+      ? h('button', {onclick: enlarge, 'aria-label': 'Show the picture larger'}, h('img', {src: shot, alt: 'What the game looks like now'}))
+      : meadow(field), fresh && h('figcaption', {}, clock(doc.picture))),
+  ]}));
+}
+function enlarge() {
+  const sheet = $('sheet');
+  sheet.className = 'wide';
+  sheet.replaceChildren(h('button', {onclick: () => sheet.close(), style: {width: '100%', padding: 0, border: 0}, 'aria-label': 'Close'}, h('img', {src: shot, alt: 'What the game looks like now'})));
+  sheet.showModal();
+}
+
+function keys() {
+  const s = doc.session;
+  if (!s) return null;
+  const ran = active(s.secs), rate = ran > 300 ? s.honey / ran * 3600 : null;
+  const items = [
+    ['Honey an hour', short(rate), rate == null ? 'after five minutes' : 'on average since Start'],
+    ['Honey this run', short(s.honey), `started ${clock(s.started)}`],
+    ['Honey you have', short(doc.honey), doc.honey == null ? 'not read yet' : doc.honey.toLocaleString()],
+    ['Time in fields', span(s.secs.g || 0), ran ? `${Math.round((s.secs.g || 0) / ran * 100)}% of ${span(ran)}` : ''],
+  ];
+  return part('keys', items, () => ({cls: 'card keys', kids: items.map(([name, value, sub]) => h('div', {}, h('p', {}, name), h('b', {class: 'big'}, value), h('small', {}, sub)))}));
+}
+
+/* ------------------------------------------------------------------ hour by hour */
+function lastHours() {                  // every hour up to now, also those without the macro
+  const known = new Map(doc.hours.map((x) => [x.t, x])), list = [];
+  if (!doc.hours.length) return list;
+  const newest = doc.hours[doc.hours.length - 1].t, start = doc.hours[0].t;
+  const end = Math.max(newest, newest + Math.floor((now() - newest) / 3600) * 3600);
+  for (let t = Math.max(start, end - 47 * 3600); t <= end; t += 3600) list.push(known.get(t) || hourWithNothing(t));
+  while (list.length < 12) list.unshift(hourWithNothing(list[0].t - 3600));
+  return list;
+}
+function hoursChart(list) {
+  const W = Math.max(280, $('page').clientWidth - (innerWidth <= 640 ? 34 : 46));
+  const shown = list.slice(-Math.min(list.length, W < 520 ? 12 : W < 800 ? 24 : 36));
+  const H = 172, foot = 26, head = 22, slot = W / shown.length, bar = Math.min(24, slot - 4);
+  const most = Math.max(...shown.map((x) => sum(x.honey)), 1);
+  const every = Math.ceil(shown.length * 52 / W);
+  return h('svg', {class: 'plot', height: H, viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': 'Honey made in each hour'},
+    h('line', {x1: 0, x2: W, y1: H - foot, y2: H - foot, stroke: 'var(--edge)'}),
+    shown.map((x, i) => {
+      const made = sum(x.honey), tall = made / most * (H - foot - head), on = x.t === picked, mid = slot * (i + .5);
+      const name = `${hourName(x.t)}, ${x.none ? 'not running' : short(made) + ' honey'}`;
+      return h('g', {id: `hour-${x.t}`, class: `hourbar${on ? ' on' : ''}`, tabindex: x.none ? null : 0, role: 'button', 'aria-pressed': String(on), 'aria-label': name,
+        onclick: () => x.none || choose(x.t), onkeydown: (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(x.t); }
+          if (e.key === 'ArrowLeft') step(-1);
+          if (e.key === 'ArrowRight') step(1);
+        }},
+        h('title', {}, name),
+        h('rect', {class: 'hit', x: slot * i, y: 0, width: slot, height: H, rx: 8}),
+        tall > 0 && h('path', {class: 'bar', d: rounded(mid - bar / 2, H - foot - Math.max(tall, 2), bar, Math.max(tall, 2))}),
+        on && h('text', {x: Math.min(W - 24, Math.max(24, mid)), y: H - foot - tall - 7, 'text-anchor': 'middle', style: {'paint-order': 'stroke', stroke: 'var(--card)', 'stroke-width': '5px'}}, short(made)),
+        (shown.length - 1 - i) % every === 0 && h('text', {x: mid, y: H - 7, 'text-anchor': i === 0 && slot < 40 ? 'start' : i === shown.length - 1 && slot < 40 ? 'end' : 'middle', dx: i === shown.length - 1 && slot < 40 ? slot / 2 : i === 0 && slot < 40 ? -slot / 2 : 0}, hourName(x.t)));
+    }));
+}
+function rounded(x, y, w, tall, r = 4) {
+  r = Math.min(r, tall, w / 2);
+  return `M${x} ${y + tall}V${y + r}q0 ${-r} ${r} ${-r}H${x + w - r}q${r} 0 ${r} ${r}V${y + tall}Z`;
+}
+function choose(t) { picked = t; draw(); }
+function step(by) {
+  const real = doc.hours.map((x) => x.t), at = real.indexOf(picked) + by;
+  if (real[at] != null) { choose(real[at]); $(`hour-${picked}`)?.focus({preventScroll: true}); }
+}
+
+/* --------------------------------------------------------------------- the report */
+const GOOD = [['gather trips', 'Trips to a field'], ['conversions', 'Times honey was made'], ['quests finished', 'Quests finished'], ['planters harvested', 'Planters harvested'], ['planters placed', 'Planters placed'], ['vicious bees', 'Vicious Bees'], ['mondo chick', 'Mondo Chicks']];
+const BAD = [['reconnects', 'Disconnects'], ['resets', 'Resets'], ['missed fields', 'Missed fields'], ['missed stops', 'Missed stops'], ['cannon misses', 'Missed cannons'], ['lost walks home', 'Got lost on the way home'], ['trips without honey', 'Trips without honey'], ['off-field returns', 'Walked off the field'], ['unstuck', 'Got stuck'], ['blocked routes', 'Something in the way']];
+const INNER = new Set(['wall bumps', 'edge turnarounds', 'missing routes', 'amulet popups closed']);
+function sorted(counts) {
+  const tokens = [], done = [], wrong = [], seen = new Set();
+  for (const [key, name] of GOOD) if (seen.add(key) && counts[key]) done.push([name, counts[key]]);
+  const bugs = sum(Object.entries(counts).filter(([k]) => k.startsWith('killed ') && seen.add(k)).map((x) => x[1]));
+  if (bugs) done.push(['Bugs beaten', bugs]);
+  for (const [key, name] of BAD) if (seen.add(key) && counts[key]) wrong.push([name, counts[key]]);
+  for (const [key, n] of Object.entries(counts)) {
+    if (seen.has(key) || INNER.has(key)) continue;
+    if (key.startsWith('tokens: ')) tokens.push([first(key.slice(8)), n]);
+    else if (key.endsWith(' (failed)')) wrong.push([`${stop(key.slice(0, -9))} didn't work`, n]);
+    else done.push([stop(key), n]);
+  }
+  tokens.sort((a, b) => b[1] - a[1]);
+  if (tokens.length > 8) tokens.push(['Other tokens', sum(tokens.splice(7).map((x) => x[1]))]);
+  return {done, wrong, tokens};
+}
+const stop = (key) => nice(key.replace(/^(dispenser|booster|collect|boss|memory|quest visits|used|looked at) /, ''));
+const list = (rows) => h('ul', {class: 'rows'}, rows.map(([name, n, key]) => h('li', {}, key && h('i', {class: `key ${key}`}), h('span', {}, name), h('span', {}, typeof n === 'number' ? n.toLocaleString() : n))));
+
+function split(secs) {
+  const all = KINDS.filter(([k]) => secs[k] >= 1), total = sum(all.map(([k]) => secs[k]));
+  if (!total) return null;
+  return h('div', {}, h('h3', {}, 'Where the time went'),
+    h('div', {class: 'split', 'aria-hidden': 'true'}, all.map(([k]) => h('i', {class: k, style: {width: `${secs[k] / total * 100}%`}}))),
+    list(all.map(([k, name]) => [name, `${span(secs[k])}, ${Math.round(secs[k] / total * 100)}%`, k])));
+}
+function minutes(x, width) {            // honey each minute, what it did then, and the backpack
+  const L = 46, W = Math.max(240, width), cell = (W - L) / 60, HONEY = 150, STRIP = HONEY + 12, BAG = STRIP + 34, TALL = 74, H = BAG + TALL + 26;
+  const most = ceiling(Math.max(...x.honey)), upto = x.none ? 60 : Math.max(x.did.trimEnd().length, 1);
+  const X = (m) => L + m * cell, Y = (n) => HONEY - n / most * (HONEY - 14), B = (p) => BAG + TALL - p / 100 * TALL;
+  const lines = [];
+  let line = '';
+  x.bag.forEach((p, m) => { if (p == null) { if (line) lines.push(line); line = ''; } else line += `${line ? 'L' : 'M'}${X(m) + cell / 2} ${B(p)}`; });
+  if (line) lines.push(line);
+  const cursor = h('line', {y1: 8, y2: BAG + TALL, stroke: 'var(--muted)', visibility: 'hidden'});
+  const tip = h('div', {class: 'tip', hidden: true});
+  const svg = h('svg', {class: 'plot', height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Honey made each minute, ${short(sum(x.honey))} in all, with how full the backpack was`},
+    (sum(x.honey) ? [0, .5, 1] : [0]).map((f) => [h('line', {x1: L, x2: W, y1: Y(most * f), y2: Y(most * f), stroke: f ? 'var(--line)' : 'var(--edge)'}), h('text', {x: L - 8, y: Y(most * f) + 5, 'text-anchor': 'end'}, f ? short(most * f) : '0')]),
+    x.honey.map((n, m) => n > 0 && h('path', {d: rounded(X(m) + .5, Y(n), Math.max(1, cell - 1.5), HONEY - Y(n), 3), fill: 'var(--h)'})),
+    [...x.did].map((k, m) => k !== ' ' && h('rect', {x: X(m), y: STRIP, width: cell + (x.did[m + 1] === k ? .5 : -1.5), height: 9, fill: `var(--${k})`})),
+    [0, 100].map((p) => [h('line', {x1: L, x2: W, y1: B(p), y2: B(p), stroke: p ? 'var(--line)' : 'var(--edge)'}), h('text', {x: L - 8, y: B(p) + 5, 'text-anchor': 'end'}, `${p}%`)]),
+    lines.map((d) => h('path', {d, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'})),
+    h('text', {x: L, y: BAG - 7}, 'Backpack'),
+    (W < 420 ? [0, 30, 60] : [0, 15, 30, 45, 60]).map((m) => h('text', {x: X(m), y: H - 4, 'text-anchor': m === 0 ? 'start' : m === 60 ? 'end' : 'middle'}, clock(x.t + m * 60))),
+    cursor);
+  const point = (e) => {
+    const box = svg.getBoundingClientRect(), m = Math.floor(((e.clientX - box.left) * W / box.width - L) / cell);
+    const off = m < 0 || m >= upto;
+    tip.hidden = off;
+    cursor.setAttribute('visibility', off ? 'hidden' : 'visible');
+    if (off) return;
+    cursor.setAttribute('x1', X(m) + cell / 2); cursor.setAttribute('x2', X(m) + cell / 2);
+    const did = KINDS.find(([k]) => k === x.did[m]);
+    tip.replaceChildren(h('b', {}, clock(x.t + m * 60)), did ? did[1] : 'Not running', h('br'), `${short(x.honey[m])} honey`, ...(x.bag[m] == null ? [] : [h('br'), `Backpack ${x.bag[m]}%`]));
+    const at = X(m) / W * box.width;
+    tip.style.left = `${Math.min(box.width - tip.offsetWidth, Math.max(0, at + (at > box.width / 2 ? -tip.offsetWidth - 12 : 16)))}px`;
+    tip.style.top = '12px';
+  };
+  svg.addEventListener('pointermove', point);
+  svg.addEventListener('pointerdown', point);
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; cursor.setAttribute('visibility', 'hidden'); });
+  return h('div', {class: 'plotbox'}, svg, tip);
+}
+function minuteTable(x) {
+  const rows = [];
+  for (let m = 0; m < 60; m += 5) {
+    const bags = x.bag.slice(m, m + 5).filter((p) => p != null), did = [...x.did.slice(m, m + 5)].filter((k) => k !== ' ');
+    if (did.length) rows.push([clock(x.t + m * 60), short(sum(x.honey.slice(m, m + 5))), bags.length ? `${Math.max(...bags)}%` : '–']);
+  }
+  return h('table', {}, h('tr', {}, ['From', 'Honey', 'Fullest bag'].map((t) => h('th', {scope: 'col'}, t))), rows.map((r) => h('tr', {}, r.map((t) => h('td', {}, t)))));
+}
+const MOST = {'wealth clock': 5, 'pollen mark': 3, 'honey mark': 3, 'festive mark': 1, melody: 1, 'baby love': 1, 'bear morph': 1, 'jelly bean share': 1, 'guiding star': 1};
+function buffs(x) {
+  const looked = [...x.seen].filter((c) => c !== '.').length;
+  const rows = Object.entries(x.buffs).map(([name, line]) => {
+    const n = [...line].map((c) => (c === '.' ? null : parseInt(c, 16))), on = n.filter((v) => v > 0), most = MOST[name] || 10;
+    return {name, n, most, up: on.length / looked, mean: sum(on) / on.length};
+  }).filter((r) => r.up > 0).sort((a, b) => b.up - a.up);
+  if (!rows.length) return null;
+  return h('div', {}, h('h3', {}, 'Buffs, and how much of the hour they were on'),
+    h('ul', {class: 'buffs'}, rows.map((r) => {
+      const pct = Math.round(r.up * 100);
+      // One strip for 60 minutes: the more stacks, the stronger the colour.
+      const stops = r.n.map((v, m) => `${!v ? 'var(--cell)' : `color-mix(in oklab,var(--h) ${Math.round(35 + 65 * Math.min(1, v / r.most))}%,var(--cell))`} ${(m / .6).toFixed(2)}% ${((m + 1) / .6).toFixed(2)}%`);
+      const count = r.most > 1 ? `, x${r.mean.toFixed(1).replace(/\.0$/, '')} on average` : '';
+      return h('li', {title: `${first(r.name)}: on for ${pct}% of the hour${count}`}, h('span', {}, first(r.name)), h('i', {style: {background: `linear-gradient(90deg,${stops})`}}), h('span', {}, r.most > 1 ? `${pct}% x${Math.round(r.mean)}` : `${pct}%`));
+    })));
+}
+let chartWidth = 0;
+function report(all) {
+  const at = all.findIndex((x) => x.t === picked), x = all[at], before = all[at - 1];
+  const made = sum(x.honey), last = before && !before.none ? sum(before.honey) : 0, running = x.t + 3600 > now() && !x.none;
+  const real = doc.hours.map((v) => v.t), page = $('page').clientWidth;
+  chartWidth = page > 860 ? (page - 46 - 40) * 30 / 47 : page - (innerWidth <= 640 ? 34 : 46);
+  return part('report', [x, last, running, page, table, real.length, real[0]], () => {
+    const {done, wrong, tokens} = sorted(x.counts), change = last && !running ? Math.round((made / last - 1) * 100) : 0;
+    const fields = Object.entries(x.fields).filter((f) => f[1] >= 30).sort((a, b) => b[1] - a[1]).map(([n, s]) => [n, span(s)]);
+    return {cls: 'card', kids: [
+      h('div', {class: 'head'}, h('h2', {}, `${dayName(x.t)}, ${hourName(x.t)} to ${hourName(x.t + 3600)}`),
+        h('div', {class: 'steps'},
+          h('button', {id: 'before', 'aria-label': 'The hour before', disabled: picked === real[0], onclick: () => step(-1)}, '‹'),
+          h('button', {id: 'after', 'aria-label': 'The hour after', disabled: picked === real[real.length - 1], onclick: () => step(1)}, '›'))),
+      h('div', {class: 'report'},
+        h('div', {},
+          h('div', {class: 'sum'}, h('p', {class: 'muted'}, running ? 'Honey so far' : 'Honey earned'), h('b', {class: 'big'}, short(made)),
+            running ? h('p', {class: 'muted'}, `${span(now() - x.t)} into the hour`) : last ? h('p', {}, h('b', {class: change < 0 ? 'down' : 'up'}, `${change < 0 ? '▼' : '▲'} ${Math.abs(change)}%`), h('span', {class: 'muted'}, ' against the hour before')) : null),
+          split(x.secs),
+          fields.length ? h('div', {}, h('h3', {}, 'Fields'), list(fields)) : null,
+          done.length ? h('div', {}, h('h3', {}, 'Done'), list(done)) : null,
+          x.none ? null : h('div', {}, h('h3', {}, 'Went wrong'), wrong.length ? list(wrong) : h('p', {class: 'muted'}, 'Nothing'))),
+        h('div', {},
+          h('div', {}, h('div', {class: 'head', style: {'margin-bottom': '4px'}}, h('h3', {}, 'Honey each minute'), h('button', {id: 'astable', onclick: () => { table = !table; draw(); }}, table ? 'Show as chart' : 'Show as table')), table ? minuteTable(x) : minutes(x, chartWidth)),
+          buffs(x),
+          tokens.length ? h('div', {class: 'two'}, h('h3', {}, 'Tokens it went for'), list(tokens)) : null)),
+    ]};
+  });
+}
+function hours(all) {
+  return part('hours', [all.map((x) => [x.t, sum(x.honey)]), picked, $('page').clientWidth], () => ({cls: 'card', kids: [
+    h('div', {class: 'head'}, h('h2', {}, 'Hourly reports'), h('small', {}, 'Pick an hour to see its report')), h('div', {class: 'plotbox'}, hoursChart(all))]}));
+}
+
+/* --------------------------------------------------------------- planters and more */
+function rest() {
+  const live = stateNow()[0] !== 'away' && doc.state !== 'stopped', out = [];
+  const soon = (doc.planters || []).map((p) => ({...p, left: Math.max(0, Math.round((p.ready - now()) / 60))}));
+  const nectar = Object.entries(doc.nectar || {}).sort((a, b) => b[1] - a[1]), on = Object.entries(doc.buffs || {});
+  if (soon.length) out.push(part('planters', soon.map((p) => [p.planter, p.field, p.left]), () => ({cls: 'card grow', kids: [h('h3', {}, 'Planters out'),
+    h('ul', {class: 'rows'}, soon.map((p) => h('li', {}, h('div', {}, h('span', {}, `${p.planter} in ${p.field}`), h('b', {}, p.left ? span(p.left * 60) : 'Ready')),
+      h('div', {class: 'meter', style: {'--c': NECTAR[p.nectar]}}, h('i', {style: {width: `${Math.min(100, Math.max(0, (now() - p.placed) / (p.ready - p.placed) * 100))}%`}})))))]})));
+  if (nectar.length) out.push(part('nectar', nectar, () => ({cls: 'card grow', kids: [h('h3', {}, 'Nectar'),
+    h('ul', {class: 'rows'}, nectar.map(([name, pct]) => h('li', {}, h('div', {}, h('span', {}, first(name)), h('b', {}, `${Math.round(pct)}%`)), h('div', {class: 'meter', style: {'--c': NECTAR[name]}}, h('i', {style: {width: `${pct}%`}})))))]})));
+  if (live && on.length) out.push(part('buffs', on, () => ({cls: 'card', kids: [h('h3', {}, 'Buffs now'),
+    h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, first(name) + (MOST[name] === 1 ? '' : name === 'bubble bloat' || name === 'balloon blessing' || n > 1 ? ` x${n}` : ''))))]})));
+  if ((doc.round || []).length > 1) out.push(part('round', [doc.round, doc.where, live], () => ({cls: 'card', kids: [h('h3', {}, 'Fields on the round'),
+    h('ul', {class: 'chips'}, doc.round.map((f) => h('li', {class: live && doc.doing === 'Gathering in' && doc.where === f ? 'here' : null}, f)))]})));
+  const box = parts.get('now') || parts.set('now', {el: h('div', {class: 'now', id: 'now'})}).get('now');
+  if (out.length !== box.el.childElementCount || out.some((el, i) => box.el.children[i] !== el)) box.el.replaceChildren(...out);
+  box.el.style.setProperty('grid-template-columns', innerWidth > 860 && out.length ? `repeat(${Math.min(3, out.length)},minmax(0,1fr))` : '');
+  return out.length ? box.el : null;
+}
+function logCard() {
+  if (!(doc.log || []).length) return null;
+  const box = parts.get('log') || parts.set('log', {el: h('details', {class: 'card', id: 'log'}, h('summary', {}, 'The last lines of the log'), h('pre'))}).get('log');
+  const text = [...doc.log].reverse().join('\n'), pre = box.el.lastElementChild;
+  if (pre.textContent !== text) pre.textContent = text;
+  return box.el;
+}
+
+/* ------------------------------------------------------------------ the whole page */
+function draw() {
+  showState();
+  if (!doc) return;
+  const all = lastHours(), real = doc.hours.map((x) => x.t);
+  if (!real.includes(picked)) picked = real[real.length - 1] ?? null;
+  const show = [DEMO && part('sample', 0, () => ({cls: 'card note', kids: ['Sample numbers, to show what the page looks like.']})),
+    hero(), keys(), ...(picked ? [hours(all), report(all)] : [part('none', 0, () => ({cls: 'card empty', kids: [h('h2', {}, 'No reports yet'), h('p', {}, 'They fill in by themselves once the macro runs.')]}))]), rest(), logCard()].filter(Boolean);
+  const page = $('page');
+  if (show.length !== page.childElementCount || show.some((el, i) => page.children[i] !== el)) page.replaceChildren(...show);
+}
+function message(title, ...text) {
+  doc = null;
+  parts.clear();
+  $('page').replaceChildren(h('section', {class: 'card empty'}, h('h2', {}, title), text.map((t) => (typeof t === 'string' ? h('p', {}, t) : t))));
+}
+async function ask(path = '') {
+  const res = await fetch(API + path + (KEY ? `?key=${encodeURIComponent(KEY)}` : ''), {cache: 'no-store', signal: AbortSignal.timeout(15000)});
+  const date = Date.parse(res.headers.get('date'));
+  if (date && Math.abs(Date.now() - date) > 5000) skew = (Date.now() - date) / 1000; else skew = 0;
+  return res;
+}
+async function look() {
+  if (document.hidden) return;
+  if (DEMO) { doc = demo(); return draw(); }
+  try {
+    const res = await ask();
+    failed = false;
+    if (res.status === 404) return message('Nothing here yet', 'The macro on this link hasn’t sent anything. Check that it’s open on the PC, and that “Watch from anywhere” is on.', 'If you made a new link, this old one no longer works.'), showState();
+    if (res.status === 403) return message('This page needs the key', 'Open the full address from the macro’s log, with ?key= at the end.'), showState();
+    if (!res.ok) throw new Error(res.status);
+    doc = LOCAL ? await res.json() : await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    if (doc.picture && doc.picture > shotAt) {
+      const pic = await ask('/picture');
+      if (pic.status === 200) {
+        if (shot) URL.revokeObjectURL(shot);
+        shot = URL.createObjectURL(await pic.blob());
+        shotAt = doc.picture;
+      }
+    }
+  } catch (e) { failed = true; }
+  draw();
+}
+async function act(what) { await fetch(`/api/${what}${KEY ? `?key=${encodeURIComponent(KEY)}` : ''}`, {method: 'POST'}); look(); }
+
+function phone() {
+  const sheet = $('sheet');
+  sheet.className = '';
+  const open = () => {
+    const qr = qrcode(0, 'M');
+    qr.addData(location.href);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    const copy = h('button', {onclick: async () => { try { await navigator.clipboard.writeText(location.href); copy.textContent = 'Copied'; } catch { copy.textContent = 'Copy it from the address bar'; } }}, 'Copy the link');
+    sheet.replaceChildren(h('div', {class: 'head'}, h('h2', {}, 'Open on your phone'), h('button', {onclick: () => sheet.close()}, 'Close')),
+      h('p', {}, 'Point the phone’s camera at this code.'),
+      h('div', {id: 'qr'}, h('svg', {viewBox: `0 0 ${n} ${n}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code of this page’s link'}, h('path', {d, fill: '#000'}))),
+      h('p', {style: {'margin-bottom': '14px'}}, 'Anyone with this link can look at your macro, so only give it to people you trust. They can’t change anything.'), copy);
+    sheet.showModal();
+  };
+  if (typeof qrcode === 'function') open(); else document.head.append(h('script', {src: 'qrcode.js', onload: open}));
+}
+
+if (LOCAL) $('tools').append(h('button', {onclick: () => act('pause')}, 'Pause or go on'), h('button', {onclick: () => act('stop')}, 'Stop'));
+else if (ROOM) $('tools').append(h('button', {onclick: phone}, 'Open on your phone'));
+$('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('sheet').close(); });
+addEventListener('hashchange', () => location.reload());
+addEventListener('visibilitychange', look);
+if (DEMO || ROOM || LOCAL) {
+  look();
+  setInterval(look, EVERY);
+  setInterval(showState, 1000);
+  new ResizeObserver(() => doc && draw()).observe($('page'));
+} else {
+  $('state').remove();
+  message('Watch your macro from anywhere', 'In Honeywise Macro on your PC, go to Live view and switch on “Watch from anywhere”. It gives you a link of your own. Open that here, on your phone or on any computer.', h('a', {class: 'button', href: '#demo'}, 'See an example'));
+}

@@ -407,6 +407,9 @@ class DashboardSettings:
     enabled: bool = True            # live view at http://localhost:<port>
     port: int = 8765
     lan: bool = False               # allow phones on your Wi-Fi (needs the key from the log)
+    remote: bool = False            # send the numbers to a web page you can open anywhere
+    remote_picture: bool = True     # and the game's picture, while somebody looks
+    site: str = ""                  # a website of your own for it (see docs/WATCH.md)
 
 
 @dataclass

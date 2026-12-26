@@ -31,7 +31,7 @@ a = Analysis(
     pathex=[str(ROOT)],
     datas=[(str(ROOT / part), part) for part in (
         "bssmacro/builtin_routes", "bssmacro/core/pictures", "bssmacro/gui/fonts",
-        "bssmacro/models", "data/presets", "data/templates")]
+        "bssmacro/models", "bssmacro/web", "data/presets", "data/templates")]
     + [(str(ROOT / name), ".") for name in ("LICENSE", "NOTICE.md")]
     + [(str(licences), "licences")],
     binaries=collect_dynamic_libs("onnxruntime"),

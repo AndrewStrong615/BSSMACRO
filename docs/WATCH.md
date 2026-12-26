@@ -1,0 +1,59 @@
+# Watching the macro from anywhere
+
+The Live view page shows what the macro does now, and a report of every hour of the last
+two days. The same page (`bssmacro/web/`) opens in two ways:
+
+| | Where | What it can do |
+| --- | --- | --- |
+| On the PC | http://localhost:8765, and over Wi-Fi with a key if you tick `lan` | Look, pause, stop |
+| From anywhere | The link on the Live view tab, once **Watch from anywhere** is on | Look only |
+
+## How it works
+
+* `bssmacro/history.py` writes down each hour while the macro runs. It only looks at
+  pictures the macro takes anyway, in a thread of its own, and keeps two days in
+  `data/history.json`.
+* `bssmacro/watch.py` sends what the page shows to a small website, every 30 seconds, or
+  every 5 while somebody looks. The game's picture is only sent while somebody looks, and
+  can be switched off. Nothing ever connects to the PC, so no ports need opening.
+* `site/` is that website: a Cloudflare Worker that keeps the last thing each macro sent.
+  It's the macro's own page plus `src/index.js`, under a hundred lines.
+
+## Who can see it
+
+There are no accounts. Whoever has the link can look, so treat it like a password. It
+can't be guessed (128 random bits), and it can't be used to send anything or to control
+the macro. **Make a new link** leaves the old one without news.
+
+Sent: the numbers on the page, the last 30 lines of the log with web addresses and file
+paths taken out, and the picture of the game, which can show your Roblox name and the chat.
+The website keeps the last numbers for two weeks after a macro goes quiet, and the picture
+only in memory.
+
+## Putting the website online
+
+Once, by whoever owns the project. It fits in Cloudflare's free plan.
+
+1. Make a free account at https://dash.cloudflare.com/sign-up.
+2. Go to **Workers & Pages** > **Create application** > **GitHub**, sign in to GitHub when
+   it asks, and pick the BSSMACRO repository.
+3. Set the project name to `honeywise`, the branch to `main` and the root directory to
+   `site`. Leave the build command empty and the deploy command as it is
+   (`npx wrangler deploy`). Press **Save and Deploy**.
+4. It ends with an address like `https://honeywise.<your account>.workers.dev`. Put it in
+   `SITE` in `bssmacro/watch.py`, so everyone's macro uses it. To try it first, fill it in as
+   **Your own website for it** on the Live view tab.
+
+From then on each merge to `main` updates the website by itself.
+
+**Room on the free plan:** 100,000 requests a day. A macro that runs around the clock sends
+2,880 of them, so there's room for about 30 at once. Past that, sends fail until the next
+day and the page says when it last heard from the macro; the macro itself plays on. The
+paid plan ($5 a month) lifts it.
+
+## Working on it
+
+* The page with sample numbers: `python -m http.server -d bssmacro/web`, then open
+  `http://localhost:8000/#demo`.
+* The website on this PC: `npm install` and `npx wrangler dev` in `site/`, then put
+  `http://localhost:8787` in as **Your own website for it**.

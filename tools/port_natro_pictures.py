@@ -12,6 +12,7 @@ PNG files, unchanged, with names that say where they belong:
     digit_0 ... digit_), sticker*   sticker stack
     news_king, news_died, ...       words of the game's messages, bottom right
     vicious_found2, vicious_dead2   signs in what the chat says of the Vicious Bee
+    buff_Blessing, buff_0 ... buff_9    tiles and counts of the buff bar (StatMonitor's)
 
 Usage:  python tools/port_natro_pictures.py <natro macro dir> bssmacro/core/pictures
 """
@@ -34,12 +35,16 @@ RENAMED = {"BLove.PNG": "baby_love", "king.png": "news_king", "crab.png": "news_
            "tunnelbeardead.PNG": "news_tunnel", "ChickDead.png": "news_chick",
            "ChickFled.png": "news_fled", "mondo3.png": "news_mondo",
            "mondobuff.png": "mondo_buff", "died.png": "news_died"}
-LINE = re.compile(r'(bitmaps|Shrine)((?:\["?[^"\]]+"?\])+)\s*:=.*?FromBase64\("([^"]+)"\)')
+BUFFS = {"pBMBlessing", "pBMBlessingx100"}
+LINE = re.compile(r'(bitmaps|buff_characters|Shrine)((?:\["?[^"\]]+"?\])+)\s*:=.*?FromBase64\("([^"]+)"\)')
 
 
 def name_of(folder: str, table: str, keys: list[str]) -> str | None:
     """What we call a picture, or None for one we have no use for."""
     key = keys[-1]
+    if folder == "statmonitor":
+        return f"buff_{key}" if table == "buff_characters" else \
+            f"buff_{key[3:]}" if key in BUFFS else None
     if table == "Shrine":
         return f"shrine_{key}"
     if folder == "general":
@@ -66,7 +71,8 @@ def main(natro: Path, out: Path) -> None:
     for folder, file in (("general", "bitmaps"), ("gui", "blendershrine_bitmaps"),
                          ("collect", "bitmaps"), ("inventory", "bitmaps"),
                          ("memorymatch", "bitmaps"), ("stickerstack", "bitmaps"),
-                         ("stickerprinter", "bitmaps"), ("kill", "bitmaps")):
+                         ("stickerprinter", "bitmaps"), ("kill", "bitmaps"),
+                         ("statmonitor", "bitmaps")):
         text = (natro / "nm_image_assets" / folder / f"{file}.ahk").read_text("utf-8-sig")
         for table, keys, data in LINE.findall(text):
             parts = re.findall(r'\["?([^"\]]+)"?\]', keys)

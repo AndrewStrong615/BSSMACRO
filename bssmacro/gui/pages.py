@@ -3,20 +3,21 @@ settings pages."""
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QPoint, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPainterPath, QPen
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplication, QPainterPath, QPen
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
-from .. import constants
+from .. import constants, watch
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, Quest
+from ..words import doing as _doing
+from ..words import nice
 from . import scenery
 from . import theme as T
 from . import widgets as W
-from .forms import Form, ListForm, label_for, nice
+from .forms import Form, ListForm, label_for
 
 if TYPE_CHECKING:
     from .app import App
@@ -176,6 +177,64 @@ def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
         out += [f"   {'✓' if o.done else '○'}  {str(o)[:1].upper()}{str(o)[1:]}"
                 for o in quest.objectives]
     return out
+
+
+# ---------------------------------------------------------------- live view
+class LivePage(SettingsPage):
+    """The settings, under the link to the page that opens from anywhere."""
+
+    def __init__(self, app, *args):
+        super().__init__(app, *args)
+        card = W.frame()
+        self.text = W.label("", "soft", wrap=True)
+        self.open = W.Button("Open", self._open, "primary", "monitor-play")
+        self.copy = W.Button("Copy the link", self._copy, icon="copy")
+        self.new = W.Button("Make a new link", self._renew, "ghost")
+        W.column(card, W.label("Your page", "h2"), 4, self.text, 12,
+                 W.row(None, self.open, self.copy, self.new, None, gap=8),
+                 margins=(18, 16, 18, 16))
+        self.scroll.box.insertWidget(0, card)
+        self.scroll.box.insertSpacing(1, 12)
+
+    @property
+    def _link(self) -> str:
+        sender = getattr(self.app.engine, "sender", None)
+        return sender.keys.link(sender.site) if sender else ""
+
+    def refresh(self) -> None:
+        sender = getattr(self.app.engine, "sender", None)
+        if not watch.address(self.app.cfg.dashboard):
+            text = "The website for it isn't online yet. The page on this PC works already."
+        elif not sender:
+            text = ("Switch on \"Watch from anywhere\" and save. You get a link to a page with what "
+                    "the macro does now and a report of every hour, for your phone or any computer.")
+        elif sender.problem:
+            text = f"Couldn't send the last numbers ({sender.problem}). It keeps trying."
+        elif not sender.sent:
+            text = "Connecting…"
+        else:
+            text = ("It's on. Whoever has the link can look, but not change anything. "
+                    "To get it on your phone, open it here and scan the code on it.")
+        self.text.setText(text)
+        for button in (self.open, self.copy, self.new):
+            button.setVisible(bool(sender))
+
+    def _open(self) -> None:
+        QDesktopServices.openUrl(QUrl(self._link))
+
+    def _copy(self) -> None:
+        QGuiApplication.clipboard().setText(self._link)
+        self.app.toast.put("Link copied")
+
+    def _renew(self) -> None:
+        box = W.Dialog(self.app.window, "Make a new link?",
+                       "The one you have now stops getting news, also on your phone.",
+                       "Make a new link", "Keep this one")
+        if box.exec() == W.QDialog.DialogCode.Accepted:
+            sender = self.app.engine.sender
+            sender.keys.renew()
+            sender.wake()
+            self.app.toast.put("Open or copy your new link")
 
 
 # --------------------------------------------------------------------- home
@@ -745,20 +804,6 @@ def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
         return (f"{_style_name(f, cfg)} AI, for up to {f.gather_minutes:g} min, then "
                 f"{'walks home' if way == 'walk' else 'resets to go home'}")
     return f"{_style_name(f, cfg)} · {f.gather_minutes:g} min · {f.max_backpack}%"
-
-
-def _doing(task: str) -> tuple[str, str]:
-    """The macro's own words for what it does, as a line and a headline."""
-    if m := re.match(r"Gathering in (.+?)(?: \(AI .*)?$", task):
-        return "Gathering in", nice(m[1])
-    if m := re.match(r"Travelling: (.+?)(_cannon)?( \(cannon\))?$", task):
-        way = "By cannon" if m[2] or m[3] else "On foot"
-        name = m[1]
-        if name.endswith("_to_hive"):
-            return "Now", "Going home"
-        name = re.sub(r"^(collect|quest|field|bug|boss)_|^hive_to_|_(planter|route)$", "", name)
-        return f"{way} to", nice(name.replace("_", " "))
-    return "Now", (task[:1].upper() + task[1:]) or "Starting"
 
 
 def _current_field(fields: list[FieldSlot], task: str) -> FieldSlot | None:
