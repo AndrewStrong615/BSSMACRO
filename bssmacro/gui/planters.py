@@ -16,9 +16,9 @@ from ..config import NECTAR_PRESETS, PlanterCycle, PlanterTrack, nectar_goals
 from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..state import State
 from ..tasks.planters import load_garden, nectar_levels
+from ..words import nice
 from . import theme as T
 from . import widgets as W
-from .forms import nice
 from .pages import WIDE, Page
 
 if TYPE_CHECKING:

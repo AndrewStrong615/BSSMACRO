@@ -14,6 +14,7 @@ os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn'
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
@@ -27,12 +28,23 @@ from bssmacro.stats import Stats  # noqa: E402
 LEFT = Qt.MouseButton.LeftButton
 
 
+class FakeSender:
+    """The page from anywhere, without the internet."""
+
+    site, sent, problem = "https://example.com", 1.0, ""
+    keys = type("Keys", (), {"link": lambda self, site: site + "/#room"})()
+
+
 class FakeEngine:
     """Never plays, so no test can press a key."""
 
     def __init__(self, cfg):
         self.cfg, self.running, self.game, self.on_status = cfg, False, None, None
         self.control = type("Control", (), {"paused": False})()
+        self.sender = None
+
+    def attach_pages(self):
+        self.sender = FakeSender() if self.cfg.dashboard.remote else None
 
     def start(self):
         problems = self.cfg.validate()
@@ -251,3 +263,21 @@ def test_a_new_version_is_only_offered_while_nothing_runs(app, monkeypatch):
     app.small = False
     app._offer_update(info)
     assert asked[-1] == "9.0"
+
+
+def test_the_page_from_anywhere_gives_its_link(app):
+    app.show("dashboard")
+    page = app.pages["dashboard"]
+    assert page.open.isHidden() and "isn't online yet" in page.text.text()
+    app.cfg.dashboard.site = "https://example.com"
+    del app.pages["dashboard"]          # opened afresh, with the address above
+    app.show("home")
+    app.show("dashboard")
+    page = app.pages["dashboard"]
+    assert "Switch on" in page.text.text()
+    page.form.rows["remote"].findChild(W.Toggle).click()
+    assert app.save()
+    page.refresh()
+    assert not page.copy.isHidden() and "Whoever has the link" in page.text.text()
+    page._copy()
+    assert QGuiApplication.clipboard().text() == "https://example.com/#room"

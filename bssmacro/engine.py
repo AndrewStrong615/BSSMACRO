@@ -14,6 +14,8 @@ from .core.input import create_input
 from .core.routes import RouteBook
 from .core.screen import Screen
 from .game import Game
+from .history import History, Recorder
+from .history import shared as shared_history
 from .scheduler import Scheduler
 from .state import State
 from .tasks.base import Task
@@ -40,6 +42,9 @@ class Engine:
         self.on_task_done: Callable[[Task], None] | None = None     # after each finished task
         self.bot = None
         self.dashboard = None
+        self.sender = None          # to the web page that can be opened from anywhere
+        self.recorder: Recorder | None = None
+        self.history: History | None = None
         if game_factory is None:      # tests pass a factory and want no servers
             self._attach_bot()
 
@@ -55,12 +60,21 @@ class Engine:
                 self.bot.engine = self
         except Exception as exc:
             log.warning("Discord bot not started: %s", exc)
+        self.history = shared_history()
+        self.attach_pages()
+
+    def attach_pages(self) -> None:
+        """Hook up the web pages that show what the macro does; also after their settings
+        change."""
         try:
             from .dashboard import Dashboard
+            from .watch import Sender, View
 
+            view = View(self, self.history)
             self.dashboard = Dashboard.for_settings(self.cfg.dashboard)
             if self.dashboard is not None:
-                self.dashboard.engine = self
+                self.dashboard.engine, self.dashboard.view = self, view
+            self.sender = Sender.for_settings(self.cfg.dashboard, view)
         except Exception as exc:
             log.warning("Live view not started: %s", exc)
 
@@ -90,7 +104,15 @@ class Engine:
         self.control.on_pause = self._on_pause
         self._hook_thread_crashes()
         self.thread = threading.Thread(target=self._run, name="bssmacro", daemon=True)
+        if self.history is not None:
+            self.recorder = Recorder(self, self.history)
+            self.recorder.start()
         self.thread.start()
+        self._tell_page()
+
+    def _tell_page(self) -> None:
+        if self.sender is not None:
+            self.sender.wake()
 
     def pause(self) -> None:
         if self.running:
@@ -112,6 +134,7 @@ class Engine:
             else:
                 self.game.inp.restore()
         self._emit("Paused" if paused else "Resumed")
+        self._tell_page()
 
     def _emit(self, text: str) -> None:
         if self.on_status:
@@ -191,6 +214,8 @@ class Engine:
             log.info("Stopped by user")
         finally:
             game.inp.release_all()
+            if self.recorder is not None:
+                self.recorder.stop()
             # Saving or reporting can fail too (a full disk, no network): the
             # keys are already up, and the rest mustn't hide the first error.
             for last in (game.state.save,
@@ -200,3 +225,4 @@ class Engine:
                     last()
                 except Exception:
                     log.exception("While stopping")
+            self._tell_page()

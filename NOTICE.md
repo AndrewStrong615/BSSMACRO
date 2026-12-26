@@ -19,6 +19,14 @@ plays the game's windows; its memory match player is by OfficerAC.
 (what to plant next and when to harvest), `bssmacro/core/nectar.py` (reading the
 nectar levels) and `bssmacro/tasks/planters.py` follow Natro's Planters+.
 
+`bssmacro/core/buffbar.py` (which buffs are on) and its pictures `buff_*.png` come from
+Natro's **StatMonitor**, by SP, and the hourly reports on the Live view page follow what
+its report shows.
+
+The Live view page draws its QR code with **qrcode-generator**
+(`bssmacro/web/qrcode.js`, MIT License, Copyright (c) 2009 Kazuhiko Arase). "QR Code" is
+a registered trademark of DENSO WAVE INCORPORATED.
+
 The rest of Honeywise Macro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
