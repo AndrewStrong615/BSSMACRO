@@ -431,6 +431,7 @@ class CaptureSettings:
     window_title: str = "Roblox"
     backpack_offset: tuple[int, int] = (62, 6)   # meter pixel: right of center, down
     always_on_top: bool = True      # keep the macro window above Roblox
+    theme: str = "dark"             # the window's colours: dark or light
     debug_screenshots: bool = False
 
 

@@ -51,8 +51,15 @@ def cmd_run(args) -> int:
 
 
 def cmd_gui(args) -> int:
-    from .gui.app import run_gui
-
+    try:
+        from .gui.app import run_gui
+    except ImportError as exc:      # PySide6, the window's own package, didn't install
+        print(f"The window can't open ({exc}). Check your internet connection, then run:\n"
+              f"  {sys.executable} -m pip install -r requirements.txt\n"
+              "The macro also runs without it: python -m bssmacro run")
+        if sys.stdin and sys.stdin.isatty():
+            input("Press Enter to close.")
+        return 1
     run_gui(Path(args.preset))
     return 0
 

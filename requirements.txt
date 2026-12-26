@@ -1,6 +1,7 @@
 numpy>=1.24
 Pillow>=10.0
 PyYAML>=6.0
+PySide6-Essentials>=6.8    # the window
 mss>=9.0
 pynput>=1.7
 opencv-python>=4.8    # optional: AI gather, templates

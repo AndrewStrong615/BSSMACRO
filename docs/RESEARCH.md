@@ -69,7 +69,7 @@ screen and send normal keyboard and mouse input.
 | Vic Hop | Hopping works live; looking from below not tried live | Joins public servers one after the other, only those with two free spots or more, and leaves again where it isn't night. By night it claims a hive and looks at five fields from below the ground in one walk, converted from Fuzzy Macro's, with Fuzzy Macro's detector (downloaded only once you switch that on); without shift lock or the detector it searches as Natro does. It tells the fight by the signs in the game's chat, and fights Natro's way. No searcher alts. |
 | Reconnect | Done | Disconnect detection, private server link with public fallback, scheduled restarts, hive claim route. |
 | Discord | Done | Webhook events with screenshots, hourly report, pings on critical events, and a two-way bot (`!status`, `!ss`, `!pause`, `!stop`, `!start`, `!field`, `!logs`). |
-| GUI and presets | Done | tkinter window generated from the settings, YAML presets. |
+| GUI and presets | Done | Qt window generated from the settings, YAML presets. |
 | Routes | Done | 52 built-in walking routes ported from Natro Macro (GPL-3.0): hive to all 17 fields, all 17 fields back to the hive, 8 dispensers, 3 field boosters, 6 quest givers, and hive claiming. Cannon shortcuts and the Royal Jelly dispenser (cannon only) are not included. A route recorder handles anything else. |
 | Mondo Chick / Mondo Hop | Partial | Mondo Chick, Natro's way, beaten live: goes to Mountain Top in the first minutes of each hour, stays until his health bar is gone or he leaves, collects loot (interrupts gathering). No Mondo Hop. |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
