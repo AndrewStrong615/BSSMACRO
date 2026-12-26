@@ -32,6 +32,7 @@ from .. import constants
 from ..core import blooms, vision
 from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
+from ..core.balloons import find_balloons
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import Token, priorities_for
@@ -159,6 +160,7 @@ class View:
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
     blooms: list | None = None  # (right, up, seconds left, filled, hues) of each; None if not looked for
     petals: list = field(default_factory=list)  # (right, up, length, plain to tell) of those flying
+    balloons: list | None = None    # (right, up) of each; None if not looked for
     told: bool = True           # False: it doesn't show how close the camera was
     copying: float = 0.0        # seconds it took to copy the picture off the screen
 
@@ -393,6 +395,13 @@ class Roamer:
     ROOM = 60               # squares of field we must know to walk about on it
     ASIDE = 2.0             # studs beside a corner or token that still count as on the way
     BAR_EVERY = 1.0         # seconds between looks at the stacks in the buff bar
+    BALLOONS_EVERY = 1.0    # seconds between looks for balloons over the field
+    BALLOON_STAYS = 8.0     # seconds one is remembered for: light and leaves cover their bars
+    SHADE = 20.0            # studs from its middle within which a balloon takes in pollen (five flowers)
+    UNDER = 1.5             # what a token is worth more for each balloon it lies by: on a blue hive the
+                            # balloons made 85% of the honey, tokens and flowers the rest (live, Dec 25)
+    LEAN = 0.4              # ... and flowers, whose worth is 1 at most, when no token is about
+    MANY = 3                # balloons that count
     BLOOMS_EVERY = 0.5      # seconds between looks for blooms
     BLOOM_EVERY = 0.2       # ... while we're popping one
     HOLD = 0.3              # seconds a heading is kept before a mere correction
@@ -443,10 +452,13 @@ class Roamer:
         self.eyes = eyes or Eyes()
         self.memory = TokenMemory()
         self.precision = getattr(game, "precision", None) or Precision()    # stacks outlast a trip
-        self.precision.throws.clear()
+        self.precision.new_trip()
         game.precision = self.precision
         self.air, self.garden = Air(), Garden()     # what flies, and the blooms
         self.sought = -math.inf                     # when we last looked for those
+        self.balloons: list[tuple[float, float, float]] = []    # (x, z, when seen) over the field
+        self.floated = -math.inf                    # when we last looked for them
+        self.shaded: list[float] = []               # how many we were by, look by look
         self.hues: tuple = ()                       # colours of petals that may be flying
         self.tours = Tours()
         self.targets: list = []                     # rings we're walking to
@@ -785,18 +797,36 @@ class Roamer:
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told,
                     copying=copying)
         if self.ai.precise and zoom < self.RINGS:
-            rings = find_rings(whole, zoom)
-            view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour) for r in rings]
-            if not any(r.colour == "purple" for r in rings):
-                beam = purple_beam(whole, rings)
-                if beam is not None:
-                    view.beam = (*studs_from_us(beam, whole.shape[:2], zoom), beam.way, beam.cut)
+            if self.precision.ours(begun):
+                rings = find_rings(whole, zoom)
+                view.rings = [(*studs_from_us(r, whole.shape[:2], zoom), r.colour) for r in rings]
+                if not any(r.colour == "purple" for r in rings):
+                    beam = purple_beam(whole, rings)
+                    if beam is not None:
+                        view.beam = (*studs_from_us(beam, whole.shape[:2], zoom), beam.way, beam.cut)
             if begun - self.barred >= self.BAR_EVERY:
                 self.barred = begun
                 view.stacks = read_precision(full)
         if self.ai.blooms and zoom < self.RINGS:
             self._see_blooms(view, whole, begun)
+        if self.ai.balloons and self.ai.hive_color == "blue" and zoom < self.RINGS \
+                and begun - self.floated >= self.BALLOONS_EVERY:
+            self.floated = begun
+            view.balloons = [studs_from_us(b, whole.shape[:2], zoom) for b in find_balloons(whole)]
         return view
+
+    def _balloons(self, look: View, pose: tuple[float, float]) -> None:
+        """Note where balloons float. They stay where they came up."""
+        if look.balloons is None:
+            return
+        new = [(pose[0] + dx, pose[1] + dz, look.at) for dx, dz in look.balloons]
+        self.balloons = new + [b for b in self.balloons if look.at - b[2] < self.BALLOON_STAYS
+                               and all(math.dist(b[:2], n[:2]) > 8.0 for n in new)]
+        self.shaded.append(self._by_balloons(*pose))
+
+    def _by_balloons(self, x: float, z: float) -> int:
+        """How many balloons take in pollen from the flowers there, as far as it matters."""
+        return min(self.MANY, sum(math.dist((x, z), b[:2]) <= self.SHADE for b in self.balloons))
 
     def _see_blooms(self, view: View, whole: np.ndarray, begun: float) -> None:
         """Blooms by their signs, now and then, and in every look the petals of
@@ -1223,6 +1253,7 @@ class Roamer:
             self._along_beam(look, pose)
         if self.tracked and look.zoom < self.RINGS:
             self._blooms(look, pose, in_view)
+            self._balloons(look, pose)
         if self.tracked:
             self.golds.clear()
         else:
@@ -1672,7 +1703,8 @@ class Roamer:
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
-        return self.tours.worth(prio) * s.conf / (1 + s.tries)
+        return self.tours.worth(prio) * s.conf / (1 + s.tries) \
+            * (1 + self.UNDER * self._by_balloons(s.x, s.z))
 
     def _way_lost(self) -> bool:
         return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
@@ -1982,6 +2014,7 @@ class Roamer:
             score = sum(c.grown(*c.cell(*s), now) for s in spots) / 4 + 0.03 * self.rng.random()
             score -= 0.03 * max(0.0, near - d)      # short hops only if there's nothing else
             score -= 0.3 * sum(self._is_dim(*s) for s in spots)
+            score += self.LEAN * self._by_balloons(x, z)
             if any(going) and diag + abs(dx) + abs(dz) > 0:
                 first = (dx, dz) if diag < 1.0 else (ux, uz)
                 n = math.hypot(*first) * math.hypot(*going)
@@ -2226,6 +2259,9 @@ class Roamer:
             at = self.start or (0.0, 0.0)
             self.trip.saturator = at[0] - sx, at[1] - sz
             self.trip.apart = self.memory.apart
+            if self.shaded:
+                log.info("Balloons: beside %.1f of them on average, beside none %.0f%% of the time",
+                         float(np.mean(self.shaded)), 100 * float(np.mean([n == 0 for n in self.shaded])))
             if self.garden.seen or any(self.air.seen.values()):
                 log.info("Blooms: %d seen, %d popped, %d of %d petals caught; %d of %d lobs caught",
                          self.garden.seen, self.garden.pops, self.air.caught["petal"], self.air.seen["petal"],

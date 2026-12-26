@@ -10,6 +10,7 @@ late.
 from __future__ import annotations
 
 import math
+import random
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -148,6 +149,9 @@ class LandField(PretendField):
         self.next_use = self.t
         self.air = PretendAir(self, seed)
         self.thrown: list[_Set] = []
+        self.strays: list[_Ring] = []
+        self.balloons: list[tuple[float, float, float]] = []    # (x, z, until)
+        self.chance = random.Random(seed)       # its own, so that strays change nothing else
         self.stacks, self.stacked_at = 0, -math.inf
         self.rings = [(rng.uniform(-30, 30), rng.uniform(-25, 25), rng.uniform(8, 18)) for _ in range(3)]
 
@@ -294,6 +298,10 @@ class LandField(PretendField):
             self._use_up()
             if self.world.precise:
                 self._precision(dt)
+            if self.world.strays:
+                self._stray(dt)
+            if self.world.balloons:
+                self._float(dt)
             self.air.step(dt)
 
     def _walk(self, dx: int, dz: int, dt: float) -> bool:
@@ -360,6 +368,29 @@ class LandField(PretendField):
             (self.x + rng.gauss(0, BEE_OFF), self.z + rng.gauss(0, BEE_OFF))))
         self.score.sets += 1
 
+    def _float(self, dt: float) -> None:
+        """Balloons come up round us, where the bees are, and stay there."""
+        self.balloons = [b for b in self.balloons if self.t < b[2]]
+        if len(self.balloons) < self.world.balloons:
+            x, z = self.x + self.chance.gauss(0, 18), self.z + self.chance.gauss(0, 18)
+            if self.on_field(x, z):
+                self.balloons.append((x, z, self.t + self.chance.uniform(20, 40)))
+        by = sum(math.dist((self.x, self.z), b[:2]) <= 20.0 for b in self.balloons)
+        self.score.shade += dt * min(3, by)
+
+    def _stray(self, dt: float) -> None:
+        """Rings of other players' bees, or what looks like one: a single orange one."""
+        rng, far = self.chance, self.world.ring_throw
+        if rng.random() < self.world.strays * dt / 60:
+            x, z = self.x + rng.gauss(0, far), self.z + rng.gauss(0, far)
+            if self.on_field(x, z):
+                self.strays.append(_Ring(x, z, "orange", self.t, self.t + self.world.ring_life))
+        for r in self.strays:
+            if not r.on and math.hypot(r.x - self.x, r.z - self.z) <= ON_RING:
+                r.on = True
+                self.score.strays += 1
+        self.strays = [r for r in self.strays if self.t < r.dies]
+
     def _precision(self, dt: float) -> None:
         for d in list(self.drops):
             if d.taken and d.dies < math.inf:
@@ -398,7 +429,8 @@ class LandField(PretendField):
 
     def _lying(self) -> list[_Ring]:
         """The rings still in their own colours: they turn green when we're on them."""
-        return [r for s in self.thrown for r in s.rings if r.shows(self.t)]
+        return [r for s in self.thrown for r in s.rings if r.shows(self.t)] \
+            + [r for r in self.strays if r.shows(self.t)]
 
     def detect(self, frame):
         """The token finder takes the rings for tokens that lie on the ground."""
@@ -529,6 +561,11 @@ class LandField(PretendField):
                 dot(d.x, d.z, 1.7, (235, 190, 60) if d.kind == "honey" else (240, 240, 240), 2.0)
                 dot(d.x, d.z, 0.9, (40, 40, 40), 2.0)
         self.air.draw(out, at)
+        for bx, bz, _until in self.balloons:
+            dot(bx, bz, 7.0, (50, 75, 190), 5.0)
+            u, v = at(bx, bz, 5.0)      # its bar is as big however close the camera is
+            if 0 <= u < W and 0 <= v < H:
+                cv2.rectangle(out, (int(u) - 14, int(v) - 3), (int(u) + 14, int(v) + 3), (22, 105, 35), -1)
         for n in range(12):
             bx = x + 22 * math.sin(self.t * (0.9 + 0.13 * n) + n * 1.7)
             bz = z + 16 * math.sin(self.t * (1.1 + 0.11 * n) + n * 2.9)
