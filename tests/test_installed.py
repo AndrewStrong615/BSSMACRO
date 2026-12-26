@@ -63,6 +63,19 @@ def test_first_files_leave_yours_alone(tmp_path):
     assert (target / "templates/honey.png").read_text() == "picture"
 
 
+def test_settings_from_under_the_old_name_come_along_once(tmp_path):
+    old, new = tmp_path / "BSSMacro", tmp_path / "Honeywise Macro"
+    installed.bring_settings(old, new)          # never had the old one
+    assert not new.exists()
+    (old / "presets").mkdir(parents=True)
+    (old / "presets/default.yaml").write_text("mine")
+    installed.bring_settings(old, new)
+    assert (new / "presets/default.yaml").read_text() == "mine" and not old.exists()
+    old.mkdir()
+    installed.bring_settings(old, new)          # and never over newer ones
+    assert old.exists() and (new / "presets/default.yaml").read_text() == "mine"
+
+
 def test_selfcheck_names_the_part_that_fails():
     def broken():
         raise ImportError("no such thing")

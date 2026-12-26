@@ -1,4 +1,4 @@
-"""Where BSSMacro.exe starts."""
+"""Where Honeywise Macro.exe starts."""
 
 import multiprocessing
 import sys

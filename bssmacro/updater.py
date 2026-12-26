@@ -10,7 +10,7 @@ touched.
 Runs automatically from ``start.bat`` / ``start.command`` and from the
 "Check for updates" button. By hand: ``python -m bssmacro update``.
 
-The installed program (BSSMacro-Setup.exe) has no source folder to update: it
+The installed program (Honeywise-Macro-Setup.exe) has no source folder to update: it
 gets the newest release instead, see ``installed``.
 """
 
@@ -55,7 +55,7 @@ class UpdateInfo:
 
 
 def _get(url: str, timeout: float = 20) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "BSSMacro-updater",
+    req = urllib.request.Request(url, headers={"User-Agent": "HoneywiseMacro-updater",
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
@@ -130,7 +130,7 @@ def apply_zip(archive: bytes, commit: str, root: Path = ROOT) -> list[str]:
         path = root / rel
         if path.is_file():
             path.unlink()
-            log.info("Removed %s (no longer part of BSSMacro)", rel)
+            log.info("Removed %s (no longer part of Honeywise Macro)", rel)
 
     install = root / "data" / "installed.json"
     install.parent.mkdir(parents=True, exist_ok=True)
@@ -143,9 +143,9 @@ def update(fetch: Callable[[str], bytes] = _get, root: Path = ROOT,
     """Check, and install the latest version if it is newer."""
     info = check(fetch, root)
     if not info.available and not force:
-        log.info("BSSMacro is up to date (%s)", info.latest[:7])
+        log.info("Honeywise Macro is up to date (%s)", info.latest[:7])
         return info
-    log.info("Updating BSSMacro to %s: %s", info.latest[:7], info.message)
+    log.info("Updating Honeywise Macro to %s: %s", info.latest[:7], info.message)
     archive = fetch(f"https://codeload.github.com/{REPO}/zip/{info.latest}")
     files = apply_zip(archive, info.latest, root)
     log.info("Installed %d files", len(files))

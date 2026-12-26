@@ -425,8 +425,7 @@ class Game:
                   or self.cfg.character.move_method == "cannon"
                   and route_name not in constants.ALWAYS_ON_FOOT else None)
         if route is None and cannon is None:
-            log.warning("No route named '%s'. Record it with: "
-                        "python -m bssmacro record \"%s\"", route_name, route_name)
+            log.warning("There's no path named '%s'.", route_name)
             self.stats.add("missing routes")
             return False
         if from_reset:
@@ -938,7 +937,7 @@ class Game:
         retried = False
         if last is None:
             log.warning("Can't read the backpack meter; converting for a fixed 30 s. "
-                        "Run `python -m bssmacro calibrate` to check it.")
+                        "Is something covering the top of the game?")
         # The meter's colour steps only every few percent, and a big bag
         # converts slowly: live, a full 45M bag sat in the "100%" colour for
         # over 12 s while honey was being made, so we gave up early. The
@@ -1475,7 +1474,7 @@ def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
            f"?sortOrder={order}&excludeFullGames=true&limit=100")
     if cursor:
         url += f"&cursor={cursor}"
-    req = urllib.request.Request(url, headers={"User-Agent": "BSSMacro"})
+    req = urllib.request.Request(url, headers={"User-Agent": "HoneywiseMacro"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read())
     return data.get("data", []), data.get("nextPageCursor") or ""
