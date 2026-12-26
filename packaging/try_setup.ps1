@@ -29,8 +29,6 @@ function Picture($name) {
   $img = New-Object Drawing.Bitmap $b.Width, $b.Height
   [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $img.Save("$PWD\pictures\$name.png")
-  $img.Save("$PWD\pictures\$name.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-  Write-Host "PICTURE $name $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pictures\$name.jpg")))"
 }
 function SelfCheck($program, $folder) {
   $code = Run $program 'selfcheck'
