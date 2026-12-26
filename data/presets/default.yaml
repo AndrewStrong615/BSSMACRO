@@ -4,7 +4,7 @@ gather:
     style: ''
     gather_minutes: 10.0
     max_backpack: 95
-    return_method: reset
+    return_method: walk
     turn_camera: 0
   rotate_fields: true
   sprinkler: supreme

@@ -120,3 +120,15 @@ It scores the log again and checks that nothing that plays a part has changed si
 is well it writes `proof/`: commit that to `test` and open a pull request from `test` to `main`, with
 `proof/SCOREBOARD.md` in its description. The `release` check on that pull request looks at the proof
 again. Merge it with a merge commit, so that `test` and `main` keep the same history.
+
+## 6. Into the download
+
+People who installed BSSMacro with the setup get **releases**, not every change on `main`:
+
+1. Raise `__version__` in `bssmacro/__init__.py` and get it into `main` like any other change.
+2. The `package` workflow builds the setup, tries it on Windows and puts it in a **draft** release.
+   Until that is published, every merge into `main` renews the draft.
+3. Publish the draft on the releases page, when andrew says so. From then on it's the download on
+   the website, and every installed copy offers it when it opens.
+
+`packaging/` has the recipe, `docs/index.html` is the website (GitHub Pages, from `main`, `/docs`).

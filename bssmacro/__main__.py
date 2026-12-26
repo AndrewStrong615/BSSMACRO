@@ -6,21 +6,27 @@ import argparse
 import logging
 import sys
 import time
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__
-from .config import DATA_DIR, PRESET_DIR, TEMPLATE_DIR, Config
+from . import __version__, installed
+from .config import APP, DATA_DIR, PRESET_DIR, TEMPLATE_DIR, Config
 
 DEFAULT_PRESET = PRESET_DIR / "default.yaml"
 
 
 def setup_logging(verbose: bool) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    path = DATA_DIR / "macro.log"
+    if APP:         # nobody tidies up after the installed program
+        file = RotatingFileHandler(path, maxBytes=10_000_000, backupCount=1, encoding="utf-8")
+    else:
+        file = logging.FileHandler(path, encoding="utf-8")
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.INFO,
         format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S",
-        handlers=[logging.StreamHandler(),
-                  logging.FileHandler(DATA_DIR / "macro.log", encoding="utf-8")])
+        # The installed program has no console to write to.
+        handlers=[logging.StreamHandler(), file] if sys.stderr else [file])
 
 
 def cmd_run(args) -> int:
@@ -51,6 +57,8 @@ def cmd_run(args) -> int:
 
 
 def cmd_gui(args) -> int:
+    if APP and not installed.first_copy():
+        return 0
     try:
         from .gui.app import run_gui
     except ImportError as exc:      # PySide6, the window's own package, didn't install
@@ -456,6 +464,16 @@ def cmd_training(args) -> int:
     return 0
 
 
+def cmd_selfcheck(args) -> int:
+    """Try every part the macro is made of, without Roblox. The installer's own test."""
+    from . import selfcheck
+
+    lines, fine = selfcheck.run()
+    (DATA_DIR / "selfcheck.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    return 0 if fine else 1
+
+
 def cmd_init(args) -> int:
     path = Path(args.preset)
     if path.exists() and not args.force:
@@ -561,11 +579,14 @@ def main(argv: list[str] | None = None) -> int:
     rel = sub.add_parser("release", help="check whether the test version may become the main one")
     rel.add_argument("round", nargs="?", help="folder of the clean 17-field round")
     rel.add_argument("--check", action="store_true", help="check the proof in proof/")
+    sub.add_parser("selfcheck", help="try every part of the macro on this PC, without Roblox")
     sub.add_parser("training", help="what the macro has learned so far")
     init = sub.add_parser("init", help="write a preset with every default")
     init.add_argument("--force", action="store_true")
 
     args = parser.parse_args(argv)
+    if APP:
+        installed.first_files()
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,
@@ -574,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
                 "replay": cmd_replay, "round": cmd_round, "stops": cmd_stops, "simulate": cmd_simulate, "scoreboard": cmd_scoreboard,
                 "quests": cmd_quests, "screens": cmd_screens,
                 "cases": cmd_cases, "release": cmd_release,
+                "selfcheck": cmd_selfcheck,
                 "synth-tokens": cmd_synth_tokens, "gui": cmd_gui, None: cmd_gui}
     return handlers[args.cmd](args)
 

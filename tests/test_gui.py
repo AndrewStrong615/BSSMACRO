@@ -235,3 +235,19 @@ def test_planters_page_edits_goals_and_schedule(app):
     assert cfg.bring_home
     app.save()
     assert Config.load(app.preset).planters == cfg
+
+
+def test_a_new_version_is_only_offered_while_nothing_runs(app, monkeypatch):
+    from bssmacro.updater import UpdateInfo
+
+    asked = []
+    monkeypatch.setattr(gui, "APP", True)
+    monkeypatch.setattr(W, "ask", lambda *a: asked.append(a) or True)
+    monkeypatch.setattr(app, "_fetch_update", lambda info: asked.append(info.latest))
+    info = UpdateInfo(True, "9.0", "0.3.0", "BSSMacro 9.0")
+    app.small = True
+    app._offer_update(info)
+    assert not asked
+    app.small = False
+    app._offer_update(info)
+    assert asked[-1] == "9.0"
