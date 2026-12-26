@@ -195,14 +195,14 @@ def test_a_token_counts_once_and_a_fake_is_dropped():
 ])
 def test_the_walk_stays_in_and_keeps_moving(name, world):
     score = sim.Score()
-    for seed in (3, 4):         # one short trip only has about 20 tokens
+    for seed in (3, 4, 5, 6):   # one short trip only has about 20 tokens
         score.add(sim.run_trip(name, world=world, minutes=0.7, seed=seed))
     assert score.lost == 0
     assert score.off_field_share < 1.0
     assert score.takes > 75
     # The start and lining up at the end are standing still; the walk isn't.
     assert score.standing / score.seconds < 0.12
-    assert score.stops <= 12
+    assert score.stops <= 24
 
 
 def test_a_field_past_a_ledge_isnt_ours():
@@ -1084,6 +1084,33 @@ def _walker(clock, field="mushroom", walkspeed=33.0):
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at = (0.0, 0.0), 0.0
     return r
+
+
+def test_a_part_of_the_field_left_for_long_pulls_us_there():
+    # Tokens fall round us, so going for tokens alone keeps us in one place.
+    clock = [0.0]
+    r = _walker(clock)
+    r._speed = lambda: 33.0
+
+    def stay(until, at=(0.0, 0.0)):
+        while clock[0] < until:
+            r.lately.append((clock[0], *at))
+            clock[0] += 0.5
+
+    stay(20.0)
+    assert r._pull((0.0, 0.0)) == 0.0
+    stay(35.0)
+    soon, there = r._pull((0.0, 0.0)), r.away
+    assert soon > 0 and math.hypot(there.x, there.z) >= r.PART and r.map.is_safe(there.x, there.z)
+    r.bound = True                              # on our way: for that one, ever more
+    stay(45.0)
+    assert r._pull((0.0, 0.0)) > soon and r.away is there
+    stay(300.0)
+    assert r._pull((0.0, 0.0)) == r.MOST
+    stay(301.0, (there.x, there.z))             # there we are: on to another part
+    assert r._pull((there.x, there.z)) > 0
+    assert r.away is not there and math.dist((r.away.x, r.away.z), (there.x, there.z)) >= r.PART
+    assert r.roamed and max(r.roamed) < 0.5     # we never got round much
 
 
 def test_walking_in_from_beside_the_field_is_no_step_off_it(caplog):
