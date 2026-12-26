@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, get_args, get_origin, get_type_hints
@@ -20,7 +22,9 @@ from .questdata import GIVERS
 log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
+APP = bool(getattr(sys, "frozen", False))      # the installed program, not the source code
+# The program's own folder is replaced by every update, so its settings live beside it.
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "BSSMacro" if APP else ROOT / "data"
 PRESET_DIR = DATA_DIR / "presets"
 ROUTE_DIR = DATA_DIR / "routes"
 TEMPLATE_DIR = DATA_DIR / "templates"

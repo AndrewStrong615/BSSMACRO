@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..config import Config
+from ..config import APP, Config
 from ..engine import Engine
 from ..hotkeys import start_hotkeys
 from . import theme as T
@@ -732,32 +732,41 @@ class App:
         QApplication.instance().quit()
         return True
 
-    def check_updates(self) -> None:
-        from .. import updater
+    def check_updates(self, quiet: bool = False) -> None:
+        """``quiet``: only speak up if there is a new version."""
+        from .. import installed, updater
 
         self.version.setText("Checking…")
 
         def work() -> None:
             try:
-                info = updater.check()
+                info = (installed if APP else updater).check()
             except Exception as exc:
                 logging.getLogger(__name__).warning("Update check failed: %s", exc)
-                self.calls.ask.emit(lambda: self._no_update("Couldn't check for updates"))
+                self.calls.ask.emit(lambda: self._no_update(
+                    "" if quiet else "Couldn't check for updates"))
                 return
             self.calls.ask.emit(lambda: self._offer_update(info) if info.available
-                                else self._no_update("You have the newest version"))
+                                else self._no_update("" if quiet else
+                                                     "You have the newest version"))
 
         threading.Thread(target=work, daemon=True).start()
 
     def _no_update(self, text: str) -> None:
         self.version.setText(f"v{__version__}")
-        self.toast.put(text)
+        if text:
+            self.toast.put(text)
 
     def _offer_update(self, info) -> None:
         self.version.setText(f"v{__version__}")
+        if self.small:          # it started playing meanwhile; it asks again next time
+            return
         if not W.ask(self.window, "A new version is ready", f"{info.message}\n\nInstalling it "
                      "restarts BSSMacro. Your settings are kept.", "Install and restart",
                      "Not now"):
+            return
+        if APP:
+            self._fetch_update(info)
             return
         self.stop()
         self.save()
@@ -769,6 +778,41 @@ class App:
             W.tell(self.window, "The update didn't work", str(exc))
             return
         restart_app()
+
+    def _fetch_update(self, info) -> None:
+        """The installed program: fetch the new setup, then make way for it."""
+        from .. import installed
+
+        def tell(text: str) -> None:
+            self.calls.ask.emit(lambda: self.version.setText(text))
+
+        def work() -> None:
+            try:
+                path = installed.download(info, lambda pct: tell(f"Downloading {pct}%"))
+            except Exception as exc:
+                why = str(exc)
+                tell(f"v{__version__}")
+                self.calls.ask.emit(lambda: W.tell(self.window, "The update didn't work", why))
+                return
+            self.calls.ask.emit(lambda: self._hand_over(path))
+
+        tell("Downloading…")
+        threading.Thread(target=work, daemon=True).start()
+
+    def _hand_over(self, path: Path) -> None:
+        from .. import installed
+
+        self.stop()
+        if not self.save():         # something on a page isn't right; it says what
+            self.version.setText(f"v{__version__}")
+            return
+        try:
+            installed.run_setup(path)
+        except OSError as exc:      # a virus scanner may have taken it away
+            self.version.setText(f"v{__version__}")
+            W.tell(self.window, "The update didn't work", str(exc))
+            return
+        os._exit(0)
 
     def pause(self) -> None:
         if self.engine:
@@ -808,4 +852,6 @@ def run_gui(preset: Path) -> None:
     qt.setQuitOnLastWindowClosed(False)     # the window hides while the macro runs
     app = App(preset)
     app.window.show()
+    if APP:     # start.bat looks before it opens the window
+        QTimer.singleShot(1500, lambda: app.check_updates(quiet=True))
     qt.exec()

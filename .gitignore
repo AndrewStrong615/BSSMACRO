@@ -6,6 +6,7 @@ data/state.json
 data/state.tmp
 data/macro.log
 data/calibration.png
+data/selfcheck.txt
 data/installed.json
 data/requirements.sha256
 data/debug/

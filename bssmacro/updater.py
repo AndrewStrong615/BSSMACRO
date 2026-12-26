@@ -9,6 +9,9 @@ touched.
 
 Runs automatically from ``start.bat`` / ``start.command`` and from the
 "Check for updates" button. By hand: ``python -m bssmacro update``.
+
+The installed program (BSSMacro-Setup.exe) has no source folder to update: it
+gets the newest release instead, see ``installed``.
 """
 
 from __future__ import annotations
@@ -47,6 +50,8 @@ class UpdateInfo:
     latest: str
     installed: str | None
     message: str = ""
+    setup: str = ""         # the installed program: where its next setup is, and its SHA-256
+    sha256: str = ""
 
 
 def _get(url: str, timeout: float = 20) -> bytes:

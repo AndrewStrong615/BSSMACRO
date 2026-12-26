@@ -645,7 +645,8 @@ def _load_template(name: str):
     path = Path(TEMPLATE_DIR) / f"{name}.png"
     if not path.exists():
         return None
-    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    # Not imread: on Windows it can't open a path with letters like é in it.
+    img = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
     return None if img is None else cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 

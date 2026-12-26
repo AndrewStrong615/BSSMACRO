@@ -41,6 +41,7 @@ from .core.routes import (
 )
 from .core.screen import Rect, Screen
 from .core.trail import Trail
+from .installed import plain_dlls
 from .menus import prompt_shows
 from .questdata import Quest
 from .state import State
@@ -1079,7 +1080,8 @@ class Game:
             command = roblox_command(url)
             if command:
                 try:
-                    subprocess.Popen(command)
+                    with plain_dlls():
+                        subprocess.Popen(command)
                     return
                 except OSError as exc:
                     log.warning("Couldn't start %s: %s", command[0], exc)
@@ -1092,7 +1094,8 @@ class Game:
     def close_roblox(self) -> None:
         if sys.platform == "win32":
             subprocess.run(["taskkill", "/IM", "RobloxPlayerBeta.exe", "/F"],
-                           check=False, capture_output=True)
+                           check=False, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         elif sys.platform == "darwin":
             subprocess.run(["pkill", "-x", "RobloxPlayer"], check=False)
 

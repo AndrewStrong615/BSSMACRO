@@ -22,8 +22,9 @@ nectar levels) and `bssmacro/tasks/planters.py` follow Natro's Planters+.
 The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
-The window uses **Qt** through PySide6 (LGPL-3.0), installed by pip and not part of this
-repository. Its fonts, in `bssmacro/gui/fonts/`, are Bricolage Grotesque, Geist and Geist Mono
+The window uses **Qt** through PySide6 (LGPL-3.0), which isn't part of this repository but does
+come with the Windows app, as separate files you may replace. The licences of everything in the app
+are in its `_internal/licences` folder. Its fonts, in `bssmacro/gui/fonts/`, are Bricolage Grotesque, Geist and Geist Mono
 (SIL Open Font License, see `OFL.txt` there), cut down and renamed. Its icons, in
 `bssmacro/gui/icons.py`, are from **Lucide** (https://lucide.dev, ISC License):
 
