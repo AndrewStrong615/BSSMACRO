@@ -35,7 +35,7 @@ from ..core.fieldmap import CELL, FieldMap
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import Token, priorities_for
-from .choose import Buffs, Precision, Tours, beside
+from .choose import Buffs, Precision, Tours, beside, walk
 from .flying import Air, Flower, Flyer, Garden
 
 if TYPE_CHECKING:
@@ -406,6 +406,12 @@ class Roamer:
     FIRST_RATE = 100        # tokens with a priority over this are worth turning off for at once
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
+    PART = 12.0             # studs from us that count as having been in a part of the field
+    LEFT = 25.0             # seconds after which a part we haven't been in begins to pull,
+    PART_EVERY = 1.0        # seconds between looks for the part that pulls most
+    PULL = 1.0              # ... and what it's worth after as many again (a token of 100 is 1),
+    MOST = 3.0              # ... growing on up to this: there's always one more token here first
+    WAY = 60.0              # seconds of our way that are kept to tell
     OFF_SECONDS = 8.0       # this long off the field without finding back: give up
     CAME = 15.0             # seconds from the first step that the way into the field is remembered
     OUT_SECONDS = 6.0       # ... and this long at most walking it back out
@@ -454,6 +460,11 @@ class Roamer:
         self.prio = priorities_for(self.ai)
         self.buffs = Buffs(constants.FIELDS.get(field, {}).get("color"))
         self.passed: set[int] = set()               # tokens passed over as they add little
+        self.lately: deque = deque()                # (when, x, z) of our way of late
+        self.part = -math.inf                       # when we last looked which part to go to
+        self.away: Spot | None = None               # fresh flowers in another part of the field
+        self.bound = False                          # ... and whether we mean to get there
+        self.roamed: list[float] = []               # shares of the field we were in within a minute
         self.counters = counters
         self.path: list[tuple[float, float]] = []
         self.goal: Spot | None = None
@@ -587,7 +598,7 @@ class Roamer:
             self.trip.stayed += dt      # we mean to: that isn't being stuck
         elif not self.held:
             self.trip.idle += dt
-        elif self.goal is None and not self.targets and not self.homing:
+        elif (self.goal is None or self.goal is self.away) and not self.targets and not self.homing:
             self.trip.aimless += dt
         if self.held and dt > 0:
             x, z = self.mover.offset
@@ -1749,18 +1760,23 @@ class Roamer:
         passing = [(s, left) for s, left in self._passing(here, speed) if math.dist(here, s.meet) <= reach]
         until = {id(s): left for s, left in passing}
         near += [(s, *s.meet, self._worth(s)) for s, _left in passing]
+        pull = self._pull(here)
+        if pull:
+            near.append((self.away, self.away.x, self.away.z, pull))
         going_on = 0.0
         if self.goal is not None and self.goal.tries < 3 \
-                and (id(self.goal) in until or any(s is self.goal for s in self.memory.spots)):
+                and (id(self.goal) in until or any(s is self.goal for s in (self.away, *self.memory.spots))):
             if not any(t[0] is self.goal for t in near):
                 near.append((self.goal, self.goal.x, self.goal.z, self._worth(self.goal)))
             going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).worth
         tour = self.tours.plan(near, here, self.heading, speed, until=until)
         order = tour.order
+        self.bound = any(s is self.away for s in order)
         # For Target Practice or a link we turn off at once, whatever we were after.
         better = bool(order) and self.goal is not None \
             and self._priority(order[0].kind) > max(self.FIRST_RATE, self._priority(self.goal.kind))
-        same = not better and tour.worth < self.SWITCH * going_on
+        # On the way to another part of the field every token beside it counts.
+        same = not better and self.goal is not self.away and tour.worth < self.SWITCH * going_on
         if same and isinstance(self.goal, (Flyer, Flower)):     # keep after it, where it is by now
             order = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).order
         elif self.goal is not None and self.path and same \
@@ -1787,6 +1803,42 @@ class Roamer:
         if had_goal is None and self.path and self._way_is_safe():
             return                      # keep on to the flowers we were walking to
         self.path = self._flowers(here)
+
+    def _pull(self, here) -> float:
+        """What it's worth to go on to another part of the field, ``self.away``.
+
+        Bees drop their tokens round us, so going for tokens alone keeps us
+        where we are: there's always one more right here (andrew, Dec 25: it
+        "gets focused in one specific area of the field and stays put")."""
+        now, away = self.now(), self.away
+        if away is not None and (away.tries or math.dist(here, (away.x, away.z)) < self.PART
+                                 or not self.map.is_safe(away.x, away.z)):
+            self.away, self.bound = None, False
+        # Bound for it we stick to it, or we'd turn round for the next one halfway.
+        if now - self.part >= self.PART_EVERY and not self.bound:
+            self.part, self.away = now, self._left_long(here, now)
+        return self._pulls(now - self.away.last) if self.away is not None else 0.0
+
+    def _pulls(self, left):
+        """What a part of the field is worth that we were in ``left`` seconds ago."""
+        return np.clip(self.PULL * (left / self.LEFT - 1), 0.0, self.MOST)
+
+    def _left_long(self, here, now: float) -> Spot | None:
+        """The part of the field that pulls most, if any does yet."""
+        rows, cols = self.map.safe.nonzero()
+        if now - self.begun < self.LEFT or not self.lately or not len(rows):
+            return None
+        spots = np.array([self.map.centre(r, c) for r, c in zip(rows[::3], cols[::3])])
+        when, x, z = np.array(self.lately).T
+        near = np.hypot(spots[:, :1] - x, spots[:, 1:] - z) < self.PART
+        left = now - np.where(near, when, self.begun).max(axis=1)
+        if now - self.begun >= self.WAY:
+            self.roamed.append(float((left < self.WAY).mean()))
+        pull = self._pulls(left)
+        far = np.array([walk(here, p) for p in spots]) / max(self._speed(), 1.0)
+        best = int(np.argmax(pull * np.exp(-far / self.tours.HURRY)))
+        since = now - float(left[best])
+        return Spot(*spots[best].tolist(), "flowers", 1.0, since, since) if pull[best] > 0 else None
 
     def _passing(self, here, speed: float) -> list[tuple]:
         """Lobs, petals and blooms we can still get to, each with the seconds
@@ -2055,7 +2107,11 @@ class Roamer:
             self.replan = True
             if self.precision.full_at == now:
                 self._took("token link")        # a full set takes them all, as a link does
-        self.coverage.visit(*self.mover.offset, self.now())
+        self.coverage.visit(*self.mover.offset, now)
+        if not self.lately or now - self.lately[-1][0] >= 0.25:
+            self.lately.append((now, *self.mover.offset))
+            while now - self.lately[0][0] > self.WAY:
+                self.lately.popleft()
         if not self.homing and self.now() - self.begun < self.CAME and \
                 (not self.came or math.dist(self.came[-1], here) >= 1.0):
             self.came.append(here)
@@ -2226,6 +2282,7 @@ class Roamer:
             at = self.start or (0.0, 0.0)
             self.trip.saturator = at[0] - sx, at[1] - sz
             self.trip.apart = self.memory.apart
+            self.trip.roamed = float(np.mean(self.roamed)) if self.roamed else None
             if self.garden.seen or any(self.air.seen.values()):
                 log.info("Blooms: %d seen, %d popped, %d of %d petals caught; %d of %d lobs caught",
                          self.garden.seen, self.garden.pops, self.air.caught["petal"], self.air.seen["petal"],

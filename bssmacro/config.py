@@ -132,7 +132,9 @@ class AIGatherSettings:
     precise: bool = True
     # Pop the blooms that stand in the field and catch the petals they let fly,
     # and catch lobs, the tokens that abilities throw through the air. Both are
-    # gone once they land, so they come right after Token Links.
+    # gone once they land. Lobs come right after Token Links. Blooms come after
+    # every token with a name: put before most of them, as until Dec 25, they
+    # took one token in five from us (simulator) and kept us in one place.
     blooms: bool = True
     lobs: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
@@ -163,7 +165,7 @@ class AIGatherSettings:
         "target practice": 200, "precise mark": 200, "token link": 150,
         "blue boost": 100, "red boost": 100, "bear morph": 99, "focus": 95, "haste": 90,
         "coconut": 90, "inspire": 110, "baby love": 140, "melody": 120, "bomb": 60, "bubble": 50,
-        "lob": 145, "petal": 142, "bloom": 125,
+        "lob": 145, "petal": 80, "bloom": 70,
         "honey": 40, "flame": 40, "treat": 35, "generic": 10,
     })
     # Raise what top players of your hive colour go for (tokens.HIVE_PRIORITY),
@@ -171,10 +173,10 @@ class AIGatherSettings:
     color_priorities: bool = True   # adjust token priorities for your hive colour
 
 
-# What these were until Dec 23 and Dec 24, 2026. Every saved preset names them,
+# What these were until Dec 23, 24 and 25, 2026. Every saved preset names them,
 # so one that has all of a line just as they were gets the new ones.
 OLD_PRIORITIES = ({"target practice": 95, "precise mark": 98, "token link": 75},
-                  {"inspire": 85, "baby love": 80, "melody": 70})
+                  {"inspire": 85, "baby love": 80, "melody": 70}, {"petal": 142, "bloom": 125})
 
 
 OLD_BALLOON_WAIT = 20       # ... and this until Dec 25: a blue hive's balloon was left half full
