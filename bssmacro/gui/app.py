@@ -39,7 +39,7 @@ from ..hotkeys import start_hotkeys
 from . import theme as T
 from . import widgets as W
 from .forms import search_index
-from .pages import GatherPage, HomePage, LogPage, Page, QuestsPage, SettingsPage, _doing, _hm
+from .pages import GatherPage, HomePage, LivePage, LogPage, Page, QuestsPage, SettingsPage, _doing, _hm
 from .planters import PlantersPage
 
 # (section, [(page key, sidebar label, icon, config attr or None, subtitle)])
@@ -64,7 +64,7 @@ NAV = [
         ("reconnect", "Reconnect", "plug", "reconnect", "What to do after a disconnect."),
         ("discord", "Discord", "message-circle", "discord", "Reports and remote control."),
         ("dashboard", "Live view", "monitor-play", "dashboard",
-         "A web page with the macro's screen."),
+         "A web page with what the macro does and a report of every hour."),
     ]),
     ("Setup", [
         ("character", "Character", "user-round", "character", "What the macro has to know of you."),
@@ -554,7 +554,8 @@ class App:
             else:
                 text, attr, sub = next((t, a, s) for _, items in NAV
                                        for k, t, _i, a, s in items if k == key)
-                page = (QuestsPage if key == "quests" else SettingsPage)(self, text, attr, sub)
+                page = {"quests": QuestsPage, "dashboard": LivePage}.get(key, SettingsPage)(
+                    self, text, attr, sub)
             self.pages[key] = page
             self.stack.addWidget(page.widget)
         return self.pages[key]
@@ -658,6 +659,8 @@ class App:
     def _saved(self) -> None:
         self.cfg.save(self.preset)
         self.dirty = False
+        if self.engine is not None:
+            self.engine.attach_pages()
 
     def save(self) -> bool:
         if not self.commit():

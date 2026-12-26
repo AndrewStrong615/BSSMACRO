@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QWidget
 
 from .. import constants
 from ..config import AI_STYLES, STICKER_STACK
+from ..words import nice
 from . import theme as T
 from . import widgets as W
 
@@ -72,7 +73,7 @@ LABELS = {
     "do_quests": "Do what quests ask",
     "dodge_crab": "Keep away from the Coconut Crab",
     "download_detector": "Fuzzy Macro's bee detector",
-    "DashboardSettings.enabled": "Show a live view",
+    "DashboardSettings.enabled": "Show it on this PC",
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
     "every_minutes": "Go again after",
@@ -121,11 +122,14 @@ LABELS = {
     "record_every": "One every",
     "record_frames": "Save pictures while gathering",
     "record_scale": "Size of the pictures",
+    "remote": "Watch from anywhere",
+    "remote_picture": "Show the game's picture too",
     "reset_turn_offset": "Extra turns after a reset",
     "reset_wait": "Wait for a respawn",
     "rotate_fields": "Next field after every trip",
     "scheduled_restart_hours": "Rejoin every",
     "send_screenshots": "Send pictures along",
+    "site": "Your own website for it",
     "snail_minutes": "Leave the Stump Snail after",
     "sprinkler_slot": "Sprinkler's hotbar slot",
     "sticker_printer": "Sticker printer egg",
@@ -201,9 +205,12 @@ HELP = {
     "priority": "Higher goes first.",
     "private_server_link": "Empty joins a public server.",
     "record_scale": "1 is full size, 0.5 half.",
+    "remote": "Sends the macro's numbers to a web page only your link opens.",
+    "remote_picture": "Everything in the game's window, chat too. Only sent while somebody looks.",
     "reset_turn_offset": "In steps of 45 degrees. 4 if paths run backwards.",
     "rotate_fields": "Off stays with the first field.",
     "scheduled_restart_hours": "0 never does.",
+    "site": "Its address. Empty uses ours.",
     "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
     "studs_per_pixel": "Measured by the calibrate command of the source code.",
     "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
@@ -290,7 +297,10 @@ GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
         ("Messages", "", ["webhook_url", "hourly_report", "send_screenshots", "critical_pings",
                           "ping_user_id"]),
         ("Control it from Discord", "", ["bot_token", "bot_channel_id", "bot_allowed_users"])],
-    "DashboardSettings": [("", "", ["enabled", "lan", "port"])],
+    "DashboardSettings": [
+        ("From anywhere", "", ["remote", "remote_picture"]),
+        ("At home", "", ["enabled", "lan", "port"]),
+        (ADVANCED, "", ["site"])],
     "HotkeySettings": [("", "", ["start", "pause", "stop"])],
     "CharacterSettings": [
         ("You", "", ["walkspeed", "hive_bees", "move_method", "haste_compensation",
@@ -300,11 +310,6 @@ GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
 }
 TILES = {"QuestSettings": {"polar_bear", "black_bear", "brown_bear", "bucko_bee", "riley_bee",
                            "honey_bee"}}       # switches to show as tiles
-
-
-def nice(name: str) -> str:
-    return " ".join(w if w in ("of", "in") else w[:1].upper() + w[1:]
-                    for w in name.split()) if name.islower() else name
 
 
 def label_for(name: str, cls: type | None = None) -> str:

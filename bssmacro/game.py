@@ -144,6 +144,7 @@ class Game:
         self._resets = 3
         self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
+        self.newest: tuple[float, np.ndarray | None] = 0.0, None    # last picture, and when
         self.at_hive = False
         self.current_field: str | None = None
         self.last_convert = self.control.now()
@@ -170,7 +171,9 @@ class Game:
         return ocr.read_text(image, timeout=timeout)
 
     def grab(self) -> np.ndarray:
-        return self.screen.grab()
+        frame = self.screen.grab()
+        self.newest = time.time(), frame    # for the hourly report and the web page
+        return frame
 
     def grab_prompt(self) -> np.ndarray:
         """Like :meth:`grab`, but only where the "E" prompts show; the rest is
