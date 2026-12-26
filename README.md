@@ -1,5 +1,7 @@
 # BSSMacro
 
+![The BSSMacro window, gathering in the Pine Tree Forest](docs/window.png)
+
 An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
 in Python. It covers the core of what macros like Revolution do: AI gathering
 (no fixed patterns: it picks every step, goes for the tokens top boosters
@@ -40,8 +42,8 @@ python -m venv .venv
 
 You only download BSSMacro once. Every time you open it with `start.bat`
 (or `start.command`), it checks GitHub, installs the newest version and any
-new requirements, then opens. The **Check for updates** button in the window
-does the same while it is open.
+new requirements, then opens. The **Check for updates** button at the bottom left of the
+window does the same while it is open.
 
 Updates keep your settings (`data/presets/`), your own routes
 (`data/routes/`), templates and timers. If you are offline, the current
@@ -51,21 +53,22 @@ version simply starts. By hand: `python -m bssmacro update`.
 
 1. **Game settings.** Run Roblox windowed or full screen at 1280x720 or
    larger, with Shift Lock off.
-2. **Character settings** (Character tab):
+2. **Character settings** (Character page):
    * `walkspeed`: your movement speed **without** haste or other buffs
      (28 is a common value). Every route is timed from it, so it matters.
    * `hive_bees`: how many bees you have. A few routes take shortcuts
      through bee-gated zones.
-3. **Hive slot** (Reconnect tab): 1 to 6, counted from the ramp side
+3. **Hive slot** (Reconnect page): 1 to 6, counted from the ramp side
    (slot 1 is next to the ramp, the same numbering Natro uses).
 4. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
    saves `data/calibration.png` and prints what it reads (backpack %,
    brightness, disconnect check). The backpack is read from the color of
    the pollen meter at the top of the screen (green when empty, red when
    full). If it says "meter not found", adjust `capture.backpack_offset`.
-5. Press **F1** to start, **F2** to pause, **F3** to stop. With **Always on
-   top** ticked, the window shrinks to a small bar at the left edge while
-   running, so you can see it without it covering what the macro reads.
+5. Press **F1** to start, **F2** to pause, **F3** to stop. While it
+   runs, the window shrinks to a small bar at the left edge, so you can
+   see it without it covering what the macro reads. The pin at the bottom left
+   keeps both above the game.
 
 ### How routes work
 
@@ -148,7 +151,7 @@ bssmacro/
     routes.py      route format, playback and recorder
   builtin_routes/  142 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
-  gui/app.py       tkinter settings window generated from config.py
+  gui/             the window, built with Qt (PySide6); settings pages come from config.py
 ```
 
 Every wait goes through one control object, so pause and stop take effect

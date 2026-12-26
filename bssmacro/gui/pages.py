@@ -3,35 +3,28 @@ settings pages."""
 
 from __future__ import annotations
 
-import tkinter as tk
-from collections.abc import Callable
+import re
 from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPainterPath, QPen
+from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
 from .. import constants
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, Quest
+from . import scenery
 from . import theme as T
 from . import widgets as W
-from .forms import Form, ListForm, label_for
+from .forms import Form, ListForm, label_for, nice
 
 if TYPE_CHECKING:
     from .app import App
 
-
-def header(parent, title: str, subtitle: str = "") -> tuple[tk.Frame, tk.Label]:
-    """Page title row; returns (row, subtitle label). Buttons go on the right."""
-    row = tk.Frame(parent, bg=T.BG)
-    row.pack(fill="x", pady=(0, 16))
-    left = tk.Frame(row, bg=T.BG)
-    left.pack(side="left", fill="x", expand=True)
-    W.label(left, title, font=T.F.h1).pack(fill="x")
-    sub = W.label(left, subtitle, fg=T.MUTED)
-    sub.pack(fill="x")
-    return row, sub
-
-
-def nice(name: str) -> str:
-    return name.title() if name.islower() else name
+HIVES = {"blue": T.FLOWERS["blue"], "red": T.FLOWERS["red"], "white": "#D8CFAE",
+         "mixed": "#FFC038"}
+WIDE = 1240         # pages stop growing here
+NARROW = 960        # ... and forms here, where a line is still easy to follow
 
 
 # --------------------------------------------------------------------- base
@@ -40,45 +33,124 @@ class Page:
     into the config; ``refresh`` runs about once a second while visible."""
 
     title = ""
+    subtitle = ""
 
-    def __init__(self, app: App, parent: tk.Widget):
+    def __init__(self, app: App):
         self.app = app
-        self.frame = tk.Frame(parent, bg=T.BG)
+        self.widget = QWidget()
+        self.box = W.column(self.widget)
+        self.scroll: W.Scroll | None = None
+        self.form: Form | None = None
+
+    def scrolling(self, widest: int = NARROW) -> W.QVBoxLayout:
+        self.scroll = W.Scroll(widest)
+        self.box.addWidget(self.scroll)
+        return self.scroll.box
 
     def commit(self) -> None:
-        pass
+        if self.form is not None:
+            self.form.commit()
 
     def refresh(self) -> None:
         pass
 
+    def reveal(self, key: str) -> None:
+        if self.form is not None and self.scroll is not None:
+            self.form.reveal(key, self.scroll)
+
+
+class Jumps(QWidget):
+    """The sections of a long page: a click goes there, and the one in view is lit."""
+
+    def __init__(self, form: Form, scroll: W.Scroll):
+        super().__init__()
+        self.sections, self.scroll = form.sections, scroll
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setFixedHeight(38)
+        self.hot = -1
+        x, w = self._cell(0)
+        self.x_at, self.w_at = W.Glide(self, x, ms=W.SMOOTH), W.Glide(self, w, ms=W.SMOOTH)
+        scroll.verticalScrollBar().valueChanged.connect(self._follow)
+
+    def _cell(self, i: int) -> tuple[int, int]:
+        m = QFontMetrics(T.font(13, 600))
+        widths = [m.horizontalAdvance(t) for t, _ in self.sections]
+        return 28 + sum(widths[:i]) + 22 * i, widths[i]
+
+    def _over(self, event) -> int:
+        x = event.position().x()
+        return next((i for i in range(len(self.sections))
+                     if -11 <= x - self._cell(i)[0] < self._cell(i)[1] + 11), -1)
+
+    def _top(self, i: int) -> int:
+        return self.sections[i][1].mapTo(self.scroll.widget(), QPoint(0, 0)).y()
+
+    def now(self) -> int:
+        bar = self.scroll.verticalScrollBar()
+        if bar.maximum() and bar.value() >= bar.maximum() - 2:
+            return len(self.sections) - 1
+        return max([i for i in range(len(self.sections)) if self._top(i) <= bar.value() + 60],
+                   default=0)
+
+    def _follow(self) -> None:
+        x, w = self._cell(self.now())
+        self.x_at.to(x)
+        self.w_at.to(w)
+
+    def mousePressEvent(self, event) -> None:
+        i = self._over(event)
+        if i >= 0:
+            self.scroll.go(self._top(i) - 8)
+
+    def mouseMoveEvent(self, event) -> None:
+        self.hot = self._over(event)
+        self.update()
+
+    def leaveEvent(self, _event) -> None:
+        self.hot = -1
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        c, p, now = T.C, W._painter(self), self.now()
+        p.setFont(T.font(13, 600))
+        for i, (text, _) in enumerate(self.sections):
+            x, w = self._cell(i)
+            p.setPen(QColor(c.text if i in (now, self.hot) else c.muted))
+            p.drawText(QRectF(x, 0, w + 4, 30), Qt.AlignmentFlag.AlignVCenter, text)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(c.line))
+        p.drawRect(QRectF(28, 36, self.width() - 56, 1))
+        p.setBrush(QColor(c.honey))
+        p.drawRoundedRect(QRectF(self.x_at.at, 34, self.w_at.at, 3), 1.5, 1.5)
+
 
 class SettingsPage(Page):
-    def __init__(self, app, parent, title: str, attr: str, subtitle: str = ""):
-        super().__init__(app, parent)
-        self.title = title
-        scroll = W.ScrollPage(self.frame)
-        scroll.pack(fill="both", expand=True)
-        header(scroll.body, title, subtitle)
+    def __init__(self, app, title: str, attr: str, subtitle: str = ""):
+        super().__init__(app)
+        self.title, self.subtitle = title, subtitle
+        box = self.scrolling()
         value = getattr(app.cfg, attr)
         if isinstance(value, list):
-            self.form = ListForm(scroll.body, app.cfg, attr)
+            self.form = ListForm(app.cfg, attr, app.mark_dirty)
         else:
-            self.form = Form(scroll.body, value)
-        self.form.frame.pack(fill="x")
-
-    def commit(self) -> None:
-        self.form.commit()
+            self.form = Form(value, app.mark_dirty)
+        if len(self.form.sections) > 4:
+            self.box.insertWidget(0, Jumps(self.form, self.scroll))
+            self.scroll.widget().layout().setContentsMargins(28, 18, 28, 84)
+        box.addWidget(self.form.widget)
 
 
 # ------------------------------------------------------------------- quests
 class QuestsPage(SettingsPage):
     """The settings, under what the quest log said when it was last read."""
 
-    def __init__(self, app, parent, *args):
-        super().__init__(app, parent, *args)
-        form = self.form.frame
-        self.now = W.Card(form.master, padding=14)
-        self.now.pack(fill="x", pady=(0, 14), before=form)
+    def __init__(self, app, *args):
+        super().__init__(app, *args)
+        self.now = W.frame()
+        self.lines = W.column(self.now, gap=5, margins=(18, 16, 18, 16))
+        self.scroll.box.insertWidget(0, self.now)
+        self.scroll.box.insertSpacing(1, 12)
         self._shown: list[str] | None = None
 
     def refresh(self) -> None:
@@ -87,17 +159,16 @@ class QuestsPage(SettingsPage):
         if lines == self._shown:
             return
         self._shown = lines
-        for child in self.now.winfo_children():
-            child.destroy()
-        W.caps(self.now, "Your quests now").pack(fill="x", pady=(0, 6))
+        W.clear(self.lines)
+        self.lines.addWidget(W.label("Your quests now", "h2"))
         for line in lines:
-            W.label(self.now, line, fg=T.MUTED if line.startswith("   ") else T.TEXT).pack(fill="x")
+            self.lines.addWidget(W.label(line, "muted" if line.startswith("   ") else "soft",
+                                         wrap=True))
 
 
 def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
     if not quests:
-        return ["Switch on the givers you want below. What their quests ask shows here "
-                "while the macro runs."]
+        return ["What your quests ask for shows here while the macro runs. Pick whose to do below."]
     out = []
     for quest in quests.values():
         out.append(f"{nice(quest.giver.replace('_', ' '))}: {nice(quest.name)}"
@@ -108,495 +179,549 @@ def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
 
 
 # --------------------------------------------------------------------- home
+class Hero(QWidget):
+    """What the macro does now, in front of the field it's in."""
+
+    def __init__(self):
+        super().__init__()
+        self.field, self.tint = "", W.Glide(self, 0, ms=500)
+        self.setFixedHeight(238)
+        self.dot = W.Dot()
+        self.state = W.label("", "strong")
+        self.where = W.label("", "display", wrap=True)
+        self.how = W.label("", "soft")
+        self.comb = W.Comb()
+        self.bag = W.label("", "strong")
+        self.limit = W.label("", "muted")
+        self.meter = QWidget()
+        W.column(self.meter, self.comb, W.row(None, self.bag, self.limit, None, gap=8), gap=8)
+        left = QWidget()
+        left.setFixedWidth(410)
+        W.column(left, W.row(None, self.dot, self.state, None, gap=4), None, self.where, 4,
+                 self.how, None, self.meter)
+        W.row(self, left, None, margins=(26, 18, 26, 20))
+
+    def put(self, field: str) -> None:
+        if field != self.field:
+            self.field = field
+            self.update()
+
+    def paintEvent(self, _event) -> None:
+        c, p = T.C, W._painter(self)
+        box = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        path.addRoundedRect(box, 14, 14)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.fillPath(path, T.mix(c.card, scenery.hue(self.field) if self.field else c.honey,
+                               0.07 if T.name == "dark" else 0.10))
+        p.save()
+        p.setClipPath(path)
+        w = min(self.width() * 0.62, 760)
+        scenery.draw_ground(p, self.field, QRectF(self.width() - w, 0, w, self.height()))
+        p.restore()
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(c.line), 1))
+        p.drawPath(path)
+
+
+class FieldRow(QWidget):
+    """A field on the round, on the line that joins it to the next."""
+
+    def __init__(self, name: str, note: str, now: bool, first: bool, last: bool):
+        super().__init__()
+        self.now, self.first, self.last = now, first, last
+        self.setFixedHeight(48)
+        W.row(self, W.Swatch(name, 32), W.label(nice(name), "strong"), None,
+              W.label("Here now" if now else note, "strong" if now else "small"),
+              margins=(10, 0, 12, 0), gap=12)
+
+    def paintEvent(self, _event) -> None:
+        c, p = T.C, W._painter(self)
+        if self.now:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(c.tint))
+            p.drawRoundedRect(QRectF(self.rect()), 9, 9)
+        p.setPen(QPen(QColor(c.edge), 2, Qt.PenStyle.DotLine))
+        if not self.first:
+            p.drawLine(26, 0, 26, 7)
+        if not self.last:
+            p.drawLine(26, 41, 26, 48)
+
+
 class HomePage(Page):
     title = "Home"
 
-    def __init__(self, app, parent):
-        super().__init__(app, parent)
-        body = tk.Frame(self.frame, bg=T.BG, padx=28, pady=22)
-        body.pack(fill="both", expand=True)
-        row, self.subtitle = header(body, "Home")
-        self.buttons = tk.Frame(row, bg=T.BG)
-        self.buttons.pack(side="right")
-        hk = app.cfg.hotkeys
-        self.btn_start = W.Button(self.buttons, f"Start · {hk.start.upper()}", app.start,
-                                  kind="primary", padx=22, pady=10)
-        self.btn_pause = W.Button(self.buttons, f"Pause · {hk.pause.upper()}", app.pause,
-                                  padx=18, pady=10)
-        self.btn_stop = W.Button(self.buttons, f"Stop · {hk.stop.upper()}", app.stop,
-                                 kind="danger", padx=18, pady=10)
+    def __init__(self, app):
+        super().__init__(app)
+        box = self.scrolling(WIDE)
+        self.hero = Hero()
+        box.addWidget(self.hero)
 
-        # Status card
-        card = W.Card(body, padding=18)
-        card.pack(fill="x")
-        left = tk.Frame(card, bg=T.CARD)
-        left.pack(side="left", fill="both", expand=True)
-        line = tk.Frame(left, bg=T.CARD)
-        line.pack(fill="x")
-        self.dot = W.Dot(line)
-        self.dot.pack(side="left", padx=(0, 6))
-        self.state_lbl = W.label(line, "", font=T.F.bold)
-        self.state_lbl.pack(side="left")
-        self.task_lbl = W.label(left, "", font=T.F.big)
-        self.task_lbl.pack(fill="x", pady=(6, 2))
-        self.detail_lbl = W.label(left, "", fg=T.MUTED)
-        self.detail_lbl.pack(fill="x")
-        barrow = tk.Frame(left, bg=T.CARD)
-        barrow.pack(fill="x", pady=(12, 0))
-        self.bag = W.Bar(barrow, height=12)
-        self.bag.pack(side="left", fill="x", expand=True)
-        self.bag_lbl = W.label(barrow, "", font=T.F.bold, width=14)
-        self.bag_lbl.pack(side="left", padx=(12, 0))
-        tk.Frame(card, bg=T.BORDER, width=1).pack(side="left", fill="y", padx=18)
-        right = tk.Frame(card, bg=T.CARD, width=230)
-        right.pack(side="left", fill="y")
-        right.pack_propagate(False)
-        W.caps(right, "Also on").pack(fill="x", pady=(0, 6))
-        self.extras = tk.Frame(right, bg=T.CARD)
-        self.extras.pack(fill="both", expand=True)
+        # The session in four numbers, on one strip
+        strip = W.frame()
+        cells = W.row(strip, gap=0, margins=(8, 14, 8, 14))
+        self.figures: dict[str, tuple] = {}
+        for i, (key, name) in enumerate([("runtime", "Running for"), ("gather trips", "Trips"),
+                                         ("conversions", "Honey made"), ("resets", "Resets")]):
+            if i:
+                rule = W.frame("line")
+                rule.setFixedWidth(1)
+                cells.addWidget(rule)
+            value, sub = W.label("0", "figure"), W.label("", "small")
+            cell = QWidget()
+            W.column(cell, W.label(name, "small"), value, sub, gap=1, margins=(16, 0, 10, 0))
+            cells.addWidget(cell, 1)
+            self.figures[key] = (value, sub)
+        box.addWidget(strip)
 
-        # Stat tiles
-        tiles = tk.Frame(body, bg=T.BG)
-        tiles.pack(fill="x", pady=14)
-        self.tiles: dict[str, tuple[tk.Label, tk.Label]] = {}
-        for i, (key, name) in enumerate([("runtime", "Runtime"), ("gather trips", "Gather trips"),
-                                         ("conversions", "Conversions"),
-                                         ("resets", "Resets")]):
-            tiles.columnconfigure(i, weight=1, uniform="t")
-            tile = W.Card(tiles, padding=14)
-            tile.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 12, 0))
-            W.label(tile, name, font=T.F.small, fg=T.MUTED).pack(fill="x")
-            value = W.label(tile, "0", font=T.F.stat)
-            value.pack(fill="x", pady=(2, 0))
-            sub = W.label(tile, "", font=T.F.small, fg=T.MUTED)
-            sub.pack(fill="x")
-            self.tiles[key] = (value, sub)
-
-        # Field rotation + activity
-        bottom = tk.Frame(body, bg=T.BG)
-        bottom.pack(fill="both", expand=True)
-        bottom.columnconfigure(0, weight=2, uniform="b")
-        bottom.columnconfigure(1, weight=3, uniform="b")
-        bottom.rowconfigure(0, weight=1)
-        rot = W.Card(bottom, padding=14)
-        rot.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
-        head = tk.Frame(rot, bg=T.CARD)
-        head.pack(fill="x", pady=(0, 8))
-        W.label(head, "Field rotation", font=T.F.bold).pack(side="left")
-        W.Button(head, "Edit", lambda: app.show("gather"), kind="ghost", padx=4,
-                 pady=0).pack(side="right")
-        self.fields_box = tk.Frame(rot, bg=T.CARD)
-        self.fields_box.pack(fill="both", expand=True)
-
-        act = W.Card(bottom, padding=14, bg=T.LOG_BG)
-        act.grid(row=0, column=1, sticky="nsew")
-        head = tk.Frame(act, bg=T.LOG_BG)
-        head.pack(fill="x", pady=(0, 6))
-        W.label(head, "Activity", font=T.F.bold).pack(side="left")
-        W.Button(head, "Full log", lambda: app.show("log"), kind="ghost", padx=4,
-                 pady=0).pack(side="right")
-        self.activity = tk.Text(act, height=6, bg=T.LOG_BG, fg=T.LOG_TEXT, font=T.F.mono,
-                                relief="flat", highlightthickness=0, wrap="none",
-                                state="disabled", cursor="arrow")
-        self.activity.pack(fill="both", expand=True)
-        self.activity.tag_configure("last", foreground=T.ACCENT)
-        self._fields_sig = None
-        self._extras_sig = None
+        below = W.row(None, gap=14)
+        rounds = W.frame()
+        self.round = W.column(gap=0)
+        self.also = W.column(gap=6)
+        inside = W.column(rounds, W.row(None, W.label("The round", "h2"), None,
+                                        W.Button("Edit", lambda: app.show("gather"), "ghost",
+                                                 small=True)), 6,
+                          self.round, 14, W.label("Also on", "h2"), 8, self.also,
+                          margins=(16, 12, 12, 18))
+        inside.addStretch(1)
+        activity = W.frame()
+        self.activity = Activity()
+        W.column(activity, W.row(None, W.label("Activity", "h2"), None,
+                                 W.Button("Full log", lambda: app.show("log"), "ghost",
+                                          small=True)), 6, self.activity,
+                 margins=(16, 12, 12, 12))
+        below.addWidget(rounds, 2)
+        below.addWidget(activity, 3)
+        box.addLayout(below)
+        self._round_sig = self._also_sig = None
         self.refresh()
 
     # --------------------------------------------------------------
     def refresh(self) -> None:
-        app = self.app
+        app, h = self.app, self.hero
         eng = app.engine
         game = getattr(eng, "game", None) if eng else None
         running = bool(eng and eng.running)
         paused = running and eng.control.paused
         stats = game.stats if game is not None and running else None
-
-        for b in (self.btn_start, self.btn_pause, self.btn_stop):
-            b.pack_forget()
-        if running:
-            self.btn_pause.configure(text=("Resume · " if paused else "Pause · ")
-                                     + app.cfg.hotkeys.pause.upper())
-            self.btn_pause.pack(side="left", padx=(0, 8))
-            self.btn_stop.pack(side="left")
-        else:
-            self.btn_start.pack(side="left")
-
-        runtime = _hm(stats.runtime()) if stats else ""
-        if paused:
-            self.dot.set(T.WARN)
-            self.state_lbl.configure(text=f"Paused · {runtime}", fg=T.WARN)
-        elif running:
-            self.dot.set(T.GOOD)
-            self.state_lbl.configure(text=f"Running · {runtime}", fg=T.GOOD)
-        else:
-            self.dot.set(T.MUTED)
-            self.state_lbl.configure(text="Stopped", fg=T.MUTED)
-
         fields = app.cfg.gather.fields
-        task = stats.current_task if stats else ""
-        if running:
-            self.task_lbl.configure(text=(task or "Starting").capitalize())
-        else:
-            self.task_lbl.configure(text="Ready to start" if fields or
-                                    app.cfg.gather.disable_gathering else "Add a field to gather in")
+        task = (stats.current_task if stats else "") or ""
+        runtime = _hm(stats.runtime()) if stats else ""
+
+        h.dot.put("warn" if paused else "good" if running else "muted", running and not paused)
         cur = _current_field(fields, task) if running else (fields[0] if fields else None)
-        if cur is not None:
-            self.detail_lbl.configure(text=_field_summary(cur, app.cfg, long=True))
+        field = cur.name if cur else next((f for f in constants.FIELDS if f in task.lower()), "")
+        h.put(field)
+        if running:
+            doing, where = _doing(task)
+            h.state.setText("Paused" if paused else doing)
+            h.where.setText(where)
+        elif fields:
+            h.state.setText("Ready. First up")
+            h.where.setText(nice(fields[0].name))
         else:
-            self.detail_lbl.configure(text="")
+            idle = app.cfg.gather.disable_gathering
+            h.state.setText("Ready" if idle else "Not ready yet")
+            h.where.setText("No gathering" if idle else "Pick a field")
+        W.set_role(h.where, "display" if len(h.where.text()) < 22 else "h1")
+        h.how.setText(_field_summary(cur, app.cfg, long=True) if cur else "")
         pct = getattr(stats, "backpack", None) if stats else None
-        self.bag.set((pct or 0) / 100)
-        self.bag_lbl.configure(text=f"Backpack {pct}%" if pct is not None else "Backpack –")
-        self.subtitle.configure(text=app.status_text)
+        mark = _bag_limit(cur, app.cfg) if cur else None
+        h.comb.put((pct or 0) / 100, mark / 100 if mark else None)
+        h.bag.setText(f"Backpack {pct}%" if pct is not None else "Backpack")
+        h.limit.setText(f"goes home at {mark}%" if mark else "")
 
         counters = stats.counters if stats else {}
-        self.tiles["runtime"][0].configure(text=runtime or "0m")
         field_min = int(sum(stats.field_seconds.values()) // 60) if stats else 0
-        self.tiles["runtime"][1].configure(text=f"{field_min} min in fields")
-        self.tiles["gather trips"][0].configure(text=str(counters.get("gather trips", 0)))
-        self.tiles["gather trips"][1].configure(text=f"{len(fields)} fields in rotation")
-        self.tiles["conversions"][0].configure(text=str(counters.get("conversions", 0)))
-        self.tiles["conversions"][1].configure(
-            text="balloon on" if app.cfg.convert.convert_balloon else "balloon off")
-        self.tiles["resets"][0].configure(text=str(counters.get("resets", 0)))
         rc = counters.get("reconnects", 0)
-        self.tiles["resets"][1].configure(text=f"{rc} reconnect{'s' if rc != 1 else ''}")
+        n = len(fields)
+        for key, value, sub in (
+                ("runtime", runtime or "0m", f"{field_min} min in fields"),
+                ("gather trips", counters.get("gather trips", 0),
+                 f"{n} field{'s' if n != 1 else ''} on the round"),
+                ("conversions", counters.get("conversions", 0),
+                 "with the balloon" if app.cfg.convert.convert_balloon else "without the balloon"),
+                ("resets", counters.get("resets", 0), f"{rc} reconnect{'s' if rc != 1 else ''}")):
+            self.figures[key][0].setText(str(value))
+            self.figures[key][1].setText(sub)
 
-        self._draw_fields(fields, cur if running else None)
-        self._draw_extras()
-        self._draw_activity()
+        self._draw_round(fields, cur if running else None)
+        self._draw_also()
+        self.activity.put(app.log_lines[-60:], app.cfg.hotkeys.start.upper())
 
-    def _draw_fields(self, fields: list[FieldSlot], cur) -> None:
-        sig = ([(f.name, f.style) for f in fields], id(cur) if cur else None)
-        if sig == self._fields_sig:
+    def _draw_round(self, fields: list[FieldSlot], cur) -> None:
+        sig = ([(f.name, _field_summary(f, self.app.cfg)) for f in fields],
+               id(cur) if cur else None)
+        if sig == self._round_sig:
             return
-        self._fields_sig = sig
-        for child in self.fields_box.winfo_children():
-            child.destroy()
+        self._round_sig = sig
+        W.clear(self.round)
         if not fields:
-            W.label(self.fields_box, "No fields yet.", fg=T.MUTED).pack(fill="x")
-        for f in fields[:6]:
-            row = tk.Frame(self.fields_box, bg=T.ACTIVE_BG if f is cur else T.CARD2,
-                           padx=10, pady=7)
-            row.pack(fill="x", pady=(0, 6))
-            color = T.FIELD_COLORS.get(constants.FIELDS.get(f.name, {}).get("color"), T.MUTED)
-            W.Dot(row, color).pack(side="left", padx=(0, 8))
-            W.label(row, nice(f.name), font=T.F.bold).pack(side="left")
-            W.label(row, ("Now · " if f is cur else "") + _style_name(f, self.app.cfg),
-                    fg=T.MUTED).pack(side="right")
+            self.round.addWidget(W.label("No fields yet.", "muted"))
+        for i, f in enumerate(fields):
+            self.round.addWidget(FieldRow(f.name, _field_summary(f, self.app.cfg), f is cur,
+                                          i == 0, i == len(fields) - 1))
 
-    def _draw_extras(self) -> None:
+    def _draw_also(self) -> None:
         items = _enabled_extras(self.app.cfg)
-        if items == self._extras_sig:
+        if items == self._also_sig:
             return
-        self._extras_sig = items
-        for child in self.extras.winfo_children():
-            child.destroy()
-        if not items:
-            W.label(self.extras, "Just gathering and converting.", fg=T.MUTED,
-                    wraplength=220).pack(fill="x")
-        for text in items[:6]:
-            W.label(self.extras, text, wraplength=220).pack(fill="x", pady=1)
-        if len(items) > 6:
-            W.label(self.extras, f"and {len(items) - 6} more", fg=T.MUTED).pack(fill="x")
+        self._also_sig = items
+        W.clear(self.also)
+        for text in items or ["Nothing. Just gathering and making honey."]:
+            self.also.addWidget(W.label(text, "soft" if items else "muted", wrap=True))
 
-    def _draw_activity(self) -> None:
-        lines = self.app.log_lines[-8:]
-        self.activity.configure(state="normal")
-        self.activity.delete("1.0", "end")
-        for i, line in enumerate(lines):
-            tags = ("last",) if i == len(lines) - 1 else ()
-            self.activity.insert("end", line + ("\n" if i < len(lines) - 1 else ""), tags)
-        if not lines:
-            self.activity.insert("end", "Nothing yet. Press Start or "
-                                 f"{self.app.cfg.hotkeys.start.upper()}.")
-        self.activity.configure(state="disabled")
+
+class Activity(QWidget):
+    """The last lines of the log, newest first, as many as fit."""
+
+    LINE = 24
+
+    def __init__(self):
+        super().__init__()
+        self.lines, self.start = [], "F1"
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setMinimumHeight(9 * self.LINE)
+
+    def put(self, lines: list, start: str) -> None:
+        if lines != self.lines or start != self.start:
+            self.lines, self.start = list(lines), start
+            self.update()
+
+    def paintEvent(self, _event) -> None:
+        c, p = T.C, W._painter(self)
+        if not self.lines:
+            p.setFont(T.font(13))
+            p.setPen(QColor(c.muted))
+            p.drawText(QRectF(self.rect()).adjusted(0, 4, 0, 0), Qt.AlignmentFlag.AlignTop,
+                       f"Nothing yet. Press Start, or {self.start} in the game.")
+            return
+        clock, f = T.font(12, family=T.MONO), T.font(13)
+        room = self.width() - 78
+        m = QFontMetrics(f)
+        for i, line in enumerate(reversed(self.lines)):
+            y = i * self.LINE
+            if y + self.LINE > self.height():
+                break
+            p.setOpacity(1 if i == 0 else 0.88)
+            p.setFont(clock)
+            p.setPen(QColor(c.muted))
+            p.drawText(QRectF(0, y, 70, self.LINE), Qt.AlignmentFlag.AlignVCenter, line.time)
+            p.setFont(f)
+            p.setPen(QColor(c.bad if line.level >= 40 else c.warn if line.level >= 30
+                            else c.text if i == 0 else c.soft))
+            p.drawText(QRectF(72, y, room, self.LINE), Qt.AlignmentFlag.AlignVCenter,
+                       m.elidedText(line.text.split("\n")[0], Qt.TextElideMode.ElideRight, room))
 
 
 # ------------------------------------------------------------------- gather
+class FieldTile(W.Press):
+    """A field in the picker: its own shape and flowers."""
+
+    def __init__(self, name: str, used: bool):
+        super().__init__()
+        self.name, self.used = name, used
+        self.setAccessibleName(nice(name))
+
+    def sizeHint(self) -> QSize:
+        return QSize(118, 128)
+
+    def paintEvent(self, _event) -> None:
+        c, p = T.C, W._painter(self)
+        p.setPen(QPen(T.mix(c.line, c.honey, self.hover.at), 1))
+        p.setBrush(T.mix(c.panel, c.hover, self.hover.at))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        scenery.draw_field(p, self.name, QRectF(12, 10, self.width() - 24, 78), False)
+        p.setFont(T.font(13, 600))
+        p.setPen(QColor(c.text))
+        p.drawText(QRectF(0, 92, self.width(), 18), Qt.AlignmentFlag.AlignCenter, nice(self.name))
+        p.setFont(T.font(11))
+        p.setPen(QColor(c.muted))
+        zone = constants.FIELDS[self.name].get("zone", 0)
+        p.drawText(QRectF(0, 107, self.width(), 16), Qt.AlignmentFlag.AlignCenter,
+                   "On the round" if self.used else f"{zone} bees" if zone else "Open to all")
+        W._focus_ring(p, self, 10)
+
+
+def pick_field(parent: QWidget, used: set[str]) -> str:
+    """Ask for a field, by its picture. "" when none was picked."""
+    box = W.Dialog(parent, "Pick a field", yes="")
+    box.card.setFixedWidth(720)
+    picked: list[str] = []
+    tiles = []
+    for name in sorted(constants.FIELDS, key=lambda n: (constants.FIELDS[n]["zone"], n)):
+        tile = FieldTile(name, name in used)
+        tile.clicked.connect(lambda _=False, n=name: (picked.append(n), box.accept()))
+        tiles.append(tile)
+    box.inside.addWidget(W.TileGrid(tiles, 104))
+    box.exec()
+    return picked[0] if picked else ""
+
+
+class RoundRow(QWidget):
+    """A field in the list on the Gather page."""
+
+    def __init__(self, page: GatherPage, i: int, f: FieldSlot, on: bool):
+        super().__init__()
+        self.on = on
+        self.hot = W.Glide(self, 0)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.name, self.note = W.label(nice(f.name), "strong"), W.label("", "small")
+        self.swatch = W.Swatch(f.name, 36)
+        self.put(f, page.app.cfg)
+        text = W.column(None, None, self.name, self.note, None, gap=1)
+        line = W.row(self, self.swatch, text, None, margins=(12, 0, 8, 0), gap=12)
+        n = len(page.app.cfg.gather.fields)
+        if n > 1:
+            arrows = W.column(gap=0)
+            for icon, d in (("chevron-up", -1), ("chevron-down", 1)):
+                b = W.Button("", lambda d=d: page.move(i, i + d), "ghost", icon, small=True,
+                             tip="Earlier" if d < 0 else "Later")
+                b.setFixedSize(24, 22)
+                b.setEnabled(0 <= i + d < n)
+                arrows.addWidget(b)
+            line.addLayout(W.column(None, None, arrows, None))
+
+    def put(self, f: FieldSlot, cfg: Config) -> None:
+        self.name.setText(nice(f.name))
+        self.note.setText(_field_summary(f, cfg))
+        self.swatch.put(f.name)
+
+    def enterEvent(self, _event) -> None:
+        self.hot.to(1)
+
+    def leaveEvent(self, _event) -> None:
+        self.hot.to(0)
+
+    def paintEvent(self, _event) -> None:
+        c, p = T.C, W._painter(self)
+        p.setPen(QPen(QColor(c.honey_lo) if self.on else T.mix(c.line, c.edge, self.hot.at), 1))
+        p.setBrush(QColor(c.tint) if self.on else T.mix(c.card, c.hover, self.hot.at))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 11, 11)
+
+
 class GatherPage(Page):
     title = "Gather"
+    subtitle = "One field per trip, in this order."
 
-    def __init__(self, app, parent):
-        super().__init__(app, parent)
+    def __init__(self, app):
+        super().__init__(app)
         self.selected = 0
-        scroll = W.ScrollPage(self.frame)
-        scroll.pack(fill="both", expand=True)
-        body = scroll.body
-        row, _ = header(body, "Gather", "Fields are visited in order, one per trip.")
-        W.Button(row, f"Start · {app.cfg.hotkeys.start.upper()}", app.start, kind="primary",
-                 padx=22, pady=10).pack(side="right")
-        W.Button(row, "+ Add field", self.add_field, padx=16, pady=10).pack(side="right", padx=8)
+        box = self.scrolling(WIDE)
 
-        card = W.Card(body, padding=14)
-        card.pack(fill="x", pady=(0, 14))
-        self.hive = tk.StringVar(value=app.cfg.ai.hive_color)
-        W.label(card, "Your hive", font=T.F.bold).pack(side="left", padx=(0, 14))
-        W.Segmented(card, self.hive, [(c, c.title()) for c in ("blue", "red", "white", "mixed")],
-                    self._use_hive).pack(side="left")
-        W.label(card, "Sets which tokens to go for, when to go home and which nectars to grow. "
-                "Blue also gathers in Pine Tree, unless you have a blue field already. "
-                "Check your walk speed too: it changes with your bees.",
-                font=T.F.small, fg=T.MUTED, wraplength=360).pack(side="left", padx=(14, 0))
+        hive = W.frame()
+        self.hive = W.Segmented(app.cfg.ai.hive_color, [(c, c.title()) for c in HIVES], HIVES)
+        self.hive.changed.connect(self._use_hive)
+        line = W.row(hive, W.label("Your hive", "h2"), self.hive, gap=18, margins=(18, 14, 18, 14))
+        line.addWidget(W.label(
+            "Sets which tokens to go for, when to go home and which nectars to grow. Blue also "
+            "adds Pine Tree if you have no blue field. Check your walk speed after a change.",
+            "small", wrap=True), 1)
+        box.addWidget(hive)
 
-        main = tk.Frame(body, bg=T.BG)
-        main.pack(fill="x")
-        self.list_box = tk.Frame(main, bg=T.BG, width=220)
-        self.list_box.pack(side="left", fill="y", padx=(0, 14))
-        self.list_box.pack_propagate(False)
-        self.detail = W.Card(main, padding=18)
-        self.detail.pack(side="left", fill="both", expand=True)
+        main = W.row(None, gap=14)
+        side = QWidget()
+        side.setFixedWidth(244)
+        self.list_box = W.column(gap=0)
+        add = W.Button("Add a field", self.add_field, icon="plus")
+        add.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        W.column(side, self.list_box, add, None, gap=8)
+        self.detail = W.frame()
+        self.detail_box = W.column(self.detail, margins=(20, 20, 20, 20))
+        main.addWidget(side)
+        main.addWidget(self.detail, 1)
+        box.addLayout(main)
 
-        # The rest of GatherSettings and AI gather, as ordinary settings.
-        self.form = Form(body, app.cfg.gather, "All fields")
-        self.form.frame.pack(fill="x", pady=(18, 0))
-        self.render()
+        # The rest of GatherSettings, as ordinary settings.
+        self.form = Form(app.cfg.gather, app.mark_dirty)
+        box.addSpacing(12)
+        box.addWidget(self.form.widget)
+        self.rows: list[RoundRow] = []
+        self.render_all()
 
-    def _use_hive(self) -> None:
+    def _use_hive(self, *_) -> None:
         if not self.app.commit():       # keep what was typed on the other pages
-            self.hive.set(self.app.cfg.ai.hive_color)
+            self.hive.set_value(self.app.cfg.ai.hive_color)
             return
-        self.app.cfg.use_hive(self.hive.get())
+        self.app.cfg.use_hive(self.hive.value())
         for key in ("convert", "planters"):     # they still show the old values
-            page = self.app.pages.pop(key, None)
-            if page is not None:
-                page.frame.destroy()
+            self.app.forget(key)
         self.app.mark_dirty()
-        self.render()
+        self.render_all()
 
-    # list of field cards -------------------------------------------
-    def render(self) -> None:
+    # the round ------------------------------------------------------
+    def render_all(self) -> None:
         fields = self.app.cfg.gather.fields
         self.selected = max(0, min(self.selected, len(fields) - 1))
-        for child in self.list_box.winfo_children():
-            child.destroy()
-        for i, f in enumerate(fields):
-            on = i == self.selected
-            card = tk.Frame(self.list_box, bg=T.ACTIVE_BG if on else T.CARD, padx=12, pady=10,
-                            highlightthickness=1, cursor="hand2",
-                            highlightbackground=T.HONEY if on else T.BORDER)
-            card.pack(fill="x", pady=(0, 8))
-            num = tk.Label(card, text=str(i + 1), font=T.F.bold, width=2, bg=T.CARD2,
-                           fg=T.MUTED)
-            num.pack(side="left", padx=(0, 10))
-            txt = tk.Frame(card, bg=card.cget("bg"))
-            txt.pack(side="left", fill="x", expand=True)
-            W.label(txt, nice(f.name), font=T.F.bold).pack(fill="x")
-            W.label(txt, _field_summary(f, self.app.cfg), font=T.F.small,
-                    fg=T.MUTED, wraplength=140).pack(fill="x")
-            for w in (card, num, txt, *txt.winfo_children()):
-                w.bind("<Button-1>", lambda e, i=i: self.select(i))
-            if len(fields) > 1:
-                arrows = tk.Frame(card, bg=card.cget("bg"))
-                arrows.pack(side="right")
-                if i > 0:
-                    W.Button(arrows, "▲", lambda i=i: self.move(i, -1), kind="ghost",
-                             padx=3, pady=0, font=T.F.small).pack()
-                if i < len(fields) - 1:
-                    W.Button(arrows, "▼", lambda i=i: self.move(i, 1), kind="ghost",
-                             padx=3, pady=0, font=T.F.small).pack()
-        if not fields:
-            W.label(self.list_box, "No fields yet. Add one to start gathering.",
-                    fg=T.MUTED, wraplength=230).pack(fill="x")
+        W.clear(self.list_box)
+        self.rows = [RoundRow(self, i, f, i == self.selected) for i, f in enumerate(fields)]
+        if self.rows:
+            order = W.Reorder(self.rows, 60)
+            order.picked.connect(self.select)
+            order.moved.connect(self.move)
+            self.list_box.addWidget(order)
         self.render_detail()
 
     def select(self, i: int) -> None:
         self.selected = i
-        self.render()
+        for j, r in enumerate(self.rows):
+            r.on = j == i
+            r.update()
+        self.render_detail()
 
-    def move(self, i: int, d: int) -> None:
+    def move(self, i: int, to: int) -> None:
         fields = self.app.cfg.gather.fields
-        j = i + d
-        fields[i], fields[j] = fields[j], fields[i]
-        self.selected = j
+        fields.insert(to, fields.pop(i))
+        self.selected = to
         self.app.mark_dirty()
-        self.render()
+        self.render_all()
 
-    def add_field(self) -> None:
+    def add_field(self, name: str = "") -> None:
         fields = self.app.cfg.gather.fields
-        used = {f.name for f in fields}
-        name = next((n for n in ("sunflower", "dandelion", "pine tree", "strawberry",
-                                 "blue flower") if n not in used), "sunflower")
+        name = name or pick_field(self.widget, {f.name for f in fields})
+        if not name:
+            return
         fields.append(FieldSlot(name=name))
         self.selected = len(fields) - 1
         self.app.mark_dirty()
-        self.render()
+        self.render_all()
 
     def remove_field(self) -> None:
         fields = self.app.cfg.gather.fields
         if fields:
             del fields[self.selected]
             self.app.mark_dirty()
-            self.render()
+            self.render_all()
 
-    # selected field detail -----------------------------------------
+    def change_field(self) -> None:
+        fields = self.app.cfg.gather.fields
+        name = pick_field(self.widget, {f.name for f in fields})
+        if name:
+            fields[self.selected].name = name
+            self.app.mark_dirty()
+            self.render_all()
+
+    # selected field -------------------------------------------------
     def render_detail(self) -> None:
-        for child in self.detail.winfo_children():
-            child.destroy()
+        W.clear(self.detail_box)
         fields = self.app.cfg.gather.fields
         if not fields:
-            W.label(self.detail, "Pick “+ Add field” to choose where to gather.",
-                    fg=T.MUTED).pack(fill="x")
+            self.detail_box.addWidget(W.label("No fields yet", "h1"))
+            self.detail_box.addSpacing(4)
+            self.detail_box.addWidget(W.label("Add one to choose where to gather.", "muted"))
+            self.detail_box.addStretch(1)
             return
         f = fields[self.selected]
-        changed = self._changed(f)
+        info = constants.FIELDS.get(f.name, {"size": (0, 0)})
 
-        top = tk.Frame(self.detail, bg=T.CARD)
-        top.pack(fill="x")
-        left = tk.Frame(top, bg=T.CARD)
-        left.pack(side="left", fill="y", padx=(0, 20))
-        self.preview = tk.Canvas(left, width=200, height=200, bg=T.CARD, highlightthickness=0)
-        self.preview.pack()
-        W.label(left, "Blue: sprinkler · Dashed: where the AI\nmay walk (it learns the edges)",
-                font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(6, 0))
-        W.Button(left, "Remove this field", self.remove_field, kind="ghost", padx=0,
-                 pady=2).pack(anchor="w", pady=(6, 0))
+        picture = W.Picture(f.name, 220)
+        left = W.column(None, picture, 10, _legend(), None)
+        zone = info.get("zone", 0)
+        about = (f"{nice(scenery.colour_of(f.name))} field, {info['size'][0]} by "
+                 f"{info['size'][1]} flowers" + (f", for {zone} bees or more" if zone else ""))
+        head = W.row(None, W.column(None, W.label(nice(f.name), "h1"),
+                                    W.label(about, "muted", wrap=True), gap=2),
+                     W.Button("Change", self.change_field, small=True),
+                     W.Button("", self.remove_field, "ghost", "trash-2", small=True,
+                              tip="Remove this field"), gap=6)
 
-        side = tk.Frame(top, bg=T.CARD)
-        side.pack(side="left", fill="both", expand=True)
-        namerow = tk.Frame(side, bg=T.CARD)
-        namerow.pack(fill="x", pady=(0, 12))
-        name = tk.StringVar(value=f.name)
-        W.combo(namerow, name, sorted(constants.FIELDS), width=18).pack(side="left")
-        name.trace_add("write", lambda *a: changed(name=name.get()))
-        W.caps(side, "AI gather style").pack(fill="x", pady=(0, 6))
-        style = tk.StringVar(value=f.style)
-        W.Chips(side, style, [("", "Same as AI tab"), ("smart", "Smart"), ("hop", "Hop")],
-                columns=3).pack(fill="x")
-        style.trace_add("write", lambda *a: changed(style=style.get())
-                        if style.get() != f.style else None)
-        W.label(side, "No fixed patterns: the AI goes for the best tokens it sees and the "
-                "flowers it left longest, and turns back before edges and walls.",
-                font=T.F.small, fg=T.MUTED, wraplength=320).pack(fill="x", pady=(6, 0))
-
-        right = tk.Frame(self.detail, bg=T.CARD)
-        right.pack(fill="x", pady=(16, 0))
-        grid = tk.Frame(right, bg=T.CARD)
-        grid.pack(fill="x", pady=(10, 0))
-        grid.columnconfigure(0, weight=1, uniform="g")
-        grid.columnconfigure(1, weight=1, uniform="g")
-        mins, bag = tk.DoubleVar(value=f.gather_minutes), tk.IntVar(value=f.max_backpack)
-        sliders = [
-            ("Leave after", mins, 1, 60, 1, lambda v: f"{int(v)} min", "gather_minutes"),
-            ("Or backpack at", bag, 10, 100, 5, lambda v: f"{int(v)}%", "max_backpack"),
-        ]
-        for i, (text, var, lo, hi, step, fmt, attr) in enumerate(sliders):
-            W.Slider(grid, text, var, lo, hi, step, fmt,
-                     command=lambda a=attr, v=var: changed(**{a: v.get()})).grid(
-                row=i // 2, column=i % 2, sticky="ew", padx=(0 if i % 2 == 0 else 20, 0),
-                pady=(0, 12))
-
-        segs = tk.Frame(right, bg=T.CARD)
-        segs.pack(fill="x")
-        ret = tk.StringVar(value=f.return_method)
-        box = tk.Frame(segs, bg=T.CARD)
-        box.pack(side="left", padx=(0, 24))
-        W.caps(box, "Go home by").pack(fill="x", pady=(0, 4))
-        W.Segmented(box, ret, [("walk", "Walking"), ("reset", "Reset")],
-                    command=lambda: changed(return_method=ret.get())).pack(anchor="w")
-        W.label(right, "Walking home keeps your pollen; a reset empties the bag."
-                + (f" From {f.name} it always resets."
-                   if constants.goes_home_by(f.name, "walk") == "reset" else ""),
-                font=T.F.small, fg=T.MUTED).pack(fill="x", pady=(4, 0))
-
-        adv = tk.Frame(right, bg=T.CARD)
-        adv.pack(fill="x", pady=(4, 0))
-        self._adv_entries = []
-        for attr, text in [("turn_camera", "Camera turns")]:
-            cell = tk.Frame(adv, bg=T.CARD)
-            cell.pack(side="left", padx=(0, 16))
-            W.label(cell, text, font=T.F.small, fg=T.MUTED).pack(fill="x")
-            var = tk.StringVar(value=str(getattr(f, attr)))
-            W.entry(cell, var, width=7).pack(anchor="w", ipady=3)
-            self._adv_entries.append((f, attr, var))
-        self.draw_preview()
-
-    def _changed(self, f: FieldSlot) -> Callable[..., None]:
-        def apply(**values):
+        def put(**values) -> None:
             for k, v in values.items():
                 setattr(f, k, v)
             self.app.mark_dirty()
-            self.draw_preview()
-            if "name" in values or "style" in values \
-                    or "gather_minutes" in values or "max_backpack" in values:
-                self._refresh_list_text()
-        return apply
+            self.rows[self.selected].put(f, self.app.cfg)
 
-    def _refresh_list_text(self) -> None:
-        # Cheap: rebuild the card list without touching the detail panel.
-        fields = self.app.cfg.gather.fields
-        cards = self.list_box.winfo_children()
-        for card, f in zip(cards, fields):
-            txt = card.winfo_children()[1]
-            labels = txt.winfo_children()
-            if len(labels) >= 2:
-                labels[0].configure(text=nice(f.name))
-                labels[1].configure(text=_field_summary(f, self.app.cfg))
+        mins = W.Slider("Leave after", f.gather_minutes, 1, 60, 1, lambda v: f"{v:g} min")
+        mins.changed.connect(lambda v: put(gather_minutes=float(v)))
+        bag = W.Slider("Or with a bag of", f.max_backpack, 10, 100, 5, lambda v: f"{v:g}%")
+        bag.changed.connect(lambda v: put(max_backpack=int(v)))
+        same = _style_name(FieldSlot(), self.app.cfg)
+        style = W.Segmented(f.style, [("", f"As set ({same})"), ("smart", "Smart"),
+                                      ("hop", "Hop")])
+        style.changed.connect(lambda v: put(style=v))
+        home = W.Segmented(f.return_method, [("walk", "Walk"), ("reset", "Reset")])
+        home.changed.connect(lambda v: put(return_method=v))
+        turns = W.Slider("Turn the camera on arrival", f.turn_camera, -4, 4, 1,
+                         lambda v: "No" if not v else f"{abs(v) * 45:g}° "
+                         + ("right" if v > 0 else "left"), zero=0)
+        turns.changed.connect(lambda v: put(turn_camera=int(v)))
+        always = constants.goes_home_by(f.name, "walk") == "reset"
+        right = W.column(None, head, 20, W.TileGrid([mins, bag], 150, 24), 18,
+                         W.label("How the AI moves", "soft"), 6, W.row(None, style, None), 18,
+                         W.label("Way home", "soft"), 6,
+                         W.row(None, home, None), 6, W.label(
+                             f"From {nice(f.name)} it always resets." if always else
+                             "Walking keeps your pollen. A reset empties the bag.", "small",
+                             wrap=True), 14, turns, None)
+        line = W.row(None, left, gap=26)
+        line.addLayout(right, 1)
+        self.detail_box.addLayout(line)
 
-    def draw_preview(self) -> None:
-        fields = self.app.cfg.gather.fields
-        if not fields or not hasattr(self, "preview"):
-            return
-        f = fields[self.selected]
-        c = self.preview
-        c.delete("all")
-        info = constants.FIELDS.get(f.name, {"size": (30, 30)})
-        fw, fd = info["size"]
-        box = 196
-        scale = box / max(fw, fd)
-        w, h = fw * scale, fd * scale
-        c.configure(height=int(h) + 4)
-        x0, y0 = (200 - w) / 2, 2
-        c.create_rectangle(x0, y0, x0 + w, y0 + h, fill=T.FIELD_FILL, outline=T.FIELD_EDGE,
-                           width=2)
-        cx, cy = x0 + w / 2, y0 + h / 2
-        m = 2.0 * scale
-        c.create_rectangle(x0 + m, y0 + m, x0 + w - m, y0 + h - m, outline=T.FIELD_EDGE,
-                           dash=(3, 3))
-        c.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill=T.SPRINKLER, outline=T.SPRINKLER)
-        c.create_text(x0 + 8, y0 + h - 8, anchor="sw", font=T.F.small, fill=T.MUTED,
-                      text=f"{_style_name(f, self.app.cfg)}: no fixed path")
 
-    def commit(self) -> None:
-        for f, attr, var in getattr(self, "_adv_entries", []):
-            try:
-                setattr(f, attr, type(getattr(f, attr))(float(var.get())))
-            except ValueError:
-                raise ValueError(f"'{var.get()}' isn't a number ({label_for(attr)}).") from None
-        self.form.commit()
+def _legend() -> QWidget:
+    w = QWidget()
+    w.setFixedSize(236, 18)
+
+    def paint(_event) -> None:
+        c, p = T.C, W._painter(w)
+        p.setPen(QPen(QColor(c.knob if T.name == "dark" else c.muted), 1.6))
+        p.setBrush(QColor(c.honey))
+        p.drawPolygon(T.hexagon(9, 9, 6))
+        p.setPen(QPen(QColor(c.soft), 1.6, Qt.PenStyle.DashLine))
+        p.drawLine(88, 9, 104, 9)
+        p.setFont(T.font(12))
+        p.setPen(QColor(c.muted))
+        p.drawText(QRectF(22, 0, 80, 18), Qt.AlignmentFlag.AlignVCenter, "Sprinkler")
+        p.drawText(QRectF(110, 0, 130, 18), Qt.AlignmentFlag.AlignVCenter, "Where the AI walks")
+    w.paintEvent = paint
+    return w
 
 
 # ---------------------------------------------------------------------- log
 class LogPage(Page):
     title = "Log"
+    subtitle = "Everything the macro did since you opened it."
 
-    def __init__(self, app, parent):
-        super().__init__(app, parent)
-        body = tk.Frame(self.frame, bg=T.BG, padx=28, pady=22)
-        body.pack(fill="both", expand=True)
-        header(body, "Log", "Everything the macro has done this session.")
-        card = W.Card(body, padding=12, bg=T.LOG_BG)
-        card.pack(fill="both", expand=True)
-        self.text = tk.Text(card, bg=T.LOG_BG, fg=T.LOG_TEXT, font=T.F.mono, relief="flat",
-                            highlightthickness=0, state="disabled", wrap="word")
-        self.text.pack(fill="both", expand=True)
-        self.shown = 0
+    def __init__(self, app):
+        super().__init__(app)
+        inner = QWidget()
+        self.box.addWidget(inner)
+        self.find = W.Entry("", 260, hint="Show only lines with…")
+        self.find.unit = None
+        self.find.textChanged.connect(self._again)
+        self.copied = W.Button("Copy", self._copy, icon="copy")
+        card = W.frame()
+        self.text = QPlainTextEdit(readOnly=True)
+        self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.text.setMaximumBlockCount(4000)
+        W.column(card, self.text, margins=(12, 10, 6, 10))
+        W.column(inner, W.row(None, self.find, None, self.copied), card, gap=12,
+                 margins=(28, 4, 28, 28))
+        self.last = None
+
+    def _again(self) -> None:
+        self.text.clear()
+        self.last = None
+        self.refresh()
+
+    def _copy(self) -> None:
+        QGuiApplication.clipboard().setText(self.text.toPlainText())
+        self.app.toast.put("Copied the log")
 
     def refresh(self) -> None:
         lines = self.app.log_lines
-        if self.shown > len(lines):     # the buffer was trimmed
-            self.shown = 0
-            self.text.configure(state="normal")
-            self.text.delete("1.0", "end")
-            self.text.configure(state="disabled")
-        if len(lines) > self.shown:
-            self.text.configure(state="normal")
-            self.text.insert("end", "\n".join(lines[self.shown:]) + "\n")
-            self.text.see("end")
-            self.text.configure(state="disabled")
-            self.shown = len(lines)
+        if not lines or lines[-1] is self.last:
+            return
+        at = next((i + 1 for i in range(len(lines) - 1, -1, -1) if lines[i] is self.last), 0)
+        self.last = lines[-1]
+        want = self.find.text().lower()
+        bar = self.text.verticalScrollBar()
+        stay = bar.value() < bar.maximum() - 4      # scrolled up to read something
+        was = bar.value()
+        for line in lines[at:]:
+            if want in line.text.lower():
+                self.text.appendPlainText(f"{line.time}  {line.text}")
+        bar.setValue(was if stay else bar.maximum())
 
 
 # ------------------------------------------------------------------ helpers
@@ -606,16 +731,34 @@ def _hm(seconds: float) -> str:
 
 
 def _style_name(f: FieldSlot, cfg: Config) -> str:
-    style = f.style or cfg.ai.style
-    return "AI hop" if style == "hop" else "AI smart"
+    return (f.style or cfg.ai.style).capitalize()
+
+
+def _bag_limit(f: FieldSlot, cfg: Config) -> int:
+    """Convert's own limit ends a trip too, so the lower of the two counts."""
+    return min(f.max_backpack, cfg.convert.max_backpack)
 
 
 def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
-    pat = _style_name(f, cfg)
     if long:
-        return (f"{pat} · leaves at {f.max_backpack}% or {f.gather_minutes:g} min · "
-                f"home by {'walking' if constants.goes_home_by(f.name, f.return_method) == 'walk' else 'reset'}")
-    return f"{pat} · {f.gather_minutes:g} min · {f.max_backpack}%"
+        way = constants.goes_home_by(f.name, f.return_method)
+        return (f"{_style_name(f, cfg)} AI, for up to {f.gather_minutes:g} min, then "
+                f"{'walks home' if way == 'walk' else 'resets to go home'}")
+    return f"{_style_name(f, cfg)} · {f.gather_minutes:g} min · {f.max_backpack}%"
+
+
+def _doing(task: str) -> tuple[str, str]:
+    """The macro's own words for what it does, as a line and a headline."""
+    if m := re.match(r"Gathering in (.+?)(?: \(AI .*)?$", task):
+        return "Gathering in", nice(m[1])
+    if m := re.match(r"Travelling: (.+?)(_cannon)?( \(cannon\))?$", task):
+        way = "By cannon" if m[2] or m[3] else "On foot"
+        name = m[1]
+        if name.endswith("_to_hive"):
+            return "Now", "Going home"
+        name = re.sub(r"^(collect|quest|field|bug|boss)_|^hive_to_|_(planter|route)$", "", name)
+        return f"{way} to", nice(name.replace("_", " "))
+    return "Now", (task[:1].upper() + task[1:]) or "Starting"
 
 
 def _current_field(fields: list[FieldSlot], task: str) -> FieldSlot | None:
@@ -667,7 +810,8 @@ def _enabled_extras(cfg: Config) -> list[str]:
     if cfg.vichop.enabled:
         out.append("Vic hop")
     if any(s.enabled for s in cfg.hotbar):
-        out.append(f"Hotbar: {sum(s.enabled for s in cfg.hotbar)} slots")
+        n = sum(s.enabled for s in cfg.hotbar)
+        out.append(f"Hotbar: {n} slot{'s' if n != 1 else ''}")
     if cfg.discord.webhook_url or cfg.discord.bot_token:
         out.append("Discord")
     return out

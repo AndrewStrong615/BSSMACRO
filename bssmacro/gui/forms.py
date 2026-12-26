@@ -1,7 +1,8 @@
 """Settings forms generated from the dataclasses in ``config.py``.
 
-Every new setting shows up automatically. Its description is the comment
-next to it in ``config.py``; ``LABELS`` and ``CHOICES`` make some nicer.
+Every new setting shows up automatically, under "Other" until ``GROUPS`` says
+where it belongs. Its description is the comment next to it in ``config.py``;
+``LABELS``, ``HELP`` and ``CHOICES`` make some nicer.
 """
 
 from __future__ import annotations
@@ -9,80 +10,318 @@ from __future__ import annotations
 import dataclasses
 import inspect
 import re
-import tkinter as tk
 from collections.abc import Callable
 from functools import cache
 from typing import Any, get_args, get_origin, get_type_hints
 
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QWidget
+
 from .. import constants
-from ..config import STICKER_STACK
+from ..config import AI_STYLES, STICKER_STACK
 from . import theme as T
 from . import widgets as W
 
 # Options offered for a setting, by "Class.name" or just "name".
 CHOICES: dict[str, list[str]] = {
     "FieldSlot.name": sorted(constants.FIELDS),
-    "FieldSlot.style": ["", "smart", "hop"],
+    "FieldSlot.style": ["", *AI_STYLES],
     "sprinkler": list(constants.SPRINKLER_COUNTS),
-    "AIGatherSettings.style": ["smart", "hop"],
+    "AIGatherSettings.style": list(AI_STYLES),
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
+    "amulet_popup": ["keep_old", "leave"],
     "mondo": ["off", "kill"],
     "BlenderSlot.item": ["none", *sorted(constants.BLENDER_ITEMS)],
     "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
     "sticker_printer": ["off", *constants.PRINTER_EGGS],
     "sticker_stack": list(STICKER_STACK),
     "beesmas_time": ["auto", "on", "off"],
-    "claim_method": ["walk", "any"],
     "backend": ["auto", "mss", "pil"],
+}
+# The same for settings that take any number of them.
+MANY: dict[str, list[str]] = {
+    "VicHopSettings.fields": ["pepper", "mountain top", "rose", "cactus", "spider", "clover"],
+    "memory_skip": sorted(constants.MEMORY_ITEMS),
+    "tune_styles": list(AI_STYLES),
 }
 
 LABELS = {
-    "boss_baby_love": "Wait for Baby Love before a boss",
-    "snail_minutes": "Stump Snail: leave after (minutes)",
-    "chick_minutes": "Commando Chick: leave after (minutes)",
-    "monster_respawn_percent": "Monster respawn time bonus %",
-    "priority": "Priority (higher goes first)",
-    "do_quests": "Do what quests ask",
-    "gather_interrupt": "Leave a field for quest bugs",
-    "use_ant_passes": "Use ant passes for quests",
-    "feed_bees": "Feed fruit for quests",
-    "read_minutes": "Read the quest log every (minutes)",
-    "visit_minutes": "Visit without the log every (minutes)",
-    "extras": "Honeystorm and robo pass",
-    "beesmas_time": "Beesmas stops",
-    "beesmas_interrupt": "Leave the field for Beesmas stops",
-    "beesmas": "Which Beesmas stops",
-    "memory_skip": "Memory match prizes to skip",
-    "sticker_printer": "Sticker printer egg",
-    "max_backpack": "Leave at backpack %",
-    "gather_minutes": "Leave after (minutes)",
-    "use_dipper": "Hold left click while gathering",
-    "rotate_fields": "Rotate fields each trip",
-    "hive_slot": "Hive slot",
-    "balloon_wait": "Wait for the balloon at most (seconds)",
-    "walkspeed": "Walk speed",
-    "lan": "Allow phones on your Wi-Fi",
-    "max_fps": "Max FPS",
-    "studs_per_pixel": "Studs per pixel",
+    "auto_tune": "Learn the best style per field",
+    "amulet_popup": "Amulet popups",
+    "backend": "How to read the screen",
+    "backpack_offset": "Where the pollen meter is",
+    "beesmas": "Which stops",
+    "beesmas_interrupt": "Leave a field for these",
+    "beesmas_time": "Visit the Beesmas stops",
+    "boss_baby_love": "Wait for Baby Love first",
+    "bot_allowed_users": "Who may control it",
+    "bot_channel_id": "Channel ID",
     "bot_token": "Bot token",
-    "bot_channel_id": "Bot channel ID",
-    "ping_user_id": "Your Discord user ID",
-    "webhook_url": "Webhook URL",
-    "private_server_link": "Private server link",
+    "boost_minutes": "Stay in the boosted field for",
+    "bug_kill_seconds": "Longest fight per field",
+    "check_seconds": "Look for a disconnect every",
+    "chick_minutes": "Leave the Commando Chick after",
+    "circle_detours": "Go for anything round",
+    "coin_detours": "Go for honey and treat tokens",
+    "color_priorities": "Fit the order to your hive",
+    "convert_balloon": "Empty the balloon too",
+    "convert_timeout": "Give up making honey after",
+    "critical_pings": "Ping me when something's wrong",
+    "disable_gathering": "Don't gather at all",
+    "do_quests": "Do what quests ask",
+    "dodge_crab": "Keep away from the Coconut Crab",
+    "download_detector": "Fuzzy Macro's bee detector",
+    "DashboardSettings.enabled": "Show a live view",
+    "ReconnectSettings.enabled": "Rejoin by itself",
+    "VicHopSettings.enabled": "Hunt the Vicious Bee",
+    "every_minutes": "Go again after",
+    "explore": "Try something new",
+    "extras": "Other stops",
+    "feed_bees": "Feed fruit for quests",
+    "field_guard_seconds": "Step back when no pollen comes in for",
+    "full_bag_detour": "With a full bag, tokens within",
+    "gather_boosted_field": "Gather in the boosted field",
+    "gather_interrupt": "Leave a field for quest bugs",
+    "gather_minutes": "Leave after",
+    "haste_compensation": "Allow for haste",
+    "hive_bees": "Bees in your hive",
+    "honeystorm_seconds": "Collect after a Honeystorm for",
+    "hop_length": "Length of a step",
+    "hop_max_per_minute": "Tokens a minute at most",
+    "hop_reach": "Reach for tokens within",
+    "hop_timeout_seconds": "Wait for a server for",
+    "hourly_report": "A report every hour",
+    "key_delay": "Hold keys for",
+    "lan": "Let phones on your Wi-Fi watch",
+    "log_trips": "Keep a record of every trip",
+    "balloon_wait": "Wait for the balloon at most",
+    "max_backpack": "Leave at",
+    "max_frames": "Keep at most",
+    "max_minutes": "Go home at least every",
     "max_servers": "Servers to try in one go",
-    "every_minutes": "Go again after (minutes)",
-    "hop_timeout_seconds": "Longest wait for a server (seconds)",
-    "download_detector": "Download Fuzzy Macro's bee detector (11 MB)",
+    "memory_skip": "Prizes you don't want",
+    "min_backpack": "But only with a bag of at least",
+    "min_minutes": "Never sooner than",
+    "min_priority": "Ignore tokens below",
+    "min_trials": "Trips before judging a style",
+    "model_path": "Your own token model",
+    "mondo": "Mondo Chick",
+    "mondo_window_minutes": "Go for Mondo up to",
+    "monster_respawn_percent": "Monster respawn time bonus",
+    "move_method": "Travel by",
+    "overview": "Look straight down",
+    "overview_pitch": "How far to look down",
+    "ping_user_id": "Your Discord user ID",
+    "precise": "Walk the Precise Bee's rings",
+    "priority": "Which quests go first",
+    "private_server_link": "Private server link",
+    "read_minutes": "Read the quest log every",
+    "recenter_seconds": "Back to the middle every",
+    "record_every": "One every",
+    "record_frames": "Save pictures while gathering",
+    "record_scale": "Size of the pictures",
+    "reset_turn_offset": "Extra turns after a reset",
+    "reset_wait": "Wait for a respawn",
+    "rotate_fields": "Next field after every trip",
+    "scheduled_restart_hours": "Rejoin every",
+    "send_screenshots": "Send pictures along",
+    "snail_minutes": "Leave the Stump Snail after",
+    "sprinkler_slot": "Sprinkler's hotbar slot",
+    "sticker_printer": "Sticker printer egg",
+    "stuck_timeout": "Leave when the bag stops filling for",
+    "studs_per_pixel": "Studs per pixel",
+    "style": "Style",
+    "token_priority": "Which tokens go first",
+    "tune_styles": "Styles to compare",
+    "use_ant_passes": "Use ant passes for quests",
+    "use_dipper": "Hold left click while gathering",
+    "visit_minutes": "Without the log, visit every",
+    "walkspeed": "Walk speed",
+    "webhook_url": "Webhook URL",
+    "window_title": "Title of the game's window",
+}
+# Where the comment in config.py says too little, or is written for programmers.
+HELP = {
+    "amulet_popup": "Keep the one you have, or leave the popup for you.",
+    "auto_tune": "Compares the AI's styles on your fields, by the honey they make.",
+    "backend": "Auto is right unless the macro can't see the game.",
+    "backpack_offset": "Pixels right of the middle, and down.",
+    "blooms": "Pop the blooms in the field and catch their petals.",
+    "bot_token": "To control the macro from Discord. Leave empty for no bot.",
+    "boss_baby_love": "Up to 30 s before the King Beetle and Tunnel Bear, for more loot.",
+    "bug_kill_seconds": "It ends sooner once the health bars are gone.",
+    "bot_allowed_users": "Their Discord user IDs, with commas. You always may.",
+    "bot_channel_id": "The channel it listens in.",
+    "check_seconds": "",
+    "convert_timeout": "",
+    "do_quests": "Gather, beat bugs and use field boosters for them. Off only visits the givers.",
+    "full_bag_detour": "When it's nearly full, tokens further away are left.",
+    "gather_boosted_field": "Reads which field the booster picked, and goes there.",
+    "max_servers": "Then it goes back to everything else.",
+    "min_priority": "By the numbers further down.",
+    "memory_skip": "",
+    "min_trials": "",
+    "read_minutes": "",
+    "record_every": "",
+    "record_frames": "To label tokens in, for training.",
+    "tune_styles": "",
+    "visit_minutes": "For when the quest log can't be read.",
+    "chick_minutes": "0 stays until it's dead.",
+    "circle_detours": "Without a token model this mistakes trees for tokens.",
+    "coin_detours": "Found by their color.",
+    "color_priorities": "Raises the tokens top players of your color go for.",
+    "convert_balloon": "Waits at the hive until the balloon is empty.",
+    "dodge_crab": "Didn't save us in the two trips it was tried.",
+    "download_detector": "11 MB, from their GitHub page. Without it the macro walks through the "
+                         "fields instead of looking from below.",
+    "enabled": "",
+    "explore": "Share of trips that try a style that isn't the best yet, 0 to 1.",
+    "extras": "",
+    "field_guard_seconds": "Walks back the way it came. 0 turns this off.",
+    "haste_compensation": "Reads your haste and walks shorter for it.",
+    "hive_bees": "Some paths go through zones for hives this big.",
+    "hive_slot": "1 to 6, counted from the ramp.",
+    "key_delay": "",
+    "lan": "They need the key from the log.",
+    "lobs": "Catch tokens that abilities throw through the air.",
+    "log_trips": "In data/training/trips.jsonl.",
+    "max_backpack": "Whichever comes first: this, or the field's own limit.",
+    "max_minutes": "0 leaves the time out of it.",
+    "min_backpack": "For going home by the time above.",
+    "model_path": "An ONNX file. Empty uses the built-in one.",
+    "monster_respawn_percent": "Yours in the game, so bugs and bosses are visited that much sooner.",
+    "move_method": "For fields that can be reached both ways.",
+    "overview": "Most of the field is in view, so there's no need to look around.",
+    "overview_pitch": "Presses of Page Up. 10 is straight down.",
+    "ping_user_id": "Who to ping.",
+    "port": "The page is at http://localhost: and this number.",
+    "precise": "All three for a stack of Precision, up to ten, then only for a Precise Mark.",
+    "priority": "Higher goes first.",
+    "private_server_link": "Empty joins a public server.",
+    "record_scale": "1 is full size, 0.5 half.",
+    "reset_turn_offset": "In steps of 45 degrees. 4 if paths run backwards.",
+    "rotate_fields": "Off stays with the first field.",
+    "scheduled_restart_hours": "0 never does.",
+    "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
+    "studs_per_pixel": "Measured by “bssmacro calibrate”.",
+    "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
+             "short hops between tokens, like top players.",
+    "token_priority": "Higher goes first.",
+    "use_dipper": "",
+    "walkspeed": "Without haste or other buffs. Every path is timed from it, and it changes with "
+                 "your bees.",
+    "webhook_url": "From your channel's settings in Discord, under Integrations.",
+}
+UNITS = {
+    "gather_minutes": "min", "boost_minutes": "min", "mondo_window_minutes": "min past",
+    "bug_kill_seconds": "s", "record_every": "s", "balloon_wait": "s", "convert_timeout": "s",
+    "stuck_timeout": "s", "reset_wait": "s", "key_delay": "s", "look_every": "s",
+    "max_backpack": "%", "min_backpack": "%", "monster_respawn_percent": "%",
+    "scheduled_restart_hours": "h", "walkspeed": "studs/s", "hop_reach": "studs",
+    "hop_length": "studs", "full_bag_detour": "studs", "max_frames": "pictures",
 }
 
-# Settings that live elsewhere in the window, not in the generic forms.
-HIDDEN = {"CaptureSettings.always_on_top", "GatherSettings.fields",
-          "AIGatherSettings.hive_color"}
+# Settings that aren't in the generic forms: they live elsewhere in the window ...
+HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSettings.fields",
+          "AIGatherSettings.hive_color",
+          # ... or nothing in the macro reads them.
+          "GatherSettings.fast_pine_return", "AIGatherSettings.max_fps",
+          "AIGatherSettings.eco_mode", "AIGatherSettings.show_overlay",
+          "ReconnectSettings.fallback_public", "ReconnectSettings.claim_method",
+          "CharacterSettings.has_parachute", "CharacterSettings.has_glider",
+          "CharacterSettings.shift_lock", "CaptureSettings.debug_screenshots"}
+
+HINTS = {"webhook_url": "https://discord.com/api/webhooks/…", "model_path": "Built in",
+         "private_server_link": "https://www.roblox.com/share…"}
+
+ADVANCED = "Advanced"           # the group that starts folded away
+# The settings of a class in groups: (title, a line under it, names).
+GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
+    "GatherSettings": [
+        ("Every field", "", ["rotate_fields", "sprinkler", "sprinkler_slot", "use_dipper",
+                             "disable_gathering"]),
+        (ADVANCED, "", ["stuck_timeout", "field_guard_seconds"])],
+    "AIGatherSettings": [
+        ("How it moves", "", ["style", "overview", "precise", "blooms", "lobs", "coin_detours",
+                              "dodge_crab"]),
+        ("Tokens", "", ["color_priorities", "min_priority", "full_bag_detour", "token_priority"]),
+        ("Hop style", "Only used when the style is Hop.",
+         ["hop_reach", "hop_length", "hop_max_per_minute", "look_every", "look_steps"]),
+        (ADVANCED, "", ["model_path", "circle_detours", "recenter_seconds", "camera_tilt",
+                        "overview_pitch", "studs_per_pixel"])],
+    "TrainingSettings": [
+        ("Learning from trips", "", ["log_trips", "auto_tune", "tune_styles", "min_trials",
+                                     "explore"]),
+        ("Pictures for the token model", "",
+         ["record_frames", "record_every", "record_scale", "max_frames"])],
+    "ConvertSettings": [
+        ("Going home", "", ["max_backpack", "max_minutes", "min_backpack", "min_minutes"]),
+        ("At the hive", "", ["convert_balloon", "balloon_wait", "convert_timeout"])],
+    "CollectSettings": [
+        ("Dispensers", "Collected whenever they're ready again.", ["dispensers"]),
+        ("Bugs", "", ["bug_runs", "bug_kill_seconds", "collect_loot", "monster_respawn_percent"]),
+        ("Bosses", "They cost nothing but time.",
+         ["bosses", "boss_baby_love", "snail_minutes", "chick_minutes", "mondo",
+          "mondo_window_minutes"]),
+        ("Boosters", "", ["field_boosters", "gather_boosted_field", "boost_minutes"]),
+        ("Memory Match", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
+         ["memory_match", "memory_skip"]),
+        ("Machines", "These use up your own items, so they do nothing until you fill them in.",
+         ["blender", "wind_shrine", "sticker_printer", "sticker_stack"]),
+        ("Beesmas", "", ["beesmas_time", "beesmas_interrupt", "beesmas"]),
+        ("More", "", ["extras", "honeystorm_seconds", "ant_challenge"])],
+    "QuestSettings": [
+        ("Whose quests to do", "", ["polar_bear", "black_bear", "brown_bear", "bucko_bee",
+                                    "riley_bee", "honey_bee"]),
+        ("How", "", ["do_quests", "gather_minutes", "gather_interrupt", "use_ant_passes",
+                     "feed_bees"]),
+        ("Reading and order", "", ["read_minutes", "visit_minutes", "priority"])],
+    "VicHopSettings": [
+        ("", "", ["enabled", "every_minutes", "max_servers", "hop_timeout_seconds"]),
+        ("Fields to look in", "Those your hive is too small for are left out.", ["fields"]),
+        ("Finding it", "", ["download_detector"])],
+    "ReconnectSettings": [
+        ("Rejoining", "", ["enabled", "private_server_link", "scheduled_restart_hours",
+                           "check_seconds"]),
+        ("Your hive", "", ["hive_slot"])],
+    "DiscordSettings": [
+        ("Messages", "", ["webhook_url", "hourly_report", "send_screenshots", "critical_pings",
+                          "ping_user_id"]),
+        ("Control it from Discord", "", ["bot_token", "bot_channel_id", "bot_allowed_users"])],
+    "DashboardSettings": [("", "", ["enabled", "lan", "port"])],
+    "HotkeySettings": [("", "", ["start", "pause", "stop"])],
+    "CharacterSettings": [
+        ("You", "", ["walkspeed", "hive_bees", "move_method", "haste_compensation",
+                     "amulet_popup"]),
+        (ADVANCED, "", ["reset_wait", "reset_turn_offset", "camera_pitch", "key_delay"])],
+    "CaptureSettings": [("", "", ["window_title", "backend", "backpack_offset"])],
+}
+TILES = {"QuestSettings": {"polar_bear", "black_bear", "brown_bear", "bucko_bee", "riley_bee",
+                           "honey_bee"}}       # switches to show as tiles
 
 
-def label_for(name: str) -> str:
-    return LABELS.get(name) or name.replace("_", " ").capitalize()
+def nice(name: str) -> str:
+    return " ".join(w if w in ("of", "in") else w[:1].upper() + w[1:]
+                    for w in name.split()) if name.islower() else name
+
+
+def label_for(name: str, cls: type | None = None) -> str:
+    return (cls and LABELS.get(f"{cls.__name__}.{name}")) or LABELS.get(name) or re.sub(r" (minutes|seconds|hours)$", "",
+                                      name.replace("_", " ")).capitalize()
+
+
+def unit_for(name: str) -> str:
+    if name in UNITS:
+        return UNITS[name]
+    return next((u for end, u in (("_minutes", "min"), ("_seconds", "s")) if name.endswith(end)), "")
+
+
+def option(value: str) -> str:
+    """How a choice reads: "keep_old" as "Keep old"."""
+    if value in ("mss", "pil"):
+        return value.upper()
+    return value.replace("_", " ").capitalize() if value.islower() else value or "Default"
 
 
 @cache
@@ -94,204 +333,355 @@ def descriptions(cls: type) -> dict[str, str]:
         return {}
     out = {}
     for m in re.finditer(r"^\s+(\w+):[^#\n]*#\s*(.+)$", src, re.MULTILINE):
-        text = m.group(2).strip()
-        out[m.group(1)] = text[0].upper() + text[1:]
+        text = m.group(2).strip().removeprefix("hop: ")
+        out[m.group(1)] = text[0].upper() + text[1:] + ("" if text[-1] in ".)?" else ".")
     return out
 
 
-def choices_for(cls: type, name: str) -> list[str] | None:
-    return CHOICES.get(f"{cls.__name__}.{name}") or (
-        CHOICES.get(name) if name != "name" else None)
+def help_for(cls: type, name: str) -> str:
+    return HELP.get(name, descriptions(cls).get(name, ""))
+
+
+def _for(table: dict[str, list[str]], cls: type, name: str) -> list[str] | None:
+    return table.get(f"{cls.__name__}.{name}") or (table.get(name) if name != "name" else None)
+
+
+def groups_for(cls: type) -> list[tuple[str, str, list[str]]]:
+    """The groups to show, with what no group names (a new setting) in one of its own."""
+    names = [f.name for f in dataclasses.fields(cls) if f"{cls.__name__}.{f.name}" not in HIDDEN]
+    groups = [(t, note, [n for n in ns if n in names]) for t, note, ns in GROUPS.get(
+        cls.__name__, [])]
+    left = [n for n in names if not any(n in ns for _, _, ns in groups)]
+    if left:
+        groups.insert(len(groups) - (bool(groups) and groups[-1][0] == ADVANCED),
+                      ("Other" if groups else "", "", left))
+    return [g for g in groups if g[2]]
+
+
+def search_index(cls: type) -> list[tuple[str, str, str]]:
+    """(name, key, description) of all there is to find in a class's form."""
+    out = []
+    obj = cls()
+    for _, _, names in groups_for(cls):
+        for name in names:
+            out.append((label_for(name, cls), name, help_for(cls, name)))
+            value = getattr(obj, name)
+            if isinstance(value, dict):
+                out += [(nice(k), f"{name}.{k}", label_for(name)) for k in value]
+    return out
+
+
+def _picked(chosen: list[str]) -> str:
+    return f"{len(chosen)} picked" if chosen else "None picked"
 
 
 class Form:
     """Two-way binding between a dataclass instance and widgets.
 
     Widgets hold the values until :meth:`commit` writes them back (which
-    can raise ValueError for a bad number)."""
+    can raise ValueError for a bad number). ``on_change`` hears of every change."""
 
-    def __init__(self, parent: tk.Widget, obj: Any, title: str | None = None):
-        self.obj = obj
+    def __init__(self, obj: Any, on_change: Callable[[], None]):
+        self.on_change = on_change
         self.getters: list[Callable[[], None]] = []
-        self.frame = tk.Frame(parent, bg=T.BG)
-        self._section(self.frame, obj, title)
+        self.rows: dict[str, QWidget] = {}          # by the key in search_index
+        self.folds: dict[str, W.Fold] = {}
+        self.sections: list[tuple[str, QWidget]] = []
+        self.widget = QWidget()
+        self.box = W.column(self.widget, gap=26)
+        for title, note, names in groups_for(type(obj)):
+            self._group(obj, title, note, names)
 
     # ------------------------------------------------------------ layout
-    def _section(self, parent, obj, title: str | None) -> None:
+    def _group(self, obj, title: str, note: str, names: list[str]) -> None:
+        if title == ADVANCED:
+            part = W.Fold(title, "Fine as they are for most people")
+            box = part.box
+            self.folds.update(dict.fromkeys(names, part))
+        else:
+            part = QWidget()
+            box = W.column(part)
+            if title:
+                box.addWidget(W.label(title, "h2"))
+                box.addSpacing(2 if note else 10)
+            if note:
+                box.addWidget(W.label(note, "muted", wrap=True))
+                box.addSpacing(10)
+        self.box.addWidget(part)
         if title:
-            W.label(parent, title, font=T.F.h2).pack(fill="x", pady=(8, 8))
-        card = W.Card(parent, padding=0)
-        card.pack(fill="x", pady=(0, 14))
-        later: list[tuple[str, Any, Any]] = []
-        first = True
+            self.sections.append((title, part))
         hints = get_type_hints(type(obj))
-        for f in dataclasses.fields(obj):
-            if f"{type(obj).__name__}.{f.name}" in HIDDEN:
-                continue
-            tp, value = hints[f.name], getattr(obj, f.name)
+        tiles = [n for n in names if n in TILES.get(type(obj).__name__, ())]
+        if tiles:
+            box.addWidget(self._tiles(
+                {n: getattr(obj, n) for n in tiles},
+                lambda n, on: setattr(obj, n, on), lambda n: label_for(n).title(), "{}"))
+        card = None
+        for name in (n for n in names if n not in tiles):
+            tp, value = hints[name], getattr(obj, name)
             origin = get_origin(tp)
-            # Nested groups and lists get their own cards after the simple rows.
-            if dataclasses.is_dataclass(value) or origin is dict or (
-                    origin is list and dataclasses.is_dataclass(get_args(tp)[0])):
-                later.append((f.name, tp, value))
-                continue
-            if not first:
-                tk.Frame(card, bg=T.BORDER, height=1).pack(fill="x", padx=16)
-            first = False
-            self._row(card, obj, f.name, tp, value)
-        if first:
-            card.destroy()
-        for name, tp, value in later:
-            origin = get_origin(tp)
-            if dataclasses.is_dataclass(value):
-                self._section(parent, value, label_for(name))
+            wide = None
+            if origin is dict and value and all(isinstance(v, bool) for v in value.values()):
+                wide = self._tiles(value, value.__setitem__, nice, name + ".{}")
             elif origin is dict:
-                self._dict(parent, obj, name, value)
-            else:
-                ListEditor(parent, obj, name, get_args(tp)[0], self).frame.pack(fill="x")
+                wide = self._numbers(value, name)
+            elif origin is list and dataclasses.is_dataclass(get_args(tp)[0]):
+                wide = ListEditor(obj, name, get_args(tp)[0], self)
+            elif _for(MANY, type(obj), name):
+                wide = self._many(obj, name, tp, value)
+            if wide is None:
+                if card is None:
+                    card = W.frame()
+                    inside = W.column(card)
+                    if box.count() and not (title and box.count() <= 4 and not tiles
+                                            and self._only_heads(box)):
+                        box.addSpacing(10)
+                    box.addWidget(card)
+                else:
+                    inside.addLayout(W.row(None, W.line(), margins=(16, 0, 16, 0)))
+                inside.addWidget(self._row(obj, name, tp, value))
+                continue
+            card = None
+            if isinstance(wide, W.Chips) and len(wide.options) > 12:    # out of the way
+                fold = W.Fold(label_for(name), _picked(wide.value()))
+                wide.changed.connect(lambda v, fold=fold: fold.put(_picked(v)))
+                fold.box.addWidget(wide)
+                box.addSpacing(8)
+                box.addWidget(fold)
+                self.rows[name], self.folds[name] = fold, fold
+                continue
+            if len(names) > 1 or not title:
+                if not self._only_heads(box):
+                    box.addSpacing(16)
+                if names.index(name) or not title or isinstance(wide, ListEditor):
+                    box.addWidget(W.label(label_for(name), "strong"))
+                    text = help_for(type(obj), name)
+                    if text:
+                        box.addWidget(W.label(text, "small", wrap=True))
+                    box.addSpacing(8)
+            self.rows[name] = wide
+            box.addWidget(wide)
 
-    def _row(self, card, obj, name: str, tp, value) -> None:
-        row = tk.Frame(card, bg=T.CARD, padx=16, pady=10)
-        row.pack(fill="x")
-        text = tk.Frame(row, bg=T.CARD)
-        text.pack(side="left", fill="x", expand=True)
-        W.label(text, label_for(name), font=T.F.bold).pack(fill="x")
-        desc = descriptions(type(obj)).get(name)
+    @staticmethod
+    def _only_heads(box) -> bool:
+        return all(not box.itemAt(i).widget() or box.itemAt(i).widget().property("role")
+                   for i in range(box.count()))
+
+    def _row(self, obj, name: str, tp, value) -> QWidget:
+        holder = QWidget()
+        text = W.column(None, W.label(label_for(name, type(obj)), "strong"), gap=1)
+        desc = help_for(type(obj), name)
         if desc:
-            W.label(text, desc, font=T.F.small, fg=T.MUTED, wraplength=440).pack(fill="x")
-        holder = tk.Frame(row, bg=T.CARD)
-        holder.pack(side="right", padx=(16, 0))
-        self._control(holder, obj, name, tp, value)
+            text.addWidget(W.label(desc, "small", wrap=True))
+        control = self._control(obj, name, tp, value)
+        control.setAccessibleName(label_for(name, type(obj)))
+        line = W.row(holder, gap=24, margins=(16, 12, 16, 12))
+        line.addLayout(text, 1)
+        line.addWidget(control)
+        self.rows[name] = holder
+        return holder
 
-    def _control(self, holder, obj, name, tp, value) -> None:
+    def _control(self, obj, name: str, tp, value) -> QWidget:
         origin = get_origin(tp)
         if tp is bool:
-            var = tk.BooleanVar(value=value)
-            W.Toggle(holder, var).pack()
-            self.getters.append(lambda o=obj, n=name, v=var: setattr(o, n, bool(v.get())))
-            return
+            w = W.Toggle(value)
+            w.changed.connect(self.on_change)
+            self.getters.append(lambda: setattr(obj, name, w.value()))
+            return w
+        if type(obj).__name__ == "HotkeySettings":
+            w = W.KeyPicker(value)
+            w.changed.connect(self.on_change)
+            self.getters.append(lambda: setattr(obj, name, w.value()))
+            return w
+        width, unit = 250, None
         if origin is list:
             text, conv = ", ".join(map(str, value)), (
                 lambda s: [v.strip() for v in s.split(",") if v.strip()])
-            width = 34
         elif origin is tuple:
             types = [type(v) for v in value]
-            text = ", ".join(map(str, value))
-            conv = (lambda s, types=types: tuple(
-                int(round(float(v))) if t is int else float(v)
-                for t, v in zip(types, s.split(","))))
-            width = 12
-        else:
-            conv = {int: int, float: float}.get(tp, str)
-            text = str(value)
-            width = 10 if tp in (int, float) else 34
-        var = tk.StringVar(value=text)
-        options = choices_for(type(obj), name)
-        if options and len(options) <= 4:
-            W.Segmented(holder, var, [(o, o.title() if o.isalpha() else o) for o in options]).pack()
-        elif options:
-            W.combo(holder, var, options).pack()
-        else:
-            W.entry(holder, var, width=width, secret="token" in name).pack(ipady=4)
+            text, width = ", ".join(map(str, value)), 110
 
-        def get(o=obj, n=name, v=var, c=conv):
+            def conv(s: str) -> tuple:
+                parts = s.split(",")
+                if len(parts) != len(types):
+                    raise ValueError(s)
+                return tuple(int(round(float(v))) if t is int else float(v)
+                             for t, v in zip(types, parts))
+        elif tp in (int, float):
+            text, unit, conv = f"{value:g}" if tp is float else str(value), unit_for(name), tp
+            width = 86 + 7 * len(unit)
+        else:
+            text, conv = str(value), str
+        options = _for(CHOICES, type(obj), name)
+        if options:
+            pairs = [(o, option(o)) for o in options]
+            w = (W.Segmented if len(options) <= 4 else W.Select)(text, pairs)
+            w.changed.connect(self.on_change)
+        else:
+            w = W.Entry(text, width, unit, secret="token" in name, hint=HINTS.get(name, ""))
+            w.textEdited.connect(self.on_change)
+
+        def get() -> None:
             try:
-                setattr(o, n, c(v.get()))
+                setattr(obj, name, conv(w.value().strip()))
             except ValueError:
-                raise ValueError(f"'{v.get()}' isn't a valid value for "
-                                 f"{label_for(n).lower()}.") from None
+                if isinstance(w, W.Entry):
+                    w.set_bad(True)
+                raise ValueError(f"“{w.value()}” isn't a valid value for "
+                                 f"{label_for(name).lower()}.") from None
+            if isinstance(w, W.Entry):
+                w.set_bad(False)
         self.getters.append(get)
+        return w
 
-    def _dict(self, parent, obj, name, value: dict) -> None:
-        W.label(parent, label_for(name), font=T.F.h2).pack(fill="x", pady=(8, 8))
-        card = W.Card(parent, padding=12)
-        card.pack(fill="x", pady=(0, 14))
-        cols = 3
-        for c in range(cols):
-            card.columnconfigure(c, weight=1, uniform="d")
-        for i, (k, v) in enumerate(value.items()):
-            cell = tk.Frame(card, bg=T.CARD, padx=6, pady=6)
-            cell.grid(row=i // cols, column=i % cols, sticky="ew")
-            if isinstance(v, bool):
-                var = tk.BooleanVar(value=v)
-                W.Toggle(cell, var).pack(side="left")
-                W.label(cell, k.capitalize()).pack(side="left", padx=(8, 0))
-                self.getters.append(lambda d=value, k=k, var=var: d.__setitem__(k, bool(var.get())))
-            else:
-                svar = tk.StringVar(value=str(v))
-                W.label(cell, k.capitalize()).pack(side="left")
-                W.entry(cell, svar, width=6).pack(side="right", ipady=3)
+    def _tiles(self, values: dict[str, bool], put: Callable[[str, bool], None],
+               text: Callable[[str], str], key: str) -> QWidget:
+        tiles = {k: W.Tile(text(k), v) for k, v in values.items()}
+        for k, t in tiles.items():
+            t.changed.connect(self.on_change)
+            self.rows[key.format(k)] = t
+            self.getters.append(lambda k=k, t=t: put(k, t.value()))
+        return W.TileGrid(tiles.values(), 200)
 
-                def get(d=value, k=k, var=svar):
-                    try:
-                        d[k] = int(var.get())
-                    except ValueError:
-                        raise ValueError(f"'{var.get()}' isn't a whole number ({k}).") from None
-                self.getters.append(get)
+    def _many(self, obj, name: str, tp, value) -> QWidget:
+        chosen = value if isinstance(value, list) else [
+            v.strip() for v in value.split(",") if v.strip()]
+        w = W.Chips(chosen, _for(MANY, type(obj), name), nice)
+        w.changed.connect(self.on_change)
+        self.getters.append(lambda: setattr(
+            obj, name, w.value() if isinstance(value, list) else ", ".join(w.value())))
+        return w
+
+    def _numbers(self, values: dict[str, int], name: str) -> QWidget:
+        cells = []
+        for k, v in values.items():
+            cell = W.frame("inset")
+            cell.setFixedHeight(48)
+            box = W.Entry(str(v), 64, "")
+            box.setAccessibleName(k)
+            box.textEdited.connect(self.on_change)
+            W.row(cell, W.label(nice(k)), None, box, margins=(12, 0, 7, 0))
+            cells.append(cell)
+            self.rows[f"{name}.{k}"] = cell
+
+            def get(k=k, box=box) -> None:
+                try:
+                    values[k] = int(box.text())
+                    box.set_bad(False)
+                except ValueError:
+                    box.set_bad(True)
+                    raise ValueError(f"“{box.text()}” isn't a whole number ({k}).") from None
+            self.getters.append(get)
+        grid = W.TileGrid(cells, 200)
+        for c in cells:
+            c.sizeHint = lambda: W.QSize(200, 48)
+        return grid
 
     def commit(self) -> None:
         for get in list(self.getters):
             get()
 
+    def reveal(self, key: str, scroll: W.Scroll) -> None:
+        """Scroll to a setting and light it up for a moment."""
+        w = self.rows.get(key) or self.rows.get(key.split(".")[0])
+        if w is None:
+            return
+        fold = self.folds.get(key)
+        if fold is not None:
+            fold.open()
+        QTimer.singleShot(60, lambda: (scroll.show_widget(w, 120), Flash(w)))
 
-class ListEditor:
-    """Edits a list of dataclasses (planters, hotbar slots) as cards."""
 
-    def __init__(self, parent, owner, attr: str, item_type: type, form: Form,
-                 title: str | None = None):
+class Flash(QWidget):
+    """A honey-coloured glow over a widget that fades away."""
+
+    def __init__(self, over: QWidget):
+        super().__init__(over)
+        self.setAttribute(W.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setGeometry(over.rect())
+        self.show()
+        self.glow = W.Glide(self, 1, ms=1600)
+        self.glow.finished.connect(self.deleteLater)
+        self.glow.to(0)
+
+    def paintEvent(self, _event) -> None:
+        p = W._painter(self)
+        p.setPen(W.QPen(T.color(T.C.honey, self.glow.at), 2))
+        p.setBrush(T.color(T.C.honey, 0.16 * self.glow.at))
+        p.drawRoundedRect(W.QRectF(self.rect()).adjusted(2, 2, -2, -2), 10, 10)
+
+
+class ListEditor(QWidget):
+    """Edits a list of small dataclasses (hotbar slots, blender items), one a line."""
+
+    NAMES = {"HotbarSlot": "slot", "BlenderSlot": "item", "ShrineSlot": "item"}
+
+    def __init__(self, owner, attr: str, item_type: type, form: Form):
+        super().__init__()
         self.owner, self.attr, self.item_type, self.form = owner, attr, item_type, form
-        self.frame = tk.Frame(parent, bg=T.BG)
-        head = tk.Frame(self.frame, bg=T.BG)
-        head.pack(fill="x", pady=(8, 8))
-        W.label(head, title or label_for(attr), font=T.F.h2).pack(side="left")
-        W.Button(head, "+ Add", self.add).pack(side="right")
-        self.inner = tk.Frame(self.frame, bg=T.BG)
-        self.inner.pack(fill="x")
-        self.forms: list[Form] = []
+        self.getters: list[Callable[[], None]] = []
+        self.lines = QWidget()
+        self.box = W.column(self.lines, gap=8)
+        what = self.NAMES.get(item_type.__name__, "one")
+        add = W.Button(f"Add {'an' if what[0] in 'aeiou' else 'a'} {what}", self.add, icon="plus",
+                       small=True)
+        W.column(self, self.lines, W.row(None, add, None), gap=8)
         form.getters.append(self.commit)
-        self.render()
+        self.render_lines()
 
-    def render(self) -> None:
-        for child in self.inner.winfo_children():
-            child.destroy()
-        self.forms = []
-        for i, item in enumerate(getattr(self.owner, self.attr)):
-            box = tk.Frame(self.inner, bg=T.BG)
-            box.pack(fill="x")
-            head = tk.Frame(box, bg=T.BG)
-            head.pack(fill="x")
-            W.caps(head, f"#{i + 1}").pack(side="left")
-            W.Button(head, "Remove", lambda i=i: self.remove(i), kind="ghost",
-                     padx=6, pady=2).pack(side="right")
-            sub = Form(box, item)
-            sub.frame.pack(fill="x")
-            self.forms.append(sub)
+    def render_lines(self) -> None:
+        W.clear(self.box)
+        items = getattr(self.owner, self.attr)
+        self.lines.setVisible(bool(items))
+        # Each line is a form of its own, but shares our way of hearing of changes.
+        self.getters = []
+        for i, item in enumerate(items):
+            card = W.frame()
+            cells = W.row(card, gap=18, margins=(16, 10, 10, 12))
+            hints = get_type_hints(self.item_type)
+            before = len(self.form.getters)
+            for f in dataclasses.fields(self.item_type):
+                control = self.form._control(item, f.name, hints[f.name], getattr(item, f.name))
+                name = SHORT.get(f.name, label_for(f.name))
+                control.setAccessibleName(name)
+                if isinstance(control, W.Entry) and f.name in ("slot", "amount", "repeat"):
+                    control.setFixedWidth(64)
+                if isinstance(control, W.Entry) and f.name == "name":
+                    control.setFixedWidth(150)
+                    control.setPlaceholderText("What's in it")
+                cells.addLayout(W.column(None, W.label(name, "small"), None, control, None, gap=3))
+            self.getters += self.form.getters[before:]
+            del self.form.getters[before:]
+            cells.addStretch(1)
+            cells.addWidget(W.Button("", lambda i=i: self.remove(i), "ghost", "trash-2",
+                                     small=True, tip="Remove"))
+            self.box.addWidget(card)
 
     def commit(self) -> None:
-        for f in self.forms:
-            f.commit()
+        for get in self.getters:
+            get()
 
     def add(self) -> None:
         self.commit()
         getattr(self.owner, self.attr).append(self.item_type())
-        self.render()
+        self.render_lines()
+        self.form.on_change()
 
     def remove(self, i: int) -> None:
         self.commit()
         del getattr(self.owner, self.attr)[i]
-        self.render()
+        self.render_lines()
+        self.form.on_change()
 
 
-class ListForm:
+SHORT = {"every_seconds": "Every", "only_while_gathering": "Only in a field", "name": "Name",
+         "repeat": "Times (0: keep going)", "enabled": "On", "item": "Item"}
+
+
+class ListForm(Form):
     """A page that is only a list editor (the hotbar)."""
 
-    def __init__(self, parent, owner, attr: str):
-        self.getters: list[Callable[[], None]] = []
-        self.frame = tk.Frame(parent, bg=T.BG)
-        item_type = get_args(get_type_hints(type(owner))[attr])[0]
-        ListEditor(self.frame, owner, attr, item_type, self, title="Slots").frame.pack(fill="x")
-
-    def commit(self) -> None:
-        for get in list(self.getters):
-            get()
-
+    def __init__(self, owner, attr: str, on_change: Callable[[], None]):
+        self.on_change = on_change
+        self.getters, self.rows, self.folds, self.sections = [], {}, {}, []
+        self.widget = ListEditor(owner, attr, get_args(get_type_hints(type(owner))[attr])[0], self)
