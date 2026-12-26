@@ -147,6 +147,7 @@ HELP = {
     "auto_tune": "Compares the AI's styles on your fields, by the honey they make.",
     "backend": "Auto is right unless the macro can't see the game.",
     "backpack_offset": "Pixels right of the middle, and down.",
+    "balloons": "On a blue hive, gather near the balloons in the field.",
     "blooms": "Pop the blooms in the field and catch their petals.",
     "bot_token": "To control the macro from Discord. Leave empty for no bot.",
     "boss_baby_love": "Up to 30 s before the King Beetle and Tunnel Bear, for more loot.",
@@ -243,7 +244,7 @@ GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
                              "disable_gathering"]),
         (ADVANCED, "", ["stuck_timeout", "field_guard_seconds"])],
     "AIGatherSettings": [
-        ("How it moves", "", ["style", "overview", "precise", "blooms", "lobs", "coin_detours",
+        ("How it moves", "", ["style", "overview", "precise", "blooms", "lobs", "balloons", "coin_detours",
                               "dodge_crab"]),
         ("Tokens", "", ["color_priorities", "min_priority", "full_bag_detour", "token_priority"]),
         ("Hop style", "Only used when the style is Hop.",

@@ -234,7 +234,37 @@ class OnnxTokenDetector(TokenDetector):
             name = name.lower()
             tokens.append(Token(x + bw // 2, y + bh // 2, max(bw, bh) // 2,
                                 "generic" if name == "other" else name, scores[i]))
-        return tokens
+        return look_again(frame, tokens)
+
+
+# Colours (HSV) that tell some of the tokens the model has no name for.
+YELLOW = (24, 130, 90), (34, 255, 255)          # the coin of Inflate Balloons
+DEEP_BLUE = (111, 185, 40), (124, 255, 255)     # ... and the balloon on it
+FROG_GREEN = (48, 50, 150), (66, 175, 255)      # a frog's back, seen from above
+
+
+def look_again(frame: np.ndarray, tokens: list[Token]) -> list[Token]:
+    """Name the Inflate Balloons tokens among the generic ones, and leave out
+    the frogs. Of ten generic ones on a blue hive (live, Dec 25) one was the
+    first and three were the second. Of 334 on a white hive none was either:
+    at most 0.15 yellow, 0.03 deep blue and 0.56 frog green."""
+    out = []
+    for t in tokens:
+        cut = frame[max(0, t.y - t.radius):t.y + t.radius, max(0, t.x - t.radius):t.x + t.radius]
+        if t.kind == "generic" and cut.size:
+            hsv = cv2.cvtColor(cv2.resize(cut, (48, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2HSV)
+            yellow, blue, frog = (float((cv2.inRange(hsv, *c)[_COIN] > 0).mean())
+                                  for c in (YELLOW, DEEP_BLUE, FROG_GREEN))
+            if frog > 0.75:
+                continue
+            if yellow > 0.25 and blue > 0.07:
+                # Sure, so that it keeps its name while it spins and shows its edge.
+                t = Token(t.x, t.y, t.radius, "inflate balloons", 1.0)
+        out.append(t)
+    return out
+
+
+_COIN = np.hypot(*(np.mgrid[:48, :48] - 23.5)) < 23     # the part of a cut-out that's the coin
 
 
 class CoinTokenDetector(TokenDetector):
@@ -341,8 +371,11 @@ HIVE_PRIORITY: dict[str, dict[str, int]] = {
     # "generic" is every token the finder has no name for: on a blue hive mostly
     # Inflate Balloons, Summon Frog and Blue Pulse, which fill the balloons and
     # make bubbles. Boosters pick up every one of the first (bssmeta.org, Dec 2026).
-    # Not above boosts and haste: some of them are no such thing.
-    "blue": {"blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20, "generic": 60},
+    # Not above boosts and haste: some of them are no such thing. Those we can
+    # tell to be Inflate Balloons (look_again) come before anything but links,
+    # what flies, and Baby Love.
+    "blue": {"inflate balloons": 130, "blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20,
+             "generic": 60},
     "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
     "mixed": {"coconut": 90, "bubble": 50, "flame": 45},
 }

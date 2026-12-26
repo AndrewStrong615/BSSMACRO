@@ -103,6 +103,8 @@ class World:
     ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
     ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
     ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
+    balloons: int = 0               # blue ones over the field at a time, each for half a minute
+    strays: float = 0.0             # orange rings a minute that aren't ours: nothing comes of them
     # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
     blooms: float = 0.0             # first blooms a minute; each that pops grows the next
     lobs: float = 0.0               # share of the tokens taken that lob another one
@@ -160,6 +162,8 @@ class Score:
     full_sets: int = 0              # ... and we were on all three: a stack of Precision
     marks: int = 0                  # ... and only on the purple one: a Precise Mark
     rings: int = 0                  # rings we were on
+    shade: float = 0.0              # seconds by a balloon, times how many (three count at most)
+    strays: int = 0                 # ... and those that weren't ours
     stack_seconds: float = 0.0      # stacks of Precision times how long we had them
     ten_seconds: float = 0.0        # seconds with all ten
     blooms: int = 0                 # that stood in the field

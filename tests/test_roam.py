@@ -1113,6 +1113,20 @@ def test_a_part_of_the_field_left_for_long_pulls_us_there():
     assert r.roamed and max(r.roamed) < 0.5     # we never got round much
 
 
+def test_of_the_parts_left_long_one_with_balloons_pulls_more():
+    clock = [0.0]
+    r = _walker(clock)
+    r._speed = lambda: 33.0
+    while clock[0] < 45.0:
+        r.lately.append((clock[0], 0.0, 0.0))
+        clock[0] += 0.5
+    plain = r._pull((0.0, 0.0))
+    r.away, r.part = None, -math.inf
+    r.balloons = [(-40.0, -40.0, clock[0]), (-36.0, -44.0, clock[0])]
+    assert r._pull((0.0, 0.0)) > plain
+    assert r._by_balloons(r.away.x, r.away.z) == 2
+
+
 def test_walking_in_from_beside_the_field_is_no_step_off_it(caplog):
     from types import SimpleNamespace
 

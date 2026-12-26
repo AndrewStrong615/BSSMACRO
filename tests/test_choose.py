@@ -400,3 +400,34 @@ def test_focus_is_worth_it_until_ten_stacks_and_again_before_they_run_out():
 def test_a_boost_is_for_flowers_of_its_colour():
     assert Buffs("white").enough("red boost", 0.0) and Buffs("red").enough("blue boost", 0.0)
     assert not Buffs("red").enough("red boost", 0.0) and not Buffs("mixed").enough("red boost", 0.0)
+
+
+def test_rings_that_never_give_a_stack_are_left_alone():
+    """On a blue hive without a Precise Bee we ran to 584 of them in an evening (live, Dec 25)."""
+    p, now = Precision(), 100.0
+    for _ in range(p.NOT_OURS):
+        assert p.ours(now)
+        now = _run(p, RINGS[:1], now) + 3.0
+    assert not p.ours(now)
+    p.due = now                         # we did pick up a Target Practice token
+    assert p.ours(now + 1) and not p.ours(now + 10)
+    p.bar(1, 60.0, now + 11)            # and the buff bar shows it was ours
+    assert p.ours(now + 12)
+
+
+def test_a_new_trip_tries_the_rings_again():
+    p, now = Precision(), 100.0
+    for _ in range(p.NOT_OURS):
+        now = _run(p, RINGS[:1], now) + 3.0
+    p.new_trip()
+    for _ in range(p.AGAIN):
+        assert p.ours(now)
+        now = _run(p, RINGS[:1], now) + 3.0
+    assert not p.ours(now)
+
+
+def test_our_own_rings_are_never_given_up():
+    p, now = Precision(), 100.0
+    for n in range(3 * p.NOT_OURS):
+        now = _run(p, RINGS if n % 6 == 0 else RINGS[:1], now) + 3.0
+        assert p.ours(now)
