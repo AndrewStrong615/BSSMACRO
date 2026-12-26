@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Honeywise Macro for Windows</title>
-<meta name="claude:search" content="Download page for Honeywise Macro, a free Windows macro for the Roblox game Bee Swarm Simulator. Has the download button, what the macro does, how to set it up, and answers about safety, updates and removing it. Dark green with a field of blue, red and white flowers and honey yellow.">
+<meta name="claude:search" content="Download page for Honeywise Macro, a free Windows macro for the Roblox game Bee Swarm Simulator. Opens with an animated field of flowers where a small character walks from token to token, explains with drawings what the macro does, and has a planter planner to try. Dark green with blue, red and white flowers and honey yellow.">
 <meta name="description" content="A free, open source macro for Bee Swarm Simulator on Roblox. It gathers pollen, makes honey and does the rounds while you're away.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.png">
@@ -21,21 +21,39 @@ p{margin:0}a{color:inherit}img{display:block;max-width:100%}
 nav{display:flex;align-items:center;gap:6px 26px;padding-block:18px;flex-wrap:wrap}
 nav b{display:flex;align-items:center;gap:10px;font:700 20px "Bricolage Grotesque","Segoe UI",sans-serif;margin-right:auto}
 nav a{text-decoration:none;color:var(--soft);padding-block:10px}nav a:hover{color:var(--ink)}
-.hero{position:relative;isolation:isolate}
-.hero canvas{position:absolute;inset:auto 0 0;width:100%;height:46%;z-index:-1}
-.top{display:grid;justify-items:center;text-align:center;gap:20px;padding:clamp(28px,5vw,64px) 0 clamp(32px,4vw,52px)}
-.top p{max-width:56ch;color:var(--soft);font-size:19px}
-.get{display:inline-flex;align-items:center;gap:12px;background:var(--honey);color:var(--dark);font-weight:600;font-size:19px;text-decoration:none;padding:16px 28px;border-radius:14px;box-shadow:0 5px 0 #b27c00;transition:transform .12s,box-shadow .12s}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:#0f1a13;border-radius:12px;padding:4px}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px}
+.seg button{flex:1 1 auto;padding:6px 14px;border-radius:9px;color:var(--soft)}.seg button:hover{color:var(--ink)}
+.seg [aria-pressed=true]{background:#2e4836;color:var(--ink);font-weight:600}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 56px;align-items:end;padding:clamp(16px,2.6vw,34px) 0 28px}
+.top p{color:var(--soft);font-size:18px;margin-bottom:18px}.get{display:inline-flex;align-items:center;gap:12px;background:var(--honey);color:var(--dark);font-weight:600;font-size:19px;text-decoration:none;padding:16px 28px;border-radius:14px;box-shadow:0 5px 0 #b27c00;transition:transform .12s,box-shadow .12s}
 .get:hover{background:#ffcf5c}.get:active{transform:translateY(4px);box-shadow:0 1px 0 #b27c00}
-.top small{color:var(--soft);font-size:15px}
-.shot{width:min(980px,100% - 40px);margin-inline:auto;padding-bottom:clamp(36px,6vw,80px)}
-.shot img{width:100%;height:auto;border-radius:14px;border:1px solid #3a4a3d;box-shadow:0 30px 60px #0009}
+.top small{display:block;color:var(--soft);font-size:15px;margin-top:14px}
+.stage{position:relative;height:clamp(330px,42vw,580px);background:#1b3823}.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#run{position:absolute;right:max(16px,calc(50% - 580px));bottom:16px;width:48px;height:48px;border-radius:50%;background:#101c14;display:grid;place-items:center}#run:hover{background:#2e4836}
+.tell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#16271c}section.tell{padding:0}
+.tell>img{width:100%;height:100%;min-height:440px;object-fit:cover}
+.tell div{display:grid;padding:clamp(32px,5vw,72px);max-width:660px;align-content:center;gap:16px}.tell div:first-child{justify-self:end}.tell p{color:#c9d8c7;font-size:18px;max-width:52ch}
+section.first{padding-block:clamp(36px,5vw,64px)}.first .head{margin-bottom:0}
+.fine{font-size:15px;color:var(--soft);margin-top:14px;max-width:80ch}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px 56px;align-items:end;margin-bottom:34px}.head p{color:var(--lead,var(--soft));max-width:62ch}
+.grow{background:var(--field);--lead:#c9d8c7}
+.own{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:8px}
+.own button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:12px;background:#142a1b;border:1.5px solid transparent;text-align:left}
+.own button:hover{background:#19331f}.own [aria-pressed=true]{background:#3b3516;border-color:#a37c1f}
+.hex{width:22px;height:24px;flex:none;background:#35523d;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
+[aria-pressed=true] .hex{background:var(--honey)}[aria-pressed=true] .hex::after{content:"";width:9px;height:5px;border:solid var(--dark);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px 48px;margin-top:36px}
+.plan h3{margin-bottom:14px}.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0}.goal output{font-variant-numeric:tabular-nums;font-weight:600}
+.goal small{grid-column:1/-1;color:#c9d8c7;font-size:15px}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--c,var(--honey));cursor:pointer}
+.lane{position:relative;height:64px;background:#142a1b;border-radius:12px;margin-bottom:8px;overflow:hidden}
+.lane div{position:absolute;inset-block:0;padding:9px 0 0 10px;border-radius:12px;border-right:3px solid var(--field);color:#10170f;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden}
+.lane b{display:block;font-size:15px}
+.hours{display:flex;justify-content:space-between;color:#c9d8c7;font-size:14px}
+.app img{width:100%;height:auto;border-radius:14px;border:1px solid #3a4a3d}
 section{padding-block:clamp(48px,7vw,92px)}
-.does{background:var(--field)}
-.does .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:36px 56px}
-.does ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:30px 40px}
-.does li p{color:#c9d8c7;margin-top:6px}
-.does .lead{color:#c9d8c7;margin-top:16px}
 .how{background:var(--honey);color:var(--dark)}
 .how ol{margin:36px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:32px 36px}
 .how li{counter-increment:n}
@@ -51,39 +69,57 @@ summary::after{content:"";position:absolute;right:8px;top:25px;width:9px;height:
 details p{color:var(--soft);padding-bottom:20px;max-width:66ch}details p a{color:var(--honey)}
 footer{background:#0b140e;color:var(--soft);padding-block:36px;font-size:15px}
 footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-between}footer p{max-width:70ch}
-@media(max-width:760px){.does .in,.ask .in{grid-template-columns:minmax(0,1fr)}nav b{width:100%}.hero canvas{height:34%}}
+@media(max-width:860px){.top,.head,.plan,.ask .in,.tell{grid-template-columns:minmax(0,1fr)}.top{align-items:start}nav b{width:100%}nav{gap:0 20px}.tell>img{min-height:0;aspect-ratio:18/13;order:-1}.tell div{padding:28px 20px 48px;max-width:none}.tell div:first-child{justify-self:start}}
+@media(max-width:600px){nav .x{display:none}.in{width:calc(100% - 32px)}.own{grid-template-columns:repeat(2,minmax(0,1fr))}.own button{padding-inline:10px;line-height:1.2}.tell div{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <header class="hero">
-  <canvas id="field" aria-hidden="true"></canvas>
   <nav class="in"><b><img src="icon.png" width="32" height="32" alt="">Honeywise Macro</b>
-    <a href="#does">What it does</a><a href="#setup">Set it up</a><a href="#questions">Questions</a>
-    <a href="https://github.com/AndrewStrong615/BSSMACRO">Source code</a></nav>
+    <a class="x" href="#does">What it does</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a></nav>
   <div class="top in">
     <h1>A macro that plays Bee Swarm Simulator while you're away</h1>
-    <p>It walks to your fields, goes for the best tokens, turns the pollen into honey and starts again.</p>
-    <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
-      Download for Windows</a>
-    <small>Free and open source, for Windows 10 and 11 (64-bit)</small>
+    <div>
+      <p>It gathers the pollen, makes the honey and goes round your stops, for as long as you leave it on.</p>
+      <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+        Download for Windows</a>
+      <small>Free and open source, for Windows 10 and 11 (64-bit)</small>
+    </div>
   </div>
-  <div class="shot"><img src="app.webp" width="1700" height="1157" alt="The Honeywise Macro window on its Gather page, set to gather in Pine Tree, then Strawberry, then Sunflower."></div>
+  <div class="stage"><canvas id="field" role="img" aria-label="A field of flowers seen from above. A small character with five bees walks from token to token."></canvas>
+    <button id="run" type="button"></button></div>
 </header>
 
-<section class="does" id="does"><div class="in">
-  <div><h2>What it does</h2><p class="lead">You pick what's on. It works from the first field to the last, then goes round again.</p></div>
-  <ul>
-    <li><h3>Gathers with AI</h3><p>It sees the tokens on screen and picks every step itself, in any of 17 fields.</p></li>
-    <li><h3>Makes honey</h3><p>When your bag is full it goes back to your hive and converts, balloon included.</p></li>
-    <li><h3>Makes the rounds</h3><p>Wealth Clock, dispensers, field boosters and memory match, each when it's ready.</p></li>
-    <li><h3>Fights</h3><p>Bug runs, King Beetle, Tunnel Bear, Mondo Chick and more.</p></li>
-    <li><h3>Grows planters</h3><p>Set how much of each nectar you want and it plans what to plant where.</p></li>
-    <li><h3>Follows quests</h3><p>Polar, Brown and Black Bear, Bucko, Riley and Honey Bee. New, so still a bit rough.</p></li>
-    <li><h3>Reconnects</h3><p>If Roblox drops you, it joins again and claims a hive.</p></li>
-    <li><h3>Tells you on Discord</h3><p>An hourly report, and a message when something goes wrong.</p></li>
-  </ul>
+<section class="first" id="does"><div class="in head">
+  <h2>It sees the tokens and plans its way</h2>
+  <p>The macro looks at your screen, finds the tokens your bees drop, and works out the best way round them: the good ones first, the cheap ones when they're on the way. It does that in any of the game's 17 fields. The animation above follows the same rules.</p>
+</div></section>
+
+<section class="tell"><img src="honey.svg" width="720" height="520" alt="A character with a full backpack stands at a beehive, a blue balloon beside them.">
+  <div><h2>Then it makes the honey</h2><p>When your bag is full, it walks back to your hive and turns the pollen into honey, balloon included. Once that's done it heads for the next field on your list.</p></div></section>
+<section class="tell"><div><h2>Between trips it does the rounds</h2><p>The Wealth Clock, dispensers, field boosters and memory matches each have their own timer. The macro keeps track and goes when one is ready. It can fight bugs and bosses too, like the King Beetle and Mondo Chick. You choose what's on.</p></div>
+  <img src="rounds.svg" width="720" height="520" loading="lazy" alt="A path past a Wealth Clock, a blueberry dispenser and a ladybug."></section>
+<section class="tell"><img src="quests.svg" width="720" height="520" loading="lazy" alt="Polar Bear beside a quest with four things to do, the first one done.">
+  <div><h2>It can do your quests</h2><p>It reads your quest log, gathers in the fields a quest asks for, beats the bugs, and hands it in for the next one. It knows the quests of Polar, Black and Brown Bear, Bucko, Riley and Honey Bee. This part is new, so expect some rough edges.</p></div></section>
+<section class="tell"><div><h2>You can leave it alone</h2><p>If Roblox drops you, it joins again and claims a hive. Connect it to Discord and it reports every hour, tells you when something goes wrong, and listens to you: ask for a screenshot, pause it, or send it to another field.</p></div>
+  <img src="discord.svg" width="720" height="520" loading="lazy" alt="A phone with a Discord chat. The macro says it is reconnecting, then answers with a screenshot."></section>
+
+<section class="grow" id="planters"><div class="in">
+  <div class="head"><h2>It plans your planters</h2>
+    <p>Tell it which planters you own and how much of each nectar you want. It works out what to plant where, and when to pick it up. Try it: this is the same plan the app makes.</p></div>
+  <div class="own" id="own" role="group" aria-label="Planters you own"></div>
+  <div class="plan">
+    <div><div class="row"><h3>Nectar goals</h3><div class="seg" id="preset" role="group" aria-label="Start from the goals for a hive"></div></div><div id="goals"></div></div>
+    <div><h3>The next 24 hours</h3><div id="lanes"></div><div class="hours"><span>Now</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
+      <p class="fine" id="advice"></p></div>
+  </div>
+</div></section>
+
+<section class="app"><div class="in">
+  <div class="head"><h2>You set it all in one window</h2><p>Every part has its own page. Until you switch on more, it gathers, makes honey and visits the Wealth Clock.</p></div>
+  <img src="app.webp" width="1700" height="1157" loading="lazy" alt="The Honeywise Macro window on its Gather page, set to gather in Pine Tree, then Strawberry, then Sunflower.">
 </div></section>
 
 <section class="how" id="setup"><div class="in">
@@ -113,44 +149,282 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
   <p>Not made by or connected to Roblox, Onett or Bee Swarm Simulator.</p>
 </div></footer>
 
+<script type="application/json" id="data">{"priority":{"target practice":200,"precise mark":200,"token link":150,"blue boost":100,"red boost":100,"bear morph":99,"focus":95,"haste":90,"coconut":90,"inspire":110,"baby love":140,"melody":120,"bomb":60,"bubble":50,"lob":145,"petal":142,"bloom":125,"honey":40,"flame":40,"treat":35,"generic":10},"hive":{"red":{"red boost":100,"coconut":90,"flame":70,"bubble":20},"blue":{"blue boost":100,"coconut":90,"bubble":80,"flame":20,"generic":60},"white":{"focus":98,"coconut":90,"bubble":40,"flame":30},"mixed":{"coconut":90,"bubble":50,"flame":45}},"once":{"baby love":30.0,"melody":30.0},"stacks":{"focus":20.0,"haste":20.0,"red boost":15.0,"blue boost":15.0},"planters":["plastic","candy","blue clay","red clay","tacky","pesticide","heat-treated","hydroponic","petal","planter of plenty","paper","ticket"],"grow":{"bamboo":[["hydroponic",1.4,1.375,8.73],["petal",1.5,1.125,12.45],["pesticide",1.0,1.6,6.25],["planter of plenty",1.5,1.0,16.0],["blue clay",1.2,1.1875,5.06],["tacky",1.25,1.0,8.0],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["red clay",1.0,1.0,6.0],["heat-treated",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"blue flower":[["hydroponic",1.4,1.345,8.93],["planter of plenty",1.5,1.0,16.0],["tacky",1.0,1.5,5.34],["blue clay",1.2,1.1725,5.12],["petal",1.0,1.155,12.13],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["red clay",1.0,1.0,6.0],["pesticide",1.0,1.0,10.0],["heat-treated",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"cactus":[["heat-treated",1.4,1.215,9.88],["planter of plenty",1.5,1.0,16.0],["red clay",1.2,1.1075,5.42],["hydroponic",1.0,1.25,9.6],["blue clay",1.0,1.125,5.34],["petal",1.0,1.035,13.53],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["tacky",1.0,1.0,8.0],["pesticide",1.0,1.0,10.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"clover":[["heat-treated",1.4,1.17,10.26],["tacky",1.0,1.5,5.34],["planter of plenty",1.5,1.0,16.0],["red clay",1.2,1.085,5.53],["hydroponic",1.0,1.17,10.57],["petal",1.0,1.16,12.07],["blue clay",1.0,1.085,5.53],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["pesticide",1.0,1.0,10.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"coconut":[["planter of plenty",1.5,1.5,10.67],["candy",1.0,1.5,2.67],["petal",1.0,1.447,9.68],["hydroponic",1.4,1.023,11.74],["blue clay",1.2,1.0115,5.94],["heat-treated",1.0,1.03,11.66],["red clay",1.0,1.015,5.92],["plastic",1.0,1.0,2.0],["tacky",1.0,1.0,8.0],["pesticide",1.0,1.0,10.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"dandelion":[["petal",1.5,1.4235,9.84],["tacky",1.25,1.5,5.33],["planter of plenty",1.5,1.0,16.0],["hydroponic",1.4,1.0485,11.45],["blue clay",1.2,1.02425,5.86],["heat-treated",1.0,1.028,11.68],["red clay",1.0,1.014,5.92],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["pesticide",1.0,1.0,10.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"mountain top":[["planter of plenty",1.5,1.5,10.67],["heat-treated",1.4,1.25,9.6],["red clay",1.2,1.125,5.34],["hydroponic",1.0,1.25,9.6],["blue clay",1.0,1.125,5.34],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["tacky",1.0,1.0,8.0],["pesticide",1.0,1.0,10.0],["petal",1.0,1.0,14.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"mushroom":[["heat-treated",1.4,1.3425,8.94],["tacky",1.0,1.5,5.34],["planter of plenty",1.5,1.0,16.0],["pesticide",1.3,1.0,10.0],["candy",1.2,1.0,4.0],["red clay",1.0,1.17125,5.12],["petal",1.0,1.1575,12.1],["plastic",1.0,1.0,2.0],["blue clay",1.0,1.0,6.0],["hydroponic",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"pepper":[["planter of plenty",1.5,1.5,10.67],["heat-treated",1.4,1.46,8.22],["red clay",1.2,1.23,4.88],["petal",1.0,1.04,13.47],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["blue clay",1.0,1.0,6.0],["tacky",1.0,1.0,8.0],["pesticide",1.0,1.0,10.0],["hydroponic",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"pine tree":[["hydroponic",1.4,1.42,8.46],["petal",1.5,1.08,12.97],["planter of plenty",1.5,1.0,16.0],["blue clay",1.2,1.21,4.96],["tacky",1.25,1.0,8.0],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["red clay",1.0,1.0,6.0],["pesticide",1.0,1.0,10.0],["heat-treated",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"pineapple":[["petal",1.5,1.445,9.69],["candy",1.0,1.5,2.67],["planter of plenty",1.5,1.0,16.0],["pesticide",1.3,1.0,10.0],["tacky",1.25,1.0,8.0],["red clay",1.2,1.015,5.92],["heat-treated",1.0,1.03,11.66],["hydroponic",1.0,1.025,11.71],["blue clay",1.0,1.0125,5.93],["plastic",1.0,1.0,2.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"pumpkin":[["petal",1.5,1.285,10.9],["planter of plenty",1.5,1.0,16.0],["pesticide",1.3,1.0,10.0],["red clay",1.2,1.055,5.69],["tacky",1.25,1.0,8.0],["heat-treated",1.0,1.11,10.82],["hydroponic",1.0,1.105,10.86],["blue clay",1.0,1.0525,5.71],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"rose":[["heat-treated",1.4,1.41,8.52],["planter of plenty",1.5,1.0,16.0],["pesticide",1.3,1.0,10.0],["red clay",1.0,1.205,4.98],["candy",1.2,1.0,4.0],["petal",1.0,1.09,12.85],["plastic",1.0,1.0,2.0],["blue clay",1.0,1.0,6.0],["tacky",1.0,1.0,8.0],["hydroponic",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"spider":[["pesticide",1.3,1.6,6.25],["petal",1.0,1.5,9.33],["planter of plenty",1.5,1.0,16.0],["heat-treated",1.4,1.0,12.0],["candy",1.2,1.0,4.0],["plastic",1.0,1.0,2.0],["blue clay",1.0,1.0,6.0],["red clay",1.0,1.0,6.0],["tacky",1.0,1.0,8.0],["hydroponic",1.0,1.0,12.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"strawberry":[["pesticide",1.0,1.6,6.25],["candy",1.0,1.5,2.67],["planter of plenty",1.5,1.0,16.0],["hydroponic",1.4,1.0,12.0],["heat-treated",1.0,1.345,8.93],["blue clay",1.2,1.0,6.0],["red clay",1.0,1.1725,5.12],["petal",1.0,1.155,12.13],["plastic",1.0,1.0,2.0],["tacky",1.0,1.0,8.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"stump":[["planter of plenty",1.5,1.5,10.67],["heat-treated",1.4,1.03,11.65],["hydroponic",1.0,1.375,8.73],["pesticide",1.3,1.0,10.0],["candy",1.2,1.0,4.0],["blue clay",1.0,1.1875,5.06],["petal",1.0,1.095,12.79],["red clay",1.0,1.015,5.92],["plastic",1.0,1.0,2.0],["tacky",1.0,1.0,8.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]],"sunflower":[["petal",1.5,1.3415,10.44],["tacky",1.25,1.5,5.34],["planter of plenty",1.5,1.0,16.0],["pesticide",1.3,1.0,10.0],["red clay",1.2,1.04175,5.76],["heat-treated",1.0,1.0835,11.08],["hydroponic",1.0,1.075,11.17],["blue clay",1.0,1.0375,5.79],["plastic",1.0,1.0,2.0],["candy",1.0,1.0,4.0],["paper",0.75,1.0,1.0],["ticket",2.0,1.0,2.0]]},"nectars":{"comforting":["dandelion","bamboo","pine tree"],"refreshing":["coconut","strawberry","blue flower"],"satisfying":["pineapple","sunflower","pumpkin"],"motivating":["stump","spider","mushroom","rose"],"invigorating":["pepper","mountain top","clover","cactus"]},"goals":{"blue":[{"comforting":70,"motivating":80,"satisfying":80,"refreshing":80,"invigorating":40},["dandelion","pine tree","spider","rose","sunflower","pineapple","blue flower","strawberry","clover","cactus","pepper"]],"red":[{"invigorating":70,"refreshing":80,"motivating":80,"satisfying":80,"comforting":40},["cactus","pepper","blue flower","strawberry","spider","rose","sunflower","pineapple","pumpkin","dandelion","bamboo","pine tree"]],"white":[{"satisfying":70,"motivating":80,"refreshing":80,"comforting":80,"invigorating":40},["sunflower","pineapple","spider","rose","blue flower","strawberry","dandelion","bamboo","pine tree","clover","cactus","pepper"]]}}</script>
 <script>
 {
-  // A field of flowers, seen from the ground.
-  const c = document.getElementById('field'), g = c.getContext('2d');
-  const colors = ['#5aa8ff', '#5aa8ff', '#5aa8ff', '#f7f4e8', '#f7f4e8', '#ff6b5e'];
-  const draw = () => {
-    const w = c.clientWidth, h = c.clientHeight, s = Math.min(devicePixelRatio || 1, 2);
+  // The numbers come from the macro's code (packaging/page_data.py writes them here).
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const $ = id => document.getElementById(id);
+  const nice = s => s.split(/[ _]/).map(w => /^(of|in)$/.test(w) ? w : w[0].toUpperCase() + w.slice(1)).join(' ');
+  const FLOWER = {blue: '#5aa8ff', red: '#ff6b5e', white: '#f7f4e8'};
+  // Buttons of which one is pressed. Returns a function that presses another.
+  const choice = (box, items, picked, on, label = nice) => {
+    box.innerHTML = items.map(i => `<button type="button" data-v="${i}">${label(i)}</button>`).join('');
+    const show = v => { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.v === v); };
+    box.onclick = e => { const b = e.target.closest('button'); if (b) { show(b.dataset.v); on(b.dataset.v); } };
+    show(picked);
+    return show;
+  };
+
+  // ---------------------------------------------------------------- the field
+  const TOKENS = {
+    'target practice': ['#e2574c', '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/>'],
+    'token link': ['#d98b12', '<rect x="4" y="9" width="9" height="6" rx="3"/><rect x="11" y="9" width="9" height="6" rx="3"/>'],
+    'baby love': ['#e76aa3', '<path d="M12 18.5C2 12.500 6 5.500 9.300 6c1.500.200 2.300 1.300 2.700 2.200.4-.9 1.200-2 2.700-2.200C18 5.500 22 12.500 12 18.500z"/>'],
+    'melody': ['#8b62d6', '<path d="M9.500 16.500V6.500l8-1.500v9.500"/><circle cx="7.500" cy="16.500" r="2"/><circle cx="15.500" cy="14.500" r="2"/>'],
+    'inspire': ['#b88a00', '<path d="M12 4.500l2.300 4.900 5.200.7-3.800 3.700.9 5.300-4.600-2.600-4.600 2.600.9-5.300-3.800-3.700 5.200-.7z"/>'],
+    'blue boost': ['#2f7fdd', '<path d="M6 12l6-6 6 6M6 18l6-6 6 6"/>'],
+    'red boost': ['#d2352b', '<path d="M6 12l6-6 6 6M6 18l6-6 6 6"/>'],
+    'focus': ['#2b8f57', '<circle cx="12" cy="12" r="5"/><path d="M12 3.500v5M12 15.500v5M3.500 12h5M15.500 12h5"/>'],
+    'haste': ['#4f8f1c', '<path d="M13.500 4L6.500 13.500h4.500L10 20l7.500-9.500H13z"/>'],
+    'bubble': ['#2497b5', '<circle cx="12" cy="12" r="7"/><path d="M8.500 11.500a3.500 3.500 0 0 1 3-3"/>'],
+    'flame': ['#d9601a', '<path d="M12 4c.5 3 4.500 5 4.500 9.300A4.500 4.500 0 0 1 12 18.500a4.500 4.500 0 0 1-4.500-4.700c0-2 1.200-3 2-4.300.6 1 1 1.500 1.700 1.800C11 9 10.800 6.500 12 4z"/>'],
+    'honey': ['#c78500', '<path d="M12 4l7 4v8l-7 4-7-4V8z"/>'],
+  };
+  const coin = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.500" fill="${TOKENS[k][0]}"/><g transform="translate(2.400 2.400) scale(.8)" fill="none" stroke="#fff" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round">${TOKENS[k][1]}</g></svg>`;
+  const canvas = $('field'), g = canvas.getContext('2d'), pictures = {};
+  const LASTS = 9, SPEED = 29, HIVE = 'blue', FIELD = 'blue';      // a blue hive in Pine Tree
+  const me = {x: 0, z: 0, way: [0, 0], t: 1, tokens: [], plan: [], buffs: {}, idle: null};
+  let on = !matchMedia('(prefers-reduced-motion: reduce)').matches, seen = true, size = [0, 0], cut = [], kinds = [], cell = 26, nextToken = .4, look = 0;
+
+  for (const k in TOKENS) {                       // the coins, ready to draw
+    pictures[k] = new Image();
+    pictures[k].src = 'data:image/svg+xml,' + encodeURIComponent(coin(k).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '));
+  }
+  for (const c in FLOWER) {
+    const p = pictures[c] = document.createElement('canvas'), f = p.getContext('2d'); p.width = p.height = 64;
+    f.fillStyle = FLOWER[c];
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { f.beginPath(); f.arc(32 + dx * 16, 32 + dy * 16, 15.500, 0, 7); f.fill(); }
+    f.fillStyle = '#ffc233'; f.beginPath(); f.arc(32, 32, 11, 0, 7); f.fill();
+  }
+
+  // How the macro weighs tokens and plans its way round them (bssmacro/tasks/choose.py).
+  const priority = k => D.hive[HIVE][k] ?? D.priority[k];
+  const enough = k => {                           // would another one add little now?
+    if (/^(red|blue) boost$/.test(k) && k !== FIELD + ' boost') return true;
+    const b = me.buffs[k], lasts = D.once[k] || D.stacks[k] || 0;
+    return !!b && me.t - b.at < lasts - 7 && (k in D.once || b.n >= 10);
+  };
+  const worth = k => (Math.max(enough(k) ? Math.min(35, priority(k)) : priority(k), 1) / 100) ** 2;
+  const walk = (a, b) => { const x = Math.abs(a[0] - b[0]), z = Math.abs(a[1] - b[1]); return Math.max(x, z) + .4142 * Math.min(x, z); };
+  const toward = (a, b) => [0, 1].map(i => Math.abs(b[i] - a[i]) < 2 ? 0 : Math.sign(b[i] - a[i]));
+  const turn = (a, b) => { const n = Math.hypot(...a) * Math.hypot(...b); return n ? (1 - (a[0] * b[0] + a[1] * b[1]) / n) / 2 : 0; };
+  const tour = first => {
+    const here = [me.x, me.z], left = t => LASTS - (me.t - t.born);
+    const near = me.tokens.map(t => ({t, p: [t.x, t.z], w: worth(t.kind)}))
+      .sort((a, b) => b.w * Math.exp(-walk(here, b.p) / SPEED / 4) - a.w * Math.exp(-walk(here, a.p) / SPEED / 4)).slice(0, 9);
+    if (first && !near.some(n => n.t === first)) near.push({t: first, p: [first.x, first.z], w: worth(first.kind)});
+    let best = {worth: 0, order: []}, beam = [{v: 0, s: 0, at: here, way: me.way, order: []}];
+    for (let step = 0; step < 5; step++) {
+      const grown = [];
+      for (const b of beam) for (const n of near) {
+        if (b.order.includes(n) || !step && first && n.t !== first) continue;
+        const way = toward(b.at, n.p), s = b.s + walk(b.at, n.p) / SPEED + .5 * turn(b.way, way);
+        if (step && s > left(n.t)) continue;
+        grown.push({v: b.v + n.w * Math.exp(-s / 4), s, at: n.p, way: way[0] || way[1] ? way : b.way, order: [...b.order, n]});
+      }
+      if (!grown.length) break;
+      beam = grown.sort((a, b) => b.v - a.v).slice(0, 12);
+      if (beam[0].v > best.worth) best = {worth: beam[0].v, order: beam[0].order.map(n => n.t)};
+    }
+    return best;
+  };
+
+  const near = far => [me.x, me.z].map((v, i) => { const edge = size[i] * 2 - 9; return Math.max(-edge, Math.min(edge, v + (Math.random() - .5) * 2 * far)); });
+  const drop = kind => { const [x, z] = near(80); me.tokens.push({kind, x, z, born: me.t}); };
+  const cellAt = (x, z) => {
+    const i = Math.floor(x / 4 + size[0] / 2), j = Math.floor(z / 4 + size[1] / 2);
+    return i < 0 || j < 0 || i >= size[0] || j >= size[1] ? -1 : j * size[0] + i;
+  };
+  const step = dt => {
+    me.t += dt;
+    if ((nextToken -= dt) < 0) {
+      const all = Object.keys(TOKENS);
+      nextToken = .6 + Math.random() * .8;
+      if (me.tokens.length < 9) drop(all[Math.floor(Math.random() ** 1.3 * all.length * .999)]);
+    }
+    me.tokens = me.tokens.filter(t => {
+      if (me.t - t.born > LASTS) return false;
+      if (Math.hypot(t.x - me.x, t.z - me.z) > 4.2) return true;
+      const b = me.buffs[t.kind], lasts = D.stacks[t.kind];
+      me.buffs[t.kind] = {at: me.t, n: b && lasts && me.t - b.at < lasts ? Math.min(10, b.n + 1) : 1};
+      return false;
+    });
+    if ((look -= dt) < 0) {                       // look again; keep the plan unless another is clearly better
+      look = .2;
+      const old = me.plan.find(t => me.tokens.includes(t)), next = tour(), kept = old && tour(old);
+      me.plan = kept && kept.worth * 1.2 > next.worth ? kept.order : next.order;
+    }
+    me.plan = me.plan.filter(t => me.tokens.includes(t));
+    let to = me.plan[0];
+    if (!to) {                                    // nothing about: walk to where the flowers stand highest
+      if (!me.idle || Math.hypot(me.idle.x - me.x, me.idle.z - me.z) < 3) {
+        const spots = Array.from({length: 8}, () => near(60)).map(([x, z]) => ({x, z, high: me.t - cut[cellAt(x, z)]}));
+        me.idle = spots.sort((a, b) => b.high - a.high)[0];
+      }
+      to = me.idle;
+    } else me.idle = null;
+    const dx = to.x - me.x, dz = to.z - me.z, sx = Math.abs(dx) < .5 ? 0 : Math.sign(dx), sz = Math.abs(dz) < .5 ? 0 : Math.sign(dz);
+    const s = SPEED * dt / (sx && sz ? Math.SQRT2 : 1);
+    me.x += sx * Math.min(s, Math.abs(dx)); me.z += sz * Math.min(s, Math.abs(dz)); me.way = [sx, sz];
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (i * i + j * j < 7) {
+      const c = cellAt(me.x + i * 4, me.z + j * 4);
+      if (c >= 0 && me.t - cut[c] > 8) cut[c] = me.t;
+    }
+  };
+
+  const paint = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight, r = Math.min(devicePixelRatio || 1, 2);
     if (!w || !h) return;
-    c.width = w * s; c.height = h * s; g.scale(s, s);
-    let seed = 7;
-    const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const cell = Math.max(64, w / 15), near = 1, far = 9, rows = 26;
-    const at = z => h * (near / z - near / far) / (1 - near / far);     // depth to height
-    for (let r = rows; r >= 0; r--) {
-      const z = near + r * (far - near) / rows * .999, z2 = z + (far - near) / rows;
-      const y = at(z), y2 = at(Math.min(z2, far)), size = cell / z * 1.5, n = Math.ceil(w / size / 2) + 1;
-      for (let i = -n; i <= n; i++) {
-        const x = w / 2 + i * size, color = colors[Math.floor(chance() * colors.length)], big = .75 + chance() * .4;
-        const back = cell / Math.min(z2, far) * 1.5;
-        g.fillStyle = (i + r) % 2 ? '#1d3a25' : '#23452c';
-        g.beginPath();
-        g.moveTo(x - size / 2, y); g.lineTo(x + size / 2 + .5, y);
-        g.lineTo(w / 2 + (i + .5) * back + .5, y2 - .5); g.lineTo(w / 2 + (i - .5) * back, y2 - .5); g.fill();
-        const px = w / 2 + i * (size + back) / 2, py = (y + y2) / 2, a = (size + back) * .115 * big;
-        const flat = Math.min(.8, Math.max(.32, (y - y2) / size));
-        g.fillStyle = color;
-        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-          g.beginPath(); g.ellipse(px + dx * a * .8, py + dy * a * .8 * flat, a, a * flat, 0, 0, 7); g.fill();
-        }
-        g.fillStyle = '#ffc233';
-        g.beginPath(); g.ellipse(px, py, a * .62, a * .62 * flat, 0, 0, 7); g.fill();
+    if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) {
+      canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
+      cell = Math.max(w < 600 ? 21 : 27, w / 64);
+      const now = [Math.ceil(w / cell), Math.ceil(h / cell)];
+      if (now.join() !== size.join()) {           // sow the field: mostly blue, as Pine Tree
+        size = now; let seed = 1733;
+        const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        kinds = Array.from({length: size[0] * size[1]}, () => { const c = chance(); return c < .72 ? 'blue' : c < .86 ? 'red' : 'white'; });
+        cut = new Float32Array(kinds.length).fill(-99);
+        me.x = me.z = 0; me.idle = null; me.tokens = [];
+        ['token link', 'honey', 'focus', 'blue boost', 'haste', 'baby love'].forEach(drop);
+        me.t += 1; me.plan = tour().order;
       }
     }
-    const haze = g.createLinearGradient(0, 0, 0, h * .55);              // the far end fades into the night
-    haze.addColorStop(0, '#101c14'); haze.addColorStop(1, '#101c1400');
-    g.fillStyle = haze; g.fillRect(0, 0, w, h * .55);
+    g.setTransform(r, 0, 0, r, 0, 0);
+    const left = (w - cell * size[0]) / 2, top = (h - cell * size[1]) / 2, scale = cell / 4;
+    const X = x => w / 2 + x * scale, Z = z => h / 2 + z * scale;
+    g.fillStyle = '#23452c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1b3823';
+    for (let j = 0; j < size[1]; j++) for (let i = j % 2; i < size[0]; i += 2) g.fillRect(left + i * cell, top + j * cell, cell, cell);
+    for (let j = 0, n = 0; j < size[1]; j++) for (let i = 0; i < size[0]; i++, n++) {
+      const high = Math.min(1, (me.t - cut[n]) / 14), d = cell * (.42 + .5 * high);
+      g.globalAlpha = .45 + .55 * high;
+      g.drawImage(pictures[kinds[n]], left + (i + .5) * cell - d / 2, top + (j + .5) * cell - d / 2, d, d);
+    }
+    g.globalAlpha = 1;
+    if (me.plan.length) {                         // the way it has planned
+      g.beginPath(); g.moveTo(X(me.x), Z(me.z));
+      let at = [me.x, me.z];
+      for (const t of me.plan) {
+        const dx = t.x - at[0], dz = t.z - at[1], m = Math.min(Math.abs(dx), Math.abs(dz));
+        g.lineTo(X(at[0] + Math.sign(dx) * m), Z(at[1] + Math.sign(dz) * m)); g.lineTo(X(t.x), Z(t.z)); at = [t.x, t.z];
+      }
+      g.lineJoin = g.lineCap = 'round';
+      g.strokeStyle = '#101c14'; g.lineWidth = 9; g.stroke(); g.strokeStyle = '#ffc233'; g.lineWidth = 4.5; g.stroke();
+    }
+    const big = cell * 1.75;
+    for (const t of me.tokens) {
+      const age = me.t - t.born, d = big * Math.min(1, .3 + age * 5) * (age > LASTS - 1.5 ? .75 : 1);
+      g.fillStyle = '#0006'; g.beginPath(); g.ellipse(X(t.x), Z(t.z) + d * .46, d * .42, d * .16, 0, 0, 7); g.fill();
+      g.drawImage(pictures[t.kind], X(t.x) - d / 2, Z(t.z) - d / 2 - 2, d, d);
+      if (t === me.plan[0]) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(X(t.x), Z(t.z) - 2, d / 2 + 3, 0, 7); g.stroke(); }
+    }
+    const x = X(me.x), y = Z(me.z), b = big * .55, box = (color, dx, dy, bw, bh, round) => { g.fillStyle = color; g.beginPath(); g.roundRect(x + dx * b, y + dy * b, bw * b, bh * b, round * b); g.fill(); };
+    g.fillStyle = '#0007'; g.beginPath(); g.ellipse(x, y + b * .95, b, b * .36, 0, 0, 7); g.fill();
+    box('#27324a', -.45, .4, .4, .6, .1); box('#1f283c', .05, .4, .4, .6, .1);
+    box('#f0c79b', -.95, -.2, .36, .8, .16); box('#dcae80', .59, -.2, .36, .8, .16);
+    box('#3c63c9', -.95, -.25, 1.9, .45, .18); box('#3c63c9', -.6, -.25, 1.2, .95, .14);
+    box('#ffc233', -.48, -.15, .96, .8, .22); box('#8a5a12', -.3, .2, .6, .28, .08);
+    box('#4a2f1a', -.5, -1.2, 1, .92, .34);
+    for (let i = 0; i < 5; i++) {                 // its bees
+      const a = me.t * 1.3 + i * 1.257, bx = x + Math.cos(a) * b * 2.5, by = y + Math.sin(a * 1.4) * b * 1.9, s = b * .34;
+      g.fillStyle = '#ffffffb0'; g.beginPath(); g.ellipse(bx, by - s * .9, s * .5, s * .8, .3, 0, 7); g.fill();
+      g.fillStyle = '#ffc233'; g.beginPath(); g.ellipse(bx, by, s * 1.2, s * .8, 0, 0, 7); g.fill();
+      g.fillStyle = '#1c1605'; g.fillRect(bx - s * .15, by - s * .75, s * .35, s * 1.5);
+    }
   };
-  new ResizeObserver(draw).observe(c);
+  let last = 0;
+  const frame = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (seen && on) { step(dt); paint(); }
+    requestAnimationFrame(frame);
+  };
+  const button = () => {
+    $('run').innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${on ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2.500l12 7.500-12 7.500z'}"/></svg>`;
+    $('run').setAttribute('aria-label', on ? 'Pause the animation' : 'Play the animation');
+  };
+  $('run').onclick = () => { on = !on; button(); };
+  button(); paint();
+  const inView = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }), resized = new ResizeObserver(paint);
+  inView.observe(canvas); resized.observe(canvas);
+  for (const k in TOKENS) pictures[k].addEventListener('load', paint);
+  requestAnimationFrame(frame);
+
+  // ---------------------------------------------------------------- planters, as bssmacro/planting.py
+  const NECTAR = {comforting: '#6db9ea', refreshing: '#6fd18f', satisfying: '#f4a9c6', motivating: '#b295ff', invigorating: '#f47a68'};
+  const own = new Set(['petal', 'hydroponic', 'tacky', 'pesticide']);
+  let goals = [], allowed = [];
+  const forecast = (hours, goals, allowed, own) => {
+    const out = [null, null, null], lastField = {}, level = {}, bars = [], course = {};
+    for (const [n] of goals) { level[n] = 0; course[n] = []; }
+    const PER_HOUR = 100 / 24, expected = n => out.reduce((s, p) => s + (p && p.nectar === n ? p.percent : 0), 0);
+    const growHours = ([, bonus, speed, full], have, goal) => {
+      const cap = Math.max(.25, Math.max(0, 100 - have) / bonus * .24 / speed);
+      let auto;
+      if (bonus * speed < 1.2) auto = Math.min(cap, .5);
+      else if (goal > have && have <= 90) auto = have > 0 ? (goal - have + 100 / have * bonus * speed) / bonus * .24 / speed : full;
+      else auto = cap;
+      const more = 1 + 1 / (bonus * speed);
+      return Math.min(full, auto * more, cap * more, Math.max(.25, (110 - have) / (bonus * speed * PER_HOUR)));
+    };
+    const choose = () => {
+      const busy = out.filter(Boolean).map(p => p.field), gone = out.filter(Boolean).map(p => p.planter), have = {};
+      for (const [n] of goals) have[n] = level[n] + expected(n);
+      const growing = out.filter(Boolean).map(p => p.nectar), short = goals.filter(([n, p]) => p > 0 && have[n] < p);
+      for (const [n, goal] of [...short.filter(s => !growing.includes(s[0])), ...short.filter(s => growing.includes(s[0]))]) {
+        const fields = D.nectars[n], from = fields.indexOf(lastField[n]) + 1;
+        for (const f of [...fields.slice(from), ...fields.slice(0, from)]) {
+          const best = allowed.includes(f) && !busy.includes(f) && D.grow[f].find(r => own.has(r[0]) && !gone.includes(r[0]));
+          if (best) { const h = growHours(best, have[n], goal); return {planter: best[0], field: f, nectar: n, h, percent: Math.round(h * best[1] * best[2] * PER_HOUR * 10) / 10}; }
+        }
+      }
+    };
+    for (let q = 0; q < hours * 4; q++) {
+      const t = q / 4;
+      const due = out.map(p => p && (level[p.nectar] > 99 || level[p.nectar] > 90 && level[p.nectar] + expected(p.nectar) > 110));
+      out.forEach((p, i) => { if (p && (p.at <= t * 3600 || due[i])) { level[p.nectar] = Math.min(100, level[p.nectar] + p.percent); p.bar.end = t; out[i] = null; } });
+      for (let i = 0; i < 3; i++) if (!out[i]) {
+        const p = choose(); if (!p) continue;
+        p.at = t * 3600 + p.h * 3600; out[i] = p; lastField[p.nectar] = p.field;
+        for (const o of out) if (o && p.at < o.at && o.at < p.at + 600) o.at = p.at;
+        bars.push(p.bar = {lane: i, start: t, end: Math.min(hours, p.at / 3600), planter: p.planter, field: p.field, nectar: p.nectar});
+      }
+      for (const n in course) { course[n].push(level[n]); level[n] = Math.max(0, level[n] - 100 / 24 * .25); }
+    }
+    return {bars: bars.filter(b => b.end > b.start), course};
+  };
+  const planters = () => {
+    const {bars, course} = forecast(48, goals, allowed, own);
+    $('lanes').innerHTML = [0, 1, 2].map(i => '<div class="lane">' + bars.filter(b => b.lane === i && b.start < 24).map(b => {
+      const w = (Math.min(24, b.end) - b.start) / .24, text = `${nice(b.field)}: ${nice(b.planter)}, ${b.start.toFixed(1)} to ${b.end.toFixed(1)} h`;
+      return `<div style="left:${b.start / .24}%;width:${w}%;background:${NECTAR[b.nectar]}" title="${text}">${w > 13 ? `<b>${nice(b.field)}</b>${nice(b.planter)}` : ''}</div>`;
+    }).join('') + '</div>').join('');
+    let met = 0, wanted = 0;
+    for (const [n, goal] of goals) {
+      const half = course[n].slice(course[n].length / 2), level = Math.round(half.reduce((a, b) => a + b, 0) / half.length);
+      $('g-' + n + '-o').textContent = goal + '%';
+      $('g-' + n + '-s').textContent = goal ? `Settles around ${level}%` : 'Left out';
+      if (goal) { wanted++; if (level >= goal - 15) met++; }
+    }
+    $('advice').textContent = !own.size ? 'Switch on a planter you own to see a plan.' : !wanted ? 'Give at least one nectar a goal.'
+      : met === wanted ? 'These planters keep every goal within reach.'
+      : `The game lets you have three planters out at once, so ${met ? `only ${met} of these ${wanted} goals ${met === 1 ? 'is' : 'are'}` : 'none of these goals is'} within reach. The macro does the top ones first.`;
+  };
+  const setGoals = hive => {
+    const [percent, fields] = D.goals[hive];
+    goals = Object.entries(percent); allowed = fields;
+    $('goals').innerHTML = goals.map(([n, p]) => `<label class="goal" style="--c:${NECTAR[n]}">${nice(n)}<output id="g-${n}-o"></output><input type="range" id="g-${n}" min="0" max="100" step="5" value="${p}"><small id="g-${n}-s"></small></label>`).join('');
+    planters();
+  };
+  $('goals').oninput = e => { const n = e.target.id.slice(2); goals.find(g => g[0] === n)[1] = +e.target.value; planters(); };
+  $('own').innerHTML = D.planters.map(p => `<button type="button" data-p="${p}" aria-pressed="${own.has(p)}">${nice(p)}<span class="hex"></span></button>`).join('');
+  $('own').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const p = b.dataset.p; own.has(p) ? own.delete(p) : own.add(p);
+    b.setAttribute('aria-pressed', own.has(p)); planters();
+  };
+  choice($('preset'), Object.keys(D.goals), 'blue', setGoals);
+  setGoals('blue');
 }
 </script>
 </body>
