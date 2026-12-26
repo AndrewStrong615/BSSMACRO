@@ -166,11 +166,18 @@ Messages, Read Message History and Attach Files. Fill in `bot_token`,
 ids you list are obeyed. Keep the token private: anyone who has it can
 control the bot.
 
-**Live view:** while the macro is open, http://localhost:8765 shows its
-state, the current task, session counts, time per field, the log and a live
-screenshot, with Pause and Stop buttons. To watch from your phone on the same
-Wi-Fi, tick `lan` on the Live view tab. The page then needs the `?key=...`
-that the macro prints in its log, using your PC's IP instead of localhost.
+**Live view:** a page with what the macro does now (field, backpack, honey an
+hour, buffs, nectar, planters, a picture of the game) and a report of every hour
+of the last two days: honey each minute, where the time went, how long each buff
+was on, what got done and what went wrong.
+
+* *On this PC:* http://localhost:8765 while the macro is open, with Pause and Stop
+  buttons. For your phone on the same Wi-Fi, tick `lan` on the Live view tab. The
+  page then needs the `?key=...` that the macro prints in its log, using your PC's
+  IP instead of localhost.
+* *From anywhere:* switch on **Watch from anywhere** on the Live view tab and open
+  the link it gives you. That page can only look. How it works, and how to put its
+  website online: [docs/WATCH.md](docs/WATCH.md).
 
 **Training (making honey faster):** the Training tab teaches the macro from
 its own runs, in two ways.

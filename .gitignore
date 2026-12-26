@@ -10,6 +10,9 @@ data/selfcheck.txt
 data/installed.json
 data/requirements.sha256
 data/debug/
+data/history.json
+data/history.tmp
+data/watch.json
 data/training/
 data/models/
 data/dataset/
@@ -20,3 +23,7 @@ data/rounds/
 
 # The player's own hive pad name, cut locally (a username): never committed
 data/templates/own_pad.png
+
+# The small website (site/)
+node_modules/
+.wrangler/

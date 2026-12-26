@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from bssmacro.dashboard import Dashboard
+from bssmacro.dashboard import WEB, Dashboard
 
 
 def free_port():
@@ -24,8 +24,6 @@ def free_port():
 @pytest.fixture
 def dash(make_game):
     game = make_game(frame_fn=lambda: np.full((90, 160, 3), 120, np.uint8))
-    game.stats.add("tokens: blue boost", 3)
-    game.stats.add_field_time("pine tree", 600)
     calls = []
     eng = SimpleNamespace(game=game, running=True, control=SimpleNamespace(paused=False),
                           pause=lambda: calls.append("pause"),
@@ -45,16 +43,31 @@ def get(d, path, method="GET"):
         return r.status, r.headers["Content-Type"], r.read()
 
 
-def test_page_status_and_screen(dash):
+class View:
+    def __call__(self):
+        return {"state": "running", "hours": []}
+
+    def newest(self):
+        return 1.0, np.full((90, 160, 3), 120, np.uint8)
+
+
+def test_page_numbers_and_picture(dash):
+    dash.view = View()
     code, ctype, body = get(dash, "/")
     assert code == 200 and b"Honeywise Macro" in body
-    code, _, body = get(dash, "/api/status")
-    s = json.loads(body)
-    assert s["state"] == "running"
-    assert s["counters"]["tokens: blue boost"] == 3
-    assert s["fields"]["pine tree"] == "10 min"
-    code, ctype, body = get(dash, "/screen.jpg")
+    code, _, body = get(dash, "/api/local")
+    assert json.loads(body) == {"state": "running", "hours": [], "local": True}
+    code, ctype, body = get(dash, "/api/local/picture")
     assert code == 200 and ctype == "image/jpeg" and body[:2] == b"\xff\xd8"
+
+
+def test_every_file_of_the_page_is_served_and_nothing_else(dash):
+    for file in WEB.iterdir():
+        assert get(dash, f"/{file.name}")[2] == file.read_bytes()
+    for path in ("/../config.py", "/%2e%2e/config.py", "/x"):
+        with pytest.raises(urllib.error.HTTPError) as err:
+            get(dash, path)
+        assert err.value.code == 404
 
 
 def test_buttons_drive_the_engine(dash):
@@ -67,9 +80,9 @@ def test_lan_mode_needs_the_key(make_game):
     assert d.start()
     try:
         with pytest.raises(urllib.error.HTTPError) as err:
-            get(d, "/api/status")
+            get(d, "/api/local")
         assert err.value.code == 403
-        code, _, _ = get(d, f"/api/status?key={d.key}")
+        code, _, _ = get(d, f"/api/local?key={d.key}")
         assert code == 200
     finally:
         d.close()

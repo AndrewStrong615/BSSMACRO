@@ -75,4 +75,4 @@ screen and send normal keyboard and mouse input.
 | Mondo Chick / Mondo Hop | Partial | Mondo Chick, Natro's way, beaten live: goes to Mountain Top in the first minutes of each hour, stays until his health bar is gone or he leaves, collects loot (interrupts gathering). No Mondo Hop. |
 | Multi-account relay, alts, Tad Sync, RBC | Not yet | |
 | Night Memory Match, Auto Jelly | Not yet | |
-| Live view, dashboards, themes | Partial | Live view web page (status, counts, field time, log, live screen, pause/stop), phone access over Wi-Fi with a key. No graphs or themes yet. |
+| Live view, dashboards, themes | Done, not tried live | A page with what the macro does now and a report of every hour with graphs (honey each minute, time, buff uptime, nectar, planters, counts), after Natro's StatMonitor. On the PC itself, over Wi-Fi with a key, or from anywhere through a private link ([WATCH.md](WATCH.md)). Dark and light. |
