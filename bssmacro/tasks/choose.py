@@ -94,6 +94,11 @@ class Precision:
     TURN = 0.12         # seconds a change of direction costs
     LATE = 0.15         # seconds until the keys act on what we saw
     HIDDEN = 4.0        # seconds the buff bar may be out of sight or shifting
+    NOT_OURS = 12       # throws in a row without a stack after which rings are left alone: without a
+                        # Precise Bee of our own they're others', or no rings. On a blue hive we ran
+                        # to 584 of them in 16 trips for one stack at most (live, Dec 25)
+    AGAIN = 4           # ... of which each new trip tries this many again
+    OURS = 4.0          # seconds after picking up Target Practice in which the rings are ours
 
     def __init__(self, stacks: int = 0, at: float = -math.inf):
         self.throws: list[Throw] = []
@@ -106,6 +111,16 @@ class Precision:
         self.here: Point = 0.0, 0.0
         self.due = -math.inf                    # when we last picked up Target Practice
         self.last: tuple[float, float, float] = 0.0, 0.0, -math.inf     # ring that ended a set, and when
+        self.barren = 0                         # throws in a row that we had no stack from
+
+    def new_trip(self) -> None:
+        """The rings we knew of are gone; the stacks outlast a trip."""
+        self.throws.clear()
+        self.barren = min(self.barren, self.NOT_OURS - self.AGAIN)
+
+    def ours(self, now: float) -> bool:
+        """Are the rings that show worth going for, as far as we can tell?"""
+        return self.barren < self.NOT_OURS or now - self.due < self.OURS
 
     def landing(self, now: float) -> bool:
         """Are there rings of a throw still to come into sight?"""
@@ -138,7 +153,7 @@ class Precision:
                 # left (films): believing that loses all ten, while a full set
                 # too early costs one mark.
                 self.stacked_at = min(self.stacked_at, since)
-            self.stacks, self.shown_at = stacks, now
+            self.stacks, self.shown_at, self.barren = stacks, now, 0
         elif self.shown_at is not None and now - max(self.shown_at, self.stacked_at) > self.HIDDEN:
             self.stacks = 0     # we can read it, and it's gone
 
@@ -242,7 +257,12 @@ class Precision:
                 f"{r.colour} {r.off:.0f} studs off, seen {r.first - t.at:.1f} to {r.last - t.at:.1f} s, "
                 f"{'missed' if r.on is None else f'on it at {r.on - t.at:.1f}'}"
                 f"{' by its beam' if r.beam else ''}" for r in t.rings), self.stacks)
+            if on and not self.have(now):
+                self.barren += 1
+                if self.barren == self.NOT_OURS and len(on) < 3:
+                    log.info("%d throws of rings gave no Precision; leaving the rings alone.", self.barren)
             if len(on) == 3:
+                self.barren = 0
                 self.sets += 1
                 self.stacks = min(self.FULL, self.have(now) + 1)
                 self.stacked_at = now

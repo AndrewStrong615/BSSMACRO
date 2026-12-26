@@ -136,6 +136,9 @@ class AIGatherSettings:
     # gone once they land, so they come right after Token Links.
     blooms: bool = True
     lobs: bool = True
+    # On a blue hive: gather near the balloons that float over the field. Most of
+    # its honey is pollen they took in from the flowers round them.
+    balloons: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
