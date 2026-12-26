@@ -22,6 +22,31 @@ nectar levels) and `bssmacro/tasks/planters.py` follow Natro's Planters+.
 The rest of BSSMacro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
+The window uses **Qt** through PySide6 (LGPL-3.0), installed by pip and not part of this
+repository. Its fonts, in `bssmacro/gui/fonts/`, are Bricolage Grotesque, Geist and Geist Mono
+(SIL Open Font License, see `OFL.txt` there), cut down and renamed. Its icons, in
+`bssmacro/gui/icons.py`, are from **Lucide** (https://lucide.dev, ISC License):
+
+```
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+Some of them (check, chevrons, command, square, terminal, trash, x and others) come from
+Feather, Copyright (c) 2013-present Cole Bemis, under the MIT License
+(https://github.com/feathericons/feather/blob/main/LICENSE).
+
 `bssmacro/models/tokens.onnx` finds tokens on screen. It was trained for this
 project on labelled screenshots, starting from the YOLOv8n weights of
 **Ultralytics** (https://github.com/ultralytics/ultralytics, AGPL-3.0).
