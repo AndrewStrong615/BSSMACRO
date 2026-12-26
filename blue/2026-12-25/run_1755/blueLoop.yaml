@@ -1,0 +1,184 @@
+gather:
+  fields:
+  - name: pine tree
+    gather_minutes: 10
+    max_backpack: 95
+    return_method: walk
+    turn_camera: 0
+  rotate_fields: true
+  sprinkler: supreme
+  sprinkler_slot: 1
+  use_dipper: true
+  stuck_timeout: 180
+  disable_gathering: false
+  fast_pine_return: false
+  field_guard_seconds: 6.0
+ai:
+  hive_color: blue
+  max_fps: 10
+  model_path: ''
+  eco_mode: false
+  show_overlay: false
+  studs_per_pixel: 0.06
+  recenter_seconds: 45
+  style: smart
+  overview: true
+  overview_pitch: 10
+  hop_reach: 16.0
+convert:
+  convert_balloon: true
+  min_minutes: 0.0
+  max_minutes: 30.0
+  min_backpack: 30
+  max_backpack: 95
+  convert_timeout: 300
+  balloon_wait: 600
+hotbar:
+- slot: 2
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 3
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 4
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 5
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 6
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+- slot: 7
+  enabled: false
+  every_seconds: 600
+  only_while_gathering: true
+  name: ''
+collect:
+  dispensers:
+    wealth clock: true
+    glue dispenser: false
+    honey dispenser: false
+    treat dispenser: false
+    blueberry dispenser: false
+    strawberry dispenser: false
+    coconut dispenser: false
+    royal jelly dispenser: false
+    ant pass dispenser: false
+  bug_runs:
+    ladybug: false
+    rhino beetle: false
+    spider: false
+    mantis: false
+    scorpion: false
+    werewolf: false
+  bug_kill_seconds: 20
+  collect_loot: true
+  field_boosters:
+    blue field booster: false
+    red field booster: false
+    mountain top booster: false
+  bosses:
+    king beetle: false
+    tunnel bear: false
+    stump snail: false
+    commando chick: false
+    coconut crab: false
+  memory_match:
+    normal: false
+    mega: false
+    extreme: false
+  extras:
+    honeystorm: false
+    robo pass: false
+  beesmas_time: 'off'
+  mondo: 'off'
+  sticker_printer: 'off'
+  sticker_stack: 'off'
+planters:
+  enabled: false
+  bring_home: false
+  mode: auto
+  allowed_planters:
+    plastic: true
+    candy: false
+    blue clay: true
+    red clay: true
+    tacky: true
+    pesticide: true
+    heat-treated: false
+    hydroponic: false
+    petal: false
+    planter of plenty: false
+    paper: false
+    ticket: false
+quests:
+  polar_bear: false
+  bucko_bee: false
+  riley_bee: false
+  black_bear: false
+  brown_bear: false
+  honey_bee: false
+  visit_minutes: 20
+vichop:
+  enabled: false
+  fields:
+  - pepper
+  - mountain top
+  - rose
+  - cactus
+  - spider
+  - clover
+  max_servers: 30
+  fight_seconds: 90
+  server_wait_seconds: 25
+reconnect:
+  enabled: true
+  private_server_link: ''
+  fallback_public: true
+  hive_slot: 2
+  claim_method: walk
+  check_seconds: 15
+  scheduled_restart_hours: 0.0
+discord:
+  webhook_url: ''
+  hourly_report: true
+  ping_user_id: ''
+  send_screenshots: true
+  critical_pings: true
+hotkeys:
+  start: f1
+  pause: f2
+  stop: f3
+character:
+  walkspeed: 29
+  hive_bees: 35
+  reset_wait: 8.0
+  reset_turn_offset: 0
+  move_method: cannon
+  has_parachute: true
+  has_glider: false
+  shift_lock: false
+  key_delay: 0.03
+capture:
+  backend: auto
+  window_title: Roblox
+  backpack_offset:
+  - 62
+  - 6
+  always_on_top: true
+  debug_screenshots: false
+training:
+  record_frames: true
+dashboard:
+  enabled: false
