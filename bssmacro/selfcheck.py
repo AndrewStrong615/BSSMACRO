@@ -64,7 +64,11 @@ def token_finder() -> str:
     finder.detect(frame)
     start = time.monotonic()
     finder.detect(frame)
-    return f"{finder.session.get_providers()[0]}, {time.monotonic() - start:.2f} s a picture"
+    took = time.monotonic() - start
+    import onnxruntime
+
+    return (f"{finder.session.get_providers()[0]}, {took:.2f} s a picture "
+            f"(has {', '.join(onnxruntime.get_available_providers())})")
 
 
 def screen() -> str:

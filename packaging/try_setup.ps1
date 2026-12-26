@@ -29,6 +29,8 @@ function Picture($name) {
   $img = New-Object Drawing.Bitmap $b.Width, $b.Height
   [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $img.Save("$PWD\pictures\$name.png")
+  $img.Save("$PWD\pictures\$name.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
+  Write-Host "PICTURE $name $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pictures\$name.jpg")))"
 }
 function SelfCheck($program, $folder) {
   $code = Run $program 'selfcheck'
@@ -40,6 +42,9 @@ try {
   Must 'it installs without a question' ((Run $setup '/VERYSILENT /SUPPRESSMSGBOXES') -eq 0)
   Must 'there is an icon on the desktop' (Test-Path $shortcut)
   Must 'every part works' (SelfCheck $exe $data)
+  # This machine has no graphics card to try, so see that what drives one came along.
+  Must 'it can find tokens on the graphics card' ((Select-String -Quiet DmlExecutionProvider "$data\selfcheck.txt") `
+    -and (Get-ChildItem $app -Recurse -Filter DirectML.dll))
 
   Start-Process $shortcut
   $first = Opened
