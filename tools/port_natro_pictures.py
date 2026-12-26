@@ -2,7 +2,7 @@
 
 Natro Macro (https://github.com/NatroTeam/NatroMacro, GPL-3.0) knows the
 game's buttons, menus and items by small pictures, kept as base64 in
-``nm_image_assets/*/bitmaps.ahk``. This writes the ones BSSMacro looks for to
+``nm_image_assets/*/bitmaps.ahk``. This writes the ones Honeywise Macro looks for to
 PNG files, unchanged, with names that say where they belong:
 
     yes, dialog, e_button, ...      as Natro calls them

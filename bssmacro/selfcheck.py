@@ -74,7 +74,7 @@ def token_finder() -> str:
 def screen() -> str:
     from .core.screen import Rect, Screen
 
-    seen = Screen("BSSMacro selfcheck").grab(Rect(0, 0, 320, 200))
+    seen = Screen("Honeywise Macro selfcheck").grab(Rect(0, 0, 320, 200))
     if seen.shape != (200, 320, 3):
         raise RuntimeError(f"the picture is {seen.shape}")
     return "works"
@@ -121,7 +121,7 @@ PARTS: list[tuple[str, Callable[[], str]]] = [
 
 def run(parts=PARTS) -> tuple[list[str], bool]:
     """A line per part, and whether all of them work."""
-    lines, fine = [f"BSSMacro {__version__}"], True
+    lines, fine = [f"Honeywise Macro {__version__}"], True
     for name, part in parts:
         try:
             lines.append(f"ok    {name}: {part()}")

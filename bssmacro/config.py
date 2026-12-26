@@ -24,7 +24,8 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 APP = bool(getattr(sys, "frozen", False))      # the installed program, not the source code
 # The program's own folder is replaced by every update, so its settings live beside it.
-DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "BSSMacro" if APP else ROOT / "data"
+_HOME = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+DATA_DIR = _HOME / "Honeywise Macro" if APP else ROOT / "data"
 PRESET_DIR = DATA_DIR / "presets"
 ROUTE_DIR = DATA_DIR / "routes"
 TEMPLATE_DIR = DATA_DIR / "templates"

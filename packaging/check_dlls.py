@@ -1,5 +1,5 @@
 """Fail if a packed file needs a Visual C++ library that isn't packed too: this machine has
-them all, but a new PC may not. ``python packaging/check_dlls.py dist/BSSMacro``"""
+them all, but a new PC may not. ``python packaging/check_dlls.py "dist/Honeywise Macro"``"""
 
 import re
 import sys

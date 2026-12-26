@@ -1,10 +1,10 @@
-# Tries dist\BSSMacro-Setup.exe the way someone would use it. Leaves pictures in pictures\.
+# Tries dist\Honeywise-Macro-Setup.exe the way someone would use it. Leaves pictures in pictures\.
 $ErrorActionPreference = 'Stop'
-$setup = Resolve-Path dist\BSSMacro-Setup.exe
-$app = "$env:LOCALAPPDATA\Programs\BSSMacro"
-$exe = "$app\BSSMacro.exe"
-$data = "$env:LOCALAPPDATA\BSSMacro"
-$shortcut = "$([Environment]::GetFolderPath('Desktop'))\BSSMacro.lnk"
+$setup = Resolve-Path dist\Honeywise-Macro-Setup.exe
+$app = "$env:LOCALAPPDATA\Programs\Honeywise Macro"
+$exe = "$app\Honeywise Macro.exe"
+$data = "$env:LOCALAPPDATA\Honeywise Macro"
+$shortcut = "$([Environment]::GetFolderPath('Desktop'))\Honeywise Macro.lnk"
 New-Item -ItemType Directory -Force pictures | Out-Null
 
 function Must($what, $ok) {
@@ -18,7 +18,7 @@ function Run($file, $arguments) {
 }
 function Opened {       # the window shows within a minute
   foreach ($i in 1..60) {
-    $p = Get-Process BSSMacro -ErrorAction Ignore | Where-Object MainWindowTitle
+    $p = Get-Process 'Honeywise Macro' -ErrorAction Ignore | Where-Object MainWindowTitle
     if ($p) { return $p }
     Start-Sleep 1
   }
@@ -37,12 +37,25 @@ function SelfCheck($program, $folder) {
 }
 
 try {
+  # What version 0.3.0 left on a PC, from when it was called BSSMacro.
+  $old = "$env:LOCALAPPDATA\Programs\BSSMacro"
+  $oldShortcut = $shortcut -replace 'Honeywise Macro.lnk', 'BSSMacro.lnk'
+  $oldPresets = "$env:LOCALAPPDATA\BSSMacro\presets"
+  New-Item -ItemType Directory -Force $old, $oldPresets | Out-Null
+  'old' | Set-Content "$old\BSSMacro.exe"
+  'old' | Set-Content $oldShortcut
+  (Get-Content data\presets\default.yaml) -replace '^  walkspeed: .*', '  walkspeed: 29.0' |
+    Set-Content "$oldPresets\default.yaml"
+
   Must 'it installs without a question' ((Run $setup '/VERYSILENT /SUPPRESSMSGBOXES') -eq 0)
   Must 'there is an icon on the desktop' (Test-Path $shortcut)
   Must 'every part works' (SelfCheck $exe $data)
   # This machine has no graphics card to try, so see that what drives one came along.
   Must 'it can find tokens on the graphics card' ((Select-String -Quiet DmlExecutionProvider "$data\selfcheck.txt") `
     -and (Get-ChildItem $app -Recurse -Filter DirectML.dll))
+
+  Must 'the copy under the old name is gone' (-not (Test-Path $old) -and -not (Test-Path $oldShortcut))
+  Must 'its settings came along' (Select-String -Quiet 'walkspeed: 29.0' "$data\presets\default.yaml")
 
   Start-Process $shortcut
   $first = Opened
@@ -51,7 +64,7 @@ try {
   Picture 'opened'
   Must 'it stays open' (-not $first.HasExited)
   Must 'a second click opens no second copy' ((Run $exe '') -eq 0)
-  Must 'only one is open' (@(Get-Process BSSMacro).Count -eq 1)
+  Must 'only one is open' (@(Get-Process 'Honeywise Macro').Count -eq 1)
 
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
@@ -68,11 +81,11 @@ try {
 
   # Someone called José: not every library opens a folder with such a name.
   $odd = "$env:RUNNER_TEMP\Jos$([char]233)"
-  Copy-Item $app "$odd\BSSMacro" -Recurse -Force
+  Copy-Item $app "$odd\Honeywise Macro" -Recurse -Force
   $home_ = $env:LOCALAPPDATA
   $env:LOCALAPPDATA = $odd + '\Local'
   New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
-  $fine = SelfCheck "$odd\BSSMacro\BSSMacro.exe" "$env:LOCALAPPDATA\BSSMacro"
+  $fine = SelfCheck "$odd\Honeywise Macro\Honeywise Macro.exe" "$env:LOCALAPPDATA\Honeywise Macro"
   $env:LOCALAPPDATA = $home_
   Must 'every part works in a folder with an accent' $fine
 

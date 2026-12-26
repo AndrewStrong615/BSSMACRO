@@ -47,7 +47,7 @@ def get(d, path, method="GET"):
 
 def test_page_status_and_screen(dash):
     code, ctype, body = get(dash, "/")
-    assert code == 200 and b"BSSMacro" in body
+    assert code == 200 and b"Honeywise Macro" in body
     code, _, body = get(dash, "/api/status")
     s = json.loads(body)
     assert s["state"] == "running"

@@ -204,7 +204,7 @@ HELP = {
     "rotate_fields": "Off stays with the first field.",
     "scheduled_restart_hours": "0 never does.",
     "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
-    "studs_per_pixel": "Measured by “bssmacro calibrate”.",
+    "studs_per_pixel": "Measured by the calibrate command of the source code.",
     "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
              "short hops between tokens, like top players.",
     "token_priority": "Higher goes first.",

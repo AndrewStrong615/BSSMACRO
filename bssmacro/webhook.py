@@ -57,7 +57,7 @@ class Webhook:
                  "color": COLORS.get(level, COLORS["info"])}
         if has_image:
             embed["image"] = {"url": "attachment://screen.png"}
-        payload = {"embeds": [embed], "username": "BSSMacro"}
+        payload = {"embeds": [embed], "username": "Honeywise Macro"}
         if ping and self.ping:
             payload["content"] = f"<@{self.ping}>"
         return payload
@@ -86,6 +86,6 @@ class Webhook:
             ])
             headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
         req = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
-        req.add_header("User-Agent", "BSSMacro")
+        req.add_header("User-Agent", "HoneywiseMacro")
         with urllib.request.urlopen(req, timeout=15):
             pass

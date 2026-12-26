@@ -1,5 +1,5 @@
 name: package
-# Builds BSSMacro-Setup.exe and tries it: installs it, opens it, updates it, removes it.
+# Builds Honeywise-Macro-Setup.exe and tries it: installs it, opens it, updates it, removes it.
 # On main, a __version__ that has no release yet also gets one, as a draft: it only
 # becomes the download (and the update everyone gets) when it's published by hand.
 on:
@@ -46,16 +46,16 @@ jobs:
       - run: pip install -r requirements.txt -r packaging/requirements.txt
       - run: python -m bssmacro selfcheck       # the same, before it's packed
       - run: pyinstaller --noconfirm packaging/bssmacro.spec
-      - run: python packaging/check_dlls.py dist/BSSMacro
+      - run: python packaging/check_dlls.py "dist/Honeywise Macro"
       - name: Make the setup
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --version 6.4.3 -y --no-progress }
           & $iscc /Qp "/DVersion=${{ needs.version.outputs.number }}" packaging\setup.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-Item dist\BSSMacro-Setup.exe | Format-List Name, Length
+          Get-Item dist\Honeywise-Macro-Setup.exe | Format-List Name, Length
       - uses: actions/upload-artifact@v4
-        with: {name: BSSMacro-Setup, path: dist/BSSMacro-Setup.exe, compression-level: 0}
+        with: {name: Honeywise-Macro-Setup, path: dist/Honeywise-Macro-Setup.exe, compression-level: 0}
       - name: Try it
         run: packaging\try_setup.ps1
       - uses: actions/upload-artifact@v4
@@ -69,7 +69,7 @@ jobs:
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
-        with: {name: BSSMacro-Setup}
+        with: {name: Honeywise-Macro-Setup}
       - name: Put it in a draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,5 +77,5 @@ jobs:
           TAG: v${{ needs.version.outputs.number }}
         run: |
           gh release delete "$TAG" --yes || true      # an older draft of the same version
-          gh release create "$TAG" BSSMacro-Setup.exe --draft --target "$GITHUB_SHA" \
-            --title "BSSMacro ${TAG#v}" --generate-notes
+          gh release create "$TAG" Honeywise-Macro-Setup.exe --draft --target "$GITHUB_SHA" \
+            --title "Honeywise Macro ${TAG#v}" --generate-notes

@@ -1,4 +1,4 @@
-# What Revolution Macro does, and how BSSMacro covers it
+# What Revolution Macro does, and how Honeywise Macro covers it
 
 Researched December 2026 from Revolution's public website, docs and release
 notes. No Revolution code was read or copied, and only its *feature list*
@@ -21,7 +21,7 @@ Sources:
 
 Yes, within limits. Onett (the developer) has said several times that
 gathering and farming with a macro is fine; exploits that unlock items or
-change the game get you banned. Revolution and BSSMacro both only read the
+change the game get you banned. Revolution and Honeywise Macro both only read the
 screen and send normal keyboard and mouse input.
 
 ## Revolution's features
@@ -46,9 +46,9 @@ screen and send normal keyboard and mouse input.
 | **Settings** | F1 start, F2 pause, F3 stop; themes; always-on-top; window capture vs legacy capture; drift detection; shift lock; presets. |
 | **Platforms** | Windows 10/11 and macOS. Free, with Pro tiers at $5, $10 and $25 a month. |
 
-## BSSMacro coverage (v0.2)
+## Honeywise Macro coverage (v0.2)
 
-| Revolution feature | BSSMacro | Notes |
+| Revolution feature | Honeywise Macro | Notes |
 |---|---|---|
 | Input-only, screen reading | Done | Scan-code `SendInput` on Windows, `pynput` on macOS. |
 | Start/pause/stop on F1/F2/F3 | Done | Configurable. Pause releases held keys. |
