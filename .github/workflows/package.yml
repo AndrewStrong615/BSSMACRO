@@ -1,0 +1,80 @@
+name: package
+# Builds BSSMacro-Setup.exe and tries it: installs it, opens it, updates it, removes it.
+# On main, a __version__ that has no release yet also gets one, as a draft: it only
+# becomes the download (and the update everyone gets) when it's published by hand.
+on:
+  pull_request:
+    branches: [main, test]
+    paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py,
+            bssmacro/config.py, bssmacro/__init__.py, .github/workflows/package.yml]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          number=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' bssmacro/__init__.py)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          published=$(gh release view "v$number" --json isDraft --jq '.isDraft | not' || echo false)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$published" = true ]; then
+            echo "$number is out already: raise __version__ to release what's new."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  setup:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "**/requirements.txt"}
+      - run: pip install -r requirements.txt -r packaging/requirements.txt
+      - run: pyinstaller --noconfirm packaging/bssmacro.spec
+      - run: python packaging/check_dlls.py dist/BSSMacro
+      - name: Make the setup
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version 6.4.3 -y --no-progress }
+          & $iscc /Qp "/DVersion=${{ needs.version.outputs.number }}" packaging\setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item dist\BSSMacro-Setup.exe | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with: {name: BSSMacro-Setup, path: dist/BSSMacro-Setup.exe, compression-level: 0}
+      - name: Try it
+        run: packaging\try_setup.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: pictures, path: pictures, if-no-files-found: ignore}
+
+  release:
+    needs: [version, setup]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: BSSMacro-Setup}
+      - name: Put it in a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.version.outputs.number }}
+        run: |
+          gh release delete "$TAG" --yes || true      # an older draft of the same version
+          gh release create "$TAG" BSSMacro-Setup.exe --draft --target "$GITHUB_SHA" \
+            --title "BSSMacro ${TAG#v}" --generate-notes
