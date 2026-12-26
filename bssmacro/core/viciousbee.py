@@ -1,6 +1,6 @@
 """Sees the Vicious Bee, also from below the ground, with Fuzzy Macro's detector.
 
-The model is Fuzzy Macro's (YOLO11n; the file says AGPL-3.0). It isn't part of BSSMacro:
+The model is Fuzzy Macro's (YOLO11n; the file says AGPL-3.0). It isn't part of Honeywise Macro:
 like Fuzzy Macro itself we fetch it from their page the first time it's needed, but only
 if the player has switched that on.
 """

@@ -1,4 +1,4 @@
-# Packs BSSMacro and everything it needs into dist/BSSMacro (PyInstaller, on Windows):
+# Packs Honeywise Macro and everything it needs into dist/Honeywise Macro (PyInstaller, on Windows):
 #   pip install -r requirements.txt -r packaging/requirements.txt
 #   pyinstaller --noconfirm packaging/bssmacro.spec
 # A folder rather than one big .exe: it opens faster, and virus scanners trust it more.
@@ -44,18 +44,18 @@ a.binaries = [b for b in a.binaries
               if not re.search(r"opengl32sw|opencv_videoio_ffmpeg", b[0], re.I)]
 
 exe = EXE(
-    PYZ(a.pure), a.scripts, exclude_binaries=True, name="BSSMacro", console=False, upx=False,
+    PYZ(a.pure), a.scripts, exclude_binaries=True, name="Honeywise Macro", console=False, upx=False,
     icon=str(ROOT / "packaging/bssmacro.ico"),
     version=VSVersionInfo(
         ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
         kids=[StringFileInfo([StringTable("040904B0", [
-            StringStruct("CompanyName", "BSSMacro"),
-            StringStruct("FileDescription", "BSSMacro"),
+            StringStruct("CompanyName", "Honeywise Macro"),
+            StringStruct("FileDescription", "Honeywise Macro"),
             StringStruct("FileVersion", VERSION),
             StringStruct("LegalCopyright", "GNU General Public License v3.0"),
-            StringStruct("OriginalFilename", "BSSMacro.exe"),
-            StringStruct("ProductName", "BSSMacro"),
+            StringStruct("OriginalFilename", "Honeywise Macro.exe"),
+            StringStruct("ProductName", "Honeywise Macro"),
             StringStruct("ProductVersion", VERSION)])]),
             VarFileInfo([VarStruct("Translation", [1033, 1200])])]),
 )
-COLLECT(exe, a.binaries, a.datas, name="BSSMacro", upx=False)
+COLLECT(exe, a.binaries, a.datas, name="Honeywise Macro", upx=False)

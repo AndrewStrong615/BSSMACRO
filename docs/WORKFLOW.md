@@ -123,7 +123,7 @@ again. Merge it with a merge commit, so that `test` and `main` keep the same his
 
 ## 6. Into the download
 
-People who installed BSSMacro with the setup get **releases**, not every change on `main`:
+People who installed Honeywise Macro with the setup get **releases**, not every change on `main`:
 
 1. Raise `__version__` in `bssmacro/__init__.py` and get it into `main` like any other change.
 2. The `package` workflow builds the setup, tries it on Windows and puts it in a **draft** release.

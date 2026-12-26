@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BSSMacro live</title>
+<title>Honeywise Macro live</title>
 <style>
  body{font:15px system-ui,sans-serif;margin:0;background:#16181d;color:#e8e8e8}
  header{padding:12px 16px;background:#22252c;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -38,7 +38,7 @@ PAGE = """<!DOCTYPE html>
  button{background:#3a3f4b;color:#e8e8e8;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
  button:hover{background:#4a5060}
 </style></head><body>
-<header><h1>BSSMacro</h1><span id="state" class="pill">...</span>
+<header><h1>Honeywise Macro</h1><span id="state" class="pill">...</span>
 <span id="task"></span><span id="runtime" style="margin-left:auto"></span>
 <button onclick="act('pause')">Pause / resume</button>
 <button onclick="act('stop')">Stop</button></header>

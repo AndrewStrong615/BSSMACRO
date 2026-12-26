@@ -1,6 +1,6 @@
-# BSSMacro
+# Honeywise Macro
 
-![The BSSMacro window, gathering in the Pine Tree Forest](docs/window.png)
+![The Honeywise Macro window, ready to gather in the Pine Tree Forest](docs/window.png)
 
 An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
 in Python. It covers the core of what macros like Revolution do: AI gathering
@@ -21,12 +21,12 @@ has said is allowed.
 ## Install
 
 **Windows 10 or 11:** download
-[BSSMacro-Setup.exe](https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/BSSMacro-Setup.exe)
-and open it. It puts BSSMacro on your desktop, with nothing else to install. Windows may say it
+[Honeywise-Macro-Setup.exe](https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe)
+and open it. It puts Honeywise Macro on your desktop, with nothing else to install. Windows may say it
 "protected your PC", because the app is new: choose **More info**, then **Run anyway**.
 
 It tells you when there is a new version and installs it if you say yes. Your settings, routes and
-log are in `%LOCALAPPDATA%\BSSMacro`; updating or uninstalling leaves them alone.
+log are in `%LOCALAPPDATA%\Honeywise Macro`; updating or uninstalling leaves them alone.
 
 **From the source code** (also on a Mac, which is hardly tested):
 

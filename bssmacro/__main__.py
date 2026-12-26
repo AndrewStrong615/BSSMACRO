@@ -44,7 +44,7 @@ def cmd_run(args) -> int:
             print(exc)
 
     start_hotkeys(hk.start, hk.pause, hk.stop, safe_start, engine.pause, engine.stop)
-    print(f"BSSMacro {__version__}. {hk.start.upper()} start, "
+    print(f"Honeywise Macro {__version__}. {hk.start.upper()} start, "
           f"{hk.pause.upper()} pause, {hk.stop.upper()} stop. Ctrl+C quits.")
     if args.now:
         safe_start()
@@ -188,11 +188,11 @@ def cmd_update(args) -> int:
         if args.check_only:
             info = updater.check()
             print("Update available: " + info.message if info.available
-                  else "BSSMacro is up to date.")
+                  else "Honeywise Macro is up to date.")
             return 0
         info = updater.update(force=args.force)
         print(f"Updated to {info.latest[:7]}: {info.message}" if info.available or args.force
-              else "BSSMacro is up to date.")
+              else "Honeywise Macro is up to date.")
     except Exception as exc:  # offline or GitHub down: keep the current version
         print(f"Could not check for updates ({exc}). Starting the current version.")
     return 0
@@ -586,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if APP:
+        installed.bring_settings()
         installed.first_files()
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
