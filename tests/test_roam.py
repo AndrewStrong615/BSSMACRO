@@ -886,7 +886,7 @@ def test_a_token_that_goes_out_of_sight_is_counted_once():
         return sum(mem.count(s) for s in mem.spots if not s.counted and s.hits >= 2)
 
     assert look(1.0, (10, 0)) == 0 and look(1.2, (10, 0)) == 1
-    for t in (1.4, 1.6, 1.8):
+    for t in (1.4, 1.5, 1.6, 1.7, 1.8, 1.9):
         look(t)                                     # behind a bee
     assert not mem.spots
     look(2.0, (10.5, 0)), look(2.2, (10.5, 0))
@@ -1394,6 +1394,39 @@ def test_baby_love_that_still_runs_is_passed_over_for_a_honey_token():
     assert r.trip.skipped == {"baby love adds little": 1, "melody adds little": 1}
     clock[0] = 125.0
     assert r._worth(love) > 5 * honey
+
+
+def test_a_boost_that_fades_before_we_get_there_is_left_for_a_honey_token():
+    # Boosts, focus and links lie there for 4 seconds, honey for 10 (wiki, and our films of Dec 22-23).
+    clock = [10.0]
+    r = _walker(clock)
+    r.tracked, r.tracked_at, r._run_on = True, 99.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    boost, honey = _lying(r, "red boost", 36.0, 0.0), _lying(r, "honey", -30.0, 0.0)
+    r._plan()
+    assert r.goal is boost
+    clock[0] = 13.4
+    r._plan()
+    assert r.goal is honey
+
+
+def test_a_token_is_remembered_for_as_long_as_its_kind_lasts():
+    mem = TokenMemory()
+    mem.look([(10, 0, Token(0, 0, 8, "focus", 0.9)), (20, 0, Token(0, 0, 8, "honey", 0.9))], 1.0, lambda x, z: False)
+    kinds = lambda t: [mem.look([], t, lambda x, z: False), sorted(s.kind for s in mem.spots)][1]      # noqa: E731
+    assert kinds(4.5) == ["focus", "honey"] and kinds(5.5) == ["honey"] and kinds(11.5) == []
+    # Seen long after its time it's one that lasts longer, such as a duped one.
+    for t in (20.0, 22.0, 24.0, 25.0):
+        mem.look([(10, 0, Token(0, 0, 8, "focus", 0.9))], t, lambda x, z: True)
+    assert len(mem.spots) == 1
+
+
+def test_a_token_link_takes_the_ability_tokens_off_the_ground():
+    r = _walker([10.0])
+    for kind, x in (("token link", 0.0), ("focus", -20.0), ("honey", 9.0)):
+        _lying(r, kind, x, 0.0)
+    r._took("token link")
+    assert [s.kind for s in r.memory.spots] == ["token link", "honey"]      # it leaves those lying
 
 
 def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):

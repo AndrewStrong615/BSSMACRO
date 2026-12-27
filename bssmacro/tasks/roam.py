@@ -35,7 +35,7 @@ from ..core.fieldmap import CELL, FieldMap
 from ..core.balloons import find_balloons
 from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
-from ..core.tokens import Token, priorities_for
+from ..core.tokens import LASTS, LASTS_ELSE, Token, priorities_for
 from .choose import Buffs, Precision, Tours, beside, walk
 from .flying import Air, Flower, Flyer, Garden
 
@@ -223,12 +223,24 @@ class Tally:
     taken: bool = False
 
 
+def fades_in(s, now: float) -> float:
+    """Seconds until a token is gone, by its kind and since when we've known it."""
+    left = s.first + LASTS.get(s.kind, LASTS_ELSE) - now
+    # Some last longer (a duped one twice as long): what we still see is still there.
+    return left if left > 0 else s.last + FADED - now
+
+
+NOT_LINKED = ("honey", "treat", "token link")       # what a Token Link leaves lying (wiki, Dec 2026)
+FADED = 1.0         # seconds one past its time is still believed in after we last saw it
+
+
 class TokenMemory:
     """Matches one look's tokens with the last ones', so each counts once."""
 
     SAME = 3.0          # studs apart that still counts as the same token
     TOUCH = 2.0         # this close to it, we've picked it up
-    FORGET_LOOKS = 2    # looks without it, though it should be in view
+    FORGET_LOOKS = 6    # looks without it, though it should be in view. Nobody else can take our tokens, and
+                        # on film one in four that two looks had missed showed again (Dec 22-23)
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
     LIFE = 12.0         # seconds out of sight after which it's another token
 
@@ -291,7 +303,7 @@ class TokenMemory:
             if in_view(s.x, s.z):
                 s.misses += 1
         self.spots = [s for s in self.spots
-                      if s.misses < self.FORGET_LOOKS and now - s.last < 12.0]
+                      if s.misses < self.FORGET_LOOKS and fades_in(s, now) > 0]
 
     def touched(self, x: float, z: float, now: float,
                 was: tuple[float, float] | None = None) -> list[Spot]:
@@ -411,8 +423,9 @@ class Roamer:
     STEP_IN = 2.0           # studs from its middle to walk to on such a ring
     BEYOND = 8.0            # studs past where a ring's beam goes out of sight at which to look for it
     ON_IT = 5.0             # this near its middle is on it, when we stand there
-    SWITCH = 1.5            # how much better another token must be to turn off for it
+    SWITCH = 1.2            # how much better another token must be to turn off for it
     FIRST_RATE = 100        # tokens with a priority over this are worth turning off for at once
+    FADE_SLACK = 0.3        # seconds a token may last longer than we think
     ARRIVE = 1.2            # studs from a corner that counts as there
     SWEEP = 18.0, 45.0      # studs to walk to fresh flowers when no token is about
     PART = 12.0             # studs from us that count as having been in a part of the field
@@ -1709,6 +1722,8 @@ class Roamer:
         """Remember what a token gives; a link also takes every other ability token."""
         for k in (kind, *(s.kind for s in self.memory.spots if s.counted)) if kind == "token link" else (kind,):
             self.buffs.took(k, self.now())
+        if kind == "token link":        # and they're gone with it
+            self.memory.spots = [s for s in self.memory.spots if s.kind in NOT_LINKED]
 
     def _priority(self, kind: str) -> int:
         prio = self.prio.get(kind, self.prio.get("generic", 10))
@@ -1782,7 +1797,7 @@ class Roamer:
         if self._go_for_rings(here) or self._stay(here) or self._await_rings(here):
             return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
-        near = []
+        near, until, now = [], {}, self.now()
         for s in self.memory.spots:
             # Every token counts (andrew, Dec 21), so min_priority doesn't
             # apply here: cheap ones just come last.
@@ -1792,21 +1807,25 @@ class Roamer:
             # Turning for those cost us real tokens.
             if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
                 continue
+            left = fades_in(s, now) + self.FADE_SLACK
+            if walk(here, (s.x, s.z)) - self.memory.TOUCH > speed * left:
+                continue                # gone before we'd get there
+            until[id(s)] = left
             near.append((s, s.x, s.z, self._worth(s)))
         # What flies or stands for seconds only: where we'd get it, and until when.
         passing = [(s, left) for s, left in self._passing(here, speed) if math.dist(here, s.meet) <= reach]
-        until = {id(s): left for s, left in passing}
+        flying = {id(s): s.ready for s, _left in passing}
+        until.update((id(s), left) for s, left in passing)
         near += [(s, *s.meet, self._worth(s)) for s, _left in passing]
         pull = self._pull(here)
         if pull:
             near.append((self.away, self.away.x, self.away.z, pull))
         going_on = 0.0
         if self.goal is not None and self.goal.tries < 3 \
-                and (id(self.goal) in until or any(s is self.goal for s in (self.away, *self.memory.spots))):
-            if not any(t[0] is self.goal for t in near):
-                near.append((self.goal, self.goal.x, self.goal.z, self._worth(self.goal)))
-            going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).worth
-        tour = self.tours.plan(near, here, self.heading, speed, until=until)
+                and any(t[0] is self.goal for t in near):
+            going_on = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until,
+                                       ready=flying).worth
+        tour = self.tours.plan(near, here, self.heading, speed, until=until, ready=flying)
         order = tour.order
         self.bound = any(s is self.away for s in order)
         # For Target Practice or a link we turn off at once, whatever we were after.
@@ -1815,14 +1834,15 @@ class Roamer:
         # On the way to another part of the field every token beside it counts.
         same = not better and self.goal is not self.away and tour.worth < self.SWITCH * going_on
         if same and isinstance(self.goal, (Flyer, Flower)):     # keep after it, where it is by now
-            order = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until).order
+            order = self.tours.plan(near, here, self.heading, speed, first=self.goal, until=until,
+                                    ready=flying).order
         elif self.goal is not None and self.path and same \
                 and any(math.hypot(p[0] - self.goal.x, p[1] - self.goal.z) < 4.5
                         for p in self.path) and self._way_is_safe():
             return                      # what we're doing is about as good: keep to it
         for i, s in enumerate(order):
             path = self.map.route(here if i == 0 else self.path[-1],
-                                  self.map.nearest_safe(*(s.meet if id(s) in until else (s.x, s.z))),
+                                  self.map.nearest_safe(*(s.meet if id(s) in flying else (s.x, s.z))),
                                   self.heading if i == 0 else (0, 0))
             if path is None:
                 if i == 0:
