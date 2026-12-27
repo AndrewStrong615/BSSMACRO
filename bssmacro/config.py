@@ -44,7 +44,7 @@ RETIRED = {
     "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
     "PlanterSettings": {"planters"},
-    "VicHopSettings": {"fight_seconds", "server_wait_seconds"},
+    "VicHopSettings": {"fight_seconds", "server_wait_seconds", "download_detector"},
     "QuestSettings": {"follow_quests"},
 }
 
@@ -375,9 +375,6 @@ class VicHopSettings:
     max_servers: int = 30           # servers to try, then back to everything else
     every_minutes: int = 60         # from the end of one hunt to the start of the next
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
-    # Get Fuzzy Macro's bee detector (11 MB) from their GitHub page. Without it we can't
-    # look below the ground and walk through the fields instead.
-    download_detector: bool = False
 
 
 @dataclass

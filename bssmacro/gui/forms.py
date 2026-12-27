@@ -72,7 +72,6 @@ LABELS = {
     "disable_gathering": "Don't gather at all",
     "do_quests": "Do what quests ask",
     "dodge_crab": "Keep away from the Coconut Crab",
-    "download_detector": "Fuzzy Macro's bee detector",
     "DashboardSettings.enabled": "Show it on this PC",
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
@@ -178,8 +177,6 @@ HELP = {
     "color_priorities": "Raises the tokens top players of your color go for.",
     "convert_balloon": "Waits at the hive until the balloon is empty.",
     "dodge_crab": "Didn't save us in the two trips it was tried.",
-    "download_detector": "11 MB, from their GitHub page. Without it the macro walks through the "
-                         "fields instead of looking from below.",
     "enabled": "",
     "explore": "Share of trips that try a style that isn't the best yet, 0 to 1.",
     "extras": "",
@@ -286,9 +283,9 @@ GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
                      "feed_bees"]),
         ("Reading and order", "", ["read_minutes", "visit_minutes", "priority"])],
     "VicHopSettings": [
-        ("", "", ["enabled", "every_minutes", "max_servers", "hop_timeout_seconds"]),
-        ("Fields to look in", "Those your hive is too small for are left out.", ["fields"]),
-        ("Finding it", "", ["download_detector"])],
+        ("", "The first hunt downloads Fuzzy Macro's bee detector, 11 MB.",
+         ["enabled", "every_minutes", "max_servers", "hop_timeout_seconds"]),
+        ("Fields to look in", "Those your hive is too small for are left out.", ["fields"])],
     "ReconnectSettings": [
         ("Rejoining", "", ["enabled", "private_server_link", "scheduled_restart_hours",
                            "check_seconds"]),
