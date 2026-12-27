@@ -503,6 +503,50 @@ def test_items_are_only_used_if_switched_on(make_game, clock):
     assert not feed.due(game)                   # nobody knows how many
 
 
+def test_feeds_what_the_pinned_box_says_right_now(make_game, monkeypatch):
+    """Live, Dec 26: 25 of the 30 were fed by hand, and we still went to feed 30."""
+    game = make_game(log_config("bucko_bee"))
+    ask = Objective("feed", "blueberry", count=30)
+    game.quests = {"bucko_bee": Quest("bucko_bee", "picnic", [ask])}
+    game.quest_log = quests.LogReader()
+    monkeypatch.setattr(quests.LogReader, "_look_at_pins",
+                        lambda self, game, those: setattr(those[0].objectives[0], "count", 5))
+    fed = []
+    monkeypatch.setattr(quests.menus, "feed", lambda game, name, many: fed.append(many) or True)
+    quests.FeedTask("blueberry").run(game)
+    assert fed == [5]
+
+
+def test_a_feeding_that_failed_is_tried_again_soon(make_game, clock, monkeypatch):
+    game, feed = make_game(log_config("bucko_bee")), quests.FeedTask("blueberry")
+    game.quests = {"bucko_bee": Quest("bucko_bee", "picnic", [Objective("feed", "blueberry", count=5)])}
+    monkeypatch.setattr(quests.menus, "feed", lambda *a: False)
+    feed.run(game)
+    clock.t += 1
+    game.state.mark(quests.QuestLogTask.KEY)
+    assert not feed.due(game)
+    clock.t += feed.RETRY
+    game.state.mark(quests.QuestLogTask.KEY)
+    assert feed.due(game)
+
+
+def test_keeps_to_the_quests_it_knows_when_the_log_wont_open(make_game, monkeypatch):
+    """Live, Dec 26: a window in the way, and it went off to gather for itself."""
+    log = Log(make_game, [("Bucko Bee: Picnic", ["red", "done", "red", "done", "done"])],
+              log_config("bucko_bee"),
+              words={("Bucko Bee: Picnic", 2): "Feed 25 Blueberries to your bees. 0/25"})
+    game, reader = routes(log.game, "hive_to_blue flower"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.quest_field == "blue flower"
+    monkeypatch.setattr(quests.menus, "open_menu", lambda *a, **k: False)
+    for _ in range(quests.KEEP):
+        reader.run(game)
+        (quest,) = game.quests.values()
+        assert game.quest_field == "blue flower" and quest.objectives[2].count is None
+    reader.run(game)
+    assert game.quests is None and game.quest_field is None
+
+
 def test_says_what_a_quest_cant_be_finished_without(make_game, caplog):
     log = Log(make_game, [("Bucko Bee: Bombard", ["red"] * 4)], log_config("bucko_bee"))
     quests.QuestLogTask().run(log.game)
@@ -869,6 +913,14 @@ def test_the_pinned_quest_on_real_pictures():
     ink = pinned.words(frame, pin)[..., 0] < 100
     assert 0.01 < ink.mean() < 0.2          # only its words
     assert pinned.find(real("top")) == []
+
+
+def test_a_pinned_quest_with_something_blue_behind_it():
+    """Live, Dec 26, 9:33 PM CT: its red was half purple, and it wasn't found."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:300, :270] = cv2.imread(str(DATA / "pinned_quest_picnic.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, round(bar.part, 2)) for bar in pin.bars] == [(2, 0), (1, 0.93), (1, 0.84)]
 
 
 class Pinned(Log):

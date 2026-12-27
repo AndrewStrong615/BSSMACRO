@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 # Set 1 scan codes for the keys the macro uses.
 SCANCODES: dict[str, int] = {
     "esc": 0x01, "1": 0x02, "2": 0x03, "3": 0x04, "4": 0x05, "5": 0x06,
-    "6": 0x07, "7": 0x08, "8": 0x09, "9": 0x0A, "0": 0x0B, "tab": 0x0F,
+    "6": 0x07, "7": 0x08, "8": 0x09, "9": 0x0A, "0": 0x0B, "backspace": 0x0E, "tab": 0x0F,
     "q": 0x10, "w": 0x11, "e": 0x12, "r": 0x13, "t": 0x14, "y": 0x15,
     "u": 0x16, "i": 0x17, "o": 0x18, "p": 0x19, "enter": 0x1C,
     "ctrl": 0x1D, "a": 0x1E, "s": 0x1F, "d": 0x20, "f": 0x21, "g": 0x22,
@@ -251,6 +251,7 @@ class PynputInput(InputBackend):
             "esc": keyboard.Key.esc, "enter": keyboard.Key.enter,
             "space": keyboard.Key.space, "shift": keyboard.Key.shift,
             "ctrl": keyboard.Key.ctrl, "tab": keyboard.Key.tab,
+            "backspace": keyboard.Key.backspace,
             "pageup": keyboard.Key.page_up, "pagedown": keyboard.Key.page_down,
             "left": keyboard.Key.left, "right": keyboard.Key.right,
             "up": keyboard.Key.up, "down": keyboard.Key.down,

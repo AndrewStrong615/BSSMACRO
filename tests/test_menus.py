@@ -256,18 +256,28 @@ def test_drags_until_the_game_asks(make_game):
 
 
 class Fruit(Bag):
-    """Dropping a fruit on a bee opens a window with Feed and how many."""
+    """Dropping a fruit on a bee opens the window with Feed and how many: andrew's own
+    (Dec 26), which says 1 when it opens."""
 
     NAME = "bag_Blueberry"
+    LOOK = np.array(Image.open(Path(__file__).parent / "data" / "feed_window.png").convert("RGB"))
+    AT = 459, 201
+    FEED = 459 + 28, 201 + 111
 
-    def __init__(self, make_game, feeds=True, **k):
-        self.feeds, self.feeding, self.clicks, self.typed = feeds, False, [], ""
+    def __init__(self, make_game, feeds=True, wipes=True, listens=True, **k):
+        self.feeds, self.feeding, self.fed, self.number = feeds, False, [], "1"
+        self.wipes, self.listens, self.typing, self.stray = wipes, listens, False, ""
         super().__init__(make_game, **k)
+        self.game.read_text = lambda image, **_: f"Feed: {self.number}"
 
     def paint(self, frame):
         super().paint(frame)
         if self.feeding:
-            pictures.draw(frame, "feed", 54 * W // 100 - 200, 46 * H // 100)
+            (x, y), (h, w) = self.AT, self.LOOK.shape[:2]
+            frame[y:y + h, x:x + w] = self.LOOK
+            if self.number != "1":
+                x, y = self.FEED
+                frame[y + 8:y + 42, x + 140:x + 390] = menus.NUMBER
 
     def dragged(self, start, end):
         if (start[1] - menus.BAG_TOP + self.top) // PITCH == self.item \
@@ -277,35 +287,68 @@ class Fruit(Bag):
 
     def clicked(self, x, y):
         super().clicked(x, y)
-        if self.feeding:
-            self.clicks.append((x - (54 * W // 100 - 200), y - 46 * H // 100))
-            if self.clicks[-1][1] > 60:
-                self.feeding = False            # Cancel
+        if not self.feeding:
+            return
+        x, y = x - self.FEED[0], y - self.FEED[1]
+        self.typing = self.listens and 132 < x < 396 and 0 < y < 50
+        if self.typing and self.wipes:
+            self.number = ""
+        elif 0 < x < 124 and 0 < y < 51:
+            self.fed.append(self.number)
+            self.feeding = False
+        elif 0 < x < 124 and 63 < y < 114:
+            self.feeding = False
+        assert not (136 < x < 260 and 60 < y < 116), "All"
 
     def pressed(self, key):
-        self.typed += key
+        if not self.typing:
+            self.stray += key
+        elif key == "backspace":
+            self.number = self.number[:-1]
+        else:
+            self.number += key
 
 
-def test_feeds_as_many_as_asked(make_game):
-    window = Fruit(make_game)
-    window.game.read_text = lambda image, **_: window.typed
+@pytest.mark.parametrize("wipes", [True, False])
+def test_feeds_as_many_as_asked(make_game, wipes):
+    window = Fruit(make_game, wipes=wipes)
     assert menus.feed(window.game, "Blueberry", 25)
-    window.frame()
-    assert window.used == 2 and window.typed == "25"
-    many, feed = window.clicks
-    assert abs(many[0] - 140) < 3 and abs(many[1] - 5) < 3
-    assert 10 < feed[0] < 50 and 3 < feed[1] < 17
+    assert window.used == 2 and window.fed == ["25"] and not window.stray
 
 
-@pytest.mark.parametrize("says", ["125", "", "2", "25 1"])
+@pytest.mark.parametrize("says", ["Feed: 125", "", "Feed: 2", "Feed: 25 1"])
 def test_feeds_none_unless_the_window_says_that_many(make_game, says):
     """andrew, Dec 26: "only the exact amount"."""
     window = Fruit(make_game)
     window.game.read_text = lambda image, **_: says
     assert not menus.feed(window.game, "Blueberry", 25)
     window.frame()
-    # How many, then Cancel, and never Feed.
-    assert len(window.clicks) == 2 and window.clicks[1][1] > 60 and not window.feeding
+    assert window.fed == [] and not window.feeding
+
+
+def test_types_nothing_if_the_window_doesnt_listen(make_game):
+    """Digits typed into the game itself use what's in the hotbar."""
+    window = Fruit(make_game, listens=False)
+    assert not menus.feed(window.game, "Blueberry", 25)
+    window.frame()
+    assert not set(window.stray) & set("0123456789") and window.fed == [] and not window.feeding
+
+
+@pytest.mark.parametrize("text,number", [("Feed: 30", 30), ("Feed: 3O", 30), ("Feed: l", 1),
+                                         ("Feed: I2", 12), ("Feed: 30 l", None), ("Feed:", None)])
+def test_the_number_in_the_window(text, number):
+    assert menus.says_number(text) == number
+
+
+def test_the_window_to_feed_in_andrews_window():
+    frame = np.zeros((1529, 2560, 3), np.uint8)
+    assert menus.feed_window(frame) is None
+    frame[566:812, 1146:1600] = Fruit.LOOK
+    assert menus.feed_window(frame) == (1174, 677)
+    ink = menus.feed_number(frame, (1174, 677))[..., 0] < 100
+    assert 0.01 < ink.mean() < 0.1                  # only its words
+    frame[740:790, 1174:1297] = 0                   # no Cancel
+    assert menus.feed_window(frame) is None
 
 
 def test_a_window_to_feed_that_nobody_asked_for_is_cancelled(make_game):
@@ -313,12 +356,12 @@ def test_a_window_to_feed_that_nobody_asked_for_is_cancelled(make_game):
     window.feeding = True
     menus.close_windows(window.game)
     window.frame()
-    assert not window.feeding and len(window.clicks) == 1
+    assert not window.feeding and window.fed == []
 
 
 def test_no_window_to_feed_is_said(make_game):
     window = Fruit(make_game, feeds=False)
-    assert not menus.feed(window.game, "Blueberry", 25) and window.typed == ""
+    assert not menus.feed(window.game, "Blueberry", 25) and window.number == "1"
     assert not menus.feed(Fruit(make_game, item=99).game, "Blueberry", 25)
 
 

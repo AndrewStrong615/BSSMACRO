@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from bssmacro import questdata
+from bssmacro import menus, questdata
 from bssmacro.config import Config
 from bssmacro.core import ocr, pinned
 from bssmacro.tasks.quests import LogReader
@@ -42,3 +42,36 @@ def test_the_pinned_quest_is_read(name, x, title, asks, so_far):
     assert who == ("bucko_bee", title)
     said = questdata.from_words(words[0])
     assert (said.do, said.what) == asks and questdata.so_far(words[0]).endswith(so_far)
+
+
+def test_the_pinned_quest_with_something_blue_behind_it_is_read():
+    frame = box("pinned_quest_picnic")
+    (pin,) = pinned.find(frame)
+    who, words = LogReader._read_pin(Game, frame, pin)
+    assert who == ("bucko_bee", "picnic") and len(words) == 3
+    assert questdata.from_words(words[0]).what == "blue flower"
+    assert questdata.amount(words[2], pin.bars[2].part) == 5
+
+
+def digit(which: int) -> np.ndarray:
+    """One of the digits of the button that says "All (1709)", on the number's blue."""
+    look = np.asarray(Image.open(DATA / "feed_window.png").convert("RGB")).astype(int)
+    left, right = ((218, 226), (226, 241), (241, 256), (256, 271))[which]
+    share = np.clip((look[184:212, left:right].min(axis=-1) - 27) / 220, 0, 1)[..., None]
+    return (share * 255 + (1 - share) * np.array(menus.NUMBER)).astype(np.uint8)
+
+
+@pytest.mark.parametrize("digits,number", [((), 1), ((0, 2), 10), ((1, 2), 70), ((3,), 9),
+                                           ((0, 1), 17), ((0, 0), 11)])
+def test_how_many_to_feed_is_read(digits, number):
+    look = np.array(Image.open(DATA / "feed_window.png").convert("RGB"))
+    frame = np.zeros((1529, 2560, 3), np.uint8)
+    frame[566:812, 1146:1600] = look
+    at = menus.feed_window(frame)
+    if digits:
+        frame[684:722, 1320:1560] = menus.NUMBER
+        x = 1430
+        for one in map(digit, digits):
+            frame[688:688 + one.shape[0], x:x + one.shape[1]] = one
+            x += one.shape[1]
+    assert menus.says_number(Game.read_text(menus.feed_number(frame, at))) == number

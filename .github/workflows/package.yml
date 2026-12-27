@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main, test]
     paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py, bssmacro/core/ocr.py,
-            bssmacro/core/pinned.py, tests/test_windows_reading.py,
+            bssmacro/core/pinned.py, bssmacro/menus.py, tests/test_windows_reading.py,
             bssmacro/config.py, bssmacro/__init__.py, .github/workflows/package.yml]
   push:
     branches: [main]

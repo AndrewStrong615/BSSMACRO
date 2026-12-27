@@ -120,6 +120,10 @@ class LogReader:
                 ask.so_far = f"{round(bar.part * self._bugs[*title, i])}/{self._bugs[*title, i]}"
         return True
 
+    def recount(self, game: "Game", quests: list[Quest]) -> None:
+        """How far the pinned quests are right now, where the box shows it."""
+        self._look_at_pins(game, quests)
+
     def _look_at_pins(self, game: "Game", quests: list[Quest]) -> bool:
         pins = pinned.find(frame := game.grab())
         found = False
@@ -241,8 +245,9 @@ class LogReader:
 
     def look(self, game: "Game", quests: list[Quest]) -> bool:
         """Bring what these quests still ask up to date, from the pinned box if it's
-        there. Else in the log, much quicker than reading it all: it opens where it was left, so the first of them mostly shows at
-        once. False if that one wasn't found; the others are brought along if they show."""
+        there. Else in the log, much quicker than reading it all: it opens where it was
+        left, so the first of them mostly shows at once. False if that one wasn't found;
+        the others are brought along if they show."""
         if self._look_at_pins(game, quests):
             return True
         if not menus.open_menu(game, "questlog"):
@@ -656,6 +661,9 @@ class QuestWatch:
         return False
 
 
+KEEP = 3        # reads that may fail before we go by visits to the givers
+
+
 class QuestLogTask(Task):
     """Reads the log every few minutes, and after anything done for a quest."""
 
@@ -666,6 +674,7 @@ class QuestLogTask(Task):
     def __init__(self) -> None:
         self.reader = LogReader()
         self.read = False       # since we started
+        self.unread = 0         # how often in a row it couldn't be read since
         self.all_read = float("-inf")       # when we last read the log from its top to its end
         self.began: float | None = None     # when we first knew our quests
         self.finished: Counter = Counter()  # quests handed in since then, by giver
@@ -694,6 +703,19 @@ class QuestLogTask(Task):
         found = self._quick(game, givers)
         if found is None:
             found, self.all_read = self.reader.read(game, givers), game.control.now()
+        if found is None and game.quests and self.unread < KEEP:
+            # Something may be in the way (live, Dec 26: a window we hadn't closed). It
+            # still asks the same, but how many to feed we must have just read.
+            self.unread += 1
+            log.warning("Couldn't read the quest log; keeping to what it said before.")
+            menus.close_windows(game)
+            self.all_read = float("-inf")
+            found = game.quests
+            for quest in found.values():
+                for ask in quest.left("feed"):
+                    ask.count = None
+        elif found is not None:
+            self.unread = 0
         game.quests, game.quest_log = found, self.reader
         game.state.mark(self.KEY)
         self.read = True
@@ -824,7 +846,8 @@ class FeedTask(Task):
     as are still to go by the quest log (andrew, Dec 26), or none."""
 
     priority = 36
-    AGAIN = 2 * 60 * 60         # there was none, or it didn't work
+    AGAIN = 2 * 60 * 60         # they were fed, and the quest didn't count them
+    RETRY = 15 * 60             # there was none, or it didn't work
 
     def __init__(self, fruit: str):
         self.fruit = fruit
@@ -842,7 +865,8 @@ class FeedTask(Task):
         left = self._left(game)
         if not left or game.state.last(self.key) > game.state.last(QuestLogTask.KEY):
             return False                # see in the log what the last ones did
-        return game.state.ready(self.key, self.AGAIN) or self.last not in (None, left)
+        return game.state.ready(self.key, self.RETRY if self.last is None else self.AGAIN) \
+            or self.last not in (None, left)
 
     def _left(self, game: "Game") -> int:
         """How many the quests we do still ask for, where the log said so."""
@@ -850,9 +874,11 @@ class FeedTask(Task):
                    for ask in quest.left("feed") if ask.what == self.fruit)
 
     def run(self, game: "Game") -> None:
+        game.reset_character()          # in front of our hive
+        if game.quest_log:
+            game.quest_log.recount(game, in_order(game, game.quests))
         left = self._left(game)
         many = min(left, FEED_MOST)
-        game.reset_character()          # in front of our hive
         game.status(f"Feeding the bees {many} {self.fruit}")
         fed = many > 0 and menus.feed(game, self.fruit.capitalize(), many)
         menus.close_windows(game)

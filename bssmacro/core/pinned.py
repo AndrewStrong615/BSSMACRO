@@ -45,10 +45,11 @@ class Pin:
 
 def _colours(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Where a bar is green and where it's red. The red lets 4/10 of what's behind it
-    through, the green nearly nothing."""
+    through, the green nearly nothing. So over something blue it's nearly purple (live,
+    Dec 26, 9:33 PM CT: 165, 108, 140)."""
     r, g, b = (rows[..., i].astype(np.int16) for i in range(3))
     green = (g > 170) & (g > r + 45) & (g > b + 45)
-    red = (r > 135) & (r > g + 30) & (r > b + 30)
+    red = (r > 135) & (r > g + 30) & (r > b + 5)
     return green, red
 
 
