@@ -11,7 +11,7 @@ import pytest
 from bssmacro.config import Config
 from bssmacro.core import blooms, vision
 from bssmacro.tasks.choose import Tours
-from bssmacro.tasks.flying import Air, Garden, height, straight
+from bssmacro.tasks.flying import CAMERA, Air, Flyer, Garden, height, landing, straight
 from bssmacro.training import sim
 
 DATA = Path(__file__).parent / "data" / "blooms"
@@ -155,9 +155,88 @@ def test_the_petals_of_a_standing_bloom_dont_fly():
 def test_a_white_petal_must_be_seen_to_fly():
     air, still = Air(), Air()
     for i in range(4):
-        air.petals([(5.0 + 3 * i, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
-        still.petals([(5.0, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
+        air.petals([(5.0 + 3 * i, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True, (0.0, -10.0))
+        still.petals([(5.0, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True, (0.0, -10.0))
     assert air.flyers[0].sure and not still.flyers[0].sure
+
+
+def seen_from(eye, at, up):
+    """Where a thing ``up`` studs over ``at`` seems to lie, from a camera over ``eye``."""
+    k = CAMERA / (CAMERA - up)
+    return tuple(e + (a - e) * k for e, a in zip(eye, at))
+
+
+def test_a_petals_height_doesnt_fool_us_about_where_it_comes_down():
+    at, bloom = (20.0, 6.0), (5.0, 2.0)
+    lines = [((x, -10.0), seen_from((x, -10.0), at, up), 0.0) for x, up in ((0.0, 24.0), (6.0, 16.0), (12.0, 8.0))]
+    assert math.dist(lines[0][1], at) > 10      # taken as it looks, we'd have run far past it
+    x, z, up = landing(lines, bloom)
+    assert math.dist((x, z), at) < 1.5 and up == pytest.approx(8, abs=3)
+
+
+def test_a_bloom_burst_once_petals_fly_from_it():
+    for petals, pops in (0, 0), (1, 0), (2, 1):
+        g = Garden()
+        g.look([(10.0, 0.0, 15.0, 0.4, (RED,))], 1.0, lambda x, z: True)
+        g.step((8.0, 0.0), 1.2)
+        g.look([], 1.4, lambda x, z: True)
+        g.burst([Flyer(20.0, 5.0 * i, "petal", 1.4, 1.4) for i in range(petals)], 1.4)
+        assert g.pops == pops
+
+
+def popped(at=(0.0, 0.0)):
+    g = Garden()
+    g.popped = [(10.0, *at, (RED,))]
+    return g
+
+
+def lap(g, here, now, petals, safe=lambda x, z: (x, z)):
+    return g.lap(here, (0, 0), 29.0, now, petals, lambda f: 0.0, safe)
+
+
+def petals_round(n, out=14.0):
+    return [Flyer(out * math.cos(math.tau * i / n), out * math.sin(math.tau * i / n), "petal", 10.2, 10.2)
+            for i in range(n)]
+
+
+def test_a_lap_goes_round_past_one_petal_after_the_other():
+    ring = petals_round(6)
+    stops = lap(popped(), (13.0, -3.0), 10.3, ring)
+    places = [(f.x, f.z) for f in ring]
+    assert len(stops) >= 4 and set(stops) <= set(places)
+    # Each stop is next to the one before it: round, not across.
+    assert all(math.dist(a, b) < 15 for a, b in zip(stops, stops[1:]))
+
+
+def test_a_lap_goes_round_the_bloom_where_no_petal_is_seen():
+    g = popped((50.0, 20.0))
+    stops = lap(g, (50.0, 20.0), 10.1, [])
+    assert len(stops) >= 2
+    assert all(math.dist(s, (50.0, 20.0)) == pytest.approx(Garden.OUT) for s in stops)
+    assert stops[0] not in lap(g, stops[0], 10.6, [])       # been there
+
+
+def test_a_lap_keeps_to_the_petal_its_going_for():
+    g, (a, b) = popped(), petals_round(2)
+    first = lap(g, (0.0, -1.0), 10.3, [a, b])[0]
+    bound = g.bound
+    assert first == (bound.x, bound.z)
+    other = b if bound is a else a
+    other.x *= 0.95                     # now a little nearer than ours
+    assert lap(g, (0.0, -1.0), 10.4, [a, b])[0] == (bound.x, bound.z)
+
+
+def test_a_lap_ends_with_the_petals():
+    g, petals = popped(), petals_round(6)
+    assert not lap(Garden(), (0.0, 0.0), 10.3, petals)      # nothing popped
+    assert not lap(g, (0.0, 0.0), 10 + Garden.LAP, [])
+    assert lap(g, (13.0, 0.0), 10 + Garden.LAP, petals)     # still in sight
+    assert not lap(g, (13.0, 0.0), 10 + Garden.LAST, petals)
+
+
+def test_a_lap_stays_on_the_field():
+    stops = lap(popped(), (0.0, 0.0), 10.1, petals_round(6), lambda x, z: (x, z) if x > 0 else None)
+    assert stops and all(x > 0 for x, _z in stops)
 
 
 # ------------------------------------------------------------ going for them
