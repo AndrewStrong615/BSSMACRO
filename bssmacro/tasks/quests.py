@@ -61,6 +61,9 @@ def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
 
 
 # ------------------------------------------------------------ reading the log
+FULL = 0.995        # of a pinned bar: a part that is done leaves the box
+
+
 class LogReader:
     """Reads the quest log. Reading words takes seconds, but titles don't change,
     so each is read once."""
@@ -104,8 +107,9 @@ class LogReader:
 
     def glance(self, game: "Game", quests: list[Quest]) -> bool | None:
         """Bring the first of these quests up to date by how full its pinned bars are.
-        Takes no reading, so it can be done while walking. False if a bar came or went, or something bright
-        is right behind them; None if we don't know the box yet."""
+        Takes no reading, so it can be done while walking. False if a bar came, went or
+        is full, or something bright is right behind them; None if we don't know the box
+        yet."""
         title = quests[0].giver, quests[0].name
         if title not in self._bars:
             return None
@@ -113,6 +117,8 @@ class LogReader:
         pins = pinned.find(game.grab())
         if [len(pin.bars) for pin in pins] != counts:
             return False
+        if any(bar.part >= FULL for bar in pins[nth].bars):
+            return False            # done with that, or with all of it: its words tell
         for i, bar in zip(order, pins[nth].bars):
             ask = quests[0].objectives[i]
             ask.part = bar.part
@@ -150,6 +156,16 @@ class LogReader:
         """Set how far the quest is, or False if the box leaves a doubt: a part that
         isn't there is done, but only if the box has shown them all before."""
         title, asks = (quest.giver, quest.name), quest.objectives
+        if len(words) == 1 and questdata.says_complete(words[0]):
+            for ask in asks:
+                ask.done, ask.part, ask.count = True, 1.0, None
+            self._bars.pop(title, None)
+            return True
+        # A full bar takes the place of the last part when all is done (andrew, Dec 26:
+        # "the pinned quest says its done but it isnt stopping"). If its words weren't
+        # understood, the log tells.
+        if any(bar.part >= FULL for bar in pins[nth].bars):
+            return False
         order: list[int | None] = []
         for text in words:
             said = questdata.from_words(text)

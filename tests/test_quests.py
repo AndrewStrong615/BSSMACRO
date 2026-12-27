@@ -1030,6 +1030,32 @@ def test_while_walking_only_the_pinned_box_counts(make_game):
     assert game.quest_field == "bamboo" and w.opened == 1
 
 
+@pytest.mark.parametrize("says,opened", [("Quest Complete!", 0), ("Gizmo!", 1)])
+def test_a_pinned_quest_that_says_its_done(make_game, says, opened):
+    """andrew, Dec 26: "the pinned quest says its done but it isnt stopping"."""
+    title, words = "Bucko Bee: Pine Trees", "Collect 1 Pollen from the Pine Tree Forest. 0/1"
+    w = Pinned(make_game, [(title, [(words, 0.1)])], [(title, ["red"])], log_config("bucko_bee"))
+    game, reader, trip = trip_to(w, "pine tree")
+    wait_till_due(game, trip)
+    trip.look_at_quests()
+    before = w.opened
+    w.pins, w.entries = [(title, [(says, 1.0)])], [(title, ["done"])]
+    for _ in range(3):
+        wait_till_due(game, trip)
+        if not trip.look_at_quests(walking=True):
+            break
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    assert game.quests["bucko_bee"].finished and w.opened - before == opened
+
+
+@pytest.mark.parametrize("text,done", [
+    ("Quest Complete!", True), ("Return to Bucko Bee", True), ("Talk to Bucko Bee.", True),
+    ("Complete 2 Ant Challenges. 1/2", False), ("Complete an Ant Challenge.", False), ("", False)])
+def test_what_says_that_a_quest_is_complete(text, done):
+    assert questdata.says_complete(text) == done
+
+
 def test_pins_the_quest_it_works_on(make_game, monkeypatch):
     """andrew, Dec 26: "the macro should also pin quests that it is grinding"."""
     class Button(Log):

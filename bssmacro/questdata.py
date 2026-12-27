@@ -277,6 +277,13 @@ def so_far(text: str) -> str:
     return f"{of[1]}/{asked[0] if len(re.findall(r'[0-9]+', t)) > 2 else of[2]}"
 
 
+def says_complete(text: str) -> bool:
+    """Whether a pinned bar says that all of the quest is done, and not "Complete 2 Ant
+    Challenges"."""
+    return not re.search(r"\d", text or "") and from_words(text).do == "unknown" \
+        and bool(re.search(r"(?i)\b(completed?|finished|done|return|talk)\b", text or ""))
+
+
 def digits(text: str) -> str:
     """With its numbers as digits only: Windows reads "380,000,000" as "380.000.OOO"."""
     return re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
