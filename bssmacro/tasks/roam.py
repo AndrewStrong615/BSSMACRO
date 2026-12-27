@@ -481,7 +481,8 @@ class Roamer:
         self.rim = RIMS.get(field, 0.0)
         self.rimmed = -math.inf                     # when we last meant to step on it
         self.map = FieldMap((w * k, d * k), self.margin, WHITER.get(field),
-                            constants.FIELDS[field]["color"] if field in constants.FIELDS else None)
+                            constants.FIELDS[field]["color"] if field in constants.FIELDS else None,
+                            ledge=field == "clover")
         self.coverage = coverage
         self.looker = looker or Looker(detector)
         self.eyes = eyes or Eyes()

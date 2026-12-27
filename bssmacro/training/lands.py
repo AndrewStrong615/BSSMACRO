@@ -149,7 +149,8 @@ LANDS: dict[str, Land] = {
     "clover": Land(
         (26, 29), CLOVER, GRASS,
         patches=(Patch(-110, -140, -88, 100, HILL, DROP), Patch(-160, -160, -92, 60, BLUE_FLOWER, DROP),
-                 Patch(-60, -120, 75, -78, BLUE_FLOWER, DROP)),
+                 # Right under its lower edge, with only the ledge's side between (film, Dec 22).
+                 Patch(-60, -120, 75, -59, BLUE_FLOWER, DROP)),
         things=(_plant(10, 34, 13, LEAF, 14, 8), _plant(-51, -5, 11, LEAF, 10, 5),
                 Thing(30, 48, 75, 75, PINE, 18), Thing(70, -60, 100, 40, YELLOW, 22),
                 _plant(40, 36, 6, WOOD, 16, 12)),
