@@ -133,6 +133,7 @@ class GatherTrip:
             if self.first_pct is None:
                 self.first_pct = pct
             if pct != self._last_pct:
+                log.debug("Bag %d%%.", pct)
                 self._last_pct, self._last_change = pct, now
             counter = vision.pollen_counter(frame)
             if vision.counter_changed(self._last_counter, counter, unknown=True):  # digits move
