@@ -123,6 +123,8 @@ class GatherTrip:
         self._check_honey(frame, now)
         pct = vision.backpack_percent(frame, g.cfg.capture.backpack_offset)
         minutes = (now - g.last_convert) / 60
+        if tokens and self.quests.dried_up():
+            raise LeaveField(DRY_REASON)
         if pct is None:
             # Meter not visible (menu open, effect on screen): rely on time.
             self._last_change = now
@@ -148,8 +150,6 @@ class GatherTrip:
                 return
             if self._full and not tokens:
                 raise LeaveField(f"backpack {pct}%")
-            if tokens and pct >= FULL_BAG and self.quests.dried_up():
-                raise LeaveField(DRY_REASON)
             if convert_due(g, pct, minutes) and not tokens:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
@@ -159,9 +159,9 @@ class GatherTrip:
 
     def _for_tokens(self) -> bool:
         """Whether a quest counts the tokens we pick up here. They count with a full bag
-        too, but fewer may come: live, Dec 27, Bucko Bee's 740 blue boost tokens went
-        from 0% to 40% in 10 minutes, and to 41% in the next 12. Emptying the bag takes
-        3 minutes, so that's for when they've dried up (``check``)."""
+        too. But live, Dec 27, Bucko Bee's 740 blue boost tokens went from 0% to 40% in
+        10 minutes and to 41% in the next 12: the bees seem to tire, and make tokens
+        again after a short visit home, so we go there once they've dried up."""
         return bool(self.game.quest_tokens) and self.quests.only_tokens() \
             and self.elapsed() < TOKEN_MINUTES * 60
 
@@ -635,7 +635,7 @@ OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
-DRY_REASON = "the bag is full, and the quest's tokens hardly come any more"
+DRY_REASON = "the quest's tokens hardly come any more"
 TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
 BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on

@@ -880,6 +880,30 @@ def test_a_hive_in_poor_light_is_still_seen(make_game, monkeypatch, facing, away
     assert game.inp.pressed_keys().count("r") == resets
 
 
+def test_our_prompt_will_do_while_the_hives_hardly_show(make_game, monkeypatch):
+    """Live (Dec 27, 6:14 AM) something dimmed them for 11 minutes, and it reset 34
+    times on our own pad."""
+    from bssmacro.core import vision
+    game, light = make_game(), [0.24]
+    game.reset_tries = 10
+    ours = vision.draw_hive_prompt(blank_frame(), claim=False, make=True)
+    monkeypatch.setattr(game, "grab_prompt", lambda: ours)
+    monkeypatch.setattr(vision, "hive_score", lambda f: light[0])
+
+    def resets():
+        before = game.inp.pressed_keys().count("r")
+        game.reset_character()
+        return game.inp.pressed_keys().count("r") - before
+    assert resets() == 1
+    light[0] = 0.10
+    assert [resets(), resets(), resets()] == [2, 1, 1]
+    light[0] = 0.24
+    assert resets() == 1
+    light[0] = 0.10
+    monkeypatch.setattr(game, "grab_prompt", blank_frame)
+    assert resets() == 10
+
+
 def test_a_hive_we_never_recognise_costs_few_resets(make_game):
     game = make_game()
     game.reset_tries = 10
