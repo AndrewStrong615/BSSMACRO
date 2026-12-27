@@ -152,6 +152,7 @@ class LogReader:
             log.warning("Didn't get to the end of the quest log.")
         if not titles:
             log.warning("Couldn't read any quest in the log.")
+            game._save_debug_frame(frame, "quest_log")
             return None
         cut = {title: seen for title, seen in cut.items() if title not in quests}
         for title, (picture, entry, text) in cut.items():
