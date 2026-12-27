@@ -19,6 +19,7 @@ from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
+from .quests import GATHERED, QuestWatch
 from .system import convert_due, use_due_gather_buffs
 
 if TYPE_CHECKING:
@@ -72,6 +73,23 @@ class GatherTrip:
         self.haste: list[int] = []          # haste stacks seen at each check
         self._logged = float("-inf")        # when the honey was last logged
         self.recorder: FrameRecorder | None = None
+        self.quests = QuestWatch(game, slot.name)
+
+    def look_at_quests(self) -> None:
+        """Raise LeaveField if the quests are done with this field. Only call this
+        standing still, when ``self.quests`` is due: it opens the quest log."""
+        now = self.game.control.now
+        began = now()
+        done = self.quests.look()
+        for name in "_honey_at", "_last_change":        # nothing to see meanwhile
+            setattr(self, name, getattr(self, name) + now() - began)
+        if done:
+            # With next to nothing in the bag, the walk home and converting take
+            # longer than it's worth: a reset is all the way home there is.
+            if self.first_pct is not None and self.backpack < LITTLE_BAG:
+                self.walks_home = False
+                raise LeaveField(QUEST_RESET_REASON)
+            raise LeaveField(QUEST_REASON)
 
     def elapsed(self) -> float:
         """Seconds in the field (the walk home and the hive don't count)."""
@@ -192,8 +210,7 @@ class GatherTask(Task):
             return same[0] if same else replace(fields[0], name=game.boosted_field)
         if game.quest_field and game.routes.has(f"hive_to_{game.quest_field}"):
             same = [s for s in fields if s.name == game.quest_field] or [fields[0]]
-            minutes = min(same[0].gather_minutes, game.cfg.quests.gather_minutes)
-            return replace(same[0], name=game.quest_field, gather_minutes=minutes)
+            return replace(same[0], name=game.quest_field)
         slot = fields[self.index % len(fields)]
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)
@@ -268,6 +285,10 @@ class GatherTask(Task):
             trip.end = game.control.now()
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
+        if trip.elapsed() >= LONG_ENOUGH:
+            game.state.mark(f"gathered:{slot.name}")        # see BugRunTask
+        if trip.quests.helps and reason not in (QUEST_REASON, QUEST_RESET_REASON):
+            game.state.mark(GATHERED)       # else we've just seen how far they are
         gd = self.guard
         log.info("Trip check %s: tokens taken %s; seen %s; skipped %s; off-field stops %d, "
                  "wall stops %d, edge turnarounds %d%s%s%s", slot.name, dict(trip.tokens),
@@ -291,6 +312,10 @@ class GatherTask(Task):
         if reason == NO_HONEY_REASON:       # Natro resets instead of walking home
             self._log_trip(game, slot, trip, reason, 0.0)
             game.stats.add("trips without honey")
+            game.reset_character()
+            return
+        if reason == QUEST_RESET_REASON:
+            self._log_trip(game, slot, trip, reason, 0.0)
             game.reset_character()
             return
         # Before walking home, check we're still in the field (live, Dec 21:
@@ -452,6 +477,8 @@ class GatherTask(Task):
     def _hop_step(self, game, trip, ai, rng, scan, area, recenter, still, last, grabs, hunting) -> None:
         """One hop-gather step (see :meth:`_hop_loop`)."""
         now = game.control.now
+        if trip.quests.due():
+            trip.look_at_quests()
         trip.check()
         t = now()
         grabs[:] = [g for g in grabs if t - g < 60]
@@ -578,6 +605,10 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
 
 OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
+QUEST_REASON = "the quests are done here"
+QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
+LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
+LONG_ENOUGH = 30.0          # s in a field for the bees to have beaten the bugs there
 NO_HONEY_SECONDS = 30.0
 FULL_BAG = 95               # the meter's colour from here on is that of a full bag
 HONEY_LOG_SECONDS = 10.0

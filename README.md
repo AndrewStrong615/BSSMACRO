@@ -55,7 +55,7 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    the pollen meter at the top of the screen (green when empty, red when
    full). If it says "meter not found", adjust `capture.backpack_offset`.
 5. Press **F1** to start, **F2** to pause, **F3** to stop. While it
-   runs, the window shrinks to a small bar at the left edge, so you can
+   runs, the window shrinks to a small bar in the bottom left corner, so you can
    see it without it covering what the macro reads. The pin at the bottom left
    keeps both above the game.
 

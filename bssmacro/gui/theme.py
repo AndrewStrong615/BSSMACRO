@@ -190,6 +190,19 @@ def window_icon() -> QIcon:
 
 
 # ------------------------------------------------------------- Windows' own frame
+def leave_out_of_pictures(window: QWidget) -> bool:
+    """Have Windows (10 of 2020 or later) leave a window out of screenshots: what's
+    under it is in them instead, so it can't hide anything from the macro."""
+    if sys.platform != "win32" or QGuiApplication.platformName() != "windows":
+        return False
+    import ctypes
+    try:            # WDA_EXCLUDEFROMCAPTURE
+        return bool(ctypes.windll.user32.SetWindowDisplayAffinity(
+            ctypes.c_void_p(int(window.winId())), 0x11))
+    except (AttributeError, OSError):
+        return False
+
+
 def style_frame(window: QWidget, round_corners: bool = False) -> None:
     """Colour the title bar like the window (Windows 11; others keep their own), and round
     the corners of one without a frame. Not see-through, which would cost the game frames."""

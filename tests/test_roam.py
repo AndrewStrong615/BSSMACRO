@@ -1394,3 +1394,38 @@ def test_baby_love_that_still_runs_is_passed_over_for_a_honey_token():
     assert r.trip.skipped == {"baby love adds little": 1, "melody adds little": 1}
     clock[0] = 125.0
     assert r._worth(love) > 5 * honey
+
+
+def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
+    """It stands still for it, takes no look at the field meanwhile, goes on
+    from there, and walks home when the quests are done with this field."""
+    caplog.set_level("INFO")
+    from bssmacro.tasks import gather
+
+    looks = []
+
+    class Watch:
+        helps = True
+
+        def __init__(self, game, field):
+            self.game, self.next = game, 12.0
+
+        def due(self):
+            return self.game.control.now() >= self.next
+
+        def look(self):
+            at = self.game.mover.offset
+            assert not self.game.mover.held
+            self.game.control.sleep(8.0)
+            assert self.game.mover.offset == at
+            looks.append(at)
+            self.next = self.game.control.now() + 12.0
+            return len(looks) == 3
+
+    monkeypatch.setattr(gather, "QuestWatch", Watch)
+    score = sim.run_trip("pine tree", world=sim.World.live(), minutes=3.0, seed=2)
+    assert len(looks) == 3 and len(set(looks)) == 3
+    assert score.lost == 0 and score.astray == 0 and score.off_field_share < 1.0
+    said = [r.getMessage() for r in caplog.records]
+    assert any(m == "Leaving pine tree: the quests are done here" for m in said)
+    assert any(m.startswith("End of trip") and "known" in m for m in said)
