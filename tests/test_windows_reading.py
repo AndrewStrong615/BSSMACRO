@@ -38,7 +38,7 @@ def box(name: str, x: int = 0) -> np.ndarray:
 def test_the_pinned_quest_is_read(name, x, title, asks, so_far):
     frame = box(name, x)
     (pin,) = pinned.find(frame)
-    who, words = LogReader._read_pin(Game, frame, pin)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
     assert who == ("bucko_bee", title)
     said = questdata.from_words(words[0])
     assert (said.do, said.what) == asks and questdata.so_far(words[0]).endswith(so_far)
@@ -47,7 +47,7 @@ def test_the_pinned_quest_is_read(name, x, title, asks, so_far):
 def test_the_pinned_quest_with_something_blue_behind_it_is_read():
     frame = box("pinned_quest_picnic")
     (pin,) = pinned.find(frame)
-    who, words = LogReader._read_pin(Game, frame, pin)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
     assert who == ("bucko_bee", "picnic") and len(words) == 3
     assert questdata.from_words(words[0]).what == "blue flower"
     assert questdata.amount(words[2], pin.bars[2].part) == 5
@@ -56,7 +56,7 @@ def test_the_pinned_quest_with_something_blue_behind_it_is_read():
 def test_the_pinned_quest_that_is_done_is_read():
     frame = box("pinned_quest_done")
     (pin,) = pinned.find(frame)
-    who, words = LogReader._read_pin(Game, frame, pin)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
     assert who == ("bucko_bee", "pine trees") and pin.bars[0].part == 1
     assert len(words) == 1 and questdata.says_complete(words[0])
 

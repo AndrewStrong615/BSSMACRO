@@ -257,6 +257,8 @@ def from_words(text: str) -> Objective:
     token = re.search(r"\b(red boost|blue boost|ability) tokens?\b", t)
     if token:
         return Objective("collect", "any", tokens=token[1])
+    if fruit and re.search(r"\btokens?\b", t):         # Picnic's, which its bees drop
+        return Objective("collect", {"blueberry": "blue", "strawberry": "red"}[fruit])
     goo = bool(re.search(r"\bgoo\b", t))
     if "pollen" in t or goo:
         for name in sorted(constants.FIELDS, key=len, reverse=True):

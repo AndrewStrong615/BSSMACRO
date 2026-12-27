@@ -61,6 +61,7 @@ def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
 
 
 # ------------------------------------------------------------ reading the log
+LOOKS = 3           # at the pinned box until the log is opened instead
 FULL = 0.995        # of a pinned bar: a part that is done leaves the box
 
 
@@ -79,6 +80,11 @@ class LogReader:
         # doesn't show is done; and which parts the bars were at the last reading.
         self._whole: set[tuple[str, str]] = set()
         self._bars: dict[tuple[str, str], tuple[list[int], int, list[int]]] = {}
+        # What showed at the last look where some parts were missing; and whose quests
+        # were ever pinned, and what was wrong with the box at the last look.
+        self._partly: dict[tuple[str, str], list[int]] = {}
+        self._pinned: set[str] = set()
+        self.doubt, self._looked = "", False
         self._wont_pin = 0
 
     def forget(self, giver: str) -> None:
@@ -88,22 +94,43 @@ class LogReader:
                 del known[key]
         self._whole = {title for title in self._whole if title[0] != giver}
         self._bars = {title: bars for title, bars in self._bars.items() if title[0] != giver}
+        self._partly = {title: seen for title, seen in self._partly.items() if title[0] != giver}
 
     # -------------------------------------------------- pinned to the window's edge
     def pinned(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """The usual quests of these givers, without opening the log. None unless all of
         them are pinned and there's no doubt about what they ask."""
         found: dict[str, Quest] = {}
-        pins = pinned.find(frame := game.grab())
-        for nth, pin in enumerate(pins):
-            title, words = self._read_pin(game, frame, pin)
-            if title is None or title[0] not in givers or title[0] in found:
-                continue
-            asks = questdata.from_name(*title) or [questdata.from_words(text) for text in words]
-            quest = Quest(*title, asks)
-            if self._by_pin(quest, pins, nth, words):
-                found[quest.giver] = quest
-        return found if len(found) == len(givers) else None
+
+        def once(pins: list[pinned.Pin], frame: np.ndarray) -> bool:
+            for nth, pin in enumerate(pins):
+                title, words = self._read_pin(game, frame, pin)
+                if title is None or title[0] not in givers or title[0] in found:
+                    continue
+                self._pinned.add(title[0])
+                asks = questdata.from_name(*title) or [questdata.from_words(text) for text in words]
+                quest = Quest(*title, asks)
+                if self._by_pin(quest, pins, nth, words):
+                    found[quest.giver] = quest
+            return len(found) == len(givers)
+
+        return found if self._look_again(game, givers, once) else None
+
+    def _look_again(self, game: "Game", givers: list[str], once) -> bool:
+        """Look at the pinned box, and again if it left a doubt: what's behind it
+        moves. Only if one of them was ever pinned, or at the first time."""
+        first, self._looked = not self._looked, True
+        for attempt in range(LOOKS):
+            if attempt:
+                game.control.sleep(0.6)
+            self.doubt = "it isn't pinned"
+            if once(pinned.find(frame := game.grab()), frame):
+                return True
+            if not first and not self._pinned & set(givers):
+                break
+        if self._pinned & set(givers):
+            game._save_debug_frame(frame, "pinned_quest")
+        return False
 
     def glance(self, game: "Game", quests: list[Quest]) -> bool | None:
         """Bring the first of these quests up to date by how full its pinned bars are.
@@ -131,30 +158,42 @@ class LogReader:
         self._look_at_pins(game, quests)
 
     def _look_at_pins(self, game: "Game", quests: list[Quest]) -> bool:
-        pins = pinned.find(frame := game.grab())
-        found = False
-        for nth, pin in enumerate(pins):
-            title, words = self._read_pin(game, frame, pin)
-            for quest in quests:
-                if (quest.giver, quest.name) == title and self._by_pin(quest, pins, nth, words):
-                    found = found or quest is quests[0]
-        return found
+        def once(pins: list[pinned.Pin], frame: np.ndarray) -> bool:
+            found = False
+            for nth, pin in enumerate(pins):
+                title, words = self._read_pin(game, frame, pin)
+                for quest in quests:
+                    if (quest.giver, quest.name) == title:
+                        self._pinned.add(quest.giver)
+                        if self._by_pin(quest, pins, nth, words):
+                            found = found or quest is quests[0]
+            return found
 
-    @staticmethod
-    def _read_pin(game: "Game", frame: np.ndarray, pin: pinned.Pin):
+        return bool(quests) and self._look_again(game, [quests[0].giver], once)
+
+    def _read_pin(self, game: "Game", frame: np.ndarray, pin: pinned.Pin):
         """((giver, name) or None, the words of its bars)."""
-        lines = [" ".join(line.split()) for line in
-                 game.read_text(pinned.words(frame, pin)).splitlines() if line.strip()]
-        if len(lines) != 1 + sum(bar.lines for bar in pin.bars) \
-                or questdata.of_an_event(lines[0]):
+        def lines(image: np.ndarray) -> list[str]:
+            return [" ".join(line.split()) for line in game.read_text(image).splitlines()
+                    if line.strip()]
+        first, *rest = lines(pinned.words(frame, pin)) or [""]
+        if len(rest) != sum(bar.lines for bar in pin.bars):
+            first, *rest = (" ".join(lines(piece)) for piece in pinned.pieces(frame, pin))
+            words = rest
+        else:
+            following = iter(rest)
+            words = [" ".join(next(following) for _ in range(bar.lines)) for bar in pin.bars]
+        if questdata.of_an_event(first):
             return None, []
-        rest = iter(lines[1:])
-        return questdata.read_title(lines[0]), \
-            [" ".join(next(rest) for _ in range(bar.lines)) for bar in pin.bars]
+        title = questdata.read_title(first)
+        if title is None:
+            self.doubt = f"its title reads '{first}'"
+        return title, words
 
     def _by_pin(self, quest: Quest, pins: list[pinned.Pin], nth: int, words: list[str]) -> bool:
         """Set how far the quest is, or False if the box leaves a doubt: a part that
-        isn't there is done, but only if the box has shown them all before."""
+        isn't there is done, if the box has shown them all before, or shows the same
+        ones at a second look."""
         title, asks = (quest.giver, quest.name), quest.objectives
         if len(words) == 1 and questdata.says_complete(words[0]):
             for ask in asks:
@@ -164,6 +203,7 @@ class LogReader:
         # A full bar takes the place of the last part when all is done (andrew, Dec 26:
         # "the pinned quest says its done but it isnt stopping"). If its words weren't
         # understood, the log tells.
+        self.doubt = f"it says '{' / '.join(words)}'"
         if any(bar.part >= FULL for bar in pins[nth].bars):
             return False
         order: list[int | None] = []
@@ -183,7 +223,9 @@ class LogReader:
         if len(order) == len(asks):
             self._whole.add(title)
         if title not in self._whole and any(
-                not ask.done for i, ask in enumerate(asks) if i not in order):
+                not ask.done for i, ask in enumerate(asks) if i not in order) \
+                and self._partly.get(title) != order:
+            self._partly[title] = order
             return False
         counts = {i: questdata.amount(text, bar.part) for i, text, bar
                   in zip(order, words, pins[nth].bars) if asks[i].do == "feed"}
@@ -220,6 +262,7 @@ class LogReader:
     def read(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """Our quests, or None if the log couldn't be read: by giver the one they
         always have, and any others by "giver: name"."""
+        log.info("Opening the quest log to read all of it.")
         if not menus.open_menu(game, "questlog"):
             return None
         try:
@@ -231,6 +274,7 @@ class LogReader:
         """The usual quests of these givers, from where the log opens, which is where it
         was left. None if one isn't there; then read all of it."""
         found: dict[str, Quest] = {}
+        log.info("Opening the quest log, since the pinned box won't do: %s.", self.doubt)
         if not menus.open_menu(game, "questlog"):
             return None
         try:
@@ -266,6 +310,7 @@ class LogReader:
         the others are brought along if they show."""
         if self._look_at_pins(game, quests):
             return True
+        log.info("Opening the quest log, since the pinned box won't do: %s.", self.doubt)
         if not menus.open_menu(game, "questlog"):
             return False
         try:
@@ -710,7 +755,7 @@ class QuestLogTask(Task):
                 or any(game.state.last(f"quest:{g}") > read for g in switched_on(game)))
 
     def run(self, game: "Game") -> None:
-        game.status("Reading the quest log")
+        game.status("Looking at the quests")
         givers, before = switched_on(game), game.quests or {}
         last_read = game.state.last(self.KEY)
         for giver in givers:
@@ -757,14 +802,18 @@ class QuestLogTask(Task):
 
     def _quick(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """Only the givers' usual quests, unless an event's has something to do too.
+        If they're pinned the log stays shut, also at the start (andrew, Dec 26: "it
+        keeps using the actual quest tab rather than looking at the pinned quest").
         Live, Dec 26: reading all of the log took 30 to 60 s, for one quest of Bucko Bee."""
-        if game.quests is None or game.control.now() - self.all_read >= READ_ALL:
-            return None
-        extras = {key: quest for key, quest in game.quests.items() if quest.extra}
+        extras = {key: quest for key, quest in (game.quests or {}).items() if quest.extra}
         if any(ask.do != "unknown" and not ask.done
                for quest in extras.values() for ask in quest.objectives):
             return None
-        found = self.reader.pinned(game, givers) or self.reader.find(game, givers)
+        found = self.reader.pinned(game, givers)
+        if found is None:
+            if game.quests is None or game.control.now() - self.all_read >= READ_ALL:
+                return None
+            found = self.reader.find(game, givers)
         return None if found is None else found | extras
 
     def _count(self, game: "Game", giver: str) -> None:

@@ -79,18 +79,21 @@ def find(frame: np.ndarray) -> list[Pin]:
     return out
 
 
-def words(frame: np.ndarray, pin: Pin) -> np.ndarray:
-    """Its title and bars under each other as dark words on white, to be read in one go."""
+def pieces(frame: np.ndarray, pin: Pin) -> list[np.ndarray]:
+    """Its title and each bar as dark words on white, in the game's own size: read_text
+    enlarges it. Enlarged here as well, Windows read nothing, and the log was opened
+    every time (live, Dec 26)."""
     def clean(top: int, bottom: int, left: int, right: int) -> np.ndarray:
         crop = frame[max(0, top):bottom, left:right, :3].max(axis=-1).astype(np.float32)
         grey = np.clip((crop - 50) * 255 / 90, 0, 255).astype(np.uint8)
-        full = np.full((bottom - max(0, top), ACROSS.stop - ACROSS.start), 255, np.uint8)
-        full[:, :right - left] = grey
-        return full
-    gap = np.full((8, ACROSS.stop - ACROSS.start), 255, np.uint8)
-    stack = [gap, clean(pin.top, pin.bottom, FACE, CLOSE), gap]
-    for bar in pin.bars:
-        stack += [clean(bar.top, bar.bottom, ACROSS.start, ACROSS.stop), gap]
-    # In the game's own size: read_text enlarges it. Enlarged here as well, Windows
-    # read nothing, and the log was opened every time (live, Dec 26).
-    return np.repeat(np.vstack(stack)[..., None], 3, axis=-1)
+        full = np.full((bottom - max(0, top) + 16, ACROSS.stop - ACROSS.start), 255, np.uint8)
+        full[8:-8, :right - left] = grey
+        return np.repeat(full[..., None], 3, axis=-1)
+    return [clean(pin.top, pin.bottom, FACE, CLOSE),
+            *(clean(bar.top, bar.bottom, ACROSS.start, ACROSS.stop) for bar in pin.bars)]
+
+
+def words(frame: np.ndarray, pin: Pin) -> np.ndarray:
+    """All of it under each other, to be read in one go."""
+    first, *rest = pieces(frame, pin)
+    return np.vstack([first, *(piece[8:] for piece in rest)])
