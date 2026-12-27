@@ -1,5 +1,6 @@
 """Quests: read from a pretend quest log, done, and handed in."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -82,7 +83,7 @@ def test_brown_bears_names_say_the_fields():
     ("Feed 25 Blueberries to your bees.", "feed", "blueberry"), ("Defeat 40 Ants.", "ants", ""),
     ("Catch 15 Red Bloom Petals in the Clover Field. 1/15", "petals", "clover"),
     ("Use the Blue Field Booster 3 times.", "boost", "blue"),
-    ("Collect 5 Blue Boost Tokens.", "unknown", ""), ("Collect 10 Ant Passes.", "unknown", ""),
+    ("Collect 5 Blue Boost Tokens.", "collect", "any"), ("Collect 10 Ant Passes.", "unknown", ""),
     ("Pop 5 Rare Puffshrooms in the Cactus Field. 0/5", "unknown", "")])
 def test_bars_are_understood_by_their_words(text, do, what):
     ask = questdata.from_words(text)
@@ -942,8 +943,7 @@ def test_the_log_is_opened_if_the_pinned_box_leaves_a_doubt(make_game, pins):
 
 
 def test_words_that_say_nothing_to_us_in_a_pinned_quest_we_know(make_game):
-    """andrew's, Dec 26: "Collect 740 Blue Boost Tokens. 11/740" is Booster's first part."""
-    title, tokens = "Bucko Bee: Booster", ("Collect 740 Blue Boost Tokens. 370/740", 0.5)
+    title, tokens = "Bucko Bee: Booster", ("Collect 740 Gizmos. 370/740", 0.5)
     w = Pinned(make_game, [(title, [tokens])], [(title, ["begun", "red"])], log_config("bucko_bee"))
     reader = quests.LogReader()
     quest = reader.read(w.game, ["bucko_bee"])["bucko_bee"]
@@ -999,3 +999,43 @@ def test_pins_the_quest_it_works_on(make_game, monkeypatch):
             reader.run(w.game)
         assert w.presses == presses and w.pinned == takes
     assert questlog.unpinned(real("new_end"), questlog.entries(real("new_end"))[0])
+    # andrew's, Dec 26: Bucko Bee's is ticked, the next one isn't.
+    ticked, not_yet = questlog.Entry(10, 40), questlog.Entry(160, 190)
+    assert questlog.unpinned(real("pin"), ticked) is None
+    assert questlog.unpinned(real("pin"), not_yet) == (questlog.BUTTON_AT, 175)
+
+
+def test_a_quest_that_counts_tokens(make_game):
+    """andrew's, Dec 26: "Collect 740 Blue Boost Tokens. 11/740" is Booster's first part."""
+    asked = questdata.from_words("Collect 740 Blue Boost Tokens. 11/740")
+    assert asked == replace(questdata.from_name("bucko_bee", "booster")[0], what="any")
+    assert str(asked) == "blue boost tokens"
+    assert questdata.from_words("Collect 500 Tokens from Planters. 412/500").tokens == ""
+    assert questdata.from_name("riley_bee", "booster")[0].tokens == "red boost"
+    assert questdata.from_name("riley_bee", "abilities")[0].tokens == "ability"
+    log = Log(make_game, [("Bucko Bee: Booster", ["begun", "done"])], log_config("bucko_bee"))
+    reader = quests.QuestLogTask()
+    reader.run(log.game)
+    assert log.game.quest_tokens == {"blue boost"}
+    log.entries = [("Bucko Bee: Booster", ["done", "done"])]
+    log.game.state.mark(quests.GATHERED)
+    log.game.control.sleep(1)
+    reader.run(log.game)
+    assert not log.game.quest_tokens
+
+
+def test_stays_for_tokens_with_a_full_bag(make_game):
+    log = Log(make_game, [("Bucko Bee: Booster", ["begun", "done"])], log_config("bucko_bee"))
+    log.game.cfg.gather.fields = [FieldSlot(name="pine tree")]
+    game, _, trip = trip_to(log, "pine tree")
+    trip.slot.gather_minutes = 10
+    game.control.sleep(20 * 60)
+    trip.check(force=True)
+    game.control.sleep(11 * 60)
+    with pytest.raises(LeaveField, match="time limit"):
+        trip.check(force=True)
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
+    game.quest_tokens = frozenset()
+    game.control.sleep(11 * 60)
+    with pytest.raises(LeaveField, match="time limit"):
+        trip.check(force=True)

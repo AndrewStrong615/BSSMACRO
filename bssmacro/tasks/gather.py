@@ -109,7 +109,8 @@ class GatherTrip:
         self._last_check = now
         use_due_gather_buffs(g)
         use_gumdrops(g, self.slot.name)
-        if self.elapsed() >= self.slot.gather_minutes * 60:
+        tokens = self._for_tokens()
+        if self.elapsed() >= self.slot.gather_minutes * 60 and not tokens:
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
@@ -125,7 +126,7 @@ class GatherTrip:
         if pct is None:
             # Meter not visible (menu open, effect on screen): rely on time.
             self._last_change = now
-            if convert_due(g, None, minutes):
+            if convert_due(g, None, minutes) and not tokens:
                 raise LeaveField(f"convert rule ({minutes:.0f} min)")
         else:
             self.backpack = pct
@@ -144,14 +145,21 @@ class GatherTrip:
                 # bag it said 100% (mushroom, live, Dec 22). Look again soon.
                 self._last_check = now - self.CHECK_EVERY + 0.4
                 return
-            if self._full:
+            if self._full and not tokens:
                 raise LeaveField(f"backpack {pct}%")
-            if convert_due(g, pct, minutes):
+            if convert_due(g, pct, minutes) and not tokens:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
+
+    def _for_tokens(self) -> bool:
+        """Whether a quest counts the tokens we pick up here. They count with a full bag
+        too, and the way home and the balloon take 3 minutes (live, Dec 26: a third of
+        the 740 Bucko Bee asked for took 10)."""
+        return bool(self.game.quest_tokens) and self.quests.helps \
+            and self.elapsed() < TOKEN_MINUTES * 60
 
     def _check_honey(self, frame, now: float) -> None:
         """Natro's "Inactive Honey": more than 30 s without honey coming in
@@ -164,6 +172,9 @@ class GatherTrip:
         if vision.honey_coming_in(frame, few_bees=g.cfg.character.hive_bees < 25):
             g.honey_text_seen = True
             self._honey_at, self._no_honey = now, 0
+            return
+        if self.backpack >= FULL_BAG and self._for_tokens():
+            self._honey_at = now
             return
         self._no_honey += 1
         if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
@@ -616,6 +627,7 @@ OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
+TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
 BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on
 LONG_ENOUGH = 30.0          # s in a field for the bees to have beaten the bugs there

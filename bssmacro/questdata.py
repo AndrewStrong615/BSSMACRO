@@ -142,12 +142,14 @@ class Objective:
     so_far: str = ""            # of bugs: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
     goo: bool = False           # pollen of goo, which gumdrops make
+    tokens: str = ""            # not pollen but these: "blue boost" or "ability"
 
     def __str__(self) -> str:
-        what = "any pollen" if self.what == "any" else self.what
+        what = f"{self.tokens} tokens" if self.tokens else \
+            "any pollen" if self.what == "any" else self.what
         part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
         return {"collect": (f"gather in {what}" if what in constants.FIELDS
-                            else what if self.what == "any" else f"{what} pollen") + part,
+                            else what if self.what == "any" or self.tokens else f"{what} pollen") + part,
                 "petals": f"catch petals in {what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
@@ -200,6 +202,10 @@ def read_title(text: str) -> tuple[str, str] | None:
     return giver, quest[0] if quest else rest
 
 
+# Quests that count tokens. Live, Dec 26: Booster is "Collect 740 Blue Boost Tokens".
+TOKENS = {"booster": "", "abilities": "ability"}
+
+
 def of_an_event(text: str) -> bool:
     """"Polar Bear's Beesmas Feast", where the usual ones are "Polar Bear: Trail Mix"."""
     return bool(re.match(r"\W*\w+\s+(bear|bee)\W?s\b", (text or "").lower()))
@@ -212,6 +218,9 @@ def from_name(giver: str, name: str) -> list[Objective] | None:
         asks = [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
         for ask in asks:
             ask.goo = name == "goo" and ask.do == "collect"
+            if ask.do == "collect" and name in TOKENS:
+                ask.tokens = TOKENS[name] or {"bucko_bee": "blue boost",
+                                              "riley_bee": "red boost"}.get(giver, "")
         return asks
     if giver != "brown_bear":
         return None
@@ -245,6 +254,9 @@ def from_words(text: str) -> Objective:
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
         return Objective("kill", mob) if mob else Objective("unknown")
+    token = re.search(r"\b(red boost|blue boost|ability) tokens?\b", t)
+    if token:
+        return Objective("collect", "any", tokens=token[1])
     goo = bool(re.search(r"\bgoo\b", t))
     if "pollen" in t or goo:
         for name in sorted(constants.FIELDS, key=len, reverse=True):

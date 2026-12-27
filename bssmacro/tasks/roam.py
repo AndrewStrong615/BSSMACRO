@@ -231,6 +231,10 @@ def fades_in(s, now: float) -> float:
 
 
 NOT_LINKED = ("honey", "treat", "token link")       # what a Token Link leaves lying (wiki, Dec 2026)
+ABILITIES = frozenset(("blue boost", "red boost", "focus", "haste", "bomb", "token link", "inspire",
+                       "baby love", "melody", "bear morph", "inflate balloons", "target practice",
+                       "generic"))
+FOR_QUEST = 150     # priority of what a quest counts, as a Token Link's, which takes those too
 FADED = 1.0         # seconds one past its time is still believed in after we last saw it
 
 
@@ -1727,6 +1731,11 @@ class Roamer:
 
     def _priority(self, kind: str) -> int:
         prio = self.prio.get(kind, self.prio.get("generic", 10))
+        # Live, Dec 26: a quest for 740 blue boost tokens, and 4 of 5 were passed over
+        # because we had all the stacks they give.
+        wanted = getattr(self.game, "quest_tokens", ())
+        if kind in wanted or "ability" in wanted and kind in ABILITIES:
+            return max(prio, FOR_QUEST)
         return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
 
     def _worth(self, s) -> float:

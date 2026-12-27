@@ -115,6 +115,7 @@ class Game:
     # wasn't read; the field to gather in next; and the timers of what else they need.
     quests: dict[str, Quest] | None = None
     quest_field: str | None = None
+    quest_tokens: frozenset = frozenset()       # kinds of tokens that quests count
     quest_timers: set[str] = field(default_factory=set)
     quest_log: object = None            # what reads the log (LogReader), once it has
     quest_waits: str = ""               # what holds the quests up, if anything (see quests.held_up)

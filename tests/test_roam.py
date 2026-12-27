@@ -1396,6 +1396,18 @@ def test_baby_love_that_still_runs_is_passed_over_for_a_honey_token():
     assert r._worth(love) > 5 * honey
 
 
+def test_tokens_that_a_quest_counts_are_never_too_many():
+    clock = [10.0]
+    r = _walker(clock)
+    for _ in range(12):
+        r._took("blue boost")
+    assert r._priority("blue boost") == 35
+    r.game.quest_tokens = frozenset({"blue boost"})
+    assert r._priority("blue boost") == 150 and r._priority("honey") < 100
+    r.game.quest_tokens = frozenset({"ability"})
+    assert r._priority("blue boost") == r._priority("melody") == 150 and r._priority("honey") < 100
+
+
 def test_a_boost_that_fades_before_we_get_there_is_left_for_a_honey_token():
     # Boosts, focus and links lie there for 4 seconds, honey for 10 (wiki, and our films of Dec 22-23).
     clock = [10.0]

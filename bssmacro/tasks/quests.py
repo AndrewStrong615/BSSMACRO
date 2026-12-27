@@ -544,6 +544,8 @@ def plan(game: "Game") -> None:
     """What to do next for the quests, by what we know of them."""
     have = in_order(game, game.quests)
     game.quest_timers = timers_wanted(game, have)
+    game.quest_tokens = frozenset(
+        ask.tokens for quest in have for ask in quest.left("collect") if ask.tokens)
     field = field_wanted(game, have)
     if field != game.quest_field:
         log.info("Quests need pollen from %s: gathering there.", field) if field \
@@ -665,6 +667,7 @@ class QuestLogTask(Task):
         on = game.cfg.quests.do_quests and bool(switched_on(game))
         if not on:
             game.quests, game.quest_field, game.quest_timers = None, None, set()
+            game.quest_tokens = frozenset()
         return on
 
     def due(self, game: "Game") -> bool:
