@@ -92,7 +92,9 @@ class BugRunTask(Task):
     SEARCH_SECONDS = 3.0
     SIDE, SIDE_SECONDS = 6.75, 1.25     # tiles of the square; s for a bar to show after each
     TRIES = 2
-    JUST_THERE = 240        # s after gathering in a field: our bees beat its bugs then
+    JUST_THERE = 0.75       # of a bug's time to come back, after gathering in its field:
+                            # our bees beat it then
+    MISSED_AGAIN = 300      # s until we try a field again that we didn't get to or died in
 
     def __init__(self) -> None:
         self.went_for: list[str] = []
@@ -107,13 +109,17 @@ class BugRunTask(Task):
     @staticmethod
     def _back(game: "Game", spot: Spot, mob: str) -> bool:
         """Not if we were there a moment ago, before something broke the run off."""
-        return game.state.ready(f"mob:{mob} in {spot.field}", constants.mob_cooldown(
-            mob, game.cfg.collect.monster_respawn_percent))
+        return game.state.ready(f"mob:{mob} in {spot.field}", BugRunTask._away(game, mob))
+
+    @staticmethod
+    def _away(game: "Game", mob: str) -> float:
+        return constants.mob_cooldown(mob, game.cfg.collect.monster_respawn_percent)
 
     def _beaten(self, game: "Game", spot: Spot, mob: str) -> bool:
-        """For a quest we don't go where we have just been gathering."""
-        return self._only_for_quests(game, mob) \
-            and game.state.since(f"gathered:{spot.field}") < self.JUST_THERE
+        """For a quest we don't go where we are gathering, or have just been."""
+        return self._only_for_quests(game, mob) and (
+            spot.field == game.current_field
+            or game.state.since(f"gathered:{spot.field}") < self.JUST_THERE * self._away(game, mob))
 
     @staticmethod
     def _only_for_quests(game: "Game", mob: str) -> bool:
@@ -124,8 +130,12 @@ class BugRunTask(Task):
                 if (on or f"mob:{mob}" in game.quest_timers) and self._spots(game, [mob])]
 
     def _due(self, game: "Game") -> list[str]:
-        return [mob for mob in self._wanted(game) if game.state.ready(
-            f"mob:{mob}", constants.mob_cooldown(mob, game.cfg.collect.monster_respawn_percent))]
+        """Those whose fields we've all been to come due together; but if a quest has
+        nothing else left for us to do, each field as soon as its bug is back."""
+        idle = game.quests is not None and game.quest_field is None
+        return [mob for mob in self._wanted(game)
+                if game.state.ready(f"mob:{mob}", self._away(game, mob))
+                or idle and self._only_for_quests(game, mob)]
 
     def enabled(self, game: "Game") -> bool:
         return bool(self._wanted(game))
@@ -155,9 +165,13 @@ class BugRunTask(Task):
             came = self.visit(game, spot, " and ".join(here), before)
             log.info("%s in %s: %s.", " and ".join(here).capitalize(), spot.field, came)
             before = None
-            if came == "missed":
-                game.stats.add("missed stops")
-            elif came != "died":
+            if came in ("missed", "died"):
+                if came == "missed":
+                    game.stats.add("missed stops")
+                for mob in here:
+                    game.state.mark(f"mob:{mob} in {spot.field}", game.state.clock()
+                                    - self._away(game, mob) + self.MISSED_AGAIN)
+            else:
                 before = spot
                 for mob in here:
                     game.state.mark(f"mob:{mob} in {spot.field}")

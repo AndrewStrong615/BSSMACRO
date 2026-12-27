@@ -447,6 +447,8 @@ class QuestWatch:
     how fast the bar fills, and look again when it should be full.
     Live, Dec 25: Polar Bear's parts took seconds, but we stayed 2 to 5 minutes, and
     went back for more, since the log was only read every five.
+    The bees also kill the bugs that come to us here. Live, Dec 26: with only a mantis
+    left to wait for, in its own field, the log wasn't looked at until the bag was full.
     """
 
     FIRST, LEAST, MOST = 20.0, 15.0, 120.0      # s to the first look, and between two
@@ -461,7 +463,13 @@ class QuestWatch:
 
     def _quests(self) -> list[Quest]:
         """Those that this field adds to, whose come first first."""
-        return [q for q in in_order(self.game, self.game.quests) if q.left_in(self.field)]
+        return [q for q in in_order(self.game, self.game.quests) if self._asks(q)]
+
+    def _asks(self, quest: Quest) -> list[questdata.Objective]:
+        from .bugs import SPOTS
+        here = {mob for spot in SPOTS if spot.field == self.field for mob in spot.mobs}
+        return quest.left_in(self.field) + [
+            ask for ask in quest.left("kill") if ask.what in here or ask.what == "all" and here]
 
     def due(self) -> bool:
         return self.game.control.now() >= self.next
@@ -472,7 +480,7 @@ class QuestWatch:
         if not quests:
             self.next = float("inf")
             return False
-        asks = quests[0].left_in(self.field)
+        asks = self._asks(quests[0])
         before, then = [ask.part for ask in asks], self.seen
         swinging = g.cfg.gather.use_dipper
         if swinging:
@@ -495,7 +503,9 @@ class QuestWatch:
         plan(g)
         if g.quest_field not in (None, self.field):
             return True
-        if g.quest_field is None and any(q.finished for q in in_order(g, g.quests)):
+        own = any(slot.name == self.field for slot in g.cfg.gather.fields)
+        if g.quest_field is None and (
+                not own or any(q.finished for q in in_order(g, g.quests))):
             return True
         # When the first of them should be full, at the speed since the last look.
         left = [(1 - ask.part) * (self.seen - then) / (ask.part - was)

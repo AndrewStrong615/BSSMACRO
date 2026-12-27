@@ -177,6 +177,37 @@ def test_no_loot_where_a_quests_bug_was_not(meadow):
     assert not any("Looting" in text for text in w.said) and w.places == ["pumpkin"]
 
 
+def test_each_field_as_soon_as_its_bug_is_back_if_nothing_else_is_left(meadow, clock):
+    """Live, Dec 26: Pineapple's mantis was beaten while Pine Tree's was still away."""
+    w, task = meadow(), bugs.BugRunTask()
+    game = w.game
+    game.quest_timers, game.quest_field = {"mob:mantis"}, "blue flower"
+    game.quests = {}
+    game.state.mark("gathered:pine tree")
+    task.run(game)
+    assert w.places == ["pineapple"]
+    clock.t += 1000
+    assert not task.due(game)           # pollen comes first
+    game.quest_field = None
+    assert task.interrupts(game)
+    game.current_field = "pine tree"    # it comes to us here
+    assert not task.due(game)
+    game.current_field = None
+    task.run(game)
+    assert w.places == ["pineapple", "pine tree"] and not task.due(game)
+
+
+def test_not_over_and_over_to_where_it_cannot_go(meadow, clock):
+    w, task = meadow(), bugs.BugRunTask()
+    w.game.quests, w.game.quest_timers = {}, {"mob:werewolf"}
+    w.game.travel = lambda *a, **k: False
+    w.game.go_to_field = lambda *a, **k: False
+    task.run(w.game)
+    assert not task.due(w.game)
+    clock.t += 301
+    assert task.due(w.game)
+
+
 def test_a_quests_bugs_only_for_their_number(meadow):
     """No rest and no loot, except where Natro walks on from the loot's end."""
     w, task = meadow(), bugs.BugRunTask()

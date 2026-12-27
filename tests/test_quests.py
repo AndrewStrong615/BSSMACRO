@@ -553,6 +553,23 @@ def test_leaves_the_field_once_its_part_is_done(make_game):
     assert game.quest_field == "bamboo" and trip.walks_home
 
 
+def test_looks_for_the_bugs_that_come_to_us_in_the_field(make_game):
+    """Live, Dec 26: with only a mantis left to wait for, it filled the bag first."""
+    cfg = log_config("bucko_bee")
+    cfg.gather.fields = [FieldSlot(name="pine tree")]
+    log = Log(make_game, [("Bucko Bee: Tour", ["done", "done", "done", "done", "red"])], cfg)
+    game, _, trip = trip_to(log, "pine tree")
+    assert game.quest_field is None and trip.quests.helps
+    wait_till_due(game, trip)
+    trip.look_at_quests()               # still there
+    log.entries[0][1][4] = "done"
+    assert wait_till_due(game, trip) <= 121
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    trip = GatherTrip(game, FieldSlot(name="rose"))
+    assert not trip.quests.helps
+
+
 def test_the_pace_of_a_day(make_game):
     game, reader = make_game(), quests.QuestLogTask()
     reader.began = game.control.now()
