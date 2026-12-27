@@ -6,6 +6,7 @@ import pytest
 
 from bssmacro.config import Config
 from bssmacro.core import vision
+from bssmacro.core.fieldmap import FieldMap
 from bssmacro.training import land, lands, sim
 
 pytestmark = pytest.mark.skipif(vision.cv2 is None, reason="needs OpenCV")
@@ -159,10 +160,28 @@ def test_rings_glow_at_night():
     ("sunflower", 2322, 0.3, dict(beside=20.0), "a corner of it had too much red to be a white field's"),
     ("blue flower", 2401, 0.6, SLOW, "at night the top of the blue wall passed for flowers"),
     ("strawberry", 1902, 0.4, {}, "slid along its side below the edge for 2 s before it jumped"),
+    # Live, Dec 26: both trips of a night. Here it was 16 of 16.
+    ("clover", 5, 0.3, dict(haste=6), "blue flower's flowers below its edge passed for more of it"),
+    ("clover", 6, 0.3, dict(haste=6), "the same"),
 ])
 def test_stays_on_after_losing_its_place(name, seed, minutes, world, why):
     score = sim.run_trip(name, world=sim.World.live(**world), minutes=minutes, seed=seed)
     assert not score.left and not score.false_alarms, (why, score.story)
+
+
+def test_clover_ends_where_the_red_flowers_do():
+    before = next(n for n, v in vision.VIEWS.items() if v is vision.view())
+    vision.set_view("overview")
+    try:
+        p = stand("clover", 0.0, -40.0)
+        p.sleep(1.0)                    # the picture comes a little late
+        m = FieldMap((104, 116), 3, None, "mixed", ledge=True)
+        for _ in range(5):
+            m.observe(vision.flatten(p.frame()), (p.x, p.z), 0.0)
+    finally:
+        vision.set_view(before)
+    assert m.under is not None and abs(m.centre(m.under, 0)[1] + 58) <= 4     # its edge
+    assert m.on_field(0.0, -50.0) and not m.on_field(0.0, -66.0)
 
 
 def test_gets_back_on_from_just_below_an_edge():
