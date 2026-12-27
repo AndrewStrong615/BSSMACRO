@@ -1256,6 +1256,36 @@ def test_stays_for_tokens_with_a_full_bag(make_game):
         trip.check(force=True)
 
 
+@pytest.mark.parametrize("words, bag, a_minute, leaves", [
+    ("Collect 740 Blue Boost Tokens. 0/740", 100, 0.001, True),     # live, Dec 27
+    ("Collect 740 Blue Boost Tokens. 0/740", 100, 0.04, False),     # they still come
+    ("Collect 740 Blue Boost Tokens. 0/740", 60, 0.001, False),     # not for the bag
+    ("Catch 380 Blue Bloom Petals. 0/380", 100, 0.001, False)])     # those come from the blooms
+def test_empties_a_full_bag_once_a_quests_tokens_dry_up(make_game, monkeypatch, words, bag,
+                                                        a_minute, leaves):
+    from bssmacro.tasks import gather
+
+    name = "Petals" if "Petals" in words else "Booster"
+    w = Pinned(make_game, [(f"Bucko Bee: {name}", [(words, 0)])], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    monkeypatch.setattr(gather.vision, "backpack_percent", lambda *_: bag)
+    game.cfg.gather.stuck_timeout = 1000        # this bag never changes
+    began, part, left = game.control.now(), 0.4, None
+    while left is None and game.control.now() - began < 5 * 60:
+        w.pins = [(w.pins[0][0], [(words, part)])]
+        part += a_minute / 12
+        game.control.sleep(5.0)
+        if trip.quests.due():
+            trip.look_at_quests(walking=True)
+        try:
+            trip.check(force=True)
+        except LeaveField as leave:
+            left = leave.reason, game.control.now() - began
+    assert (left is not None) == leaves
+    if leaves:
+        assert left[0] == gather.DRY_REASON and 115 <= left[1] <= 150
+
+
 def test_a_box_that_cant_be_read_doesnt_keep_opening_the_log(make_game):
     """andrew, Dec 26, 11:52 PM: "it's like spamming the button". A glance every 5 s,
     and the log opened after each that didn't do."""

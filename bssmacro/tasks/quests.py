@@ -691,12 +691,14 @@ class QuestWatch:
     GLANCES = 5.0                               # s between two while it's pinned
     HIDDEN = 2                                  # glances that fail until we stand still for it
     MISSES = 3                                  # looks that find nothing until we give up
+    DRY, DRIPS = 120.0, 0.02                    # few tokens come: less than this of the quest in so long
 
     def __init__(self, game: "Game", field: str):
         self.game, self.field = game, field
         self.seen = game.control.now()
         self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
+        self.parts: list[tuple[float, float]] = []  # when we looked, and how far its tokens were
         self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
             if self.helps and game.quest_log else float("inf")
 
@@ -722,6 +724,15 @@ class QuestWatch:
         asks = [ask for quest in self._quests() for ask in self._asks(quest)]
         return bool(asks) and all(ask.tokens for ask in asks)
 
+    def dried_up(self) -> bool:
+        """Whether hardly any of the tokens a quest counts come any more. Not for petals:
+        those come from the blooms, bag full or not."""
+        now, asks = self.game.control.now(), [ask for q in self._quests()[:1] for ask in self._asks(q)]
+        if not asks or not asks[0].tokens or asks[0].do == "petals":
+            return False
+        before = [part for at, part in self.parts if now - at >= self.DRY]
+        return bool(before) and asks[0].part - before[-1] < self.DRIPS
+
     def due(self) -> bool:
         return self.game.control.now() >= self.next
 
@@ -743,6 +754,7 @@ class QuestWatch:
             if not seen:
                 return None
             self.seen = g.control.now()
+            self.parts.append((self.seen, asks[0].part))
             log.debug("%s: %s.", quests[0].name.capitalize(),
                       ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
             self.next = self.seen + self.GLANCES
@@ -768,6 +780,7 @@ class QuestWatch:
             self.next = float("inf") if self.misses >= self.MISSES else self.seen + self.wait
             log.info("Didn't find %s in the quest log.", quests[0].name)
             return False
+        self.parts.append((self.seen, asks[0].part))
         log.info("%s after %.0f s: %s.", quests[0].name.capitalize(), self.seen - then,
                  ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
         plan(g)
