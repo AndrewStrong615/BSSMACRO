@@ -296,6 +296,7 @@ class LandField(PretendField):
             if was - self.level > FALL and not self.on_field(self.x, self.z):
                 self.went_off(f"fell {was - self.level:.0f} studs")
             self._use_up()
+            self._abilities()
             if self.world.precise:
                 self._precision(dt)
             if self.world.strays:
@@ -391,14 +392,17 @@ class LandField(PretendField):
                 self.score.strays += 1
         self.strays = [r for r in self.strays if self.t < r.dies]
 
-    def _precision(self, dt: float) -> None:
+    def _abilities(self) -> None:
+        """What the tokens just taken set off: rings, and what a link collects."""
         for d in list(self.drops):
             if d.taken and d.dies < math.inf:
                 d.dies = math.inf
-                if d.kind == "target practice":
+                if d.kind == "target practice" and self.world.precise:
                     self._throw()
                 elif d.kind == "token link":
                     self._collect()
+
+    def _precision(self, dt: float) -> None:
         for s in list(self.thrown):
             for r in s.rings:
                 if not r.on and r.born <= self.t < r.dies \
