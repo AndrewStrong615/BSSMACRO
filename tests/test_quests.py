@@ -1030,7 +1030,7 @@ def test_while_walking_only_the_pinned_box_counts(make_game):
     assert game.quest_field == "bamboo" and w.opened == 1
 
 
-@pytest.mark.parametrize("says,opened", [("Quest Complete!", 0), ("Gizmo!", 1)])
+@pytest.mark.parametrize("says,opened", [("Complete! Talk to Gifted Bucko Bee.", 0), ("Gizmo!", 1)])
 def test_a_pinned_quest_that_says_its_done(make_game, says, opened):
     """andrew, Dec 26: "the pinned quest says its done but it isnt stopping"."""
     title, words = "Bucko Bee: Pine Trees", "Collect 1 Pollen from the Pine Tree Forest. 0/1"
@@ -1050,7 +1050,7 @@ def test_a_pinned_quest_that_says_its_done(make_game, says, opened):
 
 
 @pytest.mark.parametrize("text,done", [
-    ("Quest Complete!", True), ("Return to Bucko Bee", True), ("Talk to Bucko Bee.", True),
+    ("Complete! Talk to Gifted Bucko Bee.", True), ("Return to Bucko Bee", True), ("Talk to Bucko Bee.", True),
     ("Complete 2 Ant Challenges. 1/2", False), ("Complete an Ant Challenge.", False), ("", False)])
 def test_what_says_that_a_quest_is_complete(text, done):
     assert questdata.says_complete(text) == done

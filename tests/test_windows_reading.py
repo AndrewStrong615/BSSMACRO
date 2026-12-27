@@ -53,6 +53,14 @@ def test_the_pinned_quest_with_something_blue_behind_it_is_read():
     assert questdata.amount(words[2], pin.bars[2].part) == 5
 
 
+def test_the_pinned_quest_that_is_done_is_read():
+    frame = box("pinned_quest_done")
+    (pin,) = pinned.find(frame)
+    who, words = LogReader._read_pin(Game, frame, pin)
+    assert who == ("bucko_bee", "pine trees") and pin.bars[0].part == 1
+    assert len(words) == 1 and questdata.says_complete(words[0])
+
+
 def digit(which: int) -> np.ndarray:
     """One of the digits of the button that says "All (1709)", on the number's blue."""
     look = np.asarray(Image.open(DATA / "feed_window.png").convert("RGB")).astype(int)
