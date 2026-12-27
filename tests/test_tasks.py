@@ -773,17 +773,65 @@ def test_booster_announcement_is_kept_while_the_first_read_is_slow(make_game):
     assert BoosterTask._read_boost(game) == "clover"
 
 
-def test_reading_text_runs_above_normal_priority(monkeypatch):
-    from types import SimpleNamespace
+@pytest.fixture
+def powershell(monkeypatch):
+    """A stand-in for the PowerShell that reads: it says each picture's name, and how
+    many pictures it has read. "stop" as its second picture ends it, "slow" keeps it busy."""
+    import sys
 
     from bssmacro.core import ocr
 
-    runs = []
+    code = """if True:
+        import sys, time
+        if len(sys.argv) > 2: print("once"); sys.exit()
+        for n, name in enumerate(iter(sys.stdin.readline, ""), 1):
+            if n == 2 and sys.argv[1] == "stop": sys.exit()
+            if n == 2 and sys.argv[1] == "slow": time.sleep(60)
+            print("read", n, name.strip()); print(%r, flush=True)
+    """ % ocr.DONE
+    how, started = ["fine"], []
+    popen = ocr.subprocess.Popen
+
+    def start(*args, **k):
+        started.append(k.pop("creationflags", 0))
+        return popen(*args, **k)
     monkeypatch.setattr(ocr, "available", lambda: True)
-    monkeypatch.setattr(ocr.subprocess, "run",
-                        lambda *a, **k: runs.append(k) or SimpleNamespace(stdout=" hello \n"))
-    assert ocr.read_text(np.zeros((4, 4, 3), np.uint8), timeout=6.0) == "hello"
-    assert runs[0]["creationflags"] & 0x8000 and runs[0]["timeout"] == 6.0
+    monkeypatch.setattr(ocr, "_command", lambda script, *rest: [
+        sys.executable, "-c", code, how[0], *rest[:1]])
+    monkeypatch.setattr(ocr.subprocess, "Popen", start)
+    monkeypatch.setattr(ocr, "_broken", 0)
+    ocr.close()
+    yield ocr, how, started
+    ocr.close()
+
+
+DOT = np.zeros((4, 4, 3), np.uint8)
+
+
+def test_one_powershell_reads_every_text(powershell):
+    ocr, _, started = powershell
+    assert [ocr.read_text(DOT) for _ in range(3)] == [f"read {n} {n}.png" for n in (1, 2, 3)]
+    assert len(started) == 1 and started[0] & 0x8000      # above normal priority
+    folder = ocr._reader.folder
+    assert not list(folder.glob("*.png"))
+    ocr.close()
+    assert not folder.exists()
+
+
+def test_a_reader_that_stopped_doesnt_cost_the_text(powershell):
+    ocr, how, started = powershell
+    how[0] = "stop"
+    assert ocr.read_text(DOT).startswith("read 1")
+    assert ocr.read_text(DOT) == "once"
+    assert ocr.read_text(DOT).startswith("read 1")        # a new one stays open again
+
+
+def test_a_slow_read_ends_in_time_and_doesnt_answer_the_next_one(powershell):
+    ocr, how, _ = powershell
+    how[0] = "slow"
+    assert ocr.read_text(DOT).startswith("read 1")
+    assert ocr.read_text(DOT, timeout=0.3) == ""
+    assert ocr.read_text(DOT).startswith("read 1")
 
 
 def test_boosted_field_names():

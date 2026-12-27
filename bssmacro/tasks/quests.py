@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 SCROLL_AT = (30, 221)       # where Natro puts the mouse to scroll the log
 SCROLL_ALSO_AT = (200, 300)
 SCREENS = 60                # more than any log has
+READ_ALL = 30 * 60          # s between two times that we read all of the log, if less will do
 STUCK = 3                   # tries to scroll on before we call it the end of the log
 TALLEST = 350               # rows of the longest quest: a title and six bars
 CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro; 100 live)
@@ -65,7 +67,17 @@ class LogReader:
 
     def __init__(self) -> None:
         self._titles: list[tuple[np.ndarray, str]] = []
+        # What a bar asks where only its words say, and of how many bugs:
+        # by (giver, quest, which bar). That doesn't change either.
+        self._asks: dict[tuple[str, str, int], Objective] = {}
+        self._bugs: dict[tuple[str, str, int], int] = {}
         self._at = SCROLL_AT
+
+    def forget(self, giver: str) -> None:
+        """Their next quest may have the same name and ask something else."""
+        for known in (self._asks, self._bugs):
+            for key in [key for key in known if key[0] == giver]:
+                del known[key]
 
     def read(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """Our quests, or None if the log couldn't be read: by giver the one they
@@ -74,6 +86,37 @@ class LogReader:
             return None
         try:
             return self._leaf_through(game, set(givers))
+        finally:
+            menus.close_menus(game)
+
+    def find(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
+        """The usual quests of these givers, from where the log opens, which is where it
+        was left. None if one isn't there; then read all of it."""
+        found: dict[str, Quest] = {}
+        if not menus.open_menu(game, "questlog"):
+            return None
+        try:
+            frame = game.grab()
+            if not questlog.shows(frame):
+                return None
+            for way in (-1, 1):
+                for _ in range(SCREENS):
+                    shown = questlog.entries(frame)
+                    for i, (entry, text) in enumerate(
+                            zip(shown, self._read_titles(game, frame, shown))):
+                        title = questdata.read_title(text)
+                        if title is None or title[0] not in givers or title[0] in found \
+                                or questdata.of_an_event(text):
+                            continue
+                        quest = self._quest(game, frame, entry, *title, whole=i + 1 < len(shown))
+                        if quest:
+                            found[quest.giver] = quest
+                    if len(found) == len(givers):
+                        return found
+                    before, frame = frame, self._scroll(game, way * self._step(game))
+                    if questlog.same_place(before, frame):
+                        break
+            return None
         finally:
             menus.close_menus(game)
 
@@ -106,10 +149,10 @@ class LogReader:
             for quest in quests:
                 if (quest.giver, quest.name) != title or len(entry.bars) != len(quest.objectives):
                     continue
-                for ask, bar in zip(quest.objectives, entry.bars):
-                    if ask.do == "kill" and not bar.done and bar.part != ask.part:
-                        ask.so_far = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+                for i, (ask, bar) in enumerate(zip(quest.objectives, entry.bars)):
                     ask.done, ask.part = bar.done, bar.part
+                    if ask.do == "kill" and not bar.done:
+                        ask.so_far = self._so_far(game, frame, bar, (*title, i))
                 found = found or quest is quests[0]
         return found
 
@@ -247,18 +290,37 @@ class LogReader:
                 return lines
         return [" ".join(game.read_text(crop).split()) for crop in crops]
 
-    @staticmethod
-    def _quest(game: "Game", frame: np.ndarray, entry: questlog.Entry, giver: str, name: str,
+    def _so_far(self, game: "Game", frame: np.ndarray, bar: questlog.Bar, key: tuple) -> str:
+        """"3/10" bugs, by how full the bar is: of how many is read only once."""
+        if key not in self._bugs:
+            of = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+            self._bugs[key] = int(of.split("/")[1]) if of else 0
+        many = self._bugs[key]
+        return f"{round(bar.part * many)}/{many}" if many else ""
+
+    def _what(self, game: "Game", frame: np.ndarray, bar: questlog.Bar, key: tuple) -> Objective:
+        """What a bar asks, by its words."""
+        if bar.done:
+            return Objective("unknown")
+        if key not in self._asks:
+            text = game.read_text(questlog.words(frame, bar))
+            if not text:
+                return Objective("unknown")
+            self._asks[key] = questdata.from_words(text)
+        return replace(self._asks[key])
+
+    def _quest(self, game: "Game", frame: np.ndarray, entry: questlog.Entry, giver: str, name: str,
                whole: bool) -> Quest | None:
         """The quest, or None if it isn't all in view yet, or shows no bars."""
         asks = questdata.from_name(giver, name)
         if asks is None or len(asks) != len(entry.bars):
             if not whole or not entry.bars:
                 return None
-            log.info("Reading what '%s' asks.", name)
-            asks = [Objective("unknown") if bar.done else questdata.from_words(
-                game.read_text(questlog.words(frame, bar))) for bar in entry.bars]
-        for ask, bar in zip(asks, entry.bars):
+            if (giver, name) not in {key[:2] for key in self._asks}:
+                log.info("Reading what '%s' asks.", name)
+            asks = [self._what(game, frame, bar, (giver, name, i))
+                    for i, bar in enumerate(entry.bars)]
+        for i, (ask, bar) in enumerate(zip(asks, entry.bars)):
             ask.done, ask.part = bar.done, bar.part
             if ask.do == "feed" and not bar.done:
                 ask.count = questdata.amount(game.read_text(questlog.words(frame, bar)), bar.part)
@@ -266,7 +328,7 @@ class LogReader:
                     log.warning("Couldn't read how many %s '%s' still asks for, so it feeds none "
                                 "for now.", ask.what, name)
             if ask.do == "kill" and not bar.done:
-                ask.so_far = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+                ask.so_far = self._so_far(game, frame, bar, (giver, name, i))
         return Quest(giver, name, asks)
 
 
@@ -453,6 +515,7 @@ class QuestLogTask(Task):
     def __init__(self) -> None:
         self.reader = LogReader()
         self.read = False       # since we started
+        self.all_read = float("-inf")       # when we last read the log from its top to its end
         self.began: float | None = None     # when we first knew our quests
         self.finished: Counter = Counter()  # quests handed in since then, by giver
 
@@ -473,7 +536,13 @@ class QuestLogTask(Task):
         game.status("Reading the quest log")
         givers, before = switched_on(game), game.quests or {}
         last_read = game.state.last(self.KEY)
-        game.quests, game.quest_log = self.reader.read(game, givers), self.reader
+        for giver in givers:
+            if game.state.last(f"quest:{giver}") > last_read:
+                self.reader.forget(giver)
+        found = self._quick(game, givers)
+        if found is None:
+            found, self.all_read = self.reader.read(game, givers), game.control.now()
+        game.quests, game.quest_log = found, self.reader
         game.state.mark(self.KEY)
         self.read = True
         if game.quests is None:
@@ -495,6 +564,18 @@ class QuestLogTask(Task):
         if self.began is None and game.quests is not None:
             self.began = game.control.now()
         plan(game)
+
+    def _quick(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
+        """Only the givers' usual quests, unless an event's has something to do too.
+        Live, Dec 26: reading all of the log took 30 to 60 s, for one quest of Bucko Bee."""
+        if game.quests is None or game.control.now() - self.all_read >= READ_ALL:
+            return None
+        extras = {key: quest for key, quest in game.quests.items() if quest.extra}
+        if any(ask.do != "unknown" and not ask.done
+               for quest in extras.values() for ask in quest.objectives):
+            return None
+        found = self.reader.find(game, givers)
+        return None if found is None else found | extras
 
     def _count(self, game: "Game", giver: str) -> None:
         """How many a day that makes, if it goes on like this."""

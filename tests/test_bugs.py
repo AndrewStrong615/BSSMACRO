@@ -174,7 +174,7 @@ def test_no_loot_where_a_quests_bug_was_not(meadow):
     w, task = meadow(), bugs.BugRunTask()
     w.game.quest_timers, w.absent = {"mob:werewolf"}, {"pumpkin"}
     task.run(w.game)
-    assert not any("Looting" in text for text in w.said)
+    assert not any("Looting" in text for text in w.said) and w.places == ["pumpkin"]
 
 
 @pytest.mark.parametrize("sides,steps", [

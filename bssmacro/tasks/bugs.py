@@ -96,6 +96,7 @@ class BugRunTask(Task):
 
     def __init__(self) -> None:
         self.went_for: list[str] = []
+        self.look_twice = True      # go again if no bar shows, as Natro
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
         return [s for s in SPOTS if game.cfg.character.hive_bees >= s.bees
@@ -148,6 +149,8 @@ class BugRunTask(Task):
                 log.info("Something more urgent came up; the rest of the bugs come after it.")
                 break
             here = [mob for mob in mobs if mob in spot.mobs]
+            # For a quest the next field is worth more than the 40 s of a second look.
+            self.look_twice = not all(self._only_for_quests(game, mob) for mob in here)
             came = self.visit(game, spot, " and ".join(here), before)
             log.info("%s in %s: %s.", " and ".join(here).capitalize(), spot.field, came)
             before = None
@@ -186,7 +189,7 @@ class BugRunTask(Task):
 
     def visit(self, game: "Game", spot: Spot, what: str, before: Spot | None) -> str:
         """"dead", "too long", "absent", "died" or "missed". Like Natro, if no bar
-        shows, or we died, go there once more."""
+        shows, or we died, go there once more; but see ``look_twice``."""
         self._sides, came = 0, "absent"
         for attempt in range(self.TRIES):
             steps = self._walk_on(game, spot, before) if attempt == 0 else []
@@ -202,8 +205,8 @@ class BugRunTask(Task):
             if came == "found":
                 game.status(f"Fighting {what} in {spot.field}")
                 came = self.fight(game, spot, fight)
-            if came in ("dead", "too long"):
-                return came
+            if came in ("dead", "too long") or came != "died" and not self.look_twice:
+                return came or "absent"
         return came or "absent"
 
     @staticmethod

@@ -346,6 +346,35 @@ def test_an_events_quest_doesnt_hide_the_usual_one(make_game, clock, visits):
     assert game.quest_field == "sunflower" and polar.due(game)      # now the other way round
 
 
+def test_after_the_first_time_only_our_quest_is_looked_for(make_game, clock, visits):
+    """Live, Dec 26: every reading took half a minute or more, most of it for an event's
+    quest with nothing in it we can do."""
+    event = "Bucko Bee's Snow Machine"
+    log = Log(make_game, [*LONG, (event, ["red"] * 3)], log_config("bucko_bee"),
+              {(event, i): "Obtain 5 Stickers." for i in range(3)})
+    game, reader = routes(log.game, "quest_bucko_bee"), quests.QuestLogTask()
+
+    def run():
+        reads, began = log.reads, game.control.now()
+        clock.t += 1
+        reader.run(game)
+        return log.reads - reads, game.control.now() - began
+    first = run()
+    assert len(game.quests) == 2
+    reads, seconds = run()
+    assert reads == 0 and seconds < first[1] / 3 and len(game.quests) == 2
+    # Handed in, and the next one is somewhere else in the log.
+    log.entries = [e for e in log.entries if not e[0].startswith("Bucko Bee:")]
+    log.entries.append(("Bucko Bee: Skirmish", ["red", "red"]))
+    log.words["Bucko Bee: Skirmish", 1] = "Defeat 8 Rhino Beetles. 0/8"
+    game.state.mark("quest:bucko_bee")
+    reads, seconds = run()
+    assert game.quests["bucko_bee"].name == "skirmish" and reads <= 3
+    log.entries.pop()                       # none any more: that takes a look at all of it
+    run()
+    assert "bucko_bee" not in game.quests and any(q.extra for q in game.quests.values())
+
+
 def test_petals_dont_hold_up_the_other_quests(make_game):
     log = Log(make_game, [("Riley Bee: Petals", ["red"] * 3),
                           ("Brown Bear: Red-Stump", ["done", "red"])],
@@ -378,9 +407,9 @@ def test_a_log_that_looks_different_is_not_an_empty_one(make_game, monkeypatch):
 def test_says_how_many_bugs_it_got(make_game):
     title = "Polar Bear: Ladybug Poppers"
     log = Log(make_game, [(title, ["done", "begun"])],
-              words={(title, 1): "Defeat 10 Ladybugs. 3/10"})
+              words={(title, 1): "Defeat 10 Ladybugs. 7/110"})     # misread; the bar isn't
     quest = quests.LogReader().read(log.game, ["polar_bear"])["polar_bear"]
-    assert [str(o) for o in quest.left("kill")] == ["defeat ladybug (3/10)"]
+    assert [str(o) for o in quest.left("kill")] == ["defeat ladybug (7/10)"]
 
 
 def test_no_words_no_quests(make_game):
@@ -580,7 +609,7 @@ def test_a_look_is_quicker_than_reading_it_all(make_game):
     trip.look_at_quests()
     look = game.control.now() - began
     began = game.control.now()
-    reader.run(game)
+    reader.reader.read(game, ["bucko_bee"])
     assert 2.5 * look < game.control.now() - began
 
 
