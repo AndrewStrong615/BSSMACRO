@@ -146,7 +146,7 @@ class LogReader:
             return None
         counts, nth, order = self._bars[title]
         pins = pinned.find(game.grab())
-        if [len(pin.bars) for pin in pins] != counts:
+        if [len(pin.bars) for pin in pins] != counts or pins[nth].more:
             return False
         if any(bar.part >= FULL for bar in pins[nth].bars):
             return False            # done with that, or with all of it: its words tell
@@ -207,7 +207,9 @@ class LogReader:
         # A full bar takes the place of the last part when all is done (andrew, Dec 26:
         # "the pinned quest says its done but it isnt stopping"). If its words weren't
         # understood, the log tells.
-        self.doubt = f"it says '{' / '.join(words)}'"
+        self.doubt = f"it says '{' / '.join(words)}'" + (" and more" if pins[nth].more else "")
+        if pins[nth].more:
+            return False
         if any(bar.part >= FULL for bar in pins[nth].bars):
             return False
         order: list[int | None] = []
@@ -240,6 +242,8 @@ class LogReader:
             ask.count = counts.get(i)
         for i, text, bar in zip(order, words, pins[nth].bars):
             asks[i].part = bar.part
+            # Live, Dec 26: Medley's "any" is "Collect 515 Blue Ability Tokens".
+            asks[i].tokens = asks[i].tokens or questdata.from_words(text).tokens
             if asks[i].do == "kill" and (so_far := questdata.so_far(text)):
                 asks[i].so_far = so_far
                 self._bugs[*title, i] = int(so_far.split("/")[1])

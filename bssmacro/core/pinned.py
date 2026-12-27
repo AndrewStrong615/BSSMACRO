@@ -17,12 +17,15 @@ import numpy as np
 ROWS = slice(100, 900)                  # where to look for them
 ACROSS = slice(10, 252)                 # inside the round ends
 FACE, CLOSE = 28, 238                   # a title's words are between these two
-LEAST, MOST = 14, 36                    # rows of a bar, less its round corners
+LEAST, MOST = 16, 36                    # rows of a bar
 TWO_LINES = 26                          # with more rows than this it has two lines
-APART = 7                               # rows at most from one to the next, corners included
+APART = 6                               # rows at most from one to the next
 TITLE = 22                              # rows from the top of the title to the first bar
-PALE = 140                              # the title, over the darkest night
 EDGE = 3                                # rows of a bar above its words
+# The paint of each, less what's behind it, and how much of that shines through.
+PALE, RED, GREEN = ((152, 152, 153), 0.4), ((140, 66, 53), 0.4), ((119, 199, 82), 0.12)
+OFF, STEP = 26, 6                       # as far off as the paint may be; a change from row to row
+SURE, PERHAPS = 0.65, 0.4               # parts of a row
 
 
 @dataclass
@@ -41,41 +44,59 @@ class Pin:
     top: int
     bottom: int
     bars: list[Bar] = field(default_factory=list)
+    more: bool = False          # there's something like a bar under them that isn't clear
 
 
-def _colours(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Where a bar is green and where it's red. The red lets 4/10 of what's behind it
-    through, the green nearly nothing. So over something blue it's nearly purple (live,
-    Dec 26, 9:33 PM CT: 165, 108, 140)."""
-    r, g, b = (rows[..., i].astype(np.int16) for i in range(3))
-    green = (g > 170) & (g > r + 45) & (g > b + 45)
-    red = (r > 135) & (r > g + 30) & (r > b + 5)
-    return green, red
+def _like(there: np.ndarray, behind: np.ndarray, paint: tuple[int, int, int],
+          through: float) -> np.ndarray:
+    """Where it looks like this paint with so much of what's behind it shining through."""
+    return (np.abs(there - np.float32(paint) - through * behind) <= OFF).all(axis=-1)
+
+
+def _bar(there: np.ndarray, behind: np.ndarray) -> np.ndarray:
+    return (_like(there, behind, *RED) | _like(there, behind, *GREEN)).mean(axis=-1)
 
 
 def find(frame: np.ndarray) -> list[Pin]:
-    """The pinned quests with something left to do, from the top down."""
-    rows = frame[ROWS, ACROSS, :3]
-    green, red = _colours(rows)
-    both = green | red
-    ends = np.minimum(both[:, :12].mean(axis=1), both[:, -12:].mean(axis=1))
-    is_bar = (both.mean(axis=1) > 0.3) & (ends > 0.8)
-    edges = np.flatnonzero(np.diff(np.r_[False, is_bar, False].astype(np.int8)))
+    """The pinned quests, from the top down.
+
+    By colour alone they can't be found: over something blue the red is purple, over a
+    bright green field it's brown (both live, Dec 26, and the log was opened each time).
+    So each row between two of them is painted over, and compared with the next rows.
+    """
+    rows = frame[ROWS, ACROSS, :3].astype(np.float32)
+    if len(rows) < LEAST + 6:
+        return []
+    count = len(rows)
+    step, title = np.zeros(count), np.zeros(count)
+    step[1:] = (np.abs(rows[1:] - rows[:-1]).max(axis=-1) > STEP).mean(axis=-1)
+    title[3:] = _like(rows[:-3], rows[3:], *PALE).mean(axis=-1)
+    # Only where a title ends can the first bar begin: that's nearly nowhere.
     out: list[Pin] = []
-    for top, bottom in zip(edges[::2], edges[1::2]):
-        if not LEAST <= bottom - top <= MOST:
+    y = 0
+    for gap in np.flatnonzero((title > SURE) & (step > SURE)):
+        top = next((int(t) for t in range(gap + 1, min(gap + APART, count - 3))
+                    if step[t] > SURE and _bar(rows[t + 2], rows[t - 1]) > SURE), None)
+        if gap < y or top is None:
             continue
-        part = float(np.median(green[top + 1:top + 1 + EDGE], axis=0).mean())
-        bar = Bar(int(top) + ROWS.start, int(bottom) + ROWS.start, part)
-        last = out[-1].bars[-1] if out else None
-        if last and bar.top - last.bottom <= APART:
-            out[-1].bars.append(bar)
-            continue
-        title = rows[max(0, top - TITLE + 1):max(0, top - 4)]
-        # Its words are dark, the rest pale whatever is behind it.
-        pale = (title.min(axis=-1) > PALE).mean(axis=1) if len(title) else np.zeros(1)
-        if len(title) and np.median(pale) > 0.6:
-            out.append(Pin(bar.top - TITLE, bar.top - 6, [bar]))
+        pin = Pin(top - TITLE + ROWS.start, top - 6 + ROWS.start)
+        while top is not None:
+            bottom = next((t for t in range(top + LEAST, min(top + MOST + 1, count))
+                           if step[t] > SURE and _bar(rows[t - 3], rows[t]) > SURE), None)
+            if bottom is None:
+                pin.more = True
+                break
+            green = _like(rows[top + 1:top + 1 + EDGE], rows[top - 1], *GREEN)
+            pin.bars.append(Bar(top + ROWS.start, bottom + ROWS.start,
+                                float(np.median(green, axis=0).mean())))
+            y, top = bottom, None
+            for t in range(bottom + 1, min(bottom + APART, count - 3)):
+                alike = _bar(rows[t + 2], rows[t - 1]) if step[t] > PERHAPS else 0
+                if step[t] > SURE and alike > SURE:
+                    top, pin.more = t, False
+                    break
+                pin.more = pin.more or bool(alike > PERHAPS)
+        out.append(pin)
     return out
 
 

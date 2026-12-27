@@ -53,6 +53,23 @@ def test_the_pinned_quest_with_something_blue_behind_it_is_read():
     assert questdata.amount(words[2], pin.bars[2].part) == 5
 
 
+def test_a_pinned_quest_whose_words_take_all_the_width_is_read():
+    frame = box("pinned_quest_medley")
+    (pin,) = pinned.find(frame)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
+    said = [questdata.from_words(text) for text in words]
+    assert who == ("bucko_bee", "medley") and said[0].tokens == "ability"
+    assert [ask.what for ask in said] == ["any", "bamboo", "pine tree"]
+
+
+def test_the_pinned_quest_over_a_bright_field_is_read():
+    frame = box("pinned_quest_petals")
+    (pin,) = pinned.find(frame)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
+    assert who == ("bucko_bee", "petals") and len(words) == 3 and "380" in words[0]
+    assert [questdata.from_words(text).what for text in words[1:]] == ["clover", "pineapple"]
+
+
 def test_the_pinned_quest_that_is_done_is_read():
     frame = box("pinned_quest_done")
     (pin,) = pinned.find(frame)

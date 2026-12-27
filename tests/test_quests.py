@@ -939,12 +939,15 @@ class Pinned(Log):
         super().paint(frame)
         y = 180
         for _, bars in self.pins if not self.open else ():
-            frame[y:y + 20, 6:256] = 200
-            for _, part in bars:
-                y += 22
-                frame[y:y + 20, 6:256] = (196, 139, 136)
-                frame[y:y + 20, 6:6 + int(250 * part)] = (122, 204, 88)
-            y += 42
+            behind = frame[y + 20, 100].astype(float)
+            for i, (paint, through, till) in enumerate(
+                    [(*pinned.PALE, 1), *((*pinned.RED, part) for _, part in bars)]):
+                frame[y:y + 20, 6:256] = np.array(paint) + through * behind
+                if i:
+                    frame[y:y + 20, 6:6 + int(250 * till)] = \
+                        np.array(pinned.GREEN[0]) + pinned.GREEN[1] * behind
+                y += 23
+            y += 20
 
     def read(self, image, **_):
         if image.shape[1] != pinned.ACROSS.stop - pinned.ACROSS.start:
@@ -1025,6 +1028,35 @@ def test_the_log_is_opened_if_the_pinned_box_leaves_a_doubt(make_game, pins):
     reader.run(w.game)
     reader.run(w.game)
     assert w.opened == 2 and len(w.game.quests["bucko_bee"].left("collect")) == 3
+
+
+def test_a_bar_whose_words_take_all_of_its_width():
+    """Live, Dec 26: Medley's last bar wasn't seen, so the log was opened each time."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:300, :270] = cv2.imread(str(DATA / "pinned_quest_medley.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [bar.lines for bar in pin.bars] == [1, 2, 2] and not pin.more
+    frame[251:283, 100:190] = 255                       # as if something bright hid it
+    (pin,) = pinned.find(frame)
+    assert len(pin.bars) == 2 and pin.more              # so nobody takes it for done
+
+
+def test_the_box_over_a_bright_field():
+    """Live, Dec 26: right after a hand-in, in front of the hive and a green field."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:310, :270] = cv2.imread(str(DATA / "pinned_quest_petals.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, bar.part) for bar in pin.bars] == [(1, 0), (2, 0), (2, 0)] and not pin.more
+
+
+def test_the_tokens_a_pinned_quest_counts(make_game):
+    asks = ["Collect 515 Blue Ability Tokens. 101/515", "Collect 1 Goo from the Bamboo Field. 0/1",
+            "Collect 1 Pollen from the Pine Tree Forest. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Medley", [(text, 0.1) for text in asks])], [],
+               log_config("bucko_bee"))
+    game = routes(w.game, "hive_to_bamboo", "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    assert game.quest_tokens == {"ability"} and game.quest_field == "bamboo" and w.opened == 0
 
 
 def test_words_that_say_nothing_to_us_in_a_pinned_quest_we_know(make_game):
