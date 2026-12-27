@@ -282,7 +282,7 @@ GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
     "QuestSettings": [
         ("Whose quests to do", "", ["polar_bear", "black_bear", "brown_bear", "bucko_bee",
                                     "riley_bee", "honey_bee"]),
-        ("How", "", ["do_quests", "gather_minutes", "gather_interrupt", "use_ant_passes",
+        ("How", "", ["do_quests", "gather_interrupt", "use_ant_passes",
                      "feed_bees"]),
         ("Reading and order", "", ["read_minutes", "visit_minutes", "priority"])],
     "VicHopSettings": [

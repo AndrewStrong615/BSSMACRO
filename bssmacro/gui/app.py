@@ -3,7 +3,7 @@
 Layout: a sidebar of pages on the left (Home, Gather, ... grouped into
 sections), with a search over every setting, and the page on the right under
 the Start, Pause and Stop buttons. While the macro runs, the window makes way
-for a small bar at the left edge of the screen. Most settings pages are
+for a small bar in the bottom left corner of the screen. Most settings pages are
 generated from the dataclasses in ``config.py`` (see ``forms.py``), so every
 new setting appears automatically.
 """
@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -395,6 +395,13 @@ class MiniBar(QWidget):
 
     def showEvent(self, _event) -> None:
         T.style_frame(self, round_corners=True)
+        T.leave_out_of_pictures(self)
+
+    def put_away(self, screen: QRect) -> None:
+        """To the bottom left corner, below the game's menus. Halfway up the left edge
+        it covered the open quest log, and the macro missed every quest from there
+        down (andrew, Dec 26); dragging something out of the bag could catch it too."""
+        self.move(screen.x() + 8, screen.bottom() + 1 - self.height())
 
     def mousePressEvent(self, event) -> None:
         self._grab = event.globalPosition().toPoint() - self.pos()
@@ -703,15 +710,13 @@ class App:
             self.mark_dirty()
 
     def compact(self, on: bool) -> None:
-        """While running, shrink to a small bar at the left edge so it stays
-        visible without covering the parts of the screen the macro reads
-        (the pollen meter at the top center and the hive at the bottom)."""
+        """While running, shrink to a small bar in the bottom left corner, so it stays
+        visible without covering what the macro reads or clicks."""
         if on == self.small:
             return
         self.small = on
         if on:
-            screen = self.window.screen().geometry()
-            self.minibar.move(screen.x() + 8, screen.y() + int(screen.height() * 0.42))
+            self.minibar.put_away(self.window.screen().availableGeometry())
             self._refresh_minibar()
             self.minibar.show()
             self.window.hide()
