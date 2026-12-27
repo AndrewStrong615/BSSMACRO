@@ -63,7 +63,7 @@ project on labelled screenshots, starting from the YOLOv8n weights of
 `bssmacro/tasks/vicpaths.py` (the walk that looks for the Vicious Bee from below the
 ground) is converted from **Fuzzy Macro** (https://github.com/Fuzzy-Team/Fuzzy-Macro),
 and the pictures `shift_lock_on.png` and `shift_lock_off.png` are Fuzzy Macro's too.
-Its detector, which `bssmacro/core/viciousbee.py` can fetch from Fuzzy Macro's own page,
+Its detector, which `bssmacro/core/viciousbee.py` fetches from Fuzzy Macro's own page,
 isn't part of Honeywise Macro. Fuzzy Macro's licence:
 
 ```
