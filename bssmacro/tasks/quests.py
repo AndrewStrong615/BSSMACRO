@@ -102,12 +102,13 @@ class LogReader:
                 found[quest.giver] = quest
         return found if len(found) == len(givers) else None
 
-    def glance(self, game: "Game", quests: list[Quest]) -> bool:
+    def glance(self, game: "Game", quests: list[Quest]) -> bool | None:
         """Bring the first of these quests up to date by how full its pinned bars are.
-        Takes no reading, so it can be done while walking. False if a bar came or went."""
+        Takes no reading, so it can be done while walking. False if a bar came or went, or something bright
+        is right behind them; None if we don't know the box yet."""
         title = quests[0].giver, quests[0].name
         if title not in self._bars:
-            return False
+            return None
         counts, nth, order = self._bars[title]
         pins = pinned.find(game.grab())
         if [len(pin.bars) for pin in pins] != counts:
@@ -577,12 +578,13 @@ class QuestWatch:
 
     FIRST, LEAST, MOST = 20.0, 15.0, 120.0      # s to the first look, and between two
     GLANCES = 5.0                               # s between two while it's pinned
+    HIDDEN = 2                                  # glances that fail until we stand still for it
     MISSES = 3                                  # looks that find nothing until we give up
 
     def __init__(self, game: "Game", field: str):
         self.game, self.field = game, field
         self.seen = game.control.now()
-        self.wait, self.misses = self.FIRST, 0
+        self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
         self.next = self.seen + self.wait if self.helps and game.quest_log else float("inf")
 
@@ -609,7 +611,12 @@ class QuestWatch:
         asks = self._asks(quests[0])
         before, then = [ask.part for ask in asks], self.seen
         if walking:
-            if not g.quest_log.glance(g, quests):
+            seen = g.quest_log.glance(g, quests)
+            if seen is False and self.hidden < self.HIDDEN:
+                self.hidden, self.next = self.hidden + 1, g.control.now() + 1.0
+                return False
+            self.hidden = 0
+            if not seen:
                 return None
             self.seen = g.control.now()
             log.debug("%s: %s.", quests[0].name.capitalize(),

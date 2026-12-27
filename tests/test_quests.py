@@ -967,8 +967,12 @@ def test_while_walking_only_the_pinned_box_counts(make_game):
     assert trip.look_at_quests(walking=True) and w.opened == 1
     assert game.quests["bucko_bee"].objectives[0].part == pytest.approx(0.7, abs=0.02)
     assert wait_till_due(game, trip) <= 6
-    del w.pins[0][1][0]
-    assert not trip.look_at_quests(walking=True)
+    bars = w.pins[0][1]
+    w.pins[0] = (title, bars[:-1])                      # a bubble behind the last one
+    assert trip.look_at_quests(walking=True) and wait_till_due(game, trip) <= 2
+    w.pins[0] = (title, bars[1:])
+    assert trip.look_at_quests(walking=True)
+    assert not trip.look_at_quests(walking=True)        # it is really gone
     with pytest.raises(LeaveField, match=QUEST_REASON):
         trip.look_at_quests()
     assert game.quest_field == "bamboo" and w.opened == 1

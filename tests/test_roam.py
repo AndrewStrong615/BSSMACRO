@@ -1458,7 +1458,9 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
         def due(self):
             return self.game.control.now() >= self.next
 
-        def look(self):
+        def look(self, walking=False):
+            if walking:
+                return None             # not pinned
             at = self.game.mover.offset
             assert not self.game.mover.held
             self.game.control.sleep(8.0)
@@ -1474,3 +1476,29 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
     said = [r.getMessage() for r in caplog.records]
     assert any(m == "Leaving pine tree: the quests are done here" for m in said)
     assert any(m.startswith("End of trip") and "known" in m for m in said)
+
+
+def test_a_pinned_quest_is_looked_at_without_standing_still(monkeypatch):
+    from bssmacro.tasks import gather
+
+    looks = []
+
+    class Watch:
+        helps = True
+
+        def __init__(self, game, field):
+            self.game, self.next = game, 12.0
+
+        def due(self):
+            return self.game.control.now() >= self.next
+
+        def look(self, walking=False):
+            assert walking
+            looks.append(bool(self.game.mover.held))
+            self.next = self.game.control.now() + 5.0
+            return False
+
+    monkeypatch.setattr(gather, "QuestWatch", Watch)
+    score = sim.run_trip("pine tree", world=sim.World.live(), minutes=1.0, seed=2)
+    assert len(looks) >= 8 and sum(looks) > len(looks) / 2
+    assert score.lost == 0 and score.astray == 0
