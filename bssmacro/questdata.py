@@ -289,6 +289,19 @@ def so_far(text: str) -> str:
     return f"{of[1]}/{asked[0] if len(re.findall(r'[0-9]+', t)) > 2 else of[2]}"
 
 
+def still_going(text: str, part: float) -> float | None:
+    """How far "Catch 380 Blue Bloom Petals. 377/380" is, if it surely isn't done yet.
+    Live, Dec 26: that bar looked full, and we left with three to go (andrew)."""
+    t = digits(text)
+    of, asked = re.search(r"(\d+)\s*/\s*(\d+)", t), re.search(r"\d+", t.split("/")[0])
+    if not of:
+        return None
+    have, all_ = int(of[1]), int(of[2])
+    if len(re.findall(r"\d+", t)) > 2 and int(asked[0]) != all_:
+        return None
+    return have / all_ if have < all_ and abs(have / all_ - part) <= 0.05 else None
+
+
 def says_complete(text: str) -> bool:
     """Whether a pinned bar says that all of the quest is done, and not "Complete 2 Ant
     Challenges"."""

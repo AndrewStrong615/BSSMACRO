@@ -70,6 +70,16 @@ def test_the_pinned_quest_over_a_bright_field_is_read():
     assert [questdata.from_words(text).what for text in words[1:]] == ["clover", "pineapple"]
 
 
+def test_the_pinned_quest_over_white_is_read():
+    """In Clover, Dec 26: its title had no edge, so "it isn't pinned"."""
+    frame = box("pinned_quest_white")
+    (pin,) = pinned.find(frame)
+    who, words = LogReader._read_pin(LogReader(), Game, frame, pin)
+    assert who == ("bucko_bee", "petals") and len(words) == 3
+    assert questdata.still_going(words[0], pin.bars[0].part) == 377 / 380
+    assert [questdata.from_words(text).what for text in words[1:]] == ["clover", "pineapple"]
+
+
 def test_the_pinned_quest_that_is_done_is_read():
     frame = box("pinned_quest_done")
     (pin,) = pinned.find(frame)

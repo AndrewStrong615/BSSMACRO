@@ -62,7 +62,9 @@ def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
 
 # ------------------------------------------------------------ reading the log
 LOOKS = 3           # at the pinned box until the log is opened instead
-FULL = 0.995        # of a pinned bar: a part that is done leaves the box
+LOOK_MOST = 20.0    # s to look for a quest in the log from the field (live, Dec 26: 88)
+LOG_AGAIN, LOG_SELDOM = 120.0, 600.0        # s until the log is opened again for a pinned quest
+FULL, NEARLY = 0.995, 0.99      # of a pinned bar: a part that is done leaves the box
 
 
 class LogReader:
@@ -86,6 +88,8 @@ class LogReader:
         self._pinned: set[str] = set()
         self.doubt, self._looked = "", False
         self._wont_pin = 0
+        # When the log may be opened again for a pinned quest, and how long after that.
+        self._log_from, self._log_gap = float("-inf"), LOG_AGAIN
 
     def forget(self, giver: str) -> None:
         """Their next quest may have the same name and ask something else."""
@@ -148,11 +152,11 @@ class LogReader:
         pins = pinned.find(game.grab())
         if [len(pin.bars) for pin in pins] != counts or pins[nth].more:
             return False
-        if any(bar.part >= FULL for bar in pins[nth].bars):
-            return False            # done with that, or with all of it: its words tell
+        if len(order) == 1 and pins[nth].bars[0].part >= FULL:
+            return False            # nearly done, or with all of it: its words tell
         for i, bar in zip(order, pins[nth].bars):
             ask = quests[0].objectives[i]
-            ask.part = bar.part
+            ask.part = min(bar.part, NEARLY)        # a part that's done isn't there
             if ask.do == "kill" and self._bugs.get((*title, i)):
                 ask.so_far = f"{round(bar.part * self._bugs[*title, i])}/{self._bugs[*title, i]}"
         return True
@@ -210,8 +214,10 @@ class LogReader:
         self.doubt = f"it says '{' / '.join(words)}'" + (" and more" if pins[nth].more else "")
         if pins[nth].more:
             return False
-        if any(bar.part >= FULL for bar in pins[nth].bars):
+        going = [questdata.still_going(text, bar.part) for text, bar in zip(words, pins[nth].bars)]
+        if going == [None] and pins[nth].bars[0].part >= FULL:
             return False
+        parts = [bar.part if part is None else part for part, bar in zip(going, pins[nth].bars)]
         order: list[int | None] = []
         for text in words:
             said = questdata.from_words(text)
@@ -243,8 +249,8 @@ class LogReader:
         for i, ask in enumerate(asks):
             ask.done = i not in order
             ask.count = counts.get(i)
-        for i, text, bar in zip(order, words, pins[nth].bars):
-            asks[i].part = bar.part
+        for i, text, part in zip(order, words, parts):
+            asks[i].part = min(part, NEARLY)
             said = questdata.from_words(text)
             if said.do != "unknown" and said.what == asks[i].what:
                 asks[i].tokens = said.tokens        # the name alone may be a guess
@@ -321,7 +327,14 @@ class LogReader:
         left, so the first of them mostly shows at once. False if that one wasn't found;
         the others are brought along if they show."""
         if self._look_at_pins(game, quests):
+            self._log_gap = LOG_AGAIN
             return True
+        if not self.may_open(game, quests):
+            log.debug("The pinned box won't do: %s. The log stays shut.", self.doubt)
+            return False
+        if quests[0].giver in self._pinned:
+            self._log_from = game.control.now() + self._log_gap
+            self._log_gap = min(2 * self._log_gap, LOG_SELDOM)
         log.info("Opening the quest log, since the pinned box won't do: %s.", self.doubt)
         if not menus.open_menu(game, "questlog"):
             return False
@@ -329,16 +342,27 @@ class LogReader:
             frame = game.grab()
             if not questlog.shows(frame):
                 return False
+            until = game.control.now() + LOOK_MOST
             for way in (1, -1):         # up first, since reading it leaves it at its end
                 for _ in range(SCREENS):
                     if self._update(game, frame, quests):
                         return True
+                    if game.control.now() >= until:
+                        log.warning("Leaving the quest log: the quest doesn't show in it.")
+                        game._save_debug_frame(frame, "quest_log")
+                        return False
                     before, frame = frame, self._scroll(game, way * self._step(game))
                     if questlog.same_place(before, frame):
                         break
             return False
         finally:
             menus.close_menus(game)
+
+    def may_open(self, game: "Game", quests: list[Quest]) -> bool:
+        """Whether it's time to open the log for a quest whose pinned box won't do.
+        Live, Dec 26, a box that couldn't be read had it opened every ten seconds, for as
+        long as we stood in the field (andrew: "it's like spamming the button")."""
+        return quests[0].giver not in self._pinned or game.control.now() >= self._log_from
 
     def _update(self, game: "Game", frame: np.ndarray, quests: list[Quest]) -> bool:
         shown = questlog.entries(frame)
@@ -349,7 +373,8 @@ class LogReader:
                 if (quest.giver, quest.name) != title or len(entry.bars) != len(quest.objectives):
                     continue
                 for i, (ask, bar) in enumerate(zip(quest.objectives, entry.bars)):
-                    ask.done, ask.part = bar.done, bar.part
+                    if not (ask.done and bar.done):
+                        ask.done, ask.part = self._how_far(game, frame, bar)
                     if ask.do == "kill" and not bar.done:
                         ask.so_far = self._so_far(game, frame, bar, (*title, i))
                 found = found or quest is quests[0]
@@ -491,6 +516,13 @@ class LogReader:
                 return lines
         return [" ".join(game.read_text(crop).split()) for crop in crops]
 
+    @staticmethod
+    def _how_far(game: "Game", frame: np.ndarray, bar: questlog.Bar) -> tuple[bool, float]:
+        """Whether a bar is done, and how full it is. One that's nearly full looks done."""
+        part = questdata.still_going(game.read_text(questlog.words(frame, bar)), 1.0) \
+            if bar.done else None
+        return (bar.done, bar.part) if part is None else (False, part)
+
     def _so_far(self, game: "Game", frame: np.ndarray, bar: questlog.Bar, key: tuple) -> str:
         """"3/10" bugs, by how full the bar is: of how many is read only once."""
         if key not in self._bugs:
@@ -522,7 +554,7 @@ class LogReader:
             asks = [self._what(game, frame, bar, (giver, name, i))
                     for i, bar in enumerate(entry.bars)]
         for i, (ask, bar) in enumerate(zip(asks, entry.bars)):
-            ask.done, ask.part = bar.done, bar.part
+            ask.done, ask.part = self._how_far(game, frame, bar)
             if ask.do == "feed" and not bar.done:
                 ask.count = questdata.amount(game.read_text(questlog.words(frame, bar)), bar.part)
                 if ask.count is None:
@@ -719,12 +751,17 @@ class QuestWatch:
         if swinging:
             g.inp.mouse_up()
         self.seen = g.control.now()
+        shut = not g.quest_log.may_open(g, quests)
         try:
             found = g.quest_log.look(g, quests)
         finally:
             if swinging:
                 g.park_mouse()
                 g.inp.mouse_down()
+        if not found and shut:          # gathering goes on; the box may do later
+            self.wait = min(self.MOST, max(self.LEAST, 2 * self.wait))
+            self.next = self.seen + self.wait
+            return False
         if not found:
             self.misses += 1
             self.wait = min(self.MOST, 2 * self.wait)
