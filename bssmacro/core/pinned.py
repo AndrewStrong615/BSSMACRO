@@ -23,7 +23,6 @@ APART = 7                               # rows at most from one to the next, cor
 TITLE = 22                              # rows from the top of the title to the first bar
 PALE = 140                              # the title, over the darkest night
 EDGE = 3                                # rows of a bar above its words
-SCALE = 3
 
 
 @dataclass
@@ -91,10 +90,6 @@ def words(frame: np.ndarray, pin: Pin) -> np.ndarray:
     stack = [gap, clean(pin.top, pin.bottom, FACE, CLOSE), gap]
     for bar in pin.bars:
         stack += [clean(bar.top, bar.bottom, ACROSS.start, ACROSS.stop), gap]
-    sheet = np.vstack(stack)
-    try:
-        import cv2
-        sheet = cv2.resize(sheet, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_CUBIC)
-    except ImportError:
-        sheet = sheet.repeat(SCALE, axis=0).repeat(SCALE, axis=1)
-    return np.repeat(sheet[..., None], 3, axis=-1)
+    # In the game's own size: read_text enlarges it. Enlarged here as well, Windows
+    # read nothing, and the log was opened every time (live, Dec 26).
+    return np.repeat(np.vstack(stack)[..., None], 3, axis=-1)

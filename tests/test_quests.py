@@ -894,7 +894,7 @@ class Pinned(Log):
             y += 42
 
     def read(self, image, **_):
-        if image.shape[1] != 3 * (pinned.ACROSS.stop - pinned.ACROSS.start):
+        if image.shape[1] != pinned.ACROSS.stop - pinned.ACROSS.start:
             return super().read(image)
         return "\n".join([self.pins[0][0], *(words for words, _ in self.pins[0][1])])
 
