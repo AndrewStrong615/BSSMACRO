@@ -301,7 +301,7 @@ def feed_window(frame: np.ndarray) -> tuple[int, int] | None:
     return None
 
 
-THIN = 9                        # columns at most of a lone "1"
+THIN = 11                       # columns at most of a lone "1"
 
 
 def feed_number(frame: np.ndarray, at: tuple[int, int]) -> tuple[np.ndarray, bool]:
