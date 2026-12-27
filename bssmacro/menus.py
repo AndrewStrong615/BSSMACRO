@@ -301,19 +301,21 @@ def feed_window(frame: np.ndarray) -> tuple[int, int] | None:
     return None
 
 
-def feed_number(frame: np.ndarray, at: tuple[int, int]) -> np.ndarray:
-    """ "Feed: 30" as dark words on white, the number close behind: Windows doesn't see
-    a "1" alone, or far from the rest."""
+THIN = 9                        # columns at most of a lone "1"
+
+
+def feed_number(frame: np.ndarray, at: tuple[int, int]) -> tuple[np.ndarray, bool]:
+    """ "Feed: 30" as dark words on white, the number close behind its word. A lone "1"
+    is put there twice, since Windows doesn't see it otherwise; the second says so."""
     crop = frame[at[1] + 4:at[1] + 47, at[0] + 8:at[0] + NUMBER_AT[2] - 4, :3].min(axis=-1)
     grey = 255 - np.clip((crop.astype(np.int32) - 60) * 255 // 160, 0, 255).astype(np.uint8)
-    word, number = grey[:, :FEED_SIZE[0] - 16], grey[:, NUMBER_AT[0]:]
+    word, number = (
+        part[:, max(0, ink[0] - 1):ink[-1] + 2] if (ink := np.flatnonzero((part < 128).any(axis=0))).size
+        else part[:, :0] for part in (grey[:, :FEED_SIZE[0] - 16], grey[:, NUMBER_AT[0]:]))
+    twice = 0 < number.shape[1] <= THIN
     gap = np.full((grey.shape[0], 10), 255, np.uint8)
-    parts = [gap]
-    for part in word, number:
-        ink = np.flatnonzero((part < 128).any(axis=0))
-        if ink.size:
-            parts += [part[:, max(0, ink[0] - 1):ink[-1] + 2], gap]
-    return np.repeat(np.hstack(parts)[..., None], 3, axis=-1)
+    line = np.hstack([gap, word, gap, number] + [number] * twice + [gap])
+    return np.repeat(line[..., None], 3, axis=-1), twice
 
 
 def says_number(text: str) -> int | None:
@@ -322,6 +324,14 @@ def says_number(text: str) -> int | None:
     if len(said) != 1 or not re.fullmatch(r"[\dOolI]+", said[0]):
         return None
     return int(re.sub("[lI]", "1", re.sub("[Oo]", "0", said[0])))
+
+
+def read_number(game: "Game", frame: np.ndarray, at: tuple[int, int]) -> tuple[int | None, str]:
+    """How many the window says to feed, None if in doubt, and what was read."""
+    picture, twice = feed_number(frame, at)
+    says = game.read_text(picture)
+    number = says_number(says)
+    return ({11: 1}.get(number) if twice else number), " ".join(says.split())
 
 
 def cancel_feeding(game: "Game", tries: int = 3) -> bool:
@@ -362,10 +372,10 @@ def _type_number(game: "Game", at: tuple[int, int], many: int) -> bool:
     says = ""
     for _ in range(5):              # the text cursor blinks beside it
         game.control.sleep(0.3)
-        says = game.read_text(feed_number(game.grab(), at))
-        if says_number(says) == many:
+        number, says = read_number(game, game.grab(), at)
+        if number == many:
             return True
-    log.warning("The window to feed the bees says '%s', not %d.", " ".join(says.split()), many)
+    log.warning("The window to feed the bees says '%s', not %d.", says, many)
     return False
 
 

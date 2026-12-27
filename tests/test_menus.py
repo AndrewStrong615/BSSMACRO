@@ -346,7 +346,9 @@ def test_the_window_to_feed_in_andrews_window():
     assert menus.feed_window(frame) is None
     frame[566:812, 1146:1600] = Fruit.LOOK
     assert menus.feed_window(frame) == (1174, 677)
-    ink = menus.feed_number(frame, (1174, 677))[..., 0] < 100
+    picture, twice = menus.feed_number(frame, (1174, 677))
+    ink = picture[..., 0] < 100
+    assert twice                                    # it says 1
     assert 0.01 < ink.mean() < 0.25                 # only its words
     frame[740:790, 1174:1297] = 0                   # no Cancel
     assert menus.feed_window(frame) is None

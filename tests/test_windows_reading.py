@@ -74,4 +74,4 @@ def test_how_many_to_feed_is_read(digits, number):
         for one in map(digit, digits):
             frame[688:688 + one.shape[0], x:x + one.shape[1]] = one
             x += one.shape[1]
-    assert menus.says_number(Game.read_text(menus.feed_number(frame, at))) == number
+    assert menus.read_number(Game, frame, at)[0] == number
