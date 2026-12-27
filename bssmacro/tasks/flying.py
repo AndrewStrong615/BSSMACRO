@@ -297,7 +297,7 @@ class Garden:
     SAME = 6.0          # studs apart that still count as the same one
     BESIDE = 8.0        # studs from it that our pollen counts for it
     ROUND = 4.5         # studs from its middle to walk about there
-    DWELL = 6.0         # seconds to spend on one; it wants less than we gather in one, mostly
+    DWELL = 3.0         # seconds to spend on one; it wants less than we gather in one, mostly
     FLY = 4.0           # seconds after it popped to look for petals
     THROW = 40.0        # studs from it that they come down in
     SOON = 1.0          # seconds it must still have when we get there
