@@ -61,7 +61,7 @@ def digit(which: int) -> np.ndarray:
     return (share * 255 + (1 - share) * np.array(menus.NUMBER)).astype(np.uint8)
 
 
-@pytest.mark.parametrize("digits,number", [((), 1), ((0, 2), 10), ((1, 2), 70), ((3,), 9),
+@pytest.mark.parametrize("digits,number", [((), 1), ((0, 2), 10), ((1, 2), 70), ((3,), 9), ((0,), 1),
                                            ((0, 1), 17), ((0, 0), 11)])
 def test_how_many_to_feed_is_read(digits, number):
     look = np.array(Image.open(DATA / "feed_window.png").convert("RGB"))

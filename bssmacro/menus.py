@@ -301,21 +301,31 @@ def feed_window(frame: np.ndarray) -> tuple[int, int] | None:
     return None
 
 
-THIN = 11                       # columns at most of a lone "1"
+def _is_one(ink: np.ndarray) -> bool:
+    """Whether it's a "1" and nothing else, by its shape: a stem of 2 to 4 columns with
+    a flag to the left of its top, which the text cursor doesn't have."""
+    ys, xs = np.flatnonzero(ink.any(axis=1)), np.flatnonzero(ink.any(axis=0))
+    if not xs.size:
+        return False
+    ink = ink[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+    h, w = ink.shape
+    stem = ink.mean(axis=0) > 0.9
+    return bool(18 <= h <= 32 and 5 <= w <= 11 and 2 <= stem.sum() <= 4 and stem[-1]
+                and ink[:h // 3, ~stem].any(axis=0).all() and not ink[h // 3:, ~stem].any())
 
 
 def feed_number(frame: np.ndarray, at: tuple[int, int]) -> tuple[np.ndarray, bool]:
-    """ "Feed: 30" as dark words on white, the number close behind its word. A lone "1"
-    is put there twice, since Windows doesn't see it otherwise; the second says so."""
+    """ "Feed: 30" as dark words on white, the number close behind its word, and
+    whether that is a lone "1", which Windows doesn't see."""
     crop = frame[at[1] + 4:at[1] + 47, at[0] + 8:at[0] + NUMBER_AT[2] - 4, :3].min(axis=-1)
     grey = 255 - np.clip((crop.astype(np.int32) - 60) * 255 // 160, 0, 255).astype(np.uint8)
-    word, number = (
-        part[:, max(0, ink[0] - 1):ink[-1] + 2] if (ink := np.flatnonzero((part < 128).any(axis=0))).size
-        else part[:, :0] for part in (grey[:, :FEED_SIZE[0] - 16], grey[:, NUMBER_AT[0]:]))
-    twice = 0 < number.shape[1] <= THIN
     gap = np.full((grey.shape[0], 10), 255, np.uint8)
-    line = np.hstack([gap, word, gap, number] + [number] * twice + [gap])
-    return np.repeat(line[..., None], 3, axis=-1), twice
+    line, right = [gap], grey[:, NUMBER_AT[0]:]
+    for part in grey[:, :FEED_SIZE[0] - 16], right:
+        ink = np.flatnonzero((part < 128).any(axis=0))
+        if ink.size:
+            line += [part[:, max(0, ink[0] - 1):ink[-1] + 2], gap]
+    return np.repeat(np.hstack(line)[..., None], 3, axis=-1), _is_one(right < 100)
 
 
 def says_number(text: str) -> int | None:
@@ -328,10 +338,11 @@ def says_number(text: str) -> int | None:
 
 def read_number(game: "Game", frame: np.ndarray, at: tuple[int, int]) -> tuple[int | None, str]:
     """How many the window says to feed, None if in doubt, and what was read."""
-    picture, twice = feed_number(frame, at)
+    picture, one = feed_number(frame, at)
+    if one:
+        return 1, "1"
     says = game.read_text(picture)
-    number = says_number(says)
-    return ({11: 1}.get(number) if twice else number), " ".join(says.split())
+    return says_number(says), " ".join(says.split())
 
 
 def cancel_feeding(game: "Game", tries: int = 3) -> bool:

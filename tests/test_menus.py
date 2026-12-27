@@ -278,6 +278,8 @@ class Fruit(Bag):
             if self.number != "1":
                 x, y = self.FEED
                 frame[y + 8:y + 42, x + 140:x + 390] = menus.NUMBER
+                for i in range(len(self.number)):
+                    frame[y + 14:y + 36, x + 250 + 20 * i:x + 262 + 20 * i] = 255
 
     def dragged(self, start, end):
         if (start[1] - menus.BAG_TOP + self.top) // PITCH == self.item \
@@ -346,9 +348,13 @@ def test_the_window_to_feed_in_andrews_window():
     assert menus.feed_window(frame) is None
     frame[566:812, 1146:1600] = Fruit.LOOK
     assert menus.feed_window(frame) == (1174, 677)
-    picture, twice = menus.feed_number(frame, (1174, 677))
+    picture, one = menus.feed_number(frame, (1174, 677))
     ink = picture[..., 0] < 100
-    assert twice                                    # it says 1
+    assert one                                      # what it says when it opens
+    frame[685:720, 1306:1570] = menus.NUMBER
+    assert not menus.feed_number(frame, (1174, 677))[1]
+    frame[690:714, 1438:1441] = 255                 # the text cursor
+    assert not menus.feed_number(frame, (1174, 677))[1]
     assert 0.01 < ink.mean() < 0.25                 # only its words
     frame[740:790, 1174:1297] = 0                   # no Cancel
     assert menus.feed_window(frame) is None
