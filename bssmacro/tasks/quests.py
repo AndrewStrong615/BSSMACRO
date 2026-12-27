@@ -698,7 +698,7 @@ class QuestWatch:
         self.seen = game.control.now()
         self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
-        self.parts: list[tuple[float, float]] = []  # when we looked, and how far its tokens were
+        self.parts: list[tuple[float, str, float]] = []     # when we looked, for what, how far it was
         self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
             if self.helps and game.quest_log else float("inf")
 
@@ -725,13 +725,19 @@ class QuestWatch:
         return bool(asks) and all(ask.tokens for ask in asks)
 
     def dried_up(self) -> bool:
-        """Whether hardly any of the tokens a quest counts come any more. Not for petals:
-        those come from the blooms, bag full or not."""
+        """Whether hardly any of the tokens a quest counts come any more, a third or less
+        of what came before on this trip. Not for petals: those come from the blooms."""
         now, asks = self.game.control.now(), [ask for q in self._quests()[:1] for ask in self._asks(q)]
         if not asks or not asks[0].tokens or asks[0].do == "petals":
             return False
-        before = [part for at, part in self.parts if now - at >= self.DRY]
-        return bool(before) and asks[0].part - before[-1] < self.DRIPS
+        parts = [(at, part) for at, tokens, part in self.parts if tokens == asks[0].tokens]
+        before = [(at, part) for at, part in parts if now - at >= self.DRY]
+        if len(before) < 2:
+            return False
+        (began, first), (at, was) = before[0], before[-1]
+        lately = asks[0].part - was
+        return lately < self.DRIPS \
+            and (was - first) / (at - began) >= 3 * max(lately, self.DRIPS / 4) / (now - at)
 
     def due(self) -> bool:
         return self.game.control.now() >= self.next
@@ -754,7 +760,7 @@ class QuestWatch:
             if not seen:
                 return None
             self.seen = g.control.now()
-            self.parts.append((self.seen, asks[0].part))
+            self.parts.append((self.seen, asks[0].tokens, asks[0].part))
             log.debug("%s: %s.", quests[0].name.capitalize(),
                       ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
             self.next = self.seen + self.GLANCES
@@ -780,7 +786,7 @@ class QuestWatch:
             self.next = float("inf") if self.misses >= self.MISSES else self.seen + self.wait
             log.info("Didn't find %s in the quest log.", quests[0].name)
             return False
-        self.parts.append((self.seen, asks[0].part))
+        self.parts.append((self.seen, asks[0].tokens, asks[0].part))
         log.info("%s after %.0f s: %s.", quests[0].name.capitalize(), self.seen - then,
                  ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
         plan(g)

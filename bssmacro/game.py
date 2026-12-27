@@ -148,6 +148,7 @@ class Game:
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = 3
+        self._dim = False               # the hives hardly show; go by our own prompt
         self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
         self.newest: tuple[float, np.ndarray | None] = 0.0, None    # last picture, and when
@@ -341,7 +342,7 @@ class Game:
             self.inp.press("enter")
             self.control.sleep(self.reset_wait + attempt - 1)
             self.set_camera_pitch()
-            if self.face_hive():
+            if self.face_hive() or self._at_our_prompt(attempt):
                 self._resets = self.reset_tries
                 seen = True
                 menus.close_card(self)
@@ -361,6 +362,21 @@ class Game:
         self.current_field = None
         self._reset_moves = self.inp.moves if seen else None
         self.stats.add("resets")
+
+    def _at_our_prompt(self, attempt: int) -> bool:
+        """Whether our own prompt says we stand at our hive, though it hardly shows.
+        Live, Dec 27, 6:14 AM, something dimmed the hives for 11 minutes: 0.11 instead of
+        0.24, and we reset 34 times on our own pad. Once more before we believe it, since
+        a frozen game may show an old prompt, then at once until the hives look right."""
+        if attempt == 1 and not self._dim:
+            return False
+        if not self._wait_for(vision.own_hive_prompt_visible, 1.0, grab=self.grab_prompt):
+            return False
+        if not self._dim:
+            log.info("The hives hardly show, but our own prompt does: we're there.")
+            self._save_debug_frame(self.grab(), "dim_hives")
+        self._dim = True
+        return True
 
     def start_from_hive(self) -> None:
         """Stand as after a reset, with no second one if we still do.
@@ -388,7 +404,9 @@ class Game:
             self.control.sleep(0.2)
         log.info("Facing the hive (hive score %.2f before turning, %.2f after)",
                  here, turned)
-        return max(here, turned) >= HIVE_SEEN_SCORE
+        seen = max(here, turned) >= HIVE_SEEN_SCORE
+        self._dim = self._dim and not seen
+        return seen
 
     def set_camera_pitch(self) -> None:
         """Put the camera at the same height every reset, whatever it was.
