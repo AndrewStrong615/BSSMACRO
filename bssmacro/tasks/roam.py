@@ -454,7 +454,8 @@ class Roamer:
         trip.idle = 0.0
         self.ai = game.cfg.ai
         self.mover, self.inp = game.mover, game.inp
-        self.now = game.control.now
+        self.paused = 0.0                           # s we stood in a menu: they don't count
+        self.now = lambda: game.control.now() - self.paused
         w, d = constants.FIELDS[field]["size"] if field in constants.FIELDS else (24, 24)
         k = constants.STUDS_PER_FLOWER
         self.field = field
@@ -2121,11 +2122,36 @@ class Roamer:
             raise LeaveField(OFF_FIELD_REASON)
         return True
 
+    def _look_at_quests(self) -> None:
+        """Stand still and open the quest log, once we know our place and no look at
+        the field is under way: it would show the menu."""
+        watch = getattr(self.trip, "quests", None)
+        if watch is None or not watch.due() or not self.tracked:
+            return
+        self._settle()
+        until = self.now() + self.STOPPED + 1.0
+        while not (self.eyes.idle and self.looker.idle):
+            if self.now() > until:
+                return                  # try again at the next step
+            look, done = self.eyes.poll(), self.looker.poll()
+            if look is not None:
+                self._seen(look)
+            if done is not None:
+                self._tokens(*done)
+            self.game.control.sleep(self.TICK)
+        began = self.game.control.now()
+        try:
+            self.trip.look_at_quests()
+        finally:
+            self.paused += self.game.control.now() - began
+            self.replan = True
+
     def step(self) -> None:
         if not self.homing:
             # On the last look's picture: a screenshot of its own could hang
             # here with the keys down.
             self.trip.check(frame=self.newest)
+            self._look_at_quests()
         look = self.eyes.poll()
         if look is not None:
             self._seen(look)

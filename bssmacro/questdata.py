@@ -140,11 +140,13 @@ class Objective:
     done: bool = False
     count: int | None = None    # how much to feed, if the bar says so
     so_far: str = ""            # of bugs: "3/10"
+    part: float = 0.0           # how much of it is done, by its bar
 
     def __str__(self) -> str:
         what = "any pollen" if self.what == "any" else self.what
-        return {"collect": f"gather in {what}" if what in constants.FIELDS
-                else what if self.what == "any" else f"{what} pollen",
+        part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
+        return {"collect": (f"gather in {what}" if what in constants.FIELDS
+                            else what if self.what == "any" else f"{what} pollen") + part,
                 "petals": f"catch petals in {what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
@@ -162,6 +164,11 @@ class Quest:
     @property
     def finished(self) -> bool:
         return all(o.done for o in self.objectives)
+
+    def left_in(self, field: str) -> list[Objective]:
+        """What gathering in this field still adds to."""
+        colour = constants.FIELDS.get(field, {}).get("color")
+        return [o for o in self.left("collect") if o.what in (field, colour, "any")]
 
     def left(self, do: str) -> list[Objective]:
         return [o for o in self.objectives if o.do == do and not o.done]

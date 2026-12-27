@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 from .. import constants, watch
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, Quest
+from ..tasks.quests import switched_off
 from ..words import doing as _doing
 from ..words import nice
 from . import scenery
@@ -156,7 +157,7 @@ class QuestsPage(SettingsPage):
 
     def refresh(self) -> None:
         game = getattr(self.app.engine, "game", None) if self.app.engine else None
-        lines = quest_lines(game.quests if game else None)
+        lines = quest_lines(game.quests if game else None, game.cfg if game else None)
         if lines == self._shown:
             return
         self._shown = lines
@@ -167,13 +168,16 @@ class QuestsPage(SettingsPage):
                                          wrap=True))
 
 
-def quest_lines(quests: dict[str, Quest] | None) -> list[str]:
+def quest_lines(quests: dict[str, Quest] | None, cfg: Config | None = None) -> list[str]:
     if not quests:
         return ["What your quests ask for shows here while the macro runs. Pick whose to do below."]
     out = []
     for quest in quests.values():
         out.append(f"{nice(quest.giver.replace('_', ' '))}: {nice(quest.name)}"
                    + (" · done, handing it in" if quest.finished else ""))
+        needs = switched_off(cfg, quest) if cfg else ""
+        if needs:
+            out.append(f"   Needs {needs}, which you haven't switched on below.")
         out += [f"   {'✓' if o.done else '○'}  {str(o)[:1].upper()}{str(o)[1:]}"
                 for o in quest.objectives]
     return out

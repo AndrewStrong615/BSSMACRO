@@ -144,7 +144,6 @@ quests:
   honey_bee: false
   do_quests: true
   gather_interrupt: false
-  gather_minutes: 5.0
   use_ant_passes: false
   feed_bees: false
   read_minutes: 5.0
