@@ -1,8 +1,7 @@
 """Sees the Vicious Bee, also from below the ground, with Fuzzy Macro's detector.
 
 The model is Fuzzy Macro's (YOLO11n; the file says AGPL-3.0). It isn't part of Honeywise Macro:
-like Fuzzy Macro itself we fetch it from their page the first time it's needed, but only
-if the player has switched that on.
+like Fuzzy Macro itself we fetch it from their page the first time it's needed.
 """
 
 from __future__ import annotations
@@ -29,12 +28,10 @@ SIDE = 736          # px, the picture it was trained on, stretched to a square
 SURE = 0.4          # Fuzzy Macro's
 
 
-def fetch(path: Path, download: bool) -> None:
-    """Download the model unless it's there. Raises OSError if we can't, or may not."""
+def fetch(path: Path) -> None:
+    """Download the model unless it's there. Raises OSError if we can't."""
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == SHA256:
         return
-    if not download:
-        raise OSError("downloading it is switched off")
     log.info("Fetching the Vicious Bee detector.")
     with urllib.request.urlopen(URL, timeout=60) as resp:
         data = resp.read()
@@ -64,15 +61,15 @@ class Detector:
 
 
 @lru_cache(maxsize=1)
-def _load(path: Path, download: bool) -> Detector:
-    fetch(path, download)
+def _load(path: Path) -> Detector:
+    fetch(path)
     return Detector(path)
 
 
-def load(download: bool = False) -> Detector | None:
+def load() -> Detector | None:
     """The detector, or None if it can't be had; the next hunt tries again."""
     try:
-        return _load(MODEL, download)
+        return _load(MODEL)
     except Exception as exc:  # noqa: BLE001 - no internet, or a model this machine can't run
         log.warning("No Vicious Bee detector (%s).", exc)
         return None

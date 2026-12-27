@@ -35,6 +35,7 @@ class World(Window):
         monkeypatch.setattr(game, "night", lambda: self.server in self.nights)
         monkeypatch.setattr(game, "ensure_hive", self.claim)
         monkeypatch.setattr(game, "go_to_field", self.go)
+        monkeypatch.setattr(viciousbee, "load", lambda: None)
 
     def join(self, server, seconds):
         self.server, self.arrived, self.attacks = server, None, None
@@ -91,7 +92,7 @@ class Below(World):
         self.locked, self.allowed, self.below = False, True, []
         super().__init__(make_game, monkeypatch, nights, **k)
         monkeypatch.setattr(self.game, "start_from_hive", lambda: None)
-        monkeypatch.setattr(viciousbee, "load", lambda download: self)
+        monkeypatch.setattr(viciousbee, "load", lambda: self)
         self.task, follow = vichop.VicHopTask(), vichop.VicHopTask.follow
         self.sees = sees
 
@@ -162,7 +163,7 @@ def test_searches_as_natro_does_without_shift_lock_or_a_detector(below, monkeypa
     w.task.run(w.game)
     assert w.trips == FIELDS and not w.below
     w = below({"0": None}, servers=0)
-    monkeypatch.setattr(viciousbee, "load", lambda download: None)
+    monkeypatch.setattr(viciousbee, "load", lambda: None)
     w.task.run(w.game)
     assert w.trips == FIELDS and not w.below
     w = below({"0": None}, servers=0)
@@ -187,22 +188,25 @@ def test_takes_only_the_detector_it_knows(tmp_path, monkeypatch):
     import io
     monkeypatch.setattr(viciousbee.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"other"))
     with pytest.raises(OSError):
-        viciousbee.fetch(tmp_path / "m.onnx", True)
+        viciousbee.fetch(tmp_path / "m.onnx")
     monkeypatch.setattr(viciousbee, "MODEL", tmp_path / "m.onnx")
-    assert viciousbee.load(True) is None and not list(tmp_path.iterdir())
+    assert viciousbee.load() is None and not list(tmp_path.iterdir())
 
 
-def test_downloads_nothing_unless_told_to(tmp_path, monkeypatch, below):
-    def refuse(*a, **k):
-        raise AssertionError("went online")
-    monkeypatch.setattr(viciousbee.urllib.request, "urlopen", refuse)
-    monkeypatch.setattr(viciousbee, "MODEL", tmp_path / "m.onnx")
-    load = viciousbee.load
-    w = below({"0": None}, servers=0)       # its detector is pretend: ours again
-    monkeypatch.setattr(viciousbee, "load", load)
+def test_gets_the_detector_before_the_first_server(below, monkeypatch):
+    w, order = below({"0": None}, servers=0), []
+    monkeypatch.setattr(viciousbee, "load", lambda: order.append("detector") or w)
+    monkeypatch.setattr(w.game, "night", lambda: order.append("night"))
     w.task.run(w.game)
-    assert not Config().vichop.enabled and not Config().vichop.download_detector
-    assert w.trips == FIELDS and not w.below
+    assert order == ["detector", "night"]
+    w.game.cfg.character.hive_bees = 30     # no use for it without a way through the gate
+    w.task.run(w.game)
+    assert order == ["detector", "night", "night"]
+
+
+def test_drops_the_old_download_switch_quietly(caplog):
+    Config.from_dict({"vichop": {"download_detector": False}})
+    assert not caplog.records
 
 
 def test_leaves_servers_where_it_is_day_without_claiming_a_hive(world):
