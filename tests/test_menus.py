@@ -335,7 +335,8 @@ def test_types_nothing_if_the_window_doesnt_listen(make_game):
 
 
 @pytest.mark.parametrize("text,number", [("Feed: 30", 30), ("Feed: 3O", 30), ("Feed: l", 1),
-                                         ("Feed: I2", 12), ("Feed: 30 l", None), ("Feed:", None)])
+                                         ("Feed: I2", 12), ("Feed:\nII", 11), ("Feed: 30 l", None),
+                                         ("Feed: 3x", None), ("Feed:", None)])
 def test_the_number_in_the_window(text, number):
     assert menus.says_number(text) == number
 
@@ -346,7 +347,7 @@ def test_the_window_to_feed_in_andrews_window():
     frame[566:812, 1146:1600] = Fruit.LOOK
     assert menus.feed_window(frame) == (1174, 677)
     ink = menus.feed_number(frame, (1174, 677))[..., 0] < 100
-    assert 0.01 < ink.mean() < 0.1                  # only its words
+    assert 0.01 < ink.mean() < 0.25                 # only its words
     frame[740:790, 1174:1297] = 0                   # no Cancel
     assert menus.feed_window(frame) is None
 

@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .core import bag, pictures, vision
-from .questdata import digits
 
 if TYPE_CHECKING:
     from .game import Game
@@ -303,17 +302,26 @@ def feed_window(frame: np.ndarray) -> tuple[int, int] | None:
 
 
 def feed_number(frame: np.ndarray, at: tuple[int, int]) -> np.ndarray:
-    """ "Feed: 30" as dark words on white. A number alone is hard on Windows' reader."""
+    """ "Feed: 30" as dark words on white, the number close behind: Windows doesn't see
+    a "1" alone, or far from the rest."""
     crop = frame[at[1] + 4:at[1] + 47, at[0] + 8:at[0] + NUMBER_AT[2] - 4, :3].min(axis=-1)
     grey = 255 - np.clip((crop.astype(np.int32) - 60) * 255 // 160, 0, 255).astype(np.uint8)
-    return np.repeat(grey[..., None], 3, axis=-1)
+    word, number = grey[:, :FEED_SIZE[0] - 16], grey[:, NUMBER_AT[0]:]
+    gap = np.full((grey.shape[0], 10), 255, np.uint8)
+    parts = [gap]
+    for part in word, number:
+        ink = np.flatnonzero((part < 128).any(axis=0))
+        if ink.size:
+            parts += [part[:, max(0, ink[0] - 1):ink[-1] + 2], gap]
+    return np.repeat(np.hstack(parts)[..., None], 3, axis=-1)
 
 
 def says_number(text: str) -> int | None:
-    """The number in "Feed: 30", if there's exactly one."""
-    text = re.sub(r"(?<=[\d\s:])[lI](?=[\doOlI\s]|$)", "1", text or "")
-    found = re.findall(r"\d+", digits(text))
-    return int(found[0]) if len(found) == 1 else None
+    """The number in "Feed: 30", if that's all it says. Windows reads "10" as "IO"."""
+    said = re.sub(r"(?i)^\W*feed\W*", "", text or "").split()
+    if len(said) != 1 or not re.fullmatch(r"[\dOolI]+", said[0]):
+        return None
+    return int(re.sub("[lI]", "1", re.sub("[Oo]", "0", said[0])))
 
 
 def cancel_feeding(game: "Game", tries: int = 3) -> bool:
