@@ -370,7 +370,7 @@ class Garden:
         self.flowers: list[Flower] = []
         self.popped: list[tuple[float, float, float, tuple]] = []       # (when, x, z, hues)
         self.seen = self.pops = 0
-        self.dwell = self.DWELL
+        self.counts = lambda hues: False    # whether a quest wants the petals of a bloom of these hues
         self.rounds = Tours()
         self.rounds.HURRY, self.rounds.TURN = 6.0, 0.1      # as many as we can get, in whichever order
         self.rounds.TOKENS, self.rounds.DEEP = 12, 8
@@ -465,7 +465,7 @@ class Garden:
                 f.by = now
                 if f.came is None:
                     f.came = now
-                if now - f.came > self.dwell:
+                if now - f.came > (self.FOR_QUEST if self.counts(f.hues) else self.DWELL):
                     f.tries = 3
             if math.dist(here, f.meet) < 2.0:
                 f.corner += 1
