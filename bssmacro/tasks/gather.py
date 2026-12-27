@@ -341,7 +341,10 @@ class GatherTask(Task):
             game.mover.reset_origin()
         try:
             game.return_to_hive(constants.goes_home_by(here, slot.return_method))
-            game.convert()
+            # With a quest waiting elsewhere, minutes under the balloon are only worth
+            # it now and then: what's in it stays there.
+            game.convert(balloon=reason != QUEST_REASON
+                         or game.control.now() - game.last_balloon >= BALLOON_EVERY)
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)
             raise
@@ -608,6 +611,7 @@ NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
+BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on
 LONG_ENOUGH = 30.0          # s in a field for the bees to have beaten the bugs there
 NO_HONEY_SECONDS = 30.0
 FULL_BAG = 95               # the meter's colour from here on is that of a full bag

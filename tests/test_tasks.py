@@ -510,7 +510,7 @@ def test_gather_trip_tilts_and_levels_the_camera(make_game):
     game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
     game.go_to_field = lambda name, **_k: True
     game.return_to_hive = lambda method: None
-    game.convert = lambda: None
+    game.convert = lambda **_: None
     GatherTask().run(game)
     keys = game.inp.pressed_keys()
     # PageUp looks down from above; PageDown levels the camera again.
@@ -1025,7 +1025,7 @@ def test_overview_camera_looks_straight_down_then_restores_the_reset_pitch(make_
     game.cfg.gather.fields = [FieldSlot(name="pine tree", gather_minutes=0.01)]
     game.go_to_field = lambda name, **_k: True
     game.return_to_hive = lambda method: None
-    game.convert = lambda: None
+    game.convert = lambda **_: None
     GatherTask().run(game)
     keys = game.inp.pressed_keys()
     first_down = keys.index("pagedown")
@@ -1113,7 +1113,7 @@ def _gather_once(game, field, where):
     homes, resets = [], []
     game.return_to_hive = lambda method: homes.append(game.current_field)
     game.reset_character = lambda *a, **k: resets.append(1)
-    game.convert = lambda: None
+    game.convert = lambda **_: None
     game.current_field = field
     GatherTask().run(game)
     return homes, resets
@@ -1159,7 +1159,7 @@ def test_goes_home_from_stump_by_reset(make_game, monkeypatch, field, where, how
     game.go_to_field = lambda name, **_k: True
     game.field_we_are_in = lambda name: where
     game.return_to_hive = how_home.append
-    game.convert = lambda: None
+    game.convert = lambda **_: None
     gather.GatherTask().run(game)
     assert how_home == [how]
     assert bool(back) == (field != "stump")     # no walk to the start of a walk home
