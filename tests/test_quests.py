@@ -1260,3 +1260,43 @@ def test_a_box_that_cant_be_read_doesnt_keep_opening_the_log(make_game):
                 trip.look_at_quests()
             game.control.sleep(1.0)
     assert w.opened == opened
+
+
+def test_three_petals_to_go_is_not_done(make_game):
+    """andrew, Dec 26: "there's still like three more to gather". 377 of 380 looked full,
+    in the box, which opened the log, and in the log, which sent us to Clover."""
+    title = "Bucko Bee: Petals"
+    asks = ["Catch 380 Blue Bloom Petals. 377/380", "Catch 20 Blue Bloom Petals in the Clover Field. 0/20",
+            "Catch a Blue Bloom Petal in the Pineapple Patch. 0/1"]
+    w = Pinned(make_game, [(title, list(zip(asks, (0.999, 0, 0))))], [(title, ["done", "red", "red"])],
+               log_config("bucko_bee"), {(title, i): text for i, text in enumerate(asks)})
+    game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
+    quest = game.quests["bucko_bee"]
+    assert game.quest_field == "pine tree" and not quest.objectives[0].done and not w.opened
+    for _ in range(5):                                      # and no reading or log for it
+        wait_till_due(game, trip)
+        assert trip.look_at_quests(walking=True)
+    # The log says the same.
+    w.pins = []
+    assert game.quest_log.look(game, [quest]) and w.opened == 1
+    assert not quest.objectives[0].done and quest.objectives[0].part == pytest.approx(377 / 380)
+    w.words[title, 0] = "Catch 380 Blue Bloom Petals. 380/380"
+    game.control.sleep(1000)
+    assert game.quest_log.look(game, [quest]) and quest.objectives[0].done
+
+
+def test_the_last_part_nearly_done_goes_by_its_words(make_game):
+    title, ask = "Bucko Bee: Pine Trees", "Collect 1,000 Pollen from the Pine Tree Forest. 998/1,000"
+    w = Pinned(make_game, [(title, [(ask, 1.0)])], [], log_config("bucko_bee"))
+    game, _, _ = trip_to(w, "pine tree")
+    assert not game.quests["bucko_bee"].finished and w.opened == 0
+
+
+@pytest.mark.parametrize("text, part, says", [
+    ("Catch 380 Blue Bloom Petals. 377/380", 1.0, 377 / 380),
+    ("Catch 380 Blue Bloom Petals. 380/380", 1.0, None),
+    ("Catch 380 Blue Bloom Petals. 37/380", 1.0, None),         # misread
+    ("Defeat 10 Ladybugs. 9/110", 1.0, None),
+    ("Catch a Blue Bloom Petal in the Pineapple Patch. 0/1", 0.0, 0.0), ("", 1.0, None)])
+def test_still_going_by_the_numbers(text, part, says):
+    assert questdata.still_going(text, part) == (says if says is None else pytest.approx(says))
