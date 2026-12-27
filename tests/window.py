@@ -22,6 +22,7 @@ class Window:
         for i, e in enumerate(events):
             if e[0] == "move":
                 at = e[1:]
+            self.now = i
             if i < self.seen:
                 down = at if e == ("mouse", True) else down
                 continue

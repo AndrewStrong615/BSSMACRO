@@ -179,7 +179,10 @@ def test_running_shrinks_to_a_bar_that_leaves_the_keyboard_alone(app):
     assert bar.isVisible() and not app.window.isVisible()
     assert bar.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
     assert bar.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
-    assert (bar.width(), bar.height()) == (640, 52)         # so it covers nothing the macro reads
+    assert (bar.width(), bar.height()) == (640, 52)         # so it covers nothing the macro reads:
+    from bssmacro.core import questlog
+    screen = app.window.screen().availableGeometry()
+    assert screen.contains(bar.geometry()) and bar.y() > screen.bottom() - questlog.UNDER   # not the quest log
     assert bar.pct.text() == "40%" and bar.task.text() == "Going home"
     app.pause()
     assert bar.task.text() == "Paused"

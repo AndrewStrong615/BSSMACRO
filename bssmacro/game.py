@@ -116,6 +116,7 @@ class Game:
     quests: dict[str, Quest] | None = None
     quest_field: str | None = None
     quest_timers: set[str] = field(default_factory=set)
+    quest_log: object = None            # what reads the log (LogReader), once it has
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
