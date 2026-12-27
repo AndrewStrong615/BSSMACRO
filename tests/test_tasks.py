@@ -1192,6 +1192,23 @@ def test_walks_home_when_it_had_landed_beside_the_field(make_game, monkeypatch):
     assert homes == ["clover"] and not resets
 
 
+def test_the_map_knows_better_than_blue_balloons_over_clover(make_game, monkeypatch):
+    """Live, Dec 27: 1 stud from the start of the way home, place known, but it
+    took clover for blue flower and lost the bag."""
+    from bssmacro.tasks import gather
+
+    class Known(gather.GatherTrip):
+        def __init__(self, *args):
+            super().__init__(*args)
+            self.place_known = True
+
+    monkeypatch.setattr(gather, "GatherTrip", Known)
+    homes, resets = _gather_once(make_game(), "clover", "blue flower")
+    assert homes == ["clover"] and not resets
+    homes, resets = _gather_once(make_game(), "clover", None)
+    assert not homes and resets
+
+
 @pytest.mark.parametrize("field, where, how", [
     ("stump", "stump", "reset"), ("stump", None, "reset"), ("blue flower", "stump", "reset"),
     ("clover", "clover", "walk")])
