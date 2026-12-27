@@ -1,10 +1,12 @@
 """Blooms, their petals and lobs in the pretend field.
 
-What the pictures of Dec 21-23 show is copied: a bloom's 20 seconds, as many
-petals as it has leaves, their size and colours, and that they are 10 to 30
-studs out and gone within 3 seconds. How fast they fall, how a lob flies (no
-picture of one yet: they came with the update of Dec 25) and how much pollen a
-bloom takes are guesses. So compare versions with it; don't quote its rates.
+What the films of Dec 21-23 show is copied: a bloom's 20 seconds, the size and
+colours of its petals, that they burst out within half a second, some 12 to 22
+studs, then come down nearly on the spot and are gone 2 to 3 seconds after the
+pop. (Four pops, a look every 0.4 s, so roughly.) How high up we touch one, how
+a lob flies (no picture of one yet: they came with the update of Dec 25) and how
+much pollen a bloom takes are guesses. So compare versions with it; don't quote
+its rates.
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ CAUGHT, REACH = 3.0, 8.0        # studs aside, and up, that we touch things in t
 BESIDE = 8.0                    # studs from a bloom that our pollen counts for it
 CHAIN = 60.0                    # seconds after the first that new ones still grow
 FLIGHT = 2.7                    # seconds a petal flies
+FLUNG = 0.25                    # ... in which it covers two thirds of its way out
+OUT = 12.0, 22.0                # studs from the bloom that it comes down
 HOPS = (1.3, 14.0), (0.9, 7.0), (0.6, 3.0)      # seconds and studs up of a lob's throw and two bounces
 
 
@@ -57,7 +61,8 @@ class _Thing:
 
     def at(self, t: float) -> tuple[float, float, float]:
         t = max(0.0, t - self.born)
-        x, z = self.x + self.vx * t, self.z + self.vz * t
+        out = t if self.hue is None else FLUNG * (1 - math.exp(-t / FLUNG))
+        x, z = self.x + self.vx * out, self.z + self.vz * out
         for long, up in self.hops:
             u = t / long
             if u < 1 and self.hue is not None:
@@ -100,10 +105,11 @@ class PretendAir:
             if b.got < b.needs:
                 continue
             land.score.popped += 1
-            n, a = 3 + min(4, b.level // 2), rng.uniform(0, math.tau)
+            # 3 at level 1, 11 at level 20 (bssdirectory.com/tool/bloom-guide)
+            n, a = 3 + round(8 * min(19, b.level - 1) / 19), rng.uniform(0, math.tau)
             for k in range(n):
-                far, way = rng.uniform(9, 26), a + math.tau * k / n
-                self.things.append(_Thing(b.x, b.z, math.cos(way) * far / FLIGHT, math.sin(way) * far / FLIGHT, t,
+                far, way = rng.uniform(*OUT), a + math.tau * k / n
+                self.things.append(_Thing(b.x, b.z, math.cos(way) * far / FLUNG, math.sin(way) * far / FLUNG, t,
                                           ((FLIGHT, rng.uniform(8, 22)),), b.hue, rng.uniform(0, 6)))
             land.score.petals += n
             if t - b.first < CHAIN:
