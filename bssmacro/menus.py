@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .core import bag, pictures
+from .core import bag, pictures, vision
 from .questdata import digits
 
 if TYPE_CHECKING:
@@ -394,8 +394,8 @@ def talk(game: "Game", most: int = 300) -> int:
 
 
 def way_out(frame: np.ndarray) -> tuple[int, int] | None:
-    """The middle of what closes a machine's window, if one is open: its X, or
-    the wind shrine's Cancel."""
+    """The middle of what closes a machine's window or a bee's info card, if one
+    is open: its X, or the wind shrine's Cancel."""
     h, w = frame.shape[:2]
     x, y = int(0.515 * w), int(0.535 * h)
     at = pictures.alike(frame, "CancelCraft", (x + 10, y + 85, x + 150, y + 170))
@@ -406,7 +406,17 @@ def way_out(frame: np.ndarray) -> tuple[int, int] | None:
         at = pictures.alike(frame, "CloseGUI", (x - 15, y - 15, x + 85, y + 85))
         if at:
             return at[0] + 12, at[1] + 15
-    return None
+    return vision.info_card(frame)
+
+
+def close_card(game: "Game") -> None:
+    """Close a bee's info card, which a click that lands on a bee opens. Only its
+    X is clicked: the rest of the card can change the bee."""
+    at = vision.info_card(game.grab())
+    if at:
+        log.info("A bee's window was open; closing it.")
+        game.click_in_window(*at)
+        game.control.sleep(0.3)
 
 
 def close_windows(game: "Game", tries: int = 4) -> bool:

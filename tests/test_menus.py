@@ -370,3 +370,28 @@ def test_talks_to_the_end(make_game, lines):
     bear = Bear(make_game, lines)
     assert menus.talk(bear.game) == lines
     assert bear.lines == 0
+
+
+def test_a_bees_window_is_closed_by_its_red_x(make_game):
+    class Card(Window):
+        def __init__(self, make_game):
+            self.open, self.clicks = True, []
+            super().__init__(make_game)
+
+        def paint(self, frame):
+            if self.open:
+                frame[228:249, 563:727] = (255, 232, 100)
+                frame[228:249, 563:584] = (225, 60, 45)
+
+        def clicked(self, x, y):
+            self.clicks.append((x, y))
+            self.open = False
+
+    for close in (menus.close_card, menus.close_windows):
+        window = Card(make_game)
+        close(window.game)
+        window.frame()
+        close(window.game)          # nothing open: no click
+        window.frame()
+        assert len(window.clicks) == 1
+        assert abs(window.clicks[0][0] - 573) < 4 and abs(window.clicks[0][1] - 238) < 4
