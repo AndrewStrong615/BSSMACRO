@@ -28,6 +28,7 @@ or when there is nothing better about.
 
 from __future__ import annotations
 
+import functools
 import itertools
 import logging
 import math
@@ -367,29 +368,35 @@ class Tours:
         return (max(priority, 1.0) / 100) ** self.BEST
 
     def plan(self, tokens: list[tuple[object, float, float, float]], here: Point,
-             heading: tuple[int, int], speed: float, first=None, until: dict | None = None) -> Tour:
+             heading: tuple[int, int], speed: float, first=None, until: dict | None = None,
+             ready: dict | None = None) -> Tour:
         """The best tour through ``tokens``: (token, x, z, worth). ``first``: only
         tours that start with this one. ``until``: seconds after which a token
-        is gone, by its id()."""
-        until = until or {}
+        is gone, by its id(). ``ready``: seconds until it can be had at all."""
+        until, ready = until or {}, ready or {}
         speed = max(speed, 1.0)
         near = sorted(tokens, key=lambda t: -t[3] * math.exp(
             -walk(here, (t[1], t[2])) / speed / self.HURRY))[:self.TOKENS]
         if first is not None and not any(t[0] is first for t in near):
             near += [t for t in tokens if t[0] is first]
         best = Tour()
-        beam = [(0.0, 0.0, here, heading, ())]          # worth, seconds, place, heading, tokens
+        # From here (last) and from each token to each: seconds to walk, and which way.
+        spots = [(x, z) for _s, x, z, _w in near]
+        legs = [[(walk(a, b) / speed, _toward(a, b)) for b in spots] for a in (*spots, here)]
+        begins = [ready.get(id(t[0]), 0.0) for t in near]
+        ends = [until.get(id(t[0]), math.inf) for t in near]
+        beam = [(0.0, 0.0, len(near), heading, ())]     # worth, seconds, where we are, heading, tokens
         for step in range(self.DEEP):
             grown = []
             for value, t, at, way, order in beam:
-                for i, (token, x, z, w) in enumerate(near):
+                for i, (token, _x, _z, w) in enumerate(near):
                     if i in order or (step == 0 and first is not None and token is not first):
                         continue
-                    new = _toward(at, (x, z))
-                    t2 = t + walk(at, (x, z)) / speed + self.TURN * _turn(way, new)
-                    if order and t2 > until.get(id(token), math.inf):
+                    far, new = legs[at][i]
+                    t2 = max(t + far + self.TURN * _turn(way, new), begins[i])
+                    if order and t2 > ends[i]:
                         continue
-                    grown.append((value + w * math.exp(-t2 / self.HURRY), t2, (x, z),
+                    grown.append((value + w * math.exp(-t2 / self.HURRY), t2, i,
                                   new if new != (0, 0) else way, (*order, i)))
             if not grown:
                 break
@@ -400,6 +407,7 @@ class Tours:
         return best
 
 
+@functools.cache
 def _turn(a: tuple[int, int], b: tuple[int, int]) -> float:
     """How much of a turn right round it is from heading ``a`` to ``b``: 0 to 1."""
     n = math.hypot(*a) * math.hypot(*b)

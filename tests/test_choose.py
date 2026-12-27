@@ -150,6 +150,14 @@ def test_rings_land_a_moment_after_target_practice_is_picked_up():
     assert p.landing(21.0) and not p.landing(21.3)
 
 
+def test_what_comes_down_later_is_worth_less_than_what_lies_there():
+    t = Tours()
+    lob, boost = object(), object()
+    tokens = [(lob, 10.0, 0.0, t.worth(110)), (boost, -10.0, 0.0, t.worth(100))]
+    assert t.plan(tokens, (0.0, 0.0), (0, 0), 40.0).order[0] is lob
+    assert t.plan(tokens, (0.0, 0.0), (0, 0), 40.0, ready={id(lob): 2.0}).order[0] is boost
+
+
 def test_a_tour_takes_the_best_token_first_and_cheap_ones_on_the_way():
     t = Tours()
     tokens = [("honey", 10.0, 0.0, t.worth(40)), ("boost", 20.0, 0.0, t.worth(100)),

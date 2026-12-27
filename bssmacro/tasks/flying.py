@@ -44,6 +44,7 @@ class Flyer:
     sure: bool = False      # worth going for
     under: float = -math.inf        # when we were last right beneath it
     meet: Point = (0.0, 0.0)        # where we'll get it
+    ready: float = 0.0              # ... and in how many seconds at the earliest
     conf: float = 1.0
     tries: int = 0
     entry: None = None
@@ -256,7 +257,7 @@ class Air:
             while f.sure and t < left:
                 spot = safe(*f.at(now + t)) if self.height(f, now + t) <= self.LOW else None
                 if spot is not None and walk(here, spot) - self.TOUCH / 2 <= speed * t:
-                    f.meet = spot
+                    f.meet, f.ready = spot, t
                     out.append((f, left))
                     break
                 t += 0.1
@@ -289,6 +290,7 @@ class Flower:
     entry: None = None
     hits: int = 2
     meet: Point = (0.0, 0.0)
+    ready: float = 0.0
 
 
 class Garden:
