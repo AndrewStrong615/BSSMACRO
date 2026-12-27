@@ -75,12 +75,15 @@ class GatherTrip:
         self.recorder: FrameRecorder | None = None
         self.quests = QuestWatch(game, slot.name)
 
-    def look_at_quests(self) -> None:
+    def look_at_quests(self, walking: bool = False) -> bool:
         """Raise LeaveField if the quests are done with this field. Only call this
-        standing still, when ``self.quests`` is due: it opens the quest log."""
+        standing still, when ``self.quests`` is due: it opens the quest log. While
+        ``walking`` it only looks at the pinned one, and False says that won't do."""
         now = self.game.control.now
         began = now()
-        done = self.quests.look()
+        done = self.quests.look(walking)
+        if done is None:
+            return False
         for name in "_honey_at", "_last_change":        # nothing to see meanwhile
             setattr(self, name, getattr(self, name) + now() - began)
         if done:
@@ -90,6 +93,7 @@ class GatherTrip:
                 self.walks_home = False
                 raise LeaveField(QUEST_RESET_REASON)
             raise LeaveField(QUEST_REASON)
+        return True
 
     def elapsed(self) -> float:
         """Seconds in the field (the walk home and the hive don't count)."""

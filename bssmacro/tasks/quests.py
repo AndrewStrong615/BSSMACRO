@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .. import constants, menus, questdata
-from ..core import priority, questlog
+from ..core import pinned, priority, questlog
 from ..questdata import GIVERS, Objective, Quest
 from .base import Task
 from .stops import arrive, press_e, reachable, wait_for_prompt
@@ -72,13 +72,130 @@ class LogReader:
         self._asks: dict[tuple[str, str, int], Objective] = {}
         self._bugs: dict[tuple[str, str, int], int] = {}
         self._at = SCROLL_AT
+        # Of pinned quests: those that once showed a bar for each part, so that what
+        # doesn't show is done; and which parts the bars were at the last reading.
+        self._whole: set[tuple[str, str]] = set()
+        self._bars: dict[tuple[str, str], tuple[list[int], int, list[int]]] = {}
+        self._wont_pin = 0
 
     def forget(self, giver: str) -> None:
         """Their next quest may have the same name and ask something else."""
         for known in (self._asks, self._bugs):
             for key in [key for key in known if key[0] == giver]:
                 del known[key]
+        self._whole = {title for title in self._whole if title[0] != giver}
+        self._bars = {title: bars for title, bars in self._bars.items() if title[0] != giver}
 
+    # -------------------------------------------------- pinned to the window's edge
+    def pinned(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
+        """The usual quests of these givers, without opening the log. None unless all of
+        them are pinned and there's no doubt about what they ask."""
+        found: dict[str, Quest] = {}
+        pins = pinned.find(frame := game.grab())
+        for nth, pin in enumerate(pins):
+            title, words = self._read_pin(game, frame, pin)
+            if title is None or title[0] not in givers or title[0] in found:
+                continue
+            asks = questdata.from_name(*title) or [questdata.from_words(text) for text in words]
+            quest = Quest(*title, asks)
+            if self._by_pin(quest, pins, nth, words):
+                found[quest.giver] = quest
+        return found if len(found) == len(givers) else None
+
+    def glance(self, game: "Game", quests: list[Quest]) -> bool:
+        """Bring the first of these quests up to date by how full its pinned bars are.
+        Takes no reading, so it can be done while walking. False if a bar came or went."""
+        title = quests[0].giver, quests[0].name
+        if title not in self._bars:
+            return False
+        counts, nth, order = self._bars[title]
+        pins = pinned.find(game.grab())
+        if [len(pin.bars) for pin in pins] != counts:
+            return False
+        for i, bar in zip(order, pins[nth].bars):
+            ask = quests[0].objectives[i]
+            ask.part = bar.part
+            if ask.do == "kill" and self._bugs.get((*title, i)):
+                ask.so_far = f"{round(bar.part * self._bugs[*title, i])}/{self._bugs[*title, i]}"
+        return True
+
+    def _look_at_pins(self, game: "Game", quests: list[Quest]) -> bool:
+        pins = pinned.find(frame := game.grab())
+        found = False
+        for nth, pin in enumerate(pins):
+            title, words = self._read_pin(game, frame, pin)
+            for quest in quests:
+                if (quest.giver, quest.name) == title and self._by_pin(quest, pins, nth, words):
+                    found = found or quest is quests[0]
+        return found
+
+    @staticmethod
+    def _read_pin(game: "Game", frame: np.ndarray, pin: pinned.Pin):
+        """((giver, name) or None, the words of its bars)."""
+        lines = [" ".join(line.split()) for line in
+                 game.read_text(pinned.words(frame, pin)).splitlines() if line.strip()]
+        if len(lines) != 1 + sum(bar.lines for bar in pin.bars) \
+                or questdata.of_an_event(lines[0]):
+            return None, []
+        rest = iter(lines[1:])
+        return questdata.read_title(lines[0]), \
+            [" ".join(next(rest) for _ in range(bar.lines)) for bar in pin.bars]
+
+    def _by_pin(self, quest: Quest, pins: list[pinned.Pin], nth: int, words: list[str]) -> bool:
+        """Set how far the quest is, or False if the box leaves a doubt: a part that
+        isn't there is done, but only if the box has shown them all before."""
+        title, asks = (quest.giver, quest.name), quest.objectives
+        order: list[int | None] = []
+        for text in words:
+            said = questdata.from_words(text)
+            same = [i for i, ask in enumerate(asks) if i not in order
+                    and (ask.do, ask.what) == (said.do, said.what)]
+            if said.do != "unknown" and not same:
+                return False
+            order.append(same[0] if said.do != "unknown" else None)
+        # "Collect 740 Blue Boost Tokens" says nothing to us, but its quest's name did.
+        left = [i for i, ask in enumerate(asks) if i not in order and not ask.done]
+        if None in order:
+            if len(left) != order.count(None):
+                return False
+            order = [left.pop(0) if i is None else i for i in order]
+        if len(order) == len(asks):
+            self._whole.add(title)
+        if title not in self._whole and any(
+                not ask.done for i, ask in enumerate(asks) if i not in order):
+            return False
+        counts = {i: questdata.amount(text, bar.part) for i, text, bar
+                  in zip(order, words, pins[nth].bars) if asks[i].do == "feed"}
+        if None in counts.values():
+            return False
+        for i, ask in enumerate(asks):
+            ask.done = i not in order
+            ask.count = counts.get(i)
+        for i, text, bar in zip(order, words, pins[nth].bars):
+            asks[i].part = bar.part
+            if asks[i].do == "kill" and (so_far := questdata.so_far(text)):
+                asks[i].so_far = so_far
+                self._bugs[*title, i] = int(so_far.split("/")[1])
+        self._bars[title] = [len(pin.bars) for pin in pins], nth, order
+        return True
+
+    def _pin(self, game: "Game", frame: np.ndarray, entry: questlog.Entry, name: str) -> None:
+        """Have the game show this quest at the edge of the window from now on (andrew,
+        Dec 26). Its button in the log is only clicked if it surely isn't pinned."""
+        at = questlog.unpinned(frame, entry)
+        if at is None or self._wont_pin >= 3:
+            return
+        menus.click(game, *at)
+        game.park_mouse()
+        game.control.sleep(0.3)
+        if questlog.unpinned(game.grab(), entry):
+            self._wont_pin += 1
+            log.info("Couldn't pin '%s'.", name)
+        else:
+            self._wont_pin = 0
+            log.info("Pinned '%s'.", name)
+
+    # -------------------------------------------------- the log itself
     def read(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """Our quests, or None if the log couldn't be read: by giver the one they
         always have, and any others by "giver: name"."""
@@ -111,6 +228,7 @@ class LogReader:
                         quest = self._quest(game, frame, entry, *title, whole=i + 1 < len(shown))
                         if quest:
                             found[quest.giver] = quest
+                            self._pin(game, frame, entry, quest.name)
                     if len(found) == len(givers):
                         return found
                     before, frame = frame, self._scroll(game, way * self._step(game))
@@ -121,9 +239,11 @@ class LogReader:
             menus.close_menus(game)
 
     def look(self, game: "Game", quests: list[Quest]) -> bool:
-        """Bring what these quests still ask up to date. Much quicker than reading it
-        all: the log opens where it was left, so the first of them mostly shows at
+        """Bring what these quests still ask up to date, from the pinned box if it's
+        there. Else in the log, much quicker than reading it all: it opens where it was left, so the first of them mostly shows at
         once. False if that one wasn't found; the others are brought along if they show."""
+        if self._look_at_pins(game, quests):
+            return True
         if not menus.open_menu(game, "questlog"):
             return False
         try:
@@ -154,6 +274,8 @@ class LogReader:
                     if ask.do == "kill" and not bar.done:
                         ask.so_far = self._so_far(game, frame, bar, (*title, i))
                 found = found or quest is quests[0]
+                if not quest.extra:
+                    self._pin(game, frame, entry, quest.name)
         return found
 
     @staticmethod
@@ -452,6 +574,7 @@ class QuestWatch:
     """
 
     FIRST, LEAST, MOST = 20.0, 15.0, 120.0      # s to the first look, and between two
+    GLANCES = 5.0                               # s between two while it's pinned
     MISSES = 3                                  # looks that find nothing until we give up
 
     def __init__(self, game: "Game", field: str):
@@ -474,14 +597,23 @@ class QuestWatch:
     def due(self) -> bool:
         return self.game.control.now() >= self.next
 
-    def look(self) -> bool:
-        """Look in the log, standing still. True if there's nothing left to do here."""
+    def look(self, walking: bool = False) -> bool | None:
+        """Look in the log, standing still. True if there's nothing left to do here.
+        ``walking``: only at the pinned box, and None if that won't do."""
         g, quests = self.game, self._quests()
         if not quests:
             self.next = float("inf")
             return False
         asks = self._asks(quests[0])
         before, then = [ask.part for ask in asks], self.seen
+        if walking:
+            if not g.quest_log.glance(g, quests):
+                return None
+            self.seen = g.control.now()
+            log.debug("%s: %s.", quests[0].name.capitalize(),
+                      ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
+            self.next = self.seen + self.GLANCES
+            return False
         swinging = g.cfg.gather.use_dipper
         if swinging:
             g.inp.mouse_up()
@@ -584,7 +716,7 @@ class QuestLogTask(Task):
         if any(ask.do != "unknown" and not ask.done
                for quest in extras.values() for ask in quest.objectives):
             return None
-        found = self.reader.find(game, givers)
+        found = self.reader.pinned(game, givers) or self.reader.find(game, givers)
         return None if found is None else found | extras
 
     def _count(self, game: "Game", giver: str) -> None:

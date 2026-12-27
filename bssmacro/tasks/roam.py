@@ -2123,10 +2123,12 @@ class Roamer:
         return True
 
     def _look_at_quests(self) -> None:
-        """Stand still and open the quest log, once we know our place and no look at
+        """See in the pinned quest how far we are. Without it, or once a part of it is
+        gone from there, stand still and open the quest log, once we know our place and no look at
         the field is under way: it would show the menu."""
         watch = getattr(self.trip, "quests", None)
-        if watch is None or not watch.due() or not self.tracked:
+        if watch is None or not watch.due() or not self.tracked \
+                or self.trip.look_at_quests(walking=True):
             return
         self._settle()
         until = self.now() + self.STOPPED + 1.0
