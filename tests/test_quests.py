@@ -135,8 +135,10 @@ class Log(Window):
         frame[170:LOW, :306] = SKY
         y = 0
         for title, bars in self.entries:
-            frame[self._inside(y, 40 + 50 * len(bars)), :306] = questlog.BLUE
-            self._box(frame, y, 30, questlog.TITLE, title, slice(0, 306))
+            colours = (questlog.EVENT_LOG, questlog.EVENT_TITLE) if questdata.of_an_event(title) \
+                else (questlog.BLUE, questlog.TITLE)
+            frame[self._inside(y, 40 + 50 * len(bars)), :306] = colours[0]
+            self._box(frame, y, 30, colours[1], title, slice(0, 306))
             y += 40
             for i, bar in enumerate(bars):
                 colour = DONE[self.looks % 3] if bar == "done" else RED
@@ -200,6 +202,18 @@ def test_a_look_at_the_real_log():
     assert questlog.words(new, questlog.entries(new)[0]).shape[1] < 240     # only the words
     parts = [bar.part for e in questlog.entries(new) for bar in e.bars if not bar.done]
     assert parts == pytest.approx([6.46 / 39, 0, 1 / 5, 25 / 50], abs=0.03)     # as they say
+
+
+def test_the_log_in_beesmas():
+    """Live, Dec 26: an "Always Pin" box over the first quest, and Beesmas quests in red
+    with green titles. All of it went unseen, and with it Bucko Bee's quest below them."""
+    top, below = real("beesmas_top"), real("beesmas")
+    assert questlog.shows(top) and questlog.shows(below)
+    assert [(e.top, len(e.bars)) for e in questlog.entries(top)] == \
+        [(248, 1), (348, 7), (748, 9), (1248, 3)]
+    assert [(e.top, len(e.bars)) for e in questlog.entries(below)] == [(625, 8), (1075, 6)]
+    assert [bar.done for bar in questlog.entries(top)[1].bars] == [False] * 3 + [True] * 2 + [False] * 2
+    assert not questlog.same_place(top, below) and questlog.same_place(top, top)
 
 
 def test_the_real_quests_ask_what_their_bars_say():
@@ -284,6 +298,13 @@ def test_the_real_log_moved_or_didnt():
     night[gap, :306] = 20
     assert questlog.same_place(end, night) and not questlog.same_place(top, end)
     assert not questlog.same_place(end, np.roll(end, -100, axis=0))
+
+
+def test_beesmas_quests_dont_hide_the_usual_ones_below(make_game):
+    log = Log(make_game, [(f"Robo Bear's Beesmas Feast {i}", ["done"] * 9) for i in range(4)]
+              + [("Bucko Bee: Bombard", ["red", "begun", "red", "red"])], log_config("bucko_bee"))
+    quests.QuestLogTask().run(log.game)
+    assert log.game.quests["bucko_bee"].name == "bombard" and not log.open
 
 
 def test_titles_are_read_only_once(make_game):
