@@ -332,6 +332,27 @@ def test_what_a_quest_counts_comes_first():
     assert r._priority("bomb") >= 150 and r._priority("petal") == 80
 
 
+def test_when_a_popped_bloom_gets_its_lap():
+    from types import SimpleNamespace
+
+    from bssmacro.tasks.flying import Air, Garden
+
+    def lap(quest=(), tracked=True, hue=113):
+        garden = Garden()
+        garden.popped = [(10.0, 0.0, 0.0, (hue,))]
+        r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset(quest)), now=lambda: 10.1, garden=garden,
+                            air=Air(), tracked=tracked, heading=(0, 0), path=[], goal=None, lapping=None,
+                            _run_on=lambda: (0.0, 0.0), _stand=lambda x, z: (x, z),
+                            map=SimpleNamespace(route=lambda a, b, going: [b]))
+        r._petal_wanted = Roamer._petal_wanted.__get__(r)
+        return Roamer._lap(r, (0.0, 0.0), 29.0) and bool(r.path)
+
+    assert lap() and lap({"blue petal"}) and lap({"blue petal", "bomb"})
+    assert not lap({"blue petal"}, hue=0)       # a red one, which it doesn't count
+    assert not lap({"bomb"})                    # what it does count comes first
+    assert not lap(tracked=False)               # the edge may be where we take the lap to go
+
+
 def test_few_flowers_where_we_know_our_place_is_not_the_hive():
     # Used up round us, by night, on blue flower (simulator, Dec 22).
     _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(100)])

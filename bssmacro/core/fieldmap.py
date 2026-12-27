@@ -73,9 +73,11 @@ class FieldMap:
     PLAIN_IN = 0.4      # ... and how much one of plain ground in it counts against a box
     AS_GOOD = 100.0     # ... and by how many one box must suit better than those elsewhere
     SETTLED = 10        # looks that must agree on which of two fields is ours
+    REDS = 0.05         # share of red among a row's flowers that makes it ours, above a blue field
+    LITTLE = 0.02       # ... if we've seen this much of its flowers, to the most of any row
 
     def __init__(self, size: tuple[float, float], margin: int | None = None,
-                 white: bool | None = None, colour: str | None = None):
+                 white: bool | None = None, colour: str | None = None, ledge: bool = False):
         # Two fields can lie side by side with a strip of grass between, one
         # with more white flowers than the other (pumpkin and cactus). Is ours
         # the whiter one? None: there's only one.
@@ -84,6 +86,9 @@ class FieldMap:
         # ours from the one next to it when the route left us between the two.
         self.colour = colour \
             if colour in ("red", "blue", "white", "mixed") and white is None else None
+        # Does a field without red flowers begin right under our lower edge?
+        self.ledge = ledge
+        self.under: int | None = None       # then the lowest row that is ours, as far as we know
         self.tint = np.zeros((SIZE, SIZE, 3), np.float32)   # red, blue, any flower pixels per square
         self.pale = np.zeros((SIZE, SIZE), np.float32)      # white pixels per flower square
         self.other: np.ndarray | None = None                # the other field's squares
@@ -179,7 +184,30 @@ class FieldMap:
             self._pick_twin(frame, xs, ys, flat, ok, pose)
         elif self.colour and self.agreed < self.SETTLED and self.looks <= self.SETTLING:
             self._pick_colour(frame, xs, ys, flat, ok)
+        elif self.ledge and vision.cv2 is not None:
+            self._count_tints(frame, xs, ys, flat, ok, step=2)
+        if self.ledge:
+            self._find_ledge()
         return True
+
+    def _find_ledge(self) -> None:
+        """Our lowest row, by its red flowers. From above, blue flower's begin 3 studs
+        below clover's edge: they passed for more of clover, on the map and in the look
+        itself, and we walked on over the edge (live, Dec 26: both trips of a night)."""
+        half = int((self.size[0] / 2 + 10) / CELL)
+        near = slice(max(0, self.home[1] - half), self.home[1] + half + 1)
+        rows = self.tint[:, near].sum(axis=1)
+        pairs = rows[:-1] + rows[1:]            # a row of flowers is two squares high
+        seen = np.flatnonzero(pairs[:, 2] > self.LITTLE * pairs[:, 2].max())
+        reds = seen[pairs[seen, 0] >= self.REDS * pairs[seen, 2]]
+        under = int(reds[0]) if len(reds) else None
+        if under is not None and rows[under, 0] < self.REDS * rows[under, 2]:
+            under += 1
+        # The lowest row we've seen is no edge: there must be others below it, without red.
+        if under is not None and seen[0] > under - 2:
+            under = None
+        if under != self.under:
+            self.under, self._safe, self._field = under, None, None
 
     @staticmethod
     def _spread(view, pose: tuple[float, float]) -> tuple:
@@ -397,11 +425,12 @@ class FieldMap:
         if len(near) >= 2 and len(ours) == 1:
             self._settle(lab, ours[0], near)
 
-    def _count_tints(self, frame, xs, ys, flat, ok) -> None:
-        """Add the red, the blue and all flower pixels of a look to the squares."""
+    def _count_tints(self, frame, xs, ys, flat, ok, step: int = 1) -> None:
+        """Add the red, the blue and all flower pixels of a look to the squares, or
+        every ``step``th each way: all of them take 23 ms."""
         size = int(xs[1] - xs[0])
         top, left = int(ys[0] - size / 2), int(xs[0] - size / 2)
-        part = frame[top:top + size * len(ys), left:left + size * len(xs), :3].astype(np.float32)
+        part = frame[top:top + size * len(ys):step, left:left + size * len(xs):step, :3].astype(np.float32)
         r, g, b, most, least = _planes(part)
         leaf = g > 1.15 * vision.cv2.max(r, b)
         light = float(np.median(g[leaf])) if leaf.any() else 140.0      # less by night
@@ -458,7 +487,7 @@ class FieldMap:
         self.dark[:] = 0.0
         self.pale[:] = 0.0
         self.tint[:] = 0.0
-        self.other = None
+        self.other = self.under = None
         self.agreed = self.stood = 0
         self.home = self.cell(*pose)
         self.restarts += 1
@@ -552,6 +581,8 @@ class FieldMap:
             flowers |= start & (self.votes > -1.5)
             if self.other is not None:
                 flowers &= ~self.other
+            if self.under is not None:
+                flowers[:self.under] = False
             # Close one-square holes (a bee, a glow), then keep what's joined to us.
             flowers = ~_grow(~_grow(flowers, 1), 1) | flowers
             flowers &= self.votes > -1.5
@@ -568,6 +599,8 @@ class FieldMap:
             field |= _dips(field, self.votes)
             if self.other is not None:
                 field &= ~self.other
+            if self.under is not None:
+                field[:self.under] = False
             self._field = self._no_bigger(field)
         return self._field
 
@@ -627,6 +660,8 @@ class FieldMap:
         others = (self.votes > 0.2) & ~ours & ~grass    # ``field`` may have been cut short
         if self.other is not None:
             others &= ~self.other
+        if self.under is not None:
+            others[:self.under], plain[:self.under] = False, True
         if vision.cv2 is not None:
             # By night the outlines of the planks below mushroom pass for flowers,
             # and that row looked as good an edge as the field's own, 17 studs

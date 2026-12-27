@@ -345,8 +345,12 @@ class GatherTask(Task):
             here = slot.name
         if reason == OFF_FIELD_REASON and here == slot.name:
             here = None          # the guard saw us leave; the flowers can't say where to
-        elif here is None and trip.place_known and trip.start_outside:
-            here = slot.name     # no flowers under us, but none were there when we came either
+        elif trip.place_known and (here != slot.name if here else trip.start_outside):
+            # No flowers under us, but none were there when we came either. Or those of
+            # the field below, but the map followed us all the way to the start of the way
+            # home: live, Dec 27, the blue balloons over clover passed for blue flower,
+            # and the bag was lost on the way home from there.
+            here = slot.name
         if here != slot.name:
             if here is None or slot.return_method != "walk":
                 self._log_trip(game, slot, trip, OFF_FIELD_REASON, 0.0)
