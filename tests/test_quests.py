@@ -78,6 +78,9 @@ def test_brown_bears_names_say_the_fields():
 @pytest.mark.parametrize("text,do,what", [
     ("Collect 50,000 Pollen from the Sunflower Field.", "collect", "sunflower"),
     ("Collect 630,000 Pollen from the Mountain Top Field.", "collect", "mountain top"),
+    # Live, Dec 27, as Windows read it: any blue flowers, not the Blue Flower Field.
+    ("Collect 162.500.000 Goo from Blue Flowers. 39.151119/162.500000", "collect", "blue"),
+    ("Collect 1 Goo from the Blue Flower Field. 0/1", "collect", "blue flower"),
     ("Collect 250,000,000 Red Pollen.", "collect", "red"), ("Collect 9 Pollen.", "collect", "any"),
     ("Defeat 3 Mantises. 0/3", "kill", "mantis"), ("Defeat 2 Werewolves.", "kill", "werewolf"),
     ("Feed 25 Blueberries to your bees.", "feed", "blueberry"),
@@ -1069,6 +1072,16 @@ def test_the_tokens_a_pinned_quest_counts(make_game):
     game = routes(w.game, "hive_to_bamboo", "hive_to_pine tree")
     quests.QuestLogTask().run(game)
     assert game.quest_tokens == {"ability"} and game.quest_field == "bamboo" and w.opened == 0
+
+
+def test_goo_from_blue_flowers_is_read_from_the_box(make_game):
+    asks = [("Collect 162500.000 Goo from Blue Flowers. 6.450.361/162.500.OOO", 0.04)]
+    w = Pinned(make_game, [("Bucko Bee: Goo", asks)], [], log_config("bucko_bee"))
+    game = routes(w.game, "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    ask, = game.quests["bucko_bee"].objectives
+    assert (ask.what, ask.goo, round(ask.part, 2)) == ("blue", True, 0.04)
+    assert game.quest_field == "pine tree" and w.opened == 0
 
 
 def test_petals_are_watched_and_wanted(make_game):
