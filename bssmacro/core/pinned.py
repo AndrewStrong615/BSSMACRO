@@ -26,6 +26,7 @@ EDGE = 3                                # rows of a bar above its words
 PALE, RED, GREEN = ((152, 152, 153), 0.4), ((140, 66, 53), 0.4), ((119, 199, 82), 0.12)
 OFF, STEP = 26, 6                       # as far off as the paint may be; a change from row to row
 SURE, PERHAPS = 0.65, 0.4               # parts of a row
+WHITE = 242                             # from here the pale title can't be told from it
 
 
 @dataclass
@@ -71,10 +72,14 @@ def find(frame: np.ndarray) -> list[Pin]:
     step, title = np.zeros(count), np.zeros(count)
     step[1:] = (np.abs(rows[1:] - rows[:-1]).max(axis=-1) > STEP).mean(axis=-1)
     title[3:] = _like(rows[:-3], rows[3:], *PALE).mean(axis=-1)
-    # Only where a title ends can the first bar begin: that's nearly nowhere.
+    # Only where a title ends can the first bar begin: that's nearly nowhere. Over white
+    # it has no edge (live in Clover, Dec 26, and the log was opened), but its bars do.
+    ends = step.copy()
+    ends[1:] = ((np.abs(rows[1:] - rows[:-1]).max(axis=-1) > STEP)
+                | (rows[1:].min(axis=-1) >= WHITE)).mean(axis=-1)
     out: list[Pin] = []
     y = 0
-    for gap in np.flatnonzero((title > SURE) & (step > SURE)):
+    for gap in np.flatnonzero((title > SURE) & (ends > SURE)):
         top = next((int(t) for t in range(gap + 1, min(gap + APART, count - 3))
                     if step[t] > SURE and _bar(rows[t + 2], rows[t - 1]) > SURE), None)
         if gap < y or top is None:

@@ -1050,6 +1050,17 @@ def test_the_box_over_a_bright_field():
     assert [(bar.lines, bar.part) for bar in pin.bars] == [(1, 0), (2, 0), (2, 0)] and not pin.more
 
 
+def test_the_box_over_white():
+    """Live, Dec 26, in Clover: the title is as white as what's behind it."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:310, :270] = cv2.imread(str(DATA / "pinned_quest_white.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert (pin.top, pin.bottom) == (179, 195) and not pin.more
+    assert [bar.lines for bar in pin.bars] == [1, 2, 2]
+    assert pin.bars[0].part > 0.98 and not any(bar.part for bar in pin.bars[1:])
+    assert pinned.find(np.full((720, 1280, 3), 255, np.uint8)) == []
+
+
 def test_the_tokens_a_pinned_quest_counts(make_game):
     asks = ["Collect 515 Blue Ability Tokens. 101/515", "Collect 1 Goo from the Bamboo Field. 0/1",
             "Collect 1 Pollen from the Pine Tree Forest. 0/1"]
