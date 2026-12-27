@@ -62,6 +62,7 @@ def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
 
 # ------------------------------------------------------------ reading the log
 LOOKS = 3           # at the pinned box until the log is opened instead
+LOG_AGAIN, LOG_SELDOM = 120.0, 600.0        # s until the log is opened again for a pinned quest
 FULL = 0.995        # of a pinned bar: a part that is done leaves the box
 
 
@@ -86,6 +87,8 @@ class LogReader:
         self._pinned: set[str] = set()
         self.doubt, self._looked = "", False
         self._wont_pin = 0
+        # When the log may be opened again for a pinned quest, and how long after that.
+        self._log_from, self._log_gap = float("-inf"), LOG_AGAIN
 
     def forget(self, giver: str) -> None:
         """Their next quest may have the same name and ask something else."""
@@ -321,7 +324,14 @@ class LogReader:
         left, so the first of them mostly shows at once. False if that one wasn't found;
         the others are brought along if they show."""
         if self._look_at_pins(game, quests):
+            self._log_gap = LOG_AGAIN
             return True
+        if not self.may_open(game, quests):
+            log.debug("The pinned box won't do: %s. The log stays shut.", self.doubt)
+            return False
+        if quests[0].giver in self._pinned:
+            self._log_from = game.control.now() + self._log_gap
+            self._log_gap = min(2 * self._log_gap, LOG_SELDOM)
         log.info("Opening the quest log, since the pinned box won't do: %s.", self.doubt)
         if not menus.open_menu(game, "questlog"):
             return False
@@ -339,6 +349,12 @@ class LogReader:
             return False
         finally:
             menus.close_menus(game)
+
+    def may_open(self, game: "Game", quests: list[Quest]) -> bool:
+        """Whether it's time to open the log for a quest whose pinned box won't do.
+        Live, Dec 26, a box that couldn't be read had it opened every ten seconds, for as
+        long as we stood in the field (andrew: "it's like spamming the button")."""
+        return quests[0].giver not in self._pinned or game.control.now() >= self._log_from
 
     def _update(self, game: "Game", frame: np.ndarray, quests: list[Quest]) -> bool:
         shown = questlog.entries(frame)
@@ -719,12 +735,17 @@ class QuestWatch:
         if swinging:
             g.inp.mouse_up()
         self.seen = g.control.now()
+        shut = not g.quest_log.may_open(g, quests)
         try:
             found = g.quest_log.look(g, quests)
         finally:
             if swinging:
                 g.park_mouse()
                 g.inp.mouse_down()
+        if not found and shut:          # gathering goes on; the box may do later
+            self.wait = min(self.MOST, max(self.LEAST, 2 * self.wait))
+            self.next = self.seen + self.wait
+            return False
         if not found:
             self.misses += 1
             self.wait = min(self.MOST, 2 * self.wait)

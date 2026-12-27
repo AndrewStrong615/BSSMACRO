@@ -1230,3 +1230,33 @@ def test_stays_for_tokens_with_a_full_bag(make_game):
     game.control.sleep(11 * 60)
     with pytest.raises(LeaveField, match="time limit"):
         trip.check(force=True)
+
+
+def test_a_box_that_cant_be_read_doesnt_keep_opening_the_log(make_game):
+    """andrew, Dec 26, 11:52 PM: "it's like spamming the button". A glance every 5 s,
+    and the log opened after each that didn't do."""
+    title = "Bucko Bee: Tour"
+    w = Pinned(make_game, [(title, [(words, 0) for words in TOUR])],
+               [(title, ["red"] * 5)], log_config("bucko_bee"))
+    game, reader, trip = trip_to(w, "blue flower", "bamboo", "pine tree")
+    w.pins = [(title, [("~ .,", 0.3), ("~~", 0.2)])]
+    began, looks, opened = game.control.now(), 0, []
+    while game.control.now() - began < 600:
+        before = w.opened
+        if trip.quests.due() and not trip.look_at_quests(walking=True):
+            looks += 1
+            trip.look_at_quests()
+        if w.opened > before:
+            opened.append(game.control.now() - began)
+        game.control.sleep(1.0)
+    assert 1 <= len(opened) <= 4 and np.diff(opened).min(initial=999) >= 115
+    assert looks <= 30                                  # nor stand still all the time
+    # As soon as the box can be read again, it goes by that.
+    opened = w.opened
+    w.pins = [(title, [(words, 0) for words in TOUR[1:]])]
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        while game.control.now() - began < 800:
+            if trip.quests.due() and not trip.look_at_quests(walking=True):
+                trip.look_at_quests()
+            game.control.sleep(1.0)
+    assert w.opened == opened

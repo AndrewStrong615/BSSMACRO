@@ -25,6 +25,7 @@ TABS = {"itemmenu": 30, "questlog": 85, "beemenu": 140, "badgelist": 195,
         "settingsmenu": 250, "shopmenu": 305}       # across, in pixels
 TAB_Y = 130                                         # their middle, live at 2560x1529
 TAB_REGION = (0, 72, 350, 200)
+MENU_CLICKS = 4                 # on an icon until we give up
 BAG_TOP = TOP + 150
 BAG_BOTTOM = 80                 # the bag ends this far above the window's bottom (live)
 BAG_X, BAG_GRAB_Y = 30, 24      # where to take hold of an item, from its row's top
@@ -111,22 +112,26 @@ def is_open(frame: np.ndarray, tab: str) -> bool:
 def open_menu(game: "Game", tab: str | None = None) -> bool:
     """Open one of the menus at the top left; with no ``tab``, close them all."""
     for other in TABS:
-        if other != tab:
-            for _ in range(10):
-                if not is_open(game.grab(), other):
-                    break
-                click(game, TABS[other], TAB_Y)
-                game.park_mouse()
-                game.control.sleep(0.5)
-    if tab is None:
+        if other != tab and not _set_menu(game, other, False):
+            log.warning("The %s didn't close.", other)
+    if tab is None or _set_menu(game, tab, True):
         return True
-    for _ in range(10):
-        if is_open(game.grab(), tab):
+    log.warning("The %s didn't open.", tab)
+    return False
+
+
+def _set_menu(game: "Game", tab: str, wanted: bool) -> bool:
+    """Click a menu's icon until it's open, or shut. The same click does both, so a slow
+    game gets a moment before the next one, and there are only a few."""
+    for _ in range(MENU_CLICKS):
+        if is_open(game.grab(), tab) == wanted:
             return True
         click(game, TABS[tab], TAB_Y)
         game.park_mouse()
-        game.control.sleep(0.5)
-    log.warning("The %s didn't open.", tab)
+        for _ in range(4):
+            game.control.sleep(0.5)
+            if is_open(game.grab(), tab) == wanted:
+                return True
     return False
 
 
