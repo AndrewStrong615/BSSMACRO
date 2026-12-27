@@ -81,7 +81,8 @@ def test_brown_bears_names_say_the_fields():
     ("Collect 250,000,000 Red Pollen.", "collect", "red"), ("Collect 9 Pollen.", "collect", "any"),
     ("Defeat 3 Mantises. 0/3", "kill", "mantis"), ("Defeat 2 Werewolves.", "kill", "werewolf"),
     ("Feed 25 Blueberries to your bees.", "feed", "blueberry"),
-    ("Collect 50 Blueberry Tokens. 46/50", "collect", "blue"), ("Defeat 40 Ants.", "ants", ""),
+    ("Collect 50 Blueberry Tokens. 46/50", "collect", "blue"),
+    ("Catch 380 Blue Bloom Petals. 0/380", "petals", "blue"), ("Defeat 40 Ants.", "ants", ""),
     ("Catch 15 Red Bloom Petals in the Clover Field. 1/15", "petals", "clover"),
     ("Use the Blue Field Booster 3 times.", "boost", "blue"),
     ("Collect 5 Blue Boost Tokens.", "collect", "any"), ("Collect 10 Ant Passes.", "unknown", ""),
@@ -1057,6 +1058,33 @@ def test_the_tokens_a_pinned_quest_counts(make_game):
     game = routes(w.game, "hive_to_bamboo", "hive_to_pine tree")
     quests.QuestLogTask().run(game)
     assert game.quest_tokens == {"ability"} and game.quest_field == "bamboo" and w.opened == 0
+
+
+def test_petals_are_watched_and_wanted(make_game):
+    asks = ["Catch 380 Blue Bloom Petals. 0/380", "Catch 20 Blue Bloom Petals in the Clover Field. 0/20",
+            "Catch a Blue Bloom Petal in the Pineapple Patch. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Petals", [(text, 0) for text in asks])], [],
+               log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
+    assert game.quest_tokens == {"blue petal"} and w.opened == 0
+    assert trip._for_tokens()                           # they count with a full bag too
+    assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
+    w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        while True:
+            wait_till_due(game, trip)
+            if not trip.look_at_quests(walking=True):
+                trip.look_at_quests()
+    assert game.quest_field == "clover"
+
+
+def test_a_full_bag_goes_home_while_pollen_is_asked_for_too(make_game):
+    asks = ["Collect 515 Blue Ability Tokens. 101/515", "Collect 1 Pollen from the Bamboo Field. 0/1",
+            "Collect 1 Pollen from the Pine Tree Forest. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Medley", [(text, 0) for text in asks])], [],
+               log_config("bucko_bee"))
+    _, _, trip = trip_to(w, "bamboo", "pine tree")
+    assert not trip._for_tokens()
 
 
 def test_words_that_say_nothing_to_us_in_a_pinned_quest_we_know(make_game):

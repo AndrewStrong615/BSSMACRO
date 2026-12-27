@@ -142,7 +142,7 @@ class Objective:
     so_far: str = ""            # of bugs: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
     goo: bool = False           # pollen of goo, which gumdrops make
-    tokens: str = ""            # not pollen but these: "blue boost" or "ability"
+    tokens: str = ""            # not pollen but these: "blue boost", "ability", "blue petal"
 
     def __str__(self) -> str:
         what = f"{self.tokens} tokens" if self.tokens else \
@@ -150,7 +150,7 @@ class Objective:
         part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
         return {"collect": (f"gather in {what}" if what in constants.FIELDS
                             else what if self.what == "any" or self.tokens else f"{what} pollen") + part,
-                "petals": f"catch petals in {what}",
+                "petals": f"catch petals in {self.what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": "ant challenge", "boost": f"use the {what} field booster",
@@ -171,7 +171,8 @@ class Quest:
     def left_in(self, field: str) -> list[Objective]:
         """What gathering in this field still adds to."""
         colour = constants.FIELDS.get(field, {}).get("color")
-        return [o for o in self.left("collect") if o.what in (field, colour, "any")]
+        return [o for o in self.left("collect") if o.what in (field, colour, "any")] \
+            + [o for o in self.left("petals") if o.what in (field, colour)]
 
     def left(self, do: str) -> list[Objective]:
         return [o for o in self.objectives if o.do == do and not o.done]
@@ -202,8 +203,13 @@ def read_title(text: str) -> tuple[str, str] | None:
     return giver, quest[0] if quest else rest
 
 
-# Quests that count tokens. Live, Dec 26: Booster is "Collect 740 Blue Boost Tokens".
-TOKENS = {"booster": "", "abilities": "ability"}
+# Quests that count tokens. Live, Dec 26: Booster is "Collect 740 Blue Boost Tokens",
+# Medley's first part "Collect 515 Blue Ability Tokens". Bombard is a guess by its name;
+# where the quest is pinned its own words say.
+TOKENS = {"booster": "boost", "abilities": "ability", "medley": "ability", "bombard": "bomb"}
+COLOUR_OF = {"bucko_bee": "blue", "riley_bee": "red"}
+# What a bar may ask us to collect: its words, and our name for the token.
+TOKEN_WORDS = r"\b(red boost|blue boost|ability|bomb|focus|haste|melody|inspire|baby love|token link)"
 
 
 def of_an_event(text: str) -> bool:
@@ -218,9 +224,10 @@ def from_name(giver: str, name: str) -> list[Objective] | None:
         asks = [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
         for ask in asks:
             ask.goo = name == "goo" and ask.do == "collect"
-            if ask.do == "collect" and name in TOKENS:
-                ask.tokens = TOKENS[name] or {"bucko_bee": "blue boost",
-                                              "riley_bee": "red boost"}.get(giver, "")
+            if ask.do == "collect" and ask.what == "any" and name in TOKENS:
+                ask.tokens = f"{COLOUR_OF[giver]} boost" if name == "booster" else TOKENS[name]
+            if ask.do == "petals":
+                ask.tokens = f"{COLOUR_OF[giver]} petal"
         return asks
     if giver != "brown_bear":
         return None
@@ -250,11 +257,14 @@ def from_words(text: str) -> Objective:
         return Objective("unknown" if passes else "ants")
     if "petal" in t:
         name = next((f for f in sorted(constants.FIELDS, key=len, reverse=True) if f in t), None)
-        return Objective("petals", name) if name else Objective("unknown")
+        colour = re.search(r"\b(red|blue|white)\b", t)
+        what = name or (colour[1] if colour else "")
+        return Objective("petals", what, tokens=f"{colour[1]} petal" if colour else "petal") \
+            if what else Objective("unknown")
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
         return Objective("kill", mob) if mob else Objective("unknown")
-    token = re.search(r"\b(red boost|blue boost|ability) tokens?\b", t)
+    token = re.search(TOKEN_WORDS + r" tokens?\b", t)
     if token:
         return Objective("collect", "any", tokens=token[1])
     if fruit and re.search(r"\btokens?\b", t):         # Picnic's, which its bees drop

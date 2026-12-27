@@ -300,6 +300,7 @@ class Garden:
     BESIDE = 8.0        # studs from it that our pollen counts for it
     ROUND = 4.5         # studs from its middle to walk about there
     DWELL = 3.0         # seconds to spend on one; it wants less than we gather in one, mostly
+    FOR_QUEST = 10.0    # ... while a quest wants its petals: until it pops
     FLY = 4.0           # seconds after it popped to look for petals
     THROW = 40.0        # studs from it that they come down in
     SOON = 1.0          # seconds it must still have when we get there
@@ -308,6 +309,7 @@ class Garden:
         self.flowers: list[Flower] = []
         self.popped: list[tuple[float, float, float, tuple]] = []       # (when, x, z, hues)
         self.seen = self.pops = 0
+        self.dwell = self.DWELL
 
     def look(self, found: list[tuple], when: float, in_view) -> None:
         """``found``: (x, z, seconds left, filled, hues) of each bloom in a look."""
@@ -339,7 +341,7 @@ class Garden:
                 f.by = now
                 if f.came is None:
                     f.came = now
-                if now - f.came > self.DWELL:
+                if now - f.came > self.dwell:
                     f.tries = 3
             if math.dist(here, f.meet) < 2.0:
                 f.corner += 1

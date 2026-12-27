@@ -158,7 +158,7 @@ class GatherTrip:
         """Whether a quest counts the tokens we pick up here. They count with a full bag
         too, and the way home and the balloon take 3 minutes (live, Dec 26: a third of
         the 740 Bucko Bee asked for took 10)."""
-        return bool(self.game.quest_tokens) and self.quests.helps \
+        return bool(self.game.quest_tokens) and self.quests.only_tokens() \
             and self.elapsed() < TOKEN_MINUTES * 60
 
     def _check_honey(self, frame, now: float) -> None:

@@ -217,6 +217,9 @@ class LogReader:
             said = questdata.from_words(text)
             same = [i for i, ask in enumerate(asks) if i not in order
                     and (ask.do, ask.what) == (said.do, said.what)]
+            if said.do == "petals" and said.what in questdata.COLOURS:
+                # "Catch 380 Blue Bloom Petals" in any field: we know the first by one.
+                same = [0] if asks and asks[0].do == "petals" and 0 not in order else []
             if said.do != "unknown" and not same:
                 return False
             order.append(same[0] if said.do != "unknown" else None)
@@ -242,8 +245,9 @@ class LogReader:
             ask.count = counts.get(i)
         for i, text, bar in zip(order, words, pins[nth].bars):
             asks[i].part = bar.part
-            # Live, Dec 26: Medley's "any" is "Collect 515 Blue Ability Tokens".
-            asks[i].tokens = asks[i].tokens or questdata.from_words(text).tokens
+            said = questdata.from_words(text)
+            if said.do != "unknown" and said.what == asks[i].what:
+                asks[i].tokens = said.tokens        # the name alone may be a guess
             if asks[i].do == "kill" and (so_far := questdata.so_far(text)):
                 asks[i].so_far = so_far
                 self._bugs[*title, i] = int(so_far.split("/")[1])
@@ -620,7 +624,8 @@ def plan(game: "Game") -> None:
     have = in_order(game, game.quests)
     game.quest_timers = timers_wanted(game, have)
     game.quest_tokens = frozenset(
-        ask.tokens for quest in have for ask in quest.left("collect") if ask.tokens)
+        ask.tokens for quest in have for ask in quest.left("collect") + quest.left("petals")
+        if ask.tokens)
     field = field_wanted(game, have)
     if field != game.quest_field:
         log.info("Quests need pollen from %s: gathering there.", field) if field \
@@ -679,6 +684,11 @@ class QuestWatch:
         here = {mob for spot in SPOTS if spot.field == self.field for mob in spot.mobs}
         return quest.left_in(self.field) + [
             ask for ask in quest.left("kill") if ask.what in here or ask.what == "all" and here]
+
+    def only_tokens(self) -> bool:
+        """Whether all that's left to do here is picking things up, not pollen."""
+        asks = [ask for quest in self._quests() for ask in self._asks(quest)]
+        return bool(asks) and all(ask.tokens for ask in asks)
 
     def due(self) -> bool:
         return self.game.control.now() >= self.next
@@ -955,7 +965,7 @@ class FeedTask(Task):
                    for ask in quest.left("feed") if ask.what == self.fruit)
 
     def run(self, game: "Game") -> None:
-        game.reset_character()          # in front of our hive
+        game.start_from_hive()          # in front of our hive
         if game.quest_log:
             game.quest_log.recount(game, in_order(game, game.quests))
         left = self._left(game)
