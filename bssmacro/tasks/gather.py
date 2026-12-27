@@ -497,7 +497,7 @@ class GatherTask(Task):
     def _hop_step(self, game, trip, ai, rng, scan, area, recenter, still, last, grabs, hunting) -> None:
         """One hop-gather step (see :meth:`_hop_loop`)."""
         now = game.control.now
-        if trip.quests.due():
+        if trip.quests.due() and not trip.look_at_quests(walking=True):
             trip.look_at_quests()
         trip.check()
         t = now()

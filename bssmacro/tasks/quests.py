@@ -132,6 +132,10 @@ class LogReader:
             game._save_debug_frame(frame, "pinned_quest")
         return False
 
+    def knows(self, quest: Quest) -> bool:
+        """Whether we know which part each bar of its pinned box is."""
+        return (quest.giver, quest.name) in self._bars
+
     def glance(self, game: "Game", quests: list[Quest]) -> bool | None:
         """Bring the first of these quests up to date by how full its pinned bars are.
         Takes no reading, so it can be done while walking. False if a bar came, went or
@@ -652,7 +656,15 @@ class QuestWatch:
         self.seen = game.control.now()
         self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
-        self.next = self.seen + self.wait if self.helps and game.quest_log else float("inf")
+        self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
+            if self.helps and game.quest_log else float("inf")
+
+    def _in_the_box(self) -> bool:
+        """Whether a glance at the pinned box will do. Live, Dec 26: after a reading we
+        waited up to two minutes for the next, while a part that is done is gone from
+        there at once (andrew)."""
+        quests, reader = self._quests(), self.game.quest_log
+        return bool(quests and reader and reader.knows(quests[0]))
 
     def _quests(self) -> list[Quest]:
         """Those that this field adds to, whose come first first."""
@@ -718,7 +730,7 @@ class QuestWatch:
         left = [(1 - ask.part) * (self.seen - then) / (ask.part - was)
                 for ask, was in zip(asks, before) if not ask.done and ask.part > was]
         self.wait = min(self.MOST, max(self.LEAST, min(left) + 1.0) if left else 2 * self.wait)
-        self.next = self.seen + self.wait
+        self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait)
         return False
 
 

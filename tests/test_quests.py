@@ -1086,6 +1086,25 @@ def test_what_says_that_a_quest_is_complete(text, done):
     assert questdata.says_complete(text) == done
 
 
+def test_a_part_that_leaves_the_box_ends_the_gathering_soon(make_game):
+    """andrew, Dec 26: "the quest sub section dissapears when it gets completed unless
+    it is the last one". Live we looked again only after up to two minutes."""
+    w = Pinned(make_game, [("Bucko Bee: Tour", [(words, 0) for words in TOUR])], [],
+               log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "blue flower", "bamboo", "pine tree")
+    began = game.control.now()
+    assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
+    trip.look_at_quests()                               # reading it changes nothing
+    w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        while True:
+            assert wait_till_due(game, trip) <= 6
+            if not trip.look_at_quests(walking=True):
+                trip.look_at_quests()
+    assert game.quest_field == "bamboo" and w.opened == 0
+    assert game.control.now() - began < 20
+
+
 def test_pins_the_quest_it_works_on(make_game, monkeypatch):
     """andrew, Dec 26: "the macro should also pin quests that it is grinding"."""
     class Button(Log):
