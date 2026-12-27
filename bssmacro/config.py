@@ -45,7 +45,7 @@ RETIRED = {
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
     "PlanterSettings": {"planters"},
     "VicHopSettings": {"fight_seconds", "server_wait_seconds", "download_detector"},
-    "QuestSettings": {"follow_quests"},
+    "QuestSettings": {"follow_quests", "gather_minutes"},
 }
 
 # Natro Macro's nectar settings per hive colour (nm_NectarPreset, GPL-3.0): the
@@ -356,7 +356,6 @@ class QuestSettings:
     honey_bee: bool = False
     do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
     gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
-    gather_minutes: float = 5.0     # longest trip to a field a quest asks for
     use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
     feed_bees: bool = False         # feed the fruit a quest asks for. Uses your blueberries and strawberries
     read_minutes: float = 5.0       # how often to read the quest log

@@ -92,13 +92,24 @@ class BugRunTask(Task):
     SEARCH_SECONDS = 3.0
     SIDE, SIDE_SECONDS = 6.75, 1.25     # tiles of the square; s for a bar to show after each
     TRIES = 2
+    JUST_THERE = 240        # s after gathering in a field: our bees beat its bugs then
 
     def __init__(self) -> None:
         self.went_for: list[str] = []
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
         return [s for s in SPOTS if game.cfg.character.hive_bees >= s.bees
-                and not set(mobs).isdisjoint(s.mobs) and reachable(game, f"hive_to_{s.field}")]
+                and any(mob in s.mobs and not self._beaten(game, s, mob) for mob in mobs)
+                and reachable(game, f"hive_to_{s.field}")]
+
+    def _beaten(self, game: "Game", spot: Spot, mob: str) -> bool:
+        """For a quest we don't go where we have just been gathering."""
+        return self._only_for_quests(game, mob) \
+            and game.state.since(f"gathered:{spot.field}") < self.JUST_THERE
+
+    @staticmethod
+    def _only_for_quests(game: "Game", mob: str) -> bool:
+        return not game.cfg.collect.bug_runs.get(mob)
 
     def _wanted(self, game: "Game") -> list[str]:
         return [mob for mob, on in game.cfg.collect.bug_runs.items()
@@ -123,6 +134,8 @@ class BugRunTask(Task):
         spots = self._spots(game, mobs)
         before = None           # the spot we're standing in
         for i, spot in enumerate(spots):
+            if not set(mobs) & set(spot.mobs):
+                continue
             if i and interrupted(game):
                 log.info("Something more urgent came up; the rest of the bugs come after it.")
                 break
@@ -144,7 +157,20 @@ class BugRunTask(Task):
             for mob in here:
                 if not any(mob in later.mobs for later in spots[i + 1:]):
                     game.state.mark(f"mob:{mob}")
+            if came == "dead" and spot is not spots[-1]:
+                mobs = self._still_wanted(game, mobs)
+                if not mobs:
+                    log.info("That's all the bugs we need.")
+                    break
         game.reset_character()
+
+    def _still_wanted(self, game: "Game", mobs: list[str]) -> list[str]:
+        """Without those that a quest had enough of."""
+        from .quests import bugs_left
+        if any(self._only_for_quests(game, mob) for mob in mobs):
+            bugs_left(game)
+        return [mob for mob in mobs if not self._only_for_quests(game, mob)
+                or f"mob:{mob}" in game.quest_timers]
 
     def visit(self, game: "Game", spot: Spot, what: str, before: Spot | None) -> str:
         """"dead", "too long", "absent", "died" or "missed". Like Natro, if no bar

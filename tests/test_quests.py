@@ -13,7 +13,13 @@ from bssmacro.questdata import Objective, Quest
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import collect, quests
 from bssmacro.tasks.bugs import BugRunTask
-from bssmacro.tasks.gather import GatherTask
+from bssmacro.tasks.gather import (
+    QUEST_REASON,
+    QUEST_RESET_REASON,
+    GatherTask,
+    GatherTrip,
+    LeaveField,
+)
 
 from .test_stops import with_route
 from .window import H, Window
@@ -192,6 +198,8 @@ def test_a_look_at_the_real_log():
     new = real("new_end")
     assert bars(new) == ["x..xx", "xxxxxxxx.", "xxx.x"]
     assert questlog.words(new, questlog.entries(new)[0]).shape[1] < 240     # only the words
+    parts = [bar.part for e in questlog.entries(new) for bar in e.bars if not bar.done]
+    assert parts == pytest.approx([6.46 / 39, 0, 1 / 5, 25 / 50], abs=0.03)     # as they say
 
 
 def test_the_real_quests_ask_what_their_bars_say():
@@ -208,9 +216,74 @@ def test_reads_the_whole_log_and_closes_it(make_game):
     assert not log.open and set(got) == {"polar_bear", "riley_bee", "brown_bear"}
     assert [o.done for o in got["polar_bear"].objectives] == [True, False, False, True]
     assert [str(o) for o in got["polar_bear"].objectives if not o.done] == [
-        "gather in pine tree", "defeat mantis"]
+        "gather in pine tree (65%)", "defeat mantis"]
     assert [(o.do, o.what) for o in got["riley_bee"].objectives if not o.done] == [("boost", "red")]
     assert [o.what for o in got["brown_bear"].objectives] == ["red", "clover"]
+
+
+ALL = ["polar_bear", "riley_bee", "brown_bear", "bucko_bee", "black_bear"]
+LONG = MANY * 2 + [("Black Bear: Just Red", ["red"]), ("Bucko Bee: Pollen", ["begun"])]
+
+
+@pytest.mark.parametrize("lost", [1, 2])
+def test_a_slow_game_doesnt_end_the_log_early(make_game, lost):
+    """andrew, Dec 26: "it doesnt scroll all the way down so it misses quests"."""
+    log = Log(make_game, LONG)
+    scrolled, downs = log.scrolled, []
+
+    def slow(clicks):
+        if clicks < 0:
+            downs.append(clicks)
+            if 2 < len(downs) <= 2 + lost:
+                return
+        scrolled(clicks)
+    log.scrolled = slow
+    got = quests.LogReader().read(log.game, ALL)
+    assert set(got) >= {"polar_bear", "riley_bee", "brown_bear", "black_bear", "bucko_bee"}
+
+
+def test_a_folded_quest_doesnt_hide_those_below_it(make_game):
+    log = Log(make_game, [("Polar Bear: Trail Mix", [])] + LONG[7:])
+    got = quests.LogReader().read(log.game, ALL)
+    assert not got["polar_bear"].finished and {"black_bear", "bucko_bee"} <= set(got)
+
+
+def test_a_quest_taller_than_the_window_is_ours_but_not_finished(make_game):
+    title = "Riley Bee's Beesmas Feast"
+    log = Log(make_game, MANY[:2] + [(title, ["done"] * 14)] + LONG[-2:])
+    got = quests.LogReader().read(log.game, ALL)
+    assert not got["riley_bee: beesmas feast"].finished and {"black_bear", "bucko_bee"} <= set(got)
+
+
+def test_something_over_the_log_doesnt_hide_the_quests_below_it():
+    """andrew, Dec 26: our own small bar lay over the open log, and only the first
+    three of six quests were read."""
+    covered = real("top")
+    covered[648:700, 8:] = (24, 33, 29)
+    assert [e.top for e in questlog.entries(covered)][-2:] == [980, 1080]
+
+
+def test_scrolls_from_another_place_if_the_first_does_nothing(make_game):
+    log = Log(make_game, LONG)
+    scrolled, log.at = log.scrolled, 300            # nor does it get to the top at first
+
+    def only_there(clicks):
+        at = [e[1:] for e in log.game.inp.events[:log.now + 1] if e[0] == "move"][-1]
+        if at != quests.SCROLL_AT:
+            scrolled(clicks)
+    log.scrolled = only_there
+    got = quests.LogReader().read(log.game, ALL)
+    assert set(got) == {"polar_bear", "riley_bee", "brown_bear", "black_bear", "bucko_bee"}
+
+
+def test_the_real_log_moved_or_didnt():
+    top, end = real("top"), real("end")
+    night = end.copy()
+    gap = (np.abs(night[:, 304:306].astype(int) - questlog.BLUE) > 12).any(axis=(1, 2)) \
+        & (np.abs(night[:, 304:306].astype(int) - questlog.TITLE) > 12).any(axis=(1, 2))
+    night[gap, :306] = 20
+    assert questlog.same_place(end, night) and not questlog.same_place(top, end)
+    assert not questlog.same_place(end, np.roll(end, -100, axis=0))
 
 
 def test_titles_are_read_only_once(make_game):
@@ -297,7 +370,7 @@ def test_gathers_where_the_quest_wants_it(make_game):
     game = routes(log.game, "hive_to_pine tree", "hive_to_clover", "hive_to_sunflower")
     quests.QuestLogTask().run(game)
     slot = GatherTask().next_slot(game)
-    assert (slot.name, slot.gather_minutes) == ("pine tree", 5.0)
+    assert (slot.name, slot.gather_minutes) == ("pine tree", FieldSlot(name="").gather_minutes)
     game.cfg.quests.priority["brown bear"] = 1
     quests.QuestLogTask().run(game)
     assert game.quest_field == "clover"         # its field before its colour
@@ -356,6 +429,140 @@ def test_items_are_only_used_if_switched_on(make_game):
     monkey.undo()
     assert fed == [("Blueberry", 20)] and not feed.due(game) and reader.due(game)
     assert game.stats.counters["feed blueberry"] == 1
+
+
+def test_says_what_a_quest_cant_be_finished_without(make_game, caplog):
+    log = Log(make_game, [("Bucko Bee: Bombard", ["red"] * 4)], log_config("bucko_bee"))
+    quests.QuestLogTask().run(log.game)
+    assert "can't be finished without ant passes" in caplog.text
+    log.game.cfg.quests.use_ant_passes = True
+    assert not quests.switched_off(log.game.cfg, log.game.quests["bucko_bee"])
+
+
+def test_a_colour_is_gathered_where_another_quest_wants_to_go_anyway(make_game):
+    cfg = log_config("bucko_bee", "polar_bear", priority={"bucko bee": 1})
+    log = Log(make_game, [("Bucko Bee: Pollen", ["red"]),
+                          ("Polar Bear: Spiced Kebab", ["done", "red", "done"])], cfg)
+    game = routes(log.game, "hive_to_pine tree", "hive_to_bamboo")
+    quests.QuestLogTask().run(game)
+    assert game.quest_field == "bamboo"
+
+
+# ------------------------------------------------------- how far it is, there
+def trip_to(log, field, *others):
+    """Read the log, and stand in the field it sends us to."""
+    game = routes(log.game, *(f"hive_to_{f}" for f in (field, *others)))
+    reader = quests.QuestLogTask()
+    reader.run(game)
+    trip = GatherTrip(game, FieldSlot(name=field))
+    trip.first_pct = trip.backpack = 50
+    return game, reader, trip
+
+
+def wait_till_due(game, trip):
+    began = game.control.now()
+    while not trip.quests.due():
+        game.control.sleep(1.0)
+        assert game.control.now() - began < 1000
+    return game.control.now() - began
+
+
+def test_leaves_the_field_once_its_part_is_done(make_game):
+    log = Log(make_game, MANY[:2] + [("Bucko Bee: Clean-Up", ["red"] * 3)] + MANY[3:],
+              log_config("bucko_bee"))
+    game, _, trip = trip_to(log, "blue flower", "bamboo", "pine tree")
+    assert game.quest_field == "blue flower"
+    assert 20 <= wait_till_due(game, trip) <= 21
+    log.entries[2][1][0] = "begun"
+    trip.look_at_quests()               # 65% in 20 s: the rest takes 11
+    assert not log.open and 9 <= wait_till_due(game, trip) <= 15
+    log.entries[2][1][0] = "done"
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    assert game.quest_field == "bamboo" and trip.walks_home
+
+
+def test_a_nearly_empty_bag_isnt_walked_home(make_game):
+    log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
+    game, _, trip = trip_to(log, "blue flower")
+    trip.backpack = 5
+    log.entries[0][1][0] = "done"
+    with pytest.raises(LeaveField, match=QUEST_RESET_REASON):
+        trip.look_at_quests()
+    assert not trip.walks_home and game.quests["bucko_bee"].finished
+    assert quests.QuestTask("bucko_bee").due(routes(game, "quest_bucko_bee"))
+
+
+def test_looks_less_often_when_nothing_happens_and_stops_when_its_gone(make_game):
+    log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
+    game, _, trip = trip_to(log, "blue flower")
+    waits = []
+    for _ in range(4):
+        waits.append(wait_till_due(game, trip))
+        trip.look_at_quests()
+    assert waits[1] > 1.5 * waits[0] and waits[2] > 1.5 * waits[1] and waits[3] <= 121
+    log.entries = MANY
+    for _ in range(3):
+        wait_till_due(game, trip)
+        trip.look_at_quests()
+    assert trip.quests.next == float("inf")
+
+
+def test_a_look_is_quicker_than_reading_it_all(make_game):
+    log = Log(make_game, LONG, log_config("bucko_bee"))
+    game, reader, trip = trip_to(log, "pine tree")
+    began = game.control.now()
+    trip.look_at_quests()
+    look = game.control.now() - began
+    began = game.control.now()
+    reader.run(game)
+    assert 2.5 * look < game.control.now() - began
+
+
+def test_a_trip_for_a_quest_is_followed_by_a_read(make_game, clock):
+    log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
+    game, reader, trip = trip_to(log, "blue flower")
+    assert trip.quests.helps and not GatherTrip(game, FieldSlot(name="rose")).quests.helps
+    clock.t += 1
+    assert not reader.due(game)
+    game.state.mark(quests.GATHERED)
+    assert reader.due(game)
+
+
+def test_bugs_that_live_where_we_gather_come_after_that(make_game, clock):
+    title = "Bucko Bee: Tour"
+    log = Log(make_game, [(title, ["red"] * 5)], log_config("bucko_bee"))
+    game = routes(log.game, *(f"hive_to_{f}" for f in (
+        "blue flower", "bamboo", "pine tree", "clover", "pineapple")))
+    reader, bugs = quests.QuestLogTask(), BugRunTask()
+    reader.run(game)
+    assert bugs._due(game) == ["mantis"]        # those take 20 minutes to come back
+    log.entries = [(title, ["done"] * 3 + ["begun", "done"])]
+    game.state.mark("gathered:bamboo")
+    reader.run(game)
+    assert bugs._due(game) == ["rhino beetle"]
+    fields = [s.field for s in bugs._spots(game, ["rhino beetle"])]
+    assert fields == ["clover", "blue flower", "pineapple"]     # bamboo's are beaten
+    game.cfg.collect.bug_runs["rhino beetle"] = True
+    assert "bamboo" in [s.field for s in bugs._spots(game, ["rhino beetle"])]
+
+
+def test_a_bug_run_ends_once_the_quest_has_enough(make_game, monkeypatch):
+    title = "Bucko Bee: Skirmish"
+    log = Log(make_game, [(title, ["done", "red"])], log_config("bucko_bee"))
+    game = routes(log.game, *(f"hive_to_{f}" for f in (
+        "blue flower", "bamboo", "clover", "pineapple")))
+    quests.QuestLogTask().run(game)
+    went = []
+
+    def visit(self, game, spot, what, before):
+        went.append(spot.field)
+        if len(went) == 2:
+            log.entries = [(title, ["done", "done"])]
+        return "dead"
+    monkeypatch.setattr(BugRunTask, "visit", visit)
+    BugRunTask().run(game)
+    assert went == ["clover", "blue flower"] and game.quests["bucko_bee"].finished
 
 
 def test_ants_for_a_quest_come_back_soon_but_not_without_a_pass(make_game, clock):
