@@ -177,6 +177,22 @@ def test_no_loot_where_a_quests_bug_was_not(meadow):
     assert not any("Looting" in text for text in w.said) and w.places == ["pumpkin"]
 
 
+def test_a_quests_bugs_only_for_their_number(meadow):
+    """No rest and no loot, except where Natro walks on from the loot's end."""
+    w, task = meadow(), bugs.BugRunTask()
+    w.game.cfg.character.hive_bees = 35
+    w.game.quest_timers = {"mob:rhino beetle", "mob:mantis"}
+    task.run(w.game)
+    assert w.places == ["clover", "blue flower", "bamboo", "pineapple", "pine tree"]
+    assert not any(w.rests)
+    assert [text for text in w.said if "Looting" in text] == ["Looting clover"]
+    w = meadow()
+    w.game.cfg.character.hive_bees, w.kills = 10, True
+    w.game.quest_timers = {"mob:spider"}
+    bugs.BugRunTask().run(w.game)
+    assert w.rests == [0, 20]               # it killed us, so rest first
+
+
 @pytest.mark.parametrize("sides,steps", [
     (1, [("s", 4.5), ("a", 4.5)]), (2, [("s", 4.5), ("d", 4.5)]),
     (3, [("w", 4.5), ("d", 4.5)]), (4, [("w", 4.5), ("a", 4.5)])])

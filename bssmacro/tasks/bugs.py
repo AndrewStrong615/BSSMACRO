@@ -149,7 +149,8 @@ class BugRunTask(Task):
                 log.info("Something more urgent came up; the rest of the bugs come after it.")
                 break
             here = [mob for mob in mobs if mob in spot.mobs]
-            # For a quest the next field is worth more than the 40 s of a second look.
+            # For a quest the next field is worth more than the 40 s of a second
+            # look, the 10 s of rest at the hive and the 10 to 15 s of picking up.
             self.look_twice = not all(self._only_for_quests(game, mob) for mob in here)
             came = self.visit(game, spot, " and ".join(here), before)
             log.info("%s in %s: %s.", " and ".join(here).capitalize(), spot.field, came)
@@ -162,9 +163,8 @@ class BugRunTask(Task):
                     game.state.mark(f"mob:{mob} in {spot.field}")
                     if came == "dead":
                         game.stats.add(f"killed {mob}")
-                if came == "absent" and all(self._only_for_quests(game, mob) for mob in here) \
-                        and not (i + 1 < len(spots) and spots[i + 1].walk_on):
-                    before = None       # nothing to pick up, and nobody walks on from here
+                if not self.look_twice and not (i + 1 < len(spots) and spots[i + 1].walk_on):
+                    before = None       # nobody walks on from here
                 elif game.cfg.collect.collect_loot:
                     game.status(f"Looting {spot.field}")
                     with swinging(game):
@@ -195,6 +195,8 @@ class BugRunTask(Task):
             steps = self._walk_on(game, spot, before) if attempt == 0 else []
             if not steps:
                 rest = min(spot.rest, max(0, spot.hive - game.cfg.character.hive_bees))
+                if attempt == 0 and not self.look_twice:
+                    rest = 0
                 if not game.go_to_field(spot.field, rest=rest):
                     return "missed"
                 steps = spot.arrive
