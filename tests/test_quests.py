@@ -482,6 +482,29 @@ def test_leaves_the_field_once_its_part_is_done(make_game):
     assert game.quest_field == "bamboo" and trip.walks_home
 
 
+def test_the_pace_of_a_day(make_game):
+    game, reader = make_game(), quests.QuestLogTask()
+    reader.began = game.control.now()
+    game.control.sleep(1200)
+    reader._count(game, "bucko_bee")
+    assert game.quest_pace["bucko_bee"] == "1 finished in 0.3 hours"
+    game.control.sleep(1200)
+    reader._count(game, "bucko_bee")
+    assert game.quest_pace["bucko_bee"] == "2 finished in 0.7 hours, 72 a day at this pace"
+
+
+def test_the_balloon_can_wait(make_game, monkeypatch):
+    game = make_game()
+    waits = []
+    monkeypatch.setattr(game, "_convert_balloon", waits.append)
+    game.at_hive, began = True, game.last_balloon
+    game.control.sleep(10)
+    game.convert(balloon=False)
+    assert not waits and game.last_balloon == began
+    game.convert()
+    assert len(waits) == 1 and game.last_balloon > began
+
+
 def test_a_nearly_empty_bag_isnt_walked_home(make_game):
     log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
     game, _, trip = trip_to(log, "blue flower")
@@ -604,6 +627,7 @@ def test_a_finished_quest_is_handed_in_and_the_next_one_read(make_game, clock, v
     clock.t += 1
     assert plan.step().name == "read quests" and game.quest_field == "cactus"
     assert game.stats.counters["quests finished"] == 1
+    assert game.quest_pace["polar_bear"].startswith("1 finished in")
     assert plan.next_task() is None
 
 

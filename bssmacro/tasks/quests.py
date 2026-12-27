@@ -13,6 +13,7 @@ visited every ``visit_minutes``: that still hands in what got done on the way.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -413,6 +414,8 @@ class QuestLogTask(Task):
     def __init__(self) -> None:
         self.reader = LogReader()
         self.read = False       # since we started
+        self.began: float | None = None     # when we first knew our quests
+        self.finished: Counter = Counter()  # quests handed in since then, by giver
 
     def enabled(self, game: "Game") -> bool:
         on = game.cfg.quests.do_quests and bool(switched_on(game))
@@ -449,7 +452,20 @@ class QuestLogTask(Task):
             if old and old.finished and not quest.finished \
                     and game.state.last(f"quest:{quest.giver}") > last_read:
                 game.stats.add("quests finished")
+                self._count(game, quest.giver)
+        if self.began is None and game.quests is not None:
+            self.began = game.control.now()
         plan(game)
+
+    def _count(self, game: "Game", giver: str) -> None:
+        """How many a day that makes, if it goes on like this."""
+        self.finished[giver] += 1
+        many, hours = self.finished[giver], (game.control.now() - (self.began or 0.0)) / 3600
+        pace = f"{many} finished in {hours:.1f} hours"
+        if hours >= 0.5:
+            pace += f", {many / hours * 24:.0f} a day at this pace"
+        game.quest_pace[giver] = pace
+        log.info("%s: %s.", giver.replace("_", " ").title(), pace)
 
 
 class QuestTask(Task):

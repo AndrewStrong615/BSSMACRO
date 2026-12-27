@@ -157,7 +157,7 @@ class QuestsPage(SettingsPage):
 
     def refresh(self) -> None:
         game = getattr(self.app.engine, "game", None) if self.app.engine else None
-        lines = quest_lines(game.quests if game else None, game.cfg if game else None)
+        lines = quest_lines(game.quests, game.cfg, game.quest_pace) if game else quest_lines(None)
         if lines == self._shown:
             return
         self._shown = lines
@@ -168,13 +168,16 @@ class QuestsPage(SettingsPage):
                                          wrap=True))
 
 
-def quest_lines(quests: dict[str, Quest] | None, cfg: Config | None = None) -> list[str]:
+def quest_lines(quests: dict[str, Quest] | None, cfg: Config | None = None,
+                pace: dict[str, str] | None = None) -> list[str]:
     if not quests:
         return ["What your quests ask for shows here while the macro runs. Pick whose to do below."]
     out = []
     for quest in quests.values():
         out.append(f"{nice(quest.giver.replace('_', ' '))}: {nice(quest.name)}"
                    + (" · done, handing it in" if quest.finished else ""))
+        if pace and quest.giver in pace and not quest.extra:
+            out.append(f"   {pace[quest.giver]}")
         needs = switched_off(cfg, quest) if cfg else ""
         if needs:
             out.append(f"   Needs {needs}, which you haven't switched on below.")

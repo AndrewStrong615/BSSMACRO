@@ -290,7 +290,7 @@ def test_logged_trip_has_cycle_time(make_game, clock):
     save_route(game, "hive_to_pine tree")
     # Live, the walk home and the honey making counted as time in the field.
     game.return_to_hive = lambda method: setattr(clock, "t", clock.t + 500)
-    game.convert = lambda: None
+    game.convert = lambda **_: None
     GatherTask().run(game)
     (trip,) = TripLog(training.TRIP_LOG).read()
     assert trip.seconds < 500 < trip.cycle_seconds
