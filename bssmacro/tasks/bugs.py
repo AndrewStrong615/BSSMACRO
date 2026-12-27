@@ -99,8 +99,15 @@ class BugRunTask(Task):
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
         return [s for s in SPOTS if game.cfg.character.hive_bees >= s.bees
-                and any(mob in s.mobs and not self._beaten(game, s, mob) for mob in mobs)
+                and any(mob in s.mobs and not self._beaten(game, s, mob)
+                        and self._back(game, s, mob) for mob in mobs)
                 and reachable(game, f"hive_to_{s.field}")]
+
+    @staticmethod
+    def _back(game: "Game", spot: Spot, mob: str) -> bool:
+        """Not if we were there a moment ago, before something broke the run off."""
+        return game.state.ready(f"mob:{mob} in {spot.field}", constants.mob_cooldown(
+            mob, game.cfg.collect.monster_respawn_percent))
 
     def _beaten(self, game: "Game", spot: Spot, mob: str) -> bool:
         """For a quest we don't go where we have just been gathering."""
@@ -123,7 +130,8 @@ class BugRunTask(Task):
         return bool(self._wanted(game))
 
     def interrupts(self, game: "Game") -> bool:
-        return game.cfg.quests.gather_interrupt and any(
+        # In a field of our own there's nothing to lose for the quest.
+        return (game.cfg.quests.gather_interrupt or game.quest_field is None) and any(
             f"mob:{mob}" in game.quest_timers for mob in self._due(game))
 
     def due(self, game: "Game") -> bool:
@@ -147,10 +155,14 @@ class BugRunTask(Task):
                 game.stats.add("missed stops")
             elif came != "died":
                 before = spot
-                if came == "dead":
-                    for mob in here:
+                for mob in here:
+                    game.state.mark(f"mob:{mob} in {spot.field}")
+                    if came == "dead":
                         game.stats.add(f"killed {mob}")
-                if game.cfg.collect.collect_loot:
+                if came == "absent" and all(self._only_for_quests(game, mob) for mob in here) \
+                        and not (i + 1 < len(spots) and spots[i + 1].walk_on):
+                    before = None       # nothing to pick up, and nobody walks on from here
+                elif game.cfg.collect.collect_loot:
                     game.status(f"Looting {spot.field}")
                     with swinging(game):
                         game.walk_steps(self._to_loot(spot) + spot.loot)

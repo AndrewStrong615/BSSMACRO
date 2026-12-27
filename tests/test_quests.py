@@ -61,6 +61,13 @@ def test_every_quest_we_know_can_be_done():
                     or ask.do == "kill" and ask.what in {*questdata.constants.MOB_COOLDOWNS, "all"}
 
 
+@pytest.mark.parametrize("text,said", [
+    ("Defeat 10 Rhino Beetles. 4/10", "4/10"), ("Defeat 10 Rhino Beetles. 5/110", "5/10"),
+    ("3/10", "3/10"), ("Defeat 10 Rhino Beetles. Complete!", "")])
+def test_how_many_bugs_so_far(text, said):
+    assert questdata.so_far(text) == said
+
+
 def test_brown_bears_names_say_the_fields():
     asks = questdata.from_name("brown_bear", "blue-mount-bluf")
     assert [a.what for a in asks] == ["blue", "mountain top", "blue flower"]

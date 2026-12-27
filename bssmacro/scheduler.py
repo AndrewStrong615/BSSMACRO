@@ -68,6 +68,7 @@ class Scheduler:
         self.game = game
         self.tasks = sorted(tasks if tasks is not None else default_tasks(game),
                             key=lambda t: t.priority)
+        self.running: Task | None = None
         game.interrupt_check = self.gather_interrupted
 
     def enabled_tasks(self) -> list[Task]:
@@ -90,9 +91,11 @@ class Scheduler:
         return None
 
     def gather_interrupted(self) -> bool:
-        """True if a task flagged ``interrupts_gather`` is due right now."""
+        """True if a task flagged ``interrupts_gather`` is due right now, other than the
+        one that's running: live, Dec 26, bugs for a quest were due until their run was
+        over, so it broke off after its first field, again and again."""
         for t in self.enabled_tasks():
-            if t.interrupts(self.game) and not isinstance(t, ReconnectTask):
+            if t is not self.running and t.interrupts(self.game) and not isinstance(t, ReconnectTask):
                 try:
                     if t.due(self.game):
                         return True
@@ -108,6 +111,10 @@ class Scheduler:
         log.debug("Running %s", task)
         # At normal priority single looks at the screen took seconds on andrew's PC:
         # in the field, and in front of bosses, which don't wait (live, Dec 24).
-        with priority.above_normal():
-            task.run(self.game)
+        self.running = task
+        try:
+            with priority.above_normal():
+                task.run(self.game)
+        finally:
+            self.running = None
         return task

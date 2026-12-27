@@ -257,8 +257,12 @@ def from_words(text: str) -> Objective:
 
 def so_far(text: str) -> str:
     """"3/10" of "Defeat 10 Ladybugs. 3/10"."""
-    of = re.search(r"(\d+)\s*/\s*(\d+)", text or "")
-    return f"{of[1]}/{of[2]}" if of else ""
+    t = digits(text)
+    of, asked = re.search(r"(\d+)\s*/\s*(\d+)", t), re.search(r"\d+", t.split("/")[0])
+    if not of:
+        return ""
+    # Live, "5/10" was read as "5/110"; the number it starts with is easier to read.
+    return f"{of[1]}/{asked[0] if len(re.findall(r'[0-9]+', t)) > 2 else of[2]}"
 
 
 def digits(text: str) -> str:

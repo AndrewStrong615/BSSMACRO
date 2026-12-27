@@ -9,6 +9,7 @@ from bssmacro.config import Config
 from bssmacro.core import mobs, pictures
 from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
+from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import bosses, bugs
 
 from .window import H, W, Window
@@ -143,6 +144,37 @@ def test_something_urgent_goes_first_and_the_rest_stays_due(meadow):
     w.game.interrupt_check = lambda: True
     task.run(w.game)
     assert w.places == ["spider"] and task._due(w.game) == ["scorpion"]
+
+
+@pytest.mark.parametrize("often", [True, False])
+def test_bugs_for_a_quest_dont_break_off_their_own_run(meadow, clock, often):
+    """Live, Dec 26: with "leave a field for quest bugs" on, it went to Clover 14 times."""
+    w, task = meadow(), bugs.BugRunTask()
+    w.game.cfg.quests.gather_interrupt = often
+    w.game.quest_timers = {"mob:rhino beetle"}
+    plan = Scheduler(w.game, [task])
+    assert plan.gather_interrupted()            # out of a field, for these
+    assert plan.step() is task
+    assert w.places == ["clover", "blue flower", "bamboo", "pineapple"]
+    assert plan.next_task() is None and not plan.gather_interrupted()
+    clock.t += 331
+    assert plan.next_task() is task
+
+
+def test_a_run_that_was_broken_off_goes_on_where_it_was(meadow, clock):
+    w, task = meadow("rhino beetle"), bugs.BugRunTask()
+    w.game.interrupt_check = lambda: len(w.places) == 2
+    task.run(w.game)
+    assert w.places == ["clover", "blue flower"] and task.due(w.game)
+    task.run(w.game)
+    assert w.places == ["clover", "blue flower", "bamboo", "pineapple"] and not task.due(w.game)
+
+
+def test_no_loot_where_a_quests_bug_was_not(meadow):
+    w, task = meadow(), bugs.BugRunTask()
+    w.game.quest_timers, w.absent = {"mob:werewolf"}, {"pumpkin"}
+    task.run(w.game)
+    assert not any("Looting" in text for text in w.said)
 
 
 @pytest.mark.parametrize("sides,steps", [
