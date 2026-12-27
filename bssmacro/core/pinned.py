@@ -1,0 +1,120 @@
+"""Reads the quests pinned to the left edge of the window, with the log closed.
+
+The game's update of Dec 25 can pin a quest: a small pale box with its title, and
+under it a bar for each part that isn't done yet, both see-through. So reading it
+takes one picture, while the log has to be opened, and scrolled to our quest.
+The sizes are from andrew's screen (Dec 26, 2560 across): a title is 20 rows, a bar
+20 or, if its words take two lines, 33, with 2 or 3 between them, from the 7th to the
+256th column.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+ROWS = slice(100, 900)                  # where to look for them
+ACROSS = slice(10, 252)                 # inside the round ends
+FACE, CLOSE = 28, 238                   # a title's words are between these two
+LEAST, MOST = 16, 36                    # rows of a bar
+TWO_LINES = 26                          # with more rows than this it has two lines
+APART = 6                               # rows at most from one to the next
+TITLE = 22                              # rows from the top of the title to the first bar
+EDGE = 3                                # rows of a bar above its words
+# The paint of each, less what's behind it, and how much of that shines through.
+PALE, RED, GREEN = ((152, 152, 153), 0.4), ((140, 66, 53), 0.4), ((119, 199, 82), 0.12)
+OFF, STEP = 26, 6                       # as far off as the paint may be; a change from row to row
+SURE, PERHAPS = 0.65, 0.4               # parts of a row
+
+
+@dataclass
+class Bar:
+    top: int
+    bottom: int
+    part: float                 # how much of it is green
+
+    @property
+    def lines(self) -> int:
+        return 2 if self.bottom - self.top > TWO_LINES else 1
+
+
+@dataclass
+class Pin:
+    top: int
+    bottom: int
+    bars: list[Bar] = field(default_factory=list)
+    more: bool = False          # there's something like a bar under them that isn't clear
+
+
+def _like(there: np.ndarray, behind: np.ndarray, paint: tuple[int, int, int],
+          through: float) -> np.ndarray:
+    """Where it looks like this paint with so much of what's behind it shining through."""
+    return (np.abs(there - np.float32(paint) - through * behind) <= OFF).all(axis=-1)
+
+
+def _bar(there: np.ndarray, behind: np.ndarray) -> np.ndarray:
+    return (_like(there, behind, *RED) | _like(there, behind, *GREEN)).mean(axis=-1)
+
+
+def find(frame: np.ndarray) -> list[Pin]:
+    """The pinned quests, from the top down.
+
+    By colour alone they can't be found: over something blue the red is purple, over a
+    bright green field it's brown (both live, Dec 26, and the log was opened each time).
+    So each row between two of them is painted over, and compared with the next rows.
+    """
+    rows = frame[ROWS, ACROSS, :3].astype(np.float32)
+    if len(rows) < LEAST + 6:
+        return []
+    count = len(rows)
+    step, title = np.zeros(count), np.zeros(count)
+    step[1:] = (np.abs(rows[1:] - rows[:-1]).max(axis=-1) > STEP).mean(axis=-1)
+    title[3:] = _like(rows[:-3], rows[3:], *PALE).mean(axis=-1)
+    # Only where a title ends can the first bar begin: that's nearly nowhere.
+    out: list[Pin] = []
+    y = 0
+    for gap in np.flatnonzero((title > SURE) & (step > SURE)):
+        top = next((int(t) for t in range(gap + 1, min(gap + APART, count - 3))
+                    if step[t] > SURE and _bar(rows[t + 2], rows[t - 1]) > SURE), None)
+        if gap < y or top is None:
+            continue
+        pin = Pin(top - TITLE + ROWS.start, top - 6 + ROWS.start)
+        while top is not None:
+            bottom = next((t for t in range(top + LEAST, min(top + MOST + 1, count))
+                           if step[t] > SURE and _bar(rows[t - 3], rows[t]) > SURE), None)
+            if bottom is None:
+                pin.more = True
+                break
+            green = _like(rows[top + 1:top + 1 + EDGE], rows[top - 1], *GREEN)
+            pin.bars.append(Bar(top + ROWS.start, bottom + ROWS.start,
+                                float(np.median(green, axis=0).mean())))
+            y, top = bottom, None
+            for t in range(bottom + 1, min(bottom + APART, count - 3)):
+                alike = _bar(rows[t + 2], rows[t - 1]) if step[t] > PERHAPS else 0
+                if step[t] > SURE and alike > SURE:
+                    top, pin.more = t, False
+                    break
+                pin.more = pin.more or bool(alike > PERHAPS)
+        out.append(pin)
+    return out
+
+
+def pieces(frame: np.ndarray, pin: Pin) -> list[np.ndarray]:
+    """Its title and each bar as dark words on white, in the game's own size: read_text
+    enlarges it. Enlarged here as well, Windows read nothing, and the log was opened
+    every time (live, Dec 26)."""
+    def clean(top: int, bottom: int, left: int, right: int) -> np.ndarray:
+        crop = frame[max(0, top):bottom, left:right, :3].max(axis=-1).astype(np.float32)
+        grey = np.clip((crop - 50) * 255 / 90, 0, 255).astype(np.uint8)
+        full = np.full((bottom - max(0, top) + 16, ACROSS.stop - ACROSS.start), 255, np.uint8)
+        full[8:-8, :right - left] = grey
+        return np.repeat(full[..., None], 3, axis=-1)
+    return [clean(pin.top, pin.bottom, FACE, CLOSE),
+            *(clean(bar.top, bar.bottom, ACROSS.start, ACROSS.stop) for bar in pin.bars)]
+
+
+def words(frame: np.ndarray, pin: Pin) -> np.ndarray:
+    """All of it under each other, to be read in one go."""
+    first, *rest = pieces(frame, pin)
+    return np.vstack([first, *(piece[8:] for piece in rest)])

@@ -1,5 +1,6 @@
 """Quests: read from a pretend quest log, done, and handed in."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -8,7 +9,7 @@ import pytest
 
 from bssmacro import questdata
 from bssmacro.config import Config, FieldSlot
-from bssmacro.core import pictures, questlog
+from bssmacro.core import pictures, pinned, questlog
 from bssmacro.questdata import Objective, Quest
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import collect, quests
@@ -79,10 +80,12 @@ def test_brown_bears_names_say_the_fields():
     ("Collect 630,000 Pollen from the Mountain Top Field.", "collect", "mountain top"),
     ("Collect 250,000,000 Red Pollen.", "collect", "red"), ("Collect 9 Pollen.", "collect", "any"),
     ("Defeat 3 Mantises. 0/3", "kill", "mantis"), ("Defeat 2 Werewolves.", "kill", "werewolf"),
-    ("Feed 25 Blueberries to your bees.", "feed", "blueberry"), ("Defeat 40 Ants.", "ants", ""),
+    ("Feed 25 Blueberries to your bees.", "feed", "blueberry"),
+    ("Collect 50 Blueberry Tokens. 46/50", "collect", "blue"),
+    ("Catch 380 Blue Bloom Petals. 0/380", "petals", "blue"), ("Defeat 40 Ants.", "ants", ""),
     ("Catch 15 Red Bloom Petals in the Clover Field. 1/15", "petals", "clover"),
     ("Use the Blue Field Booster 3 times.", "boost", "blue"),
-    ("Collect 5 Blue Boost Tokens.", "unknown", ""), ("Collect 10 Ant Passes.", "unknown", ""),
+    ("Collect 5 Blue Boost Tokens.", "collect", "any"), ("Collect 10 Ant Passes.", "unknown", ""),
     ("Pop 5 Rare Puffshrooms in the Cactus Field. 0/5", "unknown", "")])
 def test_bars_are_understood_by_their_words(text, do, what):
     ask = questdata.from_words(text)
@@ -502,6 +505,50 @@ def test_items_are_only_used_if_switched_on(make_game, clock):
     assert not feed.due(game)                   # nobody knows how many
 
 
+def test_feeds_what_the_pinned_box_says_right_now(make_game, monkeypatch):
+    """Live, Dec 26: 25 of the 30 were fed by hand, and we still went to feed 30."""
+    game = make_game(log_config("bucko_bee"))
+    ask = Objective("feed", "blueberry", count=30)
+    game.quests = {"bucko_bee": Quest("bucko_bee", "picnic", [ask])}
+    game.quest_log = quests.LogReader()
+    monkeypatch.setattr(quests.LogReader, "_look_at_pins",
+                        lambda self, game, those: setattr(those[0].objectives[0], "count", 5))
+    fed = []
+    monkeypatch.setattr(quests.menus, "feed", lambda game, name, many: fed.append(many) or True)
+    quests.FeedTask("blueberry").run(game)
+    assert fed == [5]
+
+
+def test_a_feeding_that_failed_is_tried_again_soon(make_game, clock, monkeypatch):
+    game, feed = make_game(log_config("bucko_bee")), quests.FeedTask("blueberry")
+    game.quests = {"bucko_bee": Quest("bucko_bee", "picnic", [Objective("feed", "blueberry", count=5)])}
+    monkeypatch.setattr(quests.menus, "feed", lambda *a: False)
+    feed.run(game)
+    clock.t += 1
+    game.state.mark(quests.QuestLogTask.KEY)
+    assert not feed.due(game)
+    clock.t += feed.RETRY
+    game.state.mark(quests.QuestLogTask.KEY)
+    assert feed.due(game)
+
+
+def test_keeps_to_the_quests_it_knows_when_the_log_wont_open(make_game, monkeypatch):
+    """Live, Dec 26: a window in the way, and it went off to gather for itself."""
+    log = Log(make_game, [("Bucko Bee: Picnic", ["red", "done", "red", "done", "done"])],
+              log_config("bucko_bee"),
+              words={("Bucko Bee: Picnic", 2): "Feed 25 Blueberries to your bees. 0/25"})
+    game, reader = routes(log.game, "hive_to_blue flower"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.quest_field == "blue flower"
+    monkeypatch.setattr(quests.menus, "open_menu", lambda *a, **k: False)
+    for _ in range(quests.KEEP):
+        reader.run(game)
+        (quest,) = game.quests.values()
+        assert game.quest_field == "blue flower" and quest.objectives[2].count is None
+    reader.run(game)
+    assert game.quests is None and game.quest_field is None
+
+
 def test_says_what_a_quest_cant_be_finished_without(make_game, caplog):
     log = Log(make_game, [("Bucko Bee: Bombard", ["red"] * 4)], log_config("bucko_bee"))
     quests.QuestLogTask().run(log.game)
@@ -551,6 +598,23 @@ def test_leaves_the_field_once_its_part_is_done(make_game):
     with pytest.raises(LeaveField, match=QUEST_REASON):
         trip.look_at_quests()
     assert game.quest_field == "bamboo" and trip.walks_home
+
+
+def test_looks_for_the_bugs_that_come_to_us_in_the_field(make_game):
+    """Live, Dec 26: with only a mantis left to wait for, it filled the bag first."""
+    cfg = log_config("bucko_bee")
+    cfg.gather.fields = [FieldSlot(name="pine tree")]
+    log = Log(make_game, [("Bucko Bee: Tour", ["done", "done", "done", "done", "red"])], cfg)
+    game, _, trip = trip_to(log, "pine tree")
+    assert game.quest_field is None and trip.quests.helps
+    wait_till_due(game, trip)
+    trip.look_at_quests()               # still there
+    log.entries[0][1][4] = "done"
+    assert wait_till_due(game, trip) <= 121
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    trip = GatherTrip(game, FieldSlot(name="rose"))
+    assert not trip.quests.helps
 
 
 def test_the_pace_of_a_day(make_game):
@@ -830,3 +894,339 @@ def test_givers_are_visited_on_a_timer_if_the_log_cant_be_read(make_game, clock,
 def test_old_presets_still_load():
     cfg = Config.from_dict({"quests": {"follow_quests": False, "polar_bear": True}})
     assert cfg.quests.polar_bear and cfg.quests.do_quests and not cfg.quests.feed_bees
+
+
+# ------------------------------------------------------ pinned to the window's edge
+def test_the_pinned_quest_on_real_pictures():
+    """andrew's, Dec 26: a new quest, by night, and as it fills; and one that wants bugs."""
+    pictures_ = cv2.imread(str(DATA / "pinned_quest.png"))[..., ::-1]
+    parts = []
+    for x in range(0, 1080, 270):
+        frame = np.zeros((720, 1280, 3), np.uint8)
+        frame[160:260, :270] = pictures_[:, x:x + 270]
+        (pin,) = pinned.find(frame)
+        assert [bar.lines for bar in pin.bars] == [2]
+        parts.append(round(pin.bars[0].part, 2))
+    assert parts == [0, 0, 0, pytest.approx(94.6 / 480, abs=0.02)]
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:240, :270] = cv2.imread(str(DATA / "pinned_quest_bugs.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [bar.lines for bar in pin.bars] == [1] and abs(pin.bars[0].part - 0.4) < 0.02
+    ink = pinned.words(frame, pin)[..., 0] < 100
+    assert 0.01 < ink.mean() < 0.2          # only its words
+    assert pinned.find(real("top")) == []
+
+
+def test_a_pinned_quest_with_something_blue_behind_it():
+    """Live, Dec 26, 9:33 PM CT: its red was half purple, and it wasn't found."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:300, :270] = cv2.imread(str(DATA / "pinned_quest_picnic.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, round(bar.part, 2)) for bar in pin.bars] == [(2, 0), (1, 0.93), (1, 0.84)]
+
+
+class Pinned(Log):
+    """The log, and next to it what's pinned: (title, [(words, how full), ...])."""
+
+    def __init__(self, make_game, pins, *a, **k):
+        self.pins, self.opened = pins, 0
+        super().__init__(make_game, *a, **k)
+
+    def clicked(self, x, y):
+        self.opened += not self.open and 60 < x < 110 and 110 < y < 150
+        super().clicked(x, y)
+
+    def paint(self, frame):
+        super().paint(frame)
+        y = 180
+        for _, bars in self.pins if not self.open else ():
+            behind = frame[y + 20, 100].astype(float)
+            for i, (paint, through, till) in enumerate(
+                    [(*pinned.PALE, 1), *((*pinned.RED, part) for _, part in bars)]):
+                frame[y:y + 20, 6:256] = np.array(paint) + through * behind
+                if i:
+                    frame[y:y + 20, 6:6 + int(250 * till)] = \
+                        np.array(pinned.GREEN[0]) + pinned.GREEN[1] * behind
+                y += 23
+            y += 20
+
+    def read(self, image, **_):
+        if image.shape[1] != pinned.ACROSS.stop - pinned.ACROSS.start:
+            return super().read(image)
+        return "\n".join([self.pins[0][0], *(words for words, _ in self.pins[0][1])])
+
+
+TOUR = ["Collect 1 Pollen from the Blue Flower Field. 0/1", "Collect 1 Pollen from the Bamboo Field. 0/1",
+        "Collect 1 Pollen from the Pine Tree Forest. 0/1", "Defeat 5 Rhino Beetles. 0/5",
+        "Defeat 3 Mantises. 0/3"]
+
+
+def test_a_pinned_quest_is_read_without_opening_the_log(make_game):
+    title = "Bucko Bee: Tour"
+    w = Pinned(make_game, [(title, [(words, 0) for words in TOUR])],
+               [(title, ["red"] * 5)], log_config("bucko_bee"))
+    game = routes(w.game, *(f"hive_to_{f}" for f in ("blue flower", "bamboo", "pine tree")))
+    reader = quests.QuestLogTask()
+    reader.run(game)
+    assert w.opened == 0 and game.quest_field == "blue flower"      # not even at the start
+    # What isn't there any more is done; how full a bar is needs no reading.
+    w.pins = [(title, [(TOUR[1], 0.5), ("Defeat 5 Rhino Beetles. 3/5", 0.6)])]
+    reads = w.reads
+    quest = game.quests["bucko_bee"]
+    assert not reader.reader.glance(game, [quest])      # three bars are gone
+    assert reader.reader.look(game, [quest]) and w.opened == 0
+    assert [ask.done for ask in quest.objectives] == [True, False, True, False, True]
+    assert quest.objectives[3].so_far == "3/5"
+    w.pins[0][1][1] = (TOUR[3], 0.8)
+    assert reader.reader.glance(game, [quest]) and quest.objectives[3].so_far == "4/5"
+    assert w.reads == reads
+    # Nothing left: then the log has the last word.
+    w.pins, w.entries = [], [(title, ["done"] * 5)]
+    assert reader.reader.look(game, [quest]) and w.opened == 1 and quest.finished
+
+
+def test_the_next_quest_is_read_from_the_box_too(make_game):
+    """andrew, Dec 26: once one is pinned, all future quests of that giver are."""
+    w = Pinned(make_game, [("Bucko Bee: Pine Trees", [("Complete! Talk to Gifted Bucko Bee.", 1.0)])],
+               [], log_config("bucko_bee"))
+    game, reader = routes(w.game, "hive_to_blue flower"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.quests["bucko_bee"].finished
+    game.control.sleep(5)
+    game.state.mark("quest:bucko_bee")
+    w.pins = [("Bucko Bee: Flowers", [("Collect 1 Pollen from the Blue Flower Field. 0/1", 0)])]
+    game.control.sleep(2 * quests.READ_ALL)
+    reader.run(game)
+    assert game.quest_field == "blue flower" and reader.finished["bucko_bee"] == 1
+    assert w.opened == 0
+
+
+def test_begun_with_parts_that_were_done_before(make_game):
+    """What isn't in the box is done, once a second look shows the same."""
+    w = Pinned(make_game, [("Bucko Bee: Tour", [(TOUR[1], 0.5), (TOUR[4], 0)])], [],
+               log_config("bucko_bee"))
+    game, reader = routes(w.game, "hive_to_bamboo"), quests.QuestLogTask()
+    reader.run(game)
+    done = [ask.done for ask in game.quests["bucko_bee"].objectives]
+    assert done == [True, False, True, True, False] and w.opened == 0
+
+
+def test_a_box_that_cant_be_read_in_one_go_is_read_bar_by_bar(make_game):
+    w = Pinned(make_game, [("Bucko Bee: Flowers", [])], [], log_config("bucko_bee"))
+    pin = pinned.Pin(180, 196, [pinned.Bar(202, 222, 0.0), pinned.Bar(225, 258, 0.0)])
+    texts = iter(["Bucko Bee: Picnic Feed 5", "Bucko Bee: Picnic", "Feed 5", "Collect\n1 Pollen."])
+    w.game.read_text = lambda image, **_: next(texts)
+    assert quests.LogReader()._read_pin(w.game, w.game.grab(), pin) \
+        == (("bucko_bee", "picnic"), ["Feed 5", "Collect 1 Pollen."])
+
+
+@pytest.mark.parametrize("pins", [
+    [("Bucko Bee: Tour", [("Collect 1 Pollen.", 0)] * 5)],      # not what Tour asks
+    [("Science Bear: Tour", [(words, 0) for words in TOUR])], []])
+def test_the_log_is_opened_if_the_pinned_box_leaves_a_doubt(make_game, pins):
+    w = Pinned(make_game, pins, [("Bucko Bee: Tour", ["red"] * 5)], log_config("bucko_bee"))
+    reader = quests.QuestLogTask()
+    reader.run(w.game)
+    reader.run(w.game)
+    assert w.opened == 2 and len(w.game.quests["bucko_bee"].left("collect")) == 3
+
+
+def test_a_bar_whose_words_take_all_of_its_width():
+    """Live, Dec 26: Medley's last bar wasn't seen, so the log was opened each time."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:300, :270] = cv2.imread(str(DATA / "pinned_quest_medley.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [bar.lines for bar in pin.bars] == [1, 2, 2] and not pin.more
+    frame[251:283, 100:190] = 255                       # as if something bright hid it
+    (pin,) = pinned.find(frame)
+    assert len(pin.bars) == 2 and pin.more              # so nobody takes it for done
+
+
+def test_the_box_over_a_bright_field():
+    """Live, Dec 26: right after a hand-in, in front of the hive and a green field."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:310, :270] = cv2.imread(str(DATA / "pinned_quest_petals.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, bar.part) for bar in pin.bars] == [(1, 0), (2, 0), (2, 0)] and not pin.more
+
+
+def test_the_tokens_a_pinned_quest_counts(make_game):
+    asks = ["Collect 515 Blue Ability Tokens. 101/515", "Collect 1 Goo from the Bamboo Field. 0/1",
+            "Collect 1 Pollen from the Pine Tree Forest. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Medley", [(text, 0.1) for text in asks])], [],
+               log_config("bucko_bee"))
+    game = routes(w.game, "hive_to_bamboo", "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    assert game.quest_tokens == {"ability"} and game.quest_field == "bamboo" and w.opened == 0
+
+
+def test_petals_are_watched_and_wanted(make_game):
+    asks = ["Catch 380 Blue Bloom Petals. 0/380", "Catch 20 Blue Bloom Petals in the Clover Field. 0/20",
+            "Catch a Blue Bloom Petal in the Pineapple Patch. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Petals", [(text, 0) for text in asks])], [],
+               log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
+    assert game.quest_tokens == {"blue petal"} and w.opened == 0
+    assert trip._for_tokens()                           # they count with a full bag too
+    assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
+    w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        while True:
+            wait_till_due(game, trip)
+            if not trip.look_at_quests(walking=True):
+                trip.look_at_quests()
+    assert game.quest_field == "clover"
+
+
+def test_a_full_bag_goes_home_while_pollen_is_asked_for_too(make_game):
+    asks = ["Collect 515 Blue Ability Tokens. 101/515", "Collect 1 Pollen from the Bamboo Field. 0/1",
+            "Collect 1 Pollen from the Pine Tree Forest. 0/1"]
+    w = Pinned(make_game, [("Bucko Bee: Medley", [(text, 0) for text in asks])], [],
+               log_config("bucko_bee"))
+    _, _, trip = trip_to(w, "bamboo", "pine tree")
+    assert not trip._for_tokens()
+
+
+def test_words_that_say_nothing_to_us_in_a_pinned_quest_we_know(make_game):
+    title, tokens = "Bucko Bee: Booster", ("Collect 740 Gizmos. 370/740", 0.5)
+    w = Pinned(make_game, [(title, [tokens])], [(title, ["begun", "red"])], log_config("bucko_bee"))
+    reader = quests.LogReader()
+    quest = reader.read(w.game, ["bucko_bee"])["bucko_bee"]
+    w.entries = [(title, ["begun", "done"])]
+    assert not reader._look_at_pins(w.game, [quest])        # which of the two is it?
+    assert reader.look(w.game, [quest]) and w.opened == 2
+    assert reader.look(w.game, [quest]) and w.opened == 2 and reader.glance(w.game, [quest])
+    assert [ask.done for ask in quest.objectives] == [False, True]
+
+
+def test_while_walking_only_the_pinned_box_counts(make_game):
+    title = "Bucko Bee: Tour"
+    w = Pinned(make_game, [(title, [(words, 0) for words in TOUR])],
+               [(title, ["red"] * 5)], log_config("bucko_bee"))
+    game, reader, trip = trip_to(w, "blue flower", "bamboo", "pine tree")
+    wait_till_due(game, trip)
+    w.pins[0][1][0] = (TOUR[0], 0.7)
+    assert trip.look_at_quests(walking=True) and w.opened == 0
+    assert game.quests["bucko_bee"].objectives[0].part == pytest.approx(0.7, abs=0.02)
+    assert wait_till_due(game, trip) <= 6
+    bars = w.pins[0][1]
+    w.pins[0] = (title, bars[:-1])                      # a bubble behind the last one
+    assert trip.look_at_quests(walking=True) and wait_till_due(game, trip) <= 2
+    w.pins[0] = (title, bars[1:])
+    assert trip.look_at_quests(walking=True)
+    assert not trip.look_at_quests(walking=True)        # it is really gone
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    assert game.quest_field == "bamboo" and w.opened == 0
+
+
+@pytest.mark.parametrize("says,opened", [("Complete! Talk to Gifted Bucko Bee.", 0), ("Gizmo!", 1)])
+def test_a_pinned_quest_that_says_its_done(make_game, says, opened):
+    """andrew, Dec 26: "the pinned quest says its done but it isnt stopping"."""
+    title, words = "Bucko Bee: Pine Trees", "Collect 1 Pollen from the Pine Tree Forest. 0/1"
+    w = Pinned(make_game, [(title, [(words, 0.1)])], [(title, ["red"])], log_config("bucko_bee"))
+    game, reader, trip = trip_to(w, "pine tree")
+    wait_till_due(game, trip)
+    trip.look_at_quests()
+    before = w.opened
+    w.pins, w.entries = [(title, [(says, 1.0)])], [(title, ["done"])]
+    for _ in range(3):
+        wait_till_due(game, trip)
+        if not trip.look_at_quests(walking=True):
+            break
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        trip.look_at_quests()
+    assert game.quests["bucko_bee"].finished and w.opened - before == opened
+
+
+@pytest.mark.parametrize("text,done", [
+    ("Complete! Talk to Gifted Bucko Bee.", True), ("Return to Bucko Bee", True), ("Talk to Bucko Bee.", True),
+    ("Complete 2 Ant Challenges. 1/2", False), ("Complete an Ant Challenge.", False), ("", False)])
+def test_what_says_that_a_quest_is_complete(text, done):
+    assert questdata.says_complete(text) == done
+
+
+def test_a_part_that_leaves_the_box_ends_the_gathering_soon(make_game):
+    """andrew, Dec 26: "the quest sub section dissapears when it gets completed unless
+    it is the last one". Live we looked again only after up to two minutes."""
+    w = Pinned(make_game, [("Bucko Bee: Tour", [(words, 0) for words in TOUR])], [],
+               log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "blue flower", "bamboo", "pine tree")
+    began = game.control.now()
+    assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
+    trip.look_at_quests()                               # reading it changes nothing
+    w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])
+    with pytest.raises(LeaveField, match=QUEST_REASON):
+        while True:
+            assert wait_till_due(game, trip) <= 6
+            if not trip.look_at_quests(walking=True):
+                trip.look_at_quests()
+    assert game.quest_field == "bamboo" and w.opened == 0
+    assert game.control.now() - began < 20
+
+
+def test_pins_the_quest_it_works_on(make_game, monkeypatch):
+    """andrew, Dec 26: "the macro should also pin quests that it is grinding"."""
+    class Button(Log):
+        pinned = False
+
+        def paint(self, frame):
+            super().paint(frame)
+            if self.open:
+                frame[188:203, 284:299] = (60, 200, 90) if self.pinned else questlog.UNPINNED
+
+        def clicked(self, x, y):
+            super().clicked(x, y)
+            if self.open and 284 <= x < 299 and 188 <= y < 203:
+                self.presses = getattr(self, "presses", 0) + 1
+                self.pinned = self.takes
+
+    # Our dots for words start further left than a real title's.
+    monkeypatch.setattr(questlog, "words", lambda frame, box: frame[box.top:box.bottom, 9:304])
+    for takes, presses in (True, 1), (False, 3):
+        w = Button(make_game, [("Bucko Bee: Tour", ["red"] * 5)], log_config("bucko_bee"))
+        w.takes, reader = takes, quests.QuestLogTask()
+        for _ in range(6):
+            reader.run(w.game)
+        assert w.presses == presses and w.pinned == takes
+    assert questlog.unpinned(real("new_end"), questlog.entries(real("new_end"))[0])
+    # andrew's, Dec 26: Bucko Bee's is ticked, the next one isn't.
+    ticked, not_yet = questlog.Entry(10, 40), questlog.Entry(160, 190)
+    assert questlog.unpinned(real("pin"), ticked) is None
+    assert questlog.unpinned(real("pin"), not_yet) == (questlog.BUTTON_AT, 175)
+
+
+def test_a_quest_that_counts_tokens(make_game):
+    """andrew's, Dec 26: "Collect 740 Blue Boost Tokens. 11/740" is Booster's first part."""
+    asked = questdata.from_words("Collect 740 Blue Boost Tokens. 11/740")
+    assert asked == replace(questdata.from_name("bucko_bee", "booster")[0], what="any")
+    assert str(asked) == "blue boost tokens"
+    assert questdata.from_words("Collect 500 Tokens from Planters. 412/500").tokens == ""
+    assert questdata.from_name("riley_bee", "booster")[0].tokens == "red boost"
+    assert questdata.from_name("riley_bee", "abilities")[0].tokens == "ability"
+    log = Log(make_game, [("Bucko Bee: Booster", ["begun", "done"])], log_config("bucko_bee"))
+    reader = quests.QuestLogTask()
+    reader.run(log.game)
+    assert log.game.quest_tokens == {"blue boost"}
+    log.entries = [("Bucko Bee: Booster", ["done", "done"])]
+    log.game.state.mark(quests.GATHERED)
+    log.game.control.sleep(1)
+    reader.run(log.game)
+    assert not log.game.quest_tokens
+
+
+def test_stays_for_tokens_with_a_full_bag(make_game):
+    log = Log(make_game, [("Bucko Bee: Booster", ["begun", "done"])], log_config("bucko_bee"))
+    log.game.cfg.gather.fields = [FieldSlot(name="pine tree")]
+    game, _, trip = trip_to(log, "pine tree")
+    trip.slot.gather_minutes = 10
+    game.control.sleep(20 * 60)
+    trip.check(force=True)
+    game.control.sleep(11 * 60)
+    with pytest.raises(LeaveField, match="time limit"):
+        trip.check(force=True)
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
+    game.quest_tokens = frozenset()
+    game.control.sleep(11 * 60)
+    with pytest.raises(LeaveField, match="time limit"):
+        trip.check(force=True)

@@ -231,6 +231,21 @@ def fades_in(s, now: float) -> float:
 
 
 NOT_LINKED = ("honey", "treat", "token link")       # what a Token Link leaves lying (wiki, Dec 2026)
+ABILITIES = frozenset(("blue boost", "red boost", "focus", "haste", "bomb", "token link", "inspire",
+                       "baby love", "melody", "bear morph", "inflate balloons", "target practice",
+                       "generic"))
+HUES = {"red": (-15, 14), "blue": (85, 134), "white": (-1, -1)}     # of 180, white is -1
+
+
+def is_hue(hue: int, colour: str) -> bool:
+    """Whether a leaf of this hue (core/blooms.py) is of this colour."""
+    low, high = HUES[colour]
+    if hue < 0 or colour == "white":
+        return hue < 0 and colour == "white"
+    return low <= hue <= high or low <= hue - 180 <= high
+
+
+FOR_QUEST = 150     # priority of what a quest counts, as a Token Link's, which takes those too
 FADED = 1.0         # seconds one past its time is still believed in after we last saw it
 
 
@@ -1305,6 +1320,7 @@ class Roamer:
 
     def _blooms(self, look: View, pose: tuple[float, float], in_view) -> None:
         """Note where the blooms stand, and where petals fly."""
+        self.garden.dwell = Garden.DWELL if self._petal_wanted() is None else Garden.FOR_QUEST
         if look.blooms is not None:
             self.garden.look([(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.blooms],
                              look.at, in_view)
@@ -1440,6 +1456,12 @@ class Roamer:
             log.info("Never found our place here: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
 
+    def _earning(self, now: float) -> bool:
+        """Whether honey came in just now, which it doesn't after we died."""
+        return bool(getattr(self.game, "honey_text_seen", False)
+                    and now - getattr(self.trip, "_honey_at", -math.inf) < 2.0
+                    and not self.trip._no_honey)
+
     def _lost(self, sign: float | None, located: bool, now: float) -> None:
         """Dead and back at the hive, or fallen into the field below (clover
         sits above blue flower): nothing to gather here, so end the trip."""
@@ -1456,7 +1478,12 @@ class Roamer:
             self.flowerless = now
         # Few flowers aren't none: where we used them up, by night, a trip ended in
         # the middle of blue flower with our place known all along (simulator).
-        elif now - self.flowerless > self.LOST_SECONDS * (1 + close + 2 * located):
+        # Live, Dec 26: three of 13 trips ended with balloons, bombs and goo all over
+        # the flowers, our place known a moment before and honey still coming in.
+        elif self._earning(now):
+            pass
+        elif now - self.flowerless > self.LOST_SECONDS * (
+                1 + close + 2 * (located or now - self.tracked_at < 2.0)):
             log.info("No flowers in sight: we died or were moved. Starting over from the hive.")
             raise LeaveField(OFF_FIELD_REASON)
         # One look without flowers says little: go by the last few seconds.
@@ -1727,10 +1754,27 @@ class Roamer:
 
     def _priority(self, kind: str) -> int:
         prio = self.prio.get(kind, self.prio.get("generic", 10))
+        # Live, Dec 26: a quest for 740 blue boost tokens, and 4 of 5 were passed over
+        # because we had all the stacks they give.
+        wanted = getattr(self.game, "quest_tokens", ())
+        if kind in wanted or "ability" in wanted and kind in ABILITIES:
+            return max(prio, FOR_QUEST)
+        # andrew, Dec 26: "if it needs to collect blooms it shoul priortize blooms and the
+        # pedals". They pass sooner than tokens do, and a bloom is where petals come from.
+        if kind in ("petal", "bloom") and self._petal_wanted() is not None:
+            return max(prio, FOR_QUEST + (kind == "petal"))
         return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
+
+    def _petal_wanted(self) -> str | None:
+        """The colour of the petals a quest counts, "" if any will do, None without one."""
+        return next((token.removesuffix("petal").strip() for token
+                     in getattr(self.game, "quest_tokens", ()) if token.endswith("petal")), None)
 
     def _worth(self, s) -> float:
         prio = self._priority(s.kind)
+        if s.kind == "bloom" and s.hues and (colour := self._petal_wanted()) \
+                and not any(is_hue(hue, colour) for hue in s.hues):
+            prio = self.prio.get("bloom", 10)       # of a colour that the quest doesn't count
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
@@ -1794,7 +1838,9 @@ class Roamer:
             return
         self.lost_way = 0
         speed = self._speed()
-        if self._go_for_rings(here) or self._stay(here) or self._await_rings(here):
+        # The rings make honey; what a quest counts comes before them.
+        if not getattr(self.game, "quest_tokens", ()) and (
+                self._go_for_rings(here) or self._stay(here) or self._await_rings(here)):
             return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near, until, now = [], {}, self.now()
@@ -2123,10 +2169,12 @@ class Roamer:
         return True
 
     def _look_at_quests(self) -> None:
-        """Stand still and open the quest log, once we know our place and no look at
+        """See in the pinned quest how far we are. Without it, or once a part of it is
+        gone from there, stand still and open the quest log, once we know our place and no look at
         the field is under way: it would show the menu."""
         watch = getattr(self.trip, "quests", None)
-        if watch is None or not watch.due() or not self.tracked:
+        if watch is None or not watch.due() or not self.tracked \
+                or self.trip.look_at_quests(walking=True):
             return
         self._settle()
         until = self.now() + self.STOPPED + 1.0
