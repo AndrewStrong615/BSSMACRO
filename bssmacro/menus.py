@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .core import bag, pictures
+from .questdata import digits
 
 if TYPE_CHECKING:
     from .game import Game
@@ -267,9 +268,27 @@ def _feed_button(frame: np.ndarray) -> tuple[int, int] | None:
     return pictures.alike(frame, "feed", (x, y, x + 250, y + 100))
 
 
+def cancel_feeding(game: "Game", tries: int = 3) -> bool:
+    """Close the window that asks how many to feed, by its Cancel, 64 under Feed
+    (nm_Feed), if it's open. Never by Feed. False if it won't close."""
+    for _ in range(tries):
+        at = _feed_button(game.grab())
+        if at is None:
+            return True
+        w, h = pictures.size("feed")
+        click(game, at[0] + w // 2, at[1] + h // 2 + 64)
+        game.park_mouse()
+        game.control.sleep(0.5)
+    if _feed_button(game.grab()) is None:
+        return True
+    log.warning("The window to feed the bees won't close.")
+    return False
+
+
 def feed(game: "Game", name: str, many: int) -> bool:
     """Feed so many of a fruit to the bee in the middle of the window, standing
-    in front of our hive (nm_Feed)."""
+    in front of our hive (nm_Feed). Not Natro's: only if the window says that number,
+    since what's fed is gone."""
     if find_item(game, name) is None:
         return False
     at = None
@@ -292,6 +311,14 @@ def feed(game: "Game", name: str, many: int) -> bool:
     for digit in str(many):
         game.inp.press(digit)
     game.control.sleep(1.0)
+    frame = game.grab()
+    says = game.read_text(frame[max(0, at[1] - 15):at[1] + 30, at[0] + 70:at[0] + 230])
+    if re.findall(r"\d+", digits(says)) != [str(many)]:
+        log.warning("The window to feed the bees says '%s', not %d %s: feeding none.",
+                    " ".join(says.split()), many, name)
+        game._save_debug_frame(frame, "feed")
+        cancel_feeding(game)
+        return False
     w, h = pictures.size("feed")
     click(game, at[0] + w // 2, at[1] + h // 2)
     game.control.sleep(0.5)
@@ -388,6 +415,7 @@ def close_windows(game: "Game", tries: int = 4) -> bool:
     talk(game)
     if press_no(game, 0):
         game.control.sleep(0.3)
+    cancel_feeding(game)
     out = way_out(game.grab())
     while out and tries:
         click(game, *out)

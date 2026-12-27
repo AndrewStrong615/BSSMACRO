@@ -141,6 +141,7 @@ class Objective:
     count: int | None = None    # how much to feed, if the bar says so
     so_far: str = ""            # of bugs: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
+    goo: bool = False           # pollen of goo, which gumdrops make
 
     def __str__(self) -> str:
         what = "any pollen" if self.what == "any" else self.what
@@ -208,7 +209,10 @@ def from_name(giver: str, name: str) -> list[Objective] | None:
     """What a quest asks by its name alone, or None if that doesn't tell."""
     asked = QUESTS.get(giver, {}).get(name)
     if asked:
-        return [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
+        asks = [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
+        for ask in asks:
+            ask.goo = name == "goo" and ask.do == "collect"
+        return asks
     if giver != "brown_bear":
         return None
     out = []
@@ -241,33 +245,43 @@ def from_words(text: str) -> Objective:
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
         return Objective("kill", mob) if mob else Objective("unknown")
-    if "pollen" in t or "goo" in t.split():
+    goo = bool(re.search(r"\bgoo\b", t))
+    if "pollen" in t or goo:
         for name in sorted(constants.FIELDS, key=len, reverse=True):
             if name in t:
-                return Objective("collect", name)
+                return Objective("collect", name, goo=goo)
         colour = re.search(r"\b(red|blue|white)\b", t)
-        return Objective("collect", colour[1] if colour else "any")
+        return Objective("collect", colour[1] if colour else "any", goo=goo)
     return Objective("unknown")
 
 
 def so_far(text: str) -> str:
     """"3/10" of "Defeat 10 Ladybugs. 3/10"."""
-    of = re.search(r"(\d+)\s*/\s*(\d+)", text or "")
-    return f"{of[1]}/{of[2]}" if of else ""
+    t = digits(text)
+    of, asked = re.search(r"(\d+)\s*/\s*(\d+)", t), re.search(r"\d+", t.split("/")[0])
+    if not of:
+        return ""
+    # Live, "5/10" was read as "5/110"; the number it starts with is easier to read.
+    return f"{of[1]}/{asked[0] if len(re.findall(r'[0-9]+', t)) > 2 else of[2]}"
 
 
-def amount(text: str, most: int) -> int | None:
-    """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20."""
-    # Windows reads "380,000,000" as "380.000.OOO".
-    t = re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
-               .replace("O", "0").replace("o", "0"), text or "")
-    of = re.search(r"(\d+)\s*/\s*(\d+)", t)
-    if of:
-        left = int(of[2]) - int(of[1])
-    else:
-        first = re.search(r"\d+", t)
-        left = int(first[0]) if first else 0
-    return min(left, most) if left > 0 else None
+def digits(text: str) -> str:
+    """With its numbers as digits only: Windows reads "380,000,000" as "380.000.OOO"."""
+    return re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
+                  .replace("O", "0").replace("o", "0"), text or "")
+
+
+def amount(text: str, part: float) -> int | None:
+    """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20. None
+    unless all of it agrees, also with the bar (``part``): what we feed is gone."""
+    t = digits(text)
+    asked, of = re.search(r"\d+", t), re.search(r"(\d+)\s*/\s*(\d+)", t)
+    if not asked or not of:
+        return None
+    fed, all_ = int(of[1]), int(of[2])
+    if int(asked[0]) != all_ or not 0 <= fed < all_ or abs(fed / all_ - part) > 0.05:
+        return None
+    return all_ - fed
 
 
 def colour_field(colour: str, bees: int) -> str:

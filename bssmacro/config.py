@@ -357,7 +357,9 @@ class QuestSettings:
     do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
     gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
     use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
+    buy_ant_passes: bool = False    # with no pass left, buy one for such a quest. Costs tickets
     feed_bees: bool = False         # feed the fruit a quest asks for. Uses your blueberries and strawberries
+    gumdrop_slot: int = 0           # hotbar slot with your gumdrops, used every 5 seconds while a quest wants goo. 0: don't use any
     read_minutes: float = 5.0       # how often to read the quest log
     visit_minutes: int = 20         # how often to visit the givers when the quest log isn't read
     # Higher goes first.

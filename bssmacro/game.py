@@ -117,6 +117,9 @@ class Game:
     quest_field: str | None = None
     quest_timers: set[str] = field(default_factory=set)
     quest_log: object = None            # what reads the log (LogReader), once it has
+    quest_waits: str = ""               # what holds the quests up, if anything (see quests.held_up)
+    unfed: set[str] = field(default_factory=set)    # fruit that we couldn't feed when last tried
+    no_ant_pass: bool = False           # the Ant Challenge said so when last asked
     quest_pace: dict[str, str] = field(default_factory=dict)    # finished since we started, by giver
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]

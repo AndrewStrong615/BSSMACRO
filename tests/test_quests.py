@@ -61,6 +61,13 @@ def test_every_quest_we_know_can_be_done():
                     or ask.do == "kill" and ask.what in {*questdata.constants.MOB_COOLDOWNS, "all"}
 
 
+@pytest.mark.parametrize("text,said", [
+    ("Defeat 10 Rhino Beetles. 4/10", "4/10"), ("Defeat 10 Rhino Beetles. 5/110", "5/10"),
+    ("3/10", "3/10"), ("Defeat 10 Rhino Beetles. Complete!", "")])
+def test_how_many_bugs_so_far(text, said):
+    assert questdata.so_far(text) == said
+
+
 def test_brown_bears_names_say_the_fields():
     asks = questdata.from_name("brown_bear", "blue-mount-bluf")
     assert [a.what for a in asks] == ["blue", "mountain top", "blue flower"]
@@ -82,11 +89,14 @@ def test_bars_are_understood_by_their_words(text, do, what):
     assert (ask.do, ask.what) == (do, what)
 
 
-@pytest.mark.parametrize("text,left", [("Feed 25 Blueberries. 5/25", 20), ("Feed 25 Blueberries", 25),
-                                       ("Feed 2,500 Blueberries", 100), ("Feed Blueberries", None),
-                                       ("Feed 1.OOO Strawberries. 98O/1.OOO", 20)])
-def test_how_much_to_feed(text, left):
-    assert questdata.amount(text, 100) == left
+@pytest.mark.parametrize("text,part,left", [
+    ("Feed 25 Blueberries to your bees. 5/25", 0.2, 20), ("Feed 25 Blueberries. 0/25", 0, 25),
+    ("Feed 1.OOO Strawberries. 98O/1.OOO", 0.98, 20), ("Feed 2,500 Blueberries. 0/2,500", 0, 2500),
+    # Something in it was misread, or can't be read: better none than too many.
+    ("Feed 25 Blueberries", 0, None), ("Feed Blueberries. 5/25", 0.2, None),
+    ("Feed 26 Blueberries. 5/25", 0.2, None), ("Feed 25 Blueberries. 5/25", 0.6, None)])
+def test_how_much_to_feed(text, part, left):
+    assert questdata.amount(text, part) == left
 
 
 # ------------------------------------------------------------ a pretend log
@@ -135,8 +145,10 @@ class Log(Window):
         frame[170:LOW, :306] = SKY
         y = 0
         for title, bars in self.entries:
-            frame[self._inside(y, 40 + 50 * len(bars)), :306] = questlog.BLUE
-            self._box(frame, y, 30, questlog.TITLE, title, slice(0, 306))
+            colours = (questlog.EVENT_LOG, questlog.EVENT_TITLE) if questdata.of_an_event(title) \
+                else (questlog.BLUE, questlog.TITLE)
+            frame[self._inside(y, 40 + 50 * len(bars)), :306] = colours[0]
+            self._box(frame, y, 30, colours[1], title, slice(0, 306))
             y += 40
             for i, bar in enumerate(bars):
                 colour = DONE[self.looks % 3] if bar == "done" else RED
@@ -200,6 +212,18 @@ def test_a_look_at_the_real_log():
     assert questlog.words(new, questlog.entries(new)[0]).shape[1] < 240     # only the words
     parts = [bar.part for e in questlog.entries(new) for bar in e.bars if not bar.done]
     assert parts == pytest.approx([6.46 / 39, 0, 1 / 5, 25 / 50], abs=0.03)     # as they say
+
+
+def test_the_log_in_beesmas():
+    """Live, Dec 26: an "Always Pin" box over the first quest, and Beesmas quests in red
+    with green titles. All of it went unseen, and with it Bucko Bee's quest below them."""
+    top, below = real("beesmas_top"), real("beesmas")
+    assert questlog.shows(top) and questlog.shows(below)
+    assert [(e.top, len(e.bars)) for e in questlog.entries(top)] == \
+        [(248, 1), (348, 7), (748, 9), (1248, 3)]
+    assert [(e.top, len(e.bars)) for e in questlog.entries(below)] == [(625, 8), (1075, 6)]
+    assert [bar.done for bar in questlog.entries(top)[1].bars] == [False] * 3 + [True] * 2 + [False] * 2
+    assert not questlog.same_place(top, below) and questlog.same_place(top, top)
 
 
 def test_the_real_quests_ask_what_their_bars_say():
@@ -286,6 +310,13 @@ def test_the_real_log_moved_or_didnt():
     assert not questlog.same_place(end, np.roll(end, -100, axis=0))
 
 
+def test_beesmas_quests_dont_hide_the_usual_ones_below(make_game):
+    log = Log(make_game, [(f"Robo Bear's Beesmas Feast {i}", ["done"] * 9) for i in range(4)]
+              + [("Bucko Bee: Bombard", ["red", "begun", "red", "red"])], log_config("bucko_bee"))
+    quests.QuestLogTask().run(log.game)
+    assert log.game.quests["bucko_bee"].name == "bombard" and not log.open
+
+
 def test_titles_are_read_only_once(make_game):
     log, reader = Log(make_game, MANY), quests.LogReader()
     reader.read(log.game, ["bucko_bee"])
@@ -313,6 +344,35 @@ def test_an_events_quest_doesnt_hide_the_usual_one(make_game, clock, visits):
     log.entries = [(event, ["done"] * 4), ("Polar Bear: Trail Mix", ["red", "done"])]
     reader.run(game)
     assert game.quest_field == "sunflower" and polar.due(game)      # now the other way round
+
+
+def test_after_the_first_time_only_our_quest_is_looked_for(make_game, clock, visits):
+    """Live, Dec 26: every reading took half a minute or more, most of it for an event's
+    quest with nothing in it we can do."""
+    event = "Bucko Bee's Snow Machine"
+    log = Log(make_game, [*LONG, (event, ["red"] * 3)], log_config("bucko_bee"),
+              {(event, i): "Obtain 5 Stickers." for i in range(3)})
+    game, reader = routes(log.game, "quest_bucko_bee"), quests.QuestLogTask()
+
+    def run():
+        reads, began = log.reads, game.control.now()
+        clock.t += 1
+        reader.run(game)
+        return log.reads - reads, game.control.now() - began
+    first = run()
+    assert len(game.quests) == 2
+    reads, seconds = run()
+    assert reads == 0 and seconds < first[1] / 3 and len(game.quests) == 2
+    # Handed in, and the next one is somewhere else in the log.
+    log.entries = [e for e in log.entries if not e[0].startswith("Bucko Bee:")]
+    log.entries.append(("Bucko Bee: Skirmish", ["red", "red"]))
+    log.words["Bucko Bee: Skirmish", 1] = "Defeat 8 Rhino Beetles. 0/8"
+    game.state.mark("quest:bucko_bee")
+    reads, seconds = run()
+    assert game.quests["bucko_bee"].name == "skirmish" and reads <= 3
+    log.entries.pop()                       # none any more: that takes a look at all of it
+    run()
+    assert "bucko_bee" not in game.quests and any(q.extra for q in game.quests.values())
 
 
 def test_petals_dont_hold_up_the_other_quests(make_game):
@@ -347,9 +407,9 @@ def test_a_log_that_looks_different_is_not_an_empty_one(make_game, monkeypatch):
 def test_says_how_many_bugs_it_got(make_game):
     title = "Polar Bear: Ladybug Poppers"
     log = Log(make_game, [(title, ["done", "begun"])],
-              words={(title, 1): "Defeat 10 Ladybugs. 3/10"})
+              words={(title, 1): "Defeat 10 Ladybugs. 7/110"})     # misread; the bar isn't
     quest = quests.LogReader().read(log.game, ["polar_bear"])["polar_bear"]
-    assert [str(o) for o in quest.left("kill")] == ["defeat ladybug (3/10)"]
+    assert [str(o) for o in quest.left("kill")] == ["defeat ladybug (7/10)"]
 
 
 def test_no_words_no_quests(make_game):
@@ -410,10 +470,10 @@ def test_bugs_and_boosters_only_for_as_long_as_a_quest_wants_them(make_game):
     assert not bugs.enabled(game) and not booster.enabled(game)
 
 
-def test_items_are_only_used_if_switched_on(make_game):
+def test_items_are_only_used_if_switched_on(make_game, clock):
     title = "Bucko Bee: Picnic"
     log = Log(make_game, [(title, ["done", "done", "red", "red", "red"])], log_config("bucko_bee"),
-              words={(title, 2): "Feed 25 Blueberries to your bees. 5/25"})
+              words={(title, 2): "Feed 25 Blueberries to your bees. 0/25"})
     game, ants = routes(log.game, "dispenser_ant pass dispenser"), \
         collect.AntPassTask("ant pass dispenser")
     reader, feed = quests.QuestLogTask(), quests.FeedTask("blueberry")
@@ -427,8 +487,19 @@ def test_items_are_only_used_if_switched_on(make_game):
     monkey.setattr(quests.menus, "feed", lambda game, name, many: fed.append((name, many)) or True)
     feed.run(game)
     monkey.undo()
-    assert fed == [("Blueberry", 20)] and not feed.due(game) and reader.due(game)
+    assert fed == [("Blueberry", 25)] and not feed.due(game) and reader.due(game)
     assert game.stats.counters["feed blueberry"] == 1
+    clock.t += 1
+    reader.run(game)
+    assert not feed.due(game)                   # they didn't count: no more for now
+    log.words[title, 2] = "Feed 25 Blueberries to your bees. 1/25"
+    clock.t += 1
+    reader.run(game)
+    assert feed.due(game)                       # only those still to go
+    log.words[title, 2] = "Feed 25 Blueberries to your bees."
+    clock.t += feed.AGAIN
+    reader.run(game)
+    assert not feed.due(game)                   # nobody knows how many
 
 
 def test_says_what_a_quest_cant_be_finished_without(make_game, caplog):
@@ -538,7 +609,7 @@ def test_a_look_is_quicker_than_reading_it_all(make_game):
     trip.look_at_quests()
     look = game.control.now() - began
     began = game.control.now()
-    reader.run(game)
+    reader.reader.read(game, ["bucko_bee"])
     assert 2.5 * look < game.control.now() - began
 
 
@@ -594,12 +665,50 @@ def test_ants_for_a_quest_come_back_soon_but_not_without_a_pass(make_game, clock
     ants, passes = collect.AntPassTask("ant pass dispenser"), [True, False]
     ants.challenge = lambda game: passes.pop(0)
     ants.after(game, "full")
-    assert not ants.enabled(game)
-    clock.t += ants.NEXT_FIGHT
+    clock.t += 1
+    assert not ants.enabled(game)               # first see in the log how many are left
+    game.state.mark(quests.QuestLogTask.KEY)
     assert ants.enabled(game) and ants.due(game)
     ants.after(game, "none")
-    clock.t += ants.NEXT_FIGHT
+    clock.t += ants.NEXT_TRY
+    game.state.mark(quests.QuestLogTask.KEY)
     assert not ants.enabled(game)
+
+
+def test_no_more_passes_for_fights_that_dont_count(make_game, clock):
+    game = routes(make_game(), "dispenser_ant pass dispenser")
+    game.quest_timers = {"quest ants"}
+    ask = Objective("ants")
+    game.quests = {"bucko_bee": Quest("bucko_bee", "bombard", [ask])}
+    ants = collect.AntPassTask("ant pass dispenser")
+    ants.challenge = lambda game: True
+
+    def fight():
+        ants.after(game, "cooldown")
+        clock.t += 1
+        game.state.mark(quests.QuestLogTask.KEY)
+        return ants.enabled(game)
+
+    assert fight()
+    ask.part = 0.4
+    assert fight() and not fight()
+    clock.t += ants.NEXT_PASS
+    assert ants.enabled(game)
+
+
+@pytest.mark.parametrize("slot, name, used", [(0, "Goo", 0), (3, "Goo", 3), (3, "Pollen", 0)])
+def test_gumdrops_every_five_seconds_for_goo(make_game, clock, slot, name, used):
+    cfg = log_config("bucko_bee", gumdrop_slot=slot)
+    game = routes(Log(make_game, [(f"Bucko Bee: {name}", ["red"])], cfg).game, "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    keys, press = [], game.inp.press
+    game.inp.press = lambda key, **k: (keys.append(key), press(key, **k))
+    for _ in range(14):
+        quests.use_gumdrops(game, "pine tree")
+        clock.t += 1
+    assert keys == [str(slot)] * used and game.stats.counters["gumdrops used"] == used
+    quests.use_gumdrops(game, "sunflower")      # no blue goo there
+    assert len(keys) == used
 
 
 # ----------------------------------------------------------------- handing in
@@ -608,7 +717,9 @@ def visits(monkeypatch):
     """Which givers were visited; each has something to say."""
     seen = []
     monkeypatch.setattr(quests, "arrive", lambda game, route, who: seen.append(who) or "ready")
-    monkeypatch.setattr(quests, "wait_for_prompt", lambda game: False)
+    monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
+    monkeypatch.setattr(quests, "press_e", lambda *_: None)
+    monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
     return seen
 
 
@@ -641,6 +752,50 @@ def test_a_giver_with_nothing_new_is_asked_again_later(make_game, clock, visits)
     assert not riley.due(game)
     clock.t += quests.NOTHING_NEW
     assert riley.due(game)
+
+
+def test_a_giver_who_said_nothing_is_tried_again_soon(make_game, clock, visits, monkeypatch):
+    log = Log(make_game, [("Sun Bear: x", ["red"])], log_config("bucko_bee", read_minutes=1e6))
+    game = routes(log.game, "quest_bucko_bee")
+    quests.QuestLogTask().run(game)
+    bucko = quests.QuestTask("bucko_bee")
+    monkeypatch.setattr(quests.menus, "talk", lambda game: 0)
+    for _ in range(3):
+        bucko.run(game)
+        clock.t += quests.MISSED_AGAIN + 1
+        assert bucko.due(game) and bucko.interrupts(game)
+    bucko.run(game)
+    clock.t += quests.MISSED_AGAIN + 1
+    assert not bucko.due(game)
+
+
+def test_says_what_holds_a_quest_up_and_gathers_on(make_game, caplog):
+    cfg = log_config("bucko_bee")
+    log = Log(make_game, [("Bucko Bee: Picnic", ["done", "red", "red", "done", "done"])], cfg)
+    game, reader = routes(log.game, "hive_to_pine tree"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.quest_field == "pine tree" and not game.quest_waits     # still something to do
+    log.entries = [("Bucko Bee: Picnic", ["done", "done", "red", "done", "done"])]
+    reader.run(game)
+    assert game.quest_field is None
+    assert game.quest_waits == "fruit for the bees for Bucko Bee's Picnic"
+    assert "Gathering in your own field until then" in caplog.text
+    log.entries = [("Bucko Bee: Bombard", ["done", "done", "red", "red"])]
+    cfg.quests.use_ant_passes, game.no_ant_pass = True, True
+    reader.run(game)
+    assert game.quest_waits == "an ant pass for Bucko Bee's Bombard"
+    game.no_ant_pass = False
+    reader.run(game)
+    assert not game.quest_waits
+
+
+def test_stocks_up_on_free_ant_passes_for_bucko(make_game):
+    game = routes(make_game(), "dispenser_ant pass dispenser")
+    ants = collect.AntPassTask("ant pass dispenser")
+    game.cfg.quests.bucko_bee = True
+    assert not ants.enabled(game)
+    game.cfg.quests.use_ant_passes = True
+    assert ants.enabled(game) and ants.due(game) and not ants.interrupts(game)
 
 
 def test_black_bear_gets_his_hour(make_game, clock, visits):

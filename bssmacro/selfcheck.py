@@ -96,8 +96,13 @@ def reading() -> str:
     if not ocr.available():
         return "only on Windows"
     text = ocr.read_text(_text_picture(), timeout=60)
+    start = time.monotonic()        # the first one starts the reader, which then stays open
+    again = ocr.read_text(_text_picture(), timeout=60)
+    took = time.monotonic() - start
+    if again != text:
+        raise RuntimeError(f'read "{text}", then "{again}"')
     # Windows without a language to read in: the macro carries on without the text.
-    return f'read "{text}"' if text else "nothing read (Windows may lack its text reader)"
+    return f'read "{text}", again in {took:.2f} s' if text else "nothing read (Windows may lack its text reader)"
 
 
 def window() -> str:

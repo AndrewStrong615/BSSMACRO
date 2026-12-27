@@ -211,6 +211,35 @@ def test_ant_challenge_after_the_pass(make_game, monkeypatch):
     assert not game.inp.mouse_held and not game.inp.held
 
 
+@pytest.mark.parametrize("buying", [True, False])
+def test_buys_a_pass_for_a_quest_only_if_switched_on(make_game, buying):
+    class Ants(Stop):
+        """The dispenser on cooldown and the challenge without a pass; six tiles left and
+        ten back the shop, where E gets one."""
+        def pressed(self, key):
+            if key == "e" and self.ready:
+                self.sold = True
+            super().pressed(key)
+            if key == "a":
+                self.ready = not getattr(self, "sold", False)
+            elif key == "w" and getattr(self, "sold", False):
+                self.ready = True
+
+    cfg = Config()
+    cfg.quests.use_ant_passes, cfg.quests.buy_ant_passes = True, buying
+    ants = Ants(make_game, cfg, ready=False, note="none")
+    game = ants.game
+    game.quest_timers = {"quest ants"}
+    task = collect.AntPassTask("ant pass dispenser")
+    walked, walk = [], game.walk_steps
+    game.walk_steps = lambda steps: (walked.extend(steps), walk(steps))
+    if buying:
+        assert task.buy(game) and game.stats.counters["ant passes bought"] == 1
+        assert walked == [("a", 6), ("sa", 10), ("wd", 10), ("d", 6)]       # and back again
+        game.quest_timers = set()
+    assert not task.buy(game)
+
+
 # ----------------------------------------------------------------- boosters
 def test_a_missed_booster_is_tried_again_soon(make_game, clock):
     game = with_route(Stop(make_game, ready=False).game, "booster_blue field booster")

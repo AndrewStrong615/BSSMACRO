@@ -19,7 +19,7 @@ from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
-from .quests import GATHERED, QuestWatch
+from .quests import GATHERED, QuestWatch, use_gumdrops
 from .system import convert_due, use_due_gather_buffs
 
 if TYPE_CHECKING:
@@ -104,6 +104,7 @@ class GatherTrip:
             return
         self._last_check = now
         use_due_gather_buffs(g)
+        use_gumdrops(g, self.slot.name)
         if self.elapsed() >= self.slot.gather_minutes * 60:
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
@@ -234,7 +235,8 @@ class GatherTask(Task):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})")
+        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})"
+                    + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         # A slightly higher camera keeps the saturator in view round the
