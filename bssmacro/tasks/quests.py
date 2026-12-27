@@ -13,6 +13,8 @@ visited every ``visit_minutes``: that still hands in what got done on the way.
 from __future__ import annotations
 
 import logging
+from collections import Counter
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -31,14 +33,16 @@ log = logging.getLogger(__name__)
 SCROLL_AT = (30, 221)       # where Natro puts the mouse to scroll the log
 SCROLL_ALSO_AT = (200, 300)
 SCREENS = 60                # more than any log has
+READ_ALL = 30 * 60          # s between two times that we read all of the log, if less will do
 STUCK = 3                   # tries to scroll on before we call it the end of the log
 TALLEST = 350               # rows of the longest quest: a title and six bars
 CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro; 100 live)
 NOTHING_NEW = 30 * 60       # s until we ask a giver again who had no new quest
-MISSED_AGAIN = 10 * 60
-FEED_MOST = 100             # Natro always feeds a hundred
+MISSED_AGAIN, MISSED_OFTEN = 3 * 60, 10 * 60     # s until we try one again we couldn't talk to
+FEED_MOST = 100             # at a time; Natro always feeds a hundred
 ALL_BUGS = ("ladybug", "rhino beetle")      # for "Defeat ... Mobs" (Natro)
 SOON_BACK = 600             # s: bugs that are back this soon can wait for the pollen
+GUMDROP, GUMDROP_EVERY = "quest gumdrop", 5     # its timer, and s between two
 GATHERED = "quest gather"   # the timer of the last trip to a field that added to a quest
 
 
@@ -63,7 +67,17 @@ class LogReader:
 
     def __init__(self) -> None:
         self._titles: list[tuple[np.ndarray, str]] = []
+        # What a bar asks where only its words say, and of how many bugs:
+        # by (giver, quest, which bar). That doesn't change either.
+        self._asks: dict[tuple[str, str, int], Objective] = {}
+        self._bugs: dict[tuple[str, str, int], int] = {}
         self._at = SCROLL_AT
+
+    def forget(self, giver: str) -> None:
+        """Their next quest may have the same name and ask something else."""
+        for known in (self._asks, self._bugs):
+            for key in [key for key in known if key[0] == giver]:
+                del known[key]
 
     def read(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
         """Our quests, or None if the log couldn't be read: by giver the one they
@@ -72,6 +86,37 @@ class LogReader:
             return None
         try:
             return self._leaf_through(game, set(givers))
+        finally:
+            menus.close_menus(game)
+
+    def find(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
+        """The usual quests of these givers, from where the log opens, which is where it
+        was left. None if one isn't there; then read all of it."""
+        found: dict[str, Quest] = {}
+        if not menus.open_menu(game, "questlog"):
+            return None
+        try:
+            frame = game.grab()
+            if not questlog.shows(frame):
+                return None
+            for way in (-1, 1):
+                for _ in range(SCREENS):
+                    shown = questlog.entries(frame)
+                    for i, (entry, text) in enumerate(
+                            zip(shown, self._read_titles(game, frame, shown))):
+                        title = questdata.read_title(text)
+                        if title is None or title[0] not in givers or title[0] in found \
+                                or questdata.of_an_event(text):
+                            continue
+                        quest = self._quest(game, frame, entry, *title, whole=i + 1 < len(shown))
+                        if quest:
+                            found[quest.giver] = quest
+                    if len(found) == len(givers):
+                        return found
+                    before, frame = frame, self._scroll(game, way * self._step(game))
+                    if questlog.same_place(before, frame):
+                        break
+            return None
         finally:
             menus.close_menus(game)
 
@@ -104,10 +149,10 @@ class LogReader:
             for quest in quests:
                 if (quest.giver, quest.name) != title or len(entry.bars) != len(quest.objectives):
                     continue
-                for ask, bar in zip(quest.objectives, entry.bars):
-                    if ask.do == "kill" and not bar.done and bar.part != ask.part:
-                        ask.so_far = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+                for i, (ask, bar) in enumerate(zip(quest.objectives, entry.bars)):
                     ask.done, ask.part = bar.done, bar.part
+                    if ask.do == "kill" and not bar.done:
+                        ask.so_far = self._so_far(game, frame, bar, (*title, i))
                 found = found or quest is quests[0]
         return found
 
@@ -150,6 +195,7 @@ class LogReader:
             log.warning("Didn't get to the end of the quest log.")
         if not titles:
             log.warning("Couldn't read any quest in the log.")
+            game._save_debug_frame(frame, "quest_log")
             return None
         cut = {title: seen for title, seen in cut.items() if title not in quests}
         for title, (picture, entry, text) in cut.items():
@@ -244,23 +290,45 @@ class LogReader:
                 return lines
         return [" ".join(game.read_text(crop).split()) for crop in crops]
 
-    @staticmethod
-    def _quest(game: "Game", frame: np.ndarray, entry: questlog.Entry, giver: str, name: str,
+    def _so_far(self, game: "Game", frame: np.ndarray, bar: questlog.Bar, key: tuple) -> str:
+        """"3/10" bugs, by how full the bar is: of how many is read only once."""
+        if key not in self._bugs:
+            of = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+            self._bugs[key] = int(of.split("/")[1]) if of else 0
+        many = self._bugs[key]
+        return f"{round(bar.part * many)}/{many}" if many else ""
+
+    def _what(self, game: "Game", frame: np.ndarray, bar: questlog.Bar, key: tuple) -> Objective:
+        """What a bar asks, by its words."""
+        if bar.done:
+            return Objective("unknown")
+        if key not in self._asks:
+            text = game.read_text(questlog.words(frame, bar))
+            if not text:
+                return Objective("unknown")
+            self._asks[key] = questdata.from_words(text)
+        return replace(self._asks[key])
+
+    def _quest(self, game: "Game", frame: np.ndarray, entry: questlog.Entry, giver: str, name: str,
                whole: bool) -> Quest | None:
         """The quest, or None if it isn't all in view yet, or shows no bars."""
         asks = questdata.from_name(giver, name)
         if asks is None or len(asks) != len(entry.bars):
             if not whole or not entry.bars:
                 return None
-            log.info("Reading what '%s' asks.", name)
-            asks = [Objective("unknown") if bar.done else questdata.from_words(
-                game.read_text(questlog.words(frame, bar))) for bar in entry.bars]
-        for ask, bar in zip(asks, entry.bars):
+            if (giver, name) not in {key[:2] for key in self._asks}:
+                log.info("Reading what '%s' asks.", name)
+            asks = [self._what(game, frame, bar, (giver, name, i))
+                    for i, bar in enumerate(entry.bars)]
+        for i, (ask, bar) in enumerate(zip(asks, entry.bars)):
             ask.done, ask.part = bar.done, bar.part
             if ask.do == "feed" and not bar.done:
-                ask.count = questdata.amount(game.read_text(questlog.words(frame, bar)), FEED_MOST)
+                ask.count = questdata.amount(game.read_text(questlog.words(frame, bar)), bar.part)
+                if ask.count is None:
+                    log.warning("Couldn't read how many %s '%s' still asks for, so it feeds none "
+                                "for now.", ask.what, name)
             if ask.do == "kill" and not bar.done:
-                ask.so_far = questdata.so_far(game.read_text(questlog.words(frame, bar)))
+                ask.so_far = self._so_far(game, frame, bar, (giver, name, i))
         return Quest(giver, name, asks)
 
 
@@ -295,6 +363,24 @@ def switched_off(cfg, quest: Quest) -> str:
     return " and ".join(needs)
 
 
+def held_up(game: "Game") -> str:
+    """What the first quest that nothing we do now adds to waits for: "fruit for the
+    bees for Bucko Bee's Picnic". Its giver has no other until then."""
+    for quest in in_order(game, game.quests):
+        needs = [switched_off(game.cfg, quest)] \
+            + ["an ant pass"] * bool(game.no_ant_pass and game.cfg.quests.use_ant_passes
+                                     and quest.left("ants")) \
+            + [f"{ask.what} to be fed, which didn't work" for ask in quest.left("feed")
+               if game.cfg.quests.feed_bees and ask.what in game.unfed] \
+            + ["something the macro can't do"] * bool(quest.left("unknown"))
+        needs = [need for need in needs if need]
+        if needs and not quest.extra and not any(
+                quest.left(do) for do in ("collect", "petals", "kill", "boost")):
+            return f"{' and '.join(needs)} for {quest.giver.replace('_', ' ').title()}'s " \
+                   f"{quest.name.title()}"
+    return ""
+
+
 def _can_go(game: "Game", field: str) -> bool:
     return constants.FIELDS[field]["zone"] <= game.cfg.character.hive_bees \
         and reachable(game, f"hive_to_{field}")
@@ -320,6 +406,18 @@ def field_wanted(game: "Game", quests: list[Quest]) -> str | None:
     return None
 
 
+def use_gumdrops(game: "Game", field: str) -> None:
+    """In a field, while a quest wants goo from there: a gumdrop every 5 s, as
+    Revolution. They come out of our own bag, so only with a slot set for them."""
+    slot = game.cfg.quests.gumdrop_slot
+    if not slot or not game.state.ready(GUMDROP, GUMDROP_EVERY) or not any(
+            ask.goo for quest in in_order(game, game.quests) for ask in quest.left_in(field)):
+        return
+    game.inp.press(str(slot))
+    game.state.mark(GUMDROP)
+    game.stats.add("gumdrops used")
+
+
 def plan(game: "Game") -> None:
     """What to do next for the quests, by what we know of them."""
     have = in_order(game, game.quests)
@@ -329,6 +427,10 @@ def plan(game: "Game") -> None:
         log.info("Quests need pollen from %s: gathering there.", field) if field \
             else log.info("No quest needs a certain field now; back to your own.")
     game.quest_field = field
+    waits = held_up(game)
+    if waits and waits != game.quest_waits:
+        log.warning("Waiting for %s. Gathering in your own field until then.", waits)
+    game.quest_waits = waits
 
 
 def bugs_left(game: "Game") -> None:
@@ -413,6 +515,9 @@ class QuestLogTask(Task):
     def __init__(self) -> None:
         self.reader = LogReader()
         self.read = False       # since we started
+        self.all_read = float("-inf")       # when we last read the log from its top to its end
+        self.began: float | None = None     # when we first knew our quests
+        self.finished: Counter = Counter()  # quests handed in since then, by giver
 
     def enabled(self, game: "Game") -> bool:
         on = game.cfg.quests.do_quests and bool(switched_on(game))
@@ -431,7 +536,13 @@ class QuestLogTask(Task):
         game.status("Reading the quest log")
         givers, before = switched_on(game), game.quests or {}
         last_read = game.state.last(self.KEY)
-        game.quests, game.quest_log = self.reader.read(game, givers), self.reader
+        for giver in givers:
+            if game.state.last(f"quest:{giver}") > last_read:
+                self.reader.forget(giver)
+        found = self._quick(game, givers)
+        if found is None:
+            found, self.all_read = self.reader.read(game, givers), game.control.now()
+        game.quests, game.quest_log = found, self.reader
         game.state.mark(self.KEY)
         self.read = True
         if game.quests is None:
@@ -449,7 +560,32 @@ class QuestLogTask(Task):
             if old and old.finished and not quest.finished \
                     and game.state.last(f"quest:{quest.giver}") > last_read:
                 game.stats.add("quests finished")
+                self._count(game, quest.giver)
+        if self.began is None and game.quests is not None:
+            self.began = game.control.now()
         plan(game)
+
+    def _quick(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
+        """Only the givers' usual quests, unless an event's has something to do too.
+        Live, Dec 26: reading all of the log took 30 to 60 s, for one quest of Bucko Bee."""
+        if game.quests is None or game.control.now() - self.all_read >= READ_ALL:
+            return None
+        extras = {key: quest for key, quest in game.quests.items() if quest.extra}
+        if any(ask.do != "unknown" and not ask.done
+               for quest in extras.values() for ask in quest.objectives):
+            return None
+        found = self.reader.find(game, givers)
+        return None if found is None else found | extras
+
+    def _count(self, game: "Game", giver: str) -> None:
+        """How many a day that makes, if it goes on like this."""
+        self.finished[giver] += 1
+        many, hours = self.finished[giver], (game.control.now() - (self.began or 0.0)) / 3600
+        pace = f"{many} finished in {hours:.1f} hours"
+        if hours >= 0.5:
+            pace += f", {many / hours * 24:.0f} a day at this pace"
+        game.quest_pace[giver] = pace
+        log.info("%s: %s.", giver.replace("_", " ").title(), pace)
 
 
 class QuestTask(Task):
@@ -461,6 +597,7 @@ class QuestTask(Task):
         self.giver = giver
         self.name = f"quest: {giver.replace('_', ' ')}"
         self.visited = False        # and no new quest since
+        self.failed = 0             # visits in a row without a word
 
     @property
     def route(self) -> str:
@@ -487,15 +624,25 @@ class QuestTask(Task):
             wait = max(wait, NOTHING_NEW)
         return game.state.ready(self.key, wait)
 
+    def interrupts(self, game: "Game") -> bool:
+        """Out of a field of our own, not out of one that a quest wants."""
+        return game.quests is not None and game.quest_field is None
+
+    def _not_talked(self, game: "Game") -> None:
+        """Try again soon, not only when a giver without a new quest is asked again."""
+        self.failed += 1
+        if game.quests is not None:
+            wait = max(NOTHING_NEW, questdata.NEXT_QUEST.get(self.giver, 0))
+            again = MISSED_AGAIN if self.failed <= 3 else MISSED_OFTEN
+            game.state.mark(self.key, game.state.clock() - wait + again)
+
     def run(self, game: "Game") -> None:
         who = self.giver.replace("_", " ")
         self.visited = True
         found = arrive(game, self.route, who)
         game.state.mark(self.key)
         if found == "missed":
-            if game.quests is not None:
-                wait = max(NOTHING_NEW, questdata.NEXT_QUEST.get(self.giver, 0))
-                game.state.mark(self.key, game.state.clock() - wait + MISSED_AGAIN)
+            self._not_talked(game)
             return
         talks = 0
         # Twice, as Natro does: to hand in a finished quest, and for the next one.
@@ -512,12 +659,17 @@ class QuestTask(Task):
             else:
                 log.warning("Pressed E at %s, but no conversation started.", who)
         game.stats.add(f"quest visits {self.giver}" + ("" if talks else " (failed)"))
+        if talks:
+            self.failed = 0
+        else:
+            self._not_talked(game)
         menus.close_windows(game)
         game.reset_character()
 
 
 class FeedTask(Task):
-    """Feeds the bees the fruit a quest asks for, out of our own bag."""
+    """Feeds the bees the fruit a quest asks for, out of our own bag: exactly as many
+    as are still to go by the quest log (andrew, Dec 26), or none."""
 
     priority = 36
     AGAIN = 2 * 60 * 60         # there was none, or it didn't work
@@ -525,6 +677,7 @@ class FeedTask(Task):
     def __init__(self, fruit: str):
         self.fruit = fruit
         self.name = f"feed {fruit}"
+        self.last: int | None = None        # how many were to go when we last fed them
 
     @property
     def key(self) -> str:
@@ -534,15 +687,26 @@ class FeedTask(Task):
         return self.key in game.quest_timers
 
     def due(self, game: "Game") -> bool:
-        return game.state.ready(self.key, self.AGAIN)
+        left = self._left(game)
+        if not left or game.state.last(self.key) > game.state.last(QuestLogTask.KEY):
+            return False                # see in the log what the last ones did
+        return game.state.ready(self.key, self.AGAIN) or self.last not in (None, left)
+
+    def _left(self, game: "Game") -> int:
+        """How many the quests we do still ask for, where the log said so."""
+        return sum(ask.count or 0 for quest in in_order(game, game.quests)
+                   for ask in quest.left("feed") if ask.what == self.fruit)
 
     def run(self, game: "Game") -> None:
-        counts = [ask.count for quest in (game.quests or {}).values()
-                  for ask in quest.left("feed") if ask.what == self.fruit]
-        many = sum(count or FEED_MOST for count in counts)
+        left = self._left(game)
+        many = min(left, FEED_MOST)
         game.reset_character()          # in front of our hive
         game.status(f"Feeding the bees {many} {self.fruit}")
         fed = many > 0 and menus.feed(game, self.fruit.capitalize(), many)
         menus.close_windows(game)
         game.state.mark(self.key)
+        self.last = left if fed else None
+        (game.unfed.discard if fed else game.unfed.add)(self.fruit)
+        if fed:
+            log.info("Fed the bees %d %s; %d were to go.", many, self.fruit, left)
         game.stats.add(self.name + ("" if fed else " (failed)"))

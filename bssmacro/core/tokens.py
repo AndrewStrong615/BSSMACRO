@@ -30,6 +30,14 @@ from .vision import cv2, to_hsv
 
 log = logging.getLogger(__name__)
 
+# Seconds a token lies there before it fades: the wiki's times (Ability Tokens, Dec 2026), and
+# in our own films of Dec 22-23 boosts, links and the like are gone after 4 and honey after 8 to 10.
+# Bees and items can stretch them by up to 45%. "generic" is several kinds: frogs and balloons 4, pulses 12.
+LASTS = {"blue boost": 4.0, "red boost": 4.0, "focus": 4.0, "haste": 4.0, "bomb": 4.0, "token link": 4.0,
+         "inflate balloons": 4.0, "flame": 4.0, "generic": 8.0, "baby love": 8.0, "melody": 8.0, "inspire": 8.0,
+         "target practice": 8.0, "precise mark": 8.0, "honey": 10.0, "treat": 10.0}
+LASTS_ELSE = 8.0                # any other kind
+
 
 @dataclass
 class Token:

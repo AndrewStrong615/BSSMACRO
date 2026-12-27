@@ -44,7 +44,7 @@ RETIRED = {
     "AIGatherSettings": {"base_pattern", "max_detour", "max_detours_per_minute"},
     "TrainingSettings": {"tune_sizes", "tune_patterns"},
     "PlanterSettings": {"planters"},
-    "VicHopSettings": {"fight_seconds", "server_wait_seconds"},
+    "VicHopSettings": {"fight_seconds", "server_wait_seconds", "download_detector"},
     "QuestSettings": {"follow_quests", "gather_minutes"},
 }
 
@@ -357,7 +357,9 @@ class QuestSettings:
     do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
     gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
     use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
+    buy_ant_passes: bool = False    # with no pass left, buy one for such a quest. Costs tickets
     feed_bees: bool = False         # feed the fruit a quest asks for. Uses your blueberries and strawberries
+    gumdrop_slot: int = 0           # hotbar slot with your gumdrops, used every 5 seconds while a quest wants goo. 0: don't use any
     read_minutes: float = 5.0       # how often to read the quest log
     visit_minutes: int = 20         # how often to visit the givers when the quest log isn't read
     # Higher goes first.
@@ -374,9 +376,6 @@ class VicHopSettings:
     max_servers: int = 30           # servers to try, then back to everything else
     every_minutes: int = 60         # from the end of one hunt to the start of the next
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
-    # Get Fuzzy Macro's bee detector (11 MB) from their GitHub page. Without it we can't
-    # look below the ground and walk through the fields instead.
-    download_detector: bool = False
 
 
 @dataclass

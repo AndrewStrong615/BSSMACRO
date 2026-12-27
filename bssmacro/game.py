@@ -117,6 +117,10 @@ class Game:
     quest_field: str | None = None
     quest_timers: set[str] = field(default_factory=set)
     quest_log: object = None            # what reads the log (LogReader), once it has
+    quest_waits: str = ""               # what holds the quests up, if anything (see quests.held_up)
+    unfed: set[str] = field(default_factory=set)    # fruit that we couldn't feed when last tried
+    no_ant_pass: bool = False           # the Ant Challenge said so when last asked
+    quest_pace: dict[str, str] = field(default_factory=dict)    # finished since we started, by giver
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None
@@ -148,7 +152,7 @@ class Game:
         self.newest: tuple[float, np.ndarray | None] = 0.0, None    # last picture, and when
         self.at_hive = False
         self.current_field: str | None = None
-        self.last_convert = self.control.now()
+        self.last_convert = self.last_balloon = self.control.now()
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
         self._honey_seen: list[int] = []    # honey read while the balloon converted
         # Set by the scheduler: returns True when a higher-priority task
@@ -928,8 +932,9 @@ class Game:
         self.mover.walk_to(0, 0)
 
     # -------------------------------------------------------- converting
-    def convert(self) -> None:
-        """Make honey at the hive until the backpack is empty."""
+    def convert(self, balloon: bool = True) -> None:
+        """Make honey at the hive until the backpack is empty, and the balloon over
+        the hive too unless told to leave that for later: it keeps what's in it."""
         c = self.cfg.convert
         if not self.at_hive:
             self.reset_character()
@@ -973,10 +978,12 @@ class Game:
                 self.inp.press("e")
                 retried = True
                 last_change = self.control.now()
-        if c.convert_balloon and c.balloon_wait > 0:
+        if balloon and c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")
             self._convert_balloon(c.balloon_wait)
         self.last_convert = self.control.now()
+        if balloon:
+            self.last_balloon = self.last_convert
         self.stats.add("conversions")
         self.count_honey()
 

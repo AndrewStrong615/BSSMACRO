@@ -144,6 +144,8 @@ class VicHopTask(Task):
         start = game.control.now()
         hunting = 0.0
         has_hive = True
+        if AREAS["pepper"].bees <= game.cfg.character.hive_bees:
+            viciousbee.load()       # downloaded once; a night is too short to wait for that
         for n in range(game.cfg.vichop.max_servers + 1):
             if n:
                 if not self.hop(game):
@@ -278,7 +280,7 @@ class VicHopTask(Task):
         lock = shift_lock(game.grab())
         if lock is None:
             raise RouteError("no shift lock button; switch it on in Roblox's settings")
-        eyes = viciousbee.load(game.cfg.vichop.download_detector)
+        eyes = viciousbee.load()
         if eyes is None:
             raise RouteError("no detector")
         self._locked = lock

@@ -149,7 +149,7 @@ def test_rings_glow_at_night():
     ("pine tree", 914, 0.15, SLOW, "the same, over the top edge"),
     ("pine tree", 2003, 0.15, SLOW, "didn't see its haste, and the first steps were twice as long as it thought"),
     ("spider", 1003, 0.4, dict(beside=20.0), "lost its place in the first looks and walked round until it gave up"),
-    ("spider", 1002, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
+    ("spider", 1006, 0.4, dict(beside=20.0), "pushed against the field's side for 12 s and counted the steps"),
     ("spider", 1605, 0.25, dict(beside=20.0), "slid along its side, and looked for its place 100 studs on"),
     ("cactus", 2030, 0.3, dict(beside=20.0), "a blue field 90 studs off became ours after 13 s on cactus"),
     ("cactus", 2050, 0.3, dict(beside=20.0), "home moved into the field, and strawberry came within its size"),
@@ -320,3 +320,13 @@ def test_settles_where_the_way_home_starts():
     # fro over the spot at 45 studs a second and began the way home 7 studs off.
     score = sim.run_trip("mountain top", world=sim.World.live(), minutes=1.0, seed=906)
     assert not score.astray, score.story
+
+
+def test_each_kind_of_token_lasts_as_long_as_in_the_game():
+    p = land.LandField("pine tree", Config(), sim.World.live(tokens_per_minute=600.0), 1)
+    p.t += 60.0
+    p._drop_tokens()
+    lasts = {}
+    for d in p.drops:
+        lasts.setdefault(d.kind, set()).add(round(d.dies - d.born, 3))
+    assert lasts["token link"] == lasts["focus"] == {4.0} and lasts["honey"] == {10.0} and lasts["other"] == {4.0, 12.0}

@@ -9,7 +9,8 @@ changing, from yellowish to bluish and from pale to dark.
 
 The game's update of Dec 25 changed the log: titles got the giver's face on the
 left and a button on the right, and bars are round, a bit narrower and further
-to the left. Everything here works on both.
+to the left. Since Dec 26 there's an "Always Pin" box above the first quest, and
+Beesmas quests are red with green titles. Everything here works on all of them.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ TOP = 170                                   # below the menu's icons and the log
 UNDER = 80                                  # rows of the window below the log
 BLUE = np.array([150, 195, 222])            # the log itself (Natro's questbargap)
 TITLE = np.array([229, 240, 247])
+EVENT_LOG = np.array([208, 47, 29])         # the same two for a Beesmas quest
+EVENT_TITLE = np.array([59, 176, 88])
 EDGE = 5                                    # rows of a bar above its words
 LEAST, MOST = 12, 60                        # rows of a title or bar
 INK = 90                                    # the words are darker than this
@@ -53,6 +56,14 @@ def _near(rows: np.ndarray, colour: np.ndarray, off: int = 12) -> np.ndarray:
     return (np.abs(rows.astype(np.int16) - colour) <= off).all(axis=-1)
 
 
+def _log(rows: np.ndarray) -> np.ndarray:
+    return _near(rows, BLUE) | _near(rows, EVENT_LOG)
+
+
+def _title(rows: np.ndarray) -> np.ndarray:
+    return _near(rows, TITLE) | _near(rows, EVENT_TITLE)
+
+
 def _runs(rows: np.ndarray) -> list[tuple[int, int]]:
     """(first, last + 1) of every stretch of True, in rows of the window."""
     ends = np.flatnonzero(np.diff(np.r_[False, rows, False].astype(np.int8)))
@@ -60,18 +71,19 @@ def _runs(rows: np.ndarray) -> list[tuple[int, int]]:
 
 
 def _titles(frame: np.ndarray) -> list[tuple[int, int]]:
-    """(top, bottom) of the titles, from the top down. Next to the bars the log is
-    blue from one quest to the next: what isn't, is a title and the gap above it."""
+    """(top, bottom) of the titles, from the top down. Next to the bars the log has one
+    colour from one quest to the next: what hasn't, is a title and what's above it, a
+    gap or the top of the log."""
     side = frame[TOP:frame.shape[0] - UNDER, SIDE, :3]
-    pale = _near(side, TITLE).mean(axis=1) > 0.9
+    pale = _title(side).mean(axis=1) > 0.9
     out = []
-    for top, bottom in _runs(_near(side, BLUE).mean(axis=1) <= 0.9):
-        titles = [run for run in _runs(pale) if top <= run[0] < min(bottom, top + MOST)
-                  and run[1] - run[0] >= LEAST]
+    for top, bottom in _runs(_log(side).mean(axis=1) <= 0.9):
+        titles = [run for run in _runs(pale) if top <= run[0] < bottom
+                  and (run[0] < top + MOST or run[1] == bottom) and run[1] - run[0] >= LEAST]
         if titles:
             out.append(titles[0])
         elif LEAST < bottom - top <= MOST:
-            out.append((top, bottom))       # Beesmas quests have titles in other colours
+            out.append((top, bottom))       # a title in a colour we don't know
     return out
 
 
@@ -80,8 +92,8 @@ def entries(frame: np.ndarray) -> list[Entry]:
     icons or the log's lower edge doesn't count."""
     titles = _titles(frame)
     out = [Entry(top, bottom) for top, bottom in titles]
-    blue = _near(frame[TOP:, END, :3], BLUE).mean(axis=1) > 0.9
-    for top, bottom in _runs(~blue):
+    between = _log(frame[TOP:, END, :3]).mean(axis=1) > 0.9
+    for top, bottom in _runs(~between):
         above = [e for e in out if e.bottom < top]
         if not above or not LEAST <= bottom - top <= MOST or \
                 any(top < e.bottom and bottom > e.top for e in out):
@@ -92,7 +104,7 @@ def entries(frame: np.ndarray) -> list[Entry]:
             done = bool(green > red + 40)
             above[-1].bars.append(Bar(top, bottom, done, 1.0 if done else _part(frame, top)))
     return [e for e in out if e.top > TOP
-            and _near(frame[e.bottom:e.bottom + 1, SIDE, :3], BLUE).any()]
+            and _log(frame[e.bottom:e.bottom + 1, SIDE, :3]).any()]
 
 
 def _part(frame: np.ndarray, top: int) -> float:
@@ -102,15 +114,15 @@ def _part(frame: np.ndarray, top: int) -> float:
 
 
 def shows(frame: np.ndarray) -> bool:
-    """Whether the log's own blue is there, with or without quests."""
-    return bool((_near(frame[TOP:, PANEL, :3], BLUE).mean(axis=1) > 0.9).sum() >= LEAST)
+    """Whether the log's own colour is there, with or without quests."""
+    return bool((_log(frame[TOP:, PANEL, :3]).mean(axis=1) > 0.9).sum() >= LEAST)
 
 
 def _ink(frame: np.ndarray) -> np.ndarray:
     """Where the words are; not in the gaps, where a dark night would pass for some."""
     rows = frame[TOP:frame.shape[0] - UNDER, :, :3]
     side = rows[:, SIDE]
-    ours = (_near(side, BLUE) | _near(side, TITLE)).all(axis=1)
+    ours = (_log(side) | _title(side)).all(axis=1)
     return (rows[:, PANEL] < INK).all(axis=-1) & ours[:, None]
 
 
@@ -125,6 +137,6 @@ def words(frame: np.ndarray, box: Entry | Bar) -> np.ndarray:
     """The part of the picture to read a title or a bar from."""
     if isinstance(box, Entry):
         middle = (box.top + box.bottom) // 2
-        if not _near(frame[middle - 2:middle + 2, BUTTON, :3], TITLE).any():
+        if not _title(frame[middle - 2:middle + 2, BUTTON, :3]).any():
             return frame[box.top:box.bottom, 44:280]    # without the face and the button
     return frame[box.top:box.bottom, 9:304]

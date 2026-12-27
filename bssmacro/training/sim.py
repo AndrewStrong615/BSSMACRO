@@ -15,9 +15,10 @@ on the four things andrew asks of the AI:
 4. **in bounds**: time spent off the field, and walking into walls.
 
 The pretend game is a guess wherever the real one hasn't been measured: how
-often tokens drop, how long they last and how close counts as touching are
-the fields of :class:`World`. Use it to compare two versions of the code or
-two settings, not to predict the score in the real game.
+often tokens drop and how close counts as touching are the fields of
+:class:`World`. (How long they last is known: ``LASTS`` in core/tokens.py.)
+Use it to compare two versions of the code or two settings, not to predict
+the score in the real game.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ from ..core.control import Control
 from ..core.input import FakeInput
 from ..core.routes import RouteBook
 from ..core.screen import FakeScreen
-from ..core.tokens import Token, TokenDetector, priorities_for
+from ..core.tokens import LASTS, LASTS_ELSE, Token, TokenDetector, priorities_for
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ class World:
 
     tokens_per_minute: float = 40.0
     token_life: tuple[float, float] = (6.0, 14.0)
+    fades: float = 0.0              # above 0: each kind lasts as in core/tokens.py, times this
     token_spread: float = 10.0      # how far from the player bees drop them (std dev)
     touch: float = 2.5              # tokens this close are picked up
     recall: float = 0.8             # chance the finder reports a token on one look
@@ -113,7 +115,7 @@ class World:
     def live(cls, **changes) -> "World":
         """As close to the live rounds of Dec 22 as we know how."""
         return dataclasses.replace(
-            cls(land=True, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
+            cls(land=True, fades=1.0, tokens_per_minute=90.0, recall=0.7, false_per_look=0.3, look_seconds=0.12,
                 grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
                 key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1,
                 ring_throw=22.0, ring_apart=22.0, ring_gap=0.25, ring_hidden=0.25), **changes)
@@ -363,7 +365,12 @@ class PretendField(TokenDetector):
             z = self.z + rng.gauss(0, world.token_spread)
             if self.on_field(x, z):
                 kind = rng.choices(list(self.DROPS), self.DROPS.values())[0]
-                self.drops.append(_Drop(x, z, kind, self.t, self.t + rng.uniform(*world.token_life)))
+                life = rng.uniform(*world.token_life)
+                if world.fades:
+                    low, high = world.token_life
+                    life = world.fades * (LASTS.get(kind, LASTS_ELSE) if kind != "other"
+                                          else 4.0 if life < (low + high) / 2 else 12.0)
+                self.drops.append(_Drop(x, z, kind, self.t, self.t + life))
 
     # ------------------------------------------------------- the screen
     def _paint(self, seed: int) -> np.ndarray:

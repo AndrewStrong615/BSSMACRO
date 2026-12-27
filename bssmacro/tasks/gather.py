@@ -19,7 +19,7 @@ from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
-from .quests import GATHERED, QuestWatch
+from .quests import GATHERED, QuestWatch, use_gumdrops
 from .system import convert_due, use_due_gather_buffs
 
 if TYPE_CHECKING:
@@ -104,6 +104,7 @@ class GatherTrip:
             return
         self._last_check = now
         use_due_gather_buffs(g)
+        use_gumdrops(g, self.slot.name)
         if self.elapsed() >= self.slot.gather_minutes * 60:
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
@@ -234,7 +235,8 @@ class GatherTask(Task):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})")
+        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})"
+                    + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         # A slightly higher camera keeps the saturator in view round the
@@ -341,7 +343,10 @@ class GatherTask(Task):
             game.mover.reset_origin()
         try:
             game.return_to_hive(constants.goes_home_by(here, slot.return_method))
-            game.convert()
+            # With a quest waiting elsewhere, minutes under the balloon are only worth
+            # it now and then: what's in it stays there.
+            game.convert(balloon=reason != QUEST_REASON
+                         or game.control.now() - game.last_balloon >= BALLOON_EVERY)
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)
             raise
@@ -608,6 +613,7 @@ NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
+BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on
 LONG_ENOUGH = 30.0          # s in a field for the bees to have beaten the bugs there
 NO_HONEY_SECONDS = 30.0
 FULL_BAG = 95               # the meter's colour from here on is that of a full bag
