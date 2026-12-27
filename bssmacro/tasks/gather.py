@@ -133,6 +133,7 @@ class GatherTrip:
             if self.first_pct is None:
                 self.first_pct = pct
             if pct != self._last_pct:
+                log.debug("Bag %d%%.", pct)
                 self._last_pct, self._last_change = pct, now
             counter = vision.pollen_counter(frame)
             if vision.counter_changed(self._last_counter, counter, unknown=True):  # digits move
@@ -147,6 +148,8 @@ class GatherTrip:
                 return
             if self._full and not tokens:
                 raise LeaveField(f"backpack {pct}%")
+            if tokens and pct >= FULL_BAG and self.quests.dried_up():
+                raise LeaveField(DRY_REASON)
             if convert_due(g, pct, minutes) and not tokens:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
@@ -156,8 +159,9 @@ class GatherTrip:
 
     def _for_tokens(self) -> bool:
         """Whether a quest counts the tokens we pick up here. They count with a full bag
-        too, and the way home and the balloon take 3 minutes (live, Dec 26: a third of
-        the 740 Bucko Bee asked for took 10)."""
+        too, but fewer may come: live, Dec 27, Bucko Bee's 740 blue boost tokens went
+        from 0% to 40% in 10 minutes, and to 41% in the next 12. Emptying the bag takes
+        3 minutes, so that's for when they've dried up (``check``)."""
         return bool(self.game.quest_tokens) and self.quests.only_tokens() \
             and self.elapsed() < TOKEN_MINUTES * 60
 
@@ -364,7 +368,7 @@ class GatherTask(Task):
             game.return_to_hive(constants.goes_home_by(here, slot.return_method))
             # With a quest waiting elsewhere, minutes under the balloon are only worth
             # it now and then: what's in it stays there.
-            game.convert(balloon=reason != QUEST_REASON
+            game.convert(balloon=reason not in (QUEST_REASON, DRY_REASON)
                          or game.control.now() - game.last_balloon >= BALLOON_EVERY)
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)
@@ -631,6 +635,7 @@ OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
+DRY_REASON = "the bag is full, and the quest's tokens hardly come any more"
 TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
 BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on
