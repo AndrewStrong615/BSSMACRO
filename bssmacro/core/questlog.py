@@ -32,6 +32,8 @@ EVENT_LOG = np.array([208, 47, 29])         # the same two for a Beesmas quest
 EVENT_TITLE = np.array([59, 176, 88])
 EDGE = 5                                    # rows of a bar above its words
 LEAST, MOST = 12, 60                        # rows of a title or bar
+UNPINNED = np.array([106, 119, 127])        # the button of a quest that isn't pinned
+BUTTON_AT = 291
 INK = 90                                    # the words are darker than this
 
 
@@ -105,6 +107,13 @@ def entries(frame: np.ndarray) -> list[Entry]:
             above[-1].bars.append(Bar(top, bottom, done, 1.0 if done else _part(frame, top)))
     return [e for e in out if e.top > TOP
             and _log(frame[e.bottom:e.bottom + 1, SIDE, :3]).any()]
+
+
+def unpinned(frame: np.ndarray, entry: Entry) -> tuple[int, int] | None:
+    """Where to click to pin this quest to the edge of the window, if it isn't yet."""
+    middle = (entry.top + entry.bottom) // 2
+    button = frame[middle - 4:middle + 4, BUTTON_AT - 4:BUTTON_AT + 4, :3]
+    return (BUTTON_AT, middle) if _near(button, UNPINNED).mean() > 0.95 else None
 
 
 def _part(frame: np.ndarray, top: int) -> float:

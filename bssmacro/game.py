@@ -115,6 +115,7 @@ class Game:
     # wasn't read; the field to gather in next; and the timers of what else they need.
     quests: dict[str, Quest] | None = None
     quest_field: str | None = None
+    quest_tokens: frozenset = frozenset()       # kinds of tokens that quests count
     quest_timers: set[str] = field(default_factory=set)
     quest_log: object = None            # what reads the log (LogReader), once it has
     quest_waits: str = ""               # what holds the quests up, if anything (see quests.held_up)
@@ -322,6 +323,7 @@ class Game:
         the hive (so W walks toward the hives and D toward the ramp), zoomed
         out. That is the orientation Natro's paths are written for.
         """
+        from . import menus
         # Natro's nm_Reset: until the hive is in view, reset again and wait a
         # second longer each time. Live (lap 10, Dec 24) the game froze during
         # a reset, no hive showed either way we looked, and the walk to
@@ -342,11 +344,11 @@ class Game:
             if self.face_hive():
                 self._resets = self.reset_tries
                 seen = True
+                menus.close_card(self)
                 break
             if attempt < tries:
                 log.warning("Our hive isn't in view (try %d of %d); resetting again.",
                             attempt, tries)
-                from . import menus
                 menus.close_windows(self)       # one left open hides it (live, Dec 24)
         else:
             if self._resets < self.reset_tries:     # never seen it: don't try again

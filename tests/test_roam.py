@@ -275,18 +275,18 @@ def test_the_snails_shell_shows_as_brown_on_the_flowers():
     assert ys[rows].mean() == pytest.approx(270, abs=15)
 
 
-def _lost(looks):
-    """Feed (time, flower share, red share, saturator seen, on the field) looks."""
+def _lost(looks, tracked=lambda t: t, honey=False):
+    """Feed (time, flower share, red share, place known, on the field) looks."""
     from types import SimpleNamespace
 
     r = SimpleNamespace(
         flowerless=None, closed_at=float("-inf"), had_flowers=False, elsewhere=None, fallen=None, field="clover", signs=deque(maxlen=9), first_signs=[],
         LOST_SECONDS=Roamer.LOST_SECONDS, LOST_PLACE=Roamer.LOST_PLACE, ELSEWHERE_SECONDS=Roamer.ELSEWHERE_SECONDS, FALLEN=Roamer.FALLEN,
-        mover=SimpleNamespace(offset=(0, 0)),
+        mover=SimpleNamespace(offset=(0, 0)), _earning=lambda now: honey,
         map=SimpleNamespace(flower_share=1.0, restarts=0, view=True, colour="mixed", on_field=lambda x, z: on[0]))
     on = [True]
     for t, share, sign, located, on[0] in looks:
-        r.map.flower_share, r.tracked_at = share, t
+        r.map.flower_share, r.tracked_at = share, tracked(t)
         Roamer._lost(r, sign, located, t)
 
 
@@ -295,8 +295,41 @@ CLOVER, BLUE = 0.55, 0.05
 
 def test_waking_up_at_the_hive_ends_the_trip():
     _lost([(t / 5, 0.5 if t % 20 else 0.1, CLOVER, False, True) for t in range(200)])
-    with pytest.raises(LeaveField):
-        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(100)])
+    with pytest.raises(LeaveField, match="walked off"):
+        _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(80)],
+              tracked=lambda t: min(t, 10.0))
+
+
+def test_balloons_over_the_flowers_arent_the_hive():
+    """Live, Dec 26: three trips in an hour ended in the middle of the field."""
+    covered = [(t / 5, 0.5 if t < 50 else 0.1, CLOVER, False, True) for t in range(85)]
+    _lost(covered)                                      # our place was known just before
+    _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(900)], honey=True)
+
+
+def test_what_a_quest_counts_comes_first():
+    """andrew, Dec 26: blooms and petals, or bombs or boost tokens, while a quest asks
+    for them, and the usual order after that."""
+    from types import SimpleNamespace
+
+    r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset()), now=lambda: 0.0,
+                        prio={"petal": 80, "bloom": 70, "bomb": 60, "token link": 150, "honey": 5},
+                        buffs=SimpleNamespace(enough=lambda kind, now: False), passed=set(),
+                        trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0,
+                        tours=SimpleNamespace(worth=float))
+    for name in "_priority", "_petal_wanted":
+        setattr(r, name, getattr(Roamer, name).__get__(r))
+    usual = {kind: r._priority(kind) for kind in r.prio}
+    assert usual == r.prio
+    r.game.quest_tokens = frozenset({"blue petal"})
+    assert r._priority("petal") > r._priority("bloom") > max(usual["bomb"], usual["honey"])
+    assert r._priority("bomb") == 60
+
+    def worth(*hues):
+        return Roamer._worth(r, SimpleNamespace(kind="bloom", hues=hues, conf=1.0, tries=0, x=0, z=0, entry=None))
+    assert worth(113) == worth() == 150 and worth(0) == worth(58) == 70    # red, green: not blue
+    r.game.quest_tokens = frozenset({"bomb"})
+    assert r._priority("bomb") >= 150 and r._priority("petal") == 80
 
 
 def test_few_flowers_where_we_know_our_place_is_not_the_hive():
@@ -1057,7 +1090,7 @@ def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
 
     def ends(zoom):
         r, t = _dim_roamer(), 0.0
-        r.tracked = False
+        r.tracked, r._earning = False, lambda now: False
         while t < 30:
             r._dims(zoom, (0.0, 0.0), t)
             try:
@@ -1396,6 +1429,18 @@ def test_baby_love_that_still_runs_is_passed_over_for_a_honey_token():
     assert r._worth(love) > 5 * honey
 
 
+def test_tokens_that_a_quest_counts_are_never_too_many():
+    clock = [10.0]
+    r = _walker(clock)
+    for _ in range(12):
+        r._took("blue boost")
+    assert r._priority("blue boost") == 35
+    r.game.quest_tokens = frozenset({"blue boost"})
+    assert r._priority("blue boost") == 150 and r._priority("honey") < 100
+    r.game.quest_tokens = frozenset({"ability"})
+    assert r._priority("blue boost") == r._priority("melody") == 150 and r._priority("honey") < 100
+
+
 def test_a_boost_that_fades_before_we_get_there_is_left_for_a_honey_token():
     # Boosts, focus and links lie there for 4 seconds, honey for 10 (wiki, and our films of Dec 22-23).
     clock = [10.0]
@@ -1446,7 +1491,9 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
         def due(self):
             return self.game.control.now() >= self.next
 
-        def look(self):
+        def look(self, walking=False):
+            if walking:
+                return None             # not pinned
             at = self.game.mover.offset
             assert not self.game.mover.held
             self.game.control.sleep(8.0)
@@ -1462,3 +1509,29 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
     said = [r.getMessage() for r in caplog.records]
     assert any(m == "Leaving pine tree: the quests are done here" for m in said)
     assert any(m.startswith("End of trip") and "known" in m for m in said)
+
+
+def test_a_pinned_quest_is_looked_at_without_standing_still(monkeypatch):
+    from bssmacro.tasks import gather
+
+    looks = []
+
+    class Watch:
+        helps = True
+
+        def __init__(self, game, field):
+            self.game, self.next = game, 12.0
+
+        def due(self):
+            return self.game.control.now() >= self.next
+
+        def look(self, walking=False):
+            assert walking
+            looks.append(bool(self.game.mover.held))
+            self.next = self.game.control.now() + 5.0
+            return False
+
+    monkeypatch.setattr(gather, "QuestWatch", Watch)
+    score = sim.run_trip("pine tree", world=sim.World.live(), minutes=1.0, seed=2)
+    assert len(looks) >= 8 and sum(looks) > len(looks) / 2
+    assert score.lost == 0 and score.astray == 0

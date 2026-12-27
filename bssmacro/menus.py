@@ -13,8 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .core import bag, pictures
-from .questdata import digits
+from .core import bag, pictures, vision
 
 if TYPE_CHECKING:
     from .game import Game
@@ -26,6 +25,7 @@ TABS = {"itemmenu": 30, "questlog": 85, "beemenu": 140, "badgelist": 195,
         "settingsmenu": 250, "shopmenu": 305}       # across, in pixels
 TAB_Y = 130                                         # their middle, live at 2560x1529
 TAB_REGION = (0, 72, 350, 200)
+MENU_CLICKS = 4                 # on an icon until we give up
 BAG_TOP = TOP + 150
 BAG_BOTTOM = 80                 # the bag ends this far above the window's bottom (live)
 BAG_X, BAG_GRAB_Y = 30, 24      # where to take hold of an item, from its row's top
@@ -112,22 +112,26 @@ def is_open(frame: np.ndarray, tab: str) -> bool:
 def open_menu(game: "Game", tab: str | None = None) -> bool:
     """Open one of the menus at the top left; with no ``tab``, close them all."""
     for other in TABS:
-        if other != tab:
-            for _ in range(10):
-                if not is_open(game.grab(), other):
-                    break
-                click(game, TABS[other], TAB_Y)
-                game.park_mouse()
-                game.control.sleep(0.5)
-    if tab is None:
+        if other != tab and not _set_menu(game, other, False):
+            log.warning("The %s didn't close.", other)
+    if tab is None or _set_menu(game, tab, True):
         return True
-    for _ in range(10):
-        if is_open(game.grab(), tab):
+    log.warning("The %s didn't open.", tab)
+    return False
+
+
+def _set_menu(game: "Game", tab: str, wanted: bool) -> bool:
+    """Click a menu's icon until it's open, or shut. The same click does both, so a slow
+    game gets a moment before the next one, and there are only a few."""
+    for _ in range(MENU_CLICKS):
+        if is_open(game.grab(), tab) == wanted:
             return True
         click(game, TABS[tab], TAB_Y)
         game.park_mouse()
-        game.control.sleep(0.5)
-    log.warning("The %s didn't open.", tab)
+        for _ in range(4):
+            game.control.sleep(0.5)
+            if is_open(game.grab(), tab) == wanted:
+                return True
     return False
 
 
@@ -262,26 +266,132 @@ def drag_until_asked(game: "Game", name: str, tries: int = 10) -> bool:
     return dragged or question(game.grab(), "yes") is not None
 
 
-def _feed_button(frame: np.ndarray) -> tuple[int, int] | None:
+# The window that asks how many to feed, since the update of Dec 25 (andrew's screen,
+# feed_2127): Feed with the number right of it, under those Cancel and "All (1709)".
+FEED, CANCEL, NUMBER = (27, 119, 43), (201, 39, 28), (34, 87, 168)     # their colours
+FEED_SIZE = 124, 51             # of Feed and Cancel
+CANCEL_UNDER = 63               # rows from Feed to Cancel
+NUMBER_AT = 132, 2, 396, 50     # the number's box from Feed's corner
+
+
+def _painted(frame: np.ndarray, colour: tuple[int, int, int]) -> np.ndarray:
+    return (np.abs(frame[..., :3].astype(np.int16) - colour) <= 14).all(axis=-1)
+
+
+def _runs(on: np.ndarray, size: int) -> list[int]:
+    """Where stretches of about this size start."""
+    edges = np.flatnonzero(np.diff(np.r_[False, on, False].astype(np.int8)))
+    return [int(a) for a, b in zip(edges[::2], edges[1::2]) if abs(b - a - size) <= 6]
+
+
+def feed_window(frame: np.ndarray) -> tuple[int, int] | None:
+    """The corner of the Feed button if the game asks how many to feed. Goes by the
+    three coloured blocks: the letters changed with the update, so Natro's picture of
+    "Feed" fits no more, and nothing was ever fed (live, Dec 26)."""
     h, w = frame.shape[:2]
-    x, y = 54 * w // 100 - 300, TOP + 46 * h // 100 - 59
-    return pictures.alike(frame, "feed", (x, y, x + 250, y + 100))
+    x0, y0 = max(0, 54 * w // 100 - 350), max(0, 45 * h // 100 - 200)
+    area = frame[y0:y0 + 400, x0:x0 + 700]
+    red = _painted(area, CANCEL)
+    wide, high = FEED_SIZE
+    for x in _runs(red.sum(axis=0) > high // 2, wide):
+        for y in _runs(red[:, x:x + wide].mean(axis=1) > 0.4, high):
+            top = y - CANCEL_UNDER
+            if top < 0:
+                continue
+            left, up, right, down = NUMBER_AT
+            number = area[top + up:top + down, x + left:x + right]
+            if _painted(area[top:top + high, x:x + wide], FEED).mean() > 0.6 \
+                    and number.size and _painted(number, NUMBER).mean() > 0.6:
+                return x + x0, top + y0
+    return None
+
+
+def _is_one(ink: np.ndarray) -> bool:
+    """Whether it's a "1" and nothing else, by its shape: a stem of 2 to 4 columns with
+    a flag to the left of its top, which the text cursor doesn't have."""
+    ys, xs = np.flatnonzero(ink.any(axis=1)), np.flatnonzero(ink.any(axis=0))
+    if not xs.size:
+        return False
+    ink = ink[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+    h, w = ink.shape
+    stem = ink.mean(axis=0) > 0.9
+    return bool(18 <= h <= 32 and 5 <= w <= 11 and 2 <= stem.sum() <= 4 and stem[-1]
+                and ink[:h // 3, ~stem].any(axis=0).all() and not ink[h // 3:, ~stem].any())
+
+
+def feed_number(frame: np.ndarray, at: tuple[int, int]) -> tuple[np.ndarray, bool]:
+    """ "Feed: 30" as dark words on white, the number close behind its word, and
+    whether that is a lone "1", which Windows doesn't see."""
+    crop = frame[at[1] + 4:at[1] + 47, at[0] + 8:at[0] + NUMBER_AT[2] - 4, :3].min(axis=-1)
+    grey = 255 - np.clip((crop.astype(np.int32) - 60) * 255 // 160, 0, 255).astype(np.uint8)
+    gap = np.full((grey.shape[0], 10), 255, np.uint8)
+    line, right = [gap], grey[:, NUMBER_AT[0]:]
+    for part in grey[:, :FEED_SIZE[0] - 16], right:
+        ink = np.flatnonzero((part < 128).any(axis=0))
+        if ink.size:
+            line += [part[:, max(0, ink[0] - 1):ink[-1] + 2], gap]
+    return np.repeat(np.hstack(line)[..., None], 3, axis=-1), _is_one(right < 100)
+
+
+def says_number(text: str) -> int | None:
+    """The number in "Feed: 30", if that's all it says. Windows reads "10" as "IO"."""
+    said = re.sub(r"(?i)^\W*feed\W*", "", text or "").split()
+    if len(said) != 1 or not re.fullmatch(r"[\dOolI]+", said[0]):
+        return None
+    return int(re.sub("[lI]", "1", re.sub("[Oo]", "0", said[0])))
+
+
+def read_number(game: "Game", frame: np.ndarray, at: tuple[int, int]) -> tuple[int | None, str]:
+    """How many the window says to feed, None if in doubt, and what was read."""
+    picture, one = feed_number(frame, at)
+    if one:
+        return 1, "1"
+    says = game.read_text(picture)
+    return says_number(says), " ".join(says.split())
 
 
 def cancel_feeding(game: "Game", tries: int = 3) -> bool:
-    """Close the window that asks how many to feed, by its Cancel, 64 under Feed
-    (nm_Feed), if it's open. Never by Feed. False if it won't close."""
+    """Close the window that asks how many to feed by its Cancel, if it's open.
+    False if it won't close."""
     for _ in range(tries):
-        at = _feed_button(game.grab())
+        at = feed_window(game.grab())
         if at is None:
             return True
-        w, h = pictures.size("feed")
-        click(game, at[0] + w // 2, at[1] + h // 2 + 64)
+        click(game, at[0] + FEED_SIZE[0] // 2, at[1] + CANCEL_UNDER + FEED_SIZE[1] // 2)
         game.park_mouse()
         game.control.sleep(0.5)
-    if _feed_button(game.grab()) is None:
+    if feed_window(game.grab()) is None:
         return True
     log.warning("The window to feed the bees won't close.")
+    return False
+
+
+def _type_number(game: "Game", at: tuple[int, int], many: int) -> bool:
+    """Put this number in the window, and make sure it's there."""
+    left, up, right, down = (at[i % 2] + n for i, n in enumerate(NUMBER_AT))
+    before = game.grab()[up:down, left:right].copy()
+    click(game, right - 40, (up + down) // 2)       # behind the number, to wipe it
+    game.park_mouse()
+    for _ in range(6):
+        game.inp.press("backspace")
+    # Digits typed anywhere else use what's in the hotbar.
+    for _ in range(10):
+        game.control.sleep(0.1)
+        now = game.grab()[up:down, left:right]
+        if (np.abs(now[..., :3].astype(np.int16) - before[..., :3]) > 60).any(axis=-1).sum() >= 8:
+            break
+    else:
+        log.warning("Can't type how many to feed.")
+        return False
+    for digit in str(many):
+        game.inp.press(digit)
+    says = ""
+    for _ in range(5):              # the text cursor blinks beside it
+        game.control.sleep(0.3)
+        number, says = read_number(game, game.grab(), at)
+        if number == many:
+            return True
+    log.warning("The window to feed the bees says '%s', not %d.", says, many)
     return False
 
 
@@ -293,12 +403,12 @@ def feed(game: "Game", name: str, many: int) -> bool:
         return False
     at = None
     for attempt in range(10):
-        at = _feed_button(game.grab())
+        at = feed_window(game.grab())
         if at or not drag_item(game, name, 0.41 - 10 * attempt / game.screen.rect.height):
             break
         game.control.sleep(0.5)
     for _ in range(20):
-        at = at or _feed_button(game.grab())
+        at = at or feed_window(game.grab())
         if at:
             break
         game.control.sleep(0.1)
@@ -306,23 +416,19 @@ def feed(game: "Game", name: str, many: int) -> bool:
         log.warning("No window to feed the bees %s showed.", name)
         game._save_debug_frame(game.grab(), "feed")
         return False
-    click(game, at[0] + 140, at[1] + 5)         # how many
-    game.control.sleep(0.1)
-    for digit in str(many):
-        game.inp.press(digit)
-    game.control.sleep(1.0)
-    frame = game.grab()
-    says = game.read_text(frame[max(0, at[1] - 15):at[1] + 30, at[0] + 70:at[0] + 230])
-    if re.findall(r"\d+", digits(says)) != [str(many)]:
-        log.warning("The window to feed the bees says '%s', not %d %s: feeding none.",
-                    " ".join(says.split()), many, name)
-        game._save_debug_frame(frame, "feed")
+    if not (_type_number(game, at, many) or _type_number(game, at, many)):
+        log.warning("Feeding no %s.", name)
+        game._save_debug_frame(game.grab(), "feed")
         cancel_feeding(game)
         return False
-    w, h = pictures.size("feed")
-    click(game, at[0] + w // 2, at[1] + h // 2)
-    game.control.sleep(0.5)
+    click(game, at[0] + FEED_SIZE[0] // 2, at[1] + FEED_SIZE[1] // 2)
     game.park_mouse()
+    game.control.sleep(0.5)
+    if feed_window(game.grab()):
+        log.warning("Pressed Feed, but its window is still there.")
+        game._save_debug_frame(game.grab(), "feed")
+        cancel_feeding(game)
+        return False
     return True
 
 
@@ -394,8 +500,8 @@ def talk(game: "Game", most: int = 300) -> int:
 
 
 def way_out(frame: np.ndarray) -> tuple[int, int] | None:
-    """The middle of what closes a machine's window, if one is open: its X, or
-    the wind shrine's Cancel."""
+    """The middle of what closes a machine's window or a bee's info card, if one
+    is open: its X, or the wind shrine's Cancel."""
     h, w = frame.shape[:2]
     x, y = int(0.515 * w), int(0.535 * h)
     at = pictures.alike(frame, "CancelCraft", (x + 10, y + 85, x + 150, y + 170))
@@ -406,7 +512,17 @@ def way_out(frame: np.ndarray) -> tuple[int, int] | None:
         at = pictures.alike(frame, "CloseGUI", (x - 15, y - 15, x + 85, y + 85))
         if at:
             return at[0] + 12, at[1] + 15
-    return None
+    return vision.info_card(frame)
+
+
+def close_card(game: "Game") -> None:
+    """Close a bee's info card, which a click that lands on a bee opens. Only its
+    X is clicked: the rest of the card can change the bee."""
+    at = vision.info_card(game.grab())
+    if at:
+        log.info("A bee's window was open; closing it.")
+        game.click_in_window(*at)
+        game.control.sleep(0.3)
 
 
 def close_windows(game: "Game", tries: int = 4) -> bool:
