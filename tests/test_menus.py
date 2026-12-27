@@ -286,12 +286,23 @@ class Fruit(Bag):
 
 def test_feeds_as_many_as_asked(make_game):
     window = Fruit(make_game)
+    window.game.read_text = lambda image, **_: window.typed
     assert menus.feed(window.game, "Blueberry", 25)
     window.frame()
     assert window.used == 2 and window.typed == "25"
     many, feed = window.clicks
     assert abs(many[0] - 140) < 3 and abs(many[1] - 5) < 3
     assert 10 < feed[0] < 50 and 3 < feed[1] < 17
+
+
+@pytest.mark.parametrize("says", ["125", "", "2", "25 1"])
+def test_feeds_none_unless_the_window_says_that_many(make_game, says):
+    """andrew, Dec 26: "only the exact amount"."""
+    window = Fruit(make_game)
+    window.game.read_text = lambda image, **_: says
+    assert not menus.feed(window.game, "Blueberry", 25)
+    window.frame()
+    assert len(window.clicks) == 1          # how many, and never Feed
 
 
 def test_no_window_to_feed_is_said(make_game):

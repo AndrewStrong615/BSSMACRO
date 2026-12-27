@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .core import bag, pictures
+from .questdata import digits
 
 if TYPE_CHECKING:
     from .game import Game
@@ -269,7 +270,8 @@ def _feed_button(frame: np.ndarray) -> tuple[int, int] | None:
 
 def feed(game: "Game", name: str, many: int) -> bool:
     """Feed so many of a fruit to the bee in the middle of the window, standing
-    in front of our hive (nm_Feed)."""
+    in front of our hive (nm_Feed). Not Natro's: only if the window says that number,
+    since what's fed is gone."""
     if find_item(game, name) is None:
         return False
     at = None
@@ -292,6 +294,13 @@ def feed(game: "Game", name: str, many: int) -> bool:
     for digit in str(many):
         game.inp.press(digit)
     game.control.sleep(1.0)
+    frame = game.grab()
+    says = game.read_text(frame[max(0, at[1] - 15):at[1] + 30, at[0] + 70:at[0] + 230])
+    if re.findall(r"\d+", digits(says)) != [str(many)]:
+        log.warning("The window to feed the bees says '%s', not %d %s: feeding none.",
+                    " ".join(says.split()), many, name)
+        game._save_debug_frame(frame, "feed")
+        return False
     w, h = pictures.size("feed")
     click(game, at[0] + w // 2, at[1] + h // 2)
     game.control.sleep(0.5)

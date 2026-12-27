@@ -83,7 +83,17 @@ class AntPassTask(DispenserTask):
             and game.state.last(self.QUEST) <= game.state.last(QuestLogTask.KEY)
 
     def wanted(self, game: "Game") -> bool:
-        return super().wanted(game) or self._for_quest(game)
+        return super().wanted(game) or self._for_quest(game) or self._in_stock(game)
+
+    @staticmethod
+    def _in_stock(game: "Game") -> bool:
+        """Fetch the free one every two hours for quests to come, up to ten, as Natro
+        does when Bucko or Riley Bee's quests are on."""
+        q = game.cfg.quests
+        return q.use_ant_passes and q.do_quests and (q.bucko_bee or q.riley_bee)
+
+    def interrupts(self, game: "Game") -> bool:
+        return self._for_quest(game) and game.quest_field is None
 
     def due(self, game: "Game") -> bool:
         return self._for_quest(game) or super().due(game)
@@ -116,7 +126,9 @@ class AntPassTask(DispenserTask):
             note = menus.prompt_note(game.grab())
             if not (note == "none" and self.buy(game) and wait_for_prompt(game)):
                 log.info("Can't start the Ant Challenge: %s.", note or "no E to press")
+                game.no_ant_pass = note == "none"
                 return False
+        game.no_ant_pass = False
         game.status("Ant Challenge")
         press_e(game)
         game.inp.press(str(game.cfg.gather.sprinkler_slot))

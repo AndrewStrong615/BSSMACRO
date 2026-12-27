@@ -235,7 +235,8 @@ class GatherTask(Task):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})")
+        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})"
+                    + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         # A slightly higher camera keeps the saturator in view round the

@@ -82,11 +82,14 @@ def test_bars_are_understood_by_their_words(text, do, what):
     assert (ask.do, ask.what) == (do, what)
 
 
-@pytest.mark.parametrize("text,left", [("Feed 25 Blueberries. 5/25", 20), ("Feed 25 Blueberries", 25),
-                                       ("Feed 2,500 Blueberries", 100), ("Feed Blueberries", None),
-                                       ("Feed 1.OOO Strawberries. 98O/1.OOO", 20)])
-def test_how_much_to_feed(text, left):
-    assert questdata.amount(text, 100) == left
+@pytest.mark.parametrize("text,part,left", [
+    ("Feed 25 Blueberries to your bees. 5/25", 0.2, 20), ("Feed 25 Blueberries. 0/25", 0, 25),
+    ("Feed 1.OOO Strawberries. 98O/1.OOO", 0.98, 20), ("Feed 2,500 Blueberries. 0/2,500", 0, 2500),
+    # Something in it was misread, or can't be read: better none than too many.
+    ("Feed 25 Blueberries", 0, None), ("Feed Blueberries. 5/25", 0.2, None),
+    ("Feed 26 Blueberries. 5/25", 0.2, None), ("Feed 25 Blueberries. 5/25", 0.6, None)])
+def test_how_much_to_feed(text, part, left):
+    assert questdata.amount(text, part) == left
 
 
 # ------------------------------------------------------------ a pretend log
@@ -431,10 +434,10 @@ def test_bugs_and_boosters_only_for_as_long_as_a_quest_wants_them(make_game):
     assert not bugs.enabled(game) and not booster.enabled(game)
 
 
-def test_items_are_only_used_if_switched_on(make_game):
+def test_items_are_only_used_if_switched_on(make_game, clock):
     title = "Bucko Bee: Picnic"
     log = Log(make_game, [(title, ["done", "done", "red", "red", "red"])], log_config("bucko_bee"),
-              words={(title, 2): "Feed 25 Blueberries to your bees. 5/25"})
+              words={(title, 2): "Feed 25 Blueberries to your bees. 0/25"})
     game, ants = routes(log.game, "dispenser_ant pass dispenser"), \
         collect.AntPassTask("ant pass dispenser")
     reader, feed = quests.QuestLogTask(), quests.FeedTask("blueberry")
@@ -448,8 +451,19 @@ def test_items_are_only_used_if_switched_on(make_game):
     monkey.setattr(quests.menus, "feed", lambda game, name, many: fed.append((name, many)) or True)
     feed.run(game)
     monkey.undo()
-    assert fed == [("Blueberry", 20)] and not feed.due(game) and reader.due(game)
+    assert fed == [("Blueberry", 25)] and not feed.due(game) and reader.due(game)
     assert game.stats.counters["feed blueberry"] == 1
+    clock.t += 1
+    reader.run(game)
+    assert not feed.due(game)                   # they didn't count: no more for now
+    log.words[title, 2] = "Feed 25 Blueberries to your bees. 1/25"
+    clock.t += 1
+    reader.run(game)
+    assert feed.due(game)                       # only those still to go
+    log.words[title, 2] = "Feed 25 Blueberries to your bees."
+    clock.t += feed.AGAIN
+    reader.run(game)
+    assert not feed.due(game)                   # nobody knows how many
 
 
 def test_says_what_a_quest_cant_be_finished_without(make_game, caplog):
@@ -667,7 +681,9 @@ def visits(monkeypatch):
     """Which givers were visited; each has something to say."""
     seen = []
     monkeypatch.setattr(quests, "arrive", lambda game, route, who: seen.append(who) or "ready")
-    monkeypatch.setattr(quests, "wait_for_prompt", lambda game: False)
+    monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
+    monkeypatch.setattr(quests, "press_e", lambda *_: None)
+    monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
     return seen
 
 
@@ -700,6 +716,50 @@ def test_a_giver_with_nothing_new_is_asked_again_later(make_game, clock, visits)
     assert not riley.due(game)
     clock.t += quests.NOTHING_NEW
     assert riley.due(game)
+
+
+def test_a_giver_who_said_nothing_is_tried_again_soon(make_game, clock, visits, monkeypatch):
+    log = Log(make_game, [("Sun Bear: x", ["red"])], log_config("bucko_bee", read_minutes=1e6))
+    game = routes(log.game, "quest_bucko_bee")
+    quests.QuestLogTask().run(game)
+    bucko = quests.QuestTask("bucko_bee")
+    monkeypatch.setattr(quests.menus, "talk", lambda game: 0)
+    for _ in range(3):
+        bucko.run(game)
+        clock.t += quests.MISSED_AGAIN + 1
+        assert bucko.due(game) and bucko.interrupts(game)
+    bucko.run(game)
+    clock.t += quests.MISSED_AGAIN + 1
+    assert not bucko.due(game)
+
+
+def test_says_what_holds_a_quest_up_and_gathers_on(make_game, caplog):
+    cfg = log_config("bucko_bee")
+    log = Log(make_game, [("Bucko Bee: Picnic", ["done", "red", "red", "done", "done"])], cfg)
+    game, reader = routes(log.game, "hive_to_pine tree"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.quest_field == "pine tree" and not game.quest_waits     # still something to do
+    log.entries = [("Bucko Bee: Picnic", ["done", "done", "red", "done", "done"])]
+    reader.run(game)
+    assert game.quest_field is None
+    assert game.quest_waits == "fruit for the bees for Bucko Bee's Picnic"
+    assert "Gathering in your own field until then" in caplog.text
+    log.entries = [("Bucko Bee: Bombard", ["done", "done", "red", "red"])]
+    cfg.quests.use_ant_passes, game.no_ant_pass = True, True
+    reader.run(game)
+    assert game.quest_waits == "an ant pass for Bucko Bee's Bombard"
+    game.no_ant_pass = False
+    reader.run(game)
+    assert not game.quest_waits
+
+
+def test_stocks_up_on_free_ant_passes_for_bucko(make_game):
+    game = routes(make_game(), "dispenser_ant pass dispenser")
+    ants = collect.AntPassTask("ant pass dispenser")
+    game.cfg.quests.bucko_bee = True
+    assert not ants.enabled(game)
+    game.cfg.quests.use_ant_passes = True
+    assert ants.enabled(game) and ants.due(game) and not ants.interrupts(game)
 
 
 def test_black_bear_gets_his_hour(make_game, clock, visits):

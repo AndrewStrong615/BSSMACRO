@@ -261,18 +261,23 @@ def so_far(text: str) -> str:
     return f"{of[1]}/{of[2]}" if of else ""
 
 
-def amount(text: str, most: int) -> int | None:
-    """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20."""
-    # Windows reads "380,000,000" as "380.000.OOO".
-    t = re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
-               .replace("O", "0").replace("o", "0"), text or "")
-    of = re.search(r"(\d+)\s*/\s*(\d+)", t)
-    if of:
-        left = int(of[2]) - int(of[1])
-    else:
-        first = re.search(r"\d+", t)
-        left = int(first[0]) if first else 0
-    return min(left, most) if left > 0 else None
+def digits(text: str) -> str:
+    """With its numbers as digits only: Windows reads "380,000,000" as "380.000.OOO"."""
+    return re.sub(r"(?<=\d)[.,]?[\dOo.,]*[\dOo]", lambda m: re.sub("[.,]", "", m[0])
+                  .replace("O", "0").replace("o", "0"), text or "")
+
+
+def amount(text: str, part: float) -> int | None:
+    """How many are still to go: "Feed 25 Blueberries to your bees. 5/25" is 20. None
+    unless all of it agrees, also with the bar (``part``): what we feed is gone."""
+    t = digits(text)
+    asked, of = re.search(r"\d+", t), re.search(r"(\d+)\s*/\s*(\d+)", t)
+    if not asked or not of:
+        return None
+    fed, all_ = int(of[1]), int(of[2])
+    if int(asked[0]) != all_ or not 0 <= fed < all_ or abs(fed / all_ - part) > 0.05:
+        return None
+    return all_ - fed
 
 
 def colour_field(colour: str, bees: int) -> str:
