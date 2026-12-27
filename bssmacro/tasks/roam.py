@@ -1963,14 +1963,19 @@ class Roamer:
     def _lap(self, here, speed: float) -> bool:
         """Once round the bloom that just popped, for all its petals (andrew, Dec 26:
         "it only collects like 1 or 2 ... Revolution, it makes like a full loop").
-        It takes three seconds at most, and other tokens wait that long."""
+        It takes three seconds or so, and other tokens wait that long, so not while a
+        quest counts other things. Nor where we only guess our place: it goes 14
+        studs out, and the edge may be there."""
         colour = self._petal_wanted()
+        if colour is None and getattr(self.game, "quest_tokens", ()) or not self.tracked:
+            self.lapping = None
+            return False
         if colour and self.garden.popped and (hues := self.garden.popped[-1][3]) \
                 and not any(is_hue(hue, colour) for hue in hues):
             self.lapping = None
             return False                # none of them counts for the quest
         now, at = self.now(), self._run_on()
-        petals = [f for f in self.air.flyers if f.kind == "petal" and f.sure]
+        petals = [f for f in self.air.flyers if f.kind == "petal" and (f.sure or f.plain)]
         stops = self.garden.lap(at, self.heading, speed, now, petals,
                                 lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
                                 self._stand)

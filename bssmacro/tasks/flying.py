@@ -44,6 +44,7 @@ class Flyer:
     misses: int = 0
     high: float = 0.0       # studs above the ground, as far as we can tell
     sure: bool = False      # worth going for
+    plain: bool = False     # a petal of a colour that little else has
     under: float = -math.inf        # when we were last right beneath it
     meet: Point = (0.0, 0.0)        # where we'll get it
     ready: float = 0.0              # ... and in how many seconds at the earliest
@@ -214,6 +215,7 @@ class Air:
             if when - mine.first < self.FLUNG:
                 mine.lines.clear()      # still on its way out, so those lines don't cross
             mine.lines.append(line)
+            mine.plain = plain
             mine.x, mine.z, mine.high = landing(mine.lines, bloom, when - mine.first)
             mine.seen.append((when, x, z))
             fit = straight(list(mine.seen)) if mine.hits >= self.LOOKS else None
