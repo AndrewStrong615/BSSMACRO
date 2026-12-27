@@ -279,6 +279,8 @@ class Fruit(Bag):
         super().clicked(x, y)
         if self.feeding:
             self.clicks.append((x - (54 * W // 100 - 200), y - 46 * H // 100))
+            if self.clicks[-1][1] > 60:
+                self.feeding = False            # Cancel
 
     def pressed(self, key):
         self.typed += key
@@ -302,7 +304,16 @@ def test_feeds_none_unless_the_window_says_that_many(make_game, says):
     window.game.read_text = lambda image, **_: says
     assert not menus.feed(window.game, "Blueberry", 25)
     window.frame()
-    assert len(window.clicks) == 1          # how many, and never Feed
+    # How many, then Cancel, and never Feed.
+    assert len(window.clicks) == 2 and window.clicks[1][1] > 60 and not window.feeding
+
+
+def test_a_window_to_feed_that_nobody_asked_for_is_cancelled(make_game):
+    window = Fruit(make_game)
+    window.feeding = True
+    menus.close_windows(window.game)
+    window.frame()
+    assert not window.feeding and len(window.clicks) == 1
 
 
 def test_no_window_to_feed_is_said(make_game):
