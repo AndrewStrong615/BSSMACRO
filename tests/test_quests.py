@@ -594,12 +594,50 @@ def test_ants_for_a_quest_come_back_soon_but_not_without_a_pass(make_game, clock
     ants, passes = collect.AntPassTask("ant pass dispenser"), [True, False]
     ants.challenge = lambda game: passes.pop(0)
     ants.after(game, "full")
-    assert not ants.enabled(game)
-    clock.t += ants.NEXT_FIGHT
+    clock.t += 1
+    assert not ants.enabled(game)               # first see in the log how many are left
+    game.state.mark(quests.QuestLogTask.KEY)
     assert ants.enabled(game) and ants.due(game)
     ants.after(game, "none")
-    clock.t += ants.NEXT_FIGHT
+    clock.t += ants.NEXT_TRY
+    game.state.mark(quests.QuestLogTask.KEY)
     assert not ants.enabled(game)
+
+
+def test_no_more_passes_for_fights_that_dont_count(make_game, clock):
+    game = routes(make_game(), "dispenser_ant pass dispenser")
+    game.quest_timers = {"quest ants"}
+    ask = Objective("ants")
+    game.quests = {"bucko_bee": Quest("bucko_bee", "bombard", [ask])}
+    ants = collect.AntPassTask("ant pass dispenser")
+    ants.challenge = lambda game: True
+
+    def fight():
+        ants.after(game, "cooldown")
+        clock.t += 1
+        game.state.mark(quests.QuestLogTask.KEY)
+        return ants.enabled(game)
+
+    assert fight()
+    ask.part = 0.4
+    assert fight() and not fight()
+    clock.t += ants.NEXT_PASS
+    assert ants.enabled(game)
+
+
+@pytest.mark.parametrize("slot, name, used", [(0, "Goo", 0), (3, "Goo", 3), (3, "Pollen", 0)])
+def test_gumdrops_every_five_seconds_for_goo(make_game, clock, slot, name, used):
+    cfg = log_config("bucko_bee", gumdrop_slot=slot)
+    game = routes(Log(make_game, [(f"Bucko Bee: {name}", ["red"])], cfg).game, "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    keys, press = [], game.inp.press
+    game.inp.press = lambda key, **k: (keys.append(key), press(key, **k))
+    for _ in range(14):
+        quests.use_gumdrops(game, "pine tree")
+        clock.t += 1
+    assert keys == [str(slot)] * used and game.stats.counters["gumdrops used"] == used
+    quests.use_gumdrops(game, "sunflower")      # no blue goo there
+    assert len(keys) == used
 
 
 # ----------------------------------------------------------------- handing in

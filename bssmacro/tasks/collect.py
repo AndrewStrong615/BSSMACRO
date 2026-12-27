@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from .. import beesmas, constants, menus
 from ..core import vision
+from .quests import QuestLogTask
 from .stops import TimedRouteTask, press_e, take, wait_for_prompt
 
 if TYPE_CHECKING:
@@ -69,14 +70,17 @@ class AntPassTask(DispenserTask):
 
     FIGHT_SECONDS = 300
     QUEST = "quest ants"            # a quest wants ants (see quests.timers_wanted)
-    NEXT_FIGHT, NEXT_PASS = 5 * 60, 2 * 60 * 60
+    NEXT_TRY, NEXT_PASS = 5 * 60, 2 * 60 * 60
 
     def __init__(self, item: str):
         super().__init__(item)
         self.quest_again = 0.0      # when to try for a quest next
+        self.before: list | None = None     # how far its ants were at the last fight
 
     def _for_quest(self, game: "Game") -> bool:
-        return self.QUEST in game.quest_timers and game.control.now() >= self.quest_again
+        # Not before the log was read again: the last fight may have been enough.
+        return self.QUEST in game.quest_timers and game.control.now() >= self.quest_again \
+            and game.state.last(self.QUEST) <= game.state.last(QuestLogTask.KEY)
 
     def wanted(self, game: "Game") -> bool:
         return super().wanted(game) or self._for_quest(game)
@@ -92,8 +96,16 @@ class AntPassTask(DispenserTask):
         elif found == "full":
             self.again_in(game, FULL_AGAIN)
         if for_quest:
-            self.quest_again = game.control.now() + (self.NEXT_FIGHT if fought or found == "missed"
-                                                     else self.NEXT_PASS)
+            wait = self.NEXT_TRY if found == "missed" else 0 if fought else self.NEXT_PASS
+            if fought:      # the next one at once, unless they don't count: passes aren't free
+                ants = [(quest.name, ask.part) for quest in (game.quests or {}).values()
+                        for ask in quest.left("ants")]
+                if ants and ants == self.before:
+                    log.warning("The last Ant Challenge didn't add to the quest; waiting before "
+                                "using another pass.")
+                    ants, wait = None, self.NEXT_PASS
+                self.before = ants
+            self.quest_again = game.control.now() + wait
             game.state.mark(self.QUEST)
 
     def challenge(self, game: "Game") -> bool:
@@ -101,9 +113,10 @@ class AntPassTask(DispenserTask):
         game.walk_steps([("wd", 12), ("w", 4)])
         game.control.sleep(0.5)
         if not wait_for_prompt(game):
-            log.info("Can't start the Ant Challenge: %s.",
-                     menus.prompt_note(game.grab()) or "no E to press")
-            return False
+            note = menus.prompt_note(game.grab())
+            if not (note == "none" and self.buy(game) and wait_for_prompt(game)):
+                log.info("Can't start the Ant Challenge: %s.", note or "no E to press")
+                return False
         game.status("Ant Challenge")
         press_e(game)
         game.inp.press(str(game.cfg.gather.sprinkler_slot))
@@ -120,6 +133,24 @@ class AntPassTask(DispenserTask):
                 game.control.sleep(1.0)
         finally:
             game.inp.mouse_up()
+        return True
+
+
+    def buy(self, game: "Game") -> bool:
+        """For a quest, a pass for tickets, and back to the challenge (nm_Ant)."""
+        if not game.cfg.quests.buy_ant_passes or self.QUEST not in game.quest_timers:
+            return False
+        game.status("Buying an ant pass")
+        game.walk_steps([("a", 6), ("sa", 10)])
+        game.control.sleep(0.2)
+        if not wait_for_prompt(game):
+            log.info("Can't buy an ant pass: no E to press.")
+            return False
+        press_e(game)               # once: every press may buy another
+        log.info("Bought an ant pass with tickets.")
+        game.stats.add("ant passes bought")
+        game.walk_steps([("wd", 10), ("d", 6)])
+        game.control.sleep(0.2)
         return True
 
 

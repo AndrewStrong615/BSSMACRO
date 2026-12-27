@@ -40,6 +40,7 @@ MISSED_AGAIN = 10 * 60
 FEED_MOST = 100             # Natro always feeds a hundred
 ALL_BUGS = ("ladybug", "rhino beetle")      # for "Defeat ... Mobs" (Natro)
 SOON_BACK = 600             # s: bugs that are back this soon can wait for the pollen
+GUMDROP, GUMDROP_EVERY = "quest gumdrop", 5     # its timer, and s between two
 GATHERED = "quest gather"   # the timer of the last trip to a field that added to a quest
 
 
@@ -319,6 +320,18 @@ def field_wanted(game: "Game", quests: list[Quest]) -> str | None:
             if _can_go(game, name):
                 return name
     return None
+
+
+def use_gumdrops(game: "Game", field: str) -> None:
+    """In a field, while a quest wants goo from there: a gumdrop every 5 s, as
+    Revolution. They come out of our own bag, so only with a slot set for them."""
+    slot = game.cfg.quests.gumdrop_slot
+    if not slot or not game.state.ready(GUMDROP, GUMDROP_EVERY) or not any(
+            ask.goo for quest in in_order(game, game.quests) for ask in quest.left_in(field)):
+        return
+    game.inp.press(str(slot))
+    game.state.mark(GUMDROP)
+    game.stats.add("gumdrops used")
 
 
 def plan(game: "Game") -> None:

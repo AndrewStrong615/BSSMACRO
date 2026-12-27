@@ -141,6 +141,7 @@ class Objective:
     count: int | None = None    # how much to feed, if the bar says so
     so_far: str = ""            # of bugs: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
+    goo: bool = False           # pollen of goo, which gumdrops make
 
     def __str__(self) -> str:
         what = "any pollen" if self.what == "any" else self.what
@@ -208,7 +209,10 @@ def from_name(giver: str, name: str) -> list[Objective] | None:
     """What a quest asks by its name alone, or None if that doesn't tell."""
     asked = QUESTS.get(giver, {}).get(name)
     if asked:
-        return [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
+        asks = [Objective(*part.split(" ", 1)) for part in asked.split(", ")]
+        for ask in asks:
+            ask.goo = name == "goo" and ask.do == "collect"
+        return asks
     if giver != "brown_bear":
         return None
     out = []
@@ -241,12 +245,13 @@ def from_words(text: str) -> Objective:
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
         return Objective("kill", mob) if mob else Objective("unknown")
-    if "pollen" in t or "goo" in t.split():
+    goo = bool(re.search(r"\bgoo\b", t))
+    if "pollen" in t or goo:
         for name in sorted(constants.FIELDS, key=len, reverse=True):
             if name in t:
-                return Objective("collect", name)
+                return Objective("collect", name, goo=goo)
         colour = re.search(r"\b(red|blue|white)\b", t)
-        return Objective("collect", colour[1] if colour else "any")
+        return Objective("collect", colour[1] if colour else "any", goo=goo)
     return Objective("unknown")
 
 
