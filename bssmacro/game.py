@@ -89,6 +89,9 @@ SPRINKLER_READ_SECONDS = 6.0      # a read takes about 2.5 s
 # resets (laps 1-23, Dec 23-24), and 0.10 in the two that showed no hive. At
 # 0.15 it reset eight times in a row in front of our own hive (lap 23, 0.14).
 HIVE_SEEN_SCORE = 0.115
+FIRST_RESETS = 3            # for the hive to show, while it never has or may not be ours
+# Resets in a row without our own prompt until we look for a hive again.
+LOST_RESETS = 4
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # Or red flowers, blue ones and leaves by how the colours compare: cactus from
 # the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
@@ -147,8 +150,11 @@ class Game:
         self._hive_looks: list[tuple[float, np.ndarray]] = []   # of the last walk along the hives
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
-        self._resets = 3
+        self._resets = FIRST_RESETS
         self._dim = False               # the hives hardly show; go by our own prompt
+        self._promptless: int | None = None     # resets in a row without our own prompt, once
+        #                                         we've looked for our hive
+        self._claiming = False          # looking for our hive, or for a free one
         self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
         self.newest: tuple[float, np.ndarray | None] = 0.0, None    # last picture, and when
@@ -329,8 +335,8 @@ class Game:
         # second longer each time. Live (lap 10, Dec 24) the game froze during
         # a reset, no hive showed either way we looked, and the walk to
         # Dandelion went into the hives behind us.
-        seen = False
-        tries = min(self._resets, self.reset_tries)
+        seen = lost = False
+        tries = 1 if self._claiming else min(self._resets, self.reset_tries)
         for attempt in range(1, tries + 1):
             self.status("Resetting to hive")
             self.inp.release_all()
@@ -342,10 +348,14 @@ class Game:
             self.inp.press("enter")
             self.control.sleep(self.reset_wait + attempt - 1)
             self.set_camera_pitch()
-            if self.face_hive() or self._at_our_prompt(attempt):
+            here = self.face_hive() or self._at_our_prompt(attempt)
+            lost = self._hive_is_lost()
+            if here:
                 self._resets = self.reset_tries
                 seen = True
                 menus.close_card(self)
+                break
+            if lost:
                 break
             if attempt < tries:
                 log.warning("Our hive isn't in view (try %d of %d); resetting again.",
@@ -362,6 +372,26 @@ class Game:
         self.current_field = None
         self._reset_moves = self.inp.moves if seen else None
         self.stats.add("resets")
+        if lost:
+            log.warning("Our own prompt didn't show after %d resets, so we may have no hive here "
+                        "(another server?). Looking for ours, or a free one.", LOST_RESETS)
+            self._resets = 1            # enough of those
+            self.ensure_hive()
+
+    def _hive_is_lost(self) -> bool:
+        """After a reset: whether it's time to look for our hive again.
+
+        Live (Dec 28) andrew changed servers. A new server gives us no hive, but we
+        only claimed one at the start, so it reset forever: ten times for the hive,
+        ten times for the cannon, and over again. The hives' gold can show from the
+        spawn pad too, so only our own prompt counts."""
+        if self._claiming or self._promptless is None:
+            return False
+        if self._wait_for(vision.own_hive_prompt_visible, 1.0, grab=self.grab_prompt):
+            self._promptless = 0
+        else:
+            self._promptless += 1
+        return self._promptless >= LOST_RESETS
 
     def _at_our_prompt(self, attempt: int) -> bool:
         """Whether our own prompt says we stand at our hive, though it hardly shows.
@@ -1275,13 +1305,20 @@ class Game:
         pads until our own prompt says which slot it is. Without one, claims
         like Natro's nm_claimHiveSlot. The hive slot setting is updated for
         this run (save the preset to keep it). Returns False if no free hive
-        was found, in which case the setting is kept.
+        was found, in which case the setting is kept. Later resets come back here
+        when our own prompt stays away (see ``_hive_is_lost``).
         """
-        self.reset_character()
-        if not self.owns_hive_here():
+        self._resets = min(self._resets, FIRST_RESETS)      # it may not be there at all
+        self._promptless = None
+        try:
+            self.reset_character()
+            if self.owns_hive_here():
+                log.info("Already have a hive; finding which one along the row.")
+                return self._find_own_hive()
+            self._claiming = True           # without a hive, no reset shows one
             return self._claim_free_hive()
-        log.info("Already have a hive; finding which one along the row.")
-        return self._find_own_hive()
+        finally:
+            self._claiming, self._promptless = False, 0
 
     def _find_own_hive(self) -> bool:
         """Walk along the hives to see which slot ours is.
@@ -1444,7 +1481,7 @@ class Game:
                         return True
                     break
         self._save_debug_frame(self.grab(), "no_free_hive")
-        log.info("No free hive to claim; assuming you already have hive %d.", want)
+        log.warning("Found no free hive to claim, and none of ours; looking again later.")
         self.reset_character()
         return False
 

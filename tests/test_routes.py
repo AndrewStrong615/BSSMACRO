@@ -904,6 +904,40 @@ def test_our_prompt_will_do_while_the_hives_hardly_show(make_game, monkeypatch):
     assert resets() == 10
 
 
+@pytest.mark.parametrize("gold", [0.0, 0.13])       # what the spawn pad shows of the hives
+def test_on_another_server_a_free_hive_is_claimed(make_game, monkeypatch, gold):
+    """Live (Dec 28) andrew changed servers, which leaves us without a hive. It reset
+    ten times for the hive, ten times for the cannon, and began again, without end."""
+    from bssmacro.core import vision
+    row = _HiveRow({2, 5}, own=3)
+    game = row.play(make_game, 3)
+    game.reset_tries = 10
+    monkeypatch.setattr(vision, "hive_score",
+                        lambda f: 0.24 if row.own and row.here() == row.own else gold)
+    assert game.ensure_hive() and row.own == 3
+    row.own, (row.x, row.z) = None, row.spawn
+    before = _resets(game)
+    for _ in range(4):
+        game.reset_character()
+    assert row.own == 2 == game.cfg.reconnect.hive_slot
+    assert _resets(game) - before <= 10
+    assert row.here() == 2 and game.at_hive
+
+
+def test_without_a_free_hive_it_looks_again_later(make_game, monkeypatch):
+    """One that no one had left yet, or that we walked past."""
+    from bssmacro.core import vision
+    row = _HiveRow()
+    game = row.play(make_game, 3)
+    game.reset_tries = 10
+    monkeypatch.setattr(vision, "hive_score", lambda f: 0.24 if row.here() == row.own else 0.0)
+    assert not game.ensure_hive()
+    row.free = {4}
+    for _ in range(4):
+        game.reset_character()
+    assert row.own == 4 == game.cfg.reconnect.hive_slot
+
+
 def test_a_hive_we_never_recognise_costs_few_resets(make_game):
     game = make_game()
     game.reset_tries = 10
