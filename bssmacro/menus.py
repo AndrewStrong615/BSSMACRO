@@ -86,6 +86,16 @@ def says_full(text: str) -> bool:
     return "already have" in text or "or more" in text
 
 
+def says_no_pass(frame: np.ndarray, text: str) -> bool:
+    """Whether the Ant Challenge asks for a pass that we don't have. Natro's picture of
+    that ("passnone") has never matched here, and so no pass was ever bought (live, Dec
+    28). So also by its words, or by its red box, if that isn't the dispenser's."""
+    words = text.lower()
+    if "dispenser" in words or says_wait(text) or says_full(text):
+        return False
+    return prompt_note(frame) == "none" or "need" in words or bool(prompt_refuses(frame))
+
+
 def says_wait(text: str) -> bool:
     """"Use the Wealth Clock (59:59)" (live), or the word itself."""
     return "cooldown" in text.lower() or time_left(text) is not None
