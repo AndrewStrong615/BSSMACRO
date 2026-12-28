@@ -1278,6 +1278,21 @@ def test_a_quest_that_counts_tokens(make_game):
     assert not log.game.quest_tokens
 
 
+@pytest.mark.parametrize("bag, waited, walks", [(5, 60, False), (60, 60, True), (5, 40 * 60, True)])
+def test_resets_to_go_on_with_a_quest_elsewhere(make_game, bag, waited, walks):
+    """Live, Dec 28: three walks home with an empty bag between Skirmish's rhino beetles.
+    Now and then the balloon still gets its turn."""
+    game = make_game()
+    game.quests = {"tour": questdata.Quest("bucko_bee", "tour", [questdata.Objective("kill", "rhino beetle")])}
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=100))
+    trip.first_pct = trip.backpack = bag
+    game.last_balloon = game.control.now() - waited
+    game.interrupt_check = lambda: True
+    with pytest.raises(LeaveField, match="another task is due"):
+        trip.check(force=True, frame=np.zeros((1529, 2560, 3), np.uint8))
+    assert trip.walks_home is walks
+
+
 def test_a_quests_pollen_goes_before_the_fields_time(make_game, monkeypatch):
     """Live, Dec 28: Scavenge went home at 36% and at 78%, both times with an empty bag."""
     from bssmacro.tasks import gather
