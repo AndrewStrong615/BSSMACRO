@@ -26,3 +26,18 @@ def test_walls_stop_the_player():
     p.inp.key_down("d")
     p.sleep(30)
     assert p.x == p.hx and p.score.walls_hit == 1 and p.score.off_field == 0
+
+
+def test_a_filmed_field_shows_things_that_arent_there_and_drops_the_same_tokens():
+    clean, filmed = (sim.PretendField("clover", Config(), sim.World.filmed(flashes=f, land=False), 5) for f in (0, 600))
+    seen = []
+    for p in clean, filmed:
+        looks = 0
+        for _ in range(100):
+            p.t += 0.1
+            p._drop_tokens()
+            looks += len(p.detect(None))
+        seen.append(looks)
+    assert [(d.x, d.z, d.kind) for d in clean.drops] == [(d.x, d.z, d.kind) for d in filmed.drops]
+    assert seen[1] > seen[0] and filmed.flashes and not clean.flashes
+    assert sim.World.blue().balloons and not sim.World.blue().precise and sim.World.blue(balloons=0).flashes

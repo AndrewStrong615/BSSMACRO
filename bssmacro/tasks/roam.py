@@ -211,6 +211,7 @@ class Spot:
     misses: int = 0
     counted: bool = False
     tries: int = 0
+    due: bool = False           # we're just running over it
     entry: "Tally | None" = None
 
 
@@ -259,6 +260,11 @@ class TokenMemory:
     TOUCH = 2.0         # this close to it, we've picked it up
     FORGET_LOOKS = 6    # looks without it, though it should be in view. Nobody else can take our tokens, and
                         # on film one in four that two looks had missed showed again (Dec 22-23)
+    SURE = 0.6          # how much of our trust in a token is left after each look in a row without it: on
+                        # film one we just saw showed again in 2 of 3 cases, after one look without it in
+                        # 1 of 3, after three in 1 of 7. Half of all we went for was long gone
+    WORTH_A_LOOK = frozenset(("token link", "target practice"))     # except in these: they come first (andrew),
+                        # and one that's there after all brings more than the walk costs
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
     LIFE = 12.0         # seconds out of sight after which it's another token
 
@@ -322,6 +328,12 @@ class TokenMemory:
                 s.misses += 1
         self.spots = [s for s in self.spots
                       if s.misses < self.FORGET_LOOKS and fades_in(s, now) > 0]
+
+    def sure(self, s) -> float:
+        """How sure we are that it still lies there, next to one we see right now."""
+        if not isinstance(s, Spot) or s.kind in self.WORTH_A_LOOK:      # what flies counts its own looks
+            return 1.0
+        return self.SURE ** s.misses
 
     def touched(self, x: float, z: float, now: float,
                 was: tuple[float, float] | None = None) -> list[Spot]:
@@ -441,6 +453,7 @@ class Roamer:
     STEP_IN = 2.0           # studs from its middle to walk to on such a ring
     BEYOND = 8.0            # studs past where a ring's beam goes out of sight at which to look for it
     ON_IT = 5.0             # this near its middle is on it, when we stand there
+    RUN_OVER = 1.8          # studs beside our way that a token may lie and still be picked up for sure
     SWITCH = 1.2            # how much better another token must be to turn off for it
     FIRST_RATE = 100        # tokens with a priority over this are worth turning off for at once
     FADE_SLACK = 0.3        # seconds a token may last longer than we think
@@ -670,8 +683,8 @@ class Roamer:
         most of it the game's own delay: at 50 studs a second and four turns
         a second, the two are 5 studs apart as often as not."""
         x, z = self._gone_at(when - max(0.0, self.late - self.PICTURE))
-        return self.mover.x + self.behind[0] + x - self.gone[0], \
-            self.mover.z + self.behind[1] + z - self.gone[1]
+        at = self.mover.offset
+        return at[0] + self.behind[0] + x - self.gone[0], at[1] + self.behind[1] + z - self.gone[1]
 
     def _go(self) -> None:
         if not self.path and self.out is None and not self.homing and self.ai.precise \
@@ -1794,7 +1807,7 @@ class Roamer:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
         return self.tours.worth(prio) * conf / (1 + s.tries) \
-            * self._shade(s.x, s.z)
+            * self._shade(s.x, s.z) * self.memory.sure(s)
 
     def _way_lost(self) -> bool:
         return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
@@ -1859,7 +1872,17 @@ class Roamer:
             return
         reach = self.ai.full_bag_detour if self.trip.backpack >= 90 else float("inf")
         near, until, now = [], {}, self.now()
+        # From where a key pressed now takes hold, some 5 studs on: what lies on the way
+        # there is as good as taken. Planned from where we are, half of the times we turned
+        # right round it was for a token we were just running over (simulator, and the
+        # "Blocked" lines of Dec 27: to and fro at every look, with nothing in the way).
+        been, here = self._been(now), self._run_on()
         for s in self.memory.spots:
+            if beside((s.x, s.z), been, here) <= self.RUN_OVER:
+                s.due = True
+                continue
+            if s.due:                   # we were on it, and it's still there
+                s.due, s.tries = False, s.tries + 1
             # Every token counts (andrew, Dec 21), so min_priority doesn't
             # apply here: cheap ones just come last.
             d = math.hypot(s.x - here[0], s.z - here[1])
@@ -1867,6 +1890,9 @@ class Roamer:
             # later, however sure it was: a bee flying by (stump film, Dec 21).
             # Turning for those cost us real tokens.
             if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
+                continue
+            # By the edge we get no nearer than this: we went to and fro before it.
+            if math.dist(self.map.nearest_safe(s.x, s.z), (s.x, s.z)) > self.memory.TOUCH:
                 continue
             left = fades_in(s, now) + self.FADE_SLACK
             if walk(here, (s.x, s.z)) - self.memory.TOUCH > speed * left:
@@ -1937,7 +1963,9 @@ class Roamer:
             self.part, self.away = now, self._left_long(here, now)
         if self.away is None:
             return 0.0
-        return self._pulls(now - self.away.last) * self._shade(self.away.x, self.away.z)
+        # Balloons choose which part it is (_left_long), but don't make it worth more than the
+        # tokens: at up to 5 times as much it walked past those it saw (simulator, Dec 28).
+        return self._pulls(now - self.away.last)
 
     def _pulls(self, left):
         """What a part of the field is worth that we were in ``left`` seconds ago."""

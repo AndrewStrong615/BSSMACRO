@@ -74,8 +74,8 @@ def token(kind="bomb"):
     return SimpleNamespace(kind=kind)
 
 
-def look(air, places, when, lying=(), taken=()):
-    return air.tokens([(x, z, token()) for x, z in places], list(lying), when, lambda x, z: True, taken)
+def look(air, places, when, lying=(), taken=(), kind="bomb"):
+    return air.tokens([(x, z, token(kind)) for x, z in places], list(lying), when, lambda x, z: True, taken)
 
 
 def test_a_token_on_a_line_is_a_lob_and_no_longer_a_token():
@@ -87,7 +87,21 @@ def test_a_token_on_a_line_is_a_lob_and_no_longer_a_token():
     assert (lob.vx, lob.vz) == pytest.approx((10, 3.33), abs=0.1)
     assert lob.at(1.9) == pytest.approx((9, 3), abs=0.1)
     assert [r[:2] for r in look(air, [(9, 3), (20, 20)], 1.9)] == [(20, 20)]    # still the same one
+    assert lob.sure
     assert len(air.flyers) == 1 and air.seen["lob"] == 1
+
+
+@pytest.mark.parametrize("kind", ["honey", "generic"])
+def test_it_runs_after_what_may_not_be_an_abilitys_token_a_look_later(kind):
+    # Films from before there were lobs: 9 a minute that flew for three looks, all but one in 60 of these kinds.
+    air = Air()
+    for i in range(3):
+        look(air, [(3.0 * i, 0.0)], 0.7 + 0.3 * i, kind=kind)
+    lob, = air.flyers
+    assert not lob.sure and air.seen["lob"] == 0
+    assert not air.reachable((16.0, -8.0), 25.0, 1.3, lambda x, z: (x, z))
+    look(air, [(9.0, 0.0)], 1.6, kind=kind)
+    assert lob.sure and air.seen["lob"] == 1
 
 
 def test_a_lob_from_a_token_we_took_needs_one_look_less():

@@ -13,6 +13,7 @@ from bssmacro.core.fieldmap import HALF, FieldMap, _planes
 from bssmacro.core.groundmosaic import GroundMosaic
 from bssmacro.core.tokens import Token
 from bssmacro.tasks.gather import GatherTrip, LeaveField
+from bssmacro.tasks.flying import Flyer
 from bssmacro.tasks.roam import Roamer, TokenMemory
 from bssmacro.training import sim
 
@@ -315,7 +316,7 @@ def test_what_a_quest_counts_comes_first():
     r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset()), now=lambda: 0.0,
                         prio={"petal": 80, "bloom": 70, "bomb": 60, "token link": 150, "honey": 5},
                         buffs=SimpleNamespace(enough=lambda kind, now: False), passed=set(),
-                        trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0,
+                        trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0, memory=TokenMemory(),
                         tours=SimpleNamespace(worth=float))
     for name in "_priority", "_petal_wanted":
         setattr(r, name, getattr(Roamer, name).__get__(r))
@@ -1151,7 +1152,7 @@ def test_a_part_of_the_field_left_for_long_pulls_us_there():
     assert r.roamed and max(r.roamed) < 0.5     # we never got round much
 
 
-def test_of_the_parts_left_long_one_with_balloons_pulls_more():
+def test_of_the_parts_left_long_it_goes_to_the_one_with_balloons():
     clock = [0.0]
     r = _walker(clock)
     r._speed = lambda: 33.0
@@ -1161,7 +1162,7 @@ def test_of_the_parts_left_long_one_with_balloons_pulls_more():
     plain = r._pull((0.0, 0.0))
     r.away, r.part = None, -math.inf
     r.balloons = [(-40.0, -40.0, clock[0]), (-36.0, -44.0, clock[0])]
-    assert r._pull((0.0, 0.0)) > plain
+    assert r._pull((0.0, 0.0)) == pytest.approx(plain)      # no reason to pass over more tokens on the way
     assert r._by_balloons(r.away.x, r.away.z) == 2
 
 
@@ -1546,3 +1547,49 @@ def test_a_pinned_quest_is_looked_at_without_standing_still(monkeypatch):
     score = sim.run_trip("pine tree", world=sim.World.live(), minutes=1.0, seed=2)
     assert len(looks) >= 8 and sum(looks) > len(looks) / 2
     assert score.lost == 0 and score.astray == 0
+
+
+def _planner(clock=10.0, field="mushroom"):
+    r = _walker([clock], field)
+    r.tracked, r.tracked_at, r._run_on = True, clock - 1.0, lambda: r.mover.offset
+    r.trip.backpack = 0
+    return r
+
+
+def test_a_token_that_the_last_looks_didnt_show_is_worth_less():
+    # On film one that three looks had missed was there again in 1 of 7 cases (Dec 22-23), yet we
+    # went for it as if we saw it lie there.
+    r = _planner()
+    gone, there = _lying(r, "focus", 16.0, 0.0), _lying(r, "focus", -20.0, 0.0)
+    r._plan()
+    assert r.goal is gone                           # the nearer one, while we see both
+    gone.misses = 3
+    r.goal = None
+    r._plan()
+    assert r.goal is there
+    assert r.memory.sure(there) == 1.0 and r.memory.sure(gone) == pytest.approx(0.216)
+    assert r.memory.sure(Flyer(0, 0, "lob", 1.0, 1.0, misses=3)) == 1.0         # it reckons its own way
+    link = _lying(r, "token link", 16.0, 0.0)
+    link.misses = 3
+    assert r.memory.sure(link) == 1.0               # after the rings they come first (andrew)
+
+
+def test_it_doesnt_turn_round_for_a_token_its_just_running_over():
+    r = _planner()
+    under, ahead = _lying(r, "focus", 3.0, 0.5), _lying(r, "honey", 25.0, 0.0)
+    r._run_on = lambda: (5.0, 0.0)                  # the keys we hold carry us on to there
+    r._plan()
+    assert under.due and r.goal is ahead
+    r.mover.offset, r._run_on = (9.0, 0.0), lambda: (14.0, 0.0)
+    r._plan()                                       # past it, and we missed it
+    assert not under.due and under.tries == 1
+
+
+def test_a_token_out_of_reach_past_the_edge_is_left():
+    r = _planner(field="pine tree")
+    edge = next(x for x in range(0, 120) if math.dist(r.map.nearest_safe(float(x), 0.0), (x, 0.0)) > 3.0)
+    r.mover.offset = (edge - 20.0, 0.0)
+    past = _lying(r, "token link", float(edge), 0.0)
+    inside = _lying(r, "honey", edge - 32.0, 0.0)
+    r._plan()
+    assert r.goal is inside and not past.tries
