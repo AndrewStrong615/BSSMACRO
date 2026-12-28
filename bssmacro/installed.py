@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -142,5 +143,7 @@ def run_setup(path: Path) -> None:
 
         ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(_mutex))
         _mutex = None
+    # The setup opens the new version, which must not take itself for a part of this one.
+    env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
     with plain_dlls():
-        subprocess.Popen([str(path), "/SILENT", "/NORESTART", "/relaunch=1"])
+        subprocess.Popen([str(path), "/SILENT", "/NORESTART", "/relaunch=1"], env=env)
