@@ -168,7 +168,7 @@ class PretendAir:
                 sx, sy = self._pixel(b.x + self.rng.gauss(0, 0.5), b.z + self.rng.gauss(0, 0.5), 0.0, zoom)
                 if 0.02 * W < sx < 0.98 * W and 0.12 * H < sy < 0.88 * H and self.rng.random() < 0.86:
                     out.append(blooms.Bloom(sx, sy, max(0.0, blooms.LASTS - land.t + b.born), b.got / b.needs,
-                                            [(b.hue, 200, 200)]))
+                                            [(b.hue, 200, 200, 0.6)]))
             land.x, land.z = here
         return out
 
