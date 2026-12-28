@@ -325,9 +325,14 @@ def test_what_a_quest_counts_comes_first():
     assert r._priority("petal") > r._priority("bloom") > max(usual["bomb"], usual["honey"])
     assert r._priority("bomb") == 60
 
-    def worth(*hues):
-        return Roamer._worth(r, SimpleNamespace(kind="bloom", hues=hues, conf=1.0, tries=0, x=0, z=0, entry=None))
-    assert worth(113) == worth() == 150 and worth(0) == worth(58) == 70    # red, green: not blue
+    def worth(*hues, **more):
+        s = dict(kind="bloom", hues=hues, leaves=(), hue=None, conf=1.0, tries=0, x=0, z=0, entry=None)
+        return Roamer._worth(r, SimpleNamespace(**s | more))
+    assert worth(113) == worth() == 150
+    assert worth(0) == worth(58) == worth(93) == worth(131) == 70       # red, green, cyan, violet: not blue
+    assert worth(113, leaves=((113, 0.6),)) == 150 > worth(113, leaves=((113, 0.3),)) \
+        > worth(58, 113, leaves=((58, 0.5), (113, 0.1))) > 70
+    assert worth(kind="petal", hue=113) == worth(kind="petal") == 151 and worth(kind="petal", hue=93) == 80
     r.game.quest_tokens = frozenset({"bomb"})
     assert r._priority("bomb") >= 150 and r._priority("petal") == 80
 

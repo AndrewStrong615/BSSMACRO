@@ -158,8 +158,9 @@ class View:
     rings: list = field(default_factory=list)   # the Precise Bee's targets, in ``flat``
     beam: tuple | None = None   # (right, up, way, cut off) of the purple ring's beam, if only that shows
     stacks: tuple | None = None # of Precision, and the seconds they last; None if not looked at
-    blooms: list | None = None  # (right, up, seconds left, filled, hues) of each; None if not looked for
-    petals: list = field(default_factory=list)  # (right, up, length, plain to tell) of those flying
+    # (right, up, seconds left or None, filled, hues, leaves) of each; None if not looked for
+    blooms: list | None = None
+    petals: list = field(default_factory=list)  # (right, up, length, plain to tell, hue) of those flying
     balloons: list | None = None    # (right, up) of each; None if not looked for
     told: bool = True           # False: it doesn't show how close the camera was
     copying: float = 0.0        # seconds it took to copy the picture off the screen
@@ -234,7 +235,9 @@ NOT_LINKED = ("honey", "treat", "token link")       # what a Token Link leaves l
 ABILITIES = frozenset(("blue boost", "red boost", "focus", "haste", "bomb", "token link", "inspire",
                        "baby love", "melody", "bear morph", "inflate balloons", "target practice",
                        "generic"))
-HUES = {"red": (-15, 14), "blue": (85, 134), "white": (-1, -1)}     # of 180, white is -1
+# Of 180, white is -1. Blue leaves are 113 to 116 in every live picture. Cyan ones (92 to
+# 95) and violet ones (131) are petals of their own, with another buff, and passed for blue.
+HUES = {"red": (-15, 14), "blue": (104, 124), "white": (-1, -1)}
 
 
 def is_hue(hue: int, colour: str) -> bool:
@@ -883,10 +886,11 @@ class Roamer:
             k = whole.shape[1] / view.full.shape[1]
             for b in blooms.find_blooms(view.full):
                 b.x, b.y = vision.flat_point(b.x * k, b.y * k, size)
-                view.blooms.append((*studs_from_us(b, size, zoom), b.seconds, b.filled,
-                                    tuple(dict.fromkeys(c[0] for c in b.colours))))
+                view.blooms.append((*studs_from_us(b, size, zoom), b.seconds if b.match else None, b.filled,
+                                    tuple(dict.fromkeys(c[0] for c in b.colours)),
+                                    tuple((c[0], c[3]) for c in b.colours)))
         if hues:
-            view.petals = [(*studs_from_us(p, size, zoom), p.length / zoom, p.hue >= 0)
+            view.petals = [(*studs_from_us(p, size, zoom), p.length / zoom, p.hue >= 0, p.hue)
                            for p in blooms.find_petals(whole, hues)]
 
     def _read(self, flat: np.ndarray, zoom: float) -> tuple:
@@ -1329,7 +1333,8 @@ class Roamer:
         self.hues = self.garden.hues()
         if self.garden.pops != self.popped:
             self.popped = self.garden.pops
-            log.debug("Bloom %d popped, hues %s", self.popped, self.garden.popped[-1][3] if self.garden.popped else ())
+            log.debug("Bloom %d of %d popped, hues %s", self.popped, self.garden.seen,
+                      self.garden.popped[-1][3] if self.garden.popped else ())
         petals = [(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.petals]
         self.air.petals([p for p in petals if self.garden.threw(*p[:2])], look.at, in_view)
         if self.garden.flowers or self.air.flyers:
@@ -1776,14 +1781,19 @@ class Roamer:
                      in getattr(self.game, "quest_tokens", ()) if token.endswith("petal")), None)
 
     def _worth(self, s) -> float:
-        prio = self._priority(s.kind)
-        if s.kind == "bloom" and s.hues and (colour := self._petal_wanted()) \
-                and not any(is_hue(hue, colour) for hue in s.hues):
-            prio = self.prio.get("bloom", 10)       # of a colour that the quest doesn't count
+        prio, conf = self._priority(s.kind), s.conf
+        if s.kind in ("bloom", "petal") and (colour := self._petal_wanted()):
+            # A colour that the quest doesn't count is worth no more than without one.
+            hues = s.hues if s.kind == "bloom" else () if s.hue is None else (s.hue,)
+            if hues and not any(is_hue(hue, colour) for hue in hues):
+                prio = self.prio.get(s.kind, 10)
+            elif s.kind == "bloom" and s.leaves:
+                # It throws a petal for each leaf: one blue among green ones is just one.
+                conf *= min(1.0, 0.4 + sum(part for hue, part in s.leaves if is_hue(hue, colour)))
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
-        return self.tours.worth(prio) * s.conf / (1 + s.tries) \
+        return self.tours.worth(prio) * conf / (1 + s.tries) \
             * self._shade(s.x, s.z)
 
     def _way_lost(self) -> bool:
