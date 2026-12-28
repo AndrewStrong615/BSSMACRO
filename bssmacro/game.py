@@ -345,7 +345,9 @@ class Game:
         # Dandelion went into the hives behind us.
         seen = lost = False
         tries = 1 if self._claiming else min(self._resets, self.reset_tries)
-        for attempt in range(1, tries + 1):
+        attempt, more = 0, 1        # one more after a conversation
+        while attempt < tries:
+            attempt += 1
             self.status("Resetting to hive")
             self.inp.release_all()
             self.focus_roblox()
@@ -359,7 +361,13 @@ class Game:
             shows = self.face_hive()
             ours = (not shows or self._promptless is not None) and self._wait_for(
                 vision.our_pad_visible, 1.0, grab=self.grab_hive_signs)
-            lost = self._hive_is_lost(ours)
+            held = 0 if shows or ours else menus.talk(self)
+            if held:
+                # Live (Dec 28) a reset did nothing while Bucko was still talking, four
+                # times, and then we went looking for a hive with the words still up.
+                log.info("A conversation was still open (%d clicks); resetting again.", held)
+                tries, more = max(tries, attempt + more), 0
+            lost = not held and self._hive_is_lost(ours)
             if ours and not shows:
                 self._note_dim_hive()
             if shows or ours:
@@ -367,12 +375,12 @@ class Game:
                 seen = True
                 menus.close_card(self)
                 break
+            menus.close_windows(self)           # one left open hides it (live, Dec 24)
             if lost:
                 break
-            if attempt < tries:
+            if attempt < tries and not held:
                 log.warning("Our hive isn't in view (try %d of %d); resetting again.",
                             attempt, tries)
-                menus.close_windows(self)       # one left open hides it (live, Dec 24)
         else:
             if self._resets < self.reset_tries:     # never seen it: don't try again
                 self._resets = 1

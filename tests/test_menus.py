@@ -447,3 +447,26 @@ def test_a_bees_window_is_closed_by_its_red_x(make_game):
         window.frame()
         assert len(window.clicks) == 1
         assert abs(window.clicks[0][0] - 573) < 4 and abs(window.clicks[0][1] - 238) < 4
+
+
+@pytest.mark.parametrize("claiming", [False, True])
+def test_a_reset_during_a_conversation_is_done_again_after_it(make_game, monkeypatch, claiming):
+    """Live, Dec 28: Bucko was still talking, so four resets did nothing, and then it
+    looked for a free hive for two minutes with his words still on the screen."""
+    bear = Bear(make_game, 3)
+    game = bear.game
+    at_hive = []
+
+    def press(key, *_a, real=game.inp.press, **_k):
+        if key == "enter":
+            at_hive[:] = [not bear.lines]
+        return real(key, *_a, **_k)
+    monkeypatch.setattr(game.inp, "press", press)
+    monkeypatch.setattr(game, "face_hive", lambda: at_hive[-1])
+    monkeypatch.setattr(game, "_wait_for", lambda *a, **k: at_hive[-1])
+    monkeypatch.setattr(game, "ensure_hive", lambda: pytest.fail("we have a hive"))
+    game.reset_tries = game._resets = 1
+    game._promptless, game._claiming = 3, claiming
+    game.reset_character()
+    assert bear.lines == 0 and at_hive == [True]
+    assert game.inp.pressed_keys().count("enter") == 2
