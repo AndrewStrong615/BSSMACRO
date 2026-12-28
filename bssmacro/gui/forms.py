@@ -50,6 +50,7 @@ MANY: dict[str, list[str]] = {
 LABELS = {
     "auto_tune": "Learn the best style per field",
     "amulet_popup": "Amulet popups",
+    "ant_challenge": "Ant Challenge",
     "backend": "How to read the screen",
     "backpack_offset": "Where the pollen meter is",
     "beesmas": "Which stops",
@@ -64,7 +65,7 @@ LABELS = {
     "check_seconds": "Look for a disconnect every",
     "chick_minutes": "Leave the Commando Chick after",
     "circle_detours": "Go for anything round",
-    "coin_detours": "Go for honey and treat tokens",
+    "coin_detours": "Honey and treat tokens",
     "color_priorities": "Fit the order to your hive",
     "convert_balloon": "Empty the balloon too",
     "convert_timeout": "Give up making honey after",
@@ -78,7 +79,7 @@ LABELS = {
     "every_minutes": "Go again after",
     "explore": "Try something new",
     "extras": "Other stops",
-    "feed_bees": "Feed fruit for quests",
+    "feed_bees": "Blueberries and strawberries",
     "field_guard_seconds": "Step back when no pollen comes in for",
     "full_bag_detour": "With a full bag, tokens within",
     "gather_boosted_field": "Gather in the boosted field",
@@ -96,7 +97,7 @@ LABELS = {
     "lan": "Let phones on your Wi-Fi watch",
     "log_trips": "Keep a record of every trip",
     "balloon_wait": "Wait for the balloon at most",
-    "max_backpack": "Leave at",
+    "max_backpack": "Go home with a bag of",
     "max_frames": "Keep at most",
     "max_minutes": "Go home at least every",
     "max_servers": "Servers to try in one go",
@@ -113,7 +114,7 @@ LABELS = {
     "overview": "Look straight down",
     "overview_pitch": "How far to look down",
     "ping_user_id": "Your Discord user ID",
-    "precise": "Walk the Precise Bee's rings",
+    "precise": "The Precise Bee's rings",
     "priority": "Which quests go first",
     "private_server_link": "Private server link",
     "read_minutes": "Read the quest log every",
@@ -137,9 +138,9 @@ LABELS = {
     "style": "Style",
     "token_priority": "Which tokens go first",
     "tune_styles": "Styles to compare",
-    "use_ant_passes": "Use ant passes for quests",
-    "buy_ant_passes": "Buy ant passes for quests",
-    "gumdrop_slot": "Gumdrops are in hotbar slot",
+    "use_ant_passes": "Ant passes",
+    "buy_ant_passes": "Tickets, to buy ant passes",
+    "gumdrop_slot": "Gumdrops, in hotbar slot",
     "use_dipper": "Hold left click while gathering",
     "visit_minutes": "Without the log, visit every",
     "walkspeed": "Walk speed",
@@ -152,6 +153,7 @@ HELP = {
     "auto_tune": "Compares the AI's styles on your fields, by the honey they make.",
     "backend": "Auto is right unless the macro can't see the game.",
     "backpack_offset": "Pixels right of the middle, and down.",
+    "beesmas_time": "Auto goes only while the event is on.",
     "balloons": "On a blue hive, gather near the balloons in the field.",
     "blooms": "Pop the blooms in the field and catch their petals.",
     "bot_token": "To control the macro from Discord. Leave empty for no bot.",
@@ -165,8 +167,9 @@ HELP = {
     "full_bag_detour": "When it's nearly full, tokens further away are left.",
     "gather_boosted_field": "Reads which field the booster picked, and goes there.",
     "max_servers": "Then it goes back to everything else.",
-    "min_priority": "By the numbers further down.",
+    "min_priority": "By the numbers below.",
     "memory_skip": "",
+    "mondo": "At the top of every hour, until it's dead or leaves.",
     "min_trials": "",
     "read_minutes": "",
     "record_every": "",
@@ -185,13 +188,13 @@ HELP = {
     "field_guard_seconds": "Walks back the way it came. 0 turns this off.",
     "gumdrop_slot": "One every 5 seconds while a quest asks for goo. 0 uses none.",
     "haste_compensation": "Reads your haste and walks shorter for it.",
-    "hive_bees": "Some paths go through zones for hives this big.",
+    "hive_bees": "Some places only open up with enough bees.",
     "hive_slot": "1 to 6, counted from the ramp.",
     "key_delay": "",
     "lan": "They need the key from the log.",
     "lobs": "Catch tokens that abilities throw through the air.",
     "log_trips": "In data/training/trips.jsonl.",
-    "max_backpack": "Whichever comes first: this, or the field's own limit.",
+    "max_backpack": "In every field. A field can have a lower limit of its own.",
     "max_minutes": "0 leaves the time out of it.",
     "min_backpack": "For going home by the time above.",
     "model_path": "An ONNX file. Empty uses the built-in one.",
@@ -216,9 +219,12 @@ HELP = {
     "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
              "short hops between tokens, like top players.",
     "token_priority": "Higher goes first.",
+    "buy_ant_passes": "When a quest asks for ants and you have no pass left.",
+    "feed_bees": "Fed to your bees when a quest asks for it.",
+    "use_ant_passes": "For the Ant Challenge, when a quest asks for ants.",
     "use_dipper": "",
-    "walkspeed": "Without haste or other buffs. Every path is timed from it, and it changes with "
-                 "your bees.",
+    "walkspeed": "Without haste or other buffs. If this is wrong, the macro walks past things. "
+                 "It can change when you change your bees.",
     "webhook_url": "From your channel's settings in Discord, under Integrations.",
 }
 UNITS = {
@@ -243,71 +249,85 @@ HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSetti
 HINTS = {"webhook_url": "https://discord.com/api/webhooks/…", "model_path": "Built in",
          "private_server_link": "https://www.roblox.com/share…"}
 
-ADVANCED = "Advanced"           # the group that starts folded away
-# The settings of a class in groups: (title, a line under it, names).
-GROUPS: dict[str, list[tuple[str, str, list[str]]]] = {
+ADVANCED = "More options"
+# Groups that start folded away: few people need them, and a page is easier without.
+FOLDED = {ADVANCED, "Token order", "Hop style", "Control it from Discord",
+          "Pictures for the token model"}
+# The settings of a class in groups: (title, a line under it, names), and the page
+# that has them (see app.PAGES) where a class is spread over more than one.
+GROUPS: dict[str, list[tuple]] = {
     "GatherSettings": [
-        ("Every field", "", ["rotate_fields", "sprinkler", "sprinkler_slot", "use_dipper",
-                             "disable_gathering"]),
-        (ADVANCED, "", ["stuck_timeout", "field_guard_seconds"])],
+        ("", "", ["rotate_fields"], "gather"),
+        ("Your sprinkler", "", ["sprinkler", "sprinkler_slot"], "hive"),
+        (ADVANCED, "", ["use_dipper", "stuck_timeout", "field_guard_seconds",
+                        "disable_gathering"], "gather")],
     "AIGatherSettings": [
-        ("How it moves", "", ["style", "overview", "precise", "blooms", "lobs", "balloons", "coin_detours",
-                              "dodge_crab"]),
-        ("Tokens", "", ["color_priorities", "min_priority", "full_bag_detour", "token_priority"]),
-        ("Hop style", "Only used when the style is Hop.",
+        ("", "", ["style"]),
+        ("What it goes for", "", ["coin_detours", "precise", "blooms", "lobs", "balloons"]),
+        ("Token order", "Which tokens go first",
+         ["color_priorities", "min_priority", "full_bag_detour", "token_priority"]),
+        ("Hop style", "Only used when the style is Hop",
          ["hop_reach", "hop_length", "hop_max_per_minute", "look_every", "look_steps"]),
-        (ADVANCED, "", ["model_path", "circle_detours", "recenter_seconds", "camera_tilt",
-                        "overview_pitch", "studs_per_pixel"])],
+        (ADVANCED, "", ["overview", "overview_pitch", "dodge_crab", "model_path",
+                        "circle_detours", "recenter_seconds", "camera_tilt",
+                        "studs_per_pixel"])],
     "TrainingSettings": [
-        ("Learning from trips", "", ["log_trips", "auto_tune", "tune_styles", "min_trials",
-                                     "explore"]),
+        ("", "", ["auto_tune"]),
+        (ADVANCED, "", ["log_trips", "tune_styles", "min_trials", "explore"]),
         ("Pictures for the token model", "",
          ["record_frames", "record_every", "record_scale", "max_frames"])],
     "ConvertSettings": [
-        ("Going home", "", ["max_backpack", "max_minutes", "min_backpack", "min_minutes"]),
-        ("At the hive", "", ["convert_balloon", "balloon_wait", "convert_timeout"])],
+        ("", "", ["max_backpack", "convert_balloon"]),
+        (ADVANCED, "", ["balloon_wait", "convert_timeout", "max_minutes", "min_backpack",
+                        "min_minutes"])],
     "CollectSettings": [
-        ("Dispensers", "Collected whenever they're ready again.", ["dispensers"]),
-        ("Bugs", "", ["bug_runs", "bug_kill_seconds", "collect_loot", "monster_respawn_percent"]),
-        ("Bosses", "They cost nothing but time.",
-         ["bosses", "boss_baby_love", "snail_minutes", "chick_minutes", "mondo",
-          "mondo_window_minutes"]),
-        ("Boosters", "", ["field_boosters", "gather_boosted_field", "boost_minutes"]),
-        ("Memory Match", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
-         ["memory_match", "memory_skip"]),
-        ("Machines", "These use up your own items, so they do nothing until you fill them in.",
-         ["blender", "wind_shrine", "sticker_printer", "sticker_stack"]),
-        ("Beesmas", "", ["beesmas_time", "beesmas_interrupt", "beesmas"]),
-        ("More", "", ["extras", "honeystorm_seconds", "ant_challenge"])],
+        ("Dispensers", "Collected whenever they're ready again.", ["dispensers"], "stops"),
+        ("Other stops", "", ["extras", "ant_challenge"], "stops"),
+        (ADVANCED, "", ["honeystorm_seconds"], "stops"),
+        ("Bugs", "", ["bug_runs"], "bugs"),
+        ("Bosses", "They cost nothing but time.", ["bosses", "mondo"], "bugs"),
+        (ADVANCED, "", ["collect_loot", "bug_kill_seconds", "monster_respawn_percent",
+                        "boss_baby_love", "snail_minutes", "chick_minutes",
+                        "mondo_window_minutes"], "bugs"),
+        ("", "", ["field_boosters", "gather_boosted_field", "boost_minutes"], "boosters"),
+        ("", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
+         ["memory_match", "memory_skip"], "memory"),
+        ("", "These use up your own items, so they do nothing until you fill them in.",
+         ["blender", "wind_shrine", "sticker_printer", "sticker_stack"], "machines"),
+        ("", "", ["beesmas_time", "beesmas", "beesmas_interrupt"], "beesmas")],
     "QuestSettings": [
         ("Whose quests to do", "", ["polar_bear", "black_bear", "brown_bear", "bucko_bee",
                                     "riley_bee", "honey_bee"]),
-        ("How", "", ["do_quests", "gather_interrupt", "use_ant_passes",
-                     "buy_ant_passes", "feed_bees", "gumdrop_slot"]),
-        ("Reading and order", "", ["read_minutes", "visit_minutes", "priority"])],
+        ("What it may use up", "Nothing, unless you switch it on.",
+         ["use_ant_passes", "buy_ant_passes", "feed_bees", "gumdrop_slot"]),
+        (ADVANCED, "", ["do_quests", "gather_interrupt", "read_minutes", "visit_minutes",
+                        "priority"])],
     "VicHopSettings": [
         ("", "The first hunt downloads Fuzzy Macro's bee detector, 11 MB.",
-         ["enabled", "every_minutes", "max_servers", "hop_timeout_seconds"]),
-        ("Fields to look in", "Those your hive is too small for are left out.", ["fields"])],
+         ["enabled", "fields"]),
+        (ADVANCED, "", ["every_minutes", "max_servers", "hop_timeout_seconds"])],
     "ReconnectSettings": [
-        ("Rejoining", "", ["enabled", "private_server_link", "scheduled_restart_hours",
-                           "check_seconds"]),
-        ("Your hive", "", ["hive_slot"])],
+        ("", "", ["enabled", "private_server_link"]),
+        (ADVANCED, "", ["scheduled_restart_hours", "check_seconds", "hive_slot"])],
     "DiscordSettings": [
-        ("Messages", "", ["webhook_url", "hourly_report", "send_screenshots", "critical_pings",
-                          "ping_user_id"]),
-        ("Control it from Discord", "", ["bot_token", "bot_channel_id", "bot_allowed_users"])],
+        ("", "", ["webhook_url", "hourly_report", "critical_pings", "send_screenshots",
+                  "ping_user_id"]),
+        ("Control it from Discord", "Needs a bot of your own",
+         ["bot_token", "bot_channel_id", "bot_allowed_users"])],
     "DashboardSettings": [
-        ("From anywhere", "", ["remote", "remote_picture"]),
-        ("At home", "", ["enabled", "lan", "port"]),
-        (ADVANCED, "", ["site"])],
-    "HotkeySettings": [("", "", ["start", "pause", "stop"])],
+        ("", "", ["remote", "remote_picture"]),
+        (ADVANCED, "", ["enabled", "lan", "port", "site"])],
+    "HotkeySettings": [("", "Click one to change it, then restart Honeywise Macro.",
+                        ["start", "pause", "stop"])],
     "CharacterSettings": [
-        ("You", "", ["walkspeed", "hive_bees", "move_method", "haste_compensation",
-                     "amulet_popup"]),
-        (ADVANCED, "", ["reset_wait", "reset_turn_offset", "camera_pitch", "key_delay"])],
+        ("You", "", ["walkspeed", "hive_bees"], "hive"),
+        ("", "", ["move_method", "haste_compensation", "amulet_popup"], "travel"),
+        (ADVANCED, "", ["reset_wait", "reset_turn_offset", "camera_pitch", "key_delay"],
+         "travel")],
     "CaptureSettings": [("", "", ["window_title", "backend", "backpack_offset"])],
 }
+SPARE = {"CollectSettings": "stops", "GatherSettings": "gather", "CharacterSettings": "travel"}
+# ^ of a class on more pages, the one where a setting shows up that no group names
 TILES = {"QuestSettings": {"polar_bear", "black_bear", "brown_bear", "bucko_bee", "riley_bee",
                            "honey_bee"}}       # switches to show as tiles
 
@@ -352,23 +372,25 @@ def _for(table: dict[str, list[str]], cls: type, name: str) -> list[str] | None:
     return table.get(f"{cls.__name__}.{name}") or (table.get(name) if name != "name" else None)
 
 
-def groups_for(cls: type) -> list[tuple[str, str, list[str]]]:
-    """The groups to show, with what no group names (a new setting) in one of its own."""
+def groups_for(cls: type, page: str = "") -> list[tuple[str, str, list[str]]]:
+    """The groups to show (on one page), with what no group names (a new setting) in one
+    of its own."""
     names = [f.name for f in dataclasses.fields(cls) if f"{cls.__name__}.{f.name}" not in HIDDEN]
-    groups = [(t, note, [n for n in ns if n in names]) for t, note, ns in GROUPS.get(
-        cls.__name__, [])]
-    left = [n for n in names if not any(n in ns for _, _, ns in groups)]
-    if left:
-        groups.insert(len(groups) - (bool(groups) and groups[-1][0] == ADVANCED),
-                      ("Other" if groups else "", "", left))
+    every = GROUPS.get(cls.__name__, [])
+    groups = [(t, note, [n for n in ns if n in names]) for t, note, ns, *on in every
+              if not (page and on) or on[0] == page]
+    left = [n for n in names if not any(n in g[2] for g in every)]
+    if left and page in ("", SPARE.get(cls.__name__, page)):
+        at = next((i for i, g in enumerate(groups) if g[0] in FOLDED), len(groups))
+        groups.insert(at, ("Other" if groups else "", "", left))
     return [g for g in groups if g[2]]
 
 
-def search_index(cls: type) -> list[tuple[str, str, str]]:
+def search_index(cls: type, page: str = "") -> list[tuple[str, str, str]]:
     """(name, key, description) of all there is to find in a class's form."""
     out = []
     obj = cls()
-    for _, _, names in groups_for(cls):
+    for _, _, names in groups_for(cls, page):
         for name in names:
             out.append((label_for(name, cls), name, help_for(cls, name)))
             value = getattr(obj, name)
@@ -382,26 +404,26 @@ def _picked(chosen: list[str]) -> str:
 
 
 class Form:
-    """Two-way binding between a dataclass instance and widgets.
+    """Two-way binding between dataclass instances and widgets.
 
     Widgets hold the values until :meth:`commit` writes them back (which
     can raise ValueError for a bad number). ``on_change`` hears of every change."""
 
-    def __init__(self, obj: Any, on_change: Callable[[], None]):
+    def __init__(self, objs: list[Any], on_change: Callable[[], None], page: str = ""):
         self.on_change = on_change
         self.getters: list[Callable[[], None]] = []
         self.rows: dict[str, QWidget] = {}          # by the key in search_index
         self.folds: dict[str, W.Fold] = {}
-        self.sections: list[tuple[str, QWidget]] = []
         self.widget = QWidget()
-        self.box = W.column(self.widget, gap=26)
-        for title, note, names in groups_for(type(obj)):
-            self._group(obj, title, note, names)
+        self.box = W.column(self.widget)
+        for obj in objs:
+            for title, note, names in groups_for(type(obj), page):
+                self._group(obj, title, note, names)
 
     # ------------------------------------------------------------ layout
     def _group(self, obj, title: str, note: str, names: list[str]) -> None:
-        if title == ADVANCED:
-            part = W.Fold(title, "Fine as they are for most people")
+        if title in FOLDED:
+            part = W.Fold(title, note or "Fine as they are for most people")
             box = part.box
             self.folds.update(dict.fromkeys(names, part))
         else:
@@ -413,9 +435,10 @@ class Form:
             if note:
                 box.addWidget(W.label(note, "muted", wrap=True))
                 box.addSpacing(10)
+        last = self.box.count() and self.box.itemAt(self.box.count() - 1).widget()
+        if last:
+            self.box.addSpacing(2 if isinstance(last, W.Fold) and isinstance(part, W.Fold) else 24)
         self.box.addWidget(part)
-        if title:
-            self.sections.append((title, part))
         hints = get_type_hints(type(obj))
         tiles = [n for n in names if n in TILES.get(type(obj).__name__, ())]
         if tiles:
@@ -689,5 +712,5 @@ class ListForm(Form):
 
     def __init__(self, owner, attr: str, on_change: Callable[[], None]):
         self.on_change = on_change
-        self.getters, self.rows, self.folds, self.sections = [], {}, {}, []
+        self.getters, self.rows, self.folds = [], {}, {}
         self.widget = ListEditor(owner, attr, get_args(get_type_hints(type(owner))[attr])[0], self)

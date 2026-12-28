@@ -1400,8 +1400,8 @@ class Game:
             if 1 <= round(at) <= HIVE_COUNT:
                 fits.append((abs(at - round(at)), speed * change))
         off, better = min(fits, default=(1.0, speed))
-        log.warning("Our hive's prompt doesn't come up where any hive is. Check Walk speed on "
-                    "the Character page (now %g): it changes with your bees, like a gifted "
+        log.warning("Our hive's prompt doesn't come up where any hive is. Check Walk speed "
+                    "under Your hive (now %g): it changes with your bees, like a gifted "
                     "Hasty Bee's 15%%.%s", speed,
                     f" {better:.4g} would fit." if off <= HIVE_DOUBT / 2 else "")
 

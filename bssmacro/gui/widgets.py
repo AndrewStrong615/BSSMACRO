@@ -74,16 +74,21 @@ def _box(kind, parent, items, gap, margins):
         parent.setLayout(box)
     elif parent is not None:
         parent.addLayout(box)
-    for item in items:          # a widget, a layout, None for a stretch or a gap in pixels
-        if item is None:
-            box.addStretch(1)
-        elif isinstance(item, int):
-            box.addSpacing(item)
-        elif isinstance(item, QLayout):
-            box.addLayout(item)
-        else:
-            box.addWidget(item)
+    for item in items:
+        add(box, item)
     return box
+
+
+def add(box: QHBoxLayout | QVBoxLayout, item: QWidget | QLayout | int | None) -> None:
+    """A widget, a layout, None for a stretch or a gap in pixels."""
+    if item is None:
+        box.addStretch(1)
+    elif isinstance(item, int):
+        box.addSpacing(item)
+    elif isinstance(item, QLayout):
+        box.addLayout(item)
+    else:
+        box.addWidget(item)
 
 
 class Text(QLabel):
@@ -495,6 +500,54 @@ class Tile(Press):
                        QFontMetrics(f).elidedText(self.note, Qt.TextElideMode.ElideRight,
                                                   int(room)))
         _focus_ring(p, self, 10)
+
+
+class Door(Press):
+    """Leads to a page: its icon, its name, and what's on there or what it's for."""
+
+    def __init__(self, text: str, icon: str, note: str, on: bool = False, small: bool = False):
+        super().__init__()
+        self.setText(text)
+        self.icon_name, self.note, self.on, self.small = icon, note, on, small
+        self.setAccessibleDescription(note)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def put(self, note: str, on: bool) -> None:
+        if (note, on) != (self.note, self.on):
+            self.note, self.on = note, on
+            self.setAccessibleDescription(note)
+            self.update()
+
+    def sizeHint(self) -> QSize:
+        return QSize(330, 52 if self.small else 70)
+
+    def paintEvent(self, _event) -> None:
+        c, p, h = T.C, _painter(self), self.height()
+        box = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setPen(Qt.PenStyle.NoPen if self.small else
+                 QPen(T.mix(c.line, c.edge, self.hover.at), 1))
+        p.setBrush(T.color(c.hover, 0.6 * self.hover.at) if self.small
+                   else T.mix(c.card, c.hover, 0.6 * self.hover.at))
+        p.drawRoundedRect(box, 11, 11)
+        side = 34 if self.small else 40
+        x = 6 if self.small else 14
+        cell = QRectF(x, (h - side) / 2, side, side)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(c.tint if self.on else c.raised))
+        p.drawRoundedRect(cell, 9, 9)
+        T.draw_icon(p, self.icon_name, cell.adjusted(*(side / 4,) * 2, *(-side / 4,) * 2),
+                    QColor(c.accent if self.on else c.muted), 1.9)
+        left = x + side + 13
+        room = int(self.width() - left - 40)
+        for text, f, up, ink in ((self.text(), T.font(13, 600), -9, c.text),
+                                 (self.note, T.font(12), 10, c.accent if self.on else c.muted)):
+            p.setFont(f)
+            p.setPen(QColor(ink))
+            p.drawText(QRectF(left, up, room, h), Qt.AlignmentFlag.AlignVCenter,
+                       QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight, room))
+        T.draw_icon(p, "chevron-right", QRectF(self.width() - 28, h / 2 - 8, 16, 16),
+                    T.mix(c.muted, c.text, self.hover.at), 2)
+        _focus_ring(p, self, 11)
 
 
 class TileGrid(QWidget):
@@ -965,12 +1018,9 @@ class Scroll(QScrollArea):
         holder = QWidget()
         self.body = QWidget()
         self.box = column(self.body, gap=gap)
-        self.box.setAlignment(Qt.AlignmentFlag.AlignTop)
         if widest:
             self.body.setMaximumWidth(widest)
-        row(holder, self.body, margins=margins)
-        if widest:
-            holder.layout().setAlignment(self.body, Qt.AlignmentFlag(0))
+        column(holder, self.body, None, margins=margins)    # as high as what's on it
         self.setWidget(holder)
         self.glide = QPropertyAnimation(self.verticalScrollBar(), b"value", self)
         self.glide.setEasingCurve(QEasingCurve.Type.OutCubic)

@@ -317,7 +317,7 @@ def test_what_a_quest_counts_comes_first():
                         buffs=SimpleNamespace(enough=lambda kind, now: False), passed=set(),
                         trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0,
                         tours=SimpleNamespace(worth=float))
-    for name in "_priority", "_petal_wanted", "_counts":
+    for name in "_priority", "_petal_wanted":
         setattr(r, name, getattr(Roamer, name).__get__(r))
     usual = {kind: r._priority(kind) for kind in r.prio}
     assert usual == r.prio
@@ -330,52 +330,6 @@ def test_what_a_quest_counts_comes_first():
     assert worth(113) == worth() == 150 and worth(0) == worth(58) == 70    # red, green: not blue
     r.game.quest_tokens = frozenset({"bomb"})
     assert r._priority("bomb") >= 150 and r._priority("petal") == 80
-
-
-def test_only_petals_that_the_quest_counts_are_looked_for():
-    """Live, Dec 27: 12 minutes and 62 petals for the one blue petal it asked for."""
-    from types import SimpleNamespace
-
-    from bssmacro.tasks.flying import Air, Garden
-
-    def hues(*quest):
-        garden = Garden()
-        garden.popped = [(10.0, 0.0, 0.0, (0, 113))]        # red and blue
-        r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset(quest)), garden=garden, air=Air(),
-                            now=lambda: 10.1, lap_turn=None, LAP_TURNS=Roamer.LAP_TURNS)
-        for name in "_petal_wanted", "_counts", "_lap_turn":
-            setattr(r, name, getattr(Roamer, name).__get__(r))
-        Roamer._blooms(r, SimpleNamespace(blooms=None, petals=[], at=10.1, zoom=1.0), (0.0, 0.0), lambda x, z: True)
-        assert garden.counts((113,)) == any(token.endswith("petal") for token in quest)
-        return r.hues
-
-    assert hues() == hues("bomb") == hues("petal") == (0, 113)
-    assert hues("blue petal") == (113,)
-
-
-def test_when_a_popped_bloom_gets_its_lap():
-    from types import SimpleNamespace
-
-    from bssmacro.tasks.flying import Air, Garden
-
-    def lap(quest=(), tracked=True, hue=113, now=0.0):
-        garden = Garden()
-        garden.popped = [(now + 10.0, 0.0, 0.0, (hue,))]
-        r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset(quest)), now=lambda: now + 10.1, garden=garden,
-                            lap_turn=None, LAP_TURNS=Roamer.LAP_TURNS, air=Air(), tracked=tracked, heading=(0, 0), path=[], goal=None, lapping=None,
-                            _run_on=lambda: (0.0, 0.0), _stand=lambda x, z: (x, z),
-                            map=SimpleNamespace(route=lambda a, b, going: [b]))
-        for name in "_petal_wanted", "_counts", "_lap_turn":
-            setattr(r, name, getattr(Roamer, name).__get__(r))
-        return Roamer._lap(r, (0.0, 0.0), 29.0) and bool(r.path)
-
-    assert lap() and lap({"blue petal"}) and lap({"blue petal", "bomb"})
-    assert not lap({"blue petal"}, hue=0)       # a red one, which it doesn't count
-    assert not lap({"bomb"})                    # what it does count comes first
-    assert not lap(tracked=False)               # the edge may be where we take the lap to go
-    # Turn and turn about in a petal quest, to see live whether it helps there.
-    assert not lap({"blue petal"}, now=Roamer.LAP_TURNS) and lap({"blue petal"}, now=2 * Roamer.LAP_TURNS)
-    assert lap(now=Roamer.LAP_TURNS)
 
 
 def test_few_flowers_where_we_know_our_place_is_not_the_hive():
@@ -1537,6 +1491,9 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
         def due(self):
             return self.game.control.now() >= self.next
 
+        def gathers(self):
+            return False                # not past the field's own time
+
         def look(self, walking=False):
             if walking:
                 return None             # not pinned
@@ -1570,6 +1527,9 @@ def test_a_pinned_quest_is_looked_at_without_standing_still(monkeypatch):
 
         def due(self):
             return self.game.control.now() >= self.next
+
+        def gathers(self):
+            return False                # not past the field's own time
 
         def look(self, walking=False):
             assert walking

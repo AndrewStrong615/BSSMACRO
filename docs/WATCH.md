@@ -1,12 +1,12 @@
 # Watching the macro from anywhere
 
-The Live view page shows what the macro does now, and a report of every hour of the last
+The live view (Settings > Watch from your phone) shows what the macro does now, and a report of every hour of the last
 two days. The same page (`bssmacro/web/`) opens in two ways:
 
 | | Where | What it can do |
 | --- | --- | --- |
 | On the PC | http://localhost:8765, and over Wi-Fi with a key if you tick `lan` | Look, pause, stop |
-| From anywhere | The link on the Live view tab, once **Watch from anywhere** is on | Look only |
+| From anywhere | The link under Settings > Watch from your phone, once **Watch from anywhere** is on | Look only |
 
 ## How it works
 
@@ -42,7 +42,7 @@ Once, by whoever owns the project. It fits in Cloudflare's free plan.
    (`npx wrangler deploy`). Press **Save and Deploy**.
 4. It ends with an address like `https://honeywise.<your account>.workers.dev`. Put it in
    `SITE` in `bssmacro/watch.py`, so everyone's macro uses it. To try it first, fill it in as
-   **Your own website for it** on the Live view tab.
+   **Your own website for it** under Settings > Watch from your phone > More options.
 
 From then on each merge to `main` updates the website by itself.
 

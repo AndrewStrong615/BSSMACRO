@@ -1278,6 +1278,37 @@ def test_a_quest_that_counts_tokens(make_game):
     assert not log.game.quest_tokens
 
 
+def test_a_quests_pollen_goes_before_the_fields_time(make_game, monkeypatch):
+    """Live, Dec 28: Scavenge went home at 36% and at 78%, both times with an empty bag."""
+    from bssmacro.tasks import gather
+
+    words = "Collect 725,000,000 Pollen from the Pine Tree Forest. 0/725,000,000"
+    w = Pinned(make_game, [("Bucko Bee: Pine Trees", [(words, 0.36)])], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    bag = [20]
+    monkeypatch.setattr(gather.vision, "backpack_percent", lambda *_: bag[0])
+    game.cfg.gather.stuck_timeout = 10000
+    trip.slot.gather_minutes = 10
+    game.control.sleep(20 * 60)
+    trip.check(force=True)
+    bag[0] = 100
+    with pytest.raises(LeaveField, match="backpack 100%"):
+        trip.check(force=True)
+    bag[0] = 20
+    trip._full = 0
+    game.control.sleep(11 * 60)
+    with pytest.raises(LeaveField, match="time limit"):
+        trip.check(force=True)
+
+
+def test_a_wait_for_a_quests_bugs_keeps_the_fields_time(make_game):
+    game = make_game()
+    trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
+    trip.quests._quests = lambda: [questdata.Quest(
+        "bucko_bee", "tango", [questdata.Objective("kill", "mantis")])]
+    assert trip.quests._asks(trip.quests._quests()[0]) and not trip.quests.gathers()
+
+
 def test_stays_for_tokens_with_a_full_bag(make_game):
     log = Log(make_game, [("Bucko Bee: Booster", ["begun", "done"])], log_config("bucko_bee"))
     log.game.cfg.gather.fields = [FieldSlot(name="pine tree")]
@@ -1290,6 +1321,7 @@ def test_stays_for_tokens_with_a_full_bag(make_game):
         trip.check(force=True)
     trip = GatherTrip(game, FieldSlot(name="pine tree", gather_minutes=10))
     game.quest_tokens = frozenset()
+    trip.quests._quests = lambda: []
     game.control.sleep(11 * 60)
     with pytest.raises(LeaveField, match="time limit"):
         trip.check(force=True)
