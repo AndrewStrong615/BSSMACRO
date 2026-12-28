@@ -1130,6 +1130,7 @@ def test_petals_are_watched_and_wanted(make_game):
                log_config("bucko_bee"))
     game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
     assert game.quest_tokens == {"blue petal"} and w.opened == 0
+    assert str(game.quests["bucko_bee"].objectives[1]) == "catch petals in clover (0/20)"
     assert trip._for_tokens()                           # they count with a full bag too
     assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
     w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])

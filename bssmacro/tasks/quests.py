@@ -157,7 +157,7 @@ class LogReader:
         for i, bar in zip(order, pins[nth].bars):
             ask = quests[0].objectives[i]
             ask.part = min(bar.part, NEARLY)        # a part that's done isn't there
-            if ask.do == "kill" and self._bugs.get((*title, i)):
+            if ask.do in ("kill", "petals") and self._bugs.get((*title, i)):
                 ask.so_far = f"{round(bar.part * self._bugs[*title, i])}/{self._bugs[*title, i]}"
         return True
 
@@ -254,7 +254,9 @@ class LogReader:
             said = questdata.from_words(text)
             if said.do != "unknown" and said.what == asks[i].what:
                 asks[i].tokens = said.tokens        # the name alone may be a guess
-            if asks[i].do == "kill" and (so_far := questdata.so_far(text)):
+            # Of petals too: Bucko's 380 were 630 two days later (live, Dec 28), so percentages
+            # of two quests don't compare.
+            if asks[i].do in ("kill", "petals") and (so_far := questdata.so_far(text)):
                 asks[i].so_far = so_far
                 self._bugs[*title, i] = int(so_far.split("/")[1])
         self._bars[title] = [len(pin.bars) for pin in pins], nth, order
@@ -780,7 +782,7 @@ class QuestWatch:
             self.seen = g.control.now()
             self.parts.append((self.seen, asks[0].tokens, asks[0].part))
             log.debug("%s: %s.", quests[0].name.capitalize(),
-                      ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
+                      ", ".join(f"{ask.what} {ask.part:.0%} {ask.so_far}".rstrip() for ask in asks))
             self.next = self.seen + self.GLANCES
             return False
         swinging = g.cfg.gather.use_dipper
@@ -806,7 +808,7 @@ class QuestWatch:
             return False
         self.parts.append((self.seen, asks[0].tokens, asks[0].part))
         log.info("%s after %.0f s: %s.", quests[0].name.capitalize(), self.seen - then,
-                 ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
+                 ", ".join(f"{ask.what} {ask.part:.0%} {ask.so_far}".rstrip() for ask in asks))
         plan(g)
         if g.quest_field not in (None, self.field):
             return True
