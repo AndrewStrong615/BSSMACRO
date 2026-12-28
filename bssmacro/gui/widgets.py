@@ -446,10 +446,11 @@ class Tile(Press):
 
     changed = Signal(bool)
 
-    def __init__(self, text: str, on: bool = False, field: str = "", note: str = ""):
+    def __init__(self, text: str, on: bool = False, art: str | None = None, note: str = ""):
+        """``art`` is a picture in ``web/game``; "" when there's none of it yet."""
         super().__init__()
         self.setText(text)
-        self.field, self.note = field, note
+        self.art, self.note = art, note
         self.setCheckable(True)
         self.setChecked(bool(on))
         self.lit = Glide(self, float(bool(on)))
@@ -462,7 +463,7 @@ class Tile(Press):
     set_value = QAbstractButton.setChecked
 
     def sizeHint(self) -> QSize:
-        return QSize(200, 54 if self.note else 44)
+        return QSize(200, 54 if self.note else 44 if self.art is None else 48)
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, _painter(self), self.lit.at
@@ -472,10 +473,10 @@ class Tile(Press):
         p.setPen(QPen(T.mix(c.line, c.honey_lo, 0.75 * t), 1))
         p.drawRoundedRect(r, 10, 10)
         x = 12.0
-        if self.field:
-            size = 28
-            scenery.draw_swatch(p, self.field, QRectF(8, (self.height() - size) / 2, size, size))
-            x = 46
+        if self.art is not None:
+            size = 34
+            scenery.draw_item(p, self.art, QRectF(8, (self.height() - size) / 2, size, size))
+            x = 51
         # The tick, in a cell of honeycomb
         cx, cy = self.width() - 21, self.height() / 2
         p.setPen(QPen(T.mix(c.edge, c.honey, t), 1.5))
@@ -503,12 +504,14 @@ class Tile(Press):
 
 
 class Door(Press):
-    """Leads to a page: its icon, its name, and what's on there or what it's for."""
+    """Leads to a page: its picture (or icon), its name, and what's on there or what it's for."""
 
-    def __init__(self, text: str, icon: str, note: str, on: bool = False, small: bool = False):
+    def __init__(self, text: str, icon: str, note: str, on: bool = False, small: bool = False,
+                 art: str = ""):
         super().__init__()
         self.setText(text)
         self.icon_name, self.note, self.on, self.small = icon, note, on, small
+        self.art = art
         self.setAccessibleDescription(note)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -519,7 +522,7 @@ class Door(Press):
             self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(330, 52 if self.small else 70)
+        return QSize(330, 52 if self.small else 78 if self.art else 70)
 
     def paintEvent(self, _event) -> None:
         c, p, h = T.C, _painter(self), self.height()
@@ -529,14 +532,18 @@ class Door(Press):
         p.setBrush(T.color(c.hover, 0.6 * self.hover.at) if self.small
                    else T.mix(c.card, c.hover, 0.6 * self.hover.at))
         p.drawRoundedRect(box, 11, 11)
-        side = 34 if self.small else 40
+        side = 34 if self.small else 52 if self.art else 40
         x = 6 if self.small else 14
         cell = QRectF(x, (h - side) / 2, side, side)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(c.tint if self.on else c.raised))
         p.drawRoundedRect(cell, 9, 9)
-        T.draw_icon(p, self.icon_name, cell.adjusted(*(side / 4,) * 2, *(-side / 4,) * 2),
-                    QColor(c.accent if self.on else c.muted), 1.9)
+        if self.art:
+            edge = 0 if self.art.endswith("_s") else side * 0.1      # a shot fills it
+            scenery.draw_item(p, self.art, cell.adjusted(edge, edge, -edge, -edge))
+        else:
+            T.draw_icon(p, self.icon_name, cell.adjusted(*(side / 4,) * 2, *(-side / 4,) * 2),
+                        QColor(c.accent if self.on else c.muted), 1.9)
         left = x + side + 13
         room = int(self.width() - left - 40)
         for text, f, up, ink in ((self.text(), T.font(13, 600), -9, c.text),
@@ -974,23 +981,19 @@ class Comb(QWidget):
 
 
 class Picture(QWidget):
-    """A field's flowers, seen from above, with the sprinkler and where the AI walks."""
+    """A shot of a field, as wide as there's room for."""
 
-    def __init__(self, field: str = "", side: int = 260, marks: bool = True):
+    def __init__(self, field: str = "", high: int = 180):
         super().__init__()
-        self.field, self.side, self.marks = field, side, marks
-        self.setFixedSize(side, side)
-
-    def put(self, field: str) -> None:
         self.field = field
-        self.update()
+        self.setFixedHeight(high)
 
     def paintEvent(self, _event) -> None:
-        scenery.draw_field(_painter(self), self.field, QRectF(self.rect()), self.marks)
+        scenery.draw_field(_painter(self), self.field, QRectF(self.rect()))
 
 
 class Swatch(QWidget):
-    """A small rounded cut-out of a field's flowers."""
+    """A small rounded picture of a field."""
 
     def __init__(self, field: str, size: int = 34):
         super().__init__()

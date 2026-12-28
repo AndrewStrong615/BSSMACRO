@@ -17,6 +17,7 @@ from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..state import State
 from ..tasks.planters import load_garden, nectar_levels
 from ..words import nice
+from . import scenery
 from . import theme as T
 from . import widgets as W
 from .pages import WIDE, Page
@@ -176,6 +177,12 @@ class PickRow(W.Press):
         W._focus_ring(p, self, 8)
 
 
+def _art(planter: str) -> str:
+    """A planter's picture; "" for those there's no picture of yet."""
+    name = "planter_" + scenery.file(planter)
+    return name if scenery.has(name) else ""
+
+
 class TrackChip(W.Press):
     """One planter in a cycle of your own schedule."""
 
@@ -231,7 +238,7 @@ class PlantersPage(Page):
         inside.addSpacing(12)
         tiles = []
         for name in PLANTERS:
-            tile = W.Tile(nice(name), bool(self.cfg.allowed_planters.get(name)))
+            tile = W.Tile(nice(name), bool(self.cfg.allowed_planters.get(name)), _art(name))
             tile.changed.connect(lambda on, n=name: self._have(n, on))
             tiles.append(tile)
         inside.addWidget(W.TileGrid(tiles, 168))
@@ -515,7 +522,8 @@ class PlantersPage(Page):
             planter, field = (other, one) if kind == "fields" else (one, other)
             key = planting.pair(planter, field)
             bonus, _, full = planting.traits(planter, field)
-            tile = W.Tile(nice(other), key not in cfg.blocked, "" if kind == "fields" else other,
+            tile = W.Tile(nice(other), key not in cfg.blocked, _art(other) if kind == "fields"
+                          else scenery.file(other) + "_s",
                           f"Nectar ×{bonus:g}, {full:g} h to grow")
 
             def flip_pair(on: bool, k=key) -> None:

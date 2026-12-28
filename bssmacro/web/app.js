@@ -100,35 +100,41 @@ function comb(share) {                  // the backpack as honeycomb, like in th
   return h('svg', {class: 'comb', viewBox: '0 0 392 33', 'aria-hidden': 'true'},
     h('defs', {}, h('symbol', {id: 'cell', overflow: 'visible'}, h('polygon', {points: '7.5,0 15,4.3 15,13 7.5,17.3 0,13 0,4.3'}))), cells);
 }
-const COLOURS = {blue: '#5AA8FF', red: '#FF6B5E', white: '#F7F4E8'};
-const FIELDS = {'Pine Tree': 'bbw', 'Blue Flower': 'bbbw', Bamboo: 'bbbw', Stump: 'bbw', Rose: 'rrw', Strawberry: 'rrw', Mushroom: 'rrrw', Pepper: 'rrw', Sunflower: 'wwrb', Dandelion: 'wwwb', Clover: 'wrb', Spider: 'w', Pumpkin: 'wwrb', Pineapple: 'wwrb', Cactus: 'rb', Coconut: 'w', 'Mountain Top': 'rb'};
-function meadow(field) {
-  const mix = [...(FIELDS[field] || 'bwr')].map((c) => COLOURS[{b: 'blue', r: 'red', w: 'white'}[c]]);
-  const bits = [], W = 11, H = 7, S = 56;
-  let seed = 7;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if ((x + y) % 2) bits.push(h('rect', {x: x * S, y: y * S, width: S, height: S, style: 'fill:var(--tile2)'}));
-    const c = mix[Math.floor(rnd() * mix.length)], r = 7 + rnd() * 4, cx = (x + .5) * S, cy = (y + .5) * S;
-    bits.push(h('g', {transform: `translate(${cx} ${cy}) rotate(${Math.floor(rnd() * 60)})`},
-      [0, 72, 144, 216, 288].map((a) => h('circle', {r, cy: -r * 1.05, fill: c, transform: `rotate(${a})`})), h('circle', {r: r * .55, fill: '#FFC038'})));
-  }
-  return h('svg', {viewBox: `0 0 ${W * S} ${H * S}`, preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true'}, bits);
+/* Pictures of the game itself (game/, cut by tools/game_pictures.py). */
+const FIELDS = ['Sunflower', 'Dandelion', 'Mushroom', 'Clover', 'Blue Flower', 'Bamboo', 'Spider', 'Strawberry', 'Pineapple', 'Stump', 'Cactus', 'Pumpkin', 'Pine Tree', 'Rose', 'Mountain Top', 'Pepper', 'Coconut'];
+const file = (name) => name.toLowerCase().replace(/[ -]/g, '_');
+const FACES = {'bomb combo': 'bomb', 'balloon aura': 'balloon', 'balloon blessing': 'balloon', 'inflate balloons': 'balloon', 'precise mark': 'target_practice', precision: 'target_practice',
+  'token link': 'token_link', ...Object.fromEntries(['honey', 'haste', 'focus', 'melody', 'baby love', 'bear morph', 'blue boost', 'red boost', 'white boost', 'bomb', 'inspire', 'target practice', 'treat', 'pollen mark', 'honey mark', 'flame'].map((k) => [k, file(k)]))};
+const ITEMS = [[/glue/, 'glue'], [/blueberry/, 'blueberry'], [/strawberry/, 'strawberry'], [/coconut/, 'coconut'], [/treat/, 'treat'], [/ant pass/, 'ant_pass'], [/honey (disp|storm)|honeystorm|times honey/, 'token_honey'],
+  [/planter/, 'planter_blue_clay'], [/bugs|beetle/, 'beetle_s'], [/snail|crab|chick/, 'snail_s'], [/vicious|stinger/, 'stinger'], [/quest|bear/, 'token_bear_morph'], [/booster/, 'field_dice'], [/memory/, 'memory_s'], [/trips? to a field/, 'cannon_s'],
+  [/wreath|stocking|samovar|feast|snow|candle|gingerbread|lid art/, 'snowflake'], [/dispenser|clock/, 'ticket']];
+const PLANTERS = ['paper', 'plastic', 'red_clay', 'blue_clay', 'tacky', 'pesticide'];
+const pic = (name, cls = 'pic', also = '') => h('img', {class: `${cls} ${also}`.trim(), src: `game/${name}${/_s$/.test(name) || cls === 'shot' ? '.jpg' : '.png'}`, alt: '', loading: 'lazy', decoding: 'async'});
+const fieldPic = (name) => FIELDS.includes(name) ? pic(`${file(name)}_s`) : h('i', {class: 'pic none'});
+const facePic = (name) => FACES[name.toLowerCase()] ? pic(`token_${FACES[name.toLowerCase()]}`) : name.toLowerCase() === 'coconut' ? pic('coconut') : h('i', {class: 'pic none'});
+const itemPic = (name) => { const hit = ITEMS.find(([re]) => re.test(name.toLowerCase())); return hit ? pic(hit[1]) : h('i', {class: 'pic none'}); };
+function scene() {                      // which place to show while there's no picture from the PC
+  const where = doc.where || '', going = `${doc.doing} ${where}`.toLowerCase();
+  if (FIELDS.includes(where)) return file(where);
+  if (/honey$|balloon|hive/.test(going)) return 'hive';
+  if (/snail|crab|chick|king beetle|tunnel bear|boss/.test(going)) return 'snail';
+  if (/beetle|ladybug|spider|mantis|scorpion|werewolf|bug/.test(going)) return 'beetle';
+  if (/going home|cannon/.test(going)) return 'cannon';
+  if (/dispenser|clock|booster|memory|shrine/.test(going)) return 'dispenser';
+  return FIELDS.includes((doc.round || [])[0]) ? file(doc.round[0]) : 'hive';
 }
 function hero() {
   const [cls] = stateNow(), live = cls === 'running' || cls === 'paused';
-  const field = live && doc.doing === 'Gathering in' ? doc.where : (doc.round || [])[0] || '';
-  const fresh = shot && live;
-  return part('live', [cls, doc.doing, doc.where, doc.bag, doc.bag_limit, field, fresh && shot], () => ({cls: 'card hero', kids: [
-    h('div', {},
-      h('b', {}, cls === 'paused' ? 'Paused' : live ? doc.doing : cls === 'away' ? 'Out of touch' : 'Not running'),
-      h('span', {class: 'big'}, live ? doc.where : cls === 'away' ? 'The PC is off, asleep or offline' : 'Press Start on the PC'),
-      cls === 'paused' && h('span', {class: 'muted'}, doc.where),
-      h('span', {class: 'fill'}),
-      live && doc.bag != null && [comb(doc.bag / 100), h('p', {class: 'bag'}, h('b', {}, `Backpack ${doc.bag}%`), doc.bag_limit ? h('span', {class: 'muted'}, `goes home at ${doc.bag_limit}%`) : null)]),
-    h('figure', {}, fresh
-      ? h('button', {onclick: enlarge, 'aria-label': 'Show the picture larger'}, h('img', {src: shot, alt: 'What the game looks like now'}))
-      : meadow(field), fresh && h('figcaption', {}, clock(doc.picture))),
+  const fresh = shot && live, place = live || cls === 'stopped' ? scene() : 'hive';
+  return part('live', [cls, doc.doing, doc.where, doc.bag, doc.bag_limit, place, fresh && shot], () => ({cls: `card hero ${cls}${fresh ? ' fresh' : ''}`, kids: [
+    fresh ? h('button', {class: 'look', onclick: enlarge, 'aria-label': 'Show the picture larger'}, h('img', {class: 'shot', src: shot, alt: 'What the game looks like now'}))
+      : pic(place, 'shot', place),
+    fresh && h('span', {class: 'live'}, h('i'), `Live, ${clock(doc.picture)}`),
+    h('div', {class: 'over'},
+      h('div', {},
+        h('b', {}, cls === 'paused' ? 'Paused' : live ? doc.doing : cls === 'away' ? 'Out of touch' : 'Not running'),
+        h('span', {class: 'big'}, live ? doc.where : cls === 'away' ? 'The PC is off, asleep or offline' : 'Press Start on the PC')),
+      live && doc.bag != null && h('div', {class: 'pack'}, h('p', {class: 'bag'}, h('b', {}, `Backpack ${doc.bag}%`), doc.bag_limit ? h('span', {}, `goes home at ${doc.bag_limit}%`) : null), comb(doc.bag / 100))),
   ]}));
 }
 function enlarge() {
@@ -143,12 +149,12 @@ function keys() {
   if (!s) return null;
   const ran = active(s.secs), rate = ran > 300 ? s.honey / ran * 3600 : null;
   const items = [
-    ['Honey an hour', short(rate), rate == null ? 'after five minutes' : 'on average since Start'],
-    ['Honey this run', short(s.honey), `started ${clock(s.started)}`],
-    ['Honey you have', short(doc.honey), doc.honey == null ? 'not read yet' : doc.honey.toLocaleString()],
-    ['Time in fields', span(s.secs.g || 0), ran ? `${Math.round((s.secs.g || 0) / ran * 100)}% of ${span(ran)}` : ''],
+    ['Honey an hour', short(rate), rate == null ? 'after five minutes' : 'on average since Start', 'token_haste'],
+    ['Honey this run', short(s.honey), `started ${clock(s.started)}`, 'token_honey'],
+    ['Honey you have', short(doc.honey), doc.honey == null ? 'not read yet' : doc.honey.toLocaleString(), 'hive_s'],
+    ['Time in fields', span(s.secs.g || 0), ran ? `${Math.round((s.secs.g || 0) / ran * 100)}% of ${span(ran)}` : '', FIELDS.includes((doc.round || [])[0]) ? `${file(doc.round[0])}_s` : 'sunflower_s'],
   ];
-  return part('keys', items, () => ({cls: 'card keys', kids: items.map(([name, value, sub]) => h('div', {}, h('p', {}, name), h('b', {class: 'big'}, value), h('small', {}, sub)))}));
+  return part('keys', items, () => ({cls: 'card keys', kids: items.map(([name, value, sub, face]) => h('div', {}, pic(face), h('div', {}, h('p', {}, name), h('b', {class: 'big'}, value), h('small', {}, sub))))}));
 }
 
 /* ------------------------------------------------------------------ hour by hour */
@@ -216,7 +222,7 @@ function sorted(counts) {
   return {done, wrong, tokens};
 }
 const stop = (key) => nice(key.replace(/^(dispenser|booster|collect|boss|memory|quest visits|used|looked at) /, ''));
-const list = (rows) => h('ul', {class: 'rows'}, rows.map(([name, n, key]) => h('li', {}, key && h('i', {class: `key ${key}`}), h('span', {}, name), h('span', {}, typeof n === 'number' ? n.toLocaleString() : n))));
+const list = (rows, face) => h('ul', {class: 'rows'}, rows.map(([name, n, key]) => h('li', {}, key && h('i', {class: `key ${key}`}), face && face(name), h('span', {}, name), h('span', {}, typeof n === 'number' ? n.toLocaleString() : n))));
 
 function split(secs) {
   const all = KINDS.filter(([k]) => secs[k] >= 1), total = sum(all.map(([k]) => secs[k]));
@@ -284,7 +290,7 @@ function buffs(x) {
       // One strip for 60 minutes: the more stacks, the stronger the colour.
       const stops = r.n.map((v, m) => `${!v ? 'var(--cell)' : `color-mix(in oklab,var(--h) ${Math.round(35 + 65 * Math.min(1, v / r.most))}%,var(--cell))`} ${(m / .6).toFixed(2)}% ${((m + 1) / .6).toFixed(2)}%`);
       const count = r.most > 1 ? `, x${r.mean.toFixed(1).replace(/\.0$/, '')} on average` : '';
-      return h('li', {title: `${first(r.name)}: on for ${pct}% of the hour${count}`}, h('span', {}, first(r.name)), h('i', {style: {background: `linear-gradient(90deg,${stops})`}}), h('span', {}, r.most > 1 ? `${pct}% x${Math.round(r.mean)}` : `${pct}%`));
+      return h('li', {title: `${first(r.name)}: on for ${pct}% of the hour${count}`}, h('span', {}, facePic(r.name), first(r.name)), h('i', {style: {background: `linear-gradient(90deg,${stops})`}}), h('span', {}, r.most > 1 ? `${pct}% x${Math.round(r.mean)}` : `${pct}%`));
     })));
 }
 let chartWidth = 0;
@@ -306,13 +312,14 @@ function report(all) {
           h('div', {class: 'sum'}, h('p', {class: 'muted'}, running ? 'Honey so far' : 'Honey earned'), h('b', {class: 'big'}, short(made)),
             running ? h('p', {class: 'muted'}, `${span(now() - x.t)} into the hour`) : last ? h('p', {}, h('b', {class: change < 0 ? 'down' : 'up'}, `${change < 0 ? '▼' : '▲'} ${Math.abs(change)}%`), h('span', {class: 'muted'}, ' against the hour before')) : null),
           split(x.secs),
-          fields.length ? h('div', {}, h('h3', {}, 'Fields'), list(fields)) : null,
-          done.length ? h('div', {}, h('h3', {}, 'Done'), list(done)) : null,
+          fields.length ? h('div', {}, h('h3', {}, 'Fields'), list(fields, fieldPic)) : null,
+          done.length ? h('div', {}, h('h3', {}, 'Done'), list(done, itemPic)) : null,
           x.none ? null : h('div', {}, h('h3', {}, 'Went wrong'), wrong.length ? list(wrong) : h('p', {class: 'muted'}, 'Nothing'))),
         h('div', {},
           h('div', {}, h('div', {class: 'head', style: {'margin-bottom': '4px'}}, h('h3', {}, 'Honey each minute'), h('button', {id: 'astable', onclick: () => { table = !table; draw(); }}, table ? 'Show as chart' : 'Show as table')), table ? minuteTable(x) : minutes(x, chartWidth)),
           buffs(x),
-          tokens.length ? h('div', {class: 'two'}, h('h3', {}, 'Tokens it went for'), list(tokens)) : null)),
+          tokens.length ? h('div', {}, h('h3', {}, 'Tokens it went for'),
+            h('ul', {class: 'tokens'}, tokens.map(([name, n]) => h('li', {}, facePic(name), h('b', {}, n.toLocaleString()), h('span', {}, name))))) : null)),
     ]};
   });
 }
@@ -326,19 +333,25 @@ function rest() {
   const live = stateNow()[0] !== 'away' && doc.state !== 'stopped', out = [];
   const soon = (doc.planters || []).map((p) => ({...p, left: Math.max(0, Math.round((p.ready - now()) / 60))}));
   const nectar = Object.entries(doc.nectar || {}).sort((a, b) => b[1] - a[1]), on = Object.entries(doc.buffs || {});
-  if (soon.length) out.push(part('planters', soon.map((p) => [p.planter, p.field, p.left]), () => ({cls: 'card grow', kids: [h('h3', {}, 'Planters out'),
-    h('ul', {class: 'rows'}, soon.map((p) => h('li', {}, h('div', {}, h('span', {}, `${p.planter} in ${p.field}`), h('b', {}, p.left ? span(p.left * 60) : 'Ready')),
+  if (soon.length) out.push(part('planters', soon.map((p) => [p.planter, p.field, p.left]), () => ({cls: 'card grow out', kids: [h('h3', {}, 'Planters out'),
+    h('ul', {class: 'rows'}, soon.map((p) => h('li', {}, h('span', {class: 'pot'}, fieldPic(p.field), PLANTERS.includes(file(p.planter)) && pic(`planter_${file(p.planter)}`, 'on')),
+      h('div', {}, h('span', {}, p.field), h('b', {}, p.left ? span(p.left * 60) : 'Ready')), h('small', {}, `${p.planter} planter`),
       h('div', {class: 'meter', style: {'--c': NECTAR[p.nectar]}}, h('i', {style: {width: `${Math.min(100, Math.max(0, (now() - p.placed) / (p.ready - p.placed) * 100))}%`}})))))]})));
   if (nectar.length) out.push(part('nectar', nectar, () => ({cls: 'card grow', kids: [h('h3', {}, 'Nectar'),
     h('ul', {class: 'rows'}, nectar.map(([name, pct]) => h('li', {}, h('div', {}, h('span', {}, first(name)), h('b', {}, `${Math.round(pct)}%`)), h('div', {class: 'meter', style: {'--c': NECTAR[name]}}, h('i', {style: {width: `${pct}%`}})))))]})));
   if (live && on.length) out.push(part('buffs', on, () => ({cls: 'card', kids: [h('h3', {}, 'Buffs now'),
-    h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, first(name) + (MOST[name] === 1 ? '' : name === 'bubble bloat' || name === 'balloon blessing' || n > 1 ? ` x${n}` : ''))))]})));
-  if ((doc.round || []).length > 1) out.push(part('round', [doc.round, doc.where, live], () => ({cls: 'card', kids: [h('h3', {}, 'Fields on the round'),
-    h('ul', {class: 'chips'}, doc.round.map((f) => h('li', {class: live && doc.doing === 'Gathering in' && doc.where === f ? 'here' : null}, f)))]})));
+    h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, facePic(name), first(name) + (MOST[name] === 1 ? '' : name === 'bubble bloat' || name === 'balloon blessing' || n > 1 ? ` x${n}` : ''))))]})));
   const box = parts.get('now') || parts.set('now', {el: h('div', {class: 'now', id: 'now'})}).get('now');
   if (out.length !== box.el.childElementCount || out.some((el, i) => box.el.children[i] !== el)) box.el.replaceChildren(...out);
   box.el.style.setProperty('grid-template-columns', innerWidth > 860 && out.length ? `repeat(${Math.min(3, out.length)},minmax(0,1fr))` : '');
   return out.length ? box.el : null;
+}
+function round() {                      // the fields it goes round, as places
+  if ((doc.round || []).length < 2) return null;
+  const live = stateNow()[0] === 'running' || stateNow()[0] === 'paused';
+  return part('round', [doc.round, doc.where, live], () => ({cls: 'round', kids: [h('h2', {}, 'Fields on the round'),
+    h('ul', {}, doc.round.map((f) => { const here = live && doc.doing === 'Gathering in' && doc.where === f;
+      return h('li', {class: here ? 'here' : null}, FIELDS.includes(f) && pic(file(f), 'shot'), h('span', {}, h('b', {}, f), here && 'Here now')); }))]}));
 }
 function logCard() {
   if (!(doc.log || []).length) return null;
@@ -355,7 +368,7 @@ function draw() {
   const all = lastHours(), real = doc.hours.map((x) => x.t);
   if (!real.includes(picked)) picked = real[real.length - 1] ?? null;
   const show = [DEMO && part('sample', 0, () => ({cls: 'card note', kids: ['Sample numbers, to show what the page looks like.']})),
-    hero(), keys(), ...(picked ? [hours(all), report(all)] : [part('none', 0, () => ({cls: 'card empty', kids: [h('h2', {}, 'No reports yet'), h('p', {}, 'They fill in by themselves once the macro runs.')]}))]), rest(), logCard()].filter(Boolean);
+    hero(), keys(), round(), ...(picked ? [hours(all), report(all)] : [part('none', 0, () => ({cls: 'card empty', kids: [h('h2', {}, 'No reports yet'), h('p', {}, 'They fill in by themselves once the macro runs.')]}))]), rest(), logCard()].filter(Boolean);
   const page = $('page');
   if (show.length !== page.childElementCount || show.some((el, i) => page.children[i] !== el)) page.replaceChildren(...show);
 }

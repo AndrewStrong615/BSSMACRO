@@ -21,7 +21,8 @@ from PySide6.QtTest import QTest  # noqa: E402
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
-from bssmacro.gui import forms  # noqa: E402
+from bssmacro.constants import FIELDS  # noqa: E402
+from bssmacro.gui import forms, scenery  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
 from bssmacro.stats import Stats  # noqa: E402
@@ -76,6 +77,16 @@ def app(tmp_path, monkeypatch):
 
 def pages():
     return list(gui.PAGES)
+
+
+def test_every_field_and_job_has_its_picture_from_the_game(app):
+    names = [scenery.file(f) + end for f in FIELDS for end in ("", "_s")] + ["hive"]
+    assert [n for n in names if not (scenery.GAME / f"{n}.jpg").is_file()] == []
+    art = [s.art for s in gui.UNDER["jobs"][""].values()] + list(forms.ART.values())
+    art += [f"token_{c}_boost" for c in ("blue", "red", "white")] + ["planter_plastic"]
+    assert all(scenery.has(a) for a in art) and "" not in art
+    # A field and an item can share a name: the field shows its field.
+    assert not scenery._filled("coconut", 96, 54, 0.4).hasAlphaChannel()
 
 
 def test_every_page_builds_and_saves(app):

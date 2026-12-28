@@ -565,7 +565,8 @@ class Form:
 
     def _tiles(self, values: dict[str, bool], put: Callable[[str, bool], None],
                text: Callable[[str], str], key: str) -> QWidget:
-        tiles = {k: W.Tile(text(k), v) for k, v in values.items()}
+        pictured = all(k in ART for k in values)
+        tiles = {k: W.Tile(text(k), v, ART[k] if pictured else None) for k, v in values.items()}
         for k, t in tiles.items():
             t.changed.connect(self.on_change)
             self.rows[key.format(k)] = t
@@ -703,6 +704,13 @@ class ListEditor(QWidget):
         self.form.on_change()
 
 
+# What to show beside a thing to switch on, in web/game. A set shows them when all of it has one.
+ART = {"wealth clock": "ticket", "glue dispenser": "glue", "honey dispenser": "token_honey",
+       "treat dispenser": "treat", "blueberry dispenser": "blueberry",
+       "strawberry dispenser": "strawberry", "coconut dispenser": "coconut",
+       "royal jelly dispenser": "royal_jelly", "ant pass dispenser": "ant_pass",
+       "blue field booster": "token_blue_boost", "red field booster": "token_red_boost",
+       "mountain top booster": "mountain_top_s"}
 SHORT = {"every_seconds": "Every", "only_while_gathering": "Only in a field", "name": "Name",
          "repeat": "Times (0: keep going)", "enabled": "On", "item": "Item"}
 
