@@ -22,7 +22,8 @@ log = logging.getLogger(__name__)
 
 WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png"}
+         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
+         ".jpg": "image/jpeg"}
 
 
 class Dashboard:
@@ -121,8 +122,9 @@ class Dashboard:
             req.wfile.write(body)
 
     def _file(self, req, path: str) -> None:
-        file = WEB / (path.lstrip("/") or "index.html")
-        if file.name not in {f.name for f in WEB.iterdir()} or file.parent != WEB:
+        files = {f.relative_to(WEB).as_posix(): f for f in WEB.rglob("*") if f.is_file()}
+        file = files.get(path.lstrip("/") or "index.html")
+        if not file:
             return self._send(req, 404, b"Not found", "text/plain")
         self._send(req, 200, file.read_bytes(), TYPES.get(file.suffix, "text/plain"))
 

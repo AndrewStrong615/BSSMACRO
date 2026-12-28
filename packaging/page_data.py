@@ -1,7 +1,7 @@
 """Puts the macro's own numbers in the web page: ``python packaging/page_data.py``.
 
-The animation and the planter planner on docs/index.html work with these, so
-that the page shows what the macro does. tests/test_page.py fails when they differ.
+The planter planner on docs/index.html works with these, so that it plans what the
+macro would. tests/test_page.py fails when they differ.
 """
 
 from __future__ import annotations
@@ -17,16 +17,10 @@ BLOCK = re.compile(r'(<script type="application/json" id="data">)(.*?)(</script>
 
 
 def data() -> dict:
-    from bssmacro.config import NECTAR_PRESETS, AIGatherSettings
-    from bssmacro.core.tokens import HIVE_PRIORITY
+    from bssmacro.config import NECTAR_PRESETS
     from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
-    from bssmacro.tasks.choose import Buffs
 
     return {
-        "priority": AIGatherSettings().token_priority,
-        "hive": HIVE_PRIORITY,
-        "once": Buffs.ONCE,
-        "stacks": Buffs.STACKS,
         "planters": PLANTERS,
         "grow": FIELD_PLANTERS,
         "nectars": NECTAR_FIELDS,
