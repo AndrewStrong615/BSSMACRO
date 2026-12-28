@@ -84,7 +84,9 @@ QUESTS: dict[str, dict[str, str]] = {
         "tango": "collect blue, collect any, kill mantis",
         "tour": "collect blue flower, collect bamboo, collect pine tree, "
             "kill rhino beetle, kill mantis",
-        "petals": "petals pine tree, petals clover, petals pineapple",
+        # Natro has Pine Tree for the first, but it asks for blue ones of any field: those
+        # caught in Clover and Pineapple count for it too, so it comes after them.
+        "petals": "petals blue, petals clover, petals pineapple",
     },
     "riley_bee": {
         "abilities": "collect any",
@@ -145,12 +147,14 @@ class Objective:
     tokens: str = ""            # not pollen but these: "blue boost", "ability", "blue petal"
 
     def __str__(self) -> str:
-        what = f"{self.tokens} tokens" if self.tokens else \
+        what = f"{self.what} petals" if self.do == "petals" and self.what in COLOURS else \
+            f"{self.tokens} tokens" if self.tokens else \
             "any pollen" if self.what == "any" else self.what
         part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
         return {"collect": (f"gather in {what}" if what in constants.FIELDS
                             else what if self.what == "any" or self.tokens else f"{what} pollen") + part,
-                "petals": f"catch petals in {self.what}",
+                "petals": f"catch {what}{part}" if self.what in COLOURS
+                          else f"catch petals in {self.what}{part}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": f"ant challenge{part}", "boost": f"use the {what} field booster",

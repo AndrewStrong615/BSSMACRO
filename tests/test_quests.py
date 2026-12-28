@@ -56,7 +56,8 @@ def test_every_quest_we_know_can_be_done():
         for name in known:
             for ask in questdata.from_name(giver, name):
                 assert ask.do in {"ants", "boost", "feed"} \
-                    or ask.do == "petals" and ask.what in questdata.constants.FIELDS \
+                    or ask.do == "petals" and ask.what in {*questdata.constants.FIELDS,
+                                                           *questdata.COLOURS} \
                     or ask.do == "collect" and ask.what in {*questdata.constants.FIELDS,
                                                             *questdata.COLOURS, "any"} \
                     or ask.do == "kill" and ask.what in {*questdata.constants.MOB_COOLDOWNS, "all"}
@@ -678,6 +679,22 @@ def test_stays_for_the_last_of_a_quests_tokens(make_game, monkeypatch, a_minute,
         if gone / 60 * a_minute >= 1:
             break
     assert (gone > 34 * 60) if stays else (left and 29 * 60 < gone < 31 * 60)
+
+
+def test_petals_of_a_certain_field_come_before_those_of_any(make_game):
+    """Live, Dec 28: 630 blue petals of any field and 45 in Clover; those count for both."""
+    game = routes(make_game(log_config("bucko_bee")), *(f"hive_to_{f}" for f in ("clover", "pineapple", "pine tree")))
+    game.cfg.gather.fields = [FieldSlot(name="pine tree")]
+    quest = questdata.Quest("bucko_bee", "petals", questdata.from_name("bucko_bee", "petals"))
+    went = []
+    for ask in (1, 2, 0):
+        went.append(quests.field_wanted(game, [quest]))
+        assert quest.left_in(went[-1]) == [quest.objectives[ask]]
+        assert quest.objectives[ask].tokens == "blue petal"
+        quest.objectives[ask].part, quest.objectives[ask].done = 1.0, True
+    assert went == ["clover", "pineapple", "pine tree"] and quest.finished
+    quest.objectives[0].part, quest.objectives[0].done = 0.43, False
+    assert str(quest.objectives[0]) == "catch blue petals (43%)"
 
 
 def test_a_nearly_empty_bag_isnt_walked_home(make_game):
@@ -1425,7 +1442,7 @@ def test_three_petals_to_go_is_not_done(make_game):
                log_config("bucko_bee"), {(title, i): text for i, text in enumerate(asks)})
     game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
     quest = game.quests["bucko_bee"]
-    assert game.quest_field == "pine tree" and not quest.objectives[0].done and not w.opened
+    assert not quest.objectives[0].done and not w.opened
     for _ in range(5):                                      # and no reading or log for it
         wait_till_due(game, trip)
         assert trip.look_at_quests(walking=True)
