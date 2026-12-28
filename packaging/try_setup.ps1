@@ -30,6 +30,19 @@ function Picture($name) {
   [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $img.Save("$PWD\pictures\$name.png")
 }
+function Button($name, $seconds = 60) {      # by the words on it, in any of our windows
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $named = New-Object Windows.Automation.PropertyCondition(
+    [Windows.Automation.AutomationElement]::NameProperty, $name)
+  foreach ($i in 1..$seconds) {
+    $b = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $named)
+    if ($b) { return $b }
+    Start-Sleep 1
+  }
+}
+function Press($button) {
+  $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
 function SelfCheck($program, $folder) {
   $code = Run $program 'selfcheck'
   Get-Content "$folder\selfcheck.txt" -Encoding UTF8 | Write-Host
@@ -66,18 +79,13 @@ try {
   Must 'a second click opens no second copy' ((Run $exe '') -eq 0)
   Must 'only one is open' (@(Get-Process 'Honeywise Macro').Count -eq 1)
 
-  $preset = "$data\presets\default.yaml"
-  (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
   Stop-Process $first -Force
   $first.WaitForExit()
-  Must 'an update installs over it' ((Run $setup '/SILENT /NORESTART /relaunch=1') -eq 0)
-  $second = Opened
-  Must 'the update opens it again' $second
-  Start-Sleep 3
-  Picture 'updated'
+
+  $preset = "$data\presets\default.yaml"
+  (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
+  & "$PSScriptRoot\try_update.ps1"
   Must 'the update keeps the settings' (Select-String -Quiet 'walkspeed: 31.5' $preset)
-  Stop-Process $second -Force
-  $second.WaitForExit()
 
   # Someone called José: not every library opens a folder with such a name.
   $odd = "$env:RUNNER_TEMP\Jos$([char]233)"

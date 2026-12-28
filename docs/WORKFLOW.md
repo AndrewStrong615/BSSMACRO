@@ -129,7 +129,8 @@ People who installed Honeywise Macro with the setup get **releases**, not every 
 2. The `package` workflow builds the setup, tries it on Windows and puts it in a **draft** release.
    Until that is published, every merge into `main` renews the draft.
 3. Publish the draft on the releases page, when andrew says so. From then on it's the download on
-   the website, and every installed copy offers it when it opens.
+   the website, and every installed copy asks "Do you want to update?" each time it opens, until
+   it's updated. (`packaging/try_update.ps1` tries that for real, from an older version to this one.)
 
 `packaging/` has the recipe, `docs/index.html` is the website (GitHub Pages, from `main`, `/docs`).
 Its animation and planters work with the macro's own numbers: after changing tokens or planters, run

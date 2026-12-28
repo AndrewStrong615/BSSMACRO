@@ -769,9 +769,10 @@ class App:
         self.version.setText(f"v{__version__}")
         if self.small:          # it started playing meanwhile; it asks again next time
             return
-        if not W.ask(self.window, "A new version is ready", f"{info.message}\n\nInstalling it "
-                     "restarts Honeywise Macro. Your settings are kept.", "Install and restart",
-                     "Not now"):
+        what = (f"Version {info.latest} is out. You have {info.installed}." if APP
+                else f"There's a new version: {info.message}")
+        if not W.ask(self.window, "Do you want to update?", f"{what}\n\nHoneywise Macro closes, "
+                     "installs it and opens again. Your settings are kept.", "Update now", "Not now"):
             return
         if APP:
             self._fetch_update(info)
