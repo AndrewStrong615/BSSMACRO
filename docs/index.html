@@ -70,13 +70,14 @@ section.first{padding-block:clamp(44px,6vw,80px)}.first .head{margin-bottom:0}
 .grow{background:var(--field);--lead:#c9d8c7}
 .own{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}
 .own button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:12px;background:#142a1b;border:1.5px solid transparent;text-align:left;line-height:1.2}
-.own img{width:46px;height:46px;object-fit:contain}.own img.shadow{filter:brightness(0);opacity:.4}
+.own img{width:46px;height:46px;object-fit:contain}
 .own button:hover{background:#19331f}.own [aria-pressed=true]{background:#3b3516;border-color:#a37c1f}
 .hex{width:22px;height:24px;flex:none;background:#35523d;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
 [aria-pressed=true] .hex{background:var(--honey)}[aria-pressed=true] .hex::after{content:"";width:9px;height:5px;border:solid var(--dark);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px 48px;margin-top:36px}
 .plan h3{margin-bottom:14px}.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0}.goal output{font-variant-numeric:tabular-nums;font-weight:600}
+.goal i{display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:-4px;background:var(--c);-webkit-mask:var(--s) center/contain no-repeat;mask:var(--s) center/contain no-repeat}
 .goal small{grid-column:1/-1;color:#c9d8c7;font-size:15px}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--c,var(--honey));cursor:pointer}
 .lane{position:relative;height:84px;background:#142a1b;border-radius:12px;margin-bottom:8px;overflow:hidden}
@@ -307,13 +308,12 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
     }
     return {bars: bars.filter(b => b.end > b.start), course};
   };
-  const DRAWN = ['paper', 'plastic', 'red clay', 'blue clay', 'tacky', 'pesticide'];      // the ones with a picture
-  const pot = p => DRAWN.includes(p) ? `<img src="game/planter_${file(p)}.png" alt="">` : '<img class="shadow" src="game/planter_plastic.png" alt="">';
+  const pot = p => `<img src="game/planter_${file(p)}.png" alt="">`;
   const planters = () => {
     const {bars, course} = forecast(48, goals, allowed, own);
     $('lanes').innerHTML = [0, 1, 2].map(i => '<div class="lane">' + bars.filter(b => b.lane === i && b.start < 24).map(b => {
       const w = (Math.min(24, b.end) - b.start) / .24, text = `${nice(b.field)}: ${nice(b.planter)}, ${b.start.toFixed(1)} to ${b.end.toFixed(1)} h`;
-      return `<div style="left:${b.start / .24}%;width:${w}%;--n:${NECTAR[b.nectar]};--p:url(game/${file(b.field)}_s.jpg)" title="${text}">${DRAWN.includes(b.planter) ? pot(b.planter) : ''}<span><b>${nice(b.field)}</b>${nice(b.planter)}</span></div>`;
+      return `<div style="left:${b.start / .24}%;width:${w}%;--n:${NECTAR[b.nectar]};--p:url(game/${file(b.field)}_s.jpg)" title="${text}">${pot(b.planter)}<span><b>${nice(b.field)}</b>${nice(b.planter)}</span></div>`;
     }).join('') + '</div>').join('');
     let met = 0, wanted = 0;
     for (const [n, goal] of goals) {
@@ -329,7 +329,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
   const setGoals = hive => {
     const [percent, fields] = D.goals[hive];
     goals = Object.entries(percent); allowed = fields;
-    $('goals').innerHTML = goals.map(([n, p]) => `<label class="goal" style="--c:${NECTAR[n]}">${nice(n)}<output id="g-${n}-o"></output><input type="range" id="g-${n}" min="0" max="100" step="5" value="${p}"><small id="g-${n}-s"></small></label>`).join('');
+    $('goals').innerHTML = goals.map(([n, p]) => `<label class="goal" style="--c:${NECTAR[n]};--s:url(game/nectar_${n}.png)"><span><i></i>${nice(n)}</span><output id="g-${n}-o"></output><input type="range" id="g-${n}" min="0" max="100" step="5" value="${p}"><small id="g-${n}-s"></small></label>`).join('');
     planters();
   };
   $('goals').oninput = e => { const n = e.target.id.slice(2); goals.find(g => g[0] === n)[1] = +e.target.value; planters(); };

@@ -24,8 +24,9 @@ Natro's **StatMonitor**, by SP, and the hourly reports on the Live view page fol
 its report shows.
 
 The pictures of the game in `bssmacro/web/game/` and `docs/game/` are cut out of the macro's own
-shots of **Bee Swarm Simulator** by `tools/game_pictures.py`. The tokens' faces (`token_*.png`)
-come from the Bee Swarm Simulator Wiki. The game and its art are Onett's; they aren't under this
+shots of **Bee Swarm Simulator** by `tools/game_pictures.py`. The tokens' faces (`token_*.png`),
+the nectars' symbols, the Wealth Clock and the candy, heat-treated, hydroponic, petal and ticket
+planters and the Planter of Plenty come from the Bee Swarm Simulator Wiki. The game and its art are Onett's; they aren't under this
 project's licence, and are shown only to say what a setting or a number is about.
 
 The Live view page draws its QR code with **qrcode-generator**

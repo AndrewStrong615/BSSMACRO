@@ -129,7 +129,7 @@ class GoalRow(QWidget):
             goal.percent = int(v)
             page.changed()
         slider.changed.connect(moved)
-        line = W.row(self, grip, W.Cell(self.colour), names, gap=12,
+        line = W.row(self, grip, W.Symbol(f"nectar_{goal.nectar}", self.colour), names, gap=12,
                      margins=(14, 0, 8, 0))
         line.addWidget(slider, 1)
         arrows = W.column(gap=0)
@@ -178,9 +178,7 @@ class PickRow(W.Press):
 
 
 def _art(planter: str) -> str:
-    """A planter's picture; "" for those there's no picture of yet."""
-    name = "planter_" + scenery.file(planter)
-    return name if scenery.has(name) else ""
+    return "planter_" + scenery.file(planter)
 
 
 class TrackChip(W.Press):

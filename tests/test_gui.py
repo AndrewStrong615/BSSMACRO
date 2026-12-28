@@ -83,7 +83,9 @@ def test_every_field_and_job_has_its_picture_from_the_game(app):
     names = [scenery.file(f) + end for f in FIELDS for end in ("", "_s")] + ["hive"]
     assert [n for n in names if not (scenery.GAME / f"{n}.jpg").is_file()] == []
     art = [s.art for s in gui.UNDER["jobs"][""].values()] + list(forms.ART.values())
-    art += [f"token_{c}_boost" for c in ("blue", "red", "white")] + ["planter_plastic"]
+    art += [f"token_{c}_boost" for c in ("blue", "red", "white")] 
+    art += [planters_page._art(p) for p in planters_page.PLANTERS]
+    art += [f"nectar_{n}" for n in planters_page.NECTAR_FIELDS]
     assert all(scenery.has(a) for a in art) and "" not in art
     # A field and an item can share a name: the field shows its field.
     assert not scenery._filled("coconut", 96, 54, 0.4).hasAlphaChannel()

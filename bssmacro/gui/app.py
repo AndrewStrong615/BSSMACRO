@@ -87,7 +87,7 @@ MAIN = {
 UNDER: dict[str, dict[str, dict[str, Spec]]] = {
     "jobs": {"": {
         "stops": Spec("Dispensers", "shopping-basket", "Wealth Clock, Glue, Treats and more",
-                      ("collect",), "stops collect", art="ticket"),
+                      ("collect",), "stops collect", art="clock_s"),
         "quests": Spec("Quests", "scroll-text", "For the bears and bees you pick", ("quests",),
                        art="token_bear_morph"),
         "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar",

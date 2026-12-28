@@ -37,13 +37,18 @@ def has(name: str) -> bool:
 
 @lru_cache(maxsize=60)
 def _item(name: str) -> QPixmap:
-    """An item cut out of the game. "" is the shape of a planter there's no picture of yet."""
-    pix = QPixmap(str(GAME / f"{name or 'planter_plastic'}.png"))
-    if not name:
-        p = QPainter(pix)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-        p.fillRect(pix.rect(), T.color("#7F8C84", 0.28))
-        p.end()
+    """An item cut out of the game."""
+    return QPixmap(str(GAME / f"{name}.png"))
+
+
+@lru_cache(maxsize=10)
+def symbol(name: str, colour: str) -> QPixmap:
+    """One of the game's white symbols, in a colour."""
+    pix = QPixmap(_item(name))
+    p = QPainter(pix)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.fillRect(pix.rect(), QColor(colour))
+    p.end()
     return pix
 
 
@@ -79,7 +84,7 @@ def draw_shot(p: QPainter, name: str, box: QRectF, radius: float = 10, up: float
 
 def draw_item(p: QPainter, name: str, box: QRectF) -> None:
     """An item, or a small shot, in a square."""
-    if not name or (GAME / f"{name}.png").is_file():
+    if (GAME / f"{name}.png").is_file():
         pix = _item(name)
         p.drawPixmap(box, pix, QRectF(pix.rect()))
     else:

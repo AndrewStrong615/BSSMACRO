@@ -13,7 +13,7 @@ import pytest
 from bssmacro import planting
 from bssmacro.config import NECTAR_PRESETS, NectarGoal, PlanterSettings
 from bssmacro.constants import FIELDS
-from bssmacro.planterdata import FIELD_PLANTERS, PLANTERS
+from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
 import page_data  # noqa: E402
@@ -30,8 +30,8 @@ def test_every_picture_is_there():
     fields = {f.replace(" ", "_") for f in FIELDS}
     assert set(re.findall(r'data-f="(\w+)"', page)) == fields
     pictures |= {f"game/{f}{end}" for f in fields for end in (".webp", "_s.jpg")}
-    drawn = re.search(r"const DRAWN = (\[.+?\]);", page)[1].replace("'", '"')
-    pictures |= {f"game/planter_{p.replace(' ', '_')}.png" for p in json.loads(drawn)}
+    pictures |= {f"game/planter_{p.replace(' ', '_')}.png" for p in PLANTERS}
+    pictures |= {f"game/nectar_{n}.png" for n in NECTAR_FIELDS}
     assert [p for p in sorted(pictures) if not (docs / p).is_file()] == []
 
 

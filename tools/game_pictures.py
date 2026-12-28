@@ -3,7 +3,8 @@
     git worktree add ../frames claude/live-frames      # the macro's own shots of the game
     python tools/game_pictures.py ../frames
 
-They come from andrew's own game, except the tokens' faces (the wiki's, in ``icons/``). The
+They come from andrew's own game, except the wiki's: the tokens' faces (``icons/``), six of the
+planters, the nectars' symbols and the Wealth Clock (``pictures/wiki/``). The
 cuts leave out the game's bars, the chat and other players' names: look at every new one
 before it goes in. To change a picture, change its line here and run this again.
 """
@@ -75,6 +76,16 @@ gumdrops glitter""".split())
 # The planters in the bag, and how far down each is. The bag writes how many there are over the right
 # side, so that side is the left one turned over.
 PLANTERS = {"paper": 498, "plastic": 678, "red_clay": 768, "blue_clay": 858, "tacky": 948, "pesticide": 1038}
+# Those not in the bag, from the wiki (pictures/wiki/), and where the ones with something behind
+# them are in their picture.
+WIKI = {
+    "planter_candy": ("candy_planter", None), "planter_heat-treated": ("heat_treated_planter", None),
+    "planter_hydroponic": ("hydroponic_planter", None),
+    "planter_planter_of_plenty": ("planter_of_plenty", None),
+    "planter_petal": ("petal_planter", (120, 600, 880, 680)),
+    "planter_ticket": ("ticket_planter", (24, 48, 156, 136)),
+}
+NECTARS = ("comforting", "invigorating", "motivating", "refreshing", "satisfying")
 TOKENS = {
     "honey": "honey/Honey", "haste": "haste/Haste_Token.png", "focus": "focus/", "melody": "melody/",
     "baby_love": "baby love/", "bear_morph": "bear morph/", "blue_boost": "blue boost/",
@@ -133,6 +144,25 @@ def loose(pic: np.ndarray, tol: int = 26, trim: bool = False) -> np.ndarray:
     pic[solid == 0] = (30, 30, 30)
     ys, xs = np.nonzero(solid)
     return np.dstack([pic, alpha])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def lifted(pic: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray:
+    """What's in the box, without what's behind it."""
+    k = min(1, 500 / max(pic.shape[:2]))
+    pic = cv2.resize(pic[..., :3], None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    mask = np.zeros(pic.shape[:2], np.uint8)
+    cv2.grabCut(pic, mask, [int(v * k) for v in box], np.zeros((1, 65)), np.zeros((1, 65)), 8,
+                cv2.GC_INIT_WITH_RECT)
+    solid = np.where(mask % 2, 255, 0).astype(np.uint8)
+    solid = cv2.erode(cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)),
+                      np.ones((2, 2), np.uint8))
+    return trimmed(np.dstack([pic, solid]))
+
+
+def trimmed(pic: np.ndarray) -> np.ndarray:
+    """Without the empty border."""
+    ys, xs = np.nonzero(pic[..., 3] > 20)
+    return pic[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
 def square(pic: np.ndarray, side: int = 96) -> np.ndarray:
@@ -198,6 +228,16 @@ def main() -> None:
         half = bag[y:y + 74, 6:40]
         png(f"planter_{name}", loose(np.hstack([half, half[:, ::-1]]), 45, trim=True))
         shutil.copy(GAME / f"planter_{name}.png", SITE)
+    wiki = frames / "pictures/wiki"
+    for name, (file, box) in WIKI.items():
+        pic = cv2.imread(str(wiki / f"{file}.png"), cv2.IMREAD_UNCHANGED)
+        png(name, lifted(pic, box) if box else trimmed(pic))
+        shutil.copy(GAME / f"{name}.png", SITE)
+    for name in NECTARS:                # white symbols, coloured where they're shown
+        for place in (GAME, SITE):
+            shutil.copy(wiki / f"{name}_nectar.png", place / f"nectar_{name}.png")
+    clock = cv2.imread(str(wiki / "wealth_clock.png"))
+    jpg(GAME / "clock_s.jpg", fit(clock[14:174, 28:188], 112, 112))
     for name, path in TOKENS.items():
         found = sorted(frames.glob(f"icons/{path}*"))
         found = found or sorted((frames / "icons" / path).glob("*.png"))

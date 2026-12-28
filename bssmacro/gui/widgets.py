@@ -446,8 +446,8 @@ class Tile(Press):
 
     changed = Signal(bool)
 
-    def __init__(self, text: str, on: bool = False, art: str | None = None, note: str = ""):
-        """``art`` is a picture in ``web/game``; "" when there's none of it yet."""
+    def __init__(self, text: str, on: bool = False, art: str = "", note: str = ""):
+        """``art`` is a picture in ``web/game``."""
         super().__init__()
         self.setText(text)
         self.art, self.note = art, note
@@ -463,7 +463,7 @@ class Tile(Press):
     set_value = QAbstractButton.setChecked
 
     def sizeHint(self) -> QSize:
-        return QSize(200, 54 if self.note else 44 if self.art is None else 48)
+        return QSize(200, 54 if self.note else 48 if self.art else 44)
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, _painter(self), self.lit.at
@@ -473,7 +473,7 @@ class Tile(Press):
         p.setPen(QPen(T.mix(c.line, c.honey_lo, 0.75 * t), 1))
         p.drawRoundedRect(r, 10, 10)
         x = 12.0
-        if self.art is not None:
+        if self.art:
             size = 34
             scenery.draw_item(p, self.art, QRectF(8, (self.height() - size) / 2, size, size))
             x = 51
@@ -927,19 +927,17 @@ class Dot(QWidget):
         p.drawEllipse(mid, r, r)
 
 
-class Cell(QWidget):
-    """One full cell of honeycomb, in a colour of its own."""
+class Symbol(QWidget):
+    """One of the game's symbols, in a colour of its own."""
 
-    def __init__(self, colour: str, size: int = 20):
+    def __init__(self, name: str, colour: str, size: int = 24):
         super().__init__()
-        self.colour = colour
+        self.name, self.colour = name, colour
         self.setFixedSize(size, size)
 
     def paintEvent(self, _event) -> None:
-        p, r = _painter(self), self.width() / 2
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(self.colour))
-        p.drawPolygon(T.hexagon(r, r, r - 1))
+        pix = scenery.symbol(self.name, self.colour)
+        _painter(self).drawPixmap(QRectF(self.rect()), pix, QRectF(pix.rect()))
 
 
 class Comb(QWidget):

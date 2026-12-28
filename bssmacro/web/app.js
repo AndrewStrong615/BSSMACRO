@@ -107,8 +107,8 @@ const FACES = {'bomb combo': 'bomb', 'balloon aura': 'balloon', 'balloon blessin
   'token link': 'token_link', ...Object.fromEntries(['honey', 'haste', 'focus', 'melody', 'baby love', 'bear morph', 'blue boost', 'red boost', 'white boost', 'bomb', 'inspire', 'target practice', 'treat', 'pollen mark', 'honey mark', 'flame'].map((k) => [k, file(k)]))};
 const ITEMS = [[/glue/, 'glue'], [/blueberry/, 'blueberry'], [/strawberry/, 'strawberry'], [/coconut/, 'coconut'], [/treat/, 'treat'], [/ant pass/, 'ant_pass'], [/honey (disp|storm)|honeystorm|times honey/, 'token_honey'],
   [/planter/, 'planter_blue_clay'], [/bugs|beetle/, 'beetle_s'], [/snail|crab|chick/, 'snail_s'], [/vicious|stinger/, 'stinger'], [/quest|bear/, 'token_bear_morph'], [/booster/, 'field_dice'], [/memory/, 'memory_s'], [/trips? to a field/, 'cannon_s'],
-  [/wreath|stocking|samovar|feast|snow|candle|gingerbread|lid art/, 'snowflake'], [/dispenser|clock/, 'ticket']];
-const PLANTERS = ['paper', 'plastic', 'red_clay', 'blue_clay', 'tacky', 'pesticide'];
+  [/wreath|stocking|samovar|feast|snow|candle|gingerbread|lid art/, 'snowflake'], [/clock/, 'clock_s'], [/dispenser/, 'ticket']];
+const PLANTERS = ['paper', 'plastic', 'candy', 'red_clay', 'blue_clay', 'tacky', 'pesticide', 'heat-treated', 'hydroponic', 'petal', 'planter_of_plenty', 'ticket'];
 const pic = (name, cls = 'pic', also = '') => h('img', {class: `${cls} ${also}`.trim(), src: `game/${name}${/_s$/.test(name) || cls === 'shot' ? '.jpg' : '.png'}`, alt: '', loading: 'lazy', decoding: 'async'});
 const fieldPic = (name) => FIELDS.includes(name) ? pic(`${file(name)}_s`) : h('i', {class: 'pic none'});
 const facePic = (name) => FACES[name.toLowerCase()] ? pic(`token_${FACES[name.toLowerCase()]}`) : name.toLowerCase() === 'coconut' ? pic('coconut') : h('i', {class: 'pic none'});
@@ -338,7 +338,7 @@ function rest() {
       h('div', {}, h('span', {}, p.field), h('b', {}, p.left ? span(p.left * 60) : 'Ready')), h('small', {}, `${p.planter} planter`),
       h('div', {class: 'meter', style: {'--c': NECTAR[p.nectar]}}, h('i', {style: {width: `${Math.min(100, Math.max(0, (now() - p.placed) / (p.ready - p.placed) * 100))}%`}})))))]})));
   if (nectar.length) out.push(part('nectar', nectar, () => ({cls: 'card grow', kids: [h('h3', {}, 'Nectar'),
-    h('ul', {class: 'rows'}, nectar.map(([name, pct]) => h('li', {}, h('div', {}, h('span', {}, first(name)), h('b', {}, `${Math.round(pct)}%`)), h('div', {class: 'meter', style: {'--c': NECTAR[name]}}, h('i', {style: {width: `${pct}%`}})))))]})));
+    h('ul', {class: 'rows'}, nectar.map(([name, pct]) => h('li', {}, h('div', {}, h('span', {}, NECTAR[name] && h('i', {class: 'sym', style: {'--c': NECTAR[name], '--n': `url(game/nectar_${name}.png)`}}), first(name)), h('b', {}, `${Math.round(pct)}%`)), h('div', {class: 'meter', style: {'--c': NECTAR[name]}}, h('i', {style: {width: `${pct}%`}})))))]})));
   if (live && on.length) out.push(part('buffs', on, () => ({cls: 'card', kids: [h('h3', {}, 'Buffs now'),
     h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, facePic(name), first(name) + (MOST[name] === 1 ? '' : name === 'bubble bloat' || name === 'balloon blessing' || n > 1 ? ` x${n}` : ''))))]})));
   const box = parts.get('now') || parts.set('now', {el: h('div', {class: 'now', id: 'now'})}).get('now');
