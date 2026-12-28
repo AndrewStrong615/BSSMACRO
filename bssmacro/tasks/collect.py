@@ -128,9 +128,12 @@ class AntPassTask(DispenserTask):
         game.walk_steps([("wd", 12), ("w", 4)])
         game.control.sleep(0.5)
         if not wait_for_prompt(game):
-            note = menus.prompt_note(game.grab())
+            frame, text = game.grab(), menus.read_prompt(game)
+            note = "none" if menus.says_no_pass(frame, text) else menus.prompt_note(frame)
             if not (note == "none" and self.buy(game) and wait_for_prompt(game)):
-                log.info("Can't start the Ant Challenge: %s.", note or "no E to press")
+                log.info("Can't start the Ant Challenge: %s. The game says: '%s'",
+                         "no ant pass" if note == "none" else note or "no E to press", text)
+                game._save_debug_frame(frame, "no_ant_challenge")
                 game.no_ant_pass = note == "none"
                 return False
         game.no_ant_pass = False

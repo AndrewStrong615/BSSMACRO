@@ -248,6 +248,25 @@ def test_buys_a_pass_for_a_quest_only_if_switched_on(make_game, buying):
     assert not task.buy(game)
 
 
+def test_no_pass_told_only_in_words_is_bought(make_game, monkeypatch):
+    """Live, Dec 28: no pass was ever bought, as Natro's picture for "none" never matched."""
+    cfg = Config()
+    cfg.quests.use_ant_passes = cfg.quests.buy_ant_passes = True
+    stop = Stop(make_game, cfg, ready=False)
+    game, task = stop.game, collect.AntPassTask("ant pass dispenser")
+    game.quest_timers = {"quest ants"}
+    game.read_text = lambda image, **k: "You need an Ant Pass"
+    bought = []
+
+    def buy(game):
+        bought.append(1)
+        stop.ready = True
+        return True
+    monkeypatch.setattr(task, "buy", buy)
+    monkeypatch.setattr(collect.vision, "amulet_keep_old", lambda frame: (1, 1))
+    assert task.challenge(game) and bought == [1] and not game.no_ant_pass
+
+
 # ----------------------------------------------------------------- boosters
 def test_a_missed_booster_is_tried_again_soon(make_game, clock):
     game = with_route(Stop(make_game, ready=False).game, "booster_blue field booster")
