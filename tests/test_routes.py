@@ -1084,7 +1084,7 @@ def test_ensure_hive_stops_at_own_hive_during_the_scan(make_game):
 
     def frames(n):           # missed at the start, seen once walking the row
         f = draw_backpack(blank_frame(), 0)
-        return vision.draw_hive_prompt(f, claim=False, make=True) if n > 20 else f
+        return vision.draw_hive_prompt(f, claim=False, make=True) if n > 40 else f
     game = _hive_game(make_game, frames)
     slot = game.cfg.reconnect.hive_slot
     assert game.ensure_hive()
