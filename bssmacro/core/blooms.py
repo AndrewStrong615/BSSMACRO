@@ -46,6 +46,9 @@ YELLOW = 14, 34         # hues of coins, ramps and bees, which are orange in the
 PETAL = 1100, 60000     # pixels of a flying petal, edge on by the ground to flat up by the camera
 SOLID = 0.86            # share of its outline that's filled: 0.9 and more for a petal
 HUE = 9                 # how far a petal's hue is from the flower's (OpenCV's scale, of 180)
+# Blue balloons, which blue bees leave all over a field, are see-through: at most hue 113 at
+# saturation 183 or hue 112 at 199 (live, Dec 26). Blue leaves are 114 to 116 at 200 to 219.
+BLUE, DEEP = (104, 124), (113, 188)
 LENGTH = 95.0           # pixels a petal is long by the ground
 SLIM = 0.2              # least width of one to its length
 
@@ -296,5 +299,9 @@ def find_petals(frame: np.ndarray, hues, flowers=()) -> list[Petal]:
             fills = hull / max(1.0, long * wide)
             if fills > 0.84:            # a square of goo, a block of a bee
                 continue
+            if BLUE[0] <= hue <= BLUE[1]:
+                tone, deep = np.median(hsv[y:y + bh, x:x + bw][lab[y:y + bh, x:x + bw] == i][:, :2], axis=0)
+                if tone < DEEP[0] or deep < DEEP[1]:
+                    continue            # a piece of a balloon
             out.append(Petal(float(cx), float(cy), long / k, hue))
     return out

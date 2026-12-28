@@ -58,6 +58,12 @@ def test_flying_petals_are_found_by_the_blooms_colour():
     assert blooms.find_petals(frame, (BLUE,)) == []
 
 
+def test_a_blue_balloon_is_no_petal_but_a_blue_leaf_is():
+    assert blooms.find_petals(picture("balloon.png", (1000, 600), (1440, 2560)), (BLUE,)) == []
+    found = blooms.find_petals(picture("flowers.png", (500, 600), (1440, 2560)), (BLUE,))
+    assert len([p for p in found if p.x < 740]) >= 2        # the leaves of the blue flower
+
+
 def test_the_bigger_a_petal_looks_the_higher_it_is():
     assert height(80) == height(blooms.LENGTH) == 0
     assert 0 < height(120) < height(200) < 62
@@ -183,6 +189,18 @@ def test_a_white_petal_must_be_seen_to_fly():
         air.petals([(5.0 + 3 * i, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
         still.petals([(5.0, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
     assert air.flyers[0].sure and not still.flyers[0].sure
+
+
+def test_what_outlasts_a_petal_isnt_taken_for_a_new_one():
+    air = Air()
+    for i in range(60):
+        t = 0.2 * i
+        air.petals([(5.0 + 0.3 * (i % 2), 0.0, 100.0, True)] + [(30.0, 0.0, 100.0, True)] * (40 <= i < 45), t,
+                   lambda x, z: True)
+        air.step((-50.0, 0.0), (-50.0, 0.0), t)
+        if i == 43:
+            assert [f.x for f in air.flyers] == [30.0]
+    assert air.seen["petal"] == 2
 
 
 # ------------------------------------------------------------ going for them

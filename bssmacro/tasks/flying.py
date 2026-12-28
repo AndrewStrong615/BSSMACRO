@@ -93,6 +93,7 @@ class Air:
     LIVES = {"lob": 5.0, "petal": 3.4}     # seconds after which it's surely gone
     THROWN = 1.0        # seconds after we take a token that its lob may still be new
     NEAR = 2.0          # studs its line may miss that token's place by
+    STOOD = 3.0, 20.0   # studs round what's still there after a petal's time, and seconds nothing there is one
     CAUGHT = 0.7        # gone from sight this soon after we were beneath it: we got it
 
     def __init__(self) -> None:
@@ -100,6 +101,7 @@ class Air:
         self.looks: deque = deque(maxlen=5)     # (when, places of loose tokens, their kinds)
         self.seen = {"lob": 0, "petal": 0}      # flights this trip
         self.caught = {"lob": 0, "petal": 0}
+        self.stood: list[tuple[float, float, float]] = []       # (x, z, when) of what passed for a petal
 
     # ------------------------------------------------------------- lobs
     def tokens(self, found: list[tuple], lying: list, when: float, in_view, taken=()) -> list[tuple]:
@@ -191,7 +193,10 @@ class Air:
         """``found``: (x, z, length, plain[, hue]) of a look. A petal that isn't
         ``plain`` to tell, a white one, must be seen to fly first."""
         known = [f for f in self.flyers if f.kind == "petal"]
+        self.stood = [s for s in self.stood if when - s[2] < self.STOOD[1]]
         for x, z, length, plain, *hue in found:
+            if any(math.dist(s[:2], (x, z)) <= self.STOOD[0] for s in self.stood):
+                continue
             mine = self._nearest(known, x, z, when)
             if mine is None:
                 mine = Flyer(x, z, "petal", when, when, hue=hue[0] if hue else None)
@@ -235,6 +240,11 @@ class Air:
         """We walked from ``was`` to ``here``. What we caught."""
         got, stay = [], []
         for f in self.flyers:
+            # Live, Dec 28: 1593 petals "seen" from 143 blooms, which throw 3 to 6 each. Balloons
+            # and the like were taken for new ones again and again.
+            if f.kind == "petal" and f.misses < 3 and f.last - f.first > self.LIVES[f.kind] - 0.3:
+                self.stood.append((f.x, f.z, now))
+                continue
             if f.sure and beside(f.at(now), was, here) <= self.TOUCH and self.height(f, now) <= self.LOW:
                 f.under = now
             if f.misses < 3 and now - f.last < self.GAP and now - f.first < self.LIVES[f.kind]:
