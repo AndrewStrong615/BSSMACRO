@@ -52,6 +52,7 @@ log = logging.getLogger(__name__)
 
 # Natro resets and walks to the red cannon again this often before it gives up.
 CANNON_TRIES = 10
+SLOT_DOUBT = 3          # misses in a row until we look again which hive is ours
 
 TRAIL_SIZE = 960, 600          # of the window's middle, in a picture of the way
 HIVE_LOOK_GAP = 0.1             # s between looks along the hives kept without a prompt in them
@@ -89,8 +90,9 @@ SPRINKLER_READ_SECONDS = 6.0      # a read takes about 2.5 s
 # resets (laps 1-23, Dec 23-24), and 0.10 in the two that showed no hive. At
 # 0.15 it reset eight times in a row in front of our own hive (lap 23, 0.14).
 HIVE_SEEN_SCORE = 0.115
+HIVE_BEHIND_SCORE = 0.15    # more than the side without our hive has shown (0.12, Dec 27)
 FIRST_RESETS = 3            # for the hive to show, while it never has or may not be ours
-# Resets in a row without our own prompt until we look for a hive again.
+# Resets in a row with no sign of our hive until we look for a hive again.
 LOST_RESETS = 4
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # Or red flowers, blue ones and leaves by how the colours compare: cactus from
@@ -151,8 +153,8 @@ class Game:
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
         self._resets = FIRST_RESETS
-        self._dim = False               # the hives hardly show; go by our own prompt
-        self._promptless: int | None = None     # resets in a row without our own prompt, once
+        self._dim = False               # whether a picture of a hive with little gold is saved
+        self._promptless: int | None = None     # resets in a row with no sign of our hive, once
         #                                         we've looked for our hive
         self._claiming = False          # looking for our hive, or for a free one
         self._switches = True        # whether a running Roblox takes a link to another server
@@ -197,6 +199,12 @@ class Game:
         width, half = self.screen.rect.width, vision.PROMPT_BOX_HALF_WIDTH
         return self._grab_top(vision.PROMPT_BOX_ROWS[1], max(0, width // 2 - half),
                               min(width, width // 2 + half))
+
+    def grab_hive_signs(self) -> np.ndarray:
+        """Like :meth:`grab_prompt`, with the "View Hive" sign next to it."""
+        width, half = self.screen.rect.width, vision.PROMPT_BOX_HALF_WIDTH
+        return self._grab_top(vision.PROMPT_BOX_ROWS[1], max(0, width // 2 - half),
+                              min(width, width // 2 + vision.VIEW_HIVE_RIGHT))
 
     def grab_buff_bar(self) -> np.ndarray:
         """Like :meth:`grab_prompt`, for the row of buffs our speed is read from.
@@ -348,9 +356,13 @@ class Game:
             self.inp.press("enter")
             self.control.sleep(self.reset_wait + attempt - 1)
             self.set_camera_pitch()
-            here = self.face_hive() or self._at_our_prompt(attempt)
-            lost = self._hive_is_lost()
-            if here:
+            shows = self.face_hive()
+            ours = (not shows or self._promptless is not None) and self._wait_for(
+                vision.our_pad_visible, 1.0, grab=self.grab_hive_signs)
+            lost = self._hive_is_lost(ours)
+            if ours and not shows:
+                self._note_dim_hive()
+            if shows or ours:
                 self._resets = self.reset_tries
                 seen = True
                 menus.close_card(self)
@@ -373,40 +385,32 @@ class Game:
         self._reset_moves = self.inp.moves if seen else None
         self.stats.add("resets")
         if lost:
-            log.warning("Our own prompt didn't show after %d resets, so we may have no hive here "
+            log.warning("No sign of our own hive after %d resets, so we may have none here "
                         "(another server?). Looking for ours, or a free one.", LOST_RESETS)
             self._resets = 1            # enough of those
             self.ensure_hive()
 
-    def _hive_is_lost(self) -> bool:
-        """After a reset: whether it's time to look for our hive again.
+    def _hive_is_lost(self, ours: bool) -> bool:
+        """After a reset, with a sign of our own hive up or not: whether to look for our hive again.
 
-        Live (Dec 28) andrew changed servers. A new server gives us no hive, but we
-        only claimed one at the start, so it reset forever: ten times for the hive,
-        ten times for the cannon, and over again. The hives' gold can show from the
-        spawn pad too, so only our own prompt counts."""
+        A new server gives us no hive, and we only claimed one at the start. Live (Dec
+        27, 5:17 PM) andrew changed servers mid-run, and the way to the cannon began at
+        the spawn pad. The hives showed more gold from there (0.37) than from our own
+        pad, so only the signs at our pad count."""
         if self._claiming or self._promptless is None:
             return False
-        if self._wait_for(vision.own_hive_prompt_visible, 1.0, grab=self.grab_prompt):
-            self._promptless = 0
-        else:
-            self._promptless += 1
+        self._promptless = 0 if ours else self._promptless + 1
         return self._promptless >= LOST_RESETS
 
-    def _at_our_prompt(self, attempt: int) -> bool:
-        """Whether our own prompt says we stand at our hive, though it hardly shows.
-        Live, Dec 27, 6:14 AM, something dimmed the hives for 11 minutes: 0.11 instead of
-        0.24, and we reset 34 times on our own pad. Once more before we believe it, since
-        a frozen game may show an old prompt, then at once until the hives look right."""
-        if attempt == 1 and not self._dim:
-            return False
-        if not self._wait_for(vision.own_hive_prompt_visible, 1.0, grab=self.grab_prompt):
-            return False
+    def _note_dim_hive(self) -> None:
+        """The signs say we're there, though the hive has too little gold.
+
+        Live (Dec 27) one full of blue bees, with a red board around it, scored 0.08 to
+        0.12 from its own pad, and we reset up to ten times in a row standing on it."""
+        log.info("The hives hardly show, but the signs at our own do: we're there.")
         if not self._dim:
-            log.info("The hives hardly show, but our own prompt does: we're there.")
             self._save_debug_frame(self.grab(), "dim_hives")
         self._dim = True
-        return True
 
     def start_from_hive(self) -> None:
         """Stand as after a reset, with no second one if we still do.
@@ -423,20 +427,23 @@ class Game:
         self.reset_character()
 
     def face_hive(self) -> bool:
-        """You respawn facing toward or away from your hive. Look both ways
-        and keep the view with more hive in it. False if neither shows one."""
+        """You respawn facing toward or away from your hive. Look both ways and turn
+        round if there's plainly a hive behind us. False if the view we keep shows none.
+
+        In 273 of 276 resets (Dec 27) we respawned facing it. With little gold either
+        way the other side sometimes had more: three times we kept that, and each
+        time the walk to the cannon went the wrong way."""
         here = vision.hive_score(self.grab())
         self.mover.turn(4)
         self.control.sleep(0.3)
         turned = vision.hive_score(self.grab())
-        if turned < here:
+        behind = turned > here and turned >= HIVE_BEHIND_SCORE
+        if not behind:
             self.mover.turn(4)
             self.control.sleep(0.2)
         log.info("Facing the hive (hive score %.2f before turning, %.2f after)",
                  here, turned)
-        seen = max(here, turned) >= HIVE_SEEN_SCORE
-        self._dim = self._dim and not seen
-        return seen
+        return (turned if behind else here) >= HIVE_SEEN_SCORE
 
     def set_camera_pitch(self) -> None:
         """Put the camera at the same height every reset, whatever it was.
@@ -592,8 +599,14 @@ class Game:
                     self.mover.hold(["a"], tiles(1.5))
             log.info("Didn't reach the cannon (try %d of %d).", attempt, tries)
             self._save_debug_frame(self.grab(), "missed_cannon")
-            if attempt < tries:
+            if attempt == SLOT_DOUBT and self._promptless is not None:
+                # Live (Dec 27) our hive was 2 after a change of server, and the walk
+                # here still began as from 4.
+                log.info("Making sure which hive is ours.")
+                self.ensure_hive()
+            elif attempt < tries:
                 self.reset_character()
+            if attempt < tries:
                 walk_to_ramp(self.mover, speed, self.cfg.reconnect.hive_slot)
         raise RouteError(f"Couldn't reach the cannon after {tries} tries")
 
@@ -1280,7 +1293,7 @@ class Game:
             if look:
                 self.control.sleep(0.6)
             frame = self.grab()
-            if vision.own_hive_prompt_visible(frame):
+            if vision.our_pad_visible(frame):
                 return True
         self._save_debug_frame(frame, "hive_check")
         return False
