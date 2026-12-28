@@ -133,5 +133,6 @@ People who installed Honeywise Macro with the setup get **releases**, not every 
    it's updated. (`packaging/try_update.ps1` tries that for real, from an older version to this one.)
 
 `packaging/` has the recipe, `docs/index.html` is the website (GitHub Pages, from `main`, `/docs`).
-Its animation and planters work with the macro's own numbers: after changing tokens or planters, run
-`python packaging/page_data.py` (tests/test_page.py says when).
+Its planter planner works with the macro's own numbers: after changing planters, run
+`python packaging/page_data.py` (tests/test_page.py says when). The pictures of the game in it, the
+window and the Live view page come from `tools/game_pictures.py`.
