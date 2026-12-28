@@ -139,7 +139,7 @@ class Objective:
     what: str = ""
     done: bool = False
     count: int | None = None    # how much to feed, if the bar says so
-    so_far: str = ""            # of bugs: "3/10"
+    so_far: str = ""            # of bugs or petals: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
     goo: bool = False           # pollen of goo, which gumdrops make
     tokens: str = ""            # not pollen but these: "blue boost", "ability", "blue petal"
@@ -150,7 +150,7 @@ class Objective:
         part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
         return {"collect": (f"gather in {what}" if what in constants.FIELDS
                             else what if self.what == "any" or self.tokens else f"{what} pollen") + part,
-                "petals": f"catch petals in {self.what}",
+                "petals": f"catch petals in {self.what}" + (f" ({self.so_far})" if self.so_far else ""),
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": f"ant challenge{part}", "boost": f"use the {what} field booster",
