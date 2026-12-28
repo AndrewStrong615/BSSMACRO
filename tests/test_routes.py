@@ -720,7 +720,9 @@ def test_a_reset_that_showed_no_hive_is_not_trusted(at_our_hive, monkeypatch):
     from bssmacro.core import vision
     game = at_our_hive
     monkeypatch.setattr(vision, "hive_score", lambda f: 0.0)
-    game.reset_character()
+    with monkeypatch.context() as gone:
+        gone.setattr(game, "grab_hive_signs", blank_frame)
+        game.reset_character()
     before = _resets(game)
     game.start_from_hive()
     assert _resets(game) > before
@@ -881,13 +883,13 @@ def test_a_hive_in_poor_light_is_still_seen(make_game, monkeypatch, facing, away
 
 
 def test_our_prompt_will_do_while_the_hives_hardly_show(make_game, monkeypatch):
-    """Live (Dec 27, 6:14 AM) something dimmed them for 11 minutes, and it reset 34
-    times on our own pad."""
+    """Live (Dec 27) our own hive had less gold (0.08 to 0.12) than we asked for, and it
+    reset up to ten times in a row on our own pad."""
     from bssmacro.core import vision
     game, light = make_game(), [0.24]
     game.reset_tries = 10
     ours = vision.draw_hive_prompt(blank_frame(), claim=False, make=True)
-    monkeypatch.setattr(game, "grab_prompt", lambda: ours)
+    monkeypatch.setattr(game, "grab_hive_signs", lambda: ours)
     monkeypatch.setattr(vision, "hive_score", lambda f: light[0])
 
     def resets():
@@ -896,12 +898,97 @@ def test_our_prompt_will_do_while_the_hives_hardly_show(make_game, monkeypatch):
         return game.inp.pressed_keys().count("r") - before
     assert resets() == 1
     light[0] = 0.10
-    assert [resets(), resets(), resets()] == [2, 1, 1]
+    assert [resets(), resets(), resets()] == [1, 1, 1]
     light[0] = 0.24
     assert resets() == 1
     light[0] = 0.10
-    monkeypatch.setattr(game, "grab_prompt", blank_frame)
+    monkeypatch.setattr(game, "grab_hive_signs", blank_frame)
     assert resets() == 10
+
+
+def test_the_view_hive_sign_tells_our_pad():
+    """andrew, Dec 28: go by "View Hive", which is there whatever is in the bag."""
+    from bssmacro.core import vision
+    real = np.asarray(Image.open(ROOT / "tests/data/prompts/view_hive.png").convert("RGB"))
+
+    def screen(w=2560, h=1529, **k):
+        f = np.full((h, w, 3), 120, np.uint8)
+        f[72:150, w // 2 - 300:w // 2 + 460] = real
+        return f
+    for f in (screen(), screen(1920, 1080)):
+        assert vision.view_hive_visible(f) and vision.own_hive_prompt_visible(f)
+        f[:, :f.shape[1] // 2 + 100] = 120              # only that sign
+        assert vision.our_pad_visible(f) and not vision.own_hive_prompt_visible(f)
+        f[:, f.shape[1] // 2 + 100:] = 120
+        assert not vision.our_pad_visible(f)
+    trade = vision.draw_hive_prompt(blank_frame(), claim=False)
+    assert not vision.our_pad_visible(trade)
+
+
+@pytest.mark.parametrize("ahead, behind, turns", [
+    (0.24, 0.08, False), (0.06, 0.24, True),        # plain: ahead, or behind us
+    (0.05, 0.08, False), (0.02, 0.12, False), (0.08, 0.09, False)])     # missed the cannon
+def test_with_little_gold_we_keep_the_way_we_respawned(make_game, monkeypatch, ahead, behind,
+                                                       turns):
+    """Live (Dec 27): 0.08 of gold behind us and 0.05 ahead, at our own hive."""
+    from bssmacro.core import vision
+    game, looks, turned = make_game(), iter((ahead, behind)), []
+    monkeypatch.setattr(vision, "hive_score", lambda f: next(looks))
+    monkeypatch.setattr(game.mover, "turn", turned.append)
+    assert game.face_hive() == (max(ahead, behind) == 0.24)
+    assert (sum(turned) % 8 == 4) == turns
+
+
+@pytest.mark.parametrize("gold", [0.0, 0.13, 0.37])     # what the spawn pad shows of the hives
+def test_on_another_server_a_free_hive_is_claimed(make_game, monkeypatch, gold):
+    """Live (Dec 27, 5:17 PM) andrew changed servers mid-run, which leaves us without a
+    hive, and it went on resetting: only a start claimed one."""
+    from bssmacro.core import vision
+    row = _HiveRow({2, 5}, own=3)
+    game = row.play(make_game, 3)
+    game.reset_tries = 10
+    monkeypatch.setattr(vision, "hive_score",
+                        lambda f: 0.24 if row.own and row.here() == row.own else gold)
+    assert game.ensure_hive() and row.own == 3
+    row.own, (row.x, row.z) = None, row.spawn
+    before = _resets(game)
+    for _ in range(4):
+        game.reset_character()
+    assert row.own == 2 == game.cfg.reconnect.hive_slot
+    assert _resets(game) - before <= 10
+    assert row.here() == 2 and game.at_hive
+
+
+def test_a_hive_taken_by_hand_on_another_server_is_found(make_game, monkeypatch):
+    """Live (Dec 27) andrew changed servers mid-run and took hive 2 there. Our prompt
+    showed after every reset, but the walk to the cannon still began as from hive 4."""
+    from bssmacro.core import vision
+    from bssmacro.core.routes import RouteError
+    row = _HiveRow(own=4)
+    game = row.play(make_game, 4)
+    monkeypatch.setattr(vision, "hive_score", lambda f: 0.10)
+    assert game.ensure_hive()
+    row.own = 2
+    game.reset_character()
+    before = _resets(game)
+    with pytest.raises(RouteError):             # there's no cannon on this screen
+        game.go_to_cannon(tries=4)
+    assert game.cfg.reconnect.hive_slot == 2
+    assert _resets(game) - before <= 5
+
+
+def test_without_a_free_hive_it_looks_again_later(make_game, monkeypatch):
+    """One that no one had left yet, or that we walked past."""
+    from bssmacro.core import vision
+    row = _HiveRow()
+    game = row.play(make_game, 3)
+    game.reset_tries = 10
+    monkeypatch.setattr(vision, "hive_score", lambda f: 0.24 if row.here() == row.own else 0.0)
+    assert not game.ensure_hive()
+    row.free = {4}
+    for _ in range(4):
+        game.reset_character()
+    assert row.own == 4 == game.cfg.reconnect.hive_slot
 
 
 def test_a_hive_we_never_recognise_costs_few_resets(make_game):

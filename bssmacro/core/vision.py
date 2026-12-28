@@ -539,6 +539,49 @@ def own_hive_prompt_visible(frame: np.ndarray) -> bool:
             or empty_bag_prompt_visible(frame))
 
 
+# "View" from "R View Hive", right of the prompt at our own pad since the update of
+# Dec 25 (four live pictures, 2560x1529 and 1600, with an empty bag and a full one).
+_VIEW_HIVE_PROMPT = (
+    "###..........##.........................................",
+    ".##.........###.....##..................................",
+    ".##.........##......##..................................",
+    ".###........##..........................................",
+    "..##.......###..........................................",
+    "..##.......###......##..................##......###.....",
+    "..###......##.......##.......######.....###....####.....",
+    "...##.....###.......##......########.....##....####.....",
+    "...##.....###.......##.....##.....##.....##....####....#",
+    "...###....##........##....##.......##....##....#####...#",
+    "....##...###........##....##.......##....##...##..##...#",
+    "....##...###........##....###########....###..##..##...#",
+    "....###..##.........##....###########.....##..##..###.##",
+    "....###.###.........##....###########.....##.###...##.##",
+    ".....######.........##....##..............#####....#####",
+    ".....#####..........##....##..............#####....#####",
+    ".....#####..........##....###.............#####.....####",
+    "......####..........##.....##.....##.......###......####",
+    "......###...........##.....#########.......###......###.",
+    "......###...........##......#######........###......###.",
+    ".......##...........##.....................###.......##.",
+)
+_VIEW_HIVE_MASK = np.array([[c == "#" for c in row] for row in _VIEW_HIVE_PROMPT])
+VIEW_HIVE_RIGHT = 460       # pixels right of the middle, to the end of the sign
+
+
+def view_hive_visible(frame: np.ndarray) -> bool:
+    """True when the "View Hive" sign shows. Whether other players' hives have it too
+    isn't known, so it only tells where we are right after a reset."""
+    middle = frame.shape[1] // 2
+    return _natros_text_visible(frame[slice(*PROMPT_BOX_ROWS),
+                                      max(0, middle - PROMPT_BOX_HALF_WIDTH):middle + VIEW_HIVE_RIGHT],
+                                _VIEW_HIVE_MASK)
+
+
+def our_pad_visible(frame: np.ndarray) -> bool:
+    """After a reset: whether a sign says that we stand at our hive."""
+    return own_hive_prompt_visible(frame) or view_hive_visible(frame)
+
+
 def draw_hive_prompt(frame: np.ndarray, claim: bool = True, make: bool = False,
                      collect: bool = False) -> np.ndarray:
     """Paint an E-prompt box like the live one (for tests and checks).
