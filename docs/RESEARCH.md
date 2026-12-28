@@ -57,7 +57,7 @@ screen and send normal keyboard and mouse input.
 | Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, wait for the balloon until "Balloon Blessing" or no E prompt (Natro), at most 10 min. |
 | Stuck detection | Done | Leaves if the backpack stops changing. |
 | AI Gather | Done, simpler | Model-free circle detector out of the box; loads any YOLO-style ONNX token model you supply. Token priority, field bounds, periodic re-centering. No bundled trained model. |
-| Blooms and lobs | Built, simulator only | Pops a bloom when no named token is worth more, then walks one lap round it past where each petal comes down (three seconds, all else waits); follows tokens that fly (lobs) and meets them before they land. Blooms are read off our own live pictures; there's no picture of a lob yet. |
+| Blooms and lobs | Built, simulator only | Pops a bloom and catches its petals when no named token is worth more; follows tokens that fly (lobs) and meets them before they land. Blooms are read off our own live pictures; there's no picture of a lob yet. A lap round each popped bloom was tried live on Dec 27 and 28 and taken out: Bucko's petals in Pine Tree went at 2.1% of the quest a minute with that version (127 minutes), 3.4% before (43 minutes). |
 | Field balloons | Built, simulator only | On a blue hive: finds the blue and gold balloons over the field by their green bars, and prefers tokens and flowers within 20 studs of them. Names Inflate Balloons tokens by their colours and goes for them early. |
 | Drift detection | Partial | Dead reckoning, plus sprinkler template matching if you capture a template. |
 | Hotbar timers | Done | In-field and anytime slots. |
