@@ -206,7 +206,7 @@ def test_ant_challenge_after_the_pass(make_game, monkeypatch):
     looked = []
 
     def amulet(frame):
-        """One at the end, and once in between something that looks like it."""
+        """It shows in one look at first, and then only later on."""
         at = game.control.now() - began
         if ants.uses < 2:
             return None
@@ -215,7 +215,7 @@ def test_ant_challenge_after_the_pass(make_game, monkeypatch):
     monkeypatch.setattr(collect.vision, "amulet_keep_old", amulet)
     collect.AntPassTask("ant pass dispenser").run(game)
     assert ants.uses == 2 and game.stats.counters["ant challenges"] == 1
-    assert looked[-1] > 90          # live, Dec 28: it left at the first, and the pass was lost
+    assert looked[-1] > 90          # live, Dec 28: it left at the first, with the window open
     assert not game.inp.mouse_held and not game.inp.held
 
 
