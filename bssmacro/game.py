@@ -1003,9 +1003,10 @@ class Game:
         self.mover.walk_to(0, 0)
 
     # -------------------------------------------------------- converting
-    def convert(self, balloon: bool = True) -> None:
+    def convert(self, balloon: bool = True, longest: float | None = None) -> None:
         """Make honey at the hive until the backpack is empty, and the balloon over
-        the hive too unless told to leave that for later: it keeps what's in it."""
+        the hive too unless told to leave that for later: it keeps what's in it.
+        ``longest``: at most this many seconds for the balloon, if less than set."""
         c = self.cfg.convert
         if not self.at_hive:
             self.reset_character()
@@ -1051,7 +1052,7 @@ class Game:
                 last_change = self.control.now()
         if balloon and c.convert_balloon and c.balloon_wait > 0:
             self.status("Waiting for balloon")
-            self._convert_balloon(c.balloon_wait)
+            self._convert_balloon(min(c.balloon_wait, longest or c.balloon_wait))
         self.last_convert = self.control.now()
         if balloon:
             self.last_balloon = self.last_convert

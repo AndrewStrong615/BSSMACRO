@@ -724,18 +724,32 @@ class QuestWatch:
         asks = [ask for quest in self._quests() for ask in self._asks(quest)]
         return bool(asks) and all(ask.tokens for ask in asks)
 
+    def _progress(self) -> tuple[questdata.Objective, list[tuple[float, float]]] | None:
+        """The tokens a quest counts here, and how far they were at each look so far."""
+        asks = [ask for q in self._quests()[:1] for ask in self._asks(q)]
+        if not asks or not asks[0].tokens:
+            return None
+        return asks[0], [(at, part) for at, tokens, part in self.parts if tokens == asks[0].tokens]
+
+    def seconds_left(self) -> float:
+        """How long the tokens a quest counts will still take, at this trip's speed."""
+        _, parts = self._progress() or (None, [])
+        if len(parts) < 2 or parts[-1][1] <= parts[0][1]:
+            return float("inf")
+        (began, first), (at, part) = parts[0], parts[-1]
+        return max(0.0, (1 - part) * (at - began) / (part - first) - (self.game.control.now() - at))
+
     def dried_up(self) -> bool:
         """Whether hardly any of the tokens a quest counts come any more, a third or less
         of what came before on this trip. Not for petals: those come from the blooms."""
-        now, asks = self.game.control.now(), [ask for q in self._quests()[:1] for ask in self._asks(q)]
-        if not asks or not asks[0].tokens or asks[0].do == "petals":
+        now, (ask, parts) = self.game.control.now(), self._progress() or (None, [])
+        if ask is None or ask.do == "petals":
             return False
-        parts = [(at, part) for at, tokens, part in self.parts if tokens == asks[0].tokens]
         before = [(at, part) for at, part in parts if now - at >= self.DRY]
         if len(before) < 2:
             return False
         (began, first), (at, was) = before[0], before[-1]
-        lately = asks[0].part - was
+        lately = ask.part - was
         return lately < self.DRIPS \
             and (was - first) / (at - began) >= 3 * max(lately, self.DRIPS / 4) / (now - at)
 
