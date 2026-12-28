@@ -263,6 +263,8 @@ class TokenMemory:
     SURE = 0.6          # how much of our trust in a token is left after each look in a row without it: on
                         # film one we just saw showed again in 2 of 3 cases, after one look without it in
                         # 1 of 3, after three in 1 of 7. Half of all we went for was long gone
+    WORTH_A_LOOK = frozenset(("token link", "target practice"))     # except in these: they come first (andrew),
+                        # and one that's there after all brings more than the walk costs
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
     LIFE = 12.0         # seconds out of sight after which it's another token
 
@@ -329,7 +331,9 @@ class TokenMemory:
 
     def sure(self, s) -> float:
         """How sure we are that it still lies there, next to one we see right now."""
-        return self.SURE ** s.misses if isinstance(s, Spot) else 1.0    # what flies counts its own
+        if not isinstance(s, Spot) or s.kind in self.WORTH_A_LOOK:      # what flies counts its own looks
+            return 1.0
+        return self.SURE ** s.misses
 
     def touched(self, x: float, z: float, now: float,
                 was: tuple[float, float] | None = None) -> list[Spot]:

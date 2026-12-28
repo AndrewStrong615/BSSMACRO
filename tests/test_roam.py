@@ -1569,6 +1569,9 @@ def test_a_token_that_the_last_looks_didnt_show_is_worth_less():
     assert r.goal is there
     assert r.memory.sure(there) == 1.0 and r.memory.sure(gone) == pytest.approx(0.216)
     assert r.memory.sure(Flyer(0, 0, "lob", 1.0, 1.0, misses=3)) == 1.0         # it reckons its own way
+    link = _lying(r, "token link", 16.0, 0.0)
+    link.misses = 3
+    assert r.memory.sure(link) == 1.0               # after the rings they come first (andrew)
 
 
 def test_it_doesnt_turn_round_for_a_token_its_just_running_over():
