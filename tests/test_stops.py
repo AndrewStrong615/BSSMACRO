@@ -203,11 +203,19 @@ def test_ant_challenge_after_the_pass(make_game, monkeypatch):
     ants = Ants(make_game, cfg)
     game = with_route(ants.game, "dispenser_ant pass dispenser")
     began = game.control.now()
-    monkeypatch.setattr(collect.vision, "amulet_keep_old",
-                        lambda frame: (1, 1) if ants.uses == 2
-                        and game.control.now() > began + 60 else None)
+    looked = []
+
+    def amulet(frame):
+        """One at the end, and once in between something that looks like it."""
+        at = game.control.now() - began
+        if ants.uses < 2:
+            return None
+        looked.append(at)
+        return (1, 1) if at > 90 or at > 60 and not any(60 < t for t in looked[:-1]) else None
+    monkeypatch.setattr(collect.vision, "amulet_keep_old", amulet)
     collect.AntPassTask("ant pass dispenser").run(game)
     assert ants.uses == 2 and game.stats.counters["ant challenges"] == 1
+    assert looked[-1] > 90          # live, Dec 28: it left at the first, and the pass was lost
     assert not game.inp.mouse_held and not game.inp.held
 
 

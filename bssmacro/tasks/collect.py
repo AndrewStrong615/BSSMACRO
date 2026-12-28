@@ -129,20 +129,30 @@ class AntPassTask(DispenserTask):
                 game.no_ant_pass = note == "none"
                 return False
         game.no_ant_pass = False
+        game.close_reward_popup()       # one of an earlier fight would end this one
         game.status("Ant Challenge")
         press_e(game)
         game.inp.press(str(game.cfg.gather.sprinkler_slot))
         game.walk_steps([("s", 9), ("wd", 3), ("w", 1)])
         game.inp.mouse_down()
         try:
-            end = game.control.now() + self.FIGHT_SECONDS
-            while game.control.now() < end:
-                if vision.amulet_keep_old(game.grab()):     # it ends with an amulet
+            # It ends with an amulet, which stays until we choose. Live (Dec 27 and 28)
+            # something in the fight looked like one in a single picture, and we left 8
+            # of 14 fights after 27 to 126 s: none for a moment later, and a pass gone.
+            start, seen = game.control.now(), False
+            while game.control.now() < start + self.FIGHT_SECONDS:
+                before, seen = seen, bool(vision.amulet_keep_old(game.grab()))
+                if seen and before:
+                    log.info("The Ant Challenge took %.0f s.", game.control.now() - start)
                     game.inp.mouse_up()
                     game.close_reward_popup()
                     game.stats.add("ant challenges")
                     break
+                if before and not seen:
+                    log.info("That was no amulet; fighting on.")
                 game.control.sleep(1.0)
+            else:
+                log.info("No amulet after %d s of the Ant Challenge.", self.FIGHT_SECONDS)
         finally:
             game.inp.mouse_up()
         return True
