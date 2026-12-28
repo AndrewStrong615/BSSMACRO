@@ -694,7 +694,8 @@ def test_petals_of_a_certain_field_come_before_those_of_any(make_game):
         quest.objectives[ask].part, quest.objectives[ask].done = 1.0, True
     assert went == ["clover", "pineapple", "pine tree"] and quest.finished
     quest.objectives[0].part, quest.objectives[0].done = 0.43, False
-    assert str(quest.objectives[0]) == "catch blue petals (43%)"
+    quest.objectives[0].so_far = "271/630"
+    assert str(quest.objectives[0]) == "catch blue petals (271/630)"
 
 
 def test_a_nearly_empty_bag_isnt_walked_home(make_game):
@@ -1147,6 +1148,7 @@ def test_petals_are_watched_and_wanted(make_game):
                log_config("bucko_bee"))
     game, _, trip = trip_to(w, "pine tree", "clover", "pineapple")
     assert game.quest_tokens == {"blue petal"} and w.opened == 0
+    assert str(game.quests["bucko_bee"].objectives[1]) == "catch petals in clover (0/20)"
     assert trip._for_tokens()                           # they count with a full bag too
     assert wait_till_due(game, trip) <= 6 and trip.look_at_quests(walking=True)
     w.pins[0] = (w.pins[0][0], w.pins[0][1][1:])
