@@ -66,6 +66,7 @@ def app(tmp_path, monkeypatch):
     qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
     monkeypatch.setattr(gui, "Engine", FakeEngine)
+    Config().save(tmp_path / "p.yaml")          # not the first time it's opened
     app = gui.App(tmp_path / "p.yaml")
     app.window.show()
     yield app
@@ -74,7 +75,7 @@ def app(tmp_path, monkeypatch):
 
 
 def pages():
-    return [key for _, items in gui.NAV for key, *_ in items]
+    return list(gui.PAGES)
 
 
 def test_every_page_builds_and_saves(app):
@@ -87,8 +88,8 @@ def test_every_page_builds_and_saves(app):
     gather.select(1)
     gather.add_field("rose")
     assert len(app.cfg.gather.fields) == 3 and app.dirty
-    gather.hive.set_value("red")
-    gather._use_hive()
+    app.pages["hive"].hive.set_value("red")
+    app.pages["hive"]._use()
     assert app.cfg.planters.goals[0].nectar == "invigorating"
     app.show("convert")
     assert app.save() and not app.dirty
@@ -108,8 +109,8 @@ def test_saving_untouched_pages_changes_no_setting(app):
 def test_a_wrong_number_is_refused(app, monkeypatch):
     said = []
     monkeypatch.setattr(W, "tell", lambda _w, _title, text: said.append(text))
-    app.show("character")
-    box = app.pages["character"].form.rows["walkspeed"].findChild(W.Entry)
+    app.show("hive")
+    box = app.pages["hive"].form.rows["walkspeed"].findChild(W.Entry)
     box.setText("fast")
     assert not app.save() and "walk speed" in said[0] and box.property("bad")
     box.setText("33.35")
@@ -118,9 +119,8 @@ def test_a_wrong_number_is_refused(app, monkeypatch):
 
 
 def test_switches_tiles_keys_and_lists(app):
-    app.show("collect")
-    rows = app.pages["collect"].form.rows
-    QTest.mouseClick(rows["dispensers.glue dispenser"], LEFT)
+    app.show("stops")
+    QTest.mouseClick(app.pages["stops"].form.rows["dispensers.glue dispenser"], LEFT)
     assert app.dirty
     app.show("hotkeys")
     key = app.pages["hotkeys"].form.rows["start"].findChild(W.KeyPicker)
@@ -141,13 +141,15 @@ def test_switches_tiles_keys_and_lists(app):
 
 def test_search_finds_a_setting_and_goes_there(app):
     app.found.find("walk speed")
-    assert app.found.hits[0][3:] == ("character", "walkspeed")
+    assert app.found.hits[0][3:] == ("hive", "walkspeed")
     app.found.go()
-    assert app.current == "character"
-    app.found.find("studs per pixel")           # folded away under Advanced
+    assert app.current == "hive"
+    app.found.find("studs per pixel")           # folded away under More options
     app.found.go()
     form = app.pages["ai"].form
     assert app.current == "ai" and form.folds["studs_per_pixel"].inside.isVisible()
+    app.found.find("vic hop")                   # what it was called before
+    assert app.found.hits[0][3] == "vichop"
     app.found.find("no such thing")
     assert not app.found.hits
 
@@ -169,6 +171,100 @@ def test_every_setting_is_shown_or_hidden_on_purpose():
         brand_new: bool = False
     AIGatherSettings2.__name__ = "AIGatherSettings"
     assert ("Other", "", ["brand_new"]) in forms.groups_for(AIGatherSettings2)
+
+
+def test_every_setting_has_one_page():
+    """However the settings are spread over the pages, none gets lost or shown twice."""
+    for f in dataclasses.fields(Config):
+        value = getattr(Config(), f.name)
+        if not dataclasses.is_dataclass(value) or f.name == "planters":     # a page of its own
+            continue
+        cls = type(value)
+        there = [n for key, spec in gui.PAGES.items() if f.name in spec.attrs
+                 for _, _, names in forms.groups_for(cls, key) for n in names]
+        assert sorted(there) == sorted(n for _, _, names in forms.groups_for(cls) for n in names)
+
+
+def test_the_first_time_it_asks_a_few_questions(tmp_path, app):
+    new = gui.App(tmp_path / "new.yaml")
+    try:
+        new.window.show()
+        page = new.pages["setup"]
+        assert new.current == "setup" and new.side.isHidden() and new.head.isHidden()
+        page._pick_hive("white")
+        page.bees.setText("12")
+        page._next()
+        page.speed.setText("fast")
+        page._next()
+        assert page.at == 1 and "walk speed" in page.wrong.text()
+        page.speed.setText("33.35")
+        page._next()
+        # Only fields twelve bees can get into, so not Pine Tree any more.
+        assert page.at == 2 and "pine tree" not in {t.name for t in page.tiles}
+        page._next()
+        assert page.at == 2 and "at least one" in page.wrong.text()
+        for name in ("pineapple", "spider"):
+            QTest.mouseClick(next(t for t in page.tiles if t.name == name), LEFT)
+        page.go(1)                          # going back forgets nothing
+        assert page.speed.text() == "33.35"
+        page._next()
+        page._next()
+        assert not new.preset.exists()      # nothing is kept until it's done
+        page._next()
+        assert new.current == "home" and not new.side.isHidden()
+        cfg = Config.load(new.preset)
+        assert [f.name for f in cfg.gather.fields] == ["pineapple", "spider"]
+        assert cfg.character.walkspeed == 33.35 and cfg.character.hive_bees == 12
+        assert cfg.ai.hive_color == "white" and cfg.convert.max_backpack == 80
+    finally:
+        new.close()
+    again = gui.App(tmp_path / "new.yaml")
+    assert again.current == "home"          # and never by itself again
+    again.close()
+
+
+def test_going_through_the_first_steps_again_keeps_the_rest(app):
+    app.cfg.gather.fields[:] = [FieldSlot(name="rose", gather_minutes=7), FieldSlot(name="spider")]
+    app.cfg.convert.max_backpack = 60
+    app.show("gather")
+    app.show("setup")
+    page = app.pages["setup"]
+    for _ in range(page.STEPS):
+        page._next()
+    cfg = Config.load(app.preset)
+    assert [(f.name, f.gather_minutes) for f in cfg.gather.fields] == [("rose", 7), ("spider", 15)]
+    assert cfg.convert.max_backpack == 60   # the hive's color is the same, so this is too
+
+
+def test_changes_save_themselves(app):
+    app.show("hive")
+    box = app.pages["hive"].form.rows["walkspeed"].findChild(W.Entry)
+    app.saving.setInterval(10)
+    box.selectAll()
+    QTest.keyClicks(box, "x")
+    QTest.qWait(300)
+    assert app.dirty and "Not saved yet" in app.toast.lbl.text()     # no question while typing
+    box.selectAll()
+    QTest.keyClicks(box, "31")
+    QTest.qWait(300)
+    assert not app.dirty and Config.load(app.preset).character.walkspeed == 31
+
+
+def test_extra_jobs_say_what_is_on_and_lead_back(app):
+    app.show("home")
+    app.pages["home"].refresh()
+    app.show("jobs")
+    doors = app.pages["jobs"].doors
+    assert doors["stops"].note == "Wealth Clock" and doors["stops"].on
+    assert not doors["quests"].on
+    QTest.mouseClick(doors["quests"], LEFT)
+    assert app.current == "quests" and app.back.isVisible() and app.nav.current == "jobs"
+    QTest.mouseClick(app.pages["quests"].form.rows["bucko_bee"], LEFT)
+    QTest.qWait(20)
+    app.save()
+    QTest.mouseClick(app.back, LEFT)
+    assert app.current == "jobs" and doors["quests"].note == "Bucko Bee"
+    assert not app.back.isVisible()
 
 
 def test_running_shrinks_to_a_bar_that_leaves_the_keyboard_alone(app):

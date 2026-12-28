@@ -77,7 +77,7 @@ def _ask() -> None:
             raise ValueError(f"unexpected answer {told!r}")
         on = told == "1"
     except (OSError, ValueError) as exc:
-        log.warning("Couldn't ask whether it's Beesmas (%s). If it is, set \"Beesmas stops\" "
-                    "to on under Stops & bugs.", exc)
+        log.warning("Couldn't ask whether it's Beesmas (%s). If it is, set \"Visit the "
+                    "Beesmas stops\" to on under Extra jobs, Beesmas.", exc)
     finally:
         _answers.put(on)

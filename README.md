@@ -42,13 +42,15 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
 
 1. **Game settings.** Run Roblox windowed or full screen at 1280x720 or
    larger, with Shift Lock off.
-2. **Character settings** (Character page):
-   * `walkspeed`: your movement speed **without** haste or other buffs
-     (28 is a common value). Every route is timed from it, so it matters.
-   * `hive_bees`: how many bees you have. A few routes take shortcuts
-     through bee-gated zones.
-3. **Hive slot** (Reconnect page): 1 to 6, counted from the ramp side
-   (slot 1 is next to the ramp, the same numbering Natro uses).
+2. **The first questions.** The first time it opens, the window asks for your
+   hive's color, how many bees you have, your walk speed **without** haste or
+   other buffs (28 is a common value; every route is timed from it, so it
+   matters), your sprinkler and the fields to gather in. To change these later:
+   **Your hive** and **Fields**. Everything else is optional: more to do is under
+   **Extra jobs**, and the rest under **Settings**. Changes save themselves.
+3. **Hive slot.** Found by itself. If it can't, it goes by Settings > Reconnect >
+   More options: 1 to 6, counted from the ramp side (slot 1 is next to the
+   ramp, the same numbering Natro uses).
 4. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
    saves `data/calibration.png` and prints what it reads (backpack %,
    brightness, disconnect check). The backpack is read from the color of
@@ -56,8 +58,8 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    full). If it says "meter not found", adjust `capture.backpack_offset`.
 5. Press **F1** to start, **F2** to pause, **F3** to stop. While it
    runs, the window shrinks to a small bar in the bottom left corner, so you can
-   see it without it covering what the macro reads. The pin at the bottom left
-   keeps both above the game.
+   see it without it covering what the macro reads. Both stay above
+   the game, unless you switch that off in Settings.
 
 ### How routes work
 
@@ -67,11 +69,11 @@ hive slot, and follows the route. Routes are in tiles (one flower, 4 studs)
 and timed from your walk speed.
 
 Far fields (Pine Tree, Rose, Pumpkin, Cactus, Mountain Top and others) also
-have Natro's cannon paths. With **Move method** set to `cannon` (Character
-tab, the default) the macro walks from the ramp onto the red cannon, waits
+have Natro's cannon paths. With **Travel by** set to `Cannon` (Settings >
+Getting around, the default) the macro walks from the ramp onto the red cannon, waits
 for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
 a parachute. If it can't reach the cannon it resets and tries again, up to ten
-times, as Natro does, then leaves that trip. Set **Move method** to `walk` if
+times, as Natro does, then leaves that trip. Set **Travel by** to `Walk` if
 that keeps happening. Brown Bear is always reached by cannon, and the way home
 from Pine Tree is always walked.
 
@@ -80,7 +82,7 @@ seconds ends with a reset, and so does a walk home that doesn't find your hive.
 A reset empties the pollen bag.
 
 If every route runs backwards or sideways, the camera check after the reset
-picked the wrong direction: set `reset_turn_offset` (Character tab) to 4
+picked the wrong direction: set **Extra turns after a reset** (Settings > Getting around) to 4
 to flip it, or 2 / -2 for a quarter turn.
 
 If a single route misses on your setup, you can fix it two ways:
@@ -153,7 +155,7 @@ macro decides every step itself: `smart` (the default) goes for the best
 token it can see, weighted for your hive colour, or else to the patch of
 flowers it left longest; `hop` moves like pro boosters do in their videos.
 Both look ahead and turn back before the field edge or a wall. Pick the
-style on the AI gather page, or per field on the Gather page.
+style under Settings > AI gathering, or per field under Fields > More options.
 
 **Discord bot (control from your phone):** besides the webhook, the macro
 can answer commands in a Discord channel: `!status`, `!ss` (screenshot),
@@ -162,7 +164,7 @@ back to the rotation), `!logs` and `!help`. To set it up, create an
 application at the Discord developer portal and add a bot. Turn on
 **Message Content Intent**, then invite the bot to your server with Send
 Messages, Read Message History and Attach Files. Fill in `bot_token`,
-`bot_channel_id` and your `ping_user_id` on the Discord tab. Only the user
+`bot_channel_id` and your `ping_user_id` under Settings > Discord. Only the user
 ids you list are obeyed. Keep the token private: anyone who has it can
 control the bot.
 
@@ -172,14 +174,15 @@ of the last two days: honey each minute, where the time went, how long each buff
 was on, what got done and what went wrong.
 
 * *On this PC:* http://localhost:8765 while the macro is open, with Pause and Stop
-  buttons. For your phone on the same Wi-Fi, tick `lan` on the Live view tab. The
+  buttons. For your phone on the same Wi-Fi, switch on **Let phones
+  on your Wi-Fi watch** under Settings > Watch from your phone. The
   page then needs the `?key=...` that the macro prints in its log, using your PC's
   IP instead of localhost.
-* *From anywhere:* switch on **Watch from anywhere** on the Live view tab and open
+* *From anywhere:* switch on **Watch from anywhere** in the same place and open
   the link it gives you. That page can only look. How it works, and how to put its
   website online: [docs/WATCH.md](docs/WATCH.md).
 
-**Training (making honey faster):** the Training tab teaches the macro from
+**Training (making honey faster):** Settings > Training teaches the macro from
 its own runs, in two ways.
 
 1. *Which setup makes honey fastest.* Every gather trip is written to
