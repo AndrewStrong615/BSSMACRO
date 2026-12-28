@@ -153,7 +153,7 @@ class Objective:
                 "petals": f"catch petals in {self.what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
-                "ants": "ant challenge", "boost": f"use the {what} field booster",
+                "ants": f"ant challenge{part}", "boost": f"use the {what} field booster",
                 "feed": f"feed {what}"}.get(self.do, "something we can't do")
 
 

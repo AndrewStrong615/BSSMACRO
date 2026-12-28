@@ -758,7 +758,9 @@ def test_no_more_passes_for_fights_that_dont_count(make_game, clock):
 
     assert fight()
     ask.part = 0.4
-    assert fight() and not fight()
+    assert fight() and fight()      # one can end before any of the quest's ants died
+    ask.part = 0.5
+    assert fight() and fight() and fight() and not fight()
     clock.t += ants.NEXT_PASS
     assert ants.enabled(game)
 
