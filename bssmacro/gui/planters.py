@@ -364,6 +364,7 @@ class PlantersPage(Page):
                                else "Start here: switch on the ones you have. The macro only "
                                     "ever uses those, and plans nothing until you've chosen.")
         self.rest.setVisible(bool(owned))
+        self.mode.setVisible(bool(owned))
         if not owned:
             return
         if self.picked["planters"] not in owned:
@@ -425,7 +426,7 @@ class PlantersPage(Page):
                          "slower to reach your goals.",
                  "hours": "As automatic, but never shorter or longer than this."}[cfg.harvest],
                 "small")):
-            _add(box, item)
+            W.add(box, item)
 
         def slider(text, attr, lo, hi, step, fmt) -> W.Slider:
             s = W.Slider(text, getattr(cfg, attr), lo, hi, step, fmt)
@@ -454,7 +455,7 @@ class PlantersPage(Page):
                             "Planters for nectars that are below their goal, highest priority "
                             "first.", "Planters to top up nectars that have reached it, lowest "
                             "first."))), gap=28), 16, W.line(), 16):
-            _add(box, item)
+            W.add(box, item)
         here, _ = _switch(cfg.where_gathering, "Plant in the field you gather in",
                           lambda on: self.set(where_gathering=on))
         here.addStretch(1)
@@ -558,7 +559,7 @@ class PlantersPage(Page):
                 self._track_editor(box, *self.track)
                 box.addSpacing(10)
         for item in (4, W.line(), 14):
-            _add(box, item)
+            W.add(box, item)
         self._loot(box)
 
     def _pick_track(self, at: tuple[int, int]) -> None:
@@ -627,12 +628,3 @@ class PlantersPage(Page):
             inside.addSpacing(12)
             inside.addWidget(s)
         box.addWidget(card)
-
-
-def _add(box, item) -> None:
-    if isinstance(item, int):
-        box.addSpacing(item)
-    elif isinstance(item, QWidget):
-        box.addWidget(item)
-    else:
-        box.addLayout(item)
