@@ -421,7 +421,9 @@ def _honey_frame(name):
 @pytest.mark.parametrize("name", ["136782923759", "95583484504", "101975983550",
                                   "111996348279", "103356203702",
                                   # a yellow speck shines in left of these
-                                  "179017666441", "182317549297"])
+                                  "179017666441", "182317549297",
+                                  # so many digits that the game writes them smaller
+                                  "4184617408804"])
 def test_honey_counter_reads_live_pictures(name):
     assert honey.honey_total(_honey_frame(name)) == int(name)
 

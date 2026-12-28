@@ -643,6 +643,43 @@ def test_the_balloon_can_wait(make_game, monkeypatch):
     assert len(waits) == 1 and game.last_balloon > began
 
 
+def test_the_balloon_gets_less_time_during_a_quest(make_game, monkeypatch):
+    """Live, Dec 28: ten minutes under it with 13% of the ability tokens left."""
+    game, waits = make_game(), []
+    monkeypatch.setattr(game, "_convert_balloon", waits.append)
+    game.at_hive = True
+    game.convert(longest=150.0)
+    game.convert()
+    game.cfg.convert.balloon_wait = 20
+    game.convert(longest=150.0)
+    assert waits == [150.0, 600, 20]
+
+
+@pytest.mark.parametrize("a_minute,stays", [(0.029, True), (0.018, False)])
+def test_stays_for_the_last_of_a_quests_tokens(make_game, monkeypatch, a_minute, stays):
+    """Live, Dec 28: 30 minutes brought 87%; the way home and back for the rest, 18 minutes."""
+    from bssmacro.tasks import gather
+
+    words = "Collect 1,500 Ability Tokens. 0/1,500"
+    w = Pinned(make_game, [("Bucko Bee: Abilities", [(words, 0)])], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    monkeypatch.setattr(gather.vision, "backpack_percent", lambda *_: 20)
+    game.cfg.gather.stuck_timeout = 10000
+    began, left = game.control.now(), None
+    while left is None and (gone := game.control.now() - began) < 50 * 60:
+        w.pins = [(w.pins[0][0], [(words, min(1.0, gone / 60 * a_minute))])]
+        game.control.sleep(5.0)
+        try:
+            if trip.quests.due():
+                trip.look_at_quests(walking=True)
+            trip.check(force=True)
+        except LeaveField as leave:
+            left = leave.reason
+        if gone / 60 * a_minute >= 1:
+            break
+    assert (gone > 34 * 60) if stays else (left and 29 * 60 < gone < 31 * 60)
+
+
 def test_a_nearly_empty_bag_isnt_walked_home(make_game):
     log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
     game, _, trip = trip_to(log, "blue flower")

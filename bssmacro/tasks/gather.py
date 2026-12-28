@@ -161,9 +161,12 @@ class GatherTrip:
         """Whether a quest counts the tokens we pick up here. They count with a full bag
         too. But live, Dec 27, Bucko Bee's 740 blue boost tokens went from 0% to 40% in
         10 minutes and to 41% in the next 12: the bees seem to tire, and make tokens
-        again after a short visit home, so we go there once they've dried up."""
-        return bool(self.game.quest_tokens) and self.quests.only_tokens() \
-            and self.elapsed() < TOKEN_MINUTES * 60
+        again after a short visit home, so we go there once they've dried up.
+        Live, Dec 28, another trip for the last 13% cost 18 minutes; staying, about 5."""
+        if not self.game.quest_tokens or not self.quests.only_tokens():
+            return False
+        return self.elapsed() < TOKEN_MINUTES * 60 \
+            or self.elapsed() + self.quests.seconds_left() <= LAST_TOKEN_MINUTES * 60
 
     def _check_honey(self, frame, now: float) -> None:
         """Natro's "Inactive Honey": more than 30 s without honey coming in
@@ -366,10 +369,13 @@ class GatherTask(Task):
             game.mover.reset_origin()
         try:
             game.return_to_hive(constants.goes_home_by(here, slot.return_method))
-            # With a quest waiting elsewhere, minutes under the balloon are only worth
-            # it now and then: what's in it stays there.
-            game.convert(balloon=reason not in (QUEST_REASON, DRY_REASON)
-                         or game.control.now() - game.last_balloon >= BALLOON_EVERY)
+            # With a quest to go on with, minutes under the balloon are only worth it now
+            # and then, and not many: what's in it stays there. Live, Dec 28: ten of them,
+            # with 13% of a quest left to do.
+            on_quest = reason in (QUEST_REASON, DRY_REASON) or game.quest_field is not None
+            game.convert(balloon=not on_quest
+                         or game.control.now() - game.last_balloon >= BALLOON_EVERY,
+                         longest=BALLOON_QUEST if on_quest else None)
         except BaseException:
             self._log_trip(game, slot, trip, "stopped", 0.0)
             raise
@@ -636,9 +642,11 @@ NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 DRY_REASON = "the quest's tokens hardly come any more"
-TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens
+TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens ...
+LAST_TOKEN_MINUTES = 45     # ... but until here if it will be done by then
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
-BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on
+BALLOON_EVERY = 30 * 60.0   # s between two waits for the balloon while quests go on ...
+BALLOON_QUEST = 150.0       # ... and the longest of them: most balloons are done by then
 LONG_ENOUGH = 30.0          # s in a field for the bees to have beaten the bugs there
 NO_HONEY_SECONDS = 30.0
 FULL_BAG = 95               # the meter's colour from here on is that of a full bag

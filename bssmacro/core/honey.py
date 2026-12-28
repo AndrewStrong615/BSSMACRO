@@ -19,7 +19,10 @@ except Exception:  # pragma: no cover - depends on install
 
 SIZE = (228, 40)      # the counter's box as captured live, in a 2560x1529 window
 FIRST = 12            # the first digit starts left of this, or one is hidden
+SMALL = 10            # digits this low are those of a longer number: from 1,000,000,000,000
+                      # on the game writes it smaller (live, Dec 28), 10 high for 12
 MAX_GAP = 8           # the number ends where the next sign is further off than this
+DIGIT_HIGH, DIGIT_MIDDLE = 11.8, 25     # how high the pictured digits are, and where in the box
 ALIKE = 0.7           # a digit matches its picture at least this well (live: 0.89 and up,
                       # 0.75 in a picture scaled to 1920 wide) ...
 CLEAR = 0.06          # ... and better than any other by this much (live: 0.12 and up)
@@ -209,6 +212,17 @@ def honey_text(frame: np.ndarray) -> str:
         return ""
     if box.shape[1::-1] != SIZE:
         box = cv2.resize(box, SIZE, interpolation=cv2.INTER_CUBIC)
+    text, y, h = _read(box)
+    if "?" in text and h <= SMALL:
+        larger = cv2.resize(box, None, fx=DIGIT_HIGH / h, fy=DIGIT_HIGH / h,
+                            interpolation=cv2.INTER_CUBIC)
+        top = max(0, round((y + h / 2) * DIGIT_HIGH / h - DIGIT_MIDDLE))
+        text = _read(larger[top:top + SIZE[1], :SIZE[0]])[0]
+    return text
+
+
+def _read(box: np.ndarray) -> tuple[str, int, int]:
+    """The number in a box of SIZE, and where its first digit starts and how high it is."""
     c = box.astype(np.float32)
     gold = np.clip((np.minimum(c[..., 0], c[..., 1]) - 120) / 100, 0, 1)
     gold[c[..., 0] - c[..., 2] <= 30] = 0         # white and grey aren't gold
@@ -221,15 +235,15 @@ def honey_text(frame: np.ndarray) -> str:
         if not digit and (right is None or not comma):
             continue                    # no number starts with a comma: that's what's behind
         if right is None and x > FIRST:
-            return ""
+            return "", 0, 0
         row = row or (y, h)             # every digit of the number is as high
         if right is not None and x - right > MAX_GAP:
             if digit and w >= 4 and (y, h) == row:
-                return text + "?"       # more of the number past something hiding it
+                return text + "?", *row       # more of the number past something hiding it
             continue                    # the honey a second: smaller, further right
         text += _digit(gold, x, y, w, h) if digit else ","
         right = x + w
-    return text
+    return text, *(row or (0, 0))
 
 
 def honey_total(frame: np.ndarray) -> int | None:
