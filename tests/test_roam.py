@@ -1491,6 +1491,9 @@ def test_a_look_in_the_quest_log_doesnt_lose_our_place(monkeypatch, caplog):
         def due(self):
             return self.game.control.now() >= self.next
 
+        def gathers(self):
+            return False                # not past the field's own time
+
         def look(self, walking=False):
             if walking:
                 return None             # not pinned
@@ -1524,6 +1527,9 @@ def test_a_pinned_quest_is_looked_at_without_standing_still(monkeypatch):
 
         def due(self):
             return self.game.control.now() >= self.next
+
+        def gathers(self):
+            return False                # not past the field's own time
 
         def look(self, walking=False):
             assert walking

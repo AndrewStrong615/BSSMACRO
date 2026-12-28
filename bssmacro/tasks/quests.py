@@ -719,6 +719,10 @@ class QuestWatch:
         return quest.left_in(self.field) + [
             ask for ask in quest.left("kill") if ask.what in here or ask.what == "all" and here]
 
+    def gathers(self) -> bool:
+        """Whether gathering here still adds to a quest, other than its bugs."""
+        return any(ask.do != "kill" for quest in self._quests() for ask in self._asks(quest))
+
     def only_tokens(self) -> bool:
         """Whether all that's left to do here is picking things up, not pollen."""
         asks = [ask for quest in self._quests() for ask in self._asks(quest)]
