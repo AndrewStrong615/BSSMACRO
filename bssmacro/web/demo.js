@@ -20,7 +20,8 @@ function demo() {
       x.honey[m] = Math.round((k === 'h' ? 5.2e9 + rnd() * 2.6e9 : k === 'g' ? 2e8 + rnd() * 5e8 : 0) * good);
     }
     x.did = x.did.padEnd(60); x.seen = x.seen.padEnd(60, '.');
-    x.fields = {'Pine Tree': x.secs.g};
+    const parted = [['Pine Tree', .46], ['Bamboo', .24], ['Stump', .18], ['Pumpkin', .12]];
+    x.fields = Object.fromEntries(parted.map(([f, k]) => [f, x.secs.g * k]));
     for (const [name, most, often] of names) {
       let level = 0, line = '';
       for (let m = 0; m < 60; m++) {
@@ -37,9 +38,9 @@ function demo() {
   for (const x of run) for (const k in secs) secs[k] += x.secs[k];
   const p = (phase - 1) % 19, k = p < 1 ? 'o' : p < 14 ? 'g' : p < 15 ? 'o' : 'h', honey = add(run.map((x) => add(x.honey)));
   return {at: t, state: 'running', doing: k === 'g' ? 'Gathering in' : 'Now', where: k === 'g' ? 'Pine Tree' : k === 'h' ? 'Converting honey' : p ? 'Going home' : 'Leaving the hive',
-    round: ['Pine Tree'], honey: 431356957380 + honey, bag: hours[hours.length - 1].bag.findLast((x) => x != null), bag_limit: 95, hours,
+    round: ['Pine Tree', 'Bamboo', 'Stump', 'Pumpkin'], honey: 431356957380 + honey, bag: hours[hours.length - 1].bag.findLast((x) => x != null), bag_limit: 95, hours,
     buffs: {haste: 7, 'balloon aura': 10, focus: 4, melody: 1, 'balloon blessing': 34, 'bubble bloat': 3.4}, nectar: {comforting: 82, motivating: 61, refreshing: 24},
-    planters: [{planter: 'Blue Clay', field: 'Pine Tree', nectar: 'comforting', placed: t - 9000, ready: t + 5100}, {planter: 'Tacky', field: 'Dandelion', nectar: 'comforting', placed: t - 4000, ready: t + 9400}, {planter: 'Candy', field: 'Coconut', nectar: 'refreshing', placed: t - 11000, ready: t + 1300}],
+    planters: [{planter: 'Blue Clay', field: 'Pine Tree', nectar: 'comforting', placed: t - 9000, ready: t + 5100}, {planter: 'Tacky', field: 'Dandelion', nectar: 'comforting', placed: t - 4000, ready: t + 9400}, {planter: 'Plastic', field: 'Coconut', nectar: 'refreshing', placed: t - 11000, ready: t + 1300}],
     session: {started: run[0].t + 60, honey, secs, counts: {}},
     log: ['Travelling: hive_to_pine_tree (cannon)', 'Gathering in pine tree (AI smart)', 'Going home: the backpack is full', 'Converting honey', 'Honey: 431,356,957,380']};
 }

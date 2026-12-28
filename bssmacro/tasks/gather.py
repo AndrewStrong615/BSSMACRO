@@ -155,6 +155,12 @@ class GatherTrip:
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
+            # Live, Dec 28: three times to the next bugs for a quest by way of a walk home
+            # and the balloon took 55 to 80 s each with an empty bag, a reset 13.
+            if g.quests and self.first_pct is not None and self.backpack < LITTLE_BAG \
+                    and now - g.last_balloon < BALLOON_EVERY:
+                self.walks_home = False
+                raise LeaveField(DUE_RESET_REASON)
             raise LeaveField("another task is due")
 
     def _for_quest(self) -> bool:
@@ -344,7 +350,7 @@ class GatherTask(Task):
             game.stats.add("trips without honey")
             game.reset_character()
             return
-        if reason == QUEST_RESET_REASON:
+        if reason in (QUEST_RESET_REASON, DUE_RESET_REASON):
             self._log_trip(game, slot, trip, reason, 0.0)
             game.reset_character()
             return
@@ -377,8 +383,8 @@ class GatherTask(Task):
             game.return_to_hive(constants.goes_home_by(here, slot.return_method))
             # With a quest to go on with, minutes under the balloon are only worth it now
             # and then, and not many: what's in it stays there. Live, Dec 28: ten of them,
-            # with 13% of a quest left to do.
-            on_quest = reason in (QUEST_REASON, DRY_REASON) or game.quest_field is not None
+            # with 13% of a quest left to do, and five more with one waiting to be handed in.
+            on_quest = trip.quests.helps or game.quest_field is not None
             game.convert(balloon=not on_quest
                          or game.control.now() - game.last_balloon >= BALLOON_EVERY,
                          longest=BALLOON_QUEST if on_quest else None)
@@ -647,6 +653,7 @@ OFF_FIELD_REASON = "walked off the field"
 NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
+DUE_RESET_REASON = "another task is due, with little in the bag"
 DRY_REASON = "the quest's tokens hardly come any more"
 QUEST_MINUTES = 30          # at most in one trip for a quest, while there's room in the bag
 TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens ...

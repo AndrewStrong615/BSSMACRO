@@ -12,6 +12,7 @@ from bssmacro.config import Config
 from bssmacro.core import blooms, vision
 from bssmacro.tasks.choose import Tours
 from bssmacro.tasks.flying import Air, Garden, height, straight
+from bssmacro.tasks.roam import is_hue
 from bssmacro.training import sim
 
 DATA = Path(__file__).parent / "data" / "blooms"
@@ -36,6 +37,16 @@ def test_a_bloom_is_read_by_its_sign():
 
 def test_a_plain_field_has_no_bloom():
     assert blooms.find_blooms(picture("petals.png", (1000, 600), (1440, 2560))) == []
+
+
+def test_a_bloom_is_seen_by_its_flower_when_its_sign_isnt():
+    """Live crops: a blue one, a cyan one with a violet leaf, a green one with a blue
+    leaf, a green one by night, and a coin. The first two signs are cut off."""
+    found = sorted(blooms.find_blooms(picture("flowers.png", (500, 600), (1440, 2560))), key=lambda b: b.x)
+    assert [round((b.x - 620) / 240) for b in found] == [0, 1, 2, 3]
+    assert [b.match > 0 for b in found] == [False, False, True, True]
+    blue, cyan, one, green = ([is_hue(c[0], "blue") for c in b.colours] for b in found)
+    assert len(blue) == 3 and all(blue) and any(one) and not all(one) and not any(cyan) and not any(green)
 
 
 def test_flying_petals_are_found_by_the_blooms_colour():
@@ -142,7 +153,21 @@ def test_a_bloom_that_wilts_or_is_far_didnt_pop():
     g.look([(10.0, 0.0, 15.0, 0.4, (RED,))], 1.0, lambda x, z: True)
     for t in (1.5, 2.0):
         g.look([], t, lambda x, z: True)
+    assert g.flowers                    # something lies over it: nobody pops it while we're away
+    for t in (2.5, 3.0):
+        g.look([], t, lambda x, z: True)
     assert not g.pops and not g.flowers
+
+
+def test_one_look_at_a_flower_without_its_sign_isnt_enough():
+    g, there = Garden(), lambda x, z: (x, z)
+    g.look([(10.0, 0.0, None, 0.0, (BLUE,), ((BLUE, 0.2),))], 1.0, lambda x, z: True)
+    assert not g.reachable((0.0, 0.0), 30.0, 1.0, there) and not g.seen
+    g.look([(10.5, 0.0, None, 0.0, (BLUE,), ((BLUE, 0.5),))], 1.5, lambda x, z: True)
+    (flower, left), = g.reachable((0.0, 0.0), 30.0, 1.5, there)
+    assert flower.leaves == ((BLUE, 0.5),) and left > 5 and g.seen == 1
+    g.look([(10.5, 0.0, 18.0, 0.3, (), ())], 2.0, lambda x, z: True)     # now the sign, not the leaves
+    assert flower.until == 20.0 and flower.filled == 0.3 and flower.hues == (BLUE,)
 
 
 def test_the_petals_of_a_standing_bloom_dont_fly():

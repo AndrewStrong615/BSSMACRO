@@ -68,6 +68,7 @@ class Spec:
     about: str = ""
     attrs: tuple[str, ...] = ()
     also: str = ""
+    art: str = ""               # its picture, in web/game
 
 
 # In the sidebar.
@@ -86,20 +87,25 @@ MAIN = {
 UNDER: dict[str, dict[str, dict[str, Spec]]] = {
     "jobs": {"": {
         "stops": Spec("Dispensers", "shopping-basket", "Wealth Clock, Glue, Treats and more",
-                      ("collect",), "stops collect"),
-        "quests": Spec("Quests", "scroll-text", "For the bears and bees you pick", ("quests",)),
-        "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar"),
+                      ("collect",), "stops collect", art="clock_s"),
+        "quests": Spec("Quests", "scroll-text", "For the bears and bees you pick", ("quests",),
+                       art="token_bear_morph"),
+        "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar",
+                         art="planter_blue_clay"),
         "bugs": Spec("Bugs and bosses", "bug", "Fight them whenever they're back",
-                     ("collect",), "mobs kill"),
+                     ("collect",), "mobs kill", art="beetle_s"),
         "boosters": Spec("Field boosters", "zap", "Use one, then gather in the boosted field",
-                         ("collect",)),
-        "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",)),
-        "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",)),
-        "memory": Spec("Memory Match", "copy", "Play the boards. Costs honey", ("collect",)),
+                         ("collect",), art="field_dice"),
+        "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",),
+                       art="jelly_beans"),
+        "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",),
+                        art="snowflake"),
+        "memory": Spec("Memory Match", "copy", "Play the boards. Costs honey", ("collect",),
+                       art="memory_s"),
         "machines": Spec("Machines", "refresh-cw", "Blender, Wind Shrine and stickers. Uses your "
-                         "items", ("collect",)),
+                         "items", ("collect",), art="super_smoothie"),
         "vichop": Spec("Vicious Bee", "swords", "Join other servers to find and fight it",
-                       ("vichop",), "vic hop"),
+                       ("vichop",), "vic hop", art="stinger"),
     }},
     "settings": {
         "Gathering": {

@@ -117,7 +117,7 @@ class HubPage(Page):
                 self.scroll.box.addWidget(W.label(section, "h2"))
             doors = []
             for k, page in pages.items():
-                door = W.Door(page.title, page.icon, page.about)
+                door = W.Door(page.title, page.icon, page.about, art=page.art)
                 door.clicked.connect(lambda _=False, k=k: app.show(k))
                 self.doors[k] = door
                 doors.append(door)
@@ -381,7 +381,7 @@ class Number(QWidget):
 
 
 class HiveTile(W.Press):
-    """A hive color to pick, as a few cells of it."""
+    """A hive color to pick, by its boost token."""
 
     def __init__(self, colour: str, on: bool):
         super().__init__()
@@ -398,13 +398,13 @@ class HiveTile(W.Press):
     def paintEvent(self, _event) -> None:
         c, p = T.C, W._painter(self)
         _picked_box(p, self, self.on)
-        hues = (["blue", "red", "white"] if self.colour == "mixed" else [self.colour] * 3)
-        cx = self.width() / 2
-        for (dx, dy), hue in zip(((0, -14), (-16.5, 14), (16.5, 14)), hues):
-            fill = QColor(HIVES[hue])
-            p.setPen(QPen(T.mix(fill, "#10201A", 0.35), 1.5))
-            p.setBrush(fill)
-            p.drawPolygon(T.hexagon(cx + dx, 48 + dy, 17))
+        cx, side = self.width() / 2, 62
+        kinds = ["blue", "red", "white"] if self.colour == "mixed" else [self.colour]
+        if len(kinds) > 1:
+            side = 38
+        for (dx, dy), kind in zip(((0, -15 if len(kinds) > 1 else 0), (-22, 17), (22, 17)), kinds):
+            scenery.draw_item(p, f"token_{kind}_boost",
+                              QRectF(cx + dx - side / 2, 48 + dy - side / 2, side, side))
         p.setFont(T.font(14, 600))
         p.setPen(QColor(c.text))
         p.drawText(QRectF(0, 90, self.width(), 26), Qt.AlignmentFlag.AlignCenter,
@@ -730,7 +730,7 @@ class HomePage(Page):
                                         "dispensers, do quests, grow planters and more.",
                                         "muted", wrap=True))
         for k, spec in jobs.items():
-            door = W.Door(spec.title, spec.icon, on[k], True, small=True)
+            door = W.Door(spec.title, spec.icon, on[k], True, small=True, art=spec.art)
             door.clicked.connect(lambda _=False, k=k: self.app.show(k))
             self.also.addWidget(door)
 
@@ -779,7 +779,7 @@ class Activity(QWidget):
 
 # ------------------------------------------------------------------- gather
 class FieldTile(W.Press):
-    """A field in the picker: its own shape and flowers."""
+    """A field in the picker, with its picture."""
 
     def __init__(self, name: str, used: bool):
         super().__init__()
@@ -792,7 +792,7 @@ class FieldTile(W.Press):
     def paintEvent(self, _event) -> None:
         c, p = T.C, W._painter(self)
         _picked_box(p, self, bool(self.note))
-        scenery.draw_field(p, self.name, QRectF(12, 10, self.width() - 24, 78), False)
+        scenery.draw_field(p, self.name, QRectF(7, 7, self.width() - 14, 80), 8)
         p.setFont(T.font(13, 600))
         p.setPen(QColor(c.text))
         p.drawText(QRectF(0, 92, self.width(), 18), Qt.AlignmentFlag.AlignCenter, nice(self.name))
@@ -962,8 +962,6 @@ class GatherPage(Page):
         f = fields[self.selected]
         info = constants.FIELDS.get(f.name, {"size": (0, 0)})
 
-        picture = W.Picture(f.name, 220)
-        left = W.column(None, picture, 10, _legend(), None)
         zone = info.get("zone", 0)
         about = (f"{nice(scenery.colour_of(f.name))} field, {info['size'][0]} by "
                  f"{info['size'][1]} flowers" + (f", for {zone} bees or more" if zone else ""))
@@ -1010,28 +1008,9 @@ class GatherPage(Page):
                              f"From {nice(f.name)} it always resets." if always else
                              "Walking keeps your pollen. A reset empties the bag.", "small",
                              wrap=True), 12, more, None)
-        line = W.row(None, left, gap=26)
-        line.addLayout(right, 1)
-        self.detail_box.addLayout(line)
-
-
-def _legend() -> QWidget:
-    w = QWidget()
-    w.setFixedSize(236, 18)
-
-    def paint(_event) -> None:
-        c, p = T.C, W._painter(w)
-        p.setPen(QPen(QColor(c.knob if T.name == "dark" else c.muted), 1.6))
-        p.setBrush(QColor(c.honey))
-        p.drawPolygon(T.hexagon(9, 9, 6))
-        p.setPen(QPen(QColor(c.soft), 1.6, Qt.PenStyle.DashLine))
-        p.drawLine(88, 9, 104, 9)
-        p.setFont(T.font(12))
-        p.setPen(QColor(c.muted))
-        p.drawText(QRectF(22, 0, 80, 18), Qt.AlignmentFlag.AlignVCenter, "Sprinkler")
-        p.drawText(QRectF(110, 0, 130, 18), Qt.AlignmentFlag.AlignVCenter, "Where the AI walks")
-    w.paintEvent = paint
-    return w
+        self.detail_box.addWidget(W.Picture(f.name, 210))
+        self.detail_box.addSpacing(18)
+        self.detail_box.addLayout(right)
 
 
 # ---------------------------------------------------------------------- log

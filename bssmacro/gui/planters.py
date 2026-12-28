@@ -17,6 +17,7 @@ from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..state import State
 from ..tasks.planters import load_garden, nectar_levels
 from ..words import nice
+from . import scenery
 from . import theme as T
 from . import widgets as W
 from .pages import WIDE, Page
@@ -128,7 +129,7 @@ class GoalRow(QWidget):
             goal.percent = int(v)
             page.changed()
         slider.changed.connect(moved)
-        line = W.row(self, grip, W.Cell(self.colour), names, gap=12,
+        line = W.row(self, grip, W.Symbol(f"nectar_{goal.nectar}", self.colour), names, gap=12,
                      margins=(14, 0, 8, 0))
         line.addWidget(slider, 1)
         arrows = W.column(gap=0)
@@ -174,6 +175,10 @@ class PickRow(W.Press):
         p.setPen(QColor(c.text if self.on else c.soft))
         p.drawText(self.rect().adjusted(12, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, self.text())
         W._focus_ring(p, self, 8)
+
+
+def _art(planter: str) -> str:
+    return "planter_" + scenery.file(planter)
 
 
 class TrackChip(W.Press):
@@ -231,7 +236,7 @@ class PlantersPage(Page):
         inside.addSpacing(12)
         tiles = []
         for name in PLANTERS:
-            tile = W.Tile(nice(name), bool(self.cfg.allowed_planters.get(name)))
+            tile = W.Tile(nice(name), bool(self.cfg.allowed_planters.get(name)), _art(name))
             tile.changed.connect(lambda on, n=name: self._have(n, on))
             tiles.append(tile)
         inside.addWidget(W.TileGrid(tiles, 168))
@@ -515,7 +520,8 @@ class PlantersPage(Page):
             planter, field = (other, one) if kind == "fields" else (one, other)
             key = planting.pair(planter, field)
             bonus, _, full = planting.traits(planter, field)
-            tile = W.Tile(nice(other), key not in cfg.blocked, "" if kind == "fields" else other,
+            tile = W.Tile(nice(other), key not in cfg.blocked, _art(other) if kind == "fields"
+                          else scenery.file(other) + "_s",
                           f"Nectar ×{bonus:g}, {full:g} h to grow")
 
             def flip_pair(on: bool, k=key) -> None:

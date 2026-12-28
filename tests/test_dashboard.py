@@ -62,9 +62,11 @@ def test_page_numbers_and_picture(dash):
 
 
 def test_every_file_of_the_page_is_served_and_nothing_else(dash):
-    for file in WEB.iterdir():
-        assert get(dash, f"/{file.name}")[2] == file.read_bytes()
-    for path in ("/../config.py", "/%2e%2e/config.py", "/x"):
+    files = [f for f in WEB.rglob("*") if f.is_file()]
+    assert WEB / "game" / "pine_tree.jpg" in files
+    for file in files:
+        assert get(dash, f"/{file.relative_to(WEB).as_posix()}")[2] == file.read_bytes()
+    for path in ("/../config.py", "/%2e%2e/config.py", "/x", "/game", "/game/../../config.py"):
         with pytest.raises(urllib.error.HTTPError) as err:
             get(dash, path)
         assert err.value.code == 404

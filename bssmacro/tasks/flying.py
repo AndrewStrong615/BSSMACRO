@@ -48,6 +48,7 @@ class Flyer:
     conf: float = 1.0
     tries: int = 0
     entry: None = None
+    hue: int | None = None  # a petal's
     seen: deque = field(default_factory=lambda: deque(maxlen=5))    # (when, x, z)
 
     def at(self, when: float) -> Point:
@@ -186,14 +187,14 @@ class Air:
         return best
 
     # ----------------------------------------------------------- petals
-    def petals(self, found: list[tuple[float, float, float, bool]], when: float, in_view) -> None:
-        """``found``: (x, z, length, plain) of a look. A petal that isn't
+    def petals(self, found: list[tuple], when: float, in_view) -> None:
+        """``found``: (x, z, length, plain[, hue]) of a look. A petal that isn't
         ``plain`` to tell, a white one, must be seen to fly first."""
         known = [f for f in self.flyers if f.kind == "petal"]
-        for x, z, length, plain in found:
+        for x, z, length, plain, *hue in found:
             mine = self._nearest(known, x, z, when)
             if mine is None:
-                mine = Flyer(x, z, "petal", when, when)
+                mine = Flyer(x, z, "petal", when, when, hue=hue[0] if hue else None)
                 mine.seen.append((when, x, z))
                 self.flyers.append(mine)
             else:
@@ -280,6 +281,7 @@ class Flower:
     last: float                     # when we last saw it
     filled: float = 0.0
     hues: tuple = ()
+    leaves: tuple = ()              # (hue, share of the way round) of each, as core/blooms.py saw them
     misses: int = 0
     by: float = -math.inf           # when we were last beside it
     came: float | None = None       # when we first got there to pop it
@@ -288,7 +290,7 @@ class Flower:
     conf: float = 1.0
     tries: int = 0
     entry: None = None
-    hits: int = 2
+    hits: int = 2                   # looks that had it; one without its sign counts from the second
     meet: Point = (0.0, 0.0)
     ready: float = 0.0
 
@@ -304,6 +306,9 @@ class Garden:
     FLY = 4.0           # seconds after it popped to look for petals
     THROW = 40.0        # studs from it that they come down in
     SOON = 1.0          # seconds it must still have when we get there
+    MAYBE = 8.0         # seconds one may still have whose clock we couldn't read
+    STILL = 3.0         # ... and has at least, whenever we see it again
+    HIDDEN = 4          # looks one can be covered up for: nobody pops it while we're away
 
     def __init__(self) -> None:
         self.flowers: list[Flower] = []
@@ -312,24 +317,33 @@ class Garden:
         self.dwell = self.DWELL
 
     def look(self, found: list[tuple], when: float, in_view) -> None:
-        """``found``: (x, z, seconds left, filled, hues) of each bloom in a look."""
+        """``found``: (x, z, seconds left, filled, hues[, leaves]) of each bloom
+        in a look. Seconds left are None if only its flower was seen."""
         gone = list(self.flowers)
-        for x, z, seconds, filled, hues in found:
+        for x, z, seconds, filled, hues, *leaves in found:
+            leaves = leaves[0] if leaves else ()
             near = min(gone, key=lambda f: math.hypot(f.x - x, f.z - z), default=None)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 gone.remove(near)
                 near.x, near.z, near.last, near.misses = x, z, when, 0
-                near.filled, near.until = filled, max(near.until, when + seconds)
-                near.hues = hues or near.hues
+                near.until = max(near.until, when + (self.STILL if seconds is None else seconds))
+                near.filled = near.filled if seconds is None else filled
+                near.hits += 1
+                self.seen += near.hits == 2
+                # Half of it may be covered up in this look.
+                if not near.leaves or sum(s for _h, s in leaves) >= sum(s for _h, s in near.leaves):
+                    near.hues, near.leaves = hues or near.hues, leaves
             else:
-                self.flowers.append(Flower(x, z, when + seconds, when, filled, hues))
-                self.seen += 1
+                sign = seconds is not None
+                self.flowers.append(Flower(x, z, when + (seconds if sign else self.MAYBE), when, filled, hues, leaves,
+                                           hits=2 if sign else 1))
+                self.seen += sign
         for f in gone:
             f.misses += in_view(f.x, f.z)
-            if f.misses >= 2:
+            if f.misses >= (2 if f.hits < 2 or f.last - f.by < 3.0 else self.HIDDEN):
                 self.flowers.remove(f)
                 # Its time wasn't up, and we were at it: it popped.
-                if when < f.until - self.SOON and f.last - f.by < 3.0:
+                if f.hits >= 2 and when < f.until - self.SOON and f.last - f.by < 3.0:
                     self.popped.append((f.last, f.x, f.z, f.hues))
                     self.pops += 1
         self.flowers = [f for f in self.flowers if when < f.until]
@@ -365,7 +379,7 @@ class Garden:
         for f in self.flowers:
             left = f.until - self.SOON - now
             spot = safe(f.x, f.z)
-            if f.tries >= 3 or spot is None or walk(here, spot) > speed * left:
+            if f.hits < 2 or f.tries >= 3 or spot is None or walk(here, spot) > speed * left:
                 continue
             f.meet = spot
             if math.dist(here, (f.x, f.z)) <= self.BESIDE:

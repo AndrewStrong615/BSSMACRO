@@ -11,7 +11,8 @@ Read off 180 live pictures with blooms (Dec 21-23), at 2560 px across:
 
 * over each one hangs a sign: a round clock of two browns with the seconds
   left, "Bloom (Lvl N)", and a bar that fills up green as pollen goes in;
-* below that lies the flower, whose middle is 46 px of plain light orange;
+* below that lies the flower, whose middle is 46 px of plain light orange.
+  Tokens and bees often lie over one of the two, so a bloom is known by either;
 * a flying petal is one plain, glossy leaf, 85 px long by the ground and up to
   250 px high up by the camera. Nothing else that size has one plain colour
   but goo, which has straight sides, and the game's own circles.
@@ -37,6 +38,11 @@ LASTS = 20.0            # seconds a bloom stands
 LEFT, GONE = ((176, 132, 70), (228, 180, 122)), ((60, 34, 28), (138, 98, 98))
 CLOCK = 26, 66          # its size in pixels
 MIDDLE = (225, 165, 85), (255, 232, 190)        # the flower's middle by day
+HEART = (14, 60, 100), (25, 175, 255)           # ... by day or night, as hue, saturation, value
+HEAD = 30, 76           # its size: 37 to 55 on most looks, the closer the bigger
+ROUND = 0.18            # least share of the way round it that leaves of one colour take
+BEYOND = 0.12           # most of it that colour may take farther out than leaves reach
+YELLOW = 14, 34         # hues of coins, ramps and bees, which are orange in the middle as well
 PETAL = 1100, 60000     # pixels of a flying petal, edge on by the ground to flat up by the camera
 SOLID = 0.86            # share of its outline that's filled: 0.9 and more for a petal
 HUE = 9                 # how far a petal's hue is from the flower's (OpenCV's scale, of 180)
@@ -50,8 +56,8 @@ class Bloom:
     y: float
     seconds: float = LASTS          # until it's gone
     filled: float = 0.0             # share of the pollen it needs
-    colours: list = field(default_factory=list)     # (hue, saturation, value) of its petals
-    match: float = 1.0
+    colours: list = field(default_factory=list)     # (hue, saturation, value, share) of its petals
+    match: float = 1.0              # 0 if only the flower was seen, so ``seconds`` and ``filled`` aren't known
     sign: tuple[int, int] = (0, 0)  # where its name starts
 
 
@@ -93,6 +99,55 @@ def find_blooms(frame: np.ndarray) -> list[Bloom]:
     w = frame.shape[1]
     if abs(w - FULL) > FULL // 5:
         return []               # the letters are too small to be read
+    found = _by_sign(frame)
+    # In 448 full-size pictures (Dec 22) signs alone gave 66, and with these it's 87, a few of them look-alikes.
+    found += [b for b in _by_flower(frame)
+              if all(math.dist((b.x, b.y), (f.x, f.y)) > 70 for f in found)]
+    return found
+
+
+def _by_flower(frame: np.ndarray) -> list[Bloom]:
+    """Those whose flower is plain to see: an orange middle, by day or by night,
+    with leaves of one colour round it. Yellow and black ones aren't told."""
+    h = frame.shape[0]
+    hsv = cv2.cvtColor(np.ascontiguousarray(frame[::2, ::2, :3]), cv2.COLOR_RGB2HSV)
+    disc = cv2.inRange(hsv, *map(np.array, HEART))
+    disc = cv2.morphologyEx(disc, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    n, _lab, stats, mid = cv2.connectedComponentsWithStats(disc)
+    out = []
+    for (_x, _y, bw, bh, area), (cx, cy) in zip(stats[1:n], mid[1:n]):
+        across, x, y = 2 * max(bw, bh), 2 * float(cx), 2 * float(cy)
+        if not HEAD[0] <= across <= HEAD[1] or max(bw, bh) > 1.6 * min(bw, bh) or area < 0.66 * bw * bh \
+                or not 0.1 * h < y < 0.9 * h:
+            continue
+        size = min(1.5, max(0.8, across / 46))
+        leaves = _colours(frame, x, y, size)
+        # Coins, ramps and bees are orange in the middle too, and yellow round
+        # it; white is also light, paper and a good many tokens.
+        hues = [c[0] for c in leaves]
+        if any(share(leaves, hue) >= ROUND and (hue >= 0 or hues.count(hue) >= 3) and _ends(frame, x, y, size, hue)
+               for hue in dict.fromkeys(hues) if not YELLOW[0] <= hue <= YELLOW[1]):
+            out.append(Bloom(x, y, colours=leaves, match=0.0))
+    return out
+
+
+def _ends(frame: np.ndarray, x: float, y: float, size: float, hue: int) -> bool:
+    """Whether this colour stops where a flower's leaves do: a wall's goes on."""
+    n = int(110 * size)
+    x0, y0 = max(0, int(x) - n), max(0, int(y) - n)
+    mask = _of_hue(cv2.cvtColor(np.ascontiguousarray(frame[y0:int(y) + n, x0:int(x) + n, :3]), cv2.COLOR_RGB2HSV), hue)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))
+    yy, xx = np.mgrid[:mask.shape[0], :mask.shape[1]]
+    ring = np.hypot(xx + x0 - x, yy + y0 - y)
+    return (mask[(ring > 88 * size) & (ring < n)] > 0).mean() < BEYOND
+
+
+def share(leaves: list[tuple], hue: int) -> float:
+    """How much of the way round a flower's middle has leaves of this hue, 0 to 0.7."""
+    return sum(part for h, _s, _v, part in leaves if (h < 0) == (hue < 0) and abs(h - hue) <= 3)
+
+
+def _by_sign(frame: np.ndarray) -> list[Bloom]:
     grey, found = None, []
     for cx, cy, across in _clocks(frame):
         if any(math.dist((cx, cy), (b.x, b.y)) < 60 for b in found):
@@ -149,8 +204,9 @@ def _read(frame: np.ndarray, x: int, y: int, size: float) -> Bloom:
     return Bloom(fx, fy, seconds, filled, colours)
 
 
-def _colours(frame: np.ndarray, x: float, y: float, size: float) -> list[tuple[int, int, int]]:
-    """Colours of the leaves round a flower's middle, plain over some stretch."""
+def _colours(frame: np.ndarray, x: float, y: float, size: float) -> list[tuple[int, int, int, float]]:
+    """(hue, saturation, value, share of the way round) of the leaves round a
+    flower's middle, plain over some stretch. Those that touch count as one."""
     n = int(75 * size)
     x0, y0 = max(0, int(x) - n), max(0, int(y) - n)
     view = np.ascontiguousarray(frame[y0:int(y) + n, x0:int(x) + n, :3])
@@ -168,7 +224,7 @@ def _colours(frame: np.ndarray, x: float, y: float, size: float) -> list[tuple[i
         for k in range(1, n):
             if stats[k, 4] >= 420 * size * size:
                 s, v = np.median(hsv[lab == k][:, 1:], axis=0)
-                out.append((hue, int(s), int(v)))
+                out.append((hue, int(s), int(v), float(stats[k, 4]) / (math.pi * (62 ** 2 - 28 ** 2) * size * size)))
     return out
 
 
