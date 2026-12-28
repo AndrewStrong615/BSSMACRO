@@ -84,6 +84,8 @@ class Air:
     LOW = 8.0           # studs above the ground from which we touch it
     FALLS = 15.0        # studs a second a petal comes down (a guess: they last 2.5 to 3 s)
     LOOKS = 3           # looks on one line that make a flight
+    PROOF = 4           # ... and one worth going for: films from before there were lobs (Dec 22-23) gave
+                        # 8.7 false ones a minute with three looks, 3.9 with four, 2.2 with five
     FAR = 3.0           # studs it must have come in them: a token's place is half a stud off
     OFF = 1.8           # studs each may be off that line
     STILL = 1.4         # studs within which two looks show the same thing lying there
@@ -113,6 +115,7 @@ class Air:
             if mine is not None:
                 lobs.remove(mine)
                 self._move(mine, x, z, when)
+                self._prove(mine)
             else:
                 rest.append((x, z, tok))
                 # One we know to lie there doesn't fly.
@@ -131,12 +134,17 @@ class Air:
             if line is None:
                 continue
             (px, pz), (vx, vz), _off = straight(line)
-            lob = Flyer(px, pz, "lob", line[0][0], when, vx, vz, hits=len(line), sure=True)
+            lob = Flyer(px, pz, "lob", line[0][0], when, vx, vz, hits=len(line))
             lob.seen.extend(line)
             self.flyers.append(lob)
-            self.seen["lob"] += 1
             rest = [r for r in rest if r[2] is not tok]
         return rest
+
+    def _prove(self, lob: Flyer) -> None:
+        """Until it's sure, a lob is no token any more, but we don't go for it either."""
+        if not lob.sure and lob.hits >= self.PROOF:
+            lob.sure = True
+            self.seen["lob"] += 1
 
     @staticmethod
     def _shift(found, lying) -> Point:

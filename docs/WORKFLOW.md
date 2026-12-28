@@ -73,6 +73,10 @@ Use it to compare two versions, before the PC gets the better one. Its fields ar
 pictures they were traced from (`bssmacro/training/lands.py`): when a live round loses a field in a way
 the simulator can't, correct the field there first.
 
+To judge how it picks tokens rather than whether it stays in, add `--world filmed` (as much that only
+passes for a token as on our films) or `--world blue` (that, with a blue hive's balloons). The usual
+world shows it a much cleaner field than the game does. Trips differ a lot: compare 20 or more each way.
+
 ## 4. Short live rounds, all 17 overnight
 
 On the PC, in the test folder, on a commit (not on edited files):

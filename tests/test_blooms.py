@@ -80,7 +80,9 @@ def test_a_token_on_a_line_is_a_lob_and_no_longer_a_token():
     lob, = air.flyers
     assert (lob.vx, lob.vz) == pytest.approx((10, 3.33), abs=0.1)
     assert lob.at(1.9) == pytest.approx((9, 3), abs=0.1)
+    assert not lob.sure and air.seen["lob"] == 0        # not enough to run after it yet
     assert [r[:2] for r in look(air, [(9, 3), (20, 20)], 1.9)] == [(20, 20)]    # still the same one
+    assert lob.sure
     assert len(air.flyers) == 1 and air.seen["lob"] == 1
 
 
@@ -111,21 +113,23 @@ def test_our_own_wrong_place_doesnt_make_lobs():
 
 def test_a_lob_counts_as_caught_when_its_gone_after_we_were_under_it():
     air = Air()
-    for i in range(3):
-        look(air, [(3.0 * i, 0.0)], 1 + 0.3 * i)
-    assert not air.step((8.0, -1.0), (8.0, 1.0), 1.8)
+    for i in range(4):
+        look(air, [(3.0 * i, 0.0)], 0.7 + 0.3 * i)
+    assert not air.step((11.0, -1.0), (11.0, 1.0), 1.8)
     for i in range(4):
         look(air, [], 1.9 + 0.2 * i)
-    assert [f.kind for f in air.step((8.0, 1.0), (8.0, 2.0), 2.5)] == ["lob"]
+    assert [f.kind for f in air.step((11.0, 1.0), (11.0, 2.0), 2.5)] == ["lob"]
     assert air.caught["lob"] == 1 and not air.flyers
 
 
 def test_a_flight_is_met_ahead_of_where_it_is():
     air = Air()
     for i in range(3):
-        look(air, [(3.0 * i, 0.0)], 1 + 0.3 * i)
+        look(air, [(3.0 * i, 0.0)], 0.7 + 0.3 * i)
+    assert not air.reachable((16.0, -8.0), 25.0, 1.3, lambda x, z: (x, z))       # films: 9 such a minute aren't one
+    look(air, [(9.0, 0.0)], 1.6)
     (lob, _left), = air.reachable((16.0, -8.0), 25.0, 1.6, lambda x, z: (x, z))
-    assert lob.meet[0] > 7.5
+    assert lob.meet[0] > 10.5
     assert not air.reachable((-90.0, 0.0), 25.0, 1.6, lambda x, z: (x, z))       # too far
     assert not air.reachable((16.0, -8.0), 25.0, 1.6, lambda x, z: None)        # off the field
 
