@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import time
 
 import pytest
 
@@ -265,7 +266,31 @@ def test_a_new_version_is_only_offered_while_nothing_runs(app, monkeypatch):
     assert not asked
     app.small = False
     app._offer_update(info)
-    assert asked[-1] == "9.0"
+    assert "Version 9.0 is out. You have 0.3.0." in asked[0][2] and asked[-1] == "9.0"
+
+
+def test_not_now_or_no_internet_leaves_it_as_it_is(app, monkeypatch):
+    from bssmacro import installed
+    from bssmacro.updater import UpdateInfo
+
+    monkeypatch.setattr(gui, "APP", True)
+    monkeypatch.setattr(W, "ask", lambda *a: False)
+    monkeypatch.setattr(app, "_fetch_update", lambda info: pytest.fail("they said not now"))
+    app._offer_update(UpdateInfo(True, "9.0", "0.3.0"))
+
+    def offline():
+        raise OSError("no internet")
+
+    said = []
+    monkeypatch.setattr(installed, "check", offline)
+    monkeypatch.setattr(app, "_no_update", said.append)
+    app.check_updates(quiet=True)
+    for _ in range(100):
+        QtWidgets.QApplication.processEvents()
+        if said:
+            break
+        time.sleep(0.02)
+    assert said == [""]         # it just opens, without a word about it
 
 
 def test_the_page_from_anywhere_gives_its_link(app):

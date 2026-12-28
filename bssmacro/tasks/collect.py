@@ -71,11 +71,15 @@ class AntPassTask(DispenserTask):
     FIGHT_SECONDS = 300
     QUEST = "quest ants"            # a quest wants ants (see quests.timers_wanted)
     NEXT_TRY, NEXT_PASS = 5 * 60, 2 * 60 * 60
+    # Fights in a row that added nothing. One can: live (Dec 28) the ants killed us in
+    # 31 s, before any Army Ant died, and Picnic (65 of them) then waited an hour.
+    IDLE_FIGHTS = 3
 
     def __init__(self, item: str):
         super().__init__(item)
         self.quest_again = 0.0      # when to try for a quest next
         self.before: list | None = None     # how far its ants were at the last fight
+        self.idle = 0               # fights in a row since then that added nothing
 
     def _for_quest(self, game: "Game") -> bool:
         # Not before the log was read again: the last fight may have been enough.
@@ -110,11 +114,12 @@ class AntPassTask(DispenserTask):
             if fought:      # the next one at once, unless they don't count: passes aren't free
                 ants = [(quest.name, ask.part) for quest in (game.quests or {}).values()
                         for ask in quest.left("ants")]
-                if ants and ants == self.before:
-                    log.warning("The last Ant Challenge didn't add to the quest; waiting before "
-                                "using another pass.")
-                    ants, wait = None, self.NEXT_PASS
+                self.idle = self.idle + 1 if ants and ants == self.before else 0
                 self.before = ants
+                if self.idle >= self.IDLE_FIGHTS:
+                    log.warning("The last %d Ant Challenges didn't add to the quest; waiting "
+                                "before using another pass.", self.idle)
+                    self.before, self.idle, wait = None, 0, self.NEXT_PASS
             self.quest_again = game.control.now() + wait
             game.state.mark(self.QUEST)
 
@@ -123,26 +128,42 @@ class AntPassTask(DispenserTask):
         game.walk_steps([("wd", 12), ("w", 4)])
         game.control.sleep(0.5)
         if not wait_for_prompt(game):
-            note = menus.prompt_note(game.grab())
+            frame, text = game.grab(), menus.read_prompt(game)
+            note = "none" if menus.says_no_pass(frame, text) else menus.prompt_note(frame)
             if not (note == "none" and self.buy(game) and wait_for_prompt(game)):
-                log.info("Can't start the Ant Challenge: %s.", note or "no E to press")
+                log.info("Can't start the Ant Challenge: %s. The game says: '%s'",
+                         "no ant pass" if note == "none" else note or "no E to press", text)
+                game._save_debug_frame(frame, "no_ant_challenge")
                 game.no_ant_pass = note == "none"
                 return False
         game.no_ant_pass = False
+        game.close_reward_popup()       # one of an earlier fight would end this one
         game.status("Ant Challenge")
         press_e(game)
         game.inp.press(str(game.cfg.gather.sprinkler_slot))
         game.walk_steps([("s", 9), ("wd", 3), ("w", 1)])
         game.inp.mouse_down()
         try:
-            end = game.control.now() + self.FIGHT_SECONDS
-            while game.control.now() < end:
-                if vision.amulet_keep_old(game.grab()):     # it ends with an amulet
+            # It ends with an amulet, also when the ants kill us, and that stays until we
+            # choose. Live (Dec 27 and 28) it showed in one look and not in the next in 8
+            # of 14 fights, so it was left open, and came up again elsewhere later.
+            start, seen = game.control.now(), False
+            while game.control.now() < start + self.FIGHT_SECONDS:
+                before, seen = seen, bool(vision.amulet_keep_old(game.grab()))
+                if seen and before:
+                    log.info("The Ant Challenge took %.0f s.", game.control.now() - start)
                     game.inp.mouse_up()
-                    game.close_reward_popup()
+                    for _ in range(3):
+                        if game.close_reward_popup():
+                            break
+                        game.control.sleep(0.5)
                     game.stats.add("ant challenges")
                     break
+                if before and not seen:
+                    log.info("The amulet was there for one look only; waiting for it.")
                 game.control.sleep(1.0)
+            else:
+                log.info("No amulet after %d s of the Ant Challenge.", self.FIGHT_SECONDS)
         finally:
             game.inp.mouse_up()
         return True

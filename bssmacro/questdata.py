@@ -153,7 +153,7 @@ class Objective:
                 "petals": f"catch petals in {self.what}",
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
-                "ants": "ant challenge", "boost": f"use the {what} field booster",
+                "ants": f"ant challenge{part}", "boost": f"use the {what} field booster",
                 "feed": f"feed {what}"}.get(self.do, "something we can't do")
 
 
@@ -271,6 +271,10 @@ def from_words(text: str) -> Objective:
         return Objective("collect", {"blueberry": "blue", "strawberry": "red"}[fruit])
     goo = bool(re.search(r"\bgoo\b", t))
     if "pollen" in t or goo:
+        # "Collect 162,500,000 Goo from Blue Flowers" is any blue ones, not that field.
+        flowers = re.search(r"\b(red|blue|white) flowers\b", t)
+        if flowers and "field" not in t:
+            return Objective("collect", flowers[1], goo=goo)
         for name in sorted(constants.FIELDS, key=len, reverse=True):
             if name in t:
                 return Objective("collect", name, goo=goo)

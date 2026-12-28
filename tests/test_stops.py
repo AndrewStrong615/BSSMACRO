@@ -203,11 +203,19 @@ def test_ant_challenge_after_the_pass(make_game, monkeypatch):
     ants = Ants(make_game, cfg)
     game = with_route(ants.game, "dispenser_ant pass dispenser")
     began = game.control.now()
-    monkeypatch.setattr(collect.vision, "amulet_keep_old",
-                        lambda frame: (1, 1) if ants.uses == 2
-                        and game.control.now() > began + 60 else None)
+    looked = []
+
+    def amulet(frame):
+        """It shows in one look at first, and then only later on."""
+        at = game.control.now() - began
+        if ants.uses < 2:
+            return None
+        looked.append(at)
+        return (1, 1) if at > 90 or at > 60 and not any(60 < t for t in looked[:-1]) else None
+    monkeypatch.setattr(collect.vision, "amulet_keep_old", amulet)
     collect.AntPassTask("ant pass dispenser").run(game)
     assert ants.uses == 2 and game.stats.counters["ant challenges"] == 1
+    assert looked[-1] > 90          # live, Dec 28: it left at the first, with the window open
     assert not game.inp.mouse_held and not game.inp.held
 
 
@@ -238,6 +246,25 @@ def test_buys_a_pass_for_a_quest_only_if_switched_on(make_game, buying):
         assert walked == [("a", 6), ("sa", 10), ("wd", 10), ("d", 6)]       # and back again
         game.quest_timers = set()
     assert not task.buy(game)
+
+
+def test_no_pass_told_only_in_words_is_bought(make_game, monkeypatch):
+    """Live, Dec 28: no pass was ever bought, as Natro's picture for "none" never matched."""
+    cfg = Config()
+    cfg.quests.use_ant_passes = cfg.quests.buy_ant_passes = True
+    stop = Stop(make_game, cfg, ready=False)
+    game, task = stop.game, collect.AntPassTask("ant pass dispenser")
+    game.quest_timers = {"quest ants"}
+    game.read_text = lambda image, **k: "You need an Ant Pass"
+    bought = []
+
+    def buy(game):
+        bought.append(1)
+        stop.ready = True
+        return True
+    monkeypatch.setattr(task, "buy", buy)
+    monkeypatch.setattr(collect.vision, "amulet_keep_old", lambda frame: (1, 1))
+    assert task.challenge(game) and bought == [1] and not game.no_ant_pass
 
 
 # ----------------------------------------------------------------- boosters

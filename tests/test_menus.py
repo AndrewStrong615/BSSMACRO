@@ -59,6 +59,18 @@ def test_a_red_prompt_means_wait(name):
     assert menus.prompt_refuses(frame) and not menus.prompt_shows(frame)
 
 
+@pytest.mark.parametrize("box,text,no_pass", [
+    (True, "", True),                                       # the red box, words unread
+    (True, "You need an Ant Pass", True), (False, "You need an Ant Pass", True),
+    (True, "Use the Free Ant Pass Dispenser (29:42)", False),
+    (True, "Use the Free Ant Pass Dispenser", False),       # its time unread (live, Dec 28)
+    (True, "You Already Have 10 or More Ant Passes", False),
+    (False, "Honey 3,975,618 Pollen", False)])
+def test_knows_that_the_ant_challenge_wants_a_pass(box, text, no_pass):
+    frame = window("cooldown_grey", 1280 - 450 + 260, 60)
+    assert menus.says_no_pass(frame if box else np.zeros_like(frame), text) == no_pass
+
+
 def test_only_red_boxes_with_words_refuse():
     for colour in ((68, 124, 197), (190, 40, 30), (255, 255, 255), (0, 0, 0)):
         assert not menus.prompt_refuses(np.full((200, 900, 3), colour, np.uint8))
@@ -447,3 +459,26 @@ def test_a_bees_window_is_closed_by_its_red_x(make_game):
         window.frame()
         assert len(window.clicks) == 1
         assert abs(window.clicks[0][0] - 573) < 4 and abs(window.clicks[0][1] - 238) < 4
+
+
+@pytest.mark.parametrize("claiming", [False, True])
+def test_a_reset_during_a_conversation_is_done_again_after_it(make_game, monkeypatch, claiming):
+    """Live, Dec 28: Bucko was still talking, so four resets did nothing, and then it
+    looked for a free hive for two minutes with his words still on the screen."""
+    bear = Bear(make_game, 3)
+    game = bear.game
+    at_hive = []
+
+    def press(key, *_a, real=game.inp.press, **_k):
+        if key == "enter":
+            at_hive[:] = [not bear.lines]
+        return real(key, *_a, **_k)
+    monkeypatch.setattr(game.inp, "press", press)
+    monkeypatch.setattr(game, "face_hive", lambda: at_hive[-1])
+    monkeypatch.setattr(game, "_wait_for", lambda *a, **k: at_hive[-1])
+    monkeypatch.setattr(game, "ensure_hive", lambda: pytest.fail("we have a hive"))
+    game.reset_tries = game._resets = 1
+    game._promptless, game._claiming = 3, claiming
+    game.reset_character()
+    assert bear.lines == 0 and at_hive == [True]
+    assert game.inp.pressed_keys().count("enter") == 2

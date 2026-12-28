@@ -78,6 +78,9 @@ def test_brown_bears_names_say_the_fields():
 @pytest.mark.parametrize("text,do,what", [
     ("Collect 50,000 Pollen from the Sunflower Field.", "collect", "sunflower"),
     ("Collect 630,000 Pollen from the Mountain Top Field.", "collect", "mountain top"),
+    # Live, Dec 27, as Windows read it: any blue flowers, not the Blue Flower Field.
+    ("Collect 162.500.000 Goo from Blue Flowers. 39.151119/162.500000", "collect", "blue"),
+    ("Collect 1 Goo from the Blue Flower Field. 0/1", "collect", "blue flower"),
     ("Collect 250,000,000 Red Pollen.", "collect", "red"), ("Collect 9 Pollen.", "collect", "any"),
     ("Defeat 3 Mantises. 0/3", "kill", "mantis"), ("Defeat 2 Werewolves.", "kill", "werewolf"),
     ("Feed 25 Blueberries to your bees.", "feed", "blueberry"),
@@ -640,6 +643,43 @@ def test_the_balloon_can_wait(make_game, monkeypatch):
     assert len(waits) == 1 and game.last_balloon > began
 
 
+def test_the_balloon_gets_less_time_during_a_quest(make_game, monkeypatch):
+    """Live, Dec 28: ten minutes under it with 13% of the ability tokens left."""
+    game, waits = make_game(), []
+    monkeypatch.setattr(game, "_convert_balloon", waits.append)
+    game.at_hive = True
+    game.convert(longest=150.0)
+    game.convert()
+    game.cfg.convert.balloon_wait = 20
+    game.convert(longest=150.0)
+    assert waits == [150.0, 600, 20]
+
+
+@pytest.mark.parametrize("a_minute,stays", [(0.029, True), (0.018, False)])
+def test_stays_for_the_last_of_a_quests_tokens(make_game, monkeypatch, a_minute, stays):
+    """Live, Dec 28: 30 minutes brought 87%; the way home and back for the rest, 18 minutes."""
+    from bssmacro.tasks import gather
+
+    words = "Collect 1,500 Ability Tokens. 0/1,500"
+    w = Pinned(make_game, [("Bucko Bee: Abilities", [(words, 0)])], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    monkeypatch.setattr(gather.vision, "backpack_percent", lambda *_: 20)
+    game.cfg.gather.stuck_timeout = 10000
+    began, left = game.control.now(), None
+    while left is None and (gone := game.control.now() - began) < 50 * 60:
+        w.pins = [(w.pins[0][0], [(words, min(1.0, gone / 60 * a_minute))])]
+        game.control.sleep(5.0)
+        try:
+            if trip.quests.due():
+                trip.look_at_quests(walking=True)
+            trip.check(force=True)
+        except LeaveField as leave:
+            left = leave.reason
+        if gone / 60 * a_minute >= 1:
+            break
+    assert (gone > 34 * 60) if stays else (left and 29 * 60 < gone < 31 * 60)
+
+
 def test_a_nearly_empty_bag_isnt_walked_home(make_game):
     log = Log(make_game, [("Bucko Bee: Flowers", ["red"])], log_config("bucko_bee"))
     game, _, trip = trip_to(log, "blue flower")
@@ -755,7 +795,9 @@ def test_no_more_passes_for_fights_that_dont_count(make_game, clock):
 
     assert fight()
     ask.part = 0.4
-    assert fight() and not fight()
+    assert fight() and fight()      # one can end before any of the quest's ants died
+    ask.part = 0.5
+    assert fight() and fight() and fight() and not fight()
     clock.t += ants.NEXT_PASS
     assert ants.enabled(game)
 
@@ -1071,6 +1113,16 @@ def test_the_tokens_a_pinned_quest_counts(make_game):
     assert game.quest_tokens == {"ability"} and game.quest_field == "bamboo" and w.opened == 0
 
 
+def test_goo_from_blue_flowers_is_read_from_the_box(make_game):
+    asks = [("Collect 162500.000 Goo from Blue Flowers. 6.450.361/162.500.OOO", 0.04)]
+    w = Pinned(make_game, [("Bucko Bee: Goo", asks)], [], log_config("bucko_bee"))
+    game = routes(w.game, "hive_to_pine tree")
+    quests.QuestLogTask().run(game)
+    ask, = game.quests["bucko_bee"].objectives
+    assert (ask.what, ask.goo, round(ask.part, 2)) == ("blue", True, 0.04)
+    assert game.quest_field == "pine tree" and w.opened == 0
+
+
 def test_petals_are_watched_and_wanted(make_game):
     asks = ["Catch 380 Blue Bloom Petals. 0/380", "Catch 20 Blue Bloom Petals in the Clover Field. 0/20",
             "Catch a Blue Bloom Petal in the Pineapple Patch. 0/1"]
@@ -1241,6 +1293,49 @@ def test_stays_for_tokens_with_a_full_bag(make_game):
     game.control.sleep(11 * 60)
     with pytest.raises(LeaveField, match="time limit"):
         trip.check(force=True)
+
+
+@pytest.mark.parametrize("words, first, then, leaves", [
+    ("Collect 740 Blue Boost Tokens. 0/740", 0.04, 0.001, True),    # live, Dec 27
+    ("Collect 740 Blue Boost Tokens. 0/740", 0.04, 0.03, False),    # they still come
+    ("Collect 740 Blue Boost Tokens. 0/740", 0.005, 0.005, False),  # slow from the start
+    ("Catch 380 Blue Bloom Petals. 0/380", 0.04, 0.001, False)])    # those come from the blooms
+def test_goes_home_once_a_quests_tokens_dry_up(make_game, monkeypatch, words, first, then, leaves):
+    from bssmacro.tasks import gather
+
+    name = "Petals" if "Petals" in words else "Booster"
+    w = Pinned(make_game, [(f"Bucko Bee: {name}", [(words, 0)])], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    monkeypatch.setattr(gather.vision, "backpack_percent", lambda *_: 20)
+    game.cfg.gather.stuck_timeout = 10000       # this bag never changes
+    began, part, left = game.control.now(), 0.0, None
+    while left is None and (gone := game.control.now() - began) < 20 * 60:
+        w.pins = [(w.pins[0][0], [(words, part)])]
+        part += (first if gone < 10 * 60 else then) / 12
+        game.control.sleep(5.0)
+        if trip.quests.due():
+            trip.look_at_quests(walking=True)
+        try:
+            trip.check(force=True)
+        except LeaveField as leave:
+            left = leave.reason
+    assert left == (gather.DRY_REASON if leaves else None)
+    if leaves:
+        assert 11 * 60 < gone < 13 * 60
+
+
+def test_the_tokens_come_after_other_parts_of_the_quest(make_game):
+    """Tango's blue pollen filled up in a minute, and its tokens began at 7% (live)."""
+    asks = [("Collect 1 Blue Pollen. 0/1", 0.0), ("Collect 515 Blue Ability Tokens. 0/515", 0.0)]
+    w = Pinned(make_game, [("Bucko Bee: Medley", asks)], [], log_config("bucko_bee"))
+    game, _, trip = trip_to(w, "pine tree")
+    game.control.sleep(300)
+    now = game.control.now()
+    ask = questdata.Objective("collect", "any", tokens="ability")
+    ask.part = 0.07
+    trip.quests._quests = lambda: [questdata.Quest("bucko_bee", "tango", [ask])]
+    trip.quests.parts = [(now - 200, "", 0.1), (now - 150, "", 0.8), (now - 5, "ability", 0.07)]
+    assert not trip.quests.dried_up()
 
 
 def test_a_box_that_cant_be_read_doesnt_keep_opening_the_log(make_game):

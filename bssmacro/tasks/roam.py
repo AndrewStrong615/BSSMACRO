@@ -429,6 +429,7 @@ class Roamer:
                             # balloons made 85% of the honey, tokens and flowers the rest (live, Dec 25)
     LEAN = 0.4              # ... and flowers, whose worth is 1 at most, when no token is about
     MANY = 3                # balloons that count
+    LAP_TURNS = 180.0       # seconds with laps, then as many without, while a quest wants petals
     BLOOMS_EVERY = 0.5      # seconds between looks for blooms
     BLOOM_EVERY = 0.2       # ... while we're popping one
     HOLD = 0.3              # seconds a heading is kept before a mere correction
@@ -491,6 +492,7 @@ class Roamer:
         self.precision.new_trip()
         game.precision = self.precision
         self.air, self.garden = Air(), Garden()     # what flies, and the blooms
+        self.lap_turn: bool | None = None           # laps on or off, while a quest wants petals
         self.lapping: tuple | None = None           # the first stop of a lap round one, and where
         self.sought = -math.inf                     # when we last looked for those
         self.balloons: list[tuple[float, float, float]] = []    # (x, z, when seen) over the field
@@ -1322,11 +1324,15 @@ class Roamer:
 
     def _blooms(self, look: View, pose: tuple[float, float], in_view) -> None:
         """Note where the blooms stand, and where petals fly."""
-        self.garden.dwell = Garden.DWELL if self._petal_wanted() is None else Garden.FOR_QUEST
+        self.garden.counts = self._counts
+        if self._petal_wanted() is not None:
+            self._lap_turn()            # so that the log has the moment it changes
         if look.blooms is not None:
             self.garden.look([(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.blooms],
                              look.at, in_view)
-        self.hues = self.garden.hues()
+        # Petals a quest doesn't count aren't looked for: live, Dec 27, each was gone for
+        # as if it did, and 62 were caught while it waited for one blue one.
+        self.hues = tuple(h for h in self.garden.hues() if self._petal_wanted() is None or self._counts((h,)))
         petals = [(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.petals]
         eye = pose[0], pose[1] - CAMERA * vision.OVERVIEW_TILT / look.zoom
         self.air.petals([p for p in petals if self.garden.threw(*p[:2])], look.at, in_view, eye,
@@ -1775,10 +1781,14 @@ class Roamer:
         return next((token.removesuffix("petal").strip() for token
                      in getattr(self.game, "quest_tokens", ()) if token.endswith("petal")), None)
 
+    def _counts(self, hues) -> bool:
+        """Whether a quest counts the petals of a bloom of these hues."""
+        colour = self._petal_wanted()
+        return colour is not None and (not colour or not hues or any(is_hue(h, colour) for h in hues))
+
     def _worth(self, s) -> float:
         prio = self._priority(s.kind)
-        if s.kind == "bloom" and s.hues and (colour := self._petal_wanted()) \
-                and not any(is_hue(hue, colour) for hue in s.hues):
+        if s.kind == "bloom" and self._petal_wanted() is not None and not self._counts(s.hues):
             prio = self.prio.get("bloom", 10)       # of a colour that the quest doesn't count
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
@@ -1971,10 +1981,10 @@ class Roamer:
         if colour is None and getattr(self.game, "quest_tokens", ()) or not self.tracked:
             self.lapping = None
             return False
-        if colour and self.garden.popped and (hues := self.garden.popped[-1][3]) \
-                and not any(is_hue(hue, colour) for hue in hues):
+        if colour is not None and self.garden.popped and not (
+                self._counts(self.garden.popped[-1][3]) and self._lap_turn()):
             self.lapping = None
-            return False                # none of them counts for the quest
+            return False
         now, at = self.now(), self._run_on()
         petals = [f for f in self.air.flyers if f.kind == "petal" and (f.sure or f.plain)]
         stops = self.garden.lap(at, self.heading, speed, now, petals,
@@ -1998,6 +2008,16 @@ class Roamer:
         if path:
             self.goal, self.path = None, path
         return bool(path)
+
+    def _lap_turn(self) -> bool:
+        """Whether laps are on right now in a petal quest. Live, Dec 27, Bucko's petals
+        in Pine Tree took 45 minutes with them and 27 without, for as many blooms. One
+        quest each, so they take turns there: the log tells which goes faster."""
+        turn = int(self.now() / self.LAP_TURNS) % 2 == 0
+        if turn != self.lap_turn:
+            self.lap_turn = turn
+            log.info("Laps round popped blooms: %s (%d popped so far).", "on" if turn else "off", self.garden.pops)
+        return turn
 
     def _stand(self, x: float, z: float) -> tuple[float, float] | None:
         """Where to stand for something in the air at (x, z)."""

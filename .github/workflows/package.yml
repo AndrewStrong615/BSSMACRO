@@ -7,7 +7,7 @@ on:
     branches: [main, test]
     paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py, bssmacro/core/ocr.py,
             bssmacro/core/pinned.py, bssmacro/menus.py, tests/test_windows_reading.py,
-            bssmacro/config.py, bssmacro/__init__.py, .github/workflows/package.yml]
+            bssmacro/config.py, bssmacro/__init__.py, bssmacro/gui/app.py, .github/workflows/package.yml]
   push:
     branches: [main]
 permissions:
@@ -60,6 +60,11 @@ jobs:
           Get-Item dist\Honeywise-Macro-Setup.exe | Format-List Name, Length
       - uses: actions/upload-artifact@v4
         with: {name: Honeywise-Macro-Setup, path: dist/Honeywise-Macro-Setup.exe, compression-level: 0}
+      - name: Pack an older version too, to update from
+        run: |
+          (Get-Content bssmacro\__init__.py) -replace '^__version__ = .*', '__version__ = "0.0.1"' |
+            Set-Content bssmacro\__init__.py
+          pyinstaller --noconfirm --distpath older packaging/bssmacro.spec
       - name: Try it
         run: packaging\try_setup.ps1
       - uses: actions/upload-artifact@v4

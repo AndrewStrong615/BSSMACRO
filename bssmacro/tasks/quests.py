@@ -691,12 +691,14 @@ class QuestWatch:
     GLANCES = 5.0                               # s between two while it's pinned
     HIDDEN = 2                                  # glances that fail until we stand still for it
     MISSES = 3                                  # looks that find nothing until we give up
+    DRY, DRIPS = 120.0, 0.02                    # few tokens come: less than this of the quest in so long
 
     def __init__(self, game: "Game", field: str):
         self.game, self.field = game, field
         self.seen = game.control.now()
         self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
+        self.parts: list[tuple[float, str, float]] = []     # when we looked, for what, how far it was
         self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
             if self.helps and game.quest_log else float("inf")
 
@@ -722,6 +724,35 @@ class QuestWatch:
         asks = [ask for quest in self._quests() for ask in self._asks(quest)]
         return bool(asks) and all(ask.tokens for ask in asks)
 
+    def _progress(self) -> tuple[questdata.Objective, list[tuple[float, float]]] | None:
+        """The tokens a quest counts here, and how far they were at each look so far."""
+        asks = [ask for q in self._quests()[:1] for ask in self._asks(q)]
+        if not asks or not asks[0].tokens:
+            return None
+        return asks[0], [(at, part) for at, tokens, part in self.parts if tokens == asks[0].tokens]
+
+    def seconds_left(self) -> float:
+        """How long the tokens a quest counts will still take, at this trip's speed."""
+        _, parts = self._progress() or (None, [])
+        if len(parts) < 2 or parts[-1][1] <= parts[0][1]:
+            return float("inf")
+        (began, first), (at, part) = parts[0], parts[-1]
+        return max(0.0, (1 - part) * (at - began) / (part - first) - (self.game.control.now() - at))
+
+    def dried_up(self) -> bool:
+        """Whether hardly any of the tokens a quest counts come any more, a third or less
+        of what came before on this trip. Not for petals: those come from the blooms."""
+        now, (ask, parts) = self.game.control.now(), self._progress() or (None, [])
+        if ask is None or ask.do == "petals":
+            return False
+        before = [(at, part) for at, part in parts if now - at >= self.DRY]
+        if len(before) < 2:
+            return False
+        (began, first), (at, was) = before[0], before[-1]
+        lately = ask.part - was
+        return lately < self.DRIPS \
+            and (was - first) / (at - began) >= 3 * max(lately, self.DRIPS / 4) / (now - at)
+
     def due(self) -> bool:
         return self.game.control.now() >= self.next
 
@@ -743,6 +774,7 @@ class QuestWatch:
             if not seen:
                 return None
             self.seen = g.control.now()
+            self.parts.append((self.seen, asks[0].tokens, asks[0].part))
             log.debug("%s: %s.", quests[0].name.capitalize(),
                       ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
             self.next = self.seen + self.GLANCES
@@ -768,6 +800,7 @@ class QuestWatch:
             self.next = float("inf") if self.misses >= self.MISSES else self.seen + self.wait
             log.info("Didn't find %s in the quest log.", quests[0].name)
             return False
+        self.parts.append((self.seen, asks[0].tokens, asks[0].part))
         log.info("%s after %.0f s: %s.", quests[0].name.capitalize(), self.seen - then,
                  ", ".join(f"{ask.what} {ask.part:.0%}" for ask in asks))
         plan(g)
