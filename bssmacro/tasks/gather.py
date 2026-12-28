@@ -110,7 +110,7 @@ class GatherTrip:
         use_due_gather_buffs(g)
         use_gumdrops(g, self.slot.name)
         tokens = self._for_tokens()
-        if self.elapsed() >= self.slot.gather_minutes * 60 and not tokens:
+        if self.elapsed() >= self.slot.gather_minutes * 60 and not tokens and not self._for_quest():
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
@@ -156,6 +156,12 @@ class GatherTrip:
                 raise LeaveField("backpack stopped changing (lost?)")
         if g.interrupt_check():
             raise LeaveField("another task is due")
+
+    def _for_quest(self) -> bool:
+        """Whether to stay past the field's own time, as a quest isn't done with it: a full
+        bag still sends us home. Live, Dec 28: Scavenge went home at 36% and 78% after ten
+        minutes each, with the bag empty, and waited for the balloon."""
+        return self.elapsed() < QUEST_MINUTES * 60 and self.quests.gathers()
 
     def _for_tokens(self) -> bool:
         """Whether a quest counts the tokens we pick up here. They count with a full bag
@@ -642,6 +648,7 @@ NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 DRY_REASON = "the quest's tokens hardly come any more"
+QUEST_MINUTES = 30          # at most in one trip for a quest, while there's room in the bag
 TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens ...
 LAST_TOKEN_MINUTES = 45     # ... but until here if it will be done by then
 LITTLE_BAG = 20             # % in the bag not worth taking home when a quest calls elsewhere
