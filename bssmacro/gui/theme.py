@@ -28,7 +28,7 @@ THEMES = {
         honey="#FFC038", honey_hi="#FFD069", honey_lo="#C98B12", on_honey="#1D1503",
         accent="#FFCB57", tint="#2F2A17",
         good="#63D391", warn="#FF9E57", bad="#FF7468", bad_bg="#33201E",
-        knob="#F6FAF6", off="#3A4741", leaf="#2C4A35", leaf2="#31543C", cell="#33423C",
+        knob="#F6FAF6", off="#3A4741", cell="#33423C",
         shadow="#000000"),
     "light": dict(
         bg="#E6ECE4", panel="#F6F8F4", card="#FFFFFF", raised="#EBF0E9", hover="#E1E8DF",
@@ -37,7 +37,7 @@ THEMES = {
         honey="#FFBB2B", honey_hi="#FFC94F", honey_lo="#D9940C", on_honey="#1D1503",
         accent="#8A5700", tint="#FFF1CC",
         good="#1F8A50", warn="#B85A0A", bad="#C5362B", bad_bg="#FCE9E6",
-        knob="#FFFFFF", off="#B9C5BA", leaf="#A9CF9B", leaf2="#B5D8A7", cell="#D3DDD1",
+        knob="#FFFFFF", off="#B9C5BA", cell="#D3DDD1",
         shadow="#5C6B60"),
 }
 FLOWERS = {"blue": "#5AA8FF", "red": "#FF6B5E", "white": "#F7F4E8"}
