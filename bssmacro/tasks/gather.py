@@ -20,7 +20,7 @@ from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
 from .quests import GATHERED, QuestWatch, use_gumdrops
-from .system import convert_due, use_due_gather_buffs
+from .system import convert_due, use_due_items
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -34,6 +34,9 @@ class LeaveField(Exception):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+ITEM_SECONDS = 1.0          # for an item used on a full bag to work
 
 
 class GatherTrip:
@@ -107,7 +110,7 @@ class GatherTrip:
         if not force and now - self._last_check < self.CHECK_EVERY:
             return
         self._last_check = now
-        use_due_gather_buffs(g)
+        use_due_items(g, "in a field")
         use_gumdrops(g, self.slot.name)
         tokens = self._for_tokens()
         if self.elapsed() >= self.slot.gather_minutes * 60 and not tokens and not self._for_quest():
@@ -117,6 +120,7 @@ class GatherTrip:
             raise LeaveField("disconnected")
         if self.recorder is not None:
             self.recorder.offer(frame, self.slot.name, now)
+        g.field_boost.in_field(self.slot.name, frame)
         buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
         if buffs is not None:
             self.haste.append(int(getattr(buffs, "haste", 0)))
@@ -142,13 +146,18 @@ class GatherTrip:
                 self._last_change = now
             self._last_counter = counter
             self._log_honey(frame, pct, now)
-            self._full = self._full + 1 if pct >= self.slot.max_backpack else 0
+            full_at = min(self.slot.max_backpack, g.cfg.convert.max_backpack)
+            self._full = self._full + 1 if pct >= full_at else 0
             if self._full == 1 and not force:
                 # One look can be wrong: 3 seconds into a trip with an empty
                 # bag it said 100% (mushroom, live, Dec 22). Look again soon.
                 self._last_check = now - self.CHECK_EVERY + 0.4
                 return
-            if self._full and not tokens:
+            if self._full and use_due_items(g, "bag full"):
+                # A Micro-Converter has emptied it: look again before going home.
+                self._full, self._last_check = 0, now - self.CHECK_EVERY + ITEM_SECONDS
+                return
+            if pct >= self.slot.max_backpack and not tokens:
                 raise LeaveField(f"backpack {pct}%")
             if convert_due(g, pct, minutes) and not tokens:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
@@ -400,7 +409,7 @@ class GatherTask(Task):
             return
         try:
             boosted = (game.boosted_field == slot.name
-                       and game.control.now() < game.boost_until)
+                       and game.control.now() < game.boost_until) or game.field_boost.on(slot.name)
             rec = TripRecord(
                 field=slot.name, pattern=f"ai:{_style(game, slot)}", size=0.0, width=0,
                 seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,

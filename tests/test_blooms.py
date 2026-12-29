@@ -58,6 +58,12 @@ def test_flying_petals_are_found_by_the_blooms_colour():
     assert blooms.find_petals(frame, (BLUE,)) == []
 
 
+def test_a_blue_balloon_is_no_petal_but_a_blue_leaf_is():
+    assert blooms.find_petals(picture("balloon.png", (1000, 600), (1440, 2560)), (BLUE,)) == []
+    found = blooms.find_petals(picture("flowers.png", (500, 600), (1440, 2560)), (BLUE,))
+    assert len([p for p in found if p.x < 740]) >= 2        # the leaves of the blue flower
+
+
 def test_the_bigger_a_petal_looks_the_higher_it_is():
     assert height(80) == height(blooms.LENGTH) == 0
     assert 0 < height(120) < height(200) < 62
@@ -68,8 +74,8 @@ def token(kind="bomb"):
     return SimpleNamespace(kind=kind)
 
 
-def look(air, places, when, lying=(), taken=()):
-    return air.tokens([(x, z, token()) for x, z in places], list(lying), when, lambda x, z: True, taken)
+def look(air, places, when, lying=(), taken=(), kind="bomb"):
+    return air.tokens([(x, z, token(kind)) for x, z in places], list(lying), when, lambda x, z: True, taken)
 
 
 def test_a_token_on_a_line_is_a_lob_and_no_longer_a_token():
@@ -81,7 +87,21 @@ def test_a_token_on_a_line_is_a_lob_and_no_longer_a_token():
     assert (lob.vx, lob.vz) == pytest.approx((10, 3.33), abs=0.1)
     assert lob.at(1.9) == pytest.approx((9, 3), abs=0.1)
     assert [r[:2] for r in look(air, [(9, 3), (20, 20)], 1.9)] == [(20, 20)]    # still the same one
+    assert lob.sure
     assert len(air.flyers) == 1 and air.seen["lob"] == 1
+
+
+@pytest.mark.parametrize("kind", ["honey", "generic"])
+def test_it_runs_after_what_may_not_be_an_abilitys_token_a_look_later(kind):
+    # Films from before there were lobs: 9 a minute that flew for three looks, all but one in 60 of these kinds.
+    air = Air()
+    for i in range(3):
+        look(air, [(3.0 * i, 0.0)], 0.7 + 0.3 * i, kind=kind)
+    lob, = air.flyers
+    assert not lob.sure and air.seen["lob"] == 0
+    assert not air.reachable((16.0, -8.0), 25.0, 1.3, lambda x, z: (x, z))
+    look(air, [(9.0, 0.0)], 1.6, kind=kind)
+    assert lob.sure and air.seen["lob"] == 1
 
 
 def test_a_lob_from_a_token_we_took_needs_one_look_less():
@@ -183,6 +203,18 @@ def test_a_white_petal_must_be_seen_to_fly():
         air.petals([(5.0 + 3 * i, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
         still.petals([(5.0, 0.0, 100.0, False)], 1 + 0.2 * i, lambda x, z: True)
     assert air.flyers[0].sure and not still.flyers[0].sure
+
+
+def test_what_outlasts_a_petal_isnt_taken_for_a_new_one():
+    air = Air()
+    for i in range(60):
+        t = 0.2 * i
+        air.petals([(5.0 + 0.3 * (i % 2), 0.0, 100.0, True)] + [(30.0, 0.0, 100.0, True)] * (40 <= i < 45), t,
+                   lambda x, z: True)
+        air.step((-50.0, 0.0), (-50.0, 0.0), t)
+        if i == 43:
+            assert [f.x for f in air.flyers] == [30.0]
+    assert air.seen["petal"] == 2
 
 
 # ------------------------------------------------------------ going for them

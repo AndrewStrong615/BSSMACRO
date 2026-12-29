@@ -103,7 +103,7 @@ class HotbarTask(Task):
 
     def enabled(self, game: "Game") -> bool:
         s = self._slot(game)
-        return s.enabled and not s.only_while_gathering
+        return s.enabled and s.when == "any time"
 
     def due(self, game: "Game") -> bool:
         s = self._slot(game)
@@ -119,9 +119,13 @@ def use_hotbar(game: "Game", slot) -> None:
     game.stats.add(f"used {slot.name or 'slot ' + str(slot.slot)}")
 
 
-def use_due_gather_buffs(game: "Game") -> None:
-    """Press every in-field hotbar buff whose timer is up."""
+def use_due_items(game: "Game", when: str) -> bool:
+    """Use every hotbar item for this moment (config.HOTBAR_WHEN) whose timer is up;
+    whether there was one. A slot on more lines has one timer, as in Revolution."""
+    used = False
     for slot in game.cfg.hotbar:
-        if slot.enabled and slot.only_while_gathering and \
+        if slot.enabled and slot.when == when and \
                 game.state.ready(f"hotbar:{slot.slot}", slot.every_seconds):
             use_hotbar(game, slot)
+            used = True
+    return used

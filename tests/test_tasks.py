@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from bssmacro.__main__ import main, required_routes
-from bssmacro.config import Config, FieldSlot
+from bssmacro.config import Config, FieldSlot, HotbarSlot
 from bssmacro.core.control import Control
 from bssmacro.core.routes import Route
 from bssmacro.engine import Engine
@@ -16,7 +16,7 @@ from bssmacro.game import choose_server, private_link_code, roblox_command
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks.base import Task
 from bssmacro.tasks.collect import DispenserTask
-from bssmacro.tasks.gather import GatherTask
+from bssmacro.tasks.gather import GatherTask, GatherTrip, LeaveField
 from bssmacro.tasks.system import convert_due
 from bssmacro.webhook import Webhook
 
@@ -1514,3 +1514,110 @@ def test_an_amulet_popup_is_closed_with_keep_old(make_game):
     assert not game.close_reward_popup(popup)
     assert clicks == [(x, y)]
 
+
+# ------------------------------------------------- hotbar items by their moment
+def _items(cfg, *moments, every=600):
+    cfg.hotbar = [HotbarSlot(slot=i, enabled=True, every_seconds=every, when=when)
+                  for i, when in enumerate(moments, 2)]
+    return cfg
+
+
+def _used(game):
+    return [k for k, v in game.stats.counters.items() if k.startswith("used slot")]
+
+
+def test_hotbar_items_of_old_presets_keep_their_moment():
+    cfg = Config.from_dict({"hotbar": [
+        {"slot": 2, "only_while_gathering": True}, {"slot": 3, "only_while_gathering": False},
+        {"slot": 4, "when": "bag full", "only_while_gathering": False}]})
+    assert [s.when for s in cfg.hotbar] == ["in a field", "any time", "bag full"]
+    assert not cfg.validate()
+    cfg.hotbar[0].when = "never"
+    assert "hotbar item" in cfg.validate()[0]
+
+
+def test_hotbar_items_are_used_on_the_way_and_at_the_hive(make_game, clock):
+    game = make_game(_items(Config(), "travelling", "going home", "making honey", "bag full"),
+                     lambda: draw_backpack(blank_frame(), 50))
+    game.cfg.convert.convert_timeout, game.cfg.convert.balloon_wait = 5, 0
+    save_route(game, "hive_to_rose")
+    save_route(game, "rose_to_hive")
+    game.travel("hive_to_rose")
+    assert _used(game) == ["used slot 2"]
+    game.current_field = "rose"
+    game.find_own_hive = lambda: True
+    game.return_to_hive()
+    assert _used(game) == ["used slot 2", "used slot 3"]    # the way home isn't travelling
+    game.convert()
+    assert _used(game) == ["used slot 2", "used slot 3", "used slot 4"]
+    assert game.stats.counters["used slot 4"] == 1          # its time isn't up again yet
+
+
+@pytest.mark.parametrize("bag_limit", ["field", "convert"])
+def test_an_item_for_a_full_bag_can_save_the_trip_home(make_game, clock, bag_limit):
+    """A Micro-Converter empties the bag, so we stay; with none ready we go home."""
+    bag = {"pct": 96}
+    cfg = _items(Config(), "bag full")
+    slot = FieldSlot(name="pine tree", max_backpack=95 if bag_limit == "field" else 100)
+    cfg.convert.max_backpack = 100 if bag_limit == "field" else 95
+    game = make_game(cfg, lambda: draw_backpack(blank_frame(), bag["pct"]))
+    trip, press = GatherTrip(game, slot), game.inp.press
+
+    def pressed(key, *a, **k):
+        press(key, *a, **k)
+        if key == "2":
+            bag["pct"] = 0
+    game.inp.press = pressed
+    for _ in range(20):
+        game.control.sleep(0.5)
+        trip.check()
+    assert game.stats.counters["used slot 2"] == 1 and trip.backpack < 10
+    bag["pct"] = 96
+    with pytest.raises(LeaveField):
+        for _ in range(20):
+            game.control.sleep(0.5)
+            trip.check()
+    assert game.stats.counters["used slot 2"] == 1
+
+
+# ------------------------------------------------------------- field boosters
+def test_one_boost_at_a_time(make_game, clock):
+    from bssmacro.tasks.collect import BoosterTask
+
+    game, task = make_game(), BoosterTask("blue field booster")
+    game.boosted_field, game.boost_until = "rose", game.control.now() + 900
+    assert task.due(game)
+    game.cfg.collect.stagger_boosts = True
+    assert not task.due(game)
+    game.quest_timers = {task.key}          # a quest asks for this one
+    assert task.due(game)
+    game.quest_timers = set()
+    clock.t += 901
+    assert task.due(game)
+
+
+def test_gathers_only_in_the_boosted_fields_picked(make_game):
+    from bssmacro.tasks.collect import BoosterTask
+
+    game = Stop(make_game).game
+    game.cfg.collect.boost_fields = ["pine tree"]
+    for announced, field in (("Bamboo Field", None), ("Pine Tree Forest", "pine tree")):
+        game.read_text = lambda image, text=announced: f'Activated "{text} Boost"'
+        assert BoosterTask("blue field booster").use(game)
+        assert game.boosted_field == field
+
+
+# --------------------------------------------------------- the private server
+@pytest.mark.parametrize("fallback", [True, False])
+def test_a_private_server_that_wont_let_us_in(make_game, fallback):
+    game, opened, broken = make_game(), [], [True]
+    game.cfg.reconnect.private_server_link = "https://x?privateServerLinkCode=abc"
+    game.cfg.reconnect.fallback_public = fallback
+    game.close_roblox, game.launch_url = lambda: None, opened.append
+    game.ensure_hive = lambda: True
+    game.disconnected = lambda: "linkCode" in opened[-1] and broken[0]
+    joined = [game.rejoin() for _ in range(6)]
+    assert joined == [False] * 5 + [fallback]
+    assert ["linkCode" in url for url in opened] == [True] * 5 + [not fallback]
+    broken[0] = False                   # and the next time it's the private one again
+    assert game.rejoin() and "linkCode=abc" in opened[-1]

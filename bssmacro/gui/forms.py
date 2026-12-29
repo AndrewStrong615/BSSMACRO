@@ -18,7 +18,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QWidget
 
 from .. import constants
-from ..config import AI_STYLES, STICKER_STACK
+from ..config import AI_STYLES, BUG_FIELDS, HOTBAR_WHEN, STICKER_STACK
 from ..words import nice
 from . import theme as T
 from . import widgets as W
@@ -32,7 +32,8 @@ CHOICES: dict[str, list[str]] = {
     "return_method": ["walk", "reset"],
     "move_method": ["cannon", "walk"],
     "amulet_popup": ["keep_old", "leave"],
-    "mondo": ["off", "kill"],
+    "mondo": ["off", "buff", "kill"],
+    "HotbarSlot.when": list(HOTBAR_WHEN),
     "BlenderSlot.item": ["none", *sorted(constants.BLENDER_ITEMS)],
     "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
     "sticker_printer": ["off", *constants.PRINTER_EGGS],
@@ -45,6 +46,8 @@ MANY: dict[str, list[str]] = {
     "VicHopSettings.fields": ["pepper", "mountain top", "rose", "cactus", "spider", "clover"],
     "memory_skip": sorted(constants.MEMORY_ITEMS),
     "tune_styles": list(AI_STYLES),
+    "bug_skip": list(BUG_FIELDS),
+    "boost_fields": sorted(constants.FIELDS),
 }
 
 LABELS = {
@@ -62,6 +65,9 @@ LABELS = {
     "bot_token": "Bot token",
     "boost_minutes": "Stay in the boosted field for",
     "bug_kill_seconds": "Longest fight per field",
+    "bug_skip": "Leave these alone",
+    "bug_wait_minutes": "Go later than they're back by",
+    "boost_fields": "Only in these boosted fields",
     "check_seconds": "Look for a disconnect every",
     "chick_minutes": "Leave the Commando Chick after",
     "circle_detours": "Go for anything round",
@@ -70,14 +76,18 @@ LABELS = {
     "convert_balloon": "Empty the balloon too",
     "convert_timeout": "Give up making honey after",
     "critical_pings": "Ping me when something's wrong",
+    "dice_limit": "Field Dice a day at most",
+    "dice_slot": "Field Dice, in hotbar slot",
     "disable_gathering": "Don't gather at all",
     "do_quests": "Do what quests ask",
     "dodge_crab": "Keep away from the Coconut Crab",
     "DashboardSettings.enabled": "Show it on this PC",
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
+    "FieldBoostSettings.enabled": "Keep my field boosted",
     "every_minutes": "Go again after",
     "explore": "Try something new",
+    "fallback_public": "Fall back to a public server",
     "extras": "Other stops",
     "feed_bees": "Blueberries and strawberries",
     "field_guard_seconds": "Step back when no pollen comes in for",
@@ -109,6 +119,8 @@ LABELS = {
     "model_path": "Your own token model",
     "mondo": "Mondo Chick",
     "mondo_window_minutes": "Go for Mondo up to",
+    "mondo_buff_seconds": "Hit Mondo for the buff for",
+    "mondo_interrupt": "Leave a field for Mondo",
     "monster_respawn_percent": "Monster respawn time bonus",
     "move_method": "Travel by",
     "overview": "Look straight down",
@@ -133,6 +145,7 @@ LABELS = {
     "snail_minutes": "Leave the Stump Snail after",
     "sprinkler_slot": "Sprinkler's hotbar slot",
     "sticker_printer": "Sticker printer egg",
+    "stagger_boosts": "One boost at a time",
     "stuck_timeout": "Leave when the bag stops filling for",
     "studs_per_pixel": "Studs per pixel",
     "style": "Style",
@@ -140,7 +153,12 @@ LABELS = {
     "tune_styles": "Styles to compare",
     "use_ant_passes": "Ant passes",
     "buy_ant_passes": "Tickets, to buy ant passes",
+    "glitter_limit": "Glitter a day at most",
+    "glitter_slot": "Glitter, in hotbar slot",
     "gumdrop_slot": "Gumdrops, in hotbar slot",
+    "reboost_minutes": "Add the next boost after",
+    "stop_after_hours": "Stop boosting after",
+    "use_booster": "Use the free field booster first",
     "use_dipper": "Hold left click while gathering",
     "visit_minutes": "Without the log, visit every",
     "walkspeed": "Walk speed",
@@ -169,7 +187,15 @@ HELP = {
     "max_servers": "Then it goes back to everything else.",
     "min_priority": "By the numbers below.",
     "memory_skip": "",
-    "mondo": "At the top of every hour, until it's dead or leaves.",
+    "mondo": "At the top of every hour. Kill stays until it's dead or leaves. Buff only hits it "
+             "for a while, for a share in the buff.",
+    "mondo_buff_seconds": "When it's set to buff.",
+    "mondo_interrupt": "Off waits for the trip to end, and may come too late.",
+    "bug_skip": "",
+    "bug_wait_minutes": "0 goes as soon as they're back.",
+    "boost_fields": "None picked goes to whichever field got the boost.",
+    "stagger_boosts": "Saves the next booster until the boost before it is over.",
+    "fallback_public": "After five tries in a row that the private one didn't let us in.",
     "min_trials": "",
     "read_minutes": "",
     "record_every": "",
@@ -186,6 +212,13 @@ HELP = {
     "explore": "Share of trips that try a style that isn't the best yet, 0 to 1.",
     "extras": "",
     "field_guard_seconds": "Walks back the way it came. 0 turns this off.",
+    "dice_limit": "0 has no limit.",
+    "dice_slot": "Not Smooth or Loaded Dice. 0 uses none.",
+    "glitter_limit": "0 has no limit.",
+    "glitter_slot": "0 uses none.",
+    "reboost_minutes": "8 to 15. A boost lasts 15 minutes, and stacks if the next comes in time.",
+    "stop_after_hours": "Counted from when you press Start. 0 keeps going.",
+    "use_booster": "Whenever it's ready. If it picks another field, dice or glitter follow.",
     "gumdrop_slot": "One every 5 seconds while a quest asks for goo. 0 uses none.",
     "haste_compensation": "Reads your haste and walks shorter for it.",
     "hive_bees": "Some places only open up with enough bees.",
@@ -232,7 +265,7 @@ UNITS = {
     "bug_kill_seconds": "s", "record_every": "s", "balloon_wait": "s", "convert_timeout": "s",
     "stuck_timeout": "s", "reset_wait": "s", "key_delay": "s", "look_every": "s",
     "max_backpack": "%", "min_backpack": "%", "monster_respawn_percent": "%",
-    "scheduled_restart_hours": "h", "walkspeed": "studs/s", "hop_reach": "studs",
+    "scheduled_restart_hours": "h", "stop_after_hours": "h", "walkspeed": "studs/s", "hop_reach": "studs",
     "hop_length": "studs", "full_bag_detour": "studs", "max_frames": "pictures",
 }
 
@@ -242,7 +275,7 @@ HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSetti
           # ... or nothing in the macro reads them.
           "GatherSettings.fast_pine_return", "AIGatherSettings.max_fps",
           "AIGatherSettings.eco_mode", "AIGatherSettings.show_overlay",
-          "ReconnectSettings.fallback_public", "ReconnectSettings.claim_method",
+          "ReconnectSettings.claim_method",
           "CharacterSettings.has_parachute", "CharacterSettings.has_glider",
           "CharacterSettings.shift_lock", "CaptureSettings.debug_screenshots"}
 
@@ -287,9 +320,11 @@ GROUPS: dict[str, list[tuple]] = {
         ("Bugs", "", ["bug_runs"], "bugs"),
         ("Bosses", "They cost nothing but time.", ["bosses", "mondo"], "bugs"),
         (ADVANCED, "", ["collect_loot", "bug_kill_seconds", "monster_respawn_percent",
+                        "bug_wait_minutes", "mondo_buff_seconds", "mondo_interrupt",
                         "boss_baby_love", "snail_minutes", "chick_minutes",
-                        "mondo_window_minutes"], "bugs"),
-        ("", "", ["field_boosters", "gather_boosted_field", "boost_minutes"], "boosters"),
+                        "mondo_window_minutes", "bug_skip"], "bugs"),
+        ("", "", ["field_boosters", "gather_boosted_field", "boost_minutes",
+                 "stagger_boosts", "boost_fields"], "boosters"),
         ("", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
          ["memory_match", "memory_skip"], "memory"),
         ("", "These use up your own items, so they do nothing until you fill them in.",
@@ -302,12 +337,20 @@ GROUPS: dict[str, list[tuple]] = {
          ["use_ant_passes", "buy_ant_passes", "feed_bees", "gumdrop_slot"]),
         (ADVANCED, "", ["do_quests", "gather_interrupt", "read_minutes", "visit_minutes",
                         "priority"])],
+    "FieldBoostSettings": [
+        ("", "Boosts the first field on your list, over and over. Best with other jobs off, so "
+         "no boost is wasted.", ["enabled"]),
+        ("What it may use up", "Nothing, until you fill in a slot. About 17 dice go into one "
+         "boost, as each picks a field at random.",
+         ["dice_slot", "dice_limit", "glitter_slot", "glitter_limit"]),
+        ("", "", ["use_booster"]),
+        (ADVANCED, "", ["reboost_minutes", "stop_after_hours"])],
     "VicHopSettings": [
         ("", "The first hunt downloads Fuzzy Macro's bee detector, 11 MB.",
          ["enabled", "fields"]),
         (ADVANCED, "", ["every_minutes", "max_servers", "hop_timeout_seconds"])],
     "ReconnectSettings": [
-        ("", "", ["enabled", "private_server_link"]),
+        ("", "", ["enabled", "private_server_link", "fallback_public"]),
         (ADVANCED, "", ["scheduled_restart_hours", "check_seconds", "hive_slot"])],
     "DiscordSettings": [
         ("", "", ["webhook_url", "hourly_report", "critical_pings", "send_screenshots",
@@ -711,7 +754,7 @@ ART = {"wealth clock": "clock_s", "glue dispenser": "glue", "honey dispenser": "
        "royal jelly dispenser": "royal_jelly", "ant pass dispenser": "ant_pass",
        "blue field booster": "token_blue_boost", "red field booster": "token_red_boost",
        "mountain top booster": "mountain_top_s"}
-SHORT = {"every_seconds": "Every", "only_while_gathering": "Only in a field", "name": "Name",
+SHORT = {"every_seconds": "Every", "when": "Use it", "name": "Name",
          "repeat": "Times (0: keep going)", "enabled": "On", "item": "Item"}
 
 

@@ -84,7 +84,9 @@ QUESTS: dict[str, dict[str, str]] = {
         "tango": "collect blue, collect any, kill mantis",
         "tour": "collect blue flower, collect bamboo, collect pine tree, "
             "kill rhino beetle, kill mantis",
-        "petals": "petals pine tree, petals clover, petals pineapple",
+        # Natro has Pine Tree for the first, but it asks for blue ones of any field: those
+        # caught in Clover and Pineapple count for it too, so it comes after them.
+        "petals": "petals blue, petals clover, petals pineapple",
     },
     "riley_bee": {
         "abilities": "collect any",
@@ -139,18 +141,20 @@ class Objective:
     what: str = ""
     done: bool = False
     count: int | None = None    # how much to feed, if the bar says so
-    so_far: str = ""            # of bugs: "3/10"
+    so_far: str = ""            # of bugs or petals: "3/10"
     part: float = 0.0           # how much of it is done, by its bar
     goo: bool = False           # pollen of goo, which gumdrops make
     tokens: str = ""            # not pollen but these: "blue boost", "ability", "blue petal"
 
     def __str__(self) -> str:
-        what = f"{self.tokens} tokens" if self.tokens else \
+        what = f"{self.what} petals" if self.do == "petals" and self.what in COLOURS else \
+            f"{self.tokens} tokens" if self.tokens else \
             "any pollen" if self.what == "any" else self.what
         part = f" ({self.part:.0%})" if 0.005 <= self.part < 1 else ""
         return {"collect": (f"gather in {what}" if what in constants.FIELDS
                             else what if self.what == "any" or self.tokens else f"{what} pollen") + part,
-                "petals": f"catch petals in {self.what}",
+                "petals": (f"catch {what}" if self.what in COLOURS else f"catch petals in {self.what}")
+                          + (f" ({self.so_far})" if self.so_far else ""),
                 "kill": ("defeat bugs" if what == "all" else f"defeat {what}")
                         + (f" ({self.so_far})" if self.so_far else ""),
                 "ants": f"ant challenge{part}", "boost": f"use the {what} field booster",

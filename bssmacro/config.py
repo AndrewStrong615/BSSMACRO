@@ -34,6 +34,13 @@ STATE_FILE = DATA_DIR / "state.json"
 
 AI_STYLES = ("smart", "hop")
 STICKER_STACK = ("off", "stickers", "tickets", "both")
+# When a hotbar item is used: Revolution Macro's five moments, and whenever it's due.
+HOTBAR_WHEN = ("in a field", "bag full", "making honey", "going home", "travelling", "any time")
+# The fields each bug is fought in (tasks/bugs.py, SPOTS).
+BUG_FIELDS = ("ladybug in strawberry", "ladybug in mushroom", "ladybug in clover",
+              "rhino beetle in clover", "rhino beetle in blue flower", "rhino beetle in bamboo",
+              "rhino beetle in pineapple", "mantis in pineapple", "mantis in pine tree",
+              "spider in spider", "scorpion in rose", "werewolf in pumpkin")
 
 # Settings from before gathering became AI only (Dec 2026). Old presets still
 # name them; they are dropped without a warning.
@@ -219,8 +226,22 @@ class HotbarSlot:
     slot: int = 2
     enabled: bool = False
     every_seconds: int = 600
-    only_while_gathering: bool = True
+    when: str = "in a field"        # the moment to use it at, if its time is up
     name: str = ""
+
+
+@dataclass
+class FieldBoostSettings:
+    """Auto Field Boost, which keeps the first field on the list boosted."""
+
+    enabled: bool = False
+    dice_slot: int = 0              # hotbar slot with your Field Dice (not Smooth or Loaded). 0: don't use any
+    glitter_slot: int = 0           # hotbar slot with your Glitter. 0: don't use any
+    use_booster: bool = False       # go to the free field booster for this field first, whenever it's ready
+    dice_limit: int = 50            # most dice in a day (0 = no limit)
+    glitter_limit: int = 5          # most glitter in a day (0 = no limit)
+    reboost_minutes: float = 12.5   # a boost lasts 15 minutes; add the next one this long after the last
+    stop_after_hours: float = 0.0   # no more boosts this long after you press Start (0 = keep going)
 
 
 @dataclass
@@ -260,6 +281,8 @@ class CollectSettings:
     monster_respawn_percent: int = 0  # your Monster Respawn Time bonus in %, so bugs and bosses are visited that much sooner
     bug_kill_seconds: int = 20      # longest fight in one field; it ends sooner once the health bars are gone
     collect_loot: bool = True
+    bug_skip: list[str] = field(default_factory=list)   # fields to leave a bug alone in, like "mantis in pine tree"
+    bug_wait_minutes: int = 0       # go this much later than a bug is back
     field_boosters: dict[str, bool] = field(default_factory=lambda: {
         "blue field booster": False, "red field booster": False,
         "mountain top booster": False,
@@ -268,6 +291,8 @@ class CollectSettings:
     # announcement, bottom right) and gather there for boost_minutes.
     gather_boosted_field: bool = True
     boost_minutes: int = 15
+    stagger_boosts: bool = False    # use the next booster only when the boost before it is over
+    boost_fields: list[str] = field(default_factory=list)   # boosted fields to gather in; empty = any
     extras: dict[str, bool] = field(default_factory=lambda: {
         "honeystorm": False, "robo pass": False,
     })
@@ -292,7 +317,11 @@ class CollectSettings:
         "winter memory match": False,
     })
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
-    mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour, until he is dead or leaves
+    # Mondo Chick, at the top of each hour. "kill" fights until he is dead or leaves;
+    # "buff" hits him for mondo_buff_seconds, for a share in the buff if others beat him.
+    mondo: str = "off"              # off, buff or kill
+    mondo_buff_seconds: int = 60    # how long to hit him for the buff
+    mondo_interrupt: bool = True    # leave a field for him
     mondo_window_minutes: int = 10  # only go if it's at most this many minutes past the hour
 
 
@@ -382,7 +411,7 @@ class VicHopSettings:
 class ReconnectSettings:
     enabled: bool = True
     private_server_link: str = ""
-    fallback_public: bool = True
+    fallback_public: bool = True    # join a public server when the private one keeps failing
     hive_slot: int = 6              # 1..6, counted from the ramp (1 is closest)
     claim_method: str = "walk"      # "walk" or "any"
     check_seconds: int = 15
@@ -454,6 +483,7 @@ class Config:
     convert: ConvertSettings = field(default_factory=ConvertSettings)
     hotbar: list[HotbarSlot] = field(default_factory=lambda: [
         HotbarSlot(slot=i) for i in range(2, 8)])
+    field_boost: FieldBoostSettings = field(default_factory=FieldBoostSettings)
     collect: CollectSettings = field(default_factory=CollectSettings)
     planters: PlanterSettings = field(default_factory=PlanterSettings)
     quests: QuestSettings = field(default_factory=QuestSettings)
@@ -526,8 +556,29 @@ class Config:
             problems.append("Hive slot must be 1 to 6.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
-        if self.collect.mondo not in ("off", "kill"):
-            problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
+        if self.collect.mondo not in ("off", "buff", "kill"):
+            problems.append(f"collect.mondo must be off, buff or kill, not '{self.collect.mondo}'")
+        for item in self.hotbar:
+            if item.when not in HOTBAR_WHEN:
+                problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "
+                                f"not '{item.when}'.")
+        boost = self.field_boost
+        slots = [s for s in (boost.dice_slot, boost.glitter_slot) if s]
+        if boost.enabled:
+            if not slots and not boost.use_booster:
+                problems.append("Auto Field Boost needs a hotbar slot with Field Dice or "
+                                "Glitter, or the free booster.")
+            if any(not 1 <= s <= 7 for s in slots) or len(set(slots)) < len(slots) \
+                    or self.gather.sprinkler_slot in slots:
+                problems.append("Auto Field Boost needs hotbar slots of 1 to 7, one each for "
+                                "Field Dice and Glitter, and not the sprinkler's.")
+            if not 8 <= boost.reboost_minutes <= 15:
+                problems.append("Auto Field Boost adds a boost every 8 to 15 minutes.")
+            if min(boost.dice_limit, boost.glitter_limit, boost.stop_after_hours) < 0:
+                problems.append("Auto Field Boost's limits can't be below 0.")
+        for name in self.collect.bug_skip:
+            if name not in BUG_FIELDS:
+                problems.append(f"No bug to skip is called '{name}'.")
         for slots, known, where in (
                 (self.collect.blender, constants.BLENDER_ITEMS, "blender"),
                 (self.collect.wind_shrine, constants.SHRINE_ITEMS, "wind shrine")):
@@ -584,6 +635,10 @@ def _build(cls: type, data: dict[str, Any], where: str):
     retired = RETIRED.get(cls.__name__, ())
     for key, value in data.items():
         if key in retired:
+            continue
+        if cls is HotbarSlot and key == "only_while_gathering":     # until Dec 28, 2026
+            if "when" not in data:
+                obj.when = "in a field" if value else "any time"
             continue
         if cls is AIGatherSettings and key == "style" and value == "pattern":
             value = "smart"     # the old pattern-plus-detours style is gone

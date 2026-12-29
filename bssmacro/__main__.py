@@ -302,7 +302,7 @@ def cmd_simulate(args) -> int:
         print(f"No such field: {', '.join(unknown)}. There are: {', '.join(lands.LANDS)}")
         return 2
     print(sim.ranking(sim.run_fields(args.fields or None, Config.load(args.preset),
-                                     sim.World.live(), args.minutes, args.trips, args.seed,
+                                     getattr(sim.World, args.world)(), args.minutes, args.trips, args.seed,
                                      args.workers)))
     return 0
 
@@ -548,6 +548,8 @@ def main(argv: list[str] | None = None) -> int:
     smu.add_argument("--minutes", type=float, default=2.0, help="minutes in the field per trip")
     smu.add_argument("--seed", type=int, default=0, help="another number gives other trips")
     smu.add_argument("--workers", type=int, default=2, help="trips at a time")
+    smu.add_argument("--world", choices=("live", "filmed", "blue"), default="live",
+                     help="filmed: with as much as our films have that isn't a token; blue: that, for a blue hive")
     rnd = sub.add_parser("round", help="play a live test round, score it, and stop")
     rnd.add_argument("fields", nargs="*", help="only these fields")
     rnd.add_argument("--all", action="store_true", help="all 17 fields")

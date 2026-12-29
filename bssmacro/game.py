@@ -46,6 +46,8 @@ from .menus import prompt_shows
 from .questdata import Quest
 from .state import State
 from .stats import Stats
+from .tasks.fieldboost import FieldBoost
+from .tasks.system import use_due_items
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
@@ -157,6 +159,7 @@ class Game:
         self._promptless: int | None = None     # resets in a row with no sign of our hive, once
         #                                         we've looked for our hive
         self._claiming = False          # looking for our hive, or for a free one
+        self._private_misses = 0        # failed joins in a row, with the one we're at
         self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
         self.newest: tuple[float, np.ndarray | None] = 0.0, None    # last picture, and when
@@ -168,6 +171,7 @@ class Game:
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
+        self.field_boost = FieldBoost(self)
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status
@@ -504,6 +508,7 @@ class Game:
         if from_reset:
             self.start_from_hive()
             self.control.sleep(rest)
+            use_due_items(self, "travelling")
         self.status(f"Travelling: {route_name}{' (cannon)' if cannon else ''}")
         try:
             self._play(cannon or route)
@@ -893,6 +898,7 @@ class Game:
         2026: the bag empties on respawn), so a reset is only the fallback.
         """
         self.close_reward_popup()
+        use_due_items(self, "going home")
         if method == "walk" and self.current_field:
             field = self.current_field
             self._hive_looks = []
@@ -1026,8 +1032,10 @@ class Game:
         # progress too.
         counter = vision.pollen_counter(self.grab())
         while self.control.now() - start < c.convert_timeout:
+            use_due_items(self, "making honey")
             self.control.sleep(1.0)
             frame = self.grab()
+            self.field_boost.at_hive(frame)
             pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
             self.stats.backpack = pct
             now_counter = vision.pollen_counter(frame)
@@ -1077,8 +1085,12 @@ class Game:
         empty = 0       # looks in a row that say there's nothing left
         why = "time is up"
         while (now := self.control.now()) - start < longest:
+            use_due_items(self, "making honey")
             self.control.sleep(min(1.0, max(0.05, longest - (now - start))))
             frame, now = self.grab(), self.control.now()
+            if self.field_boost.at_hive(frame):     # as Natro. The balloon keeps what's in it.
+                why = "time for the next field boost"
+                break
             if messages.shown(frame, ("hiveballoon",), messages.BLUE):
                 why = "Balloon Blessing"
                 break
@@ -1184,6 +1196,10 @@ class Game:
     def join_url(self, instance_id: str | None = None) -> str:
         r = self.cfg.reconnect
         code = private_link_code(r.private_server_link)
+        if code and r.fallback_public and self._private_misses > self.PRIVATE_TRIES:
+            log.warning("The private server didn't let us in %d or more times in a row: joining a "
+                        "public one.", self.PRIVATE_TRIES)
+            code = None
         if instance_id:
             return (f"roblox://experiences/start?placeId={constants.PLACE_ID}"
                     f"&gameInstanceId={instance_id}")
@@ -1199,14 +1215,18 @@ class Game:
         """
         self.status("Reconnecting")
         self.notify("Reconnecting", "Rejoining Bee Swarm Simulator.", "warn")
+        self._private_misses += 1       # counts this one, until we're in
         if not self._open_roblox(instance_id, 90):
             return False
         self.control.sleep(load_seconds)
         if self.disconnected():
             return False
+        self._private_misses = 0        # so the next time tries the private one again
         self.ensure_hive()
         self.stats.add("reconnects")
         return True
+
+    PRIVATE_TRIES = 5   # failed joins of the private server before a public one (Revolution)
 
     def _open_roblox(self, instance_id: str | None, seconds: float) -> bool:
         """Close Roblox and join again; True once its window is there."""

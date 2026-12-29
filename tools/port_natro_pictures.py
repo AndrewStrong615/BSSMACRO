@@ -13,6 +13,7 @@ PNG files, unchanged, with names that say where they belong:
     news_king, news_died, ...       words of the game's messages, bottom right
     vicious_found2, vicious_dead2   signs in what the chat says of the Vicious Bee
     buff_Blessing, buff_0 ... buff_9    tiles and counts of the buff bar (StatMonitor's)
+    boost_pinetree, ...             a field's boost in the buff bar, just begun
 
 Usage:  python tools/port_natro_pictures.py <natro macro dir> bssmacro/core/pictures
 """
@@ -58,6 +59,8 @@ def name_of(folder: str, table: str, keys: list[str]) -> str | None:
             if key in ("Gumdrops", "Blueberry", "Strawberry") or "Planter" in key else None
     if folder == "kill":
         return f"vicious_{keys[1]}{key}" if keys[0] == "viciousbee" else None
+    if folder == "boost":       # 1 and 3 show it at any time, which nothing asks for
+        return f"boost_{key[:-1]}" if key.endswith("0") else None
     if UNUSED.fullmatch(key):
         return None
     if keys[0] == "stickerstackdigits":
@@ -72,7 +75,7 @@ def main(natro: Path, out: Path) -> None:
                          ("collect", "bitmaps"), ("inventory", "bitmaps"),
                          ("memorymatch", "bitmaps"), ("stickerstack", "bitmaps"),
                          ("stickerprinter", "bitmaps"), ("kill", "bitmaps"),
-                         ("statmonitor", "bitmaps")):
+                         ("statmonitor", "bitmaps"), ("boost", "bitmaps")):
         text = (natro / "nm_image_assets" / folder / f"{file}.ahk").read_text("utf-8-sig")
         for table, keys, data in LINE.findall(text):
             parts = re.findall(r'\["?([^"\]]+)"?\]', keys)

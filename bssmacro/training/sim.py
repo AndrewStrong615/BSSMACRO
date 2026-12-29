@@ -74,6 +74,8 @@ class World:
     grab_seconds: float = 0.05      # time one screenshot takes
     see_seconds: float = 0.11       # time the walk's look at one takes, on its own thread
     think_seconds: float = 0.0      # ... and the walk then takes to find its place in it, doing nothing else
+    flashes: float = 0.0            # a minute: things that pass for a token in one place, briefly (see filmed)
+    flash_seconds: float = 0.6      # ... for this long on average
     bees: int = 0                   # bees flying round us that can pass for tokens
     bee_share: float = 0.15         # how often a look takes each of them for one
     aim_error: float = 0.5          # std dev of a token's measured position
@@ -119,6 +121,29 @@ class World:
                 grab_seconds=0.0, see_seconds=0.19, think_seconds=0.07, bees=4, bee_share=0.1, haste=8, haste_unseen=0.05, precise=True,
                 key_lag=0.05, picture_lag=0.03, hiccups=0.005, night=0.3, storm=0.1,
                 ring_throw=22.0, ring_apart=22.0, ring_gap=0.25, ring_hidden=0.25), **changes)
+
+
+    @classmethod
+    def filmed(cls, **changes) -> "World":
+        """A live round as our films show it to the token finder (Dec 22-23: nine of
+        about a minute, each picture's place worked out anew). Tokens
+        fall all over the field, not just round us, and half of what the finder
+        reports is in no other look: tokens a link pulls in, things that spin,
+        bees. ``live`` has next to none of that, so what was tuned on it kept
+        believing in tokens long gone."""
+        return cls.live(**{"tokens_per_minute": 170.0, "token_spread": 30.0, "flashes": 600.0,
+                           "haste": 4, "blooms": 4.0} | changes)
+
+    @classmethod
+    def blue(cls, **changes) -> "World":
+        """The same with andrew's blue hive (since Dec 25): no Precise Bee's
+        rings, but a field full of balloons."""
+        return cls.filmed(**{"precise": False, "balloons": 10, "blooms": 6.0, "bees": 5, "bee_share": 0.2} | changes)
+
+
+# What the finder takes those for, by weight (the same films).
+FLASHES = {"generic": 54, "honey": 31, "treat": 5, "target practice": 4, "bomb": 4, "focus": 4, "red boost": 3,
+           "haste": 2, "melody": 2}
 
 
 @dataclass
@@ -234,6 +259,7 @@ class PretendField(TokenDetector):
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.cfg, self.world, self.rng, self.seed = cfg, world, random.Random(seed), seed
+        self.noise = random.Random(seed + 77)       # its own, so that the rest of a trip stays the same
         self.name = name
         self.arrived = True             # been on the field yet?
         rng = self.rng
@@ -263,6 +289,8 @@ class PretendField(TokenDetector):
         self.off_since: float | None = None
         self.drops: list[_Drop] = []
         self.next_drop = self.t
+        self.flashes: list[tuple[float, float, str, float]] = []     # (x, z, kind, until)
+        self.next_flash = self.t
         self.inp: FakeInput | None = None
         self.gathering = True
         self.score = Score(trips=1)
@@ -371,6 +399,14 @@ class PretendField(TokenDetector):
                     life = world.fades * (LASTS.get(kind, LASTS_ELSE) if kind != "other"
                                           else 4.0 if life < (low + high) / 2 else 12.0)
                 self.drops.append(_Drop(x, z, kind, self.t, self.t + life))
+
+        while world.flashes and self.t >= self.next_flash:
+            self.next_flash += self.noise.expovariate(world.flashes / 60)
+            self.flashes = [f for f in self.flashes if f[3] > self.t]
+            self.flashes.append((self.x + self.noise.gauss(0, world.token_spread),
+                                 self.z + self.noise.gauss(0, world.token_spread),
+                                 self.noise.choices(list(FLASHES), FLASHES.values())[0],
+                                 self.t + self.noise.expovariate(1 / world.flash_seconds)))
 
     # ------------------------------------------------------- the screen
     def _paint(self, seed: int) -> np.ndarray:
@@ -501,6 +537,11 @@ class PretendField(TokenDetector):
                 d.reach = d.reach or math.hypot(dx, dz) <= reach
                 out.append(Token(int(sx), int(sy), 8, "generic" if d.kind == "other" else d.kind,
                                  rng.uniform(0.5, 0.95)))
+        for x, z, kind, until in self.flashes:
+            sx, sy = self._on_screen((x - self.x) / scale + 0.5 * W, ANCHOR[1] * H - (z - self.z) / scale)
+            if until > self.t and 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
+                    and self.noise.random() < world.recall:
+                out.append(Token(int(sx), int(sy), 8, kind, self.noise.uniform(0.4, 0.95)))
         for x, z in self.signs:
             dx, dz = x - self.x, z - self.z
             sx, sy = self._on_screen(dx / STUDS_PER_PIXEL + 0.5 * W,
