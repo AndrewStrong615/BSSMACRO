@@ -35,6 +35,12 @@ def _hours(h: float) -> str:
     return f"{h:g} h" if h >= 1 else f"{h * 60:.0f} min"
 
 
+def _clock(h: float) -> str:
+    """"8:15 AM" for 8.25 hours after midnight."""
+    minutes = round(h * 60) % (24 * 60)
+    return f"{(minutes // 60 - 1) % 12 + 1}:{minutes % 60:02d} {'AM' if minutes < 720 else 'PM'}"
+
+
 def _switch(value: bool, text: str, changed) -> tuple[W.QHBoxLayout, W.Toggle]:
     """A switch with its text on the right of it."""
     t = W.Toggle(value, text)
@@ -184,9 +190,9 @@ def _art(planter: str) -> str:
 class TrackChip(W.Press):
     """One planter in a cycle of your own schedule."""
 
-    def __init__(self, track: PlanterTrack, on: bool):
+    def __init__(self, track: PlanterTrack, on: bool, clock: bool = False):
         super().__init__()
-        self.track, self.on = track, on
+        self.track, self.on, self.clock = track, on, clock
         self.hue = T.NECTARS[planting.FIELD_NECTAR[track.field]]
 
     def sizeHint(self) -> W.QSize:
@@ -198,10 +204,10 @@ class TrackChip(W.Press):
         p.setBrush(T.mix(c.card, self.hue, 0.16 + 0.1 * self.hover.at))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 9, 9)
         room = self.width() - 22
-        for text, f, y, ink in (
-                (nice(t.field), T.font(13, 600), 8, c.text),
-                (f"{nice(t.planter)} · {_hours(t.hours) if t.hours else 'until grown'}",
-                 T.font(12), 26, c.soft)):
+        long = f"{_hours(t.hours) if t.hours else 'until grown'}{' · Glitter' if t.glitter else ''}"
+        first = f"{_clock(t.start)} · {nice(t.field)}" if self.clock else nice(t.field)
+        for text, f, y, ink in ((first, T.font(13, 600), 8, c.text),
+                                (f"{nice(t.planter)} · {long}", T.font(12), 26, c.soft)):
             p.setFont(f)
             p.setPen(QColor(ink))
             p.drawText(QRectF(11, y, room, 18), Qt.AlignmentFlag.AlignVCenter,
@@ -220,6 +226,7 @@ class PlantersPage(Page):
         self.tab, self.span = "goals", "12"
         self.picked = {"fields": "sunflower", "planters": ""}
         self.track: tuple[int, int] | None = None       # (cycle, place) picked in manual
+        self.chip: TrackChip | None = None              # its chip
         self.goal_notes: dict[str, QLabel] = {}
         self.later = QTimer(self.widget, singleShot=True, interval=120)
         self.later.timeout.connect(self.redraw)
@@ -347,7 +354,12 @@ class PlantersPage(Page):
             text = ("A forecast: it's worked out again from your real nectar levels at every "
                     "harvest. Outlined ones are out now.")
         else:
-            text = "Each cycle repeats its planters in order. Outlined ones are out now."
+            text = ("Every day at these times. Outlined ones are out now." if self.cfg.follow_clock
+                    else "Each cycle repeats its planters in order. Outlined ones are out now.")
+            if clashes := planting.clashes(self.cfg):
+                text = " ".join(clashes) + " Only one of them gets planted, or it starts late. " \
+                    + text
+                W.set_role(self.note, "bad")
             lacking = {t.planter for c in self.cfg.cycles for t in c.tracks} - set(self.owned())
             if lacking:
                 text += (" Skipped, because you don't have them: "
@@ -363,6 +375,7 @@ class PlantersPage(Page):
     # ---------------------------------------------------------- body
     def rebuild(self) -> None:
         W.clear(self.body)
+        self.chip = None
         self.goal_notes = {}
         owned = self.owned()
         self.mine_note.setText("The macro only ever uses the ones you switch on." if owned
@@ -546,10 +559,17 @@ class PlantersPage(Page):
             cfg.cycles.append(PlanterCycle())
         if self.track and self.track[1] >= len(cfg.cycles[self.track[0]].tracks):
             self.track = None
+        how = W.Segmented("clock" if cfg.follow_clock else "order",
+                          [("order", "One after another"), ("clock", "By the clock")])
+        how.changed.connect(self._follow)
+        box.addLayout(W.row(None, how, None))
+        box.addSpacing(14)
         for i, cycle in enumerate(cfg.cycles[:planting.CYCLES]):
             chips: list[QWidget] = []
             for j, t in enumerate(cycle.tracks):
-                chip = TrackChip(t, self.track == (i, j))
+                chip = TrackChip(t, self.track == (i, j), cfg.follow_clock)
+                if chip.on:
+                    self.chip = chip
                 chip.clicked.connect(lambda _=False, at=(i, j): self._pick_track(at))
                 chips.append(chip)
             line = W.row(None, W.label(f"Cycle {i + 1}", "strong"), gap=18)
@@ -568,6 +588,23 @@ class PlantersPage(Page):
             W.add(box, item)
         self._loot(box)
 
+    def _follow(self, how: str) -> None:
+        """Going over to the clock keeps the planters in their order, from now on."""
+        self.cfg.follow_clock = how == "clock"
+        tracks = [t for c in self.cfg.cycles for t in c.tracks]
+        if self.cfg.follow_clock and not any(t.start for t in tracks):
+            for cycle in self.cfg.cycles:
+                at = float(int(planting.hour_of(time.time())))
+                for t in cycle.tracks:
+                    t.start, at = at, self._after(at, t)
+        self.app.mark_dirty()
+        QTimer.singleShot(W.SMOOTH, self.rebuild)
+
+    @staticmethod
+    def _after(start: float, t: PlanterTrack) -> float:
+        """When a track that begins then is over, to the next quarter of an hour."""
+        return -(-(start + planting.track_hours(t)) * 4 // 1) / 4 % planting.DAY
+
     def _pick_track(self, at: tuple[int, int]) -> None:
         self.track = None if at == self.track else at
         self.rebuild()
@@ -578,7 +615,10 @@ class PlantersPage(Page):
         field = next((f for f in FIELD_PLANTERS if self.cfg.allowed_fields.get(f)
                       and f not in fields), "sunflower")
         planter = planting.best_planter(self.cfg, field, planters) or self.owned()[0]
-        self.cfg.cycles[i].tracks.append(PlanterTrack(planter, field))
+        mine = self.cfg.cycles[i].tracks
+        start = self._after(mine[-1].start, mine[-1]) if mine else \
+            float(int(planting.hour_of(time.time())))
+        mine.append(PlanterTrack(planter, field, start=start if self.cfg.follow_clock else 0.0))
         self.track = (i, len(self.cfg.cycles[i].tracks) - 1)
         self.changed(rebuild=True)
 
@@ -613,7 +653,8 @@ class PlantersPage(Page):
         later = W.Button("Later", lambda: shift(1), "ghost", small=True)
         earlier.setEnabled(j > 0)
         later.setEnabled(j < len(tracks) - 1)
-        for b in (earlier, later, W.Button("Remove", remove, "ghost", "trash-2", small=True)):
+        order = () if self.cfg.follow_clock else (earlier, later)
+        for b in (*order, W.Button("Remove", remove, "ghost", "trash-2", small=True)):
             top.addWidget(b)
         inside.addLayout(top)
         inside.addSpacing(14)
@@ -624,13 +665,24 @@ class PlantersPage(Page):
         cut, _ = _switch(t.interrupt, "Stop gathering when it's due",
                          lambda on: pick("interrupt", on))
         inside.addLayout(W.row(None, grown, cut, None, gap=28))
-        if t.hours:
-            s = W.Slider("Harvest after", t.hours, 0.5, max(1.0, full), 0.5, _hours)
+        inside.addSpacing(8)
+        glitter, _ = _switch(t.glitter, "Use a Glitter from your bag, so it grows faster",
+                             lambda on: pick("glitter", on))
+        inside.addLayout(W.row(None, glitter, None))
+
+        def slider(text: str, attr: str, *how) -> None:
+            s = W.Slider(text, getattr(t, attr), *how)
 
             def moved(v: float) -> None:
-                t.hours = float(v)
+                setattr(t, attr, float(v))
                 self.changed()
+                if self.chip:
+                    self.chip.update()
             s.changed.connect(moved)
             inside.addSpacing(12)
             inside.addWidget(s)
+        if self.cfg.follow_clock:
+            slider("Plant at", "start", 0, 23.75, 0.25, _clock)
+        if t.hours:
+            slider("Harvest after", "hours", 0.5, max(1.0, full), 0.5, _hours)
         box.addWidget(card)

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
 from .. import __version__, constants, watch
 from ..config import Config, FieldSlot
-from ..questdata import GIVERS, Quest
+from ..questdata import GIVERS, OTHERS, Quest
 from ..tasks.quests import switched_off
 from ..words import doing as _doing
 from ..words import nice
@@ -451,8 +451,11 @@ def quest_lines(quests: dict[str, Quest] | None, cfg: Config | None = None,
         return ["What your quests ask for shows here while the macro runs. Pick whose to do below."]
     out = [f"Waiting for {waits}. Gathering in your own field until then."] if waits else []
     for quest in quests.values():
-        out.append(f"{nice(quest.giver.replace('_', ' '))}: {nice(quest.name)}"
-                   + (" · done, handing it in" if quest.finished else ""))
+        ours = quest.giver != OTHERS
+        who = nice(quest.giver.replace("_", " ")) if ours else "One-time quest"
+        done = "handing it in" if ours else \
+            f"hand it in yourself, at {quest.hand_in}" if quest.hand_in else "hand it in yourself"
+        out.append(f"{who}: {nice(quest.name)}" + (f" · done, {done}" if quest.finished else ""))
         if pace and quest.giver in pace and not quest.extra:
             out.append(f"   {pace[quest.giver]}")
         needs = switched_off(cfg, quest) if cfg else ""
@@ -1105,7 +1108,7 @@ def switched_on(cfg: Config) -> dict[str, str]:
                        + ["Ant Challenge"] * c.ant_challenge)
     out["bugs"] = few(some(c.bug_runs) + some(c.bosses) + ["Mondo Chick"] * (c.mondo != "off"))
     out["planters"] = "On" if cfg.planters.enabled else ""
-    out["quests"] = few([label_for(k).title() for k in GIVERS if getattr(cfg.quests, k)])
+    out["quests"] = few([label_for(k).title() for k in (*GIVERS, "one_time") if getattr(cfg.quests, k)])
     out["boosters"] = few(some(c.field_boosters))
     out["fieldboost"] = "On" if cfg.field_boost.enabled else ""
     out["memory"] = few(some(c.memory_match))

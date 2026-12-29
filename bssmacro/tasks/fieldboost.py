@@ -52,6 +52,16 @@ def new_boosts(frame: np.ndarray) -> set[str]:
     return found
 
 
+def glitter_ready(state) -> bool:
+    """Whether Glitter can be used again. Planters use it too (tasks/planters.py)."""
+    last = state.data.get("field boost", {}).get("glitter", 0.0)
+    return not 0 <= state.clock() - last < GLITTER_AGAIN
+
+
+def glitter_used(state) -> None:
+    state.data.setdefault("field boost", {})["glitter"] = state.clock()
+
+
 class FieldBoost:
     def __init__(self, game: "Game"):
         self.game = game
@@ -143,8 +153,7 @@ class FieldBoost:
         # The same item again only starts its boost afresh, so that waits until it's over.
         if last != "dice" and self._has("dice"):
             return "dice"
-        glitter = self.game.state.clock() - self._memory.get("glitter", 0.0)
-        if last != "glitter" and self._has("glitter") and not 0 <= glitter < GLITTER_AGAIN:
+        if last != "glitter" and self._has("glitter") and glitter_ready(self.game.state):
             return "glitter"
         return None
 
@@ -209,7 +218,7 @@ class FieldBoost:
             self.game.inp.press(str(self.game.cfg.field_boost.glitter_slot))
             return
         self._tries, self._misses = 0, 0 if took else self._misses + 1
-        self._memory["glitter"] = self.game.state.clock()
+        glitter_used(self.game.state)
         self._count("glitter")          # maybe it did work, and we couldn't see it
         if took:
             self._boosted("glitter")

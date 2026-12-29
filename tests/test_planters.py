@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from bssmacro.core.nectar import draw_nectar, read_nectars
 from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import planters as task_module
+from bssmacro.tasks.fieldboost import GLITTER_AGAIN, glitter_used
 from bssmacro.tasks.planters import PlanterTask, load_garden
 
 from .conftest import blank_frame
@@ -252,6 +254,7 @@ class World:
     def __init__(self, game, monkeypatch, bag):
         self.game, self.bag, self.fields = game, list(bag), {}
         self.asks_when_growing = self.readable = True
+        self.glitter, self.sprinkled = 1, []        # left in the bag; the fields it was used in
         self.log: list[str] = []
         self.at = self.dialog = self.dragged = None
         self.prompt = False
@@ -262,7 +265,7 @@ class World:
         monkeypatch.setattr(task_module, "prompt_shows", lambda frame: self.prompt)
         monkeypatch.setattr(task_module, "search", lambda game: False)
         monkeypatch.setattr(task_module, "popup", lambda frame: self.popup)
-        for name in ("find_item", "drag_until_asked", "press_yes", "press_no", "close_menus",
+        for name in ("find_item", "drag_item", "drag_until_asked", "press_yes", "press_no", "close_menus",
                      "bag_unreadable"):
             monkeypatch.setattr(task_module.menus, name, getattr(self, name))
 
@@ -277,11 +280,20 @@ class World:
         return True
 
     def find_item(self, game, item, **_):
-        there = self.readable and item in map(task_module.bag_name, self.bag)
+        there = self.readable and (self.glitter if item == "Glitter" else
+                                   item in map(task_module.bag_name, self.bag))
         return (30, 200) if there else None
 
     def bag_unreadable(self, game):
         return not self.readable
+
+    def drag_item(self, game, item):
+        """The game only takes the first; Glitter has a cooldown."""
+        assert item == "Glitter"
+        if self.at not in self.sprinkled:
+            self.glitter -= 1
+            self.sprinkled.append(self.at)
+        return True
 
     def drag_until_asked(self, game, item):
         self.dragged = next((p for p in self.bag if task_module.bag_name(p) == item), None)
@@ -580,3 +592,128 @@ def test_walks_a_spiral_when_the_prompt_does_not_show(make_game, monkeypatch):
     assert task_module.search(game)
     keys = game.inp.pressed_keys()
     assert "w" in keys and keys.count(".") >= 2 and not game.inp.held
+
+
+# ----------------------------------------------------- Glitter and the clock
+def by_hand(*cycles, clock=False):
+    cfg = settings()
+    cfg.mode, cfg.follow_clock = "manual", clock
+    for cycle, tracks in zip(cfg.cycles, cycles):
+        cycle.tracks = list(tracks)
+    return cfg
+
+
+def at_hour(hour, day=10):
+    """Seconds of that hour of a day, where this PC is."""
+    return time.mktime((2026, 12, day, int(hour), round(hour % 1 * 60), 0, 0, 0, -1))
+
+
+def test_glitter_goes_on_the_planter_and_saves_a_quarter(world, clock):
+    w = world(by_hand([PlanterTrack("tacky", "sunflower", glitter=True)]))
+    PlanterTask().run(w.game)
+    planted, = load_garden(w.game.state).out
+    full = planting.traits("tacky", "sunflower")[2] * HOUR
+    assert w.sprinkled == ["sunflower"] and w.glitter == 0
+    assert planted.harvest_at - clock.t == pytest.approx(0.75 * full, abs=60)
+    assert w.log == ["planter_sunflower"]           # while we're there, so no trip of its own
+    assert w.game.stats.counters["glitter used"] == 1
+
+
+def test_no_glitter_unless_asked_for(world):
+    w = world(by_hand([PlanterTrack("tacky", "sunflower")]))
+    PlanterTask().run(w.game)
+    assert not w.sprinkled and w.glitter == 1
+
+
+def test_the_second_glitter_waits_for_the_first(world, clock):
+    w = world(by_hand([PlanterTrack("tacky", "sunflower", glitter=True)],
+                      [PlanterTrack("pesticide", "spider", glitter=True)]))
+    w.glitter, task = 5, PlanterTask()
+    task.run(w.game)
+    assert w.sprinkled == ["sunflower"] and len(w.fields) == 2 and not task.due(w.game)
+    clock.t += GLITTER_AGAIN + 1
+    assert task.due(w.game)
+    task.run(w.game)
+    assert w.sprinkled == ["sunflower", "spider"] and not task.due(w.game)
+
+
+def test_a_glitter_that_comes_too_late_is_kept(world, clock):
+    w = world(by_hand([PlanterTrack("pesticide", "spider", glitter=True)]))
+    glitter_used(w.game.state)                      # by Auto Field Boost
+    task = PlanterTask()
+    task.run(w.game)
+    clock.t += planting.traits("pesticide", "spider")[2] * HOUR * 0.6
+    assert not task.due(w.game) and not w.sprinkled
+
+
+def test_without_glitter_the_planters_go_on(world, caplog):
+    w = world(by_hand([PlanterTrack("tacky", "sunflower", glitter=True)],
+                      [PlanterTrack("pesticide", "spider", glitter=True)]))
+    w.glitter, task = 0, PlanterTask()
+    task.run(w.game)
+    assert len(w.fields) == 2 and caplog.text.count("No Glitter in the bag") == 1
+    assert not task.due(w.game)
+
+
+def test_the_clock_says_what_is_planted():
+    cfg = by_hand([PlanterTrack("candy", "rose", 3.0, start=8.0),
+                   PlanterTrack("tacky", "clover", 2.0, start=23.0)], clock=True)
+
+    def now(hour):
+        found = planting.clock_track(cfg, 0, at_hour(hour), planting.Garden())
+        return found and (found[1].planter, (found[1].ends - at_hour(hour)) / HOUR)
+    assert now(8) == ("candy", 3) and now(10.5) == ("candy", 0.5)
+    assert now(23.5) == ("tacky", 1.5) and now(0.5) == ("tacky", 0.5)       # past midnight
+    assert now(7.75) is None and now(12) is None and now(1) is None         # gaps
+    assert now(10.9) is None                                                # not worth a trip
+
+
+def test_until_grown_only_starts_in_its_first_half():
+    cfg = by_hand([PlanterTrack("pesticide", "spider", start=6.0)], clock=True)     # 6.25 h
+    _, plan = planting.clock_track(cfg, 0, at_hour(9), planting.Garden())
+    assert plan.grown and plan.ends is None and plan.hours == 6.25
+    assert planting.clock_track(cfg, 0, at_hour(9.25), planting.Garden()) is None
+
+
+def test_a_day_by_the_clock(world, clock):
+    w = world(by_hand([PlanterTrack("candy", "rose", 2.0, start=8.0, glitter=True),
+                       PlanterTrack("tacky", "clover", 3.0, True, start=14.0)], clock=True))
+    task = PlanterTask()
+    clock.t = at_hour(7)
+    assert task.enabled(w.game) and not task.due(w.game)
+    clock.t = at_hour(8.25)
+    assert task.enabled(w.game) and task.due(w.game) and not task.interrupts_gather
+    task.run(w.game)
+    planted, = load_garden(w.game.state).out        # saved, so also after a restart
+    assert w.sprinkled == ["rose"]
+    assert planted.harvest_at == pytest.approx(at_hour(10), abs=1)      # the clock's, all the same
+    clock.t = at_hour(10) + 1
+    assert task.due(w.game)
+    task.run(w.game)
+    assert not w.fields and not task.due(w.game)    # nothing until two in the afternoon
+    clock.t = at_hour(14) + 1
+    assert task.enabled(w.game) and task.due(w.game) and task.interrupts_gather
+    task.run(w.game)
+    assert list(w.fields) == ["clover"]
+    clock.t = at_hour(8, day=11) + 1
+    w.sprinkled.clear()
+    task.run(w.game)
+    assert list(w.fields) == ["rose"]               # the next day, the same again
+
+
+def test_the_forecast_goes_by_the_clock():
+    cfg = by_hand([PlanterTrack("candy", "rose", 3.0, start=8.0)], clock=True)
+    bars, _ = planting.forecast(cfg, planting.Garden(), {}, at_hour(6), 48)
+    assert [(b.start, b.end) for b in bars] == [(2, 5), (26, 29)]
+
+
+def test_says_what_clashes_by_the_clock():
+    cfg = by_hand([PlanterTrack("candy", "rose", 3.0, start=23.0),
+                   PlanterTrack("tacky", "clover", 1.0, start=1.0)],
+                  [PlanterTrack("candy", "spider", 1.0, start=0.5)], clock=True)
+    row, planter = planting.clashes(cfg)
+    assert "Cycle 1" in row and "overlap" in row and "candy planter" in planter
+    cfg.cycles[0].tracks[0].hours = 1.5
+    assert planting.clashes(cfg) == []
+    cfg.follow_clock = False
+    assert planting.clashes(cfg) == []

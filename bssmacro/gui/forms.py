@@ -128,6 +128,7 @@ LABELS = {
     "mondo_interrupt": "Leave a field for Mondo",
     "monster_respawn_percent": "Monster respawn time bonus",
     "move_method": "Travel by",
+    "one_time": "One-time quests of others",
     "overview": "Look straight down",
     "overview_pitch": "How far to look down",
     "ping_user_id": "Your Discord user ID",
@@ -245,6 +246,8 @@ HELP = {
     "model_path": "An ONNX file. Empty uses the built-in one.",
     "monster_respawn_percent": "Yours in the game, so bugs and bosses are visited that much sooner.",
     "move_method": "For fields that can be reached both ways.",
+    "one_time": "The Mother Bear's, Science Bear's and so on. You hand them in yourself. For "
+                "the Black Bear's, pick him above.",
     "overview": "Most of the field is in view, so there's no need to look around.",
     "overview_pitch": "Presses of Page Up. 10 is straight down.",
     "ping_user_id": "Who to ping, and who may control it.",
@@ -348,7 +351,7 @@ GROUPS: dict[str, list[tuple]] = {
         ("", "", ["beesmas_time", "beesmas", "beesmas_interrupt"], "beesmas")],
     "QuestSettings": [
         ("Whose quests to do", "", ["polar_bear", "black_bear", "brown_bear", "bucko_bee",
-                                    "riley_bee", "honey_bee"]),
+                                    "riley_bee", "honey_bee", "one_time"]),
         ("What it may use up", "Nothing, unless you switch it on.",
          ["use_ant_passes", "buy_ant_passes", "feed_bees", "gumdrop_slot"]),
         (ADVANCED, "", ["do_quests", "gather_interrupt", "read_minutes", "visit_minutes",

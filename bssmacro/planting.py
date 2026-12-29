@@ -8,15 +8,19 @@ times are those of Natro Macro's Planters+ (GPL-3.0, NatroTeam: ba_planter,
 ba_getLastField, ba_getNextPlanter, ba_SavePlacedPlanter).
 Its estimate of the nectar leaves out the growth speed, which counts (live).
 
+A schedule made by hand either goes through its planters in order, or by the
+clock, which is Revolution's Clock mode with a day for its duration.
+
 Nothing in here looks at the screen or presses a key.
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 
-from .config import GatherSettings, PlanterSettings
+from .config import GatherSettings, PlanterSettings, PlanterTrack
 from .core.nectar import drained
 from .planterdata import FIELD_PLANTERS, NECTAR_FIELDS
 
@@ -24,6 +28,9 @@ CYCLES = 3                              # the game lets you have three planters 
 FIELD_NECTAR = {f: n for n, fields in NECTAR_FIELDS.items() for f in fields}
 PERCENT_PER_HOUR = 100.0 / 24.0         # nectar an hour is worth, times bonus and growth speed
 OVERFULL = 110.0                        # a planter that would take a nectar past this is a waste
+GLITTER = 0.75                          # of the time left, once Glitter is used (Natro)
+DAY = 24.0
+LEAST = 0.25                            # hours of its time by the clock a planter must have left
 
 
 @dataclass
@@ -38,10 +45,18 @@ class Planted:
     upkeep: bool = False                # placed to top up a nectar that had reached its goal
     grown: bool = False                 # leave it until it's fully grown, however long it takes
     interrupt: bool = False             # cut a gather trip short for it
+    glitter: bool = False               # it's still to get a Glitter
+    by_clock: bool = False              # harvested at a time of the day, however it has grown
 
     @property
     def nectar(self) -> str:
         return FIELD_NECTAR[self.field]
+
+    def sprinkled(self, now: float) -> None:
+        """Glitter was used on it."""
+        self.glitter = False
+        if not self.by_clock:
+            self.harvest_at = now + max(0.0, self.harvest_at - now) * GLITTER
 
 
 @dataclass
@@ -54,6 +69,8 @@ class Plan:
     upkeep: bool = False
     grown: bool = False
     interrupt: bool = False
+    glitter: bool = False
+    ends: float | None = None           # wall clock seconds, if it's to be harvested then
 
     @property
     def nectar(self) -> str:
@@ -61,9 +78,10 @@ class Plan:
 
     def planted(self, now: float) -> Planted:
         nectar, speed, _ = traits(self.planter, self.field)
-        return Planted(self.planter, self.field, now, now + self.hours * 3600,
+        return Planted(self.planter, self.field, now, self.ends or now + self.hours * 3600,
                        round(self.hours * nectar * speed * PERCENT_PER_HOUR, 1),
-                       self.upkeep, self.grown, self.interrupt)
+                       self.upkeep, self.grown, self.interrupt, self.glitter,
+                       self.ends is not None)
 
 
 @dataclass
@@ -259,17 +277,80 @@ def next_track(cfg: PlanterSettings, cycle: int, at: int, garden: Garden,
     or None. Skips tracks with a planter the player doesn't have, or whose planter
     or field is in use elsewhere."""
     tracks = cfg.cycles[cycle].tracks if cycle < len(cfg.cycles) else []
-    busy = {p.field for p in garden.out} | set(taken)
-    gone = {p.planter for p in garden.out} | set(unusable)
     for step in range(len(tracks)):
         i = (at + step) % len(tracks)
         t = tracks[i]
-        if not cfg.allowed_planters.get(t.planter) or t.planter in gone or t.field in busy:
+        if not _usable(cfg, t, garden, unusable, taken):
             continue
         full = traits(t.planter, t.field)[2]
         grown = not 0 < t.hours < full
-        return i, Plan(t.planter, t.field, full if grown else t.hours, False, grown, t.interrupt)
+        return i, Plan(t.planter, t.field, full if grown else t.hours, False, grown, t.interrupt,
+                       t.glitter)
     return None
+
+
+def _usable(cfg: PlanterSettings, t: PlanterTrack, garden: Garden, unusable: Collection[str],
+            taken: Collection[str]) -> bool:
+    return bool(cfg.allowed_planters.get(t.planter)) and t.planter not in unusable \
+        and t.field not in taken \
+        and not any(t.planter == p.planter or t.field == p.field for p in garden.out)
+
+
+def track_hours(t: PlanterTrack) -> float:
+    """How long a track takes on a schedule by the clock."""
+    return t.hours or traits(t.planter, t.field)[2] * (GLITTER if t.glitter else 1.0)
+
+
+def hour_of(now: float) -> float:
+    """Hours since midnight on this PC."""
+    t = time.localtime(now)
+    return t.tm_hour + t.tm_min / 60 + t.tm_sec / 3600
+
+
+def clock_track(cfg: PlanterSettings, cycle: int, now: float, garden: Garden,
+                unusable: Collection[str] = (), taken: Collection[str] = ()):
+    """As :func:`next_track`, for a schedule by the clock: the track whose time it is.
+
+    One with set hours is harvested when they're over, also if it was placed late. One
+    until it's fully grown gets its whole time, so it only starts in the first half: later
+    it would take up the time of those after it."""
+    tracks = cfg.cycles[cycle].tracks if cycle < len(cfg.cycles) else []
+    hour, found = hour_of(now), []
+    for i, t in enumerate(tracks):
+        takes = track_hours(t)
+        left = takes - (hour - t.start) % DAY
+        if left >= (LEAST if t.hours else takes / 2):
+            found.append((left, i, t))
+    for left, i, t in sorted(found, key=lambda one: one[:2]):
+        if not _usable(cfg, t, garden, unusable, taken):
+            continue
+        if t.hours:
+            return i, Plan(t.planter, t.field, left, False, False, t.interrupt, t.glitter,
+                           now + left * 3600)
+        return i, Plan(t.planter, t.field, traits(t.planter, t.field)[2], False, True,
+                       t.interrupt, t.glitter)
+    return None
+
+
+def clashes(cfg: PlanterSettings) -> list[str]:
+    """What can't go as a schedule by the clock says, in words for the player."""
+    if cfg.mode != "manual" or not cfg.follow_clock:
+        return []
+    tracks = [(i, t) for i, c in enumerate(cfg.cycles[:CYCLES]) for t in c.tracks
+              if cfg.allowed_planters.get(t.planter)]
+    out = []
+    for nth, (row, a) in enumerate(tracks):
+        for other, b in tracks[nth + 1:]:
+            if (b.start - a.start) % DAY >= track_hours(a) \
+                    and (a.start - b.start) % DAY >= track_hours(b):
+                continue
+            if row == other:
+                out.append(f"Cycle {row + 1}: {pair(a.planter, a.field)} and "
+                           f"{pair(b.planter, b.field)} overlap.")
+            elif a.planter == b.planter or a.field == b.field:
+                same = f"the {a.planter} planter" if a.planter == b.planter else a.field
+                out.append(f"Cycles {row + 1} and {other + 1} both want {same} at the same time.")
+    return out
 
 
 @dataclass
@@ -315,13 +396,17 @@ def forecast(cfg: PlanterSettings, garden: Garden, levels: dict[str, float], now
             if garden.cycles[i]:
                 continue
             if cfg.mode == "manual":
-                found = next_track(cfg, i, at[i], garden)
+                found = clock_track(cfg, i, clock, garden) if cfg.follow_clock \
+                    else next_track(cfg, i, at[i], garden)
                 if found:
                     at[i], plan = found[0] + 1, found[1]
             else:
                 plan = found = choose(cfg, garden, levels, here=here)
             if found:
-                garden.put(i, plan.planted(clock), cfg.harvest == "auto")
+                planted = plan.planted(clock)
+                if planted.glitter:
+                    planted.sprinkled(clock)
+                garden.put(i, planted, cfg.mode == "auto" and cfg.harvest == "auto")
                 show(i, garden.cycles[i], t)
         for n, line in course.items():
             line.append(levels.get(n, 0.0))

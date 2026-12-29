@@ -110,6 +110,27 @@ QUESTS: dict[str, dict[str, str]] = {
     "honey_bee": {"honey hunt": "collect any"},
 }
 
+# The Black Bear's line of one-time quests, which goes before those above (the wiki,
+# Dec 28). Their titles don't say whose they are. Without numbers ("Pollen Fetcher 5"),
+# since _plain drops those; what each asks comes from the words of its bars.
+STORY_QUESTS = frozenset("""
+sunflower start, dandelion deed, pollen fetcher, red request, into the blue, variety fetcher,
+bamboo boogie, cobweb sweeper, leisure loot, white pollen wrangler, pineapple picking,
+weed wacker, red blue gold, colorless collection, spirit of springtime, lucky landscaping,
+azure adventure, pink pineapples, blue mushrooms, rojo-a-go-go, pumpkin plower,
+bouncing around biomes, blue pineapples, rose request, search for the white clover,
+stomping grounds, collecting cliffside, mountain meandering, quest of legends, high altitude,
+blissfully blue, rouge round-up, white as snow, solo on the stump, colorful craving,
+pumpkins please, smorgasbord, white clover redux, strawberry field forever, tasting the sky,
+whispy and crispy, walk through the woods, get red-y, one stop on the tip top, pretty pumpkins,
+black bear why, bee a star, bamboo boogie bamboo boogaloo, rocky red mountain,
+can t without ants, the bee zone, bubble trouble, sweet and sour, rare red clover,
+low tier treck, okey-pokey, capsaicin collector, mountain mix, you blue it, getting stumped,
+all-whitey then, red delicacy, boss battles, myth in the making
+""".replace("\n", " ").strip().split(", "))
+# Whose quests we do but can't hand in: one-time quests of givers without a known path.
+OTHERS = "others"
+
 # How the Brown Bear shortens fields: "Brown Bear: Sun-Rose-Spide-Pump".
 SHORT_FIELDS: dict[str, str] = {
     "sun": "sunflower", "sunf": "sunflower", "dand": "dandelion", "mush": "mushroom",
@@ -167,6 +188,11 @@ class Quest:
     name: str
     objectives: list[Objective] = field(default_factory=list)
     extra: bool = False         # an event's, next to the one the giver always has
+    hand_in: str = ""           # who it goes to, if it's done and one of OTHERS
+
+    @property
+    def one_time(self) -> bool:
+        return self.giver == OTHERS or self.giver == "black_bear" and self.name in STORY_QUESTS
 
     @property
     def finished(self) -> bool:
@@ -186,21 +212,27 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^a-z\- ]", " ", (text or "").lower()).split())
 
 
-def read_title(text: str) -> tuple[str, str] | None:
+def read_title(text: str, others: bool = False) -> tuple[str, str] | None:
     """(giver, quest) for "Polar Bear: Aromatic Pie", read by OCR and so with a
-    letter wrong here and there. None for a quest of someone else."""
+    letter wrong here and there. None for a quest of someone else, or with ``others``
+    whatever it says."""
     text = " ".join((text or "").split())
     if not text:
         return None
     if SequenceMatcher(None, "honey hunt", _plain(text)[-10:]).ratio() > 0.8:
         return "honey_bee", "honey hunt"
+    story = get_close_matches(_plain(text), STORY_QUESTS, n=1, cutoff=0.87)
+    if story:
+        return "black_bear", story[0]
     # Two words for who gives it, whether or not the colon was read.
     words = re.sub(r"[:;.,]", " ", text).split()
     who = _plain(" ".join(words[:2]))
     known = {g.replace("_", " "): g for g in GIVERS}
     near = get_close_matches(who, known, n=1, cutoff=0.75)
     if not near:
-        return None
+        # With its numbers: nobody tells us when "Part 2" follows, so it needs its own name.
+        name = " ".join(re.sub(r"[^a-z0-9\- ]", " ", text.lower()).split())
+        return (OTHERS, name) if others and len(name) > 3 else None
     giver, rest = known[near[0]], _plain(" ".join(words[2:]))
     names = QUESTS.get(giver, {})
     quest = get_close_matches(rest, names, n=1, cutoff=0.7)
@@ -315,6 +347,12 @@ def says_complete(text: str) -> bool:
     Challenges"."""
     return not re.search(r"\d", text or "") and from_words(text).do == "unknown" \
         and bool(re.search(r"(?i)\b(completed?|finished|done|return|talk)\b", text or ""))
+
+
+def hand_in(text: str) -> str:
+    """"Black Bear" of "Collect 250,000,000 Blue Pollen. Complete! Talk to Black Bear."."""
+    who = re.search(r"(?i)\btalk to (?:the )?([a-z][a-z \-]*[a-z])", " ".join((text or "").split()))
+    return who[1].title() if who else ""
 
 
 def digits(text: str) -> str:
