@@ -120,6 +120,7 @@ class GatherTrip:
             raise LeaveField("disconnected")
         if self.recorder is not None:
             self.recorder.offer(frame, self.slot.name, now)
+        g.field_boost.in_field(self.slot.name, frame)
         buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
         if buffs is not None:
             self.haste.append(int(getattr(buffs, "haste", 0)))
@@ -408,7 +409,7 @@ class GatherTask(Task):
             return
         try:
             boosted = (game.boosted_field == slot.name
-                       and game.control.now() < game.boost_until)
+                       and game.control.now() < game.boost_until) or game.field_boost.on(slot.name)
             rec = TripRecord(
                 field=slot.name, pattern=f"ai:{_style(game, slot)}", size=0.0, width=0,
                 seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,

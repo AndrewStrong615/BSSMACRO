@@ -196,11 +196,12 @@ class BoosterTask(TimedRouteTask):
 
     def wanted(self, game: "Game") -> bool:
         return (game.cfg.collect.field_boosters.get(self.item, False)
-                or self.key in game.quest_timers)
+                or self.key in game.quest_timers or game.field_boost.wants(self.item))
 
     def due(self, game: "Game") -> bool:
         """With staggered boosts not while the last one is still on (Revolution)."""
         if game.cfg.collect.stagger_boosts and self.key not in game.quest_timers \
+                and not game.field_boost.wants(self.item) \
                 and game.boosted_field and game.control.now() < game.boost_until:
             return False
         return super().due(game)
@@ -212,8 +213,12 @@ class BoosterTask(TimedRouteTask):
     def use(self, game: "Game") -> bool:
         c = game.cfg.collect
         used = take(game, self.item)
-        read = c.gather_boosted_field or c.stagger_boosts
+        keep = game.field_boost.field()     # Auto Field Boost stays with its own field
+        read = c.gather_boosted_field or c.stagger_boosts or keep
         boosted = self._read_boost(game) if read else None
+        if keep:
+            game.field_boost.used_booster(self.item, boosted)
+            return used or bool(boosted)
         if boosted and c.boost_fields and boosted not in c.boost_fields:
             log.info("The %s boosted %s, which isn't on the list: not gathering there.",
                      self.item, boosted)

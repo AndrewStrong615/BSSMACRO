@@ -231,6 +231,20 @@ class HotbarSlot:
 
 
 @dataclass
+class FieldBoostSettings:
+    """Auto Field Boost, which keeps the first field on the list boosted."""
+
+    enabled: bool = False
+    dice_slot: int = 0              # hotbar slot with your Field Dice (not Smooth or Loaded). 0: don't use any
+    glitter_slot: int = 0           # hotbar slot with your Glitter. 0: don't use any
+    use_booster: bool = False       # go to the free field booster for this field first, whenever it's ready
+    dice_limit: int = 50            # most dice in a day (0 = no limit)
+    glitter_limit: int = 5          # most glitter in a day (0 = no limit)
+    reboost_minutes: float = 12.5   # a boost lasts 15 minutes; add the next one this long after the last
+    stop_after_hours: float = 0.0   # no more boosts this long after you press Start (0 = keep going)
+
+
+@dataclass
 class BlenderSlot:
     item: str = "none"
     amount: int = 1                 # how many to blend at a time (5 minutes each)
@@ -469,6 +483,7 @@ class Config:
     convert: ConvertSettings = field(default_factory=ConvertSettings)
     hotbar: list[HotbarSlot] = field(default_factory=lambda: [
         HotbarSlot(slot=i) for i in range(2, 8)])
+    field_boost: FieldBoostSettings = field(default_factory=FieldBoostSettings)
     collect: CollectSettings = field(default_factory=CollectSettings)
     planters: PlanterSettings = field(default_factory=PlanterSettings)
     quests: QuestSettings = field(default_factory=QuestSettings)
@@ -547,6 +562,20 @@ class Config:
             if item.when not in HOTBAR_WHEN:
                 problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "
                                 f"not '{item.when}'.")
+        boost = self.field_boost
+        slots = [s for s in (boost.dice_slot, boost.glitter_slot) if s]
+        if boost.enabled:
+            if not slots and not boost.use_booster:
+                problems.append("Auto Field Boost needs a hotbar slot with Field Dice or "
+                                "Glitter, or the free booster.")
+            if any(not 1 <= s <= 7 for s in slots) or len(set(slots)) < len(slots) \
+                    or self.gather.sprinkler_slot in slots:
+                problems.append("Auto Field Boost needs hotbar slots of 1 to 7, one each for "
+                                "Field Dice and Glitter, and not the sprinkler's.")
+            if not 8 <= boost.reboost_minutes <= 15:
+                problems.append("Auto Field Boost adds a boost every 8 to 15 minutes.")
+            if min(boost.dice_limit, boost.glitter_limit, boost.stop_after_hours) < 0:
+                problems.append("Auto Field Boost's limits can't be below 0.")
         for name in self.collect.bug_skip:
             if name not in BUG_FIELDS:
                 problems.append(f"No bug to skip is called '{name}'.")
