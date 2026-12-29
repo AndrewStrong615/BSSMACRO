@@ -96,6 +96,8 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                      ("collect",), "mobs kill", art="beetle_s"),
         "boosters": Spec("Field boosters", "zap", "Use one, then gather in the boosted field",
                          ("collect",), art="field_dice"),
+        "fieldboost": Spec("Auto Field Boost", "sparkles", "Keep one field boosted. Uses your "
+                           "dice and glitter", ("field_boost",), "afb", art="glitter"),
         "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",),
                        art="jelly_beans"),
         "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",),

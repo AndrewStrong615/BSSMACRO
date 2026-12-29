@@ -103,6 +103,13 @@ FIELD_BOOSTERS: dict[str, int] = {
     "red field booster":   45 * 60,
     "mountain top booster": 45 * 60,
 }
+# The fields each of them may boost (nm_Boost). None boosts coconut and mountain top.
+BOOSTER_FIELDS: dict[str, tuple[str, ...]] = {
+    "blue field booster": ("pine tree", "bamboo", "blue flower", "stump"),
+    "red field booster": ("rose", "strawberry", "mushroom", "pepper"),
+    "mountain top booster": ("sunflower", "dandelion", "spider", "clover", "pineapple",
+                             "pumpkin", "cactus"),
+}
 
 # Other collectables with their own routes ("collect_<name>").
 EXTRA_COOLDOWNS: dict[str, int] = {

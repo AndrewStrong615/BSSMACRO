@@ -46,6 +46,7 @@ from .menus import prompt_shows
 from .questdata import Quest
 from .state import State
 from .stats import Stats
+from .tasks.fieldboost import FieldBoost
 from .tasks.system import use_due_items
 from .webhook import Webhook
 
@@ -170,6 +171,7 @@ class Game:
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
+        self.field_boost = FieldBoost(self)
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status
@@ -1033,6 +1035,7 @@ class Game:
             use_due_items(self, "making honey")
             self.control.sleep(1.0)
             frame = self.grab()
+            self.field_boost.at_hive(frame)
             pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
             self.stats.backpack = pct
             now_counter = vision.pollen_counter(frame)
@@ -1085,6 +1088,9 @@ class Game:
             use_due_items(self, "making honey")
             self.control.sleep(min(1.0, max(0.05, longest - (now - start))))
             frame, now = self.grab(), self.control.now()
+            if self.field_boost.at_hive(frame):     # as Natro. The balloon keeps what's in it.
+                why = "time for the next field boost"
+                break
             if messages.shown(frame, ("hiveballoon",), messages.BLUE):
                 why = "Balloon Blessing"
                 break
