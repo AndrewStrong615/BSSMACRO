@@ -444,11 +444,17 @@ class DiscordSettings:
     hourly_report: bool = True
     ping_user_id: str = ""
     send_screenshots: bool = True
-    critical_pings: bool = True
+    pings: dict[str, bool] = field(default_factory=lambda: {    # what to ping for
+        "disconnect": True, "failed rejoin": True, "too many errors": True,
+        "lost planter": False, "death": False})
     # Two-way bot (see bssmacro/discord_bot.py): control the macro from Discord.
     bot_token: str = ""
     bot_channel_id: str = ""
     bot_allowed_users: list[str] = field(default_factory=list)  # plus ping_user_id
+    # Channels the bot posts these in; everything else, and these without one, goes
+    # to the webhook, or to bot_channel_id if there's none.
+    reports_channel_id: str = ""
+    problems_channel_id: str = ""
 
 
 @dataclass
@@ -667,6 +673,10 @@ def _build(cls: type, data: dict[str, Any], where: str):
         if cls is HotbarSlot and key == "only_while_gathering":     # until Dec 28, 2026
             if "when" not in data:
                 obj.when = "in a field" if value else "any time"
+            continue
+        if cls is DiscordSettings and key == "critical_pings":      # until Dec 28, 2026
+            if not value and "pings" not in data:
+                obj.pings = dict.fromkeys(obj.pings, False)
             continue
         if cls is AIGatherSettings and key == "style" and value == "pattern":
             value = "smart"     # the old pattern-plus-detours style is gone

@@ -9,10 +9,8 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__, installed
-from .config import APP, DATA_DIR, PRESET_DIR, TEMPLATE_DIR, Config
-
-DEFAULT_PRESET = PRESET_DIR / "default.yaml"
+from . import __version__, installed, presets
+from .config import APP, DATA_DIR, TEMPLATE_DIR, Config
 
 
 def setup_logging(verbose: bool) -> None:
@@ -489,7 +487,7 @@ def cmd_init(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bssmacro",
                                      description="Bee Swarm Simulator macro")
-    parser.add_argument("--preset", default=str(DEFAULT_PRESET))
+    parser.add_argument("--preset", help="a preset file (the one picked in the window if left out)")
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="cmd")
 
@@ -592,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     if APP:
         installed.bring_settings()
         installed.first_files()
+    args.preset = args.preset or str(presets.current())
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,

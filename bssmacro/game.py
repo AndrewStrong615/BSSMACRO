@@ -180,9 +180,10 @@ class Game:
         log.info(text)
 
     def notify(self, title: str, text: str = "", level: str = "info",
-               screenshot: bool = False, ping: bool = False) -> None:
+               screenshot: bool = False, ping: str = "", kind: str = "") -> None:
+        """``ping``: which of ``discord.pings`` this is. ``kind``: see webhook.py."""
         image = self.grab() if screenshot else None
-        self.webhook.send(title, text, level, image, ping)
+        self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
 
     def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
         """Windows OCR of part of a frame ("" where it isn't available)."""

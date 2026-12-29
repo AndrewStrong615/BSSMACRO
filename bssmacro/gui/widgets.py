@@ -1268,6 +1268,40 @@ def ask(parent: QWidget, title: str, text: str, yes: str, no: str = "Cancel",
     return Dialog(parent, title, text, yes, no, danger).exec() == QDialog.DialogCode.Accepted
 
 
+class NameDialog(Dialog):
+    """Asks for a name until ``check`` takes it (it raises ValueError with what's wrong)."""
+
+    def __init__(self, parent: QWidget, title: str, name: str, yes: str,
+                 check: Callable[[str], object]):
+        super().__init__(parent, title, yes=yes, no="Cancel")
+        self.check = check
+        self.entry, self.wrong = Entry(name, 372), label("", "small", wrap=True)
+        self.entry.setAccessibleName("Name")
+        self.entry.selectAll()
+        self.entry.returnPressed.connect(self.accept)
+        self.inside.insertWidget(1, self.entry)
+        self.inside.insertWidget(2, self.wrong)
+        self.wrong.hide()
+        self.entry.setFocus()
+
+    def accept(self) -> None:
+        try:
+            self.check(self.entry.text())
+        except ValueError as exc:
+            self.entry.set_bad(True)
+            self.wrong.setText(str(exc))
+            self.wrong.show()
+            return
+        super().accept()
+
+
+def ask_name(parent: QWidget, title: str, name: str, yes: str,
+             check: Callable[[str], object]) -> str:
+    """"" when there's none after all."""
+    box = NameDialog(parent, title, name, yes, check)
+    return " ".join(box.entry.text().split()) if box.exec() == QDialog.DialogCode.Accepted else ""
+
+
 def tell(parent: QWidget, title: str, text: str) -> None:
     Dialog(parent, title, text).exec()
 

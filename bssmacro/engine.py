@@ -49,9 +49,15 @@ class Engine:
             self._attach_bot()
 
     def _attach_bot(self) -> None:
-        """Hook up the Discord bot, if set up, so it can drive this engine."""
         if self.dry_run:
             return
+        self.attach_discord()
+        self.history = shared_history()
+        self.attach_pages()
+
+    def attach_discord(self) -> None:
+        """Hook up the Discord bot, if set up, so it can drive this engine; also after its
+        settings change."""
         try:
             from .discord_bot import DiscordBot
 
@@ -60,8 +66,6 @@ class Engine:
                 self.bot.engine = self
         except Exception as exc:
             log.warning("Discord bot not started: %s", exc)
-        self.history = shared_history()
-        self.attach_pages()
 
     def attach_pages(self) -> None:
         """Hook up the web pages that show what the macro does; also after their settings
@@ -81,10 +85,9 @@ class Engine:
     def _make_game(self, cfg: Config, control: Control) -> Game:
         inp = create_input(cfg.character.key_delay, dry_run=self.dry_run)
         screen = Screen(cfg.capture.window_title, cfg.capture.backend)
-        webhook = Webhook(cfg.discord.webhook_url, cfg.discord.ping_user_id,
-                          cfg.discord.send_screenshots)
         return Game(cfg=cfg, inp=inp, screen=screen, control=control,
-                    state=State(), routes=RouteBook(), webhook=webhook)
+                    state=State(), routes=RouteBook(),
+                    webhook=Webhook.for_settings(cfg.discord))
 
     # ----------------------------------------------------------- control
     @property
@@ -174,7 +177,7 @@ class Engine:
         sched = Scheduler(game)
         errors = 0
         last_report = time.time()
-        game.notify("Macro started", game.stats.summary(), "good")
+        game.notify("Macro started", game.stats.summary(), "good", kind="report")
         try:
             while not game.focus_roblox():
                 game.notify("Waiting for Roblox", "Open Bee Swarm Simulator and click "
@@ -203,14 +206,14 @@ class Engine:
                     if errors >= self.MAX_ERRORS_IN_A_ROW:
                         game.notify("Macro stopped",
                                     f"{errors} errors in a row.", "bad",
-                                    ping=self.cfg.discord.critical_pings)
+                                    ping="too many errors")
                         break
                     game.inp.release_all()
                     game.reset_character()
                 if self.cfg.discord.hourly_report and time.time() - last_report >= 3600:
                     last_report = time.time()
-                    game.notify("Hourly report", game.stats.summary() + "\n\nThis hour:\n"
-                                + game.stats.hourly(), "info", screenshot=True)
+                    game.notify("Hourly report", game.stats.report(clear=True), "info",
+                                screenshot=True, kind="report")
         except StopRequested:
             log.info("Stopped by user")
         finally:
@@ -220,7 +223,8 @@ class Engine:
             # Saving or reporting can fail too (a full disk, no network): the
             # keys are already up, and the rest mustn't hide the first error.
             for last in (game.state.save,
-                         lambda: game.notify("Macro stopped", game.stats.summary(), "warn"),
+                         lambda: game.notify("Macro stopped", game.stats.summary(), "warn",
+                                             kind="report"),
                          lambda: self._emit("Stopped")):
                 try:
                     last()

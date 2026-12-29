@@ -18,7 +18,8 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from copy import deepcopy
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRect, QRectF, Qt, QTimer, Signal
@@ -32,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__
+from .. import __version__, presets
 from ..config import APP, Config
 from ..engine import Engine
 from ..hotkeys import start_hotkeys
@@ -55,7 +56,7 @@ from .pages import (
     _hm,
 )
 from .planters import PlantersPage
-
+from .presets import PresetsPage
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,8 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                               ("dashboard",), "live view"),
         },
         "The program": {
+            "presets": Spec("Presets", "layers", "Save, switch and share setups", (),
+                            "import export copy profile"),
             "hotkeys": Spec("Hotkeys", "command", "Start, pause and stop",
                             ("hotkeys",)),
             "log": Spec("Log", "terminal", "Everything it did"),
@@ -486,6 +489,7 @@ class App:
         self.small = False
         self.fresh = not self.preset.exists()       # nobody has set anything up yet
         self.watched = replace(self.cfg.dashboard)  # what the web pages were set up with
+        self.discord = deepcopy(self.cfg.discord)   # and the bot
         self.handler = QueueHandler(self.log_q)
         logging.getLogger().addHandler(self.handler)
         self.calls = Calls()
@@ -535,7 +539,14 @@ class App:
         side.setFixedWidth(228)
         self.version = W.label(f"v{__version__}", "small")
         self.saved = W.label("", "small")
-        W.column(side, Brand(), 12, self.search, 14, self.nav, None,
+        self.switcher = W.Select("", [], 204)
+        self.switcher.setAccessibleName("Preset")
+        self.switcher.changed.connect(
+            lambda name: self.use_preset(self.preset.with_name(name)))
+        self.switch = QWidget()
+        W.column(self.switch, W.label("Preset", "small"), self.switcher, gap=4)
+        self.show_presets()
+        W.column(side, Brand(), 12, self.search, 14, self.nav, None, self.switch, 8,
                  W.row(None, self.version, None, self.saved, margins=(6, 6, 6, 4)),
                  margins=(12, 14, 12, 0))
         return side
@@ -588,7 +599,7 @@ class App:
     def page(self, key: str) -> Page:
         if key not in self.pages:
             own = {"home": HomePage, "gather": GatherPage, "planters": PlantersPage,
-                   "log": LogPage, "setup": SetupPage}
+                   "log": LogPage, "setup": SetupPage, "presets": PresetsPage}
             kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage,
                      "quests": QuestsPage, "dashboard": LivePage}
             page = (own[key](self) if key in own
@@ -613,6 +624,49 @@ class App:
             self.forget(key)
         self.mark_dirty()
         return True
+
+    def show_presets(self) -> None:
+        """The switcher in the sidebar, for who has more than one."""
+        found = presets.files(self.preset.parent)
+        self.switcher.options = [(p.name, presets.title(p)) for p in found]
+        self.switcher.set_value(self.preset.name)
+        self.switch.setVisible(len(found) > 1)
+
+    def use_preset(self, path: Path) -> bool:
+        """Switch to another preset. What's about the player and this PC stays."""
+        ok = path != self.preset and self._switch(path)
+        self.show_presets()
+        return ok
+
+    def _switch(self, path: Path) -> bool:
+        if self.engine is not None and self.engine.running:
+            self.toast.put("Stop the macro first, then switch.")
+            return False
+        if not self.save():                 # what was typed belongs to the old one
+            return False
+        try:
+            new = presets.keep_own(Config.load(path), self.cfg)
+        except Exception as exc:            # edited by hand, or cut short
+            logging.getLogger(__name__).warning("Can't read %s: %s", path, exc)
+            W.tell(self.window, "That preset can't be read", "Its file is damaged. Nothing "
+                   "was changed.")
+            return False
+        for f in fields(Config):            # the engine has this same object
+            setattr(self.cfg, f.name, getattr(new, f.name))
+        self.keep_preset(path)
+        self._saved()
+        here = self.current
+        for key in list(self.pages):
+            self.forget(key)
+        self.show(here)
+        self.toast.put(f"Now using {presets.title(path)}")
+        return True
+
+    def keep_preset(self, path: Path) -> None:
+        """This file is the one in use, also the next time it opens."""
+        self.preset = path
+        presets.set_current(path)
+        self.show_presets()
 
     def end_setup(self) -> None:
         self.fresh = False
@@ -735,6 +789,9 @@ class App:
         if self.engine is not None and self.watched != self.cfg.dashboard:
             self.watched = replace(self.cfg.dashboard)
             self.engine.attach_pages()
+        if self.engine is not None and self.discord != self.cfg.discord:
+            self.discord = deepcopy(self.cfg.discord)
+            self.engine.attach_discord()
 
     def save(self) -> bool:
         if not self.commit():

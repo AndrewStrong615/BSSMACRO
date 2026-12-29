@@ -232,7 +232,7 @@ class PlanterTask(Task):
                         p.field, TRIES)
             game.notify("Failed to harvest a planter", f"{p.planter} in {p.field}, {TRIES} trips. "
                         "Forgetting it; pick it up yourself if it's still there.", "bad",
-                        screenshot=True)
+                        screenshot=True, ping="lost planter")
         if result not in ("growing", "unreadable"):
             garden.cycles[i] = None
         self.failed.pop(i, None)
