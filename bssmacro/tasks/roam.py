@@ -1810,7 +1810,12 @@ class Roamer:
     def _petal_wanted(self) -> str | None:
         """The colour of the petals a quest counts in this field, "" if any will do, None
         without one."""
-        asks = [ask for quest in getattr(self.game, "quests", None) or () for ask in quest.left("petals")]
+        from .quests import in_order
+        quests = getattr(self.game, "quests", None)
+        have = in_order(self.game, quests) if quests else []
+        if any(ask.tokens and ask.do == "collect" for quest in have for ask in quest.left_in(self.field)):
+            return None         # other tokens for a quest: petals come after those (field_wanted)
+        asks = [ask for quest in have for ask in quest.left("petals")]
         if asks:
             return next((ask.tokens.removesuffix("petal").strip() for ask in asks
                          if ask.what == self.field or ask.what not in constants.FIELDS), None)

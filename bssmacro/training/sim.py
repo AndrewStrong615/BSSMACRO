@@ -45,6 +45,7 @@ from ..core.input import FakeInput
 from ..core.routes import RouteBook
 from ..core.screen import FakeScreen
 from ..core.tokens import LASTS, LASTS_ELSE, Token, TokenDetector, priorities_for
+from ..questdata import Objective, Quest
 
 log = logging.getLogger(__name__)
 
@@ -737,7 +738,13 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
                     state=State(Path(tmp) / "state.json", clock=pretend.now),
                     routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
         if world.quest:
+            # As the quest log leaves it: live, Dec 29, a slip in reading it ended every trip.
             game.quest_tokens = frozenset({world.quest})
+            cfg.quests.bucko_bee = True
+            petals = world.quest.endswith("petal")
+            game.quests = {"bucko_bee": Quest("bucko_bee", "petals" if petals else "tokens", [
+                Objective("petals", world.quest.split()[0], tokens=world.quest) if petals
+                else Objective("collect", "any", tokens=world.quest)])}
         game.go_to_field = lambda *_a, **_k: True
         game.place_sprinklers = lambda *_a, **_k: None
         game.return_to_hive = go_home
@@ -761,6 +768,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
                 _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
                 _patched(blooms, find_blooms=signs), \
                 _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
+                      QUEST_MINUTES=0, TOKEN_MINUTES=0, LAST_TOKEN_MINUTES=0,     # trips as long as asked
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)

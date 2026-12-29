@@ -325,12 +325,14 @@ def test_what_a_quest_counts_comes_first():
     assert r._priority("bomb") >= 150 and r._priority("petal") == 80
 
 
-def test_only_blooms_a_quest_counts_are_gone_for():
+def test_only_blooms_a_quest_counts_are_gone_for(make_game):
     from types import SimpleNamespace
 
     from bssmacro.questdata import Objective, Quest
 
-    r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset({"blue petal"}), quests=None), field="rose")
+    game = make_game()          # a real one: live, Dec 29, its quests weren't what a pretend one had
+    game.cfg.quests.bucko_bee, game.quest_tokens = True, frozenset({"blue petal"})
+    r = SimpleNamespace(game=game, field="rose")
     for name in "_petal_wanted", "_petals_of", "_counts":
         setattr(r, name, getattr(Roamer, name).__get__(r))
 
@@ -342,12 +344,25 @@ def test_only_blooms_a_quest_counts_are_gone_for():
         > worth(58, 113, leaves=((58, 0.5), (113, 0.1))) > 0
     # Petals of Clover don't count in Rose, but blue ones of any field do.
     clover = Objective("petals", "clover", tokens="blue petal")
-    r.game.quests = [Quest("bucko_bee", "petals", [clover])]
+    game.quests = {"bucko_bee": Quest("bucko_bee", "petals", [clover])}
     assert r._petal_wanted() is None
     r.field = "clover"
     assert r._petal_wanted() == "blue"
     r.field, clover.what = "rose", "blue"
     assert r._petal_wanted() == "blue"
+    # Not while a quest counts other tokens here, nor for a quest we don't do.
+    boosts = Objective("collect", "any", tokens="blue boost")
+    game.quests["polar_bear"] = Quest("polar_bear", "booster", [boosts])
+    game.cfg.quests.polar_bear = True
+    assert r._petal_wanted() is None
+    boosts.done = True
+    assert r._petal_wanted() == "blue"
+    del game.quests["polar_bear"]
+    # The quest that ran when it crashed live asks for no petals at all.
+    game.quests["bucko_bee"] = Quest("bucko_bee", "abilities", [Objective("collect", "any", tokens="ability")])
+    game.quest_tokens = frozenset({"ability"})
+    assert r._petal_wanted() is None
+    game.quests["bucko_bee"] = Quest("bucko_bee", "petals", [clover])
     clover.done = True
     r.game.quest_tokens = frozenset()
     assert r._petal_wanted() is None
