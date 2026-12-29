@@ -194,6 +194,11 @@ class BoosterTask(TimedRouteTask):
     cooldowns = constants.FIELD_BOOSTERS
     MISSED_AGAIN = 20 * 60          # Natro comes back this soon after a miss
 
+    def enabled(self, game: "Game") -> bool:
+        return super().enabled(game) and (
+            self.item != "mountain top booster"
+            or constants.is_open("mountain top", game.cfg.character.hive_bees))
+
     def wanted(self, game: "Game") -> bool:
         return (game.cfg.collect.field_boosters.get(self.item, False)
                 or self.key in game.quest_timers or game.field_boost.wants(self.item))
@@ -222,6 +227,9 @@ class BoosterTask(TimedRouteTask):
         if boosted and c.boost_fields and boosted not in c.boost_fields:
             log.info("The %s boosted %s, which isn't on the list: not gathering there.",
                      self.item, boosted)
+        elif boosted and not constants.is_open(boosted, game.cfg.character.hive_bees):
+            log.info("The %s boosted %s, which needs %d bees: not gathering there.", self.item,
+                     boosted, constants.FIELDS[boosted]["zone"])
         elif boosted and constants.goes_home_by(boosted, "walk") == "reset":
             # Going home from there costs the bag, so a full boosted one is lost.
             log.info("The %s boosted %s: not gathering there, the way home empties the bag.",

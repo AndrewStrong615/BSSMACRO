@@ -182,7 +182,14 @@ class Game:
     def notify(self, title: str, text: str = "", level: str = "info",
                screenshot: bool = False, ping: str = "", kind: str = "") -> None:
         """``ping``: which of ``discord.pings`` this is. ``kind``: see webhook.py."""
-        image = self.grab() if screenshot else None
+        image = None
+        if screenshot and self.webhook.enabled:
+            # With the game closed there'd be the desktop in its place, and what's open there.
+            try:
+                image = self.grab() if self.screen.locate() else None
+            except Exception as exc:    # noqa: BLE001 - the words still help
+                log.debug("No picture for “%s”: %s", title, exc)
+            image = image if image is not None and image.size else None
         self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
 
     def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
@@ -309,6 +316,7 @@ class Game:
             return False
         ok = self.screen.activate()
         self.control.sleep(0.3)
+        self.screen.locate()        # it had no size while it was minimized
         self.park_mouse()
         self.inp.click()
         self.control.sleep(0.2)

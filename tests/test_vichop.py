@@ -263,6 +263,18 @@ def test_next_server_when_someone_else_killed_it_or_no_hive_is_free(world):
     assert not w.trips and sorted(w.joined[:2]) == ["1", "2"]
 
 
+def test_a_server_that_doesnt_let_us_in_still_costs_our_hive(world, monkeypatch):
+    """It went on without one, and every trip after that ended nowhere."""
+    w = world({}, servers=1)
+    monkeypatch.setattr(hopping, "fetch_public_servers", lambda order, cursor: (
+        [{"id": str(n), "playing": 1, "maxPlayers": 6} for n in (1, 2)], ""))
+    tries = []
+    monkeypatch.setattr(w.game, "join_server", lambda server, seconds: (
+        tries.append(server), len(tries) > 1 and w.join(server, seconds))[1])
+    vichop.VicHopTask().run(w.game)
+    assert len(tries) == 2 and w.claimed == [tries[1]]
+
+
 def test_goes_back_in_after_dying(world):
     w = world({"0": "pepper"}, servers=0, lives=60)
     w.kills_us = True

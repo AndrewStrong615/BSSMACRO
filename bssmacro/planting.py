@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 
 from .config import GatherSettings, PlanterSettings, PlanterTrack
 from .core.nectar import drained
@@ -94,9 +94,18 @@ class Garden:
     @classmethod
     def load(cls, data: dict | None) -> Garden:
         data = data or {}
+        known = {f.name for f in fields(Planted)}
         out = cls(last_field=dict(data.get("last_field", {})))
         for i, p in enumerate(data.get("cycles", [])[:CYCLES]):
-            out.cycles[i] = Planted(**p) if p else None
+            if not p:
+                continue
+            # Noted by another version: what it doesn't know mustn't lose the planter.
+            try:
+                planted = Planted(**{k: v for k, v in p.items() if k in known})
+            except TypeError:
+                continue
+            if any(row[0] == planted.planter for row in FIELD_PLANTERS.get(planted.field, ())):
+                out.cycles[i] = planted
         return out
 
     def dump(self) -> dict:

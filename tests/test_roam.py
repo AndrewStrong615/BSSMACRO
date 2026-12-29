@@ -7,7 +7,7 @@ from collections import deque
 import numpy as np
 import pytest
 
-from bssmacro.config import Config
+from bssmacro.config import Config, FieldSlot
 from bssmacro.core import vision
 from bssmacro.core.fieldmap import HALF, FieldMap, _planes
 from bssmacro.core.groundmosaic import GroundMosaic
@@ -16,6 +16,8 @@ from bssmacro.tasks.gather import GatherTrip, LeaveField
 from bssmacro.tasks.flying import Flyer
 from bssmacro.tasks.roam import Roamer, TokenMemory
 from bssmacro.training import sim
+
+from .conftest import bare_game
 
 pytest.importorskip("cv2")
 
@@ -311,14 +313,8 @@ def test_balloons_over_the_flowers_arent_the_hive():
 def test_what_a_quest_counts_comes_first():
     """andrew, Dec 26: bombs or boost tokens, while a quest asks for them, and the usual
     order after that. For petals see test_a_petal_quest_knows_nothing_but_blooms."""
-    from types import SimpleNamespace
-
-    r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset()), now=lambda: 0.0,
-                        prio={"petal": 80, "bloom": 70, "bomb": 60, "token link": 150, "honey": 5},
-                        buffs=SimpleNamespace(enough=lambda kind, now: False), passed=set(),
-                        trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0, memory=TokenMemory(),
-                        tours=SimpleNamespace(worth=float))
-    r._priority = Roamer._priority.__get__(r)
+    r = _walker([0.0])
+    r.prio = {"petal": 80, "bloom": 70, "bomb": 60, "token link": 150, "honey": 5}
     usual = {kind: r._priority(kind) for kind in r.prio}
     assert usual == r.prio
     r.game.quest_tokens = frozenset({"bomb"})
@@ -332,9 +328,7 @@ def test_only_blooms_a_quest_counts_are_gone_for(make_game):
 
     game = make_game()          # a real one: live, Dec 29, its quests weren't what a pretend one had
     game.cfg.quests.bucko_bee, game.quest_tokens = True, frozenset({"blue petal"})
-    r = SimpleNamespace(game=game, field="rose")
-    for name in "_petal_wanted", "_petals_of", "_counts":
-        setattr(r, name, getattr(Roamer, name).__get__(r))
+    r = Roamer(game, GatherTrip(game, FieldSlot("rose")), "rose", None, looker=object(), eyes=object())
 
     def worth(*hues, leaves=()):
         return r._petals_of(SimpleNamespace(hues=hues, leaves=leaves))
@@ -618,11 +612,8 @@ def test_a_close_camera_shows_as_many_flowers():
 
 def test_a_ring_past_the_edge_isnt_run_after():
     # Live the yellow peppers beside pepper passed for orange rings, again and again.
-    from types import SimpleNamespace
-
-    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
-                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
-    r = Roamer(game, SimpleNamespace(), "pepper", None, looker=object(), eyes=object())
+    game = bare_game(lambda: 10.0)
+    r = Roamer(game, GatherTrip(game, FieldSlot("pepper")), "pepper", None, looker=object(), eyes=object())
     seen(field_frame(-30, 30, 30, -30), m=r.map)
     assert r._in_reach(0.0, 10.0) and r._in_reach(28.0, 0.0)
     assert not r._in_reach(45.0, 0.0)
@@ -654,11 +645,8 @@ def test_on_stump_it_steps_onto_the_rim_for_a_ring():
 
 
 def test_not_knowing_its_place_it_goes_back_to_where_it_did():
-    from types import SimpleNamespace
-
-    game = SimpleNamespace(cfg=Config(), inp=None, control=SimpleNamespace(now=lambda: 10.0),
-                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=33.0, speed=None))
-    r = Roamer(game, SimpleNamespace(), "mushroom", None, looker=object(), eyes=object())
+    game = bare_game(lambda: 10.0)
+    r = Roamer(game, GatherTrip(game, FieldSlot("mushroom")), "mushroom", None, looker=object(), eyes=object())
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at, r.heading = (0.0, 0.0), 0.0, (0, 0)
     r.clear, r.dim = [(-10.0, 20.0), (20.0, 4.0), (1.0, 1.0), (14.0, -14.0)], [(14.0, -14.0)]
@@ -734,7 +722,7 @@ def test_going_back_to_the_start_follows_the_map():
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
     r.came, r.arrive, r.home = [], None, (0.0, 0.0)
-    r.mover = SimpleNamespace(offset=(10.0, -20.0))
+    r.mover.offset = (10.0, -20.0)
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             is_safe=lambda x, z: True, avoiding=False)
 
@@ -784,7 +772,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
     r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.map, r.dash = m, False
-    r.mover = SimpleNamespace(offset=(30.0, -20.0))
+    r.mover.offset = (30.0, -20.0)
 
     def step():
         clock[0] += 0.1
@@ -927,17 +915,14 @@ def test_jumps_on_the_way_back_to_a_landing_beside_the_field():
 
 
 def test_the_crab_is_only_dodged_when_asked():
-    from types import SimpleNamespace
-
     from bssmacro.config import Config
 
     def on(field, ask):
         cfg = Config()
         assert cfg.ai.dodge_crab is False
         cfg.ai.dodge_crab = ask
-        game = SimpleNamespace(cfg=cfg, inp=None, control=SimpleNamespace(now=lambda: 0.0),
-                               mover=SimpleNamespace(offset=(0.0, 0.0)))
-        r = Roamer(game, SimpleNamespace(), field, None, looker=object(), eyes=object())
+        game = bare_game(cfg=cfg)
+        r = Roamer(game, GatherTrip(game, FieldSlot(field)), field, None, looker=object(), eyes=object())
         return r.crabby, r.map.margin
 
     assert on("coconut", False) == (False, 2)
@@ -1142,14 +1127,8 @@ def test_no_flowers_under_a_mushroom_cap_doesnt_end_the_trip_so_soon():
 
 def _walker(clock, field="mushroom", walkspeed=33.0):
     """A walker on a wide open field whose clock and steps we set by hand."""
-    from types import SimpleNamespace
-
-    from bssmacro.config import Config
-
-    keys = SimpleNamespace(keys_down=lambda k: None, keys_up=lambda k: None)
-    game = SimpleNamespace(cfg=Config(), inp=keys, control=SimpleNamespace(now=lambda: clock[0]),
-                           mover=SimpleNamespace(offset=(0.0, 0.0), walkspeed=walkspeed, speed=None))
-    r = Roamer(game, SimpleNamespace(aimless=0.0, idle=0.0, stayed=0.0), field, None, looker=object(), eyes=object())
+    game = bare_game(lambda: clock[0], walkspeed=walkspeed)
+    r = Roamer(game, GatherTrip(game, FieldSlot(field)), field, None, looker=object(), eyes=object())
     seen(field_frame(-60, 60, 60, -60), m=r.map)
     r.start, r.tracked_at = (0.0, 0.0), 0.0
     return r
@@ -1203,7 +1182,6 @@ def test_walking_in_from_beside_the_field_is_no_step_off_it(caplog):
 
     caplog.set_level("INFO")
     r = _walker([0.0])
-    r.game.stats = SimpleNamespace(add=lambda what: None)
     r.counters = SimpleNamespace(trips=0)
     grass, flowers = vision.OFF_FIELD_SCORE + 1, 0.0
 

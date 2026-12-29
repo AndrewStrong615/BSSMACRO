@@ -17,7 +17,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QWidget
 
-from .. import constants
+from .. import constants, experimental
 from ..config import AI_STYLES, BUG_FIELDS, HOTBAR_WHEN, STICKER_STACK
 from ..words import nice
 from . import theme as T
@@ -514,14 +514,16 @@ class Form:
         if tiles:
             box.addWidget(self._tiles(
                 {n: getattr(obj, n) for n in tiles},
-                lambda n, on: setattr(obj, n, on), lambda n: label_for(n).title(), "{}"))
+                lambda n, on: setattr(obj, n, on), lambda n: label_for(n).title(), "{}",
+                {n for n in tiles if experimental.is_new(type(obj), n)}))
         card = None
         for name in (n for n in names if n not in tiles):
             tp, value = hints[name], getattr(obj, name)
             origin = get_origin(tp)
             wide = None
             if origin is dict and value and all(isinstance(v, bool) for v in value.values()):
-                wide = self._tiles(value, value.__setitem__, nice, name + ".{}")
+                wide = self._tiles(value, value.__setitem__, nice, name + ".{}",
+                                   {k for k in value if experimental.is_new(type(obj), name, k)})
             elif origin is dict:
                 wide = self._numbers(value, name)
             elif origin is list and dataclasses.is_dataclass(get_args(tp)[0]):
@@ -568,7 +570,10 @@ class Form:
 
     def _row(self, obj, name: str, tp, value) -> QWidget:
         holder = QWidget()
-        text = W.column(None, W.label(label_for(name, type(obj)), "strong"), gap=1)
+        head = W.label(label_for(name, type(obj)), "strong")
+        if experimental.is_new(type(obj), name):
+            head = W.row(None, head, W.tag(experimental.TAG, experimental.NOTE), None, gap=8)
+        text = W.column(None, head, gap=1)
         desc = help_for(type(obj), name)
         if desc:
             text.addWidget(W.label(desc, "small", wrap=True))
@@ -634,9 +639,13 @@ class Form:
         return w
 
     def _tiles(self, values: dict[str, bool], put: Callable[[str, bool], None],
-               text: Callable[[str], str], key: str) -> QWidget:
+               text: Callable[[str], str], key: str, new: set[str] = frozenset()) -> QWidget:
         pictured = all(k in ART for k in values)
-        tiles = {k: W.Tile(text(k), v, ART[k] if pictured else "") for k, v in values.items()}
+        tiles = {k: W.Tile(text(k), v, ART[k] if pictured else "",
+                           experimental.TAG if k in new else "", bool(new))
+                 for k, v in values.items()}
+        for k in new:
+            tiles[k].setToolTip(experimental.NOTE)
         for k, t in tiles.items():
             t.changed.connect(self.on_change)
             self.rows[key.format(k)] = t

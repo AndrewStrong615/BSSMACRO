@@ -111,6 +111,14 @@ def label(text: str = "", role: str = "body", wrap: bool = False) -> QLabel:
     return lbl
 
 
+def tag(text: str, why: str = "") -> QLabel:
+    """A word in a small frame, behind a name."""
+    lbl = label(text, "tag")
+    lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+    lbl.setToolTip(why)
+    return lbl
+
+
 def set_role(lbl: QLabel, role: str) -> None:
     if lbl.property("role") != role:
         lbl.setProperty("role", role)
@@ -446,11 +454,13 @@ class Tile(Press):
 
     changed = Signal(bool)
 
-    def __init__(self, text: str, on: bool = False, art: str = "", note: str = ""):
-        """``art`` is a picture in ``web/game``."""
+    def __init__(self, text: str, on: bool = False, art: str = "", note: str = "",
+                 tall: bool = False):
+        """``art`` is a picture in ``web/game``. ``tall``: as high as one with a note."""
         super().__init__()
         self.setText(text)
-        self.art, self.note = art, note
+        self.art, self.note, self.tall = art, note, tall or bool(note)
+        self.setAccessibleDescription(note)
         self.setCheckable(True)
         self.setChecked(bool(on))
         self.lit = Glide(self, float(bool(on)))
@@ -463,7 +473,7 @@ class Tile(Press):
     set_value = QAbstractButton.setChecked
 
     def sizeHint(self) -> QSize:
-        return QSize(200, 54 if self.note else 48 if self.art else 44)
+        return QSize(200, 54 if self.tall else 48 if self.art else 44)
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, _painter(self), self.lit.at
@@ -507,10 +517,12 @@ class Door(Press):
     """Leads to a page: its picture (or icon), its name, and what's on there or what it's for."""
 
     def __init__(self, text: str, icon: str, note: str, on: bool = False, small: bool = False,
-                 art: str = ""):
+                 art: str = "", tag: str = ""):
         super().__init__()
         self.setText(text)
         self.icon_name, self.note, self.on, self.small = icon, note, on, small
+        self.tag = tag
+        self.setToolTip(tag)
         self.art = art
         self.setAccessibleDescription(note)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -552,6 +564,16 @@ class Door(Press):
             p.setPen(QColor(ink))
             p.drawText(QRectF(left, up, room, h), Qt.AlignmentFlag.AlignVCenter,
                        QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight, room))
+        if self.tag:
+            f, after = T.font(11, 600), QFontMetrics(T.font(13, 600)).horizontalAdvance(self.text())
+            wide = QFontMetrics(f).horizontalAdvance(self.tag) + 14
+            if after + 8 + wide <= room:            # else the tooltip has it
+                pill = QRectF(left + after + 8, h / 2 - 9 - 8.5, wide, 17)
+                p.setFont(f)
+                p.setPen(QPen(QColor(c.warn), 1))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawRoundedRect(pill, 7, 7)
+                p.drawText(pill, Qt.AlignmentFlag.AlignCenter, self.tag)
         T.draw_icon(p, "chevron-right", QRectF(self.width() - 28, h / 2 - 8, 16, 16),
                     T.mix(c.muted, c.text, self.hover.at), 2)
         _focus_ring(p, self, 11)
