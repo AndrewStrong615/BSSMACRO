@@ -298,10 +298,11 @@ def test_a_petal_quest_knows_nothing_but_blooms(monkeypatch):
     monkeypatch.setattr(Roamer, "_tokens", lambda self, *a: (tokens.append(1), seen(self, *a)))
     cfg = Config()
     cfg.ai.hive_color = "blue"
-    s = sim.run_trip("pine tree", cfg, sim.World.live(blooms=6.0, quest="blue petal", precise=False), 1.0, 3)
+    s = sim.run_trip("pine tree", cfg, sim.World.live(blooms=12.0, quest="blue petal", counting=.8,
+                                                         precise=False), 1.0, 2)
     assert not s.lost and not s.left
     assert not tokens and {type(goal).__name__ for _one, goal in goals} <= {"Flower", "NoneType"}
-    assert s.popped >= 3 and s.petals_counted >= 2
+    assert s.popped >= 5 and s.petals_counted >= 4
     # From one bloom to the next, and never back to one it left.
     kept = [one for k, (one, _g) in enumerate(goals) if one is not None and (k == 0 or goals[k - 1][0] is not one)]
     assert len(kept) == len({id(one) for one in kept})

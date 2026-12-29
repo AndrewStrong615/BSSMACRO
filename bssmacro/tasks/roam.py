@@ -1977,6 +1977,8 @@ class Roamer:
         if colour is None:
             return False
         now, here = self.now(), self._run_on()
+        if self.off_since is None:      # little honey without tokens: that ends other trips as lost
+            self.trip.at_blooms = self.tracked_at
         stops = self.garden.lap(here, self.heading, speed, now,
                                 [f for f in self.air.flyers if f.kind == "petal" and f.sure],
                                 lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,

@@ -54,6 +54,7 @@ class GatherTrip:
         self._last_change = self.start
         self._last_counter = None
         self._honey_at = self.start         # when honey was last seen coming in
+        self.at_blooms = -math.inf          # when a petal quest last knew its place in the field
         self._no_honey = 0                  # looks in a row without
         self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
@@ -204,6 +205,7 @@ class GatherTrip:
         if self.backpack >= FULL_BAG and self._for_tokens():
             self._honey_at = now
             return
+        self._honey_at = max(self._honey_at, self.at_blooms)
         self._no_honey += 1
         if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
                 and self._no_honey >= NO_HONEY_LOOKS):
