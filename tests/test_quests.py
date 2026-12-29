@@ -959,6 +959,34 @@ def test_goes_back_for_the_quest_after_one_handed_in(make_game, clock, visits, m
     assert bucko.no_next is None and reader.finished["bucko_bee"] == 1
 
 
+def test_goes_back_for_the_next_quest_when_the_log_cant_be_read(make_game, clock, visits,
+                                                               monkeypatch, caplog):
+    """Live in the app, Dec 29: Medley was handed in without a next quest, the log couldn't
+    be read right after, and it gathered on for a quest it no longer had."""
+    w = Pinned(make_game, DONE_PIN, [], log_config("bucko_bee", read_minutes=1e6))
+    game = routes(w.game, "quest_bucko_bee", "hive_to_blue flower")
+    monkeypatch.setattr(quests, "press_e", lambda *_: w.pins.clear())
+    w.pins = list(DONE_PIN)
+    reader, bucko = quests.QuestLogTask(), quests.QuestTask("bucko_bee")
+    reader.run(game)
+    clock.t += 1
+    caplog.set_level("INFO")
+    bucko.run(game)
+    assert caplog.text.count("The talk before began with") == 2
+    monkeypatch.setattr(quests.menus, "open_menu", lambda *_: False)
+    clock.t += 1
+    reader.run(game)
+    assert game.quests["bucko_bee"].finished            # all it knows is the old one
+    assert bucko.due(game) and bucko.interrupts(game)
+    monkeypatch.setattr(quests, "press_e", lambda *_: w.pins.extend(NEXT_PIN[:1 - len(w.pins)]))
+    clock.t += 1
+    bucko.run(game)
+    clock.t += 1
+    reader.run(game)
+    assert game.quest_field == "blue flower" and reader.finished["bucko_bee"] == 1
+    assert not bucko.due(game)
+
+
 def test_says_what_holds_a_quest_up_and_gathers_on(make_game, caplog):
     cfg = log_config("bucko_bee")
     log = Log(make_game, [("Bucko Bee: Picnic", ["done", "red", "red", "done", "done"])], cfg)
