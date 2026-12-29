@@ -11,8 +11,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
 from .. import __version__, constants, experimental, watch
 from ..config import Config, FieldSlot
-from ..questdata import GIVERS, OTHERS, Quest
-from ..tasks.quests import switched_off
+from ..questdata import GIVERS, OTHERS, Quest, switched_off
 from ..words import doing as _doing
 from ..words import nice
 from . import help as helping
