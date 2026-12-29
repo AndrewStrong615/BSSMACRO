@@ -1472,6 +1472,24 @@ def test_thirty_seconds_without_honey_end_the_trip(make_game, monkeypatch, seen,
         assert left is None
 
 
+def test_a_petal_quest_does_without_honey(make_game, monkeypatch):
+    """It takes no tokens, so the honey says nothing as long as we know our place."""
+    from bssmacro.core import vision
+    from bssmacro.tasks.gather import NO_HONEY_REASON, GatherTrip, LeaveField
+    game = make_game(Config(), frame_fn=blank_frame)
+    game.honey_text_seen = True
+    monkeypatch.setattr(vision, "backpack_percent", lambda *a, **k: None)
+    trip = GatherTrip(game, FieldSlot(name="rose", gather_minutes=10, max_backpack=101))
+    for _ in range(40):
+        game.control.sleep(2.0)
+        trip.at_blooms = game.control.now()
+        trip.check()
+    with pytest.raises(LeaveField, match=NO_HONEY_REASON):
+        for _ in range(20):             # lost it: then the honey does count
+            game.control.sleep(2.0)
+            trip.check()
+
+
 def test_a_trip_logs_how_the_honey_grows(make_game, monkeypatch, caplog):
     from bssmacro.core import honey, vision
     from bssmacro.tasks.gather import GatherTrip

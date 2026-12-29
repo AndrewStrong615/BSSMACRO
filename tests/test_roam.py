@@ -309,8 +309,8 @@ def test_balloons_over_the_flowers_arent_the_hive():
 
 
 def test_what_a_quest_counts_comes_first():
-    """andrew, Dec 26: blooms and petals, or bombs or boost tokens, while a quest asks
-    for them, and the usual order after that."""
+    """andrew, Dec 26: bombs or boost tokens, while a quest asks for them, and the usual
+    order after that. For petals see test_a_petal_quest_knows_nothing_but_blooms."""
     from types import SimpleNamespace
 
     r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset()), now=lambda: 0.0,
@@ -318,24 +318,39 @@ def test_what_a_quest_counts_comes_first():
                         buffs=SimpleNamespace(enough=lambda kind, now: False), passed=set(),
                         trip=SimpleNamespace(skipped={}), _shade=lambda x, z: 1.0, memory=TokenMemory(),
                         tours=SimpleNamespace(worth=float))
-    for name in "_priority", "_petal_wanted":
-        setattr(r, name, getattr(Roamer, name).__get__(r))
+    r._priority = Roamer._priority.__get__(r)
     usual = {kind: r._priority(kind) for kind in r.prio}
     assert usual == r.prio
-    r.game.quest_tokens = frozenset({"blue petal"})
-    assert r._priority("petal") > r._priority("bloom") > max(usual["bomb"], usual["honey"])
-    assert r._priority("bomb") == 60
-
-    def worth(*hues, **more):
-        s = dict(kind="bloom", hues=hues, leaves=(), hue=None, conf=1.0, tries=0, x=0, z=0, entry=None)
-        return Roamer._worth(r, SimpleNamespace(**s | more))
-    assert worth(113) == worth() == 150
-    assert worth(0) == worth(58) == worth(93) == worth(131) == 70       # red, green, cyan, violet: not blue
-    assert worth(113, leaves=((113, 0.6),)) == 150 > worth(113, leaves=((113, 0.3),)) \
-        > worth(58, 113, leaves=((58, 0.5), (113, 0.1))) > 70
-    assert worth(kind="petal", hue=113) == worth(kind="petal") == 151 and worth(kind="petal", hue=93) == 80
     r.game.quest_tokens = frozenset({"bomb"})
     assert r._priority("bomb") >= 150 and r._priority("petal") == 80
+
+
+def test_only_blooms_a_quest_counts_are_gone_for():
+    from types import SimpleNamespace
+
+    from bssmacro.questdata import Objective, Quest
+
+    r = SimpleNamespace(game=SimpleNamespace(quest_tokens=frozenset({"blue petal"}), quests=None), field="rose")
+    for name in "_petal_wanted", "_petals_of", "_counts":
+        setattr(r, name, getattr(Roamer, name).__get__(r))
+
+    def worth(*hues, leaves=()):
+        return r._petals_of(SimpleNamespace(hues=hues, leaves=leaves))
+    assert worth(113) == worth() == 1                                   # its leaves may be covered up
+    assert worth(0) == worth(58) == worth(93) == worth(131) == 0        # red, green, cyan, violet: not blue
+    assert 1 == worth(113, leaves=((113, 0.6),)) > worth(113, leaves=((113, 0.3),)) \
+        > worth(58, 113, leaves=((58, 0.5), (113, 0.1))) > 0
+    # Petals of Clover don't count in Rose, but blue ones of any field do.
+    clover = Objective("petals", "clover", tokens="blue petal")
+    r.game.quests = [Quest("bucko_bee", "petals", [clover])]
+    assert r._petal_wanted() is None
+    r.field = "clover"
+    assert r._petal_wanted() == "blue"
+    r.field, clover.what = "rose", "blue"
+    assert r._petal_wanted() == "blue"
+    clover.done = True
+    r.game.quest_tokens = frozenset()
+    assert r._petal_wanted() is None
 
 
 def test_few_flowers_where_we_know_our_place_is_not_the_hive():

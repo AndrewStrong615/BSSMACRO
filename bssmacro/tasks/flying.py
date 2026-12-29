@@ -21,7 +21,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
-from .choose import beside, walk
+from .choose import Tours, beside, walk
 
 Point = tuple[float, float]
 CAMERA = 62.0           # studs from the camera down to the ground
@@ -50,6 +50,7 @@ class Flyer:
     entry: None = None
     hue: int | None = None  # a petal's
     seen: deque = field(default_factory=lambda: deque(maxlen=5))    # (when, x, z)
+    lines: deque = field(default_factory=lambda: deque(maxlen=8))   # what ``landing`` goes by
 
     def at(self, when: float) -> Point:
         t = max(0.0, when - self.last)
@@ -98,6 +99,9 @@ class Air:
     THROWN = 1.0        # seconds after we take a token that its lob may still be new
     NEAR = 2.0          # studs its line may miss that token's place by
     STOOD = 3.0, 20.0   # studs round what's still there after a petal's time, and seconds nothing there is one
+    UP = 1.5, 25.0      # seconds after which a petal is no longer this many studs up
+    FLUNG = 0.4         # seconds in which a petal flies out
+    DRIFTS = 4.0        # studs a petal may be off the line of sight to where we took it to be
     CAUGHT = 0.7        # gone from sight this soon after we were beneath it: we got it
 
     def __init__(self) -> None:
@@ -216,11 +220,45 @@ class Air:
             else:
                 known.remove(mine)
                 self._move(mine, x, z, when)
+            if when - mine.first > self.UP[0] and height(length) > self.UP[1]:
+                self.stood.append((x, z, when))         # still that high: a balloon
+                self.flyers.remove(mine)
+                continue
             # It turns as it flies: edge on to us it looks shorter, never longer.
             mine.high = max(mine.high - self.FALLS * (when - mine.last), height(length))
             fit = straight(list(mine.seen)) if mine.hits >= self.LOOKS else None
             sure = mine.sure or mine.hits >= 2 and plain or \
                 fit is not None and fit[2] < 2 * self.OFF and mine.speed >= self.SLOWEST
+            self.seen["petal"] += sure and not mine.sure
+            mine.sure = sure
+        self._missed(known, when, in_view)
+
+    def falling(self, found: list[tuple], when: float, in_view, eye: Point, bloom: tuple) -> None:
+        """The same for the petals of a ``bloom`` (when, x, z) that just popped, when we do
+        nothing but catch them: ``x`` and ``z`` are where each one comes down. ``eye``: what
+        lies right below the camera."""
+        popped, *middle = bloom
+        known = [f for f in self.flyers if f.kind == "petal"]
+        for x, z, length, _plain, *hue in found:
+            line = eye, (x, z), height(length)
+
+            def off(f: Flyer, line=line) -> float:
+                (ex, ez), (fx, fz), _up = line
+                k = 1 - HIGHEST / CAMERA
+                return beside((f.x, f.z), (ex + (fx - ex) * k, ez + (fz - ez) * k), (fx, fz))
+
+            mine = min(known, key=off, default=None)
+            if mine is None or off(mine) > (self.DRIFTS if mine.hits > 1 else 2 * self.DRIFTS):
+                mine = Flyer(x, z, "petal", when, when, hue=hue[0] if hue else None)
+                self.flyers.append(mine)
+            else:
+                known.remove(mine)
+                mine.hits, mine.misses, mine.last = mine.hits + 1, 0, when
+            if when - popped < self.FLUNG:
+                mine.lines.clear()      # still on its way out, so those lines don't cross
+            mine.lines.append(line)
+            mine.x, mine.z, mine.high = landing(mine.lines, tuple(middle), when - popped)
+            sure = RING[0] - 2.5 * RING[1] <= math.dist((mine.x, mine.z), middle) <= RING[0] + 2.5 * RING[1]
             self.seen["petal"] += sure and not mine.sure
             mine.sure = sure
         self._missed(known, when, in_view)
@@ -286,10 +324,43 @@ class Air:
         return out
 
 
+def blooms_last() -> float:
+    from ..core.blooms import LASTS
+    return LASTS
+
+
 def height(length: float) -> float:
     """Studs above the ground of a petal that looks ``length`` pixels long."""
     from ..core.blooms import LENGTH
     return CAMERA * max(0.0, 1.0 - LENGTH / max(length, 1.0))
+
+
+HIGHEST = 26.0          # studs up that a petal flies
+RING = 16.0, 5.0        # studs from its bloom that a petal comes down, and give or take
+
+
+def landing(lines, bloom: Point | None, age: float = 0.0) -> tuple[float, float, float]:
+    """Where a petal comes down, and how high it is now, from ``lines`` of sight:
+    (what's below the camera, where it seems to be on the ground, least height).
+
+    It hangs somewhere over the last line, so that's where we look, for the
+    spot nearest to the other lines too. ``bloom``: where it came from.
+    ``age``: seconds since we first saw it, by which it must have come down some."""
+    (ex, ez), (x, z), _low = lines[-1]
+    best = math.inf, x, z, 0.0
+    most = HIGHEST * min(1.0, max(0.0, 1 - (age - 0.8) / (Garden.LAP - 0.8)))
+    for up in range(0, int(most) + 1, 2):
+        k = 1 - up / CAMERA
+        px, pz = ex + (x - ex) * k, ez + (z - ez) * k
+        # Its size gives the least height only: it looks shorter as it turns.
+        cost = (max(0.0, lines[-1][2] - up) / 5.0) ** 2
+        if bloom is not None:
+            cost += ((math.dist((px, pz), bloom) - RING[0]) / RING[1]) ** 2
+        for (ax, az), (bx, bz), _up in list(lines)[:-1]:
+            c = 1 - HIGHEST / CAMERA
+            cost += beside((px, pz), (ax + (bx - ax) * c, az + (bz - az) * c), (bx, bz)) ** 2
+        best = min(best, (cost, px, pz, float(up)))
+    return best[1:]
 
 
 @dataclass(eq=False)
@@ -303,6 +374,7 @@ class Flower:
     filled: float = 0.0
     hues: tuple = ()
     leaves: tuple = ()              # (hue, share of the way round) of each, as core/blooms.py saw them
+    sign: bool = False              # whether we ever read its sign; else it may be a look-alike
     misses: int = 0
     by: float = -math.inf           # when we were last beside it
     came: float | None = None       # when we first got there to pop it
@@ -316,6 +388,15 @@ class Flower:
     ready: float = 0.0
 
 
+@dataclass(eq=False)
+class Corner:
+    """A spot to walk by round a bloom that popped."""
+
+    x: float
+    z: float
+    been: bool = False
+
+
 class Garden:
     """The blooms standing in the field, and where the last ones popped."""
 
@@ -323,19 +404,40 @@ class Garden:
     BESIDE = 8.0        # studs from it that our pollen counts for it
     ROUND = 4.5         # studs from its middle to walk about there
     DWELL = 3.0         # seconds to spend on one; it wants less than we gather in one, mostly
-    FOR_QUEST = 10.0    # ... while a quest wants its petals: until it pops
+    FOR_QUEST = 20.0    # ... while a quest wants its petals: until it pops
+    UNREAD = 8.0        # ... at most, on one whose sign we never read
     FLY = 4.0           # seconds after it popped to look for petals
     THROW = 40.0        # studs from it that they come down in
     SOON = 1.0          # seconds it must still have when we get there
     MAYBE = 8.0         # seconds one may still have whose clock we couldn't read
     STILL = 3.0         # ... and has at least, whenever we see it again
     HIDDEN = 4          # looks one can be covered up for: nobody pops it while we're away
+    TAKES = 3.0         # seconds it takes to pop one and get its petals, about: how far the next may be
+    STAND = 5.0         # studs from its middle to stand still at,
+    PATIENT = 4.0       # ... for so many seconds; then round it, as the flowers there may be bare
+    AGAIN = 1.5         # seconds a bloom has had at least if it was there before: no new one
+    AWAY = 6.0          # studs from it that its petals are at once: nearer are its own leaves
+    LAP = 2.7           # seconds after it popped that its petals are gone (four pops on film: 2 to 3)
+    LAST = 3.2          # ... at most, as long as we still see them
+    STAYS = 0.8         # seconds more to give one that's still in sight then
+    OUT = 14.0          # studs from it to walk where no petal is in sight (as Fuzzy Macro's BloomsAI does)
+    CORNERS = 6         # ... and corners of that round
+    TURN_OFF = 1.4      # how much better another way round must be to turn off for it
+    BLIND = 0.3         # what such a corner counts, to a petal's 1
 
     def __init__(self) -> None:
         self.flowers: list[Flower] = []
         self.popped: list[tuple[float, float, float, tuple]] = []       # (when, x, z, hues)
         self.seen = self.pops = 0
         self.dwell = self.DWELL
+        self.one: Flower | None = None      # the one we stick to, while a quest wants petals
+        self.covered: list[Flower] = []     # those of ``popped``, should they turn up again
+        self.rounds = Tours()
+        self.rounds.HURRY, self.rounds.TURN = 6.0, 0.1      # as many petals as we can get, in whichever order
+        self.rounds.TOKENS, self.rounds.DEEP = 12, 8
+        self.lapped: float | None = None    # when the bloom popped that we walk round
+        self.corners: list[Corner] = []
+        self.bound = None                   # the petal or corner we're on our way to
 
     def look(self, found: list[tuple], when: float, in_view) -> None:
         """``found``: (x, z, seconds left, filled, hues[, leaves]) of each bloom
@@ -344,12 +446,17 @@ class Garden:
         for x, z, seconds, filled, hues, *leaves in found:
             leaves = leaves[0] if leaves else ()
             near = min(gone, key=lambda f: math.hypot(f.x - x, f.z - z), default=None)
+            if near is None or math.hypot(near.x - x, near.z - z) > self.SAME:
+                near = self._not_popped(x, z, seconds, when)
+                if near is not None:
+                    gone.append(near)
             if near is not None and math.hypot(near.x - x, near.z - z) <= self.SAME:
                 gone.remove(near)
                 near.x, near.z, near.last, near.misses = x, z, when, 0
                 near.until = max(near.until, when + (self.STILL if seconds is None else seconds))
                 near.filled = near.filled if seconds is None else filled
                 near.hits += 1
+                near.sign |= seconds is not None
                 self.seen += near.hits == 2
                 # Half of it may be covered up in this look.
                 if not near.leaves or sum(s for _h, s in leaves) >= sum(s for _h, s in near.leaves):
@@ -357,18 +464,95 @@ class Garden:
             else:
                 sign = seconds is not None
                 self.flowers.append(Flower(x, z, when + (seconds if sign else self.MAYBE), when, filled, hues, leaves,
-                                           hits=2 if sign else 1))
+                                           sign, hits=2 if sign else 1))
                 self.seen += sign
         for f in gone:
             f.misses += in_view(f.x, f.z)
             if f.misses >= (2 if f.hits < 2 or f.last - f.by < 3.0 else self.HIDDEN):
-                self.flowers.remove(f)
-                # Its time wasn't up, and we were at it: it popped.
-                if f.hits >= 2 and when < f.until - self.SOON and f.last - f.by < 3.0:
-                    self.popped.append((f.last, f.x, f.z, f.hues))
-                    self.pops += 1
+                self._gone(f, when)
         self.flowers = [f for f in self.flowers if when < f.until]
         self.popped = [p for p in self.popped if when - p[0] < self.FLY]
+
+    def _gone(self, f: Flower, when: float) -> None:
+        self.flowers.remove(f)
+        # Its time wasn't up, and we were at it: it popped.
+        if f.hits >= 2 and when < f.until - self.SOON and f.last - f.by < 3.0:
+            self.popped.append((f.last, f.x, f.z, f.hues))
+            self.covered = [c for c in self.covered if when - c.last < self.FLY] + [f]
+            self.pops += 1
+
+    def _not_popped(self, x: float, z: float, seconds: float | None, when: float) -> Flower | None:
+        """The bloom at (x, z) we took for popped, if it's still there: a balloon or bees covered it."""
+        for f in self.covered:
+            if math.dist((f.x, f.z), (x, z)) <= self.SAME and when - f.last < self.FLY \
+                    and (seconds is None or seconds < blooms_last() - self.AGAIN):
+                self.covered.remove(f)
+                self.popped = [p for p in self.popped if p[:3] != (f.last, f.x, f.z)]
+                self.pops -= 1
+                self.flowers.append(f)
+                return f
+        return None
+
+    def burst(self, petals: list[Flyer], when: float) -> None:
+        """One look without it will do if there are petals flying now: a second one costs
+        a fifth of the time they fly."""
+        for f in [f for f in self.flowers if f.misses and f.last - f.by < 1.0]:
+            if sum(p.first >= f.last and self.AWAY <= math.dist((p.x, p.z), (f.x, f.z)) <= self.THROW
+                   for p in petals) >= 2:
+                self._gone(f, when)
+
+    # ------------------------------------------- one at a time, for a quest
+    def pick(self, here: Point, speed: float, now: float, safe, worth) -> Flower | None:
+        """The bloom to be at: the one we're at until it pops or wilts, then the one that
+        brings most for the time it takes. ``worth(flower)``: 0 for one that doesn't count."""
+        ways = [f for f, _left in self.reachable(here, speed, now, safe) if worth(f) > 0]
+        if self.one not in ways:
+            self.one = max(ways, key=lambda f: worth(f) / (walk(here, f.meet) / max(speed, 1.0) + self.TAKES),
+                           default=None)
+        return self.one
+
+    def lap(self, here: Point, heading: tuple[int, int], speed: float, now: float,
+            petals: list[Flyer], ready, safe) -> list[Point]:
+        """Corners of a lap round the bloom that just popped, through where its petals
+        come down; empty if there's none, or it's over. ``ready(petal)``: seconds until we
+        can touch it. ``safe(x, z)``: where to stand for (x, z), or None."""
+        if not self.popped:
+            return []
+        when, x, z, _hues = self.popped[-1]
+        petals = [p for p in petals if p.first >= when]     # else it's a balloon that was there before
+        left = max(when + self.LAP - now, self.STAYS if petals and now - when < self.LAST else 0.0)
+        if left <= 0:
+            return []
+        if when != self.lapped:
+            turn = math.tau / self.CORNERS
+            self.lapped, self.bound = when, None
+            self.corners = [Corner(x + self.OUT * math.cos(turn * k), z + self.OUT * math.sin(turn * k))
+                            for k in range(self.CORNERS)]
+        stops, begins = [], {}
+        for f in petals:
+            spot = safe(f.x, f.z)
+            if spot is not None:
+                stops.append((f, *spot, 1.0))
+                begins[id(f)] = ready(f)
+        for c in self.corners:
+            c.been = c.been or math.dist(here, (c.x, c.z)) < 4.0
+            spot = safe(c.x, c.z)
+            if spot is not None and not c.been and all(math.dist(spot, s[1:3]) > self.OUT / 2 for s in stops):
+                stops.append((c, *spot, self.BLIND))
+        until = {id(s[0]): left for s in stops}
+
+        def plan(first=None):
+            return self.rounds.plan(stops, here, heading, speed, first=first, until=until, ready=begins)
+
+        tour = plan()
+        # Every look moves them a little: without this it turned round at every other one.
+        if any(s[0] is self.bound for s in stops):
+            same = plan(self.bound)
+            if tour.worth < self.TURN_OFF * same.worth:
+                tour = same
+        self.bound = tour.order[0] if tour.order else None
+        place = {id(s[0]): s[1:3] for s in stops}
+        return [place[id(s)] for s in tour.order]
 
     def step(self, here: Point, now: float) -> None:
         for f in self.flowers:
@@ -376,7 +560,7 @@ class Garden:
                 f.by = now
                 if f.came is None:
                     f.came = now
-                if now - f.came > self.dwell:
+                if now - f.came > (self.dwell if f.sign else min(self.dwell, self.UNREAD)):
                     f.tries = 3
             if math.dist(here, f.meet) < 2.0:
                 f.corner += 1
@@ -386,6 +570,10 @@ class Garden:
         out = [h for f in self.flowers if f.last - f.by < 1.0 for h in f.hues]
         out += [h for p in self.popped for h in p[3]]
         return tuple(dict.fromkeys(out))
+
+    def throwing(self) -> bool:
+        """May petals be flying now or in a moment?"""
+        return bool(self.popped) or any(f.last - f.by < 1.0 for f in self.flowers)
 
     def threw(self, x: float, z: float) -> bool:
         """May a petal at (x, z) be one of ours? Not the leaves of a flower that stands."""

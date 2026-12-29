@@ -112,6 +112,8 @@ class World:
     # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
     blooms: float = 0.0             # first blooms a minute; each that pops grows the next
     lobs: float = 0.0               # share of the tokens taken that lob another one
+    quest: str = ""                 # tokens a quest counts, like "blue petal"
+    counting: float = 0.6           # share of the blooms that have petals of that colour then
 
     @classmethod
     def live(cls, **changes) -> "World":
@@ -197,6 +199,7 @@ class Score:
     popped: int = 0
     petals: int = 0                 # let fly
     petals_caught: int = 0
+    petals_counted: int = 0         # ... of the colour a quest wants
     lobs: int = 0                   # thrown
     lobs_caught: int = 0
     astray: int = 0                 # walks home begun from the wrong spot
@@ -240,6 +243,7 @@ class Score:
                 f"{self.stack_seconds / max(self.seconds, 1e-9):10.1f} "
                 f"{self._share(self.ten_seconds, self.seconds):6.0f}%"
                 + (f"   popped {self.popped}/{self.blooms}, petals {self.petals_caught}/{self.petals}, "
+                   f"{self.petals_counted / minutes:.1f} a minute counted, "
                    f"lobs {self.lobs_caught}/{self.lobs}" if self.blooms or self.lobs else ""))
 
     def line(self) -> str:
@@ -732,6 +736,8 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         game = Game(cfg=cfg, inp=inp, screen=FakeScreen(pretend.frame, (W, H)), control=control,
                     state=State(Path(tmp) / "state.json", clock=pretend.now),
                     routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
+        if world.quest:
+            game.quest_tokens = frozenset({world.quest})
         game.go_to_field = lambda *_a, **_k: True
         game.place_sprinklers = lambda *_a, **_k: None
         game.return_to_hive = go_home
