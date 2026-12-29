@@ -33,9 +33,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, presets, report
+from .. import __version__, opening, presets, report
 from ..config import APP, Config
-from ..engine import Engine
 from ..hotkeys import start_hotkeys
 from . import help as helping
 from . import theme as T
@@ -56,8 +55,19 @@ from .pages import (
     _doing,
     _hm,
 )
-from .planters import PlantersPage
 from .presets import PresetsPage
+
+
+# What plays the game takes the longest to load (numpy, OpenCV), and the window can be seen
+# without it: none of the window's modules may load it by themselves (tests/test_opening.py).
+def Engine(cfg: Config):  # noqa: N802
+    from ..engine import Engine
+    return Engine(cfg)
+
+
+def _planters_page(app: App) -> Page:
+    from .planters import PlantersPage
+    return PlantersPage(app)
 
 
 @dataclass(frozen=True)
@@ -481,12 +491,13 @@ class Fade(QWidget):
 
 
 class App:
-    def __init__(self, preset: Path):
+    def __init__(self, preset: Path, later: bool = False):
+        """``later``: ``make_ready`` is called once the window shows."""
         self.preset = Path(preset)
         self.cfg = self._load()
         self.told: set[str | float] = set()         # what they were asked about, and left as it is
         self.checks: list = []                      # what was found when it was last looked over
-        self.engine: Engine | None = None
+        self.engine = None                          # an Engine, once it's loaded
         self.log_q: queue.Queue = queue.Queue()
         self.log_lines: list[LogLine] = []
         self.dirty = False
@@ -533,8 +544,14 @@ class App:
         self.timer.timeout.connect(self._tick)
         self.timer.start()
         self._tick()
-        # Made up front so the Discord bot (if set up) can !start the macro.
-        self.engine = Engine(self.cfg)
+        if not later:
+            self.make_ready()
+
+    def make_ready(self) -> None:
+        """Take commands: from the keys, the web pages and Discord."""
+        if self.engine is None:             # they may have pressed Start already
+            # Made up front so the Discord bot (if set up) can !start the macro.
+            self.engine = Engine(self.cfg)
         self.engine.on_status = self._on_engine_status
         hk = self.cfg.hotkeys
         start_hotkeys(hk.start, hk.pause, hk.stop,
@@ -622,7 +639,7 @@ class App:
 
     def page(self, key: str) -> Page:
         if key not in self.pages:
-            own = {"home": HomePage, "gather": GatherPage, "planters": PlantersPage,
+            own = {"home": HomePage, "gather": GatherPage, "planters": _planters_page,
                    "log": LogPage, "setup": SetupPage, "presets": PresetsPage}
             kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage,
                      "quests": QuestsPage, "dashboard": LivePage}
@@ -1039,15 +1056,35 @@ def restart_app() -> None:
     os._exit(0)
 
 
+def _load_the_rest(app: App) -> None:
+    """What the window doesn't need to be seen, while it can be used already."""
+    log = logging.getLogger(__name__)
+    try:
+        from .. import engine  # noqa: F401
+        from . import planters  # noqa: F401
+    except Exception:  # noqa: BLE001 - Start says so again, in words
+        log.exception("Couldn't load what plays the game")
+    opening.mark("the rest")
+    app.calls.ask.emit(app.make_ready)
+    log.info("Opening took %s", opening.in_words())
+    # Windows can take seconds to say what kind of PC it is.
+    log.info("This is %s", report.this_pc().replace("\n", "; "))
+
+
 def run_gui(preset: Path) -> None:
     if sys.platform == "win32":         # its own icon in the taskbar, not Python's
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HoneywiseMacro")
     qt = QApplication.instance() or QApplication(sys.argv[:1])
     qt.setQuitOnLastWindowClosed(False)     # the window hides while the macro runs
-    logging.getLogger(__name__).info("Opened. %s", report.this_pc().replace("\n", "; "))
-    app = App(preset)
+    opening.mark("Qt")
+    app = App(preset, later=True)
+    opening.mark("window")
     app.window.show()
+    qt.processEvents()
+    opening.mark("shown")
+    opening.take_picture_away()
+    threading.Thread(target=_load_the_rest, args=(app,), name="opening", daemon=True).start()
     if APP:     # start.bat looks before it opens the window
         QTimer.singleShot(1500, lambda: app.check_updates(quiet=True))
     qt.exec()

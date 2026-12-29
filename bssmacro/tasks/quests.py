@@ -21,7 +21,7 @@ import numpy as np
 
 from .. import constants, menus, questdata
 from ..core import pinned, priority, questlog
-from ..questdata import GIVERS, OTHERS, Objective, Quest
+from ..questdata import GIVERS, OTHERS, Objective, Quest, switched_off
 from .base import Task
 from .stops import arrive, press_e, reachable, wait_for_prompt
 
@@ -605,14 +605,6 @@ def timers_wanted(game: "Game", quests: list[Quest]) -> set[str]:
         if game.cfg.quests.feed_bees:
             want |= {f"feed:{ask.what}" for ask in quest.left("feed")}
     return want
-
-
-def switched_off(cfg, quest: Quest) -> str:
-    """What this quest needs that we may not use, so that it can't be finished."""
-    q = cfg.quests
-    needs = ["ant passes"] * bool(quest.left("ants") and not q.use_ant_passes) \
-        + ["fruit for the bees"] * bool(quest.left("feed") and not q.feed_bees)
-    return " and ".join(needs)
 
 
 def held_up(game: "Game") -> str:

@@ -378,3 +378,11 @@ def amount(text: str, part: float) -> int | None:
 
 def colour_field(colour: str, bees: int) -> str:
     return next(name for least, name in COLOUR_FIELDS[colour] if bees >= least)
+
+
+def switched_off(cfg, quest: Quest) -> str:
+    """What this quest needs that we may not use, so that it can't be finished."""
+    q = cfg.quests
+    needs = ["ant passes"] * bool(quest.left("ants") and not q.use_ant_passes) \
+        + ["fruit for the bees"] * bool(quest.left("feed") and not q.feed_bees)
+    return " and ".join(needs)

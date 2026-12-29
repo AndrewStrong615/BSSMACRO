@@ -18,7 +18,7 @@ function Run($file, $arguments) {
 }
 function Opened {       # the window shows within a minute
   foreach ($i in 1..60) {
-    $p = Get-Process 'Honeywise Macro' -ErrorAction Ignore | Where-Object MainWindowTitle
+    $p = Get-Process 'Honeywise Macro' -ErrorAction Ignore | Where-Object MainWindowTitle -eq 'Honeywise Macro'
     if ($p) { return $p }
     Start-Sleep 1
   }
@@ -81,6 +81,48 @@ try {
 
   Stop-Process $first -Force
   $first.WaitForExit()
+
+  $p = Start-Process $exe -PassThru
+  $seen = $false
+  foreach ($i in 1..400) {
+    $p.Refresh()
+    if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $seen = $true; Picture 'opening'; break }
+    if ($p.MainWindowTitle) { break }
+    Start-Sleep -Milliseconds 10
+  }
+  Must 'a picture shows while it loads' $seen
+  $img = New-Object Drawing.Bitmap "$PWD\pictures\opening.png"
+  $honey = 0                # the logo's colour, #FFC038, in the middle of the screen
+  foreach ($x in -40..40) { foreach ($y in -85..0) {
+    $c = $img.GetPixel($img.Width / 2 + $x, $img.Height / 2 + $y)
+    if ([Math]::Abs($c.R - 255) + [Math]::Abs($c.G - 192) + [Math]::Abs($c.B - 56) -lt 30) { $honey++ }
+  } }
+  $img.Dispose()
+  Write-Host "$honey honey pixels"
+  Must 'with the logo in it' ($honey -gt 500)
+  Must 'and then the window' (Opened)
+  Stop-Process $p -Force
+  $p.WaitForExit()
+
+  # How long it takes to open, as its log says; also with a virus scanner looking on.
+  foreach ($scanner in $false, $true) {
+    if ($scanner) {
+      Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Continue
+      Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, AntivirusEnabled | Out-String | Write-Host
+      Remove-Item -Recurse -Force "$env:RUNNER_TEMP\copy" -ErrorAction Ignore
+      Copy-Item $app "$env:RUNNER_TEMP\copy" -Recurse
+    }
+    $try = if ($scanner) { "$env:RUNNER_TEMP\copy\Honeywise Macro.exe" } else { $exe }
+    foreach ($i in 1..3) {
+      $p = Start-Process $try -PassThru
+      Opened | Out-Null
+      Start-Sleep 4
+      Stop-Process $p -Force
+      $p.WaitForExit()
+    }
+  }
+  Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Continue
+  Select-String 'Opening took' "$data\macro.log" | ForEach-Object Line | Write-Host
 
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
