@@ -450,6 +450,7 @@ class Roamer:
     BLOOMS_EVERY = 0.5      # seconds between looks for blooms
     BLOOM_EVERY = 0.2       # ... while we're popping one
     HOLD = 0.3              # seconds a heading is kept before a mere correction
+    COVERED = 2.0           # seconds to stand at a bloom without knowing our place
     BY_RING = 8.0           # studs from the last ring of a set within which to take tokens before going on
     RIM_SECONDS = 1.5       # a step onto the rim takes less
     BRAKING = 6.0           # studs we run on after a key comes up, with haste
@@ -1980,12 +1981,16 @@ class Roamer:
                                 [f for f in self.air.flyers if f.kind == "petal" and f.sure],
                                 lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
                                 self._stand) if self.garden.popped and self._counts(self.garden.popped[-1][3]) else []
-        flower = None if stops else self.garden.pick(here, speed, now, self._stand, self._petals_of)
+        flower = None if stops else self.garden.pick(self.mover.offset, speed, now, self._stand, self._petals_of)
         if flower is not None:
             if self._by_bloom(here):
                 return True
-            near = math.dist(here, (flower.x, flower.z)) <= self.garden.STAND
-            stops = [flower.meet if near else self._stand(flower.x, flower.z) or flower.meet]
+            # Not by how near we are: that turned us to and fro at every step (simulator).
+            still = now - (flower.came or now) <= self.garden.PATIENT and now - self.tracked_at <= self.COVERED
+            stops = [still and self._stand(flower.x, flower.z) or flower.meet]
+            if not still and math.dist(here, stops[0]) <= self.ARRIVE + self.ASIDE \
+                    and math.dist(stops[0], (flower.x, flower.z)) < self.garden.ROUND - 1.0:
+                flower.tries, stops = 3, []     # all dim round it, so no way to go round: leave it
         path: list | None = None
         for to in stops:
             leg = self.map.route(path[-1] if path else here, to, (0, 0) if path else self.heading)
@@ -2012,8 +2017,11 @@ class Roamer:
         if self.homing or self.off_since is not None or flower is None \
                 or flower not in self.garden.flowers or now > flower.until or flower.tries >= 3 \
                 or self._petal_wanted() is None or now - (flower.came or now) > self.garden.PATIENT \
-                or math.dist(here, (flower.x, flower.z)) > self.garden.STAND:
+                or math.dist(here, (flower.x, flower.z)) > self.garden.STAND \
+                or now - self.tracked_at > self.COVERED:
             return False
+        if self.flowerless is not None:
+            self.flowerless = now       # nor to think we died
         self.goal, self.path = None, []
         self._keys(set())
         return True
