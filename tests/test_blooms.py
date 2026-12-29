@@ -209,19 +209,71 @@ def test_it_sticks_to_one_bloom_until_it_pops():
     assert pick((0.0, 0.0)).x == -40.0
 
 
-def test_a_lap_goes_by_its_petals_and_then_ends():
-    g, there = Garden(), lambda x, z: (x, z)
+def _circle(g, petals=(), safe=lambda x, z: (x, z), counts=lambda h: True):
+    """Walks as the garden says from where the bloom stood at 10.0, 45 studs a second,
+    with a look every 0.2 s. (seconds, x, z) of every step."""
+    x = z = 0.0
+    t, went = 10.4, []
+    while t < 16:
+        way = g.circle((x, z), t, 45.0, [p for p in petals if p.first <= t <= p.last], lambda p: 0.0, safe, counts)
+        if not way:
+            break
+        for _ in range(8):
+            left = 45 * 0.025
+            while way and left > 0:
+                far = math.dist((x, z), way[0])
+                go = min(1.0, left / far) if far else 1.0
+                x, z, left = x + go * (way[0][0] - x), z + go * (way[0][1] - z), left - far
+                if go == 1.0:
+                    way.pop(0)
+            t += 0.025
+            went.append((t, x, z))
+            g.walked((x, z))
+    return went
+
+
+def _full(went, x=0.0, z=0.0):
+    return len({int(math.degrees(math.atan2(c - z, b - x)) % 360 // 45) for _t, b, c in went
+                if math.dist((b, c), (x, z)) > 8}) == 8
+
+
+def test_a_popped_bloom_is_gone_round_all_the_way():
+    """andrew, Dec 29: "once it breaks a bloom it fully commits for a brief time and makes the
+    full circle". Whatever else flies, pops or stands there."""
+    g = Garden()
     g.popped = [(10.0, 0.0, 0.0, (113,))]
-    def lap(now, *petals):
-        return g.lap((0.0, 0.0), (0, 0), 40.0, now, list(petals), lambda f: 0.0, there)
-    blind = lap(10.2)
-    assert len(blind) >= 4 and all(math.dist(c, (0, 0)) == pytest.approx(g.OUT) for c in blind)
-    petal = Flyer(0.0, 16.0, "petal", 10.3, 10.4, sure=True)
-    balloon = Flyer(0.0, -16.0, "petal", 9.0, 10.4, sure=True)      # there before it popped
-    way = lap(10.5, petal, balloon)
-    assert (0.0, 16.0) in way and (0.0, -16.0) not in way
-    assert lap(12.9) == []                      # they're down
-    assert lap(12.9, petal) and not lap(13.5, petal)
+    went = _circle(g)
+    assert _full(went) and 12.0 < went[-1][0] < 14.6
+    turned = [math.atan2(b[2], b[1]) - math.atan2(a[2], a[1]) for a, b in zip(went, went[1:])
+              if min(math.hypot(*a[1:]), math.hypot(*b[1:])) > 8]
+    ways = {math.copysign(1, (d + math.pi) % math.tau - math.pi) for d in turned if abs(d) > 1e-6}
+    assert len(ways) == 1                       # never back
+    assert not _circle(g)                       # and only once
+
+    # Another one pops meanwhile, petals come and go, and a balloon was there before.
+    g = Garden()
+    g.popped = [(10.0, 0.0, 0.0, (113,)), (10.9, 40.0, 0.0, (58,))]
+    petals = [Flyer(0.0, 17.0, "petal", 10.5, 12.6, sure=True), Flyer(-12.0, -3.0, "petal", 11.1, 12.0, sure=True),
+              Flyer(0.0, -19.0, "petal", 9.0, 12.6, sure=True)]
+    went = _circle(g, petals, counts=lambda hues: 113 in hues)
+    assert _full(went) and max(b for _t, b, _c in went) < 20
+    near = [min(math.dist((p.x, p.z), w[1:]) for w in went) for p in petals]
+    assert near[0] < 1.0 and near[1] < 1.5 and near[2] > 3.0
+
+
+def test_a_round_that_isnt_worth_it():
+    g = Garden()
+    g.popped = [(10.0, 0.0, 0.0, (58,))]
+    assert not _circle(g, counts=lambda hues: not hues or 113 in hues)      # doesn't count
+    g.popped = [(10.0, 0.0, 0.0, ())]
+    assert not _circle(g)                       # couldn't be read, and no petal of ours
+    assert _circle(g, [Flyer(0.0, 17.0, "petal", 10.4, 12.6, sure=True)])
+    # It still stands: a balloon had covered it.
+    g = Garden()
+    g.popped = [(10.0, 0.0, 0.0, (113,))]
+    assert g.circle((0.0, 0.0), 10.4, 45.0, [], None, lambda x, z: (x, z), lambda h: True)
+    g.popped = []
+    assert not g.circle((0.0, 5.0), 10.6, 45.0, [], None, lambda x, z: (x, z), lambda h: True)
 
 
 def test_one_look_at_a_flower_without_its_sign_isnt_enough():
