@@ -27,3 +27,7 @@ data/templates/own_pad.png
 # The small website (site/)
 node_modules/
 .wrangler/
+
+# Your own presets, which can have a bot token and a server link in them
+data/presets/*
+!data/presets/default.yaml

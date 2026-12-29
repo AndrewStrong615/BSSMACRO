@@ -40,7 +40,7 @@ class ReconnectTask(Task):
     def run(self, game: "Game") -> None:
         reason = "scheduled restart" if self._restart_due(game) else "disconnect"
         game.notify("Rejoining", f"Reason: {reason}", "warn", screenshot=True,
-                    ping=game.cfg.discord.critical_pings and reason == "disconnect")
+                    ping="disconnect" if reason == "disconnect" else "")
         for attempt in range(1, 6):
             if game.rejoin():
                 game.state.mark("restart")
@@ -49,7 +49,7 @@ class ReconnectTask(Task):
                 return
             game.control.sleep(min(60, 10 * attempt))
         game.notify("Could not rejoin", "Gave up after 5 attempts.", "bad",
-                    screenshot=True, ping=game.cfg.discord.critical_pings)
+                    screenshot=True, ping="failed rejoin")
         game.state.mark("restart")
 
 

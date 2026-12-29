@@ -117,10 +117,16 @@ def window() -> str:
     return f"Qt on {app.platformName()}"
 
 
+def discord() -> str:
+    import websocket
+
+    return f"websocket-client {websocket.__version__}"
+
+
 PARTS: list[tuple[str, Callable[[], str]]] = [
     ("Settings", settings), ("Paths", paths), ("Pictures", pictures),
     ("Token finder", token_finder), ("Screen", screen), ("Hotkeys", hotkeys),
-    ("Reading text", reading), ("Window", window),
+    ("Reading text", reading), ("Window", window), ("Discord", discord),
 ]
 
 

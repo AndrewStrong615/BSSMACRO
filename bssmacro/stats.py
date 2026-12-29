@@ -36,9 +36,10 @@ class Stats:
             lines.append(f"Gathered in {name}: {int(secs // 60)} min")
         return "\n".join(lines)
 
-    def hourly(self) -> str:
-        if not self.last_hour_counters:
-            return "Nothing new this hour."
-        text = "\n".join(f"{k}: {n}" for k, n in sorted(self.last_hour_counters.items()))
-        self.last_hour_counters.clear()
-        return text
+    def report(self, clear: bool = False) -> str:
+        """The session, and what's new since the last hourly one (``clear`` makes this it)."""
+        counts = dict(self.last_hour_counters)
+        if clear:
+            self.last_hour_counters.clear()
+        new = "\n".join(f"{k}: {n}" for k, n in sorted(counts.items())) or "Nothing new this hour."
+        return f"{self.summary()}\n\nThis hour:\n{new}"

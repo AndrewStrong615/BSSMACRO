@@ -1517,6 +1517,8 @@ class Roamer:
                 # The Coconut Crab killed us on arrival, and the round's board
                 # said we had walked off the field (live, Dec 22).
                 log.info("Died: the hives are in sight, not the field.")
+                self.game.notify("Died in a field", self.game.current_field or "", "warn",
+                                 ping="death")
             else:
                 log.info("Lost sight of the flowers we know: we fell, died or were moved.")
             raise LeaveField(OFF_FIELD_REASON)
@@ -2441,7 +2443,7 @@ class Roamer:
                 self.step()
         except LeaveField as leave:
             if self.trip.walks_home \
-                    and leave.reason not in (OFF_FIELD_REASON, NO_HONEY_REASON, "disconnected"):
+                    and leave.reason not in (OFF_FIELD_REASON, NO_HONEY_REASON, "disconnect"):
                 self._go_home()
                 self._walk_out()
             x, z = self._run_on()

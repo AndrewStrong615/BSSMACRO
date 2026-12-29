@@ -3,6 +3,7 @@ Pillow>=10.0
 PyYAML>=6.0
 PySide6-Essentials>=6.8    # the window
 mss>=9.0
+websocket-client>=1.8    # slash commands from Discord
 pynput>=1.7
 opencv-python>=4.8    # optional: AI gather, templates
 # Only ever one ONNX Runtime package: plain onnxruntime (or -gpu) beside this one breaks
