@@ -1008,6 +1008,15 @@ class QuestTask(Task):
         quest = (reader.pinned(game, [self.giver]) or {}).get(self.giver)
         return bool(quest and not quest.finished)
 
+    @staticmethod
+    def _note_words(game: "Game", chat: np.ndarray, nth: int) -> None:
+        """What was said instead of giving a quest. Live, Dec 29, it went wrong at two
+        visits, and neither log could tell why."""
+        h, w = chat.shape[:2]
+        words = " ".join(game.read_text(chat[h // 2:, w // 4:3 * w // 4]).split())
+        log.info("The talk before began with: '%s'", words[:300])
+        game._save_debug_frame(chat, f"no_next_quest_{nth}")
+
     def _not_talked(self, game: "Game") -> None:
         """Try again soon, not only when a giver without a new quest is asked again."""
         self.failed += 1
@@ -1026,7 +1035,7 @@ class QuestTask(Task):
         if found == "missed":
             self._not_talked(game)
             return
-        talks = 0
+        talks, chat = 0, None
         # Twice, as Natro does: to hand in a finished quest, and for the next one. Live, Dec 29,
         # the second time he said no more than the first (6 clicks; a new quest takes 10), and
         # we left without one. So look whether it's there, and ask again if not.
@@ -1035,11 +1044,13 @@ class QuestTask(Task):
                 if not talks or self._has_next(game):
                     break
                 log.info("No next quest from %s in the pinned box yet; asking again.", who)
+                self._note_words(game, chat, nth)
             if not wait_for_prompt(game):
                 break
             game.status(f"Talking to {who}")
             with priority.above_normal():
                 press_e(game, 2.0)
+                chat = game.grab()
                 clicks = menus.talk(game)
             if clicks:
                 talks += 1
