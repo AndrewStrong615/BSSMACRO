@@ -722,7 +722,7 @@ def test_going_back_to_the_start_follows_the_map():
     clock = [0.0]
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], None, 0.0, {"w"}
     r.came, r.arrive, r.home = [], None, (0.0, 0.0)
-    r.mover.offset = (10.0, -20.0)
+    r.mover = SimpleNamespace(offset=(10.0, -20.0))
     r.map = SimpleNamespace(nearest_safe=lambda x, z: (0.0, 0.0) if clock[0] < 1 else (0.0, -12.0),
                             is_safe=lambda x, z: True, avoiding=False)
 
@@ -772,7 +772,7 @@ def test_a_mob_at_the_start_is_run_past_only_at_the_very_end():
     r.now, r.start, r.tracked_at, r.held = lambda: clock[0], (0.0, 0.0), 0.0, {"w"}
     r.came, r.arrive, r.home = [], None, (0.0, 0.0)
     r.map, r.dash = m, False
-    r.mover.offset = (30.0, -20.0)
+    r.mover = SimpleNamespace(offset=(30.0, -20.0))
 
     def step():
         clock[0] += 0.1
