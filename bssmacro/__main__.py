@@ -343,7 +343,7 @@ def cmd_quests(args) -> int:
     """Open the quest log, say what it asks, and close it. Uses nothing."""
     from .core.control import Control
     from .engine import Engine
-    from .questdata import GIVERS
+    from .questdata import GIVERS, OTHERS
     from .tasks import quests
 
     cfg = Config.load(args.preset)
@@ -353,7 +353,7 @@ def cmd_quests(args) -> int:
         print("Roblox window not found. Open the game first.")
         return 1
     start = time.monotonic()
-    found = quests.LogReader().read(game, list(GIVERS))
+    found = quests.LogReader().read(game, [*GIVERS, OTHERS])
     if found is None:
         print(f"Couldn't read the quest log. If a picture was taken, it's in {game.debug_dir}.")
         return 1

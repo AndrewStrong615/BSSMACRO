@@ -20,6 +20,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
+from bssmacro import planting  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -358,6 +359,14 @@ def test_planters_page_edits_goals_and_schedule(app):
     tracks = [t for c in cfg.cycles for t in c.tracks]
     assert len({t.field for t in tracks}) == len({t.planter for t in tracks}) == 3
     assert {t.planter for t in tracks} == set(page.owned())
+    page._follow("clock")                               # one after the other, from now
+    page.rebuild()
+    app.window.grab()
+    first, second = cfg.cycles[0].tracks
+    assert cfg.follow_clock and first.start != second.start and not planting.clashes(cfg)
+    second.start = first.start
+    page.redraw()
+    assert "overlap" in page.note.text()
     page._bring_home()
     page.redraw()
     assert cfg.bring_home

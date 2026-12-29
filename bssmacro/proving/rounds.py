@@ -74,7 +74,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
     c.mondo = c.sticker_printer = c.sticker_stack = "off"
     cfg.planters.enabled = cfg.vichop.enabled = cfg.field_boost.enabled = False
     cfg.mondo_hop.enabled = cfg.server_hop.enabled = False
-    for name in (*GIVERS, "do_quests"):
+    for name in (*GIVERS, "one_time", "do_quests"):
         setattr(cfg.quests, name, False)
     cfg.training.auto_tune = False
     if minutes <= SHORT_MINUTES:

@@ -339,6 +339,8 @@ class PlanterTrack:
     field: str = "sunflower"
     hours: float = 0.0              # harvest after this long; 0 = when it's fully grown
     interrupt: bool = False         # cut a gather trip short when this one is due
+    glitter: bool = False           # use a Glitter on it, from your bag: it grows 25% faster
+    start: float = 0.0              # hours after midnight, for a schedule by the clock
 
 
 @dataclass
@@ -371,6 +373,9 @@ class PlanterSettings:
     # Harvest every planter that's out, grown or not, and place none until this is
     # off again. Also works with planters switched off.
     bring_home: bool = False
+    # Your own schedule goes by the PC's clock and repeats every day, each planter at its
+    # own time. Off: every cycle goes through its planters in order.
+    follow_clock: bool = False
     cycles: list[PlanterCycle] = field(default_factory=lambda: [
         PlanterCycle() for _ in range(3)])
 
@@ -383,6 +388,9 @@ class QuestSettings:
     black_bear: bool = False
     brown_bear: bool = False
     honey_bee: bool = False
+    # One-time quests of everyone else, like the Mother and Science Bear. No path to them
+    # is known, so those get done but not handed in.
+    one_time: bool = False
     do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
     gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
     use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
@@ -649,6 +657,8 @@ class Config:
         for t in (t for c in pl.cycles for t in c.tracks):
             if t.planter not in PLANTERS or t.field not in FIELD_PLANTERS:
                 problems.append(f"Unknown planter or field: {t.planter} in {t.field}.")
+            if not 0 <= t.start < 24:
+                problems.append("A planter's start must be from 0 to 24 hours after midnight.")
         return problems
 
 

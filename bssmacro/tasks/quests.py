@@ -21,7 +21,7 @@ import numpy as np
 
 from .. import constants, menus, questdata
 from ..core import pinned, priority, questlog
-from ..questdata import GIVERS, Objective, Quest
+from ..questdata import GIVERS, OTHERS, Objective, Quest
 from .base import Task
 from .stops import arrive, press_e, reachable, wait_for_prompt
 
@@ -53,9 +53,14 @@ def switched_on(game: "Game") -> list[str]:
                   key=lambda g: -q.priority.get(g.replace("_", " "), 0))
 
 
+def followed(game: "Game") -> list[str]:
+    """Whose quests we do: with one-time quests on, also those we can't go to."""
+    return switched_on(game) + [OTHERS] * game.cfg.quests.one_time
+
+
 def in_order(game: "Game", quests: dict[str, Quest] | None) -> list[Quest]:
     """As we do them: by giver, and an event's after all the usual ones."""
-    givers = switched_on(game)
+    givers = followed(game)
     return sorted((q for q in (quests or {}).values() if q.giver in givers),
                   key=lambda q: (q.extra, givers.index(q.giver)))
 
@@ -370,7 +375,7 @@ class LogReader:
         shown = questlog.entries(frame)
         found = False
         for entry, text in zip(shown, self._read_titles(game, frame, shown)):
-            title = questdata.read_title(text)
+            title = questdata.read_title(text, others=True)
             for quest in quests:
                 if (quest.giver, quest.name) != title or len(entry.bars) != len(quest.objectives):
                     continue
@@ -406,13 +411,13 @@ class LogReader:
             texts = self._read_titles(game, frame, shown)
             titles.update(dict.fromkeys(filter(None, texts)))
             for i, (entry, text) in enumerate(zip(shown, texts)):
-                title = questdata.read_title(text)
+                title = questdata.read_title(text, others=True)
                 if title is None or title[0] not in givers or title in quests:
                     continue
                 whole = following is None or i + 1 < len(shown)
                 quest = self._quest(game, frame, entry, *title, whole=whole)
                 if quest:
-                    quest.extra = questdata.of_an_event(text)
+                    quest.extra = title[0] == OTHERS or questdata.of_an_event(text)
                     quests[title] = quest
                 elif title not in cut or len(entry.bars) > len(cut[title][1].bars):
                     cut[title] = frame, entry, text
@@ -431,7 +436,7 @@ class LogReader:
             log.warning("Couldn't see all of '%s' in the quest log.", title[1])
             game._save_debug_frame(picture, "quest_log")
             quest = self._quest(game, picture, entry, *title, whole=True) or Quest(*title, [])
-            quest.extra = questdata.of_an_event(text)
+            quest.extra = title[0] == OTHERS or questdata.of_an_event(text)
             quest.objectives.append(Objective("unknown"))
             quests[title] = quest
         if cut and not any(seen[1].bars for seen in cut.values()) and len(cut) == len(quests):
@@ -564,7 +569,12 @@ class LogReader:
                                 "for now.", ask.what, name)
             if ask.do == "kill" and not bar.done:
                 ask.so_far = self._so_far(game, frame, bar, (giver, name, i))
-        return Quest(giver, name, asks)
+        quest = Quest(giver, name, asks)
+        if giver == OTHERS and quest.finished:
+            quest.hand_in = next(filter(None, (
+                questdata.hand_in(game.read_text(questlog.words(frame, bar)))
+                for bar in reversed(entry.bars))), "")
+        return quest
 
 
 # ---------------------------------------------------------- what to do for them
@@ -814,7 +824,7 @@ class QuestWatch:
             return True
         own = any(slot.name == self.field for slot in g.cfg.gather.fields)
         if g.quest_field is None and (
-                not own or any(q.finished for q in in_order(g, g.quests))):
+                not own or any(q.finished for q in in_order(g, g.quests) if q.giver != OTHERS)):
             return True
         # When the first of them should be full, at the speed since the last look.
         left = [(1 - ask.part) * (self.seen - then) / (ask.part - was)
@@ -841,9 +851,10 @@ class QuestLogTask(Task):
         self.all_read = float("-inf")       # when we last read the log from its top to its end
         self.began: float | None = None     # when we first knew our quests
         self.finished: Counter = Counter()  # quests handed in since then, by giver
+        self.told: set[str] = set()         # one-time quests we said are done
 
     def enabled(self, game: "Game") -> bool:
-        on = game.cfg.quests.do_quests and bool(switched_on(game))
+        on = game.cfg.quests.do_quests and bool(followed(game))
         if not on:
             game.quests, game.quest_field, game.quest_timers = None, None, set()
             game.quest_tokens = frozenset()
@@ -865,7 +876,7 @@ class QuestLogTask(Task):
                 self.reader.forget(giver)
         found = self._quick(game, givers)
         if found is None:
-            found, self.all_read = self.reader.read(game, givers), game.control.now()
+            found, self.all_read = self.reader.read(game, followed(game)), game.control.now()
         if found is None and game.quests and self.unread < KEEP:
             # Something may be in the way (live, Dec 26: a window we hadn't closed). It
             # still asks the same, but how many to feed we must have just read.
@@ -889,6 +900,10 @@ class QuestLogTask(Task):
             log.info("%s: %s. Still to do: %s.", quest.giver.replace("_", " ").title(),
                      quest.name, ", ".join(str(o) for o in quest.objectives if not o.done)
                      or "nothing, hand it in")
+            if quest.giver == OTHERS and quest.finished and quest.name not in self.told:
+                self.told.add(quest.name)
+                game.notify("A one-time quest is done", f"{quest.name.title()}: hand it in yourself"
+                            + (f", at {quest.hand_in}." if quest.hand_in else "."), "good")
             needs = switched_off(game.cfg, quest)
             if needs:
                 log.warning("'%s' can't be finished without %s, and using those is switched off.",
@@ -911,6 +926,9 @@ class QuestLogTask(Task):
         if any(ask.do != "unknown" and not ask.done
                for quest in extras.values() for ask in quest.objectives):
             return None
+        if game.cfg.quests.one_time and (
+                not givers or game.control.now() - self.all_read >= READ_ALL):
+            return None                 # a new one only shows when all of the log is read
         found = self.reader.pinned(game, givers)
         if found is None:
             if game.quests is None or game.control.now() - self.all_read >= READ_ALL:
@@ -960,7 +978,9 @@ class QuestTask(Task):
         if quest and not quest.finished and not extra:
             self.visited = False
             return False
-        wait = questdata.NEXT_QUEST.get(self.giver, 0)
+        # The Black Bear's hour is only for his quests that come back.
+        wait = 0 if quest and quest.one_time and not self.failed \
+            else questdata.NEXT_QUEST.get(self.giver, 0)
         if self.visited:
             wait = max(wait, NOTHING_NEW)
         return game.state.ready(self.key, wait)
