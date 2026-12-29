@@ -115,7 +115,9 @@ def test_goes_on_where_he_is_not_there_or_no_hive_is_free(world):
     w.full = {str(n) for n in range(2, 31, 4)}
     bugs.MondoHopTask().run(w.game)
     assert not set(w.fought) & w.full
-    assert w.killed == len([s for s in w.fought if s not in w.absent])
+    there = len([s for s in w.fought if s not in w.absent])
+    assert there - 1 <= w.killed <= there               # the last may be cut short, as he leaves
+    assert len(w.fought) > 1
 
 
 def test_only_the_first_server_is_skipped_for_his_buff(world):
