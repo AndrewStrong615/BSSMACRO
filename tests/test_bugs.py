@@ -5,7 +5,7 @@ import time
 import pytest
 
 from bssmacro import constants
-from bssmacro.config import Config
+from bssmacro.config import BUG_FIELDS, Config
 from bssmacro.core import mobs, pictures
 from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
@@ -288,6 +288,44 @@ def test_no_trip_with_mondos_buff(mondo):
     w.paint = lambda f: (paint(f), pictures.draw(f, "mondo_buff", 300, 60))
     task.run(w.game)
     assert w.trips == [] and not task.due(w.game)
+
+
+def test_mondo_only_for_the_buff(mondo):
+    w, task = mondo(lives=1e9)
+    w.game.cfg.collect.mondo = "buff"
+    start = w.game.control.now()
+    task.run(w.game)
+    assert 60 <= w.game.control.now() - start < 150
+    assert w.game.stats.counters["mondo chick hit for the buff"] == 1
+    assert "Looting Mondo Chick" not in w.said and not task.due(w.game)
+
+
+def test_mondo_waits_for_the_trip_if_asked(mondo):
+    w, task = mondo()
+    assert task.interrupts(w.game)
+    w.game.cfg.collect.mondo_interrupt = False
+    assert not task.interrupts(w.game) and task.due(w.game)
+
+
+def test_a_bug_is_left_alone_where_asked(meadow, clock):
+    w, task = meadow("mantis", "ladybug"), bugs.BugRunTask()
+    w.game.cfg.collect.bug_skip = ["mantis in pine tree", "ladybug in clover"]
+    w.game.cfg.collect.bug_wait_minutes = 10
+    task.run(w.game)
+    assert w.places == ["strawberry", "mushroom", "pineapple"]
+    clock.t += constants.MOB_COOLDOWNS["ladybug"] + 1
+    assert not task.due(w.game)
+    clock.t += 600
+    assert task.due(w.game)
+
+
+def test_the_settings_know_every_field_of_every_bug():
+    assert set(BUG_FIELDS) == {f"{mob} in {s.field}" for s in bugs.SPOTS for mob in s.mobs}
+    cfg = Config()
+    cfg.collect.bug_skip = [*BUG_FIELDS]
+    assert not cfg.validate()
+    cfg.collect.bug_skip = ["mantis in rose"]
+    assert "mantis in rose" in cfg.validate()[0]
 
 
 # --------------------------------------------------------------- around them

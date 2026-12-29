@@ -34,6 +34,13 @@ STATE_FILE = DATA_DIR / "state.json"
 
 AI_STYLES = ("smart", "hop")
 STICKER_STACK = ("off", "stickers", "tickets", "both")
+# When a hotbar item is used: Revolution Macro's five moments, and whenever it's due.
+HOTBAR_WHEN = ("in a field", "bag full", "making honey", "going home", "travelling", "any time")
+# The fields each bug is fought in (tasks/bugs.py, SPOTS).
+BUG_FIELDS = ("ladybug in strawberry", "ladybug in mushroom", "ladybug in clover",
+              "rhino beetle in clover", "rhino beetle in blue flower", "rhino beetle in bamboo",
+              "rhino beetle in pineapple", "mantis in pineapple", "mantis in pine tree",
+              "spider in spider", "scorpion in rose", "werewolf in pumpkin")
 
 # Settings from before gathering became AI only (Dec 2026). Old presets still
 # name them; they are dropped without a warning.
@@ -219,7 +226,7 @@ class HotbarSlot:
     slot: int = 2
     enabled: bool = False
     every_seconds: int = 600
-    only_while_gathering: bool = True
+    when: str = "in a field"        # the moment to use it at, if its time is up
     name: str = ""
 
 
@@ -260,6 +267,8 @@ class CollectSettings:
     monster_respawn_percent: int = 0  # your Monster Respawn Time bonus in %, so bugs and bosses are visited that much sooner
     bug_kill_seconds: int = 20      # longest fight in one field; it ends sooner once the health bars are gone
     collect_loot: bool = True
+    bug_skip: list[str] = field(default_factory=list)   # fields to leave a bug alone in, like "mantis in pine tree"
+    bug_wait_minutes: int = 0       # go this much later than a bug is back
     field_boosters: dict[str, bool] = field(default_factory=lambda: {
         "blue field booster": False, "red field booster": False,
         "mountain top booster": False,
@@ -268,6 +277,8 @@ class CollectSettings:
     # announcement, bottom right) and gather there for boost_minutes.
     gather_boosted_field: bool = True
     boost_minutes: int = 15
+    stagger_boosts: bool = False    # use the next booster only when the boost before it is over
+    boost_fields: list[str] = field(default_factory=list)   # boosted fields to gather in; empty = any
     extras: dict[str, bool] = field(default_factory=lambda: {
         "honeystorm": False, "robo pass": False,
     })
@@ -292,7 +303,11 @@ class CollectSettings:
         "winter memory match": False,
     })
     honeystorm_seconds: int = 30    # how long to collect honey tokens after summoning
-    mondo: str = "off"              # "off" or "kill": fight Mondo Chick at the top of each hour, until he is dead or leaves
+    # Mondo Chick, at the top of each hour. "kill" fights until he is dead or leaves;
+    # "buff" hits him for mondo_buff_seconds, for a share in the buff if others beat him.
+    mondo: str = "off"              # off, buff or kill
+    mondo_buff_seconds: int = 60    # how long to hit him for the buff
+    mondo_interrupt: bool = True    # leave a field for him
     mondo_window_minutes: int = 10  # only go if it's at most this many minutes past the hour
 
 
@@ -382,7 +397,7 @@ class VicHopSettings:
 class ReconnectSettings:
     enabled: bool = True
     private_server_link: str = ""
-    fallback_public: bool = True
+    fallback_public: bool = True    # join a public server when the private one keeps failing
     hive_slot: int = 6              # 1..6, counted from the ramp (1 is closest)
     claim_method: str = "walk"      # "walk" or "any"
     check_seconds: int = 15
@@ -526,8 +541,15 @@ class Config:
             problems.append("Hive slot must be 1 to 6.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
-        if self.collect.mondo not in ("off", "kill"):
-            problems.append(f"collect.mondo must be off or kill, not '{self.collect.mondo}'")
+        if self.collect.mondo not in ("off", "buff", "kill"):
+            problems.append(f"collect.mondo must be off, buff or kill, not '{self.collect.mondo}'")
+        for item in self.hotbar:
+            if item.when not in HOTBAR_WHEN:
+                problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "
+                                f"not '{item.when}'.")
+        for name in self.collect.bug_skip:
+            if name not in BUG_FIELDS:
+                problems.append(f"No bug to skip is called '{name}'.")
         for slots, known, where in (
                 (self.collect.blender, constants.BLENDER_ITEMS, "blender"),
                 (self.collect.wind_shrine, constants.SHRINE_ITEMS, "wind shrine")):
@@ -584,6 +606,10 @@ def _build(cls: type, data: dict[str, Any], where: str):
     retired = RETIRED.get(cls.__name__, ())
     for key, value in data.items():
         if key in retired:
+            continue
+        if cls is HotbarSlot and key == "only_while_gathering":     # until Dec 28, 2026
+            if "when" not in data:
+                obj.when = "in a field" if value else "any time"
             continue
         if cls is AIGatherSettings and key == "style" and value == "pattern":
             value = "smart"     # the old pattern-plus-detours style is gone
