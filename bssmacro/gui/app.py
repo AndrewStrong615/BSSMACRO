@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, presets, report
+from .. import __version__, opening, presets, report
 from ..config import APP, Config
 from ..engine import Engine
 from ..hotkeys import start_hotkeys
@@ -1045,9 +1045,15 @@ def run_gui(preset: Path) -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HoneywiseMacro")
     qt = QApplication.instance() or QApplication(sys.argv[:1])
     qt.setQuitOnLastWindowClosed(False)     # the window hides while the macro runs
+    opening.mark("Qt")
     logging.getLogger(__name__).info("Opened. %s", report.this_pc().replace("\n", "; "))
+    opening.mark("facts about the PC")
     app = App(preset)
+    opening.mark("window")
     app.window.show()
+    qt.processEvents()
+    opening.mark("shown")
+    logging.getLogger(__name__).info("Opening took %s", opening.in_words())
     if APP:     # start.bat looks before it opens the window
         QTimer.singleShot(1500, lambda: app.check_updates(quiet=True))
     qt.exec()

@@ -82,6 +82,26 @@ try {
   Stop-Process $first -Force
   $first.WaitForExit()
 
+  # How long it takes to open, as its log says; also with a virus scanner looking on.
+  foreach ($scanner in $false, $true) {
+    if ($scanner) {
+      Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Continue
+      Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, AntivirusEnabled | Out-String | Write-Host
+      Remove-Item -Recurse -Force "$env:RUNNER_TEMP\copy" -ErrorAction Ignore
+      Copy-Item $app "$env:RUNNER_TEMP\copy" -Recurse
+    }
+    $try = if ($scanner) { "$env:RUNNER_TEMP\copy\Honeywise Macro.exe" } else { $exe }
+    foreach ($i in 1..3) {
+      $p = Start-Process $try -PassThru
+      Opened | Out-Null
+      Start-Sleep 4
+      Stop-Process $p -Force
+      $p.WaitForExit()
+    }
+  }
+  Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Continue
+  Select-String 'Opening took' "$data\macro.log" | ForEach-Object Line | Write-Host
+
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
   & "$PSScriptRoot\try_update.ps1"

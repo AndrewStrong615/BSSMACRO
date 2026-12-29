@@ -11,7 +11,7 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__, installed, presets
+from . import __version__, installed, opening, presets
 from .config import APP, DATA_DIR, TEMPLATE_DIR, Config
 
 
@@ -94,6 +94,7 @@ def cmd_gui(args) -> int:
         if sys.stdin and sys.stdin.isatty():
             input("Press Enter to close.")
         return 1
+    opening.mark("window's code")
     run_gui(Path(args.preset))
     return 0
 
@@ -618,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     if APP:
         installed.bring_settings()
         installed.first_files()
+        opening.mark("files")
     args.preset = args.preset or str(presets.current())
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
