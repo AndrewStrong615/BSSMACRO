@@ -39,6 +39,8 @@ TALLEST = 350               # rows of the longest quest: a title and six bars
 CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro; 100 live)
 NOTHING_NEW = 30 * 60       # s until we ask a giver again who had no new quest
 MISSED_AGAIN, MISSED_OFTEN = 3 * 60, 10 * 60     # s until we try one again we couldn't talk to
+NO_NEXT = (0, MISSED_AGAIN, MISSED_AGAIN)       # s until we go back for the quest after one handed in
+TALKS, TALKS_MOST = 2, 4    # with a giver on a visit: as Natro does, and until the next quest is ours
 FEED_MOST = 100             # at a time; Natro always feeds a hundred
 ALL_BUGS = ("ladybug", "rhino beetle")      # for "Defeat ... Mobs" (Natro)
 SOON_BACK = 600             # s: bugs that are back this soon can wait for the pollen
@@ -140,6 +142,11 @@ class LogReader:
         if self._pinned & set(givers):
             game._save_debug_frame(frame, "pinned_quest")
         return False
+
+    def was_pinned(self, giver: str) -> bool:
+        """Whether the box ever showed this giver's quests. The game then pins all their
+        next ones too (andrew, Dec 26)."""
+        return giver in self._pinned
 
     def knows(self, quest: Quest) -> bool:
         """Whether we know which part each bar of its pinned box is."""
@@ -908,13 +915,14 @@ class QuestLogTask(Task):
             if needs:
                 log.warning("'%s' can't be finished without %s, and using those is switched off.",
                             quest.name, needs)
-            old = None if quest.extra else before.get(quest.giver)
-            if old and old.finished and not quest.finished \
-                    and game.state.last(f"quest:{quest.giver}") > last_read:
-                game.stats.add("quests finished")
-                self._count(game, quest.giver)
         if self.began is None and game.quests is not None:
             self.began = game.control.now()
+        for giver in givers if game.quests is not None else ():
+            old, new = before.get(giver), game.quests.get(giver)
+            if old and old.finished and not (new and new.finished) \
+                    and game.state.last(f"quest:{giver}") > last_read:
+                game.stats.add("quests finished")
+                self._count(game, giver)
         plan(game)
 
     def _quick(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:
@@ -957,6 +965,7 @@ class QuestTask(Task):
         self.name = f"quest: {giver.replace('_', ' ')}"
         self.visited = False        # and no new quest since
         self.failed = 0             # visits in a row without a word
+        self.no_next: int | None = None     # visits since we handed one in and got no other
 
     @property
     def route(self) -> str:
@@ -975,12 +984,20 @@ class QuestTask(Task):
             return game.state.ready(self.key, game.cfg.quests.visit_minutes * 60)
         quest = game.quests.get(self.giver)
         extra = any(q.extra and q.giver == self.giver and q.finished for q in game.quests.values())
+        if quest and not quest.finished:
+            self.no_next = None
         if quest and not quest.finished and not extra:
             self.visited = False
             return False
         # The Black Bear's hour is only for his quests that come back.
         wait = 0 if quest and quest.one_time and not self.failed \
             else questdata.NEXT_QUEST.get(self.giver, 0)
+        if self.visited and not self.failed and self.no_next is not None \
+                and self.no_next < len(NO_NEXT):
+            # Live, Dec 29: Petals was handed in, but the next quest not taken, and we'd have
+            # gathered for half an hour before asking for it. The log has to say so first.
+            return game.state.last(QuestLogTask.KEY) > game.state.last(self.key) \
+                and game.state.ready(self.key, NO_NEXT[self.no_next])
         if self.visited:
             wait = max(wait, NOTHING_NEW)
         return game.state.ready(self.key, wait)
@@ -988,6 +1005,16 @@ class QuestTask(Task):
     def interrupts(self, game: "Game") -> bool:
         """Out of a field of our own, not out of one that a quest wants."""
         return game.quests is not None and game.quest_field is None
+
+    def _has_next(self, game: "Game") -> bool:
+        """Whether the pinned box shows the quest we came for, or can't be asked."""
+        reader = game.quest_log
+        if self.giver in questdata.NEXT_QUEST or not reader or not reader.was_pinned(self.giver):
+            return True
+        game.control.sleep(1.0)
+        reader.forget(self.giver)
+        quest = (reader.pinned(game, [self.giver]) or {}).get(self.giver)
+        return bool(quest and not quest.finished)
 
     def _not_talked(self, game: "Game") -> None:
         """Try again soon, not only when a giver without a new quest is asked again."""
@@ -1000,14 +1027,22 @@ class QuestTask(Task):
     def run(self, game: "Game") -> None:
         who = self.giver.replace("_", " ")
         self.visited = True
+        if self.no_next is not None:
+            log.warning("%s gave no next quest the last time; asking again.", who.title())
         found = arrive(game, self.route, who)
         game.state.mark(self.key)
         if found == "missed":
             self._not_talked(game)
             return
         talks = 0
-        # Twice, as Natro does: to hand in a finished quest, and for the next one.
-        for _ in range(2):
+        # Twice, as Natro does: to hand in a finished quest, and for the next one. Live, Dec 29,
+        # the second time he said no more than the first (6 clicks; a new quest takes 10), and
+        # we left without one. So look whether it's there, and ask again if not.
+        for nth in range(TALKS_MOST):
+            if nth >= TALKS:
+                if not talks or self._has_next(game):
+                    break
+                log.info("No next quest from %s in the pinned box yet; asking again.", who)
             if not wait_for_prompt(game):
                 break
             game.status(f"Talking to {who}")
@@ -1022,6 +1057,11 @@ class QuestTask(Task):
         game.stats.add(f"quest visits {self.giver}" + ("" if talks else " (failed)"))
         if talks:
             self.failed = 0
+            quest = (game.quests or {}).get(self.giver)
+            if self.no_next is not None:
+                self.no_next += 1
+            elif quest and quest.finished and self.giver not in questdata.NEXT_QUEST:
+                self.no_next = 0
         else:
             self._not_talked(game)
         menus.close_windows(game)

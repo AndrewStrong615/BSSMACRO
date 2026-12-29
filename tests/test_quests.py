@@ -893,6 +893,72 @@ def test_a_giver_who_said_nothing_is_tried_again_soon(make_game, clock, visits, 
     assert not bucko.due(game)
 
 
+DONE_PIN = [("Bucko Bee: Petals", [("Complete! Talk to Gifted Bucko Bee.", 1.0)])]
+NEXT_PIN = [("Bucko Bee: Flowers", [("Collect 1 Pollen from the Blue Flower Field. 0/1", 0)])]
+
+
+@pytest.mark.parametrize("taken_at,talks", [(2, 2), (3, 3), (4, 4)])
+def test_asks_until_the_next_quest_is_in_the_box(make_game, clock, visits, monkeypatch,
+                                                 taken_at, talks):
+    """Live, Dec 29: Petals was handed in, but the second talk was the first one's again."""
+    w = Pinned(make_game, DONE_PIN, [("Bucko Bee's Snow Machine", ["red"] * 3)],
+               log_config("bucko_bee"))
+    game, said = routes(w.game, "quest_bucko_bee", "hive_to_blue flower"), []
+
+    def talk(*_):
+        said.append(1)
+        w.pins = NEXT_PIN if len(said) >= taken_at else []
+    monkeypatch.setattr(quests, "press_e", talk)
+    reader, bucko = quests.QuestLogTask(), quests.QuestTask("bucko_bee")
+    reader.run(game)
+    clock.t += 1
+    bucko.run(game)
+    assert len(said) == talks and w.opened == 0
+    clock.t += 1
+    reader.run(game)
+    assert game.quest_field == "blue flower" and reader.finished["bucko_bee"] == 1
+    assert not bucko.due(game)
+
+
+def test_goes_back_for_the_quest_after_one_handed_in(make_game, clock, visits, monkeypatch):
+    """Else it gathers for half an hour with no quest at all (live, Dec 29)."""
+    event = ("Bucko Bee's Snow Machine", ["red"] * 3)
+    w = Pinned(make_game, DONE_PIN, [event], log_config("bucko_bee", read_minutes=1e6),
+               {(event[0], i): "Obtain 5 Stickers." for i in range(3)})
+    game = routes(w.game, "quest_bucko_bee", "hive_to_blue flower")
+    reader, bucko = quests.QuestLogTask(), quests.QuestTask("bucko_bee")
+
+    def talk(*_):
+        w.pins = []
+    monkeypatch.setattr(quests, "press_e", talk)
+    reader.run(game)
+
+    def visit():
+        clock.t += 1
+        bucko.run(game)
+        assert not bucko.due(game)              # what the log says comes first
+        clock.t += 1
+        reader.run(game)
+    visit()
+    assert reader.finished["bucko_bee"] == 1    # it was handed in all the same
+    assert "bucko_bee" not in game.quests and bucko.due(game) and bucko.interrupts(game)
+    for _ in range(2):
+        visit()
+        assert not bucko.due(game)
+        clock.t += quests.MISSED_AGAIN
+        assert bucko.due(game)
+    visit()
+    clock.t += quests.MISSED_AGAIN
+    assert not bucko.due(game)                  # he may really have none
+    clock.t += quests.NOTHING_NEW
+    assert bucko.due(game)
+    w.pins = NEXT_PIN
+    clock.t += 1
+    reader.run(game)
+    assert game.quest_field == "blue flower" and not bucko.due(game)
+    assert bucko.no_next is None and reader.finished["bucko_bee"] == 1
+
+
 def test_says_what_holds_a_quest_up_and_gathers_on(make_game, caplog):
     cfg = log_config("bucko_bee")
     log = Log(make_game, [("Bucko Bee: Picnic", ["done", "red", "red", "done", "done"])], cfg)
