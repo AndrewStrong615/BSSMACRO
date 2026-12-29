@@ -101,8 +101,10 @@ class BugRunTask(Task):
         self.look_twice = True      # go again if no bar shows, as Natro
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
+        skip = game.cfg.collect.bug_skip
         return [s for s in SPOTS if game.cfg.character.hive_bees >= s.bees
-                and any(mob in s.mobs and not self._beaten(game, s, mob)
+                and any(mob in s.mobs and f"{mob} in {s.field}" not in skip
+                        and not self._beaten(game, s, mob)
                         and self._back(game, s, mob) for mob in mobs)
                 and reachable(game, f"hive_to_{s.field}")]
 
@@ -113,7 +115,8 @@ class BugRunTask(Task):
 
     @staticmethod
     def _away(game: "Game", mob: str) -> float:
-        return constants.mob_cooldown(mob, game.cfg.collect.monster_respawn_percent)
+        wait = 0 if BugRunTask._only_for_quests(game, mob) else game.cfg.collect.bug_wait_minutes
+        return constants.mob_cooldown(mob, game.cfg.collect.monster_respawn_percent) + wait * 60
 
     def _beaten(self, game: "Game", spot: Spot, mob: str) -> bool:
         """For a quest we don't go where we are gathering, or have just been."""
@@ -292,7 +295,10 @@ class MondoTask(Task):
         return time.localtime(game.wall_clock()).tm_min
 
     def enabled(self, game: "Game") -> bool:
-        return game.cfg.collect.mondo == "kill" and reachable(game, self.ROUTE)
+        return game.cfg.collect.mondo != "off" and reachable(game, self.ROUTE)
+
+    def interrupts(self, game: "Game") -> bool:
+        return game.cfg.collect.mondo_interrupt
 
     def due(self, game: "Game") -> bool:
         return (self._minute(game) < game.cfg.collect.mondo_window_minutes
@@ -314,6 +320,8 @@ class MondoTask(Task):
             game.notify("Mondo Chick defeated", "", "good")
             if game.cfg.collect.collect_loot:
                 self.loot(game)
+        elif came == "buffed":
+            game.stats.add("mondo chick hit for the buff")
         elif came == "missed":
             game.stats.add("missed stops")
         elif came == "absent":
@@ -335,12 +343,15 @@ class MondoTask(Task):
             return came or "absent"
         game.status("Fighting Mondo Chick")
         start = clicked = game.control.now()
+        c = game.cfg.collect
         while self._minute(game) < self.LEAVES_AT \
                 and game.control.now() - start < self.LEAVES_AT * 60:
             if came := fight.wait(1.0, every=0.25):
                 return came
             if game.disconnected():
                 return "interrupted"
+            if c.mondo == "buff" and game.control.now() - start >= c.mondo_buff_seconds:
+                return "buffed"
             if game.control.now() - clicked >= 60:
                 clicked = game.control.now()
                 game.inp.click()

@@ -827,7 +827,8 @@ class Chips(QWidget):
         self.tiles = {o: Tile(text(o), o in chosen) for o in self.options}
         for t in self.tiles.values():
             t.changed.connect(lambda _on: self.changed.emit(self.value()))
-        column(self, TileGrid(self.tiles.values(), 150))
+        longest = max(map(len, self.options), default=0)
+        column(self, TileGrid(self.tiles.values(), 150 if longest <= 20 else 240))
 
     def value(self) -> list[str]:
         return [o for o, t in self.tiles.items() if t.value()]

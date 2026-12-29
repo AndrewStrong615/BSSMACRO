@@ -1103,7 +1103,7 @@ def switched_on(cfg: Config) -> dict[str, str]:
                                           if len(names) > most else "")
     out["stops"] = few(some(c.dispensers) + some(c.extras)
                        + ["Ant Challenge"] * c.ant_challenge)
-    out["bugs"] = few(some(c.bug_runs) + some(c.bosses) + ["Mondo Chick"] * (c.mondo == "kill"))
+    out["bugs"] = few(some(c.bug_runs) + some(c.bosses) + ["Mondo Chick"] * (c.mondo != "off"))
     out["planters"] = "On" if cfg.planters.enabled else ""
     out["quests"] = few([label_for(k).title() for k in GIVERS if getattr(cfg.quests, k)])
     out["boosters"] = few(some(c.field_boosters))
