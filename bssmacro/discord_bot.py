@@ -259,7 +259,7 @@ class DiscordBot:
         return cmd
 
     def _set_field(self, name: str) -> str:
-        from .constants import FIELDS
+        from .constants import FIELDS, is_open
 
         name = name.lower().strip()
         game = getattr(self.engine, "game", None)
@@ -270,6 +270,9 @@ class DiscordBot:
             return "Back to the normal field rotation."
         if name not in FIELDS:
             return f"Unknown field `{name}`. Fields: " + ", ".join(sorted(FIELDS))
+        if not is_open(name, game.cfg.character.hive_bees):
+            return (f"**{name}** opens at {FIELDS[name]['zone']} bees, and the macro is set to "
+                    f"{game.cfg.character.hive_bees}.")
         game.field_override = name
         return (f"Gathering in **{name}** from the next trip. "
                 "`/field auto` goes back to the rotation.")

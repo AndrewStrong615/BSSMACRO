@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from . import constants, questdata
 from .core import priority
+from .core.control import StopRequested
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
 from .tasks.bugs import BugRunTask, MondoHopTask, MondoTask
@@ -66,30 +67,53 @@ def default_tasks(game: "Game") -> list[Task]:
 
 
 class Scheduler:
+    """Runs one task after the other. One that keeps failing is set aside for a while, so
+    it doesn't hold up, or end, everything else."""
+
+    FAILURES = 3                    # in a row until a task is set aside
+    ASIDE_SECONDS = 30 * 60.0       # then one more failure sets it aside again
+
     def __init__(self, game: "Game", tasks: list[Task] | None = None):
         self.game = game
         self.tasks = sorted(tasks if tasks is not None else default_tasks(game),
                             key=lambda t: t.priority)
         self.running: Task | None = None
+        self.failures: dict[Task, int] = {}     # in a row, by task
+        self.aside: dict[Task, float] = {}      # until when it's left alone (control time)
         game.interrupt_check = self.gather_interrupted
 
     def enabled_tasks(self) -> list[Task]:
-        out = []
-        for t in self.tasks:
-            try:
-                if t.enabled(self.game):
-                    out.append(t)
-            except Exception:
-                log.exception("Checking %s failed", t)
-        return out
+        now = self.game.control.now()
+        return [t for t in self.tasks if now >= self.aside.get(t, now)
+                and self._ask(t, t.enabled)]
+
+    def _ask(self, task: Task, question) -> bool:
+        try:
+            return bool(question(self.game))
+        except StopRequested:
+            raise
+        except Exception:
+            log.exception("Checking whether to do %s failed", task.name)
+            self.failed(task)
+            return False
+
+    def failed(self, task: Task) -> bool:
+        """Note that a task broke down. Whether it's set aside now. Never reconnecting or
+        gathering: without those there's nothing left to do."""
+        self.failures[task] = self.failures.get(task, 0) + 1
+        if self.failures[task] < self.FAILURES or isinstance(task, (ReconnectTask, GatherTask)):
+            return False
+        self.aside[task] = self.game.control.now() + self.ASIDE_SECONDS
+        text = f"It went wrong {self.failures[task]} times in a row. Everything else goes on, " \
+               f"and it's tried again in {self.ASIDE_SECONDS / 60:.0f} minutes."
+        log.warning("Leaving out %s for now. %s", task.name, text)
+        self.game.notify(f"Leaving out {task.name} for now", text, "warn")
+        return True
 
     def next_task(self) -> Task | None:
         for t in self.enabled_tasks():
-            try:
-                if t.due(self.game):
-                    return t
-            except Exception:
-                log.exception("Checking whether %s is due failed", t)
+            if self._ask(t, t.due):
+                return t
         return None
 
     def gather_interrupted(self) -> bool:
@@ -97,12 +121,9 @@ class Scheduler:
         one that's running: live, Dec 26, bugs for a quest were due until their run was
         over, so it broke off after its first field, again and again."""
         for t in self.enabled_tasks():
-            if t is not self.running and t.interrupts(self.game) and not isinstance(t, ReconnectTask):
-                try:
-                    if t.due(self.game):
-                        return True
-                except Exception:
-                    log.exception("Checking whether %s is due failed", t)
+            if t is not self.running and not isinstance(t, ReconnectTask) \
+                    and self._ask(t, t.interrupts) and self._ask(t, t.due):
+                return True
         return False
 
     def step(self) -> Task | None:
@@ -117,6 +138,12 @@ class Scheduler:
         try:
             with priority.above_normal():
                 task.run(self.game)
+        except StopRequested:
+            raise
+        except Exception as exc:
+            exc.set_aside = self.failed(task)       # for the engine
+            raise
         finally:
             self.running = None
+        self.failures.pop(task, None)
         return task

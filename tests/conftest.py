@@ -6,6 +6,7 @@ import pytest
 from bssmacro.config import Config
 from bssmacro.core.control import Control
 from bssmacro.core.input import FakeInput
+from bssmacro.core.movement import Mover
 from bssmacro.core.routes import BUILTIN_ROUTE_DIR, RouteBook
 from bssmacro.core.screen import FakeScreen
 from bssmacro.game import Game
@@ -82,6 +83,46 @@ def make_game(tmp_path, clock, control):
         game.watch_blocks = False   # a fake screen stands still: every walk would look blocked
         return game
     return factory
+
+
+class Placed(Mover):
+    """A mover that a test can put somewhere."""
+
+    offset = property(lambda self: (self.x, self.z),
+                      lambda self, at: self.__dict__.update(x=at[0], z=at[1]))
+
+
+def bare_game(now=lambda: 0.0, cfg: Config | None = None, walkspeed: float = 33.0,
+              offset=(0.0, 0.0)) -> Game:
+    """A real game that a test moves by hand, instead of a pretend one with only what the
+    test's author thought of. Live, Dec 29: the pretend one's quests were a list, the real
+    ones a dict, and every petal trip crashed."""
+    cfg = cfg or Config()
+    cfg.character.walkspeed, cfg.character.haste_compensation = walkspeed, False
+    inp, control = FakeInput(), Control(clock=now, sleeper=lambda s: None)
+    game = Game(cfg=cfg, inp=inp, screen=FakeScreen(blank_frame), control=control,
+                state=State(None, clock=now), mover=Placed(inp, control, walkspeed),
+                routes=RouteBook(BUILTIN_ROUTE_DIR, BUILTIN_ROUTE_DIR))
+    game.mover.offset = offset
+    return game
+
+
+@pytest.fixture(autouse=True)
+def _real_quests(monkeypatch):
+    """What tests put into a game's quests is of the kind the macro puts there."""
+    from bssmacro.questdata import Quest
+
+    def put(game, name, value):
+        if name == "quests":
+            assert value is None or isinstance(value, dict) and all(
+                isinstance(k, str) and isinstance(q, Quest) for k, q in value.items()), value
+        elif name in ("quest_timers", "unfed", "only_look"):
+            assert isinstance(value, set), (name, value)
+        elif name == "quest_tokens":
+            assert isinstance(value, frozenset), value
+        object.__setattr__(game, name, value)
+
+    monkeypatch.setattr(Game, "__setattr__", put, raising=False)
 
 
 @pytest.fixture(autouse=True)

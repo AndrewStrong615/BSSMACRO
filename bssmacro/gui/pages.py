@@ -9,7 +9,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplication, QPainterPath, QPen
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
-from .. import __version__, constants, watch
+from .. import __version__, constants, experimental, watch
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, OTHERS, Quest
 from ..tasks.quests import switched_off
@@ -68,6 +68,13 @@ class SettingsPage(Page):
         super().__init__(app)
         self.title, self.subtitle = spec.title, spec.about
         box = self.scrolling()
+        if key in experimental.PAGES:
+            notice = W.frame()
+            W.column(notice, W.row(None, W.tag(experimental.TAG), None),
+                     W.label(experimental.PAGES[key], "soft", wrap=True), gap=6,
+                     margins=(16, 12, 16, 12))
+            box.addWidget(notice)
+            box.addSpacing(16)
         values = [getattr(app.cfg, a) for a in spec.attrs]
         if isinstance(values[0], list):
             self.form = ListForm(app.cfg, spec.attrs[0], app.mark_dirty)
@@ -117,7 +124,8 @@ class HubPage(Page):
                 self.scroll.box.addWidget(W.label(section, "h2"))
             doors = []
             for k, page in pages.items():
-                door = W.Door(page.title, page.icon, page.about, art=page.art)
+                door = W.Door(page.title, page.icon, page.about, art=page.art,
+                              tag=experimental.TAG if k in experimental.PAGES else "")
                 door.clicked.connect(lambda _=False, k=k: app.show(k))
                 self.doors[k] = door
                 doors.append(door)

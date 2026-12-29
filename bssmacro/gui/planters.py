@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPen
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from .. import planting
+from .. import experimental, planting
 from ..config import NECTAR_PRESETS, PlanterCycle, PlanterTrack, nectar_goals
 from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..state import State
@@ -41,11 +41,15 @@ def _clock(h: float) -> str:
     return f"{(minutes // 60 - 1) % 12 + 1}:{minutes % 60:02d} {'AM' if minutes < 720 else 'PM'}"
 
 
-def _switch(value: bool, text: str, changed) -> tuple[W.QHBoxLayout, W.Toggle]:
-    """A switch with its text on the right of it."""
+def _switch(value: bool, text: str, changed, new: bool = False
+            ) -> tuple[W.QHBoxLayout, W.Toggle]:
+    """A switch with its text on the right of it. ``new``: never tried in Roblox."""
     t = W.Toggle(value, text)
     t.changed.connect(changed)
-    return W.row(None, t, W.label(text, "soft"), gap=10), t
+    line = W.row(None, t, W.label(text, "soft"), gap=10)
+    if new:
+        line.addWidget(W.tag(experimental.TAG, experimental.NOTE))
+    return line, t
 
 
 class Timeline(QWidget):
@@ -475,7 +479,7 @@ class PlantersPage(Page):
                             "first."))), gap=28), 16, W.line(), 16):
             W.add(box, item)
         here, _ = _switch(cfg.where_gathering, "Plant in the field you gather in",
-                          lambda on: self.set(where_gathering=on))
+                          lambda on: self.set(where_gathering=on), new=True)
         here.addStretch(1)
         box.addLayout(here)
         box.addSpacing(4)
@@ -562,7 +566,11 @@ class PlantersPage(Page):
         how = W.Segmented("clock" if cfg.follow_clock else "order",
                           [("order", "One after another"), ("clock", "By the clock")])
         how.changed.connect(self._follow)
-        box.addLayout(W.row(None, how, None))
+        head = W.row(None, None, how, gap=10)
+        if cfg.follow_clock:
+            head.addWidget(W.tag(experimental.TAG, experimental.NOTE))
+        head.addStretch(1)
+        box.addLayout(head)
         box.addSpacing(14)
         for i, cycle in enumerate(cfg.cycles[:planting.CYCLES]):
             chips: list[QWidget] = []
@@ -667,7 +675,7 @@ class PlantersPage(Page):
         inside.addLayout(W.row(None, grown, cut, None, gap=28))
         inside.addSpacing(8)
         glitter, _ = _switch(t.glitter, "Use a Glitter from your bag, so it grows faster",
-                             lambda on: pick("glitter", on))
+                             lambda on: pick("glitter", on), new=True)
         inside.addLayout(W.row(None, glitter, None))
 
         def slider(text: str, attr: str, *how) -> None:

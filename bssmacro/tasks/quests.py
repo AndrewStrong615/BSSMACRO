@@ -627,7 +627,7 @@ def held_up(game: "Game") -> str:
 
 
 def _can_go(game: "Game", field: str) -> bool:
-    return constants.FIELDS[field]["zone"] <= game.cfg.character.hive_bees \
+    return constants.is_open(field, game.cfg.character.hive_bees) \
         and reachable(game, f"hive_to_{field}")
 
 

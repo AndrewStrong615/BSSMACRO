@@ -13,6 +13,8 @@ from .config import STATE_FILE
 
 log = logging.getLogger(__name__)
 
+AHEAD = 24 * 3600.0         # s: some are set in the future, for a stop that can wait longer
+
 
 class State:
     def __init__(self, path: Path | None = STATE_FILE,
@@ -29,11 +31,15 @@ class State:
         if not self.path or not self.path.exists():
             return
         try:
-            raw = json.loads(self.path.read_text())
-            self.timers = {k: float(v) for k, v in raw.get("timers", {}).items()}
-            self.data = raw.get("data", {})
-        except (ValueError, OSError) as exc:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            timers = {k: float(v) for k, v in raw.get("timers", {}).items()}
+            self.data = dict(raw.get("data", {}))
+        except (ValueError, TypeError, AttributeError, OSError) as exc:
             log.warning("Could not read %s (%s); starting fresh", self.path, exc)
+            return
+        # The PC's clock was ahead when these were noted: they'd hold a stop up for as long.
+        now = self.clock()
+        self.timers = {k: v if v <= now + AHEAD else now for k, v in timers.items()}
 
     def save(self) -> None:
         if not self.path:
@@ -41,9 +47,16 @@ class State:
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"timers": self.timers, "data": self.data},
-                                      indent=2))
-            tmp.replace(self.path)
+            text = json.dumps({"timers": self.timers, "data": self.data}, indent=2)
+            for again in (True, True, False):
+                try:
+                    tmp.write_text(text, encoding="utf-8")
+                    tmp.replace(self.path)
+                    return
+                except OSError as exc:      # Windows: a virus scanner has it open; or a full disk
+                    if not again:
+                        log.warning("Couldn't save the timers: %s", exc)
+                time.sleep(0.05)
 
     # ------------------------------------------------------------ timers
     def mark(self, key: str, when: float | None = None) -> None:

@@ -318,7 +318,7 @@ def test_webhook_payload():
     hook = Webhook("https://discord.com/api/webhooks/x", ping_user_id="42")
     p = hook.build_payload("Hi", "body", "good", has_image=True, ping=True)
     assert p["content"] == "<@42>"
-    assert p["embeds"][0]["image"]["url"] == "attachment://screen.png"
+    assert p["embeds"][0]["image"]["url"] == "attachment://screen.jpg"
     assert not Webhook("").enabled
 
 

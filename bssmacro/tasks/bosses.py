@@ -129,7 +129,9 @@ class BossTask(Task):
         raise NotImplementedError
 
     def enabled(self, game: "Game") -> bool:
-        return game.cfg.collect.bosses.get(self.boss, False) and reachable(game, self.route)
+        field = self.route.removeprefix("hive_to_")
+        return game.cfg.collect.bosses.get(self.boss, False) and reachable(game, self.route) \
+            and constants.is_open(field, game.cfg.character.hive_bees)
 
     def cooldown(self, game: "Game") -> float:
         return constants.mob_cooldown(self.boss, game.cfg.collect.monster_respawn_percent)
