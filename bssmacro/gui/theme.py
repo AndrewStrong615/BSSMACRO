@@ -109,6 +109,8 @@ QLabel[role="soft"] {{ color: {c.soft}; }}
 QLabel[role="muted"] {{ color: {c.muted}; }}
 QLabel[role="small"] {{ color: {c.muted}; font-size: 12px; }}
 QLabel[role="section"] {{ color: {c.muted}; font-size: 12px; font-weight: 500; }}
+QLabel[role="tag"] {{ color: {c.warn}; font-size: 11px; font-weight: 600;
+    border: 1px solid {c.warn}; border-radius: 7px; padding: 0 6px; }}
 QLabel[role="bad"] {{ color: {c.bad}; font-size: 12px; }}
 QLineEdit {{ background: {c.panel}; border: 1px solid {c.edge}; border-radius: 8px;
   padding: 0 10px; min-height: 32px; selection-background-color: {c.honey};
@@ -120,6 +122,7 @@ QLineEdit#search {{ background: {c.panel}; border-color: {c.line}; padding-left:
 QLineEdit#search:focus {{ border-color: {c.honey}; }}
 QPlainTextEdit {{ background: transparent; border: 0; font-family: "{MONO}"; font-size: 12px;
   color: {c.soft}; selection-background-color: {c.honey}; selection-color: {c.on_honey}; }}
+QPlainTextEdit#words {{ font-family: "{TEXT}"; font-size: 13px; color: {c.text}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: 0; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {c.edge}; border-radius: 3px; min-height: 36px; }}

@@ -559,7 +559,4 @@ def close_windows(game: "Game", tries: int = 4) -> bool:
 
 def read_prompt(game: "Game") -> str:
     """The words of the box at the top, for the log."""
-    frame = game.grab()
-    h, w = frame.shape[:2]
-    return " ".join(game.read_text(frame[:max(1, int(h * 0.10)),
-                                         int(w * 0.30):int(w * 0.70)]).split())
+    return " ".join(game.read_text(vision.prompt_words(game.grab())).split())

@@ -9,11 +9,13 @@ the walk, so one we don't have costs no trip.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from typing import TYPE_CHECKING
 
-from .. import menus, planting
+from .. import constants, menus, planting
 from ..core import messages, nectar
 from ..menus import prompt_shows
+from ..planterdata import FIELD_PLANTERS
 from .base import Task
 from .fieldboost import GLITTER_TRIES, glitter_ready, glitter_used
 
@@ -27,6 +29,7 @@ STATE = "planters"              # in state.data: the Garden
 LEVELS = "nectar"               # in state.data: the last levels read, and when
 TRIES = 5                       # trips to harvest a planter before we give it up
 PLACE_TRIES = 10                # planters and fields to try per visit
+MISSES = 2                      # trips to one field per visit; then others get a turn
 LATER = 600.0                   # s until we try again after that
 NOT_READY = 600.0               # s until we look again at a planter that isn't fully grown
 UNKNOWN_FOR = 3600.0            # s to leave a field alone with a planter we didn't place
@@ -121,7 +124,8 @@ class PlanterTask(Task):
     def _next(self, game: Game, garden, levels) -> tuple[int, int, Plan] | None:
         """(cycle, place in a schedule made by hand, what to place)."""
         cfg, now = game.cfg.planters, game.control.now()
-        taken = {f for f, until in self.taken.items() if now < until}
+        taken = {f for f, until in self.taken.items() if now < until} | {
+            f for f in FIELD_PLANTERS if not constants.is_open(f, game.cfg.character.hive_bees)}
         free = [i for i, p in enumerate(garden.cycles) if p is None]
         if now < self.others_until:
             free = free[:max(0, len(free) - self.others)]       # they fill places too
@@ -164,6 +168,7 @@ class PlanterTask(Task):
                 self._sprinkle(game, planted)
             planted.glitter = False                 # one trip is all it's worth
             self._save(game, garden)
+        missed: Counter = Counter()             # by field
         for _ in range(PLACE_TRIES):
             found = self._next(game, garden, self.read_levels(game))
             if found is None:
@@ -206,6 +211,9 @@ class PlanterTask(Task):
             else:
                 log.info("Couldn't place the %s planter in %s: %s.", plan.planter, plan.field,
                          "we weren't in the field" if result == "missed" else "no way there")
+                missed[plan.field] += 1
+                if missed[plan.field] >= MISSES:
+                    self.taken[plan.field] = game.control.now() + UNKNOWN_FOR
         else:
             self.wait_until = game.control.now() + LATER
             log.warning("Couldn't place a planter in %d tries.", PLACE_TRIES)

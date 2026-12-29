@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import layout
+
 log = logging.getLogger(__name__)
 
 
@@ -31,6 +33,59 @@ class Rect:
 
 
 # --------------------------------------------------------------- windows
+# The game's own program, and the one round it when it's from the Microsoft Store.
+PROGRAMS = ("robloxplayerbeta.exe", "applicationframehost.exe")
+
+
+def _real_pixels() -> None:
+    """Have Windows tell us sizes in the screen's own pixels at any display scale. The
+    window's toolkit does it too, but there isn't always a window."""
+    import ctypes
+
+    try:
+        user32 = ctypes.WinDLL("user32")
+        user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))     # each screen's own
+    except (OSError, AttributeError):
+        pass
+
+
+def _program(hwnd: int) -> str:
+    """The name of the program a window belongs to, like robloxplayerbeta.exe."""
+    import ctypes
+    from ctypes import wintypes
+
+    pid = wintypes.DWORD()
+    user32, kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    process = kernel32.OpenProcess(0x1000, False, pid.value)    # QUERY_LIMITED_INFORMATION
+    if not process:
+        return ""
+    try:
+        size = wintypes.DWORD(1024)
+        path = ctypes.create_unicode_buffer(size.value)
+        if not kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(size)):
+            return ""
+        return path.value.rsplit("\\", 1)[-1].lower()
+    finally:
+        kernel32.CloseHandle(process)
+
+
+def pick_window(found: list[tuple[int, str]]) -> int | None:
+    """Of the windows with the right title, each with its program, the game's. A folder
+    called Roblox has that title too."""
+    for program in PROGRAMS:
+        for hwnd, name in found:
+            if name == program:
+                return hwnd
+    return next((hwnd for hwnd, name in found if name != "explorer.exe"), None)
+
+
 def _find_window_win32(title: str) -> tuple[Rect, int] | None:
     import ctypes
     from ctypes import wintypes
@@ -47,13 +102,12 @@ def _find_window_win32(title: str) -> tuple[Rect, int] | None:
         user32.GetWindowTextW(hwnd, buf, length + 1)
         if buf.value == title:
             found.append(hwnd)
-            return False
         return True
 
     user32.EnumWindows(enum, 0)
-    if not found:
+    hwnd = pick_window([(h, _program(h)) for h in found])
+    if hwnd is None:
         return None
-    hwnd = found[0]
     rect = wintypes.RECT()
     user32.GetClientRect(hwnd, ctypes.byref(rect))
     pt = wintypes.POINT(0, 0)
@@ -61,12 +115,32 @@ def _find_window_win32(title: str) -> tuple[Rect, int] | None:
     return Rect(pt.x, pt.y, rect.right - rect.left, rect.bottom - rect.top), hwnd
 
 
-def _activate_win32(hwnd: int) -> bool:
-    """Bring Roblox to the front so it receives our key presses.
+def _scale_win32(hwnd: int | None) -> int:
+    """The display scale in percent of the screen a window is on, or of the first one."""
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        user32, shcore = ctypes.WinDLL("user32"), ctypes.WinDLL("shcore")
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        user32.MonitorFromWindow.restype = wintypes.HMONITOR
+        shcore.GetDpiForMonitor.argtypes = [wintypes.HMONITOR, ctypes.c_int,
+                                            ctypes.POINTER(wintypes.UINT), ctypes.POINTER(wintypes.UINT)]
+        x, y = wintypes.UINT(), wintypes.UINT()
+        if shcore.GetDpiForMonitor(user32.MonitorFromWindow(hwnd, 1), 0,
+                                   ctypes.byref(x), ctypes.byref(y)) == 0:
+            return round(x.value * 100 / 96)
+    except (OSError, AttributeError):
+        pass
+    return 100
+
+
+def bring_forward(hwnd: int) -> bool:
+    """Bring a window to the front: Roblox so it receives our key presses.
 
     Windows refuses SetForegroundWindow from a background app (for example
     right after you click Start in the macro window). Tapping Alt first is
-    the standard way around that. Returns True if Roblox is in front.
+    the standard way around that. Returns True if it's in front.
     """
     import ctypes
 
@@ -125,13 +199,18 @@ class Screen:
         self._grabber_lock = threading.Lock()
         self._hwnd = None
         self.rect = Rect(0, 0, 1920, 1080)
+        if sys.platform == "win32":
+            _real_pixels()
 
     def locate(self) -> bool:
         """Refresh ``self.rect``. Returns False if Roblox is not open."""
         if sys.platform == "win32":
             res = _find_window_win32(self.title)
             if res:
-                self.rect, self._hwnd = res
+                rect, self._hwnd = res
+                if rect.width and rect.height:      # it has no size while it's minimized
+                    self.rect = rect
+                    layout.set_window(rect.height)
                 return True
             return False
         if sys.platform == "darwin":
@@ -148,7 +227,7 @@ class Screen:
         if sys.platform == "win32":
             if not self._hwnd and not self.locate():
                 return False
-            return _activate_win32(self._hwnd)
+            return bring_forward(self._hwnd)
         if sys.platform == "darwin":
             _activate_mac(self.title)
         return True
@@ -157,6 +236,10 @@ class Screen:
         if sys.platform == "win32":
             return bool(self._hwnd) and _is_foreground_win32(self._hwnd)
         return True
+
+    def scale(self) -> int:
+        """Windows' display scale in percent, on the screen Roblox is on."""
+        return _scale_win32(self._hwnd) if sys.platform == "win32" else 100
 
     def _monitor_rect(self) -> Rect:
         try:

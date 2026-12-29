@@ -162,7 +162,7 @@ def test_a_walk_copies_only_the_buff_bar(tmp_path):
     assert game.mover.every == 0.1      # only while walking a route
     sizes = [r and (r.width, r.height) for r in asked]
     assert sizes.count(TRAIL_SIZE) == 1     # the walk takes about half a second
-    assert set(sizes) == {TRAIL_SIZE, (2560, buffs.buff_bar_rows(1529))}
+    assert set(sizes) == {TRAIL_SIZE, (2560, buffs.BAR_ROWS)}
 
 
 @pytest.mark.parametrize("changes_at", [0.31, 0.55, 0.98, 1.27])

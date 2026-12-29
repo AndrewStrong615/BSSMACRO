@@ -13,7 +13,7 @@ import numpy as np
 from . import __version__
 
 
-def _text_picture() -> np.ndarray:
+def text_picture() -> np.ndarray:
     from PIL import Image, ImageDraw
 
     img = Image.new("RGB", (220, 40), "white")
@@ -95,9 +95,9 @@ def reading() -> str:
 
     if not ocr.available():
         return "only on Windows"
-    text = ocr.read_text(_text_picture(), timeout=60)
+    text = ocr.read_text(text_picture(), timeout=60)
     start = time.monotonic()        # the first one starts the reader, which then stays open
-    again = ocr.read_text(_text_picture(), timeout=60)
+    again = ocr.read_text(text_picture(), timeout=60)
     took = time.monotonic() - start
     if again != text:
         raise RuntimeError(f'read "{text}", then "{again}"')

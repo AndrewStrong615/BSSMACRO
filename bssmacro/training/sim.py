@@ -38,13 +38,14 @@ import numpy as np
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core import blooms, buffs, vision
+from ..core import blooms, buffs, layout, vision
 from ..core.buffs import SpeedBuffs
 from ..core.control import Control
 from ..core.input import FakeInput
 from ..core.routes import RouteBook
 from ..core.screen import FakeScreen
 from ..core.tokens import LASTS, LASTS_ELSE, Token, TokenDetector, priorities_for
+from ..questdata import Objective, Quest
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +113,8 @@ class World:
     # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
     blooms: float = 0.0             # first blooms a minute; each that pops grows the next
     lobs: float = 0.0               # share of the tokens taken that lob another one
+    quest: str = ""                 # tokens a quest counts, like "blue petal"
+    counting: float = 0.6           # share of the blooms that have petals of that colour then
 
     @classmethod
     def live(cls, **changes) -> "World":
@@ -197,6 +200,7 @@ class Score:
     popped: int = 0
     petals: int = 0                 # let fly
     petals_caught: int = 0
+    petals_counted: int = 0         # ... of the colour a quest wants
     lobs: int = 0                   # thrown
     lobs_caught: int = 0
     astray: int = 0                 # walks home begun from the wrong spot
@@ -240,6 +244,7 @@ class Score:
                 f"{self.stack_seconds / max(self.seconds, 1e-9):10.1f} "
                 f"{self._share(self.ten_seconds, self.seconds):6.0f}%"
                 + (f"   popped {self.popped}/{self.blooms}, petals {self.petals_caught}/{self.petals}, "
+                   f"{self.petals_counted / minutes:.1f} a minute counted, "
                    f"lobs {self.lobs_caught}/{self.lobs}" if self.blooms or self.lobs else ""))
 
     def line(self) -> str:
@@ -691,8 +696,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     from ..tasks import gather
 
     cfg = Config.from_dict((cfg or Config()).to_dict())
-    # Settings are for a 2560 px window; the pretend one is a quarter of that.
-    cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
+    cfg.ai.studs_per_pixel = STUDS_PER_PIXEL * H / layout.HIGH
     cfg.character.haste_compensation = bool(world and world.haste)
     cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
     cfg.convert.max_backpack = 100
@@ -732,6 +736,14 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
         game = Game(cfg=cfg, inp=inp, screen=FakeScreen(pretend.frame, (W, H)), control=control,
                     state=State(Path(tmp) / "state.json", clock=pretend.now),
                     routes=RouteBook(Path(tmp) / "routes", None), debug_dir=Path(tmp) / "debug")
+        if world.quest:
+            # As the quest log leaves it: live, Dec 29, a slip in reading it ended every trip.
+            game.quest_tokens = frozenset({world.quest})
+            cfg.quests.bucko_bee = True
+            petals = world.quest.endswith("petal")
+            game.quests = {"bucko_bee": Quest("bucko_bee", "petals" if petals else "tokens", [
+                Objective("petals", world.quest.split()[0], tokens=world.quest) if petals
+                else Objective("collect", "any", tokens=world.quest)])}
         game.go_to_field = lambda *_a, **_k: True
         game.place_sprinklers = lambda *_a, **_k: None
         game.return_to_hive = go_home
@@ -755,6 +767,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
                 _patched(buffs, read_speed_buffs=pretend.read_speed_buffs), \
                 _patched(blooms, find_blooms=signs), \
                 _patched(gather, create_detector=lambda *_a, **_k: pretend, random=dice, GatherTrip=visit,
+                      QUEST_MINUTES=0, TOKEN_MINUTES=0, LAST_TOKEN_MINUTES=0,     # trips as long as asked
                       create_looker=lambda _d: PretendLooker(pretend),
                       create_eyes=lambda: PretendEyes(pretend)):
             gather.GatherTask().run(game)

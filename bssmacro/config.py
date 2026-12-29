@@ -562,7 +562,10 @@ class Config:
     def save(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False))
+        # Never half a file, also when the PC goes off while it's written.
+        part = path.with_name(path.name + ".part")
+        part.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False), encoding="utf-8")
+        os.replace(part, path)
 
     @classmethod
     def load(cls, path: str | Path) -> "Config":
@@ -570,7 +573,21 @@ class Config:
         if not path.exists():
             log.info("No preset at %s, using defaults", path)
             return cls()
-        return cls.from_dict(yaml.safe_load(path.read_text()))
+        return cls.from_dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    def out_of_reach(self) -> list[str]:
+        """What's switched on but needs more bees than the hive has. It's left out."""
+        from . import constants
+
+        c = self.collect
+        wanted = [("the Stump Snail", "stump", c.bosses.get("stump snail")),
+                  ("the Coconut Crab", "coconut", c.bosses.get("coconut crab")),
+                  ("Mondo Chick", "mountain top", c.mondo != "off" or self.mondo_hop.enabled),
+                  *((f"the {boss}", field, c.field_boosters.get(boss)) for boss, field in
+                    (("mountain top booster", "mountain top"),))]
+        return [f"{what} needs {constants.FIELDS[field]['zone']} bees"
+                for what, field, on in wanted
+                if on and not constants.is_open(field, self.character.hive_bees)]
 
     def validate(self) -> list[str]:
         """Return human-readable problems; empty means the config is usable."""
@@ -582,6 +599,11 @@ class Config:
         for slot in self.gather.fields:
             if slot.name not in constants.FIELDS:
                 problems.append(f"Unknown field '{slot.name}'.")
+            elif not constants.is_open(slot.name, self.character.hive_bees):
+                problems.append(
+                    f"{slot.name.title()} opens at {constants.FIELDS[slot.name]['zone']} bees, and "
+                    f"you've set {self.character.hive_bees}. Pick another field, or correct your "
+                    "bees under Your hive.")
             if slot.style not in ("",) + AI_STYLES:
                 problems.append(f"AI style for {slot.name} must be smart or hop, not '{slot.style}'.")
             if slot.return_method not in ("reset", "walk"):

@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -139,7 +140,7 @@ def _open_session(model_path: str):
                             "CPUExecutionProvider") if p in have]
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
-        opts.intra_op_num_threads = 4       # leave the game some cores
+        opts.intra_op_num_threads = min(4, max(1, (os.cpu_count() or 8) // 2))      # leave the game some cores
         if "DmlExecutionProvider" in want:
             opts.enable_mem_pattern = False
             opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL

@@ -24,12 +24,13 @@ import numpy as np
 
 from . import constants
 from .config import DATA_DIR, Config
-from .core import honey, messages, priority, vision
+from .core import honey, layout, messages, priority, vision
 from .core.blocked import BlockWatch
-from .core.buffs import SpeedReader, buff_bar_rows
+from .core.buffs import BAR_ROWS, SpeedReader
 from .core.control import Control
 from .core.glance import Glance
 from .core.input import InputBackend
+from .core.mobs import news_corner
 from .core.movement import Mover
 from .core.routes import (
     HIVE_SPACING_TILES,
@@ -172,6 +173,7 @@ class Game:
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
         self.field_boost = FieldBoost(self)
+        self.better_walkspeed: float | None = None  # fits the walks better than the setting; see _doubt_walkspeed
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status
@@ -182,7 +184,14 @@ class Game:
     def notify(self, title: str, text: str = "", level: str = "info",
                screenshot: bool = False, ping: str = "", kind: str = "") -> None:
         """``ping``: which of ``discord.pings`` this is. ``kind``: see webhook.py."""
-        image = self.grab() if screenshot else None
+        image = None
+        if screenshot and self.webhook.enabled:
+            # With the game closed there'd be the desktop in its place, and what's open there.
+            try:
+                image = self.grab() if self.screen.locate() else None
+            except Exception as exc:    # noqa: BLE001 - the words still help
+                log.debug("No picture for “%s”: %s", title, exc)
+            image = image if image is not None and image.size else None
         self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
 
     def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
@@ -219,7 +228,7 @@ class Game:
         single pictures then took 0.5 to 1.6 s while walking (lap 13, Dec 24).
         """
         r = self.screen.rect
-        return self._grab_top(buff_bar_rows(r.height), 0, r.width)
+        return self._grab_top(BAR_ROWS, 0, r.width)
 
     def _grab_top(self, rows: int, x0: int, x1: int) -> np.ndarray:
         """The window's top ``rows`` from ``x0`` to ``x1``, in a black window."""
@@ -303,12 +312,14 @@ class Game:
         game has keyboard focus.
         """
         if self.screen.is_foreground():
+            self.screen.locate()        # it may have been moved or made another size
             return True
         if not self.screen.locate():
             log.error("Roblox window not found. Open Bee Swarm Simulator first.")
             return False
         ok = self.screen.activate()
         self.control.sleep(0.3)
+        self.screen.locate()        # it had no size while it was minimized
         self.park_mouse()
         self.inp.click()
         self.control.sleep(0.2)
@@ -633,8 +644,7 @@ class Game:
         frame = self.grab()
         if not vision.prompt_box_visible(frame):
             return False
-        h, w = frame.shape[:2]
-        read = self.read_text(frame[:max(1, int(h * 0.10)), int(w * 0.30):int(w * 0.70)])
+        read = self.read_text(vision.prompt_words(frame))
         return not read or text.lower() in read.lower()
 
     def walk_to_prompt(self, text: str, keys: list, back: list, tiles: float,
@@ -821,9 +831,10 @@ class Game:
         at = vision.amulet_keep_old(frame)
         if at is None:
             return False
-        h, w = frame.shape[:2]
+        k, middle = layout.scale(frame), frame.shape[1] // 2
         x, y = at
-        card = frame[max(0, y - int(h * 0.12)):y - int(h * 0.02), int(w * 0.43):int(w * 0.64)]
+        card = frame[max(0, y - int(183 * k)):y - int(30 * k),
+                     max(0, middle - int(179 * k)):middle + int(358 * k)]
         try:
             stats = " ".join(self.read_text(card).split())
         except Exception:   # noqa: BLE001 - the stats are only for the log
@@ -863,9 +874,7 @@ class Game:
         """
         if constants.SPRINKLER_COUNTS.get(self.cfg.gather.sprinkler, 0) == 0:
             return False
-        frame = self.grab()
-        h, w = frame.shape[:2]
-        text = self.read_text(frame[int(h * 0.80):, int(w * 0.70):],
+        text = self.read_text(news_corner(self.grab()),
                               timeout=SPRINKLER_READ_SECONDS).lower()
         return "standing in a field" in text or "build a sprinkler" in text
 
@@ -1421,10 +1430,14 @@ class Game:
             if 1 <= round(at) <= HIVE_COUNT:
                 fits.append((abs(at - round(at)), speed * change))
         off, better = min(fits, default=(1.0, speed))
+        better = float(f"{better:.4g}")
+        fine = off <= HIVE_DOUBT / 2
+        if fine:
+            self.better_walkspeed = better      # the window asks about it afterwards
         log.warning("Our hive's prompt doesn't come up where any hive is. Check Walk speed "
                     "under Your hive (now %g): it changes with your bees, like a gifted "
                     "Hasty Bee's 15%%.%s", speed,
-                    f" {better:.4g} would fit." if off <= HIVE_DOUBT / 2 else "")
+                    f" {better:g} would fit." if fine else "")
 
     def _our_hive_is(self, slot: int) -> bool:
         if slot != self.cfg.reconnect.hive_slot:

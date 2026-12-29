@@ -9,12 +9,13 @@ from PySide6.QtCore import QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplication, QPainterPath, QPen
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
-from .. import __version__, constants, watch
+from .. import __version__, constants, experimental, watch
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, OTHERS, Quest
 from ..tasks.quests import switched_off
 from ..words import doing as _doing
 from ..words import nice
+from . import help as helping
 from . import scenery
 from . import theme as T
 from . import widgets as W
@@ -68,6 +69,13 @@ class SettingsPage(Page):
         super().__init__(app)
         self.title, self.subtitle = spec.title, spec.about
         box = self.scrolling()
+        if key in experimental.PAGES:
+            notice = W.frame()
+            W.column(notice, W.row(None, W.tag(experimental.TAG), None),
+                     W.label(experimental.PAGES[key], "soft", wrap=True), gap=6,
+                     margins=(16, 12, 16, 12))
+            box.addWidget(notice)
+            box.addSpacing(16)
         values = [getattr(app.cfg, a) for a in spec.attrs]
         if isinstance(values[0], list):
             self.form = ListForm(app.cfg, spec.attrs[0], app.mark_dirty)
@@ -117,7 +125,8 @@ class HubPage(Page):
                 self.scroll.box.addWidget(W.label(section, "h2"))
             doors = []
             for k, page in pages.items():
-                door = W.Door(page.title, page.icon, page.about, art=page.art)
+                door = W.Door(page.title, page.icon, page.about, art=page.art,
+                              tag=experimental.TAG if k in experimental.PAGES else "")
                 door.clicked.connect(lambda _=False, k=k: app.show(k))
                 self.doors[k] = door
                 doors.append(door)
@@ -147,6 +156,10 @@ class MorePage(HubPage):
                 ("Keep this window above the game", "", self.top),
                 ("Updates", f"You have version {__version__}.",
                  W.Button("Check for updates", app.check_updates, small=True)),
+                ("Check my setup", "Can the macro read the game on this PC? Have the game open.",
+                 W.Button("Check", lambda: helping.check_setup(app), small=True)),
+                ("Report a problem", "Saves a file that you can send to somebody who can help.",
+                 W.Button("Make a report", lambda: helping.save_report(app), small=True)),
                 ("First steps", "The questions from the first time you opened it.",
                  W.Button("Go through them", lambda: app.show("setup"), small=True)))):
             if i:
@@ -255,7 +268,8 @@ class SetupPage(Page):
     def _you(self) -> None:
         self._say("How fast do you walk?", "The macro times every path from your walk speed, so "
                   "this number matters most.")
-        self._ask(("Walk speed", "Without haste or other buffs. 28 is a common one.", self.speed),
+        self._ask(("Walk speed", "The game's own settings show it, near the bottom. Read it while you have no haste, "
+                    "decimals too. 28 is a common one.", self.speed),
                   ("Sprinkler", "The best one you have.", self.sprinkler),
                   ("Its hotbar slot", "The number to press for it, 1 to 7.", self.slot))
 
@@ -297,8 +311,8 @@ class SetupPage(Page):
         card = W.frame()
         box = W.column(card, gap=16, margins=(20, 18, 20, 18))
         for i, (name, about) in enumerate((
-                ("Open Bee Swarm Simulator", "Make its window 1280 by 720 or larger, with Shift "
-                 "Lock off."),
+                ("Open Bee Swarm Simulator", "Maximize its window. Windows' display scale has to be "
+                 "100%, and Shift Lock off."),
                 (f"Press {hk.start.upper()} in the game, or Start here",
                  "This window makes way for a small bar at the bottom of the screen."),
                 (f"{hk.pause.upper()} pauses and {hk.stop.upper()} stops",

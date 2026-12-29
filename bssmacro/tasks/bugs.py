@@ -300,7 +300,11 @@ class MondoTask(Task):
         return game.cfg.collect.mondo == "buff"
 
     def enabled(self, game: "Game") -> bool:
-        return game.cfg.collect.mondo != "off" and reachable(game, self.ROUTE)
+        return game.cfg.collect.mondo != "off" and self._can_go(game)
+
+    def _can_go(self, game: "Game") -> bool:
+        return reachable(game, self.ROUTE) \
+            and constants.is_open("mountain top", game.cfg.character.hive_bees)
 
     def interrupts(self, game: "Game") -> bool:
         return game.cfg.collect.mondo_interrupt
@@ -400,7 +404,7 @@ class MondoHopTask(Hopper, MondoTask):
         return False
 
     def enabled(self, game: "Game") -> bool:
-        return game.cfg.mondo_hop.enabled and reachable(game, self.ROUTE)
+        return game.cfg.mondo_hop.enabled and self._can_go(game)
 
     def interrupts(self, game: "Game") -> bool:
         return True

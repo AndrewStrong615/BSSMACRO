@@ -322,9 +322,10 @@ def from_words(text: str) -> Objective:
 def so_far(text: str) -> str:
     """"3/10" of "Defeat 10 Ladybugs. 3/10"."""
     t = digits(text)
-    of, asked = re.search(r"(\d+)\s*/\s*(\d+)", t), re.search(r"\d+", t.split("/")[0])
+    of = re.search(r"(\d+)\s*/\s*(\d+)", t)
     if not of:
         return ""
+    asked = re.search(r"\d+", t[:of.end(1)])
     # Live, "5/10" was read as "5/110"; the number it starts with is easier to read.
     return f"{of[1]}/{asked[0] if len(re.findall(r'[0-9]+', t)) > 2 else of[2]}"
 
@@ -333,9 +334,10 @@ def still_going(text: str, part: float) -> float | None:
     """How far "Catch 380 Blue Bloom Petals. 377/380" is, if it surely isn't done yet.
     Live, Dec 26: that bar looked full, and we left with three to go (andrew)."""
     t = digits(text)
-    of, asked = re.search(r"(\d+)\s*/\s*(\d+)", t), re.search(r"\d+", t.split("/")[0])
+    of = re.search(r"(\d+)\s*/\s*(\d+)", t)
     if not of:
         return None
+    asked = re.search(r"\d+", t[:of.end(1)])
     have, all_ = int(of[1]), int(of[2])
     if len(re.findall(r"\d+", t)) > 2 and int(asked[0]) != all_:
         return None

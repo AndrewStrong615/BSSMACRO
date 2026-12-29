@@ -141,7 +141,11 @@ class VicHopTask(Hopper, Task):
             viciousbee.load()       # downloaded once; a night is too short to wait for that
         for n in range(game.cfg.vichop.max_servers + 1):
             if n:
-                if not self.hop(game):
+                before = len(self._visited)
+                came = self.hop(game)
+                if len(self._visited) > before:     # we had one to go to, so we've left ours
+                    has_hive = False
+                if not came:
                     continue
                 joined, has_hive = joined + 1, False
             if not game.night():

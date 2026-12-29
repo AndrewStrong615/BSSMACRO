@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from .. import constants
 from ..config import AI_STYLES, FieldSlot
-from ..core import honey, priority, vision
+from ..core import honey, layout, priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
 from ..training.recorder import FrameRecorder
@@ -54,6 +54,7 @@ class GatherTrip:
         self._last_change = self.start
         self._last_counter = None
         self._honey_at = self.start         # when honey was last seen coming in
+        self.at_blooms = -math.inf          # when a petal quest last knew its place in the field
         self._no_honey = 0                  # looks in a row without
         self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
@@ -204,6 +205,7 @@ class GatherTrip:
         if self.backpack >= FULL_BAG and self._for_tokens():
             self._honey_at = now
             return
+        self._honey_at = max(self._honey_at, self.at_blooms)
         self._no_honey += 1
         if (g.honey_text_seen and now - self._honey_at > NO_HONEY_SECONDS
                 and self._no_honey >= NO_HONEY_LOOKS):
@@ -506,7 +508,7 @@ class GatherTask(Task):
         def scan(turn: int = 0):
             if not hunting:
                 return None
-            frame = game.grab()
+            frame = layout.ground(game.grab())
             reach = ai.full_bag_detour if trip.backpack >= 90 else ai.hop_reach
             found = detector.detect(frame)
             trip.seen.update(t.kind for t in found)
@@ -517,7 +519,8 @@ class GatherTask(Task):
             overview = v is not vision.VIEWS["tilted"]
             return pick_target(onfield, (frame.shape[1], frame.shape[0]),
                                priorities_for(ai),
-                               v["studs_per_pixel"] if overview else ai.studs_per_pixel,
+                               (v["studs_per_pixel"] if overview else ai.studs_per_pixel)
+                               * layout.HIGH / frame.shape[0],
                                game.mover.offset,
                                bounds, max_studs=reach, min_priority=ai.min_priority,
                                view_turn=turn,
@@ -1183,7 +1186,7 @@ def _correct_drift_template(game: "Game") -> bool:
     if not hit:
         return False
     h, w = frame.shape[:2]
-    spp = game.cfg.ai.studs_per_pixel
+    spp = game.cfg.ai.studs_per_pixel * layout.HIGH / h
     # The sprinkler marks the field center, so our offset is minus its offset.
     sx = (hit[0] - w * 0.5) * spp
     sz = (h * 0.55 - hit[1]) * spp
