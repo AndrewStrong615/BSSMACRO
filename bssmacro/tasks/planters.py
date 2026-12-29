@@ -1,7 +1,7 @@
 """Planters: harvest the ones that are done and place new ones.
 
 What goes where is decided in planting.py. How it's done is Natro Macro's
-(GPL-3.0, NatroTeam: ba_placePlanter, ba_harvestPlanter, nm_searchForE), with
+(GPL-3.0, NatroTeam: ba_placePlanter, ba_harvestPlanter, nm_searchForE, mp_UseGlitter), with
 one difference: we look for the planter in the inventory at the hive, before
 the walk, so one we don't have costs no trip.
 """
@@ -15,6 +15,7 @@ from .. import menus, planting
 from ..core import messages, nectar
 from ..menus import prompt_shows
 from .base import Task
+from .fieldboost import GLITTER_TRIES, glitter_ready, glitter_used
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -59,6 +60,7 @@ class PlanterTask(Task):
         self.others_until = float("-inf")
         self.wrong: list[str] = []              # what's wrong with the settings, once logged
         self.failed: dict[int, int] = {}        # harvest trips that failed, per cycle
+        self.no_glitter = False                 # none in the bag, until started again
 
     # ---------------------------------------------------------- when
     def enabled(self, game: Game) -> bool:
@@ -76,6 +78,9 @@ class PlanterTask(Task):
         # The scheduler asks this right before it asks whether we interrupt.
         garden = load_garden(game.state)
         self.interrupts_gather = any(garden.cycles[i].interrupt for i in self._ready(game, garden))
+        if self._by_clock(game) and game.control.now() >= self.wait_until:
+            found = self._next(game, garden, {})
+            self.interrupts_gather |= bool(found and found[2].interrupt)
         return True
 
     def due(self, game: Game) -> bool:
@@ -84,7 +89,7 @@ class PlanterTask(Task):
             return bool(garden.out)
         if game.boosted_field and game.control.now() < game.boost_until:
             return False                # a field boost is worth more, as in Natro
-        if self._ready(game, garden):
+        if self._ready(game, garden) or self._unsprinkled(game, garden):
             return True
         levels = self.read_levels(game)
         if planting.early(cfg, garden, levels, self._here(game)):
@@ -100,6 +105,19 @@ class PlanterTask(Task):
         now, home = game.state.clock(), game.cfg.planters.bring_home
         return [i for i, p in enumerate(garden.cycles) if p and (home or p.harvest_at <= now)]
 
+    @staticmethod
+    def _by_clock(game: Game) -> bool:
+        return game.cfg.planters.mode == "manual" and game.cfg.planters.follow_clock
+
+    def _unsprinkled(self, game: Game, garden: planting.Garden) -> list[Planted]:
+        """Planters whose Glitter had to wait for the one before, and that still gain enough
+        by it for a trip: with half of their time or more to go (Natro)."""
+        if self.no_glitter or not glitter_ready(game.state):
+            return []
+        now = game.state.clock()
+        return [p for p in garden.out if p.glitter and p.grown and p.harvest_at - now
+                >= planting.traits(p.planter, p.field)[2] * 3600 / 2]
+
     def _next(self, game: Game, garden, levels) -> tuple[int, int, Plan] | None:
         """(cycle, place in a schedule made by hand, what to place)."""
         cfg, now = game.cfg.planters, game.control.now()
@@ -110,7 +128,10 @@ class PlanterTask(Task):
         if cfg.mode == "manual":
             at = game.state.data.get("planter tracks", [0] * planting.CYCLES)
             for i in free:
-                if found := planting.next_track(cfg, i, at[i], garden, self.missing, taken):
+                found = planting.clock_track(cfg, i, game.state.clock(), garden, self.missing,
+                                             taken) if cfg.follow_clock else \
+                    planting.next_track(cfg, i, at[i], garden, self.missing, taken)
+                if found:
                     return i, *found
             return None
         plan = (planting.choose(cfg, garden, levels, self.missing, taken, self._here(game))
@@ -137,6 +158,12 @@ class PlanterTask(Task):
             game.notify("No planters are out any more", "None are placed until you switch off "
                         "bringing them home.")
             return
+        for planted in self._unsprinkled(game, garden)[:1]:     # the next has to wait again
+            if game.travel(f"planter_{planted.field}"):
+                game.current_field = planted.field
+                self._sprinkle(game, planted)
+            planted.glitter = False                 # one trip is all it's worth
+            self._save(game, garden)
         for _ in range(PLACE_TRIES):
             found = self._next(game, garden, self.read_levels(game))
             if found is None:
@@ -152,6 +179,9 @@ class PlanterTask(Task):
                     game.state.data["planter tracks"] = at
                 self._save(game, garden)
                 game.stats.add("planters placed")
+                if garden.cycles[cycle].glitter and glitter_ready(game.state):
+                    self._sprinkle(game, garden.cycles[cycle])
+                    self._save(game, garden)
             elif result == "missing":
                 log.warning("No %s planter in the inventory; going on without it until the "
                             "macro is started again.", plan.planter)
@@ -217,6 +247,30 @@ class PlanterTask(Task):
     def _not_found(game: Game) -> str:
         return "unreadable" if menus.bag_unreadable(game) else "missing"
 
+    def _sprinkle(self, game: Game, p: Planted) -> None:
+        """Use a Glitter in the field of this planter, where we stand. We can't see whether it
+        took, so it's used a few times as in Natro: the game refuses all but the first."""
+        p.glitter = False
+        if self.no_glitter:
+            return
+        game.status(f"Using Glitter in {p.field}")
+        if menus.find_item(game, "Glitter") is None:
+            if self._not_found(game) == "missing":
+                self.no_glitter = True
+                log.warning("No Glitter in the bag; the planters go without until the macro is "
+                            "started again.")
+                game.notify("No Glitter left", "Your planters go without until you press Start "
+                            "again.", "warn")
+            return
+        used = [menus.drag_item(game, "Glitter") for _ in range(GLITTER_TRIES)]
+        if not any(used):
+            return
+        glitter_used(game.state)
+        p.sprinkled(game.state.clock())
+        game.stats.add("glitter used")
+        log.info("Used Glitter on the %s planter in %s: %.1f h to go.", p.planter, p.field,
+                 (p.harvest_at - game.state.clock()) / 3600)
+
     # ---------------------------------------------------- harvesting
     def _harvest(self, game: Game, garden: planting.Garden, i: int) -> None:
         p = garden.cycles[i]
@@ -232,7 +286,7 @@ class PlanterTask(Task):
                         p.field, TRIES)
             game.notify("Failed to harvest a planter", f"{p.planter} in {p.field}, {TRIES} trips. "
                         "Forgetting it; pick it up yourself if it's still there.", "bad",
-                        screenshot=True)
+                        screenshot=True, ping="lost planter")
         if result not in ("growing", "unreadable"):
             garden.cycles[i] = None
         self.failed.pop(i, None)

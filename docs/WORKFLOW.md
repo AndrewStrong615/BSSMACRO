@@ -101,7 +101,7 @@ python -m bssmacro stops "wealth clock" "blue field booster" "black bear"
 It uses each once, whatever its timer says, and tells for each: used, failed, missed, or nothing to do.
 Bosses go the same way (`"king beetle"`, `"tunnel bear"`, `"stump snail"`, `"commando chick"`,
 `"coconut crab"`); one that isn't there counts as nothing to do.
-So do bugs (`"ladybug"`, `"spider"`, ...) and `"mondo chick"`; start that one just before the full hour.
+So do bugs (`"ladybug"`, `"spider"`, ...) and `"mondo chick"` or `"mondo hop"`; start those just before the full hour.
 The folder it writes has pictures of each stop, `full_*.png` in full size from the moment E was pressed
 or a stage of a fight began.
 `stops --look blender "wind shrine" "sticker printer" "sticker stack"` opens those machines, leafs

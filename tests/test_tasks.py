@@ -300,6 +300,13 @@ def test_choose_server_skips_full_and_visited():
     assert choose_server(servers, {"b", "c"}) is None
 
 
+def test_choose_server_takes_the_emptiest_if_asked():
+    servers = [{"id": n, "playing": p, "maxPlayers": 6} for n, p in (("a", 4), ("b", 1), ("c", 2))]
+    assert choose_server(servers, set(), empty=True) == "b"
+    assert choose_server(servers, {"b"}, empty=True) == "c"
+    assert choose_server(servers, {"a", "b", "c"}, empty=True) is None
+
+
 def test_choose_server_wants_two_free_spots_and_some_players():
     servers = [{"id": str(n), "playing": n, "maxPlayers": 6} for n in range(1, 7)]
     assert {choose_server(servers, set()) for _ in range(50)} == {"3", "4"}

@@ -9,10 +9,8 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__, installed
-from .config import APP, DATA_DIR, PRESET_DIR, TEMPLATE_DIR, Config
-
-DEFAULT_PRESET = PRESET_DIR / "default.yaml"
+from . import __version__, installed, presets
+from .config import APP, DATA_DIR, TEMPLATE_DIR, Config
 
 
 def setup_logging(verbose: bool) -> None:
@@ -118,7 +116,7 @@ def required_routes(cfg: Config) -> list[str]:
     names += [f"memory_{m}" for m, on in cfg.collect.memory_match.items() if on]
     names += [f"collect_{e}" for e, on in cfg.collect.extras.items() if on]
     from .tasks.bosses import BOSSES
-    from .tasks.bugs import SPOTS
+    from .tasks.bugs import SPOTS, MondoHopTask
     names += [f"hive_to_{spot.field}" for spot in SPOTS
               if any(cfg.collect.bug_runs.get(mob) for mob in spot.mobs)]
     names += [boss.route for boss in BOSSES if cfg.collect.bosses.get(boss.boss)]
@@ -129,6 +127,8 @@ def required_routes(cfg: Config) -> list[str]:
     from .questdata import GIVERS
 
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
+    if cfg.mondo_hop.enabled:
+        names.append(MondoHopTask.ROUTE)
     if cfg.vichop.enabled:
         names += [f"hive_to_{f}" for f in cfg.vichop.fields]
     return list(dict.fromkeys(names))
@@ -343,7 +343,7 @@ def cmd_quests(args) -> int:
     """Open the quest log, say what it asks, and close it. Uses nothing."""
     from .core.control import Control
     from .engine import Engine
-    from .questdata import GIVERS
+    from .questdata import GIVERS, OTHERS
     from .tasks import quests
 
     cfg = Config.load(args.preset)
@@ -353,7 +353,7 @@ def cmd_quests(args) -> int:
         print("Roblox window not found. Open the game first.")
         return 1
     start = time.monotonic()
-    found = quests.LogReader().read(game, list(GIVERS))
+    found = quests.LogReader().read(game, [*GIVERS, OTHERS])
     if found is None:
         print(f"Couldn't read the quest log. If a picture was taken, it's in {game.debug_dir}.")
         return 1
@@ -487,7 +487,7 @@ def cmd_init(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bssmacro",
                                      description="Bee Swarm Simulator macro")
-    parser.add_argument("--preset", default=str(DEFAULT_PRESET))
+    parser.add_argument("--preset", help="a preset file (the one picked in the window if left out)")
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="cmd")
 
@@ -590,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     if APP:
         installed.bring_settings()
         installed.first_files()
+    args.preset = args.preset or str(presets.current())
     setup_logging(args.verbose)
     handlers = {"run": cmd_run, "record": cmd_record, "routes": cmd_routes,
                 "calibrate": cmd_calibrate, "check": cmd_check, "init": cmd_init,

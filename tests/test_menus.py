@@ -207,6 +207,18 @@ def test_reads_the_names_in_a_live_bag():
     assert len(bag.rows(frame)) == 14       # the one cut off at the top doesn't count
 
 
+def test_glitter_is_told_from_the_rest_of_the_bag():
+    names = [p.stem for p in Path(pictures.__file__).parent.glob("pictures/bag_*.png")]
+    found = []
+    for name in names:
+        frame = blank_frame(W, H)
+        frame[300:332, 96:306] = bag.HEAD
+        pictures.draw(frame, name, 98, 302)
+        if bag.find(frame, "Glitter") is not None:
+            found.append(name)
+    assert found == ["bag_Glitter"] and len(names) > 12
+
+
 # ------------------------------------------------------------------- menus
 class Bag(Window):
     """A bag of ``rows`` items, one of them the one we look for."""

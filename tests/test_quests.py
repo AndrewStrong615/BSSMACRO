@@ -1472,3 +1472,86 @@ def test_the_last_part_nearly_done_goes_by_its_words(make_game):
     ("Catch a Blue Bloom Petal in the Pineapple Patch. 0/1", 0.0, 0.0), ("", 1.0, None)])
 def test_still_going_by_the_numbers(text, part, says):
     assert questdata.still_going(text, part) == (says if says is None else pytest.approx(says))
+
+
+# ------------------------------------------------------------ one-time quests
+@pytest.mark.parametrize("text,name", [
+    ("Sunflower Start", "sunflower start"), ("Pollen Fetcher 5", "pollen fetcher"),
+    ("Red + Blue = Gold", "red blue gold"), ("Can't Without Ants", "can t without ants"),
+    ("Black Bear, Why?", "black bear why"), ("Bouncing Around Biornes", "bouncing around biomes"),
+    ("Bamboo Boogie 2: Bamboo Boogaloo", "bamboo boogie bamboo boogaloo")])
+def test_the_black_bears_story_is_known_by_its_titles(text, name):
+    assert questdata.read_title(text) == ("black_bear", name)
+    assert Quest(*questdata.read_title(text)).one_time
+
+
+def test_no_quest_that_comes_back_is_taken_for_the_story():
+    for giver, known in questdata.QUESTS.items():
+        for name in known:
+            title = f"{giver.replace('_', ' ')}: {name}"
+            assert questdata.read_title(title) == (giver, name)
+            assert not Quest(giver, name).one_time
+
+
+def test_the_next_part_of_the_story_doesnt_wait_an_hour(make_game, clock, visits):
+    log = Log(make_game, [("Sunflower Start", ["done"])], log_config("black_bear"),
+              {("Sunflower Start", 0): "Collect 100 Pollen from the Sunflower Field."})
+    with_route(log.game, "quest_black_bear")
+    tasks = quests.QuestLogTask(), quests.QuestTask("black_bear")
+    log.game.state.mark(tasks[1].key)                       # he was visited a moment ago
+    clock.t += 60
+    tasks[0].run(log.game)
+    assert log.game.quests["black_bear"].finished and tasks[1].due(log.game)
+
+
+OTHER = "Treat Trouble 2"
+OTHER_WORDS = {(OTHER, 0): "Collect 5,000 Pollen from the Rose Field. 0/5,000",
+               (OTHER, 1): "Collect 25 Soft Waxes. 0/25"}
+
+
+def test_one_time_quests_of_others_come_after_the_usual_ones(make_game):
+    bars = [(OTHER, ["red", "red"]), ("Polar Bear: Prickly Pears", ["red"])]
+    log = Log(make_game, bars, log_config("polar_bear"), OTHER_WORDS)
+    task = quests.QuestLogTask()
+    task.run(log.game)
+    assert list(log.game.quests) == ["polar_bear"]          # off unless switched on
+    log.game.cfg.quests.one_time = True
+    task = quests.QuestLogTask()
+    task.run(log.game)
+    first, second = quests.in_order(log.game, log.game.quests)
+    assert first.giver == "polar_bear" and second.name == "treat trouble 2" and second.extra
+    assert [(a.do, a.what) for a in second.objectives] == [("collect", "rose"), ("unknown", "")]
+    routes(log.game, "hive_to_cactus", "hive_to_rose")
+    quests.plan(log.game)
+    assert log.game.quest_field == "cactus"
+    first.objectives[0].done = True
+    quests.plan(log.game)
+    assert log.game.quest_field == "rose"
+    second.objectives[0].done = True                        # the rest is up to the player
+    quests.plan(log.game)
+    assert log.game.quest_field is None
+
+
+def test_only_one_time_quests(make_game, clock):
+    log = Log(make_game, [(OTHER, ["red", "red"])], log_config(one_time=True), OTHER_WORDS)
+    task = quests.QuestLogTask()
+    assert task.enabled(log.game)
+    task.run(log.game)
+    log.entries.append(("Another One", ["red"]))
+    log.words[("Another One", 0)] = "Defeat 3 Mantises. 0/3"
+    for quest in log.game.quests.values():
+        for ask in quest.objectives:
+            ask.done = True
+    task.run(log.game)
+    assert len(log.game.quests) == 2
+
+
+def test_says_once_who_a_done_quest_goes_to(make_game, monkeypatch):
+    log = Log(make_game, [(OTHER, ["done", "done"])], log_config(one_time=True),
+              {(OTHER, 1): "Collect 25 Soft Waxes. Complete! Talk to Mother Bear."})
+    said = []
+    monkeypatch.setattr(log.game, "notify", lambda *a, **k: said.append(a))
+    task = quests.QuestLogTask()
+    task.run(log.game)
+    task.run(log.game)
+    assert len(said) == 1 and "Mother Bear" in said[0][1]

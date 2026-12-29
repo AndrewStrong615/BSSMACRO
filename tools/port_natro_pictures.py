@@ -56,7 +56,7 @@ def name_of(folder: str, table: str, keys: list[str]) -> str | None:
         return f"blender_{key[:-1]}" if re.fullmatch(r"[A-Z]\w+B", key) else None
     if folder == "inventory":
         return key if key == "item" else f"bag_{key}" \
-            if key in ("Gumdrops", "Blueberry", "Strawberry") or "Planter" in key else None
+            if key in ("Gumdrops", "Blueberry", "Strawberry", "Glitter") or "Planter" in key else None
     if folder == "kill":
         return f"vicious_{keys[1]}{key}" if keys[0] == "viciousbee" else None
     if folder == "boost":       # 1 and 3 show it at any time, which nothing asks for

@@ -121,8 +121,8 @@ reliable (see the README there).
 
 How changes are tested: [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
-Use `--preset path.yaml` with any command to pick a preset (default
-`data/presets/default.yaml`).
+Use `--preset path.yaml` with any command to pick a preset (default: the one picked in the
+window, or else `data/presets/default.yaml`).
 
 ## How it works
 
@@ -157,16 +157,30 @@ flowers it left longest; `hop` moves like pro boosters do in their videos.
 Both look ahead and turn back before the field edge or a wall. Pick the
 style under Settings > AI gathering, or per field under Fields > More options.
 
-**Discord bot (control from your phone):** besides the webhook, the macro
-can answer commands in a Discord channel: `!status`, `!ss` (screenshot),
-`!pause`, `!resume`, `!stop`, `!start`, `!field <name>` (`!field auto` to go
-back to the rotation), `!logs` and `!help`. To set it up, create an
-application at the Discord developer portal and add a bot. Turn on
-**Message Content Intent**, then invite the bot to your server with Send
-Messages, Read Message History and Attach Files. Fill in `bot_token`,
-`bot_channel_id` and your `ping_user_id` under Settings > Discord. Only the user
-ids you list are obeyed. Keep the token private: anyone who has it can
-control the bot.
+**Presets:** Settings > Presets keeps more than one setup. A preset has your fields, jobs and
+how the macro gathers. Switch there or at the bottom of the sidebar, and copy, rename, import and
+export them there (a file or the clipboard). Your walk speed, sprinkler, server link, Discord,
+hotkeys and the like are the same in all of them, and an export never has them. Look at what an
+imported one has switched on before you press Start: it can use your items.
+
+**Discord bot (control from your phone):** besides the webhook, the macro answers slash commands:
+`/status`, `/report` (the hourly one, right now), `/screenshot`, `/pause`, `/resume`, `/stop`,
+`/start`, `/field` (one field, or auto for your own list), `/logs` and `/help`. To set it up:
+
+1. In the [Discord developer portal](https://discord.com/developers/applications), create an
+   application. On its Bot page, reset the token and copy it.
+2. Under Installation > Guild Install, add the scopes `bot` and `applications.commands`, with the
+   permissions View Channels, Send Messages, Read Message History, Embed Links and Attach Files. Open
+   the install link and add the bot to a server of your own.
+3. In Discord, switch on Developer Mode (Settings > Advanced). Then right-click the channel and
+   yourself to copy their IDs.
+4. In the macro, under Settings > Discord, fill in your user ID, the bot token and the channel ID.
+   The log says "Connected to Discord" and the commands show up when you type `/`.
+
+Only your user ID is obeyed, and others you list yourself, and only in that channel. Keep the token
+private: anyone who has it can control the bot. Reports and problems can each go to a channel of
+their own, and you pick what to be pinged for. The same commands also work as plain messages
+(`!status`) if you switch on **Message Content Intent** on the Bot page.
 
 **Live view:** a page with what the macro does now (field, backpack, honey an
 hour, buffs, nectar, planters, a picture of the game) and a report of every hour

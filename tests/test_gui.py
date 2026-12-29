@@ -20,6 +20,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
+from bssmacro import planting  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -44,6 +45,9 @@ class FakeEngine:
         self.cfg, self.running, self.game, self.on_status = cfg, False, None, None
         self.control = type("Control", (), {"paused": False})()
         self.sender = None
+
+    def attach_discord(self):
+        self.bots = getattr(self, "bots", 0) + 1
 
     def attach_pages(self):
         self.sender = FakeSender() if self.cfg.dashboard.remote else None
@@ -355,6 +359,14 @@ def test_planters_page_edits_goals_and_schedule(app):
     tracks = [t for c in cfg.cycles for t in c.tracks]
     assert len({t.field for t in tracks}) == len({t.planter for t in tracks}) == 3
     assert {t.planter for t in tracks} == set(page.owned())
+    page._follow("clock")                               # one after the other, from now
+    page.rebuild()
+    app.window.grab()
+    first, second = cfg.cycles[0].tracks
+    assert cfg.follow_clock and first.start != second.start and not planting.clashes(cfg)
+    second.start = first.start
+    page.redraw()
+    assert "overlap" in page.note.text()
     page._bring_home()
     page.redraw()
     assert cfg.bring_home
@@ -418,3 +430,107 @@ def test_the_page_from_anywhere_gives_its_link(app):
     assert not page.copy.isHidden() and "Whoever has the link" in page.text.text()
     page._copy()
     assert QGuiApplication.clipboard().text() == "https://example.com/#room"
+
+
+# ----------------------------------------------------------------- presets
+def names(app):
+    return [t for _, t in app.switcher.options]
+
+
+def test_presets_switch_copy_rename_and_delete(app, monkeypatch):
+    folder = app.preset.parent
+    app.cfg.character.walkspeed = 31.0
+    app.show("presets")
+    page = app.pages["presets"]
+    assert app.switch.isHidden()            # nothing to switch between yet
+    monkeypatch.setattr(W, "ask_name", lambda *a: "Rose run")
+    page.new()
+    assert app.preset == folder / "Rose run.yaml" and not app.switch.isHidden()
+    assert names(app) == ["P", "Rose run"] and gui.presets.current(folder) == app.preset
+
+    app.show("gather")
+    app.pages["gather"].add_field("rose")
+    app.show("hive")
+    app.pages["hive"].form.rows["walkspeed"].findChild(W.Entry).setText("29")
+    engine, cfg = app.engine, app.cfg
+    app.switcher._pick("p.yaml")            # from the sidebar, with changes not saved yet
+    assert app.preset == folder / "p.yaml" and app.current == "hive"
+    assert [f.name for f in cfg.gather.fields] == ["pine tree"]
+    assert cfg.character.walkspeed == 29    # the player's own speed came along
+    assert app.engine is engine and engine.cfg is app.cfg is cfg
+    assert len(Config.load(folder / "Rose run.yaml").gather.fields) == 2
+    assert Config.load(folder / "p.yaml").character.walkspeed == 29
+
+    app.show("presets")
+    page = app.pages["presets"]
+    page.copy(folder / "Rose run.yaml")
+    assert names(app) == ["P", "Rose run", "Rose run 2"]
+    monkeypatch.setattr(W, "ask_name", lambda *a: "Main")
+    page.rename(app.preset)
+    assert app.preset == folder / "Main.yaml" == gui.presets.current(folder)
+    assert app.save() and not (folder / "p.yaml").exists()
+    monkeypatch.setattr(W, "ask", lambda *a, **k: True)
+    page.delete(folder / "Rose run 2.yaml")
+    assert names(app) == ["Main", "Rose run"] and not app.window.grab().isNull()
+
+
+def test_no_switching_while_it_runs_or_to_a_damaged_preset(app, monkeypatch):
+    here, other = app.preset, app.preset.with_name("other.yaml")
+    other.write_text("gather: [")
+    app.show("presets")                     # and the page still opens
+    said = []
+    monkeypatch.setattr(W, "tell", lambda _w, title, _text: said.append(title))
+    assert not app.use_preset(other) and said and app.preset == here
+    Config().save(other)
+    app.engine.running = True
+    assert not app.use_preset(other) and app.preset == here
+    assert app.switcher.value() == here.name
+    app.engine.running = False
+    assert app.use_preset(other)
+
+
+def test_presets_export_and_import(app, monkeypatch, tmp_path):
+    from bssmacro.gui import presets as page_code
+
+    app.cfg.discord.bot_token = "hush"
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.show("presets")
+    page = app.pages["presets"]
+    out = tmp_path / "out" / "mine.yaml"
+    out.parent.mkdir()
+    monkeypatch.setattr(page_code.QFileDialog, "getSaveFileName", lambda *a: (str(out), ""))
+    monkeypatch.setattr(page_code.QFileDialog, "getOpenFileName", lambda *a: (str(out), ""))
+    page.export_file(app.preset)
+    page.export_text(app.preset)
+    assert "hush" not in out.read_text() and QGuiApplication.clipboard().text() == out.read_text()
+    asked = []
+    monkeypatch.setattr(W, "ask_name", lambda _w, _t, name, *a: asked.append(name) or name)
+    page.import_file()
+    page.import_text()
+    assert asked == ["mine", "Imported"] and app.preset.name == "p.yaml"
+    got = Config.load(app.preset.with_name("mine.yaml"))
+    assert len(got.gather.fields) == 2 and got.discord.bot_token == "hush"
+    said = []
+    monkeypatch.setattr(W, "tell", lambda _w, title, _text: said.append(title))
+    QGuiApplication.clipboard().setText("not a preset")
+    page.import_text()
+    assert said == ["That can't be imported"]
+
+
+def test_asking_for_a_name_says_what_is_wrong_with_it(app):
+    def check(name):
+        if name != "good":
+            raise ValueError("No.")
+    box = W.NameDialog(app.window, "Name it", "bad", "OK", check)
+    box.show()
+    QTest.keyClick(box.entry, Qt.Key.Key_Return)
+    assert box.isVisible() and box.wrong.text() == "No."
+    box.entry.setText("good")
+    QTest.keyClick(box.entry, Qt.Key.Key_Return)
+    assert not box.isVisible() and box.result() == W.QDialog.DialogCode.Accepted
+
+
+def test_new_discord_settings_reach_the_bot_without_a_restart(app):
+    app.cfg.discord.bot_token = "tok"
+    assert app.save() and app.engine.bots == 1
+    assert app.save() and app.engine.bots == 1

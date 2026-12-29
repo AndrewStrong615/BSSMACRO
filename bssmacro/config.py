@@ -339,6 +339,8 @@ class PlanterTrack:
     field: str = "sunflower"
     hours: float = 0.0              # harvest after this long; 0 = when it's fully grown
     interrupt: bool = False         # cut a gather trip short when this one is due
+    glitter: bool = False           # use a Glitter on it, from your bag: it grows 25% faster
+    start: float = 0.0              # hours after midnight, for a schedule by the clock
 
 
 @dataclass
@@ -371,6 +373,9 @@ class PlanterSettings:
     # Harvest every planter that's out, grown or not, and place none until this is
     # off again. Also works with planters switched off.
     bring_home: bool = False
+    # Your own schedule goes by the PC's clock and repeats every day, each planter at its
+    # own time. Off: every cycle goes through its planters in order.
+    follow_clock: bool = False
     cycles: list[PlanterCycle] = field(default_factory=lambda: [
         PlanterCycle() for _ in range(3)])
 
@@ -383,6 +388,9 @@ class QuestSettings:
     black_bear: bool = False
     brown_bear: bool = False
     honey_bee: bool = False
+    # One-time quests of everyone else, like the Mother and Science Bear. No path to them
+    # is known, so those get done but not handed in.
+    one_time: bool = False
     do_quests: bool = True          # do what the quests ask: gather, beat bugs, use field boosters. Off: only visit the givers
     gather_interrupt: bool = False  # leave a field early when bugs for a quest are back
     use_ant_passes: bool = False    # do the Ant Challenge for quests that ask for ants. Uses your ant passes
@@ -408,6 +416,26 @@ class VicHopSettings:
 
 
 @dataclass
+class MondoHopSettings:
+    """Mondo Chick on one public server after the other, in the first 14 minutes of the hour."""
+
+    enabled: bool = False
+    loot_seconds: int = 30          # how long to collect what he drops, 15 to 60
+    hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+
+
+@dataclass
+class ServerHopSettings:
+    """Goes through public servers and pauses the macro on one. Nothing else runs meanwhile."""
+
+    enabled: bool = False
+    stop_at_night: bool = True      # pause where it's night; off pauses on every server
+    join_empty: bool = False        # the emptiest servers first
+    max_hops: int = 0               # pause after this many servers by day (0 = no limit)
+    hop_timeout_seconds: int = 45
+
+
+@dataclass
 class ReconnectSettings:
     enabled: bool = True
     private_server_link: str = ""
@@ -424,11 +452,17 @@ class DiscordSettings:
     hourly_report: bool = True
     ping_user_id: str = ""
     send_screenshots: bool = True
-    critical_pings: bool = True
+    pings: dict[str, bool] = field(default_factory=lambda: {    # what to ping for
+        "disconnect": True, "failed rejoin": True, "too many errors": True,
+        "lost planter": False, "death": False})
     # Two-way bot (see bssmacro/discord_bot.py): control the macro from Discord.
     bot_token: str = ""
     bot_channel_id: str = ""
     bot_allowed_users: list[str] = field(default_factory=list)  # plus ping_user_id
+    # Channels the bot posts these in; everything else, and these without one, goes
+    # to the webhook, or to bot_channel_id if there's none.
+    reports_channel_id: str = ""
+    problems_channel_id: str = ""
 
 
 @dataclass
@@ -488,6 +522,8 @@ class Config:
     planters: PlanterSettings = field(default_factory=PlanterSettings)
     quests: QuestSettings = field(default_factory=QuestSettings)
     vichop: VicHopSettings = field(default_factory=VicHopSettings)
+    mondo_hop: MondoHopSettings = field(default_factory=MondoHopSettings)
+    server_hop: ServerHopSettings = field(default_factory=ServerHopSettings)
     reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
     discord: DiscordSettings = field(default_factory=DiscordSettings)
     dashboard: DashboardSettings = field(default_factory=DashboardSettings)
@@ -558,6 +594,12 @@ class Config:
             problems.append("Walk speed must be above 0.")
         if self.collect.mondo not in ("off", "buff", "kill"):
             problems.append(f"collect.mondo must be off, buff or kill, not '{self.collect.mondo}'")
+        if self.server_hop.enabled and (self.vichop.enabled or self.mondo_hop.enabled):
+            problems.append("Server Hop can't run together with the Vicious Bee hunt or Mondo Hop.")
+        if self.server_hop.max_hops < 0:
+            problems.append("Server Hop's number of servers can't be below 0.")
+        if not 15 <= self.mondo_hop.loot_seconds <= 60:
+            problems.append("Mondo Hop collects loot for 15 to 60 seconds.")
         for item in self.hotbar:
             if item.when not in HOTBAR_WHEN:
                 problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "
@@ -615,6 +657,8 @@ class Config:
         for t in (t for c in pl.cycles for t in c.tracks):
             if t.planter not in PLANTERS or t.field not in FIELD_PLANTERS:
                 problems.append(f"Unknown planter or field: {t.planter} in {t.field}.")
+            if not 0 <= t.start < 24:
+                problems.append("A planter's start must be from 0 to 24 hours after midnight.")
         return problems
 
 
@@ -639,6 +683,10 @@ def _build(cls: type, data: dict[str, Any], where: str):
         if cls is HotbarSlot and key == "only_while_gathering":     # until Dec 28, 2026
             if "when" not in data:
                 obj.when = "in a field" if value else "any time"
+            continue
+        if cls is DiscordSettings and key == "critical_pings":      # until Dec 28, 2026
+            if not value and "pings" not in data:
+                obj.pings = dict.fromkeys(obj.pings, False)
             continue
         if cls is AIGatherSettings and key == "style" and value == "pattern":
             value = "smart"     # the old pattern-plus-detours style is gone
