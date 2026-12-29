@@ -309,6 +309,11 @@ def test_pick_target_maps_a_turned_view_back():
     assert (turned.dx, turned.dz) == pytest.approx((0, -5), abs=1e-9)
 
 
+def _studs_a_pixel(high):
+    """The setting is for a picture 1529 high; one of ``high`` shows the same ground."""
+    return 0.06 * 1529 / high
+
+
 def _hop_game(make_game, monkeypatch, detector, color="red"):
     from bssmacro.tasks import gather
     monkeypatch.setattr(gather, "create_detector", lambda *a: detector)
@@ -331,7 +336,7 @@ def test_hop_gathers_tokens_and_stays_in_its_range(make_game, monkeypatch):
             Every4th.n += 1
             h, w = frame.shape[:2]
             if Every4th.n % 4 == 0:   # honey 3 studs ahead
-                return [Token(int(w * 0.5), int(h * 0.55 - 3 / 0.06), 10, "honey")]
+                return [Token(int(w * 0.5), int(h * 0.55 - 3 / _studs_a_pixel(h)), 10, "honey")]
             return []
     game = _hop_game(make_game, monkeypatch, Every4th(), "red")
     slot = FieldSlot(name="pine tree", gather_minutes=2, max_backpack=100)
@@ -377,7 +382,7 @@ def test_hop_finds_a_token_only_seen_after_turning(make_game, monkeypatch):
             h, w = frame.shape[:2]
             # Only visible while the camera is turned one step clockwise.
             if keys and keys[-1] == ".":
-                return [Token(int(w * 0.5), int(h * 0.55 - 5 / 0.06), 10, "blue boost")]
+                return [Token(int(w * 0.5), int(h * 0.55 - 5 / _studs_a_pixel(h)), 10, "blue boost")]
             return []
     game = _hop_game(make_game, monkeypatch, BehindTheCamera(), "white")
     holder["game"] = game
