@@ -91,6 +91,15 @@ try {
     Start-Sleep -Milliseconds 10
   }
   Must 'a picture shows while it loads' $seen
+  $img = New-Object Drawing.Bitmap "$PWD\pictures\opening.png"
+  $honey = 0                # the logo's colour, #FFC038, in the middle of the screen
+  foreach ($x in -40..40) { foreach ($y in -85..0) {
+    $c = $img.GetPixel($img.Width / 2 + $x, $img.Height / 2 + $y)
+    if ([Math]::Abs($c.R - 255) + [Math]::Abs($c.G - 192) + [Math]::Abs($c.B - 56) -lt 30) { $honey++ }
+  } }
+  $img.Dispose()
+  Write-Host "$honey honey pixels"
+  Must 'with the logo in it' ($honey -gt 500)
   Must 'and then the window' (Opened)
   Stop-Process $p -Force
   $p.WaitForExit()
