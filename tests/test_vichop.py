@@ -6,7 +6,7 @@ import pytest
 from bssmacro.config import Config
 from bssmacro.core import mobs, pictures, viciousbee, vision
 from bssmacro.proving import rounds
-from bssmacro.tasks import vichop, vicpaths
+from bssmacro.tasks import hopping, vichop, vicpaths
 
 from .conftest import blank_frame, draw_backpack
 from .window import H, W, Window
@@ -29,7 +29,7 @@ class World(Window):
         self.silent = self.others_kill = self.full = self.kills_us = self.elsewhere = False
         super().__init__(lambda c, frame_fn: make_game(c, frame_fn=frame_fn), cfg)
         game = self.game
-        monkeypatch.setattr(vichop, "fetch_public_servers", lambda order, cursor: (
+        monkeypatch.setattr(hopping, "fetch_public_servers", lambda order, cursor: (
             [{"id": str(n), "playing": 1, "maxPlayers": 6} for n in range(1, servers + 1)], ""))
         monkeypatch.setattr(game, "join_server", self.join)
         monkeypatch.setattr(game, "night", lambda: self.server in self.nights)
@@ -227,11 +227,11 @@ def test_finds_servers_with_room_in_the_middle_of_the_list(world, monkeypatch):
         playing = 1 if order == "Asc" else 5 if n < 3 else 4
         return [{"id": f"{order}{n}.{i}", "playing": playing, "maxPlayers": 6} for i in range(100)], str(n + 1)
     w, task = world({}, servers=8), vichop.VicHopTask()
-    monkeypatch.setattr(vichop, "fetch_public_servers", page)
+    monkeypatch.setattr(hopping, "fetch_public_servers", page)
     task.run(w.game)
     assert len(w.joined) >= 8 and all(s.startswith("Desc") and int(s[4:].split(".")[0]) >= 3 for s in w.joined)
     found = asked.index(("Desc", 3)) + 1
-    assert found <= vichop.PAGES
+    assert found <= hopping.PAGES
     assert asked[found:] == [("Desc", 4 + i) for i in range(len(asked) - found)] != []
 
 
@@ -314,7 +314,7 @@ def test_the_list_of_servers_can_fail(world, monkeypatch):
 
     def refuse(order, cursor):
         raise OSError("429")
-    monkeypatch.setattr(vichop, "fetch_public_servers", refuse)
+    monkeypatch.setattr(hopping, "fetch_public_servers", refuse)
     vichop.VicHopTask().run(w.game)
     assert not w.joined and w.game.stats.counters["vic hop (failed)"] == 1
 

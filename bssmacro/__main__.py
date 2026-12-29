@@ -118,7 +118,7 @@ def required_routes(cfg: Config) -> list[str]:
     names += [f"memory_{m}" for m, on in cfg.collect.memory_match.items() if on]
     names += [f"collect_{e}" for e, on in cfg.collect.extras.items() if on]
     from .tasks.bosses import BOSSES
-    from .tasks.bugs import SPOTS
+    from .tasks.bugs import SPOTS, MondoHopTask
     names += [f"hive_to_{spot.field}" for spot in SPOTS
               if any(cfg.collect.bug_runs.get(mob) for mob in spot.mobs)]
     names += [boss.route for boss in BOSSES if cfg.collect.bosses.get(boss.boss)]
@@ -129,6 +129,8 @@ def required_routes(cfg: Config) -> list[str]:
     from .questdata import GIVERS
 
     names += [f"quest_{g}" for g in GIVERS if getattr(cfg.quests, g)]
+    if cfg.mondo_hop.enabled:
+        names.append(MondoHopTask.ROUTE)
     if cfg.vichop.enabled:
         names += [f"hive_to_{f}" for f in cfg.vichop.fields]
     return list(dict.fromkeys(names))

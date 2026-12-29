@@ -108,6 +108,10 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                          "items", ("collect",), art="super_smoothie"),
         "vichop": Spec("Vicious Bee", "swords", "Join other servers to find and fight it",
                        ("vichop",), "vic hop", art="stinger"),
+        "mondohop": Spec("Mondo Hop", "swords", "Join other servers to fight Mondo Chick",
+                         ("mondo_hop",), "server", art="mountain_top_s"),
+        "serverhop": Spec("Server Hop", "refresh-cw", "Join other servers until it's night",
+                          ("server_hop",), "change server", art="cannon_s"),
     }},
     "settings": {
         "Gathering": {

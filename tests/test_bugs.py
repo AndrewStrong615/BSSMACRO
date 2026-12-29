@@ -9,7 +9,6 @@ from bssmacro.config import BUG_FIELDS, Config
 from bssmacro.core import mobs, pictures
 from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
-from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import bosses, bugs
 
 from .window import H, W, Window
@@ -332,7 +331,7 @@ def test_the_settings_know_every_field_of_every_bug():
 def test_one_task_for_all_bugs_off_until_switched_on(make_game):
     game = make_game(Config(), builtin_routes=True)
     tasks = [t for t in Scheduler(game).tasks if isinstance(t, (bugs.BugRunTask, bugs.MondoTask))]
-    assert len(tasks) == 2 and not any(t.enabled(game) for t in tasks)
+    assert len(tasks) == 3 and not any(t.enabled(game) for t in tasks)
     assert set(MOBS) == set(game.cfg.collect.bug_runs) == {m for s in bugs.SPOTS for m in s.mobs}
 
 

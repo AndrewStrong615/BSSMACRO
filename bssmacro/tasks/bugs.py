@@ -18,6 +18,7 @@ from .. import constants
 from ..core import pictures
 from .base import Task
 from .bosses import Fight, interrupted, sweep
+from .hopping import Hopper
 from .stops import reachable
 
 if TYPE_CHECKING:
@@ -294,6 +295,10 @@ class MondoTask(Task):
     def _minute(game: "Game") -> int:
         return time.localtime(game.wall_clock()).tm_min
 
+    def only_buff(self, game: "Game") -> bool:
+        """Whether to leave him to others once we've hit him."""
+        return game.cfg.collect.mondo == "buff"
+
     def enabled(self, game: "Game") -> bool:
         return game.cfg.collect.mondo != "off" and reachable(game, self.ROUTE)
 
@@ -304,17 +309,28 @@ class MondoTask(Task):
         return (self._minute(game) < game.cfg.collect.mondo_window_minutes
                 and game.state.ready(self.KEY, self.AGAIN))
 
-    def run(self, game: "Game") -> None:
+    def dead_already(self, game: "Game") -> bool:
+        """We have his buff, on the server where we've been all along."""
         frame = game.grab()
         if pictures.find(frame, "mondo_buff", self.BUFF_VARIATION, (0, 0, frame.shape[1], 150)):
             log.info("We have Mondo Chick's buff, so this hour's is dead already.")
-            game.state.mark(self.KEY)
-            return
+            return True
+        return False
+
+    def battle(self, game: "Game") -> str:
+        """Hunt him, again if he kills us."""
         for _ in range(self.TRIES):
             came = self.hunt(game)
             log.info("Mondo Chick: %s.", came)
             if came != "died" or self._minute(game) >= self.LEAVES_AT:
                 break
+        return came
+
+    def run(self, game: "Game") -> None:
+        if self.dead_already(game):
+            game.state.mark(self.KEY)
+            return
+        came = self.battle(game)
         if came == "dead":
             game.stats.add("mondo chick")
             game.notify("Mondo Chick defeated", "", "good")
@@ -350,19 +366,91 @@ class MondoTask(Task):
                 return came
             if game.disconnected():
                 return "interrupted"
-            if c.mondo == "buff" and game.control.now() - start >= c.mondo_buff_seconds:
+            if self.only_buff(game) and game.control.now() - start >= c.mondo_buff_seconds:
                 return "buffed"
             if game.control.now() - clicked >= 60:
                 clicked = game.control.now()
                 game.inp.click()
         return "too long"
 
-    def loot(self, game: "Game") -> None:
+    def loot(self, game: "Game", seconds: float = LOOT_SECONDS) -> None:
         game.status("Looting Mondo Chick")
         side = random.choice("ad")
         other = "d" if side == "a" else "a"
         game.walk_steps([("turn", -1), ("wd", 7.5), (side, 7.5)])
         with swinging(game):
             game.walk_steps([step for i in range(self.LOOT_SWEEPS)
-                             for step in sweep(16, 5, side if i % 2 else other)],
-                            self.LOOT_SECONDS)
+                             for step in sweep(16, 5, side if i % 2 else other)], seconds)
+
+
+class MondoHopTask(Hopper, MondoTask):
+    """Mondo Hop, as Revolution Macro: in the first 14 minutes of the hour, when he's on
+    every server, beat him here, then on one public server after the other. Each needs a
+    hive of ours, since the bees fight him."""
+
+    name = "mondo hop"
+    priority = 9                    # before Vic Hop, which has the whole hour
+    LAST_MINUTE = 14
+    REFUSALS = 5                    # in a row, to find or join a server
+
+    def __init__(self) -> None:
+        self.start_over()
+
+    def only_buff(self, game: "Game") -> bool:
+        return False
+
+    def enabled(self, game: "Game") -> bool:
+        return game.cfg.mondo_hop.enabled and reachable(game, self.ROUTE)
+
+    def interrupts(self, game: "Game") -> bool:
+        return True
+
+    def due(self, game: "Game") -> bool:
+        return self._minute(game) < self.LAST_MINUTE and game.state.ready(self.name, self.AGAIN)
+
+    def hop_timeout(self, game: "Game") -> float:
+        return game.cfg.mondo_hop.hop_timeout_seconds
+
+    def run(self, game: "Game") -> None:
+        self.start_over()
+        joined = killed = refused = 0
+        moved, has_hive = False, True
+        if not self.dead_already(game):
+            killed += self.beat(game)
+        while self._minute(game) < self.LAST_MINUTE and refused < self.REFUSALS:
+            log.info("Going to another server for Mondo Chick.")
+            before = len(self._visited)
+            came = self.hop(game)
+            if len(self._visited) > before:     # we had one to go to, so we've left ours
+                moved, has_hive = True, False
+            if not came:
+                refused += 1
+                continue
+            joined, refused = joined + 1, 0
+            has_hive = game.ensure_hive()
+            if not has_hive:
+                log.info("Server %d: no free hive.", joined)
+            elif self._minute(game) < self.LEAVES_AT:
+                killed += self.beat(game)
+        log.info("Mondo Hop: %d servers joined, Mondo Chick defeated %d times.", joined, killed)
+        game.notify("Mondo Hop finished", f"{joined} servers joined, Mondo Chick defeated "
+                    f"{killed} times.")
+        game.stats.add(self.name if killed or joined else f"{self.name} (failed)")
+        if moved:
+            self.go_home(game, has_hive)
+        else:
+            game.reset_character()
+        game.state.mark(self.name)
+        game.state.mark(self.KEY)       # the plain Mondo Chick has nothing left to do this hour
+
+    def beat(self, game: "Game") -> bool:
+        """Beat him on this server and take the loot. Whether we did."""
+        came = self.battle(game)
+        if came == "missed":
+            game.stats.add("missed stops")
+        if came != "dead":
+            return False
+        game.stats.add("mondo chick")
+        game.notify("Mondo Chick defeated", "", "good")
+        self.loot(game, game.cfg.mondo_hop.loot_seconds)
+        return True

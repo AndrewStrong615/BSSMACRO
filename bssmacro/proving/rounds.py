@@ -73,6 +73,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
     c.blender, c.wind_shrine, c.ant_challenge = [], [], False
     c.mondo = c.sticker_printer = c.sticker_stack = "off"
     cfg.planters.enabled = cfg.vichop.enabled = cfg.field_boost.enabled = False
+    cfg.mondo_hop.enabled = cfg.server_hop.enabled = False
     for name in (*GIVERS, "do_quests"):
         setattr(cfg.quests, name, False)
     cfg.training.auto_tune = False
@@ -345,6 +346,8 @@ def stops_config(cfg: Config, names: list[str]) -> tuple[Config, dict[str, str]]
             timers[name] = f"quest:{giver}"
         if name == "mondo chick":       # he only comes at the top of the hour
             cfg.collect.mondo, timers[name] = "kill", "mob:mondo chick"
+        if name == "mondo hop":
+            cfg.mondo_hop.enabled, timers[name] = True, "mondo hop"
         if name == "vic hop":
             cfg.vichop.enabled, timers[name] = True, "vic hop"
         if name not in timers:
