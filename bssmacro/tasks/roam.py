@@ -1998,10 +1998,11 @@ class Roamer:
         if flower is not None:
             flower.tries += 1
             self.replan = True
-        # None in sight that counts: on over the field until there is one.
+        # None in sight that counts: on over the field until there is one. From its inner
+        # part we see nearly all of it, are soon at the next one, and don't risk the edges.
         self.goal = None
         if not self.path or not self._way_is_safe():
-            self.path = self._flowers(here)
+            self.path = self._flowers(here, inner=True)
         return True
 
     def _by_bloom(self, here) -> bool:
@@ -2247,7 +2248,7 @@ class Roamer:
         then = self._gone_at(self.looked_before)
         return x + then[0] - self.gone[0] + way[0] * 14.0, z + then[1] - self.gone[1] + way[1] * 14.0
 
-    def _flowers(self, here) -> list[tuple[float, float]]:
+    def _flowers(self, here, inner: bool = False) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
         already going: boosters cross the field and pick tokens up on the way,
         they don't wait for them or fidget in one spot (andrew, Dec 21)."""
@@ -2256,6 +2257,11 @@ class Roamer:
         going = self.heading
         near, far = self.SWEEP
         rows, cols = self.map.safe.nonzero()
+        if inner and len(rows):
+            (top, low), (left, right) = np.percentile(rows, (25, 75)), np.percentile(cols, (25, 75))
+            mid = (rows >= top) & (rows <= low) & (cols >= left) & (cols <= right)
+            if mid.sum() >= 5:
+                rows, cols = rows[mid], cols[mid]
         pick = self.rng.randrange(5)
         for r, q in zip(rows[pick::5], cols[pick::5]):
             x, z = self.map.centre(r, q)

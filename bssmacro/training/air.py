@@ -82,12 +82,12 @@ class PretendAir:
         self.next = land.t + (self.rng.expovariate(self.world.blooms / 60) if self.world.blooms else math.inf)
         self.lobbed: set[int] = set()
 
-    def _grow(self, level: int, first: float) -> None:
+    def _grow(self, level: int, first: float, hue: int | None = None) -> None:
         land, rng = self.land, self.rng
         for _ in range(50):
             x, z = rng.uniform(-land.hx + 4, land.hx - 4), rng.uniform(-land.hz + 4, land.hz - 4)
             if land.on_field(x, z):
-                self.blooms.append(_Bloom(x, z, level, land.t, first, self._hue(),
+                self.blooms.append(_Bloom(x, z, level, land.t, first, self._hue() if hue is None else hue,
                                           rng.uniform(0.3, 2.5)))
                 land.score.blooms += 1
                 return
@@ -120,7 +120,7 @@ class PretendAir:
                                           ((FLIGHT, rng.uniform(8, 22)),), b.hue, rng.uniform(0, 6)))
             land.score.petals += n
             if t - b.first < CHAIN:
-                self._grow(b.level + 1, b.first)
+                self._grow(b.level + 1, b.first, b.hue)         # of the same colour (the guides)
         for d in land.drops if self.world.lobs else ():
             if d.taken and not d.collected and id(d) not in self.lobbed:
                 self.lobbed.add(id(d))
