@@ -13,7 +13,7 @@ from . import constants, questdata
 from .core import priority
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
-from .tasks.bugs import BugRunTask, MondoTask
+from .tasks.bugs import BugRunTask, MondoHopTask, MondoTask
 from .tasks.collect import (
     AntPassTask,
     BeesmasTask,
@@ -23,6 +23,7 @@ from .tasks.collect import (
     GlueTask,
 )
 from .tasks.gather import GatherTask
+from .tasks.hopping import ServerHopTask
 from .tasks.machines import (
     BlenderTask,
     StickerPrinterTask,
@@ -43,7 +44,8 @@ log = logging.getLogger(__name__)
 
 def default_tasks(game: "Game") -> list[Task]:
     cfg = game.cfg
-    tasks: list[Task] = [ReconnectTask(), ConvertTask(), VicHopTask()]
+    tasks: list[Task] = [ReconnectTask(), ConvertTask(), VicHopTask(),
+                         MondoHopTask(), ServerHopTask()]
     tasks += [HotbarTask(i) for i in range(len(cfg.hotbar))]
     tasks += [BoosterTask(name) for name in constants.FIELD_BOOSTERS]
     tasks.append(PlanterTask())

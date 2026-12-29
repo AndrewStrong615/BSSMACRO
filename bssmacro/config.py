@@ -408,6 +408,26 @@ class VicHopSettings:
 
 
 @dataclass
+class MondoHopSettings:
+    """Mondo Chick on one public server after the other, in the first 14 minutes of the hour."""
+
+    enabled: bool = False
+    loot_seconds: int = 30          # how long to collect what he drops, 15 to 60
+    hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+
+
+@dataclass
+class ServerHopSettings:
+    """Goes through public servers and pauses the macro on one. Nothing else runs meanwhile."""
+
+    enabled: bool = False
+    stop_at_night: bool = True      # pause where it's night; off pauses on every server
+    join_empty: bool = False        # the emptiest servers first
+    max_hops: int = 0               # pause after this many servers by day (0 = no limit)
+    hop_timeout_seconds: int = 45
+
+
+@dataclass
 class ReconnectSettings:
     enabled: bool = True
     private_server_link: str = ""
@@ -488,6 +508,8 @@ class Config:
     planters: PlanterSettings = field(default_factory=PlanterSettings)
     quests: QuestSettings = field(default_factory=QuestSettings)
     vichop: VicHopSettings = field(default_factory=VicHopSettings)
+    mondo_hop: MondoHopSettings = field(default_factory=MondoHopSettings)
+    server_hop: ServerHopSettings = field(default_factory=ServerHopSettings)
     reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
     discord: DiscordSettings = field(default_factory=DiscordSettings)
     dashboard: DashboardSettings = field(default_factory=DashboardSettings)
@@ -558,6 +580,12 @@ class Config:
             problems.append("Walk speed must be above 0.")
         if self.collect.mondo not in ("off", "buff", "kill"):
             problems.append(f"collect.mondo must be off, buff or kill, not '{self.collect.mondo}'")
+        if self.server_hop.enabled and (self.vichop.enabled or self.mondo_hop.enabled):
+            problems.append("Server Hop can't run together with the Vicious Bee hunt or Mondo Hop.")
+        if self.server_hop.max_hops < 0:
+            problems.append("Server Hop's number of servers can't be below 0.")
+        if not 15 <= self.mondo_hop.loot_seconds <= 60:
+            problems.append("Mondo Hop collects loot for 15 to 60 seconds.")
         for item in self.hotbar:
             if item.when not in HOTBAR_WHEN:
                 problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "

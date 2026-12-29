@@ -182,7 +182,8 @@ class Engine:
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)
-            game.ensure_hive()   # claims a free hive if the player has none
+            if not self.cfg.server_hop.enabled:     # that leaves this server at once
+                game.ensure_hive()   # claims a free hive if the player has none
             while True:
                 game.control.check()
                 try:

@@ -1591,8 +1591,9 @@ def fetch_public_servers(place_id: int = constants.PLACE_ID, cursor: str = "",
 
 
 def choose_server(servers: list[dict], visited: set[str],
-                  rng: random.Random | None = None) -> str | None:
-    """Pick a random server that we have not visited, from the fullest with room.
+                  rng: random.Random | None = None, empty: bool = False) -> str | None:
+    """Pick a random server that we have not visited, from the fullest with room, or
+    with ``empty`` from the emptiest.
 
     A server with one free spot counts as full: the list is a little old, and
     live (Dec 25) such servers were often full by the time we got there.
@@ -1601,6 +1602,9 @@ def choose_server(servers: list[dict], visited: set[str],
     options = [(s.get("playing", 0), s["id"]) for s in servers
                if s.get("id") not in visited
                and s.get("playing", 0) <= s.get("maxPlayers", 6) - FREE_SPOTS]
+    if empty:
+        least = min(options, default=(0, ""))[0]
+        options = [o for o in options if o[0] == least]
     enough = min(GROWN, max(options, default=(0, ""))[0])
     options = [server for playing, server in options if playing >= enough]
     return rng.choice(options) if options else None

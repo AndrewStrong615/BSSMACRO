@@ -1116,6 +1116,8 @@ def switched_on(cfg: Config) -> dict[str, str]:
         ("Sticker Stack", c.sticker_stack != "off")) if on])
     out["beesmas"] = few(some(c.beesmas)) if c.beesmas_time != "off" else ""
     out["vichop"] = "On" if cfg.vichop.enabled else ""
+    out["mondohop"] = "On" if cfg.mondo_hop.enabled else ""
+    out["serverhop"] = "On" if cfg.server_hop.enabled else ""
     slots = [s.name or f"Slot {s.slot}" for s in cfg.hotbar if s.enabled]
     out["hotbar"] = few(slots)
     out["reconnect"] = "On" if cfg.reconnect.enabled else ""

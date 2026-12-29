@@ -85,6 +85,12 @@ LABELS = {
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
     "FieldBoostSettings.enabled": "Keep my field boosted",
+    "MondoHopSettings.enabled": "Hop servers for Mondo Chick",
+    "ServerHopSettings.enabled": "Hop from server to server",
+    "join_empty": "Join the emptiest servers",
+    "loot_seconds": "Collect his loot for",
+    "max_hops": "Pause after this many servers",
+    "stop_at_night": "Only pause at night",
     "every_minutes": "Go again after",
     "explore": "Try something new",
     "fallback_public": "Fall back to a public server",
@@ -184,6 +190,10 @@ HELP = {
     "do_quests": "Gather, beat bugs and use field boosters for them. Off only visits the givers.",
     "full_bag_detour": "When it's nearly full, tokens further away are left.",
     "gather_boosted_field": "Reads which field the booster picked, and goes there.",
+    "join_empty": "Those have often just started, so it's rarely night there.",
+    "loot_seconds": "15 to 60.",
+    "max_hops": "If it wasn't night on any of them. 0 keeps going.",
+    "stop_at_night": "Off pauses on every server it joins.",
     "max_servers": "Then it goes back to everything else.",
     "min_priority": "By the numbers below.",
     "memory_skip": "",
@@ -262,7 +272,8 @@ HELP = {
 }
 UNITS = {
     "gather_minutes": "min", "boost_minutes": "min", "mondo_window_minutes": "min past",
-    "bug_kill_seconds": "s", "record_every": "s", "balloon_wait": "s", "convert_timeout": "s",
+    "loot_seconds": "s", "bug_kill_seconds": "s", "record_every": "s", "balloon_wait": "s",
+    "convert_timeout": "s",
     "stuck_timeout": "s", "reset_wait": "s", "key_delay": "s", "look_every": "s",
     "max_backpack": "%", "min_backpack": "%", "monster_respawn_percent": "%",
     "scheduled_restart_hours": "h", "stop_after_hours": "h", "walkspeed": "studs/s", "hop_reach": "studs",
@@ -345,6 +356,14 @@ GROUPS: dict[str, list[tuple]] = {
          ["dice_slot", "dice_limit", "glitter_slot", "glitter_limit"]),
         ("", "", ["use_booster"]),
         (ADVANCED, "", ["reboost_minutes", "stop_after_hours"])],
+    "MondoHopSettings": [
+        ("", "In the first 14 minutes of every hour. It leaves your server, and goes back to "
+         "your private one after, if you have one.", ["enabled"]),
+        (ADVANCED, "", ["loot_seconds", "hop_timeout_seconds"])],
+    "ServerHopSettings": [
+        ("", "Pauses the macro once it's there, for you to play. Resume to hop on. Nothing else "
+         "runs while this is on.", ["enabled", "stop_at_night", "join_empty"]),
+        (ADVANCED, "", ["max_hops", "hop_timeout_seconds"])],
     "VicHopSettings": [
         ("", "The first hunt downloads Fuzzy Macro's bee detector, 11 MB.",
          ["enabled", "fields"]),
