@@ -717,3 +717,24 @@ def test_says_what_clashes_by_the_clock():
     assert planting.clashes(cfg) == []
     cfg.follow_clock = False
     assert planting.clashes(cfg) == []
+
+
+def test_a_field_it_never_reaches_doesnt_cost_the_others_their_planter(world, monkeypatch):
+    """It went to the same field ten times, and nothing was planted anywhere."""
+    w = world(settings(motivating=80), bag=["candy"])
+    w.game.cfg.planters.allowed_planters = {"candy": True}
+    travel = w.travel
+    monkeypatch.setattr(w.game, "travel", lambda route, *a, **k: travel(route, *a, **k)
+                        and route != "planter_stump")
+    PlanterTask().run(w.game)
+    assert w.log.count("planter_stump") == task_module.MISSES
+    assert [p for p, _ in w.fields.values()] == ["candy"] and "stump" not in w.fields
+
+
+def test_nothing_is_planted_where_a_small_hive_cant_go(world):
+    w = world(settings(motivating=80), bag=["candy"])
+    w.game.cfg.planters.allowed_planters = {"candy": True}
+    w.game.cfg.planters.allowed_fields = {"stump": True, "spider": True}
+    w.game.cfg.character.hive_bees = 5
+    PlanterTask().run(w.game)
+    assert w.log == ["planter_spider"]

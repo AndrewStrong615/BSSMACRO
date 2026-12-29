@@ -20,7 +20,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
-from bssmacro import planting  # noqa: E402
+from bssmacro import experimental, planting  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -93,6 +93,25 @@ def test_every_field_and_job_has_its_picture_from_the_game(app):
     assert all(scenery.has(a) for a in art) and "" not in art
     # A field and an item can share a name: the field shows its field.
     assert not scenery._filled("coconut", 96, 54, 0.4).hasAlphaChannel()
+
+
+def test_what_was_never_tried_in_roblox_says_so(app):
+    app.show("jobs")
+    doors = app.pages["jobs"].doors
+    assert {k for k, d in doors.items() if d.tag} == set(experimental.PAGES)
+    for page in experimental.PAGES:
+        app.show(page)
+        shown = [x.text() for x in app.pages[page].widget.findChildren(QtWidgets.QLabel)]
+        assert experimental.TAG in shown and experimental.PAGES[page] in shown, page
+    app.show("stops")
+    rows = app.pages["stops"].form.rows
+    assert rows["dispensers.glue dispenser"].note == experimental.TAG
+    assert rows["dispensers.wealth clock"].note == ""
+    assert len({t.sizeHint().height() for k, t in rows.items() if k.startswith("dispensers.")}) == 1
+    app.show("quests")
+    rows = app.pages["quests"].form.rows
+    assert rows["riley_bee"].note and not rows["bucko_bee"].note
+    assert experimental.TAG in [x.text() for x in rows["one_time"].findChildren(QtWidgets.QLabel)]
 
 
 def test_every_page_builds_and_saves(app):

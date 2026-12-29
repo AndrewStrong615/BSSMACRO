@@ -184,6 +184,11 @@ SPRINKLER_COUNTS: dict[str, int] = {
 STUDS_PER_FLOWER = 4.0
 
 
+def is_open(field: str, bees: int) -> bool:
+    """Whether a hive of this many bees gets into the field: others end up at its gate."""
+    return FIELDS.get(field, {}).get("zone", 0) <= bees
+
+
 def field_extent(name: str) -> tuple[float, float]:
     """Safe gathering area in studs, centered where the route stops.
 

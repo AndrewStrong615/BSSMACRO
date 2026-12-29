@@ -8,6 +8,7 @@ import time
 import weakref
 from typing import Callable
 
+from . import experimental
 from .checkup import bars
 from .config import Config
 from .core.control import Control, StopRequested
@@ -104,6 +105,11 @@ class Engine:
         if problems:
             raise ValueError("Fix these settings first:\n- " + "\n- ".join(problems))
         self.control.reset()
+        if missing := self.cfg.out_of_reach():
+            log.warning("Left out, since you've set %d bees: %s.", self.cfg.character.hive_bees,
+                        "; ".join(missing))
+        if new := experimental.switched_on(self.cfg):
+            log.info("On, but not tried in Roblox yet: %s.", ", ".join(new))
         self.game = self._factory(self.cfg, self.control)
         self.control.on_pause = self._on_pause
         self._hook_thread_crashes()
@@ -148,6 +154,18 @@ class Engine:
                 pass
 
     # --------------------------------------------------------------- run
+    def _try(self, do: Callable[[], object]) -> None:
+        """Something that must not end the macro if it goes wrong, like a reset while the
+        game's window is minimized."""
+        try:
+            do()
+        except StopRequested:
+            raise
+        except Exception:
+            log.exception("That went wrong; going on")
+            self.game.inp.release_all()
+            self.game.control.sleep(5.0)
+
     def _hook_thread_crashes(self) -> None:
         """Let go of every key when any thread of the macro dies of an error.
 
@@ -203,7 +221,7 @@ class Engine:
             game.control.sleep(0.5)
             self._see_the_bars(game)
             if not self.cfg.server_hop.enabled:     # that leaves this server at once
-                game.ensure_hive()   # claims a free hive if the player has none
+                self._try(game.ensure_hive)     # claims a free hive if the player has none
             while True:
                 game.control.check()
                 try:
@@ -216,23 +234,31 @@ class Engine:
                 except StopRequested:
                     raise
                 except Exception as exc:
-                    errors += 1
-                    log.exception("Task failed")
-                    game.notify("Task error", f"{type(exc).__name__}: {exc}", "bad",
-                                screenshot=True)
+                    # One that was set aside doesn't come back, so that's no row.
+                    errors = 0 if getattr(exc, "set_aside", False) else errors + 1
+                    doing = game.stats.current_task
+                    log.exception("Something went wrong during: %s", doing)
+                    game.notify("Something went wrong",
+                                f"{doing}\n{type(exc).__name__}: {exc}", "bad", screenshot=True)
                     if errors >= self.MAX_ERRORS_IN_A_ROW:
+                        log.error("Stopping: %d errors in a row. The first lines of each are "
+                                  "above.", errors)
                         game.notify("Macro stopped",
                                     f"{errors} errors in a row.", "bad",
                                     ping="too many errors")
                         break
                     game.inp.release_all()
-                    game.reset_character()
+                    self._try(game.reset_character)
                 if self.cfg.discord.hourly_report and time.time() - last_report >= 3600:
                     last_report = time.time()
                     game.notify("Hourly report", game.stats.report(clear=True), "info",
                                 screenshot=True, kind="report")
         except StopRequested:
             log.info("Stopped by user")
+        except Exception as exc:        # else the window would only say that it stopped
+            log.exception("The macro can't go on")
+            game.notify("Macro stopped", f"{type(exc).__name__}: {exc}", "bad",
+                        ping="too many errors")
         finally:
             game.inp.release_all()
             if self.recorder is not None:

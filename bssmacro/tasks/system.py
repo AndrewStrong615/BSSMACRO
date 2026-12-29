@@ -19,13 +19,19 @@ class ReconnectTask(Task):
 
     def __init__(self):
         self._last_check = float("-inf")
+        self._started: float | None = None      # by the state's clock
+        self._gave_up = False                   # the last time, so that was told
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.reconnect.enabled
 
     def _restart_due(self, game: "Game") -> bool:
+        """So many hours after the last one, or after Start."""
+        if self._started is None:
+            self._started = game.state.clock()
         hours = game.cfg.reconnect.scheduled_restart_hours
-        return hours > 0 and game.state.since("restart") >= hours * 3600
+        since = min(game.state.since("restart"), game.state.clock() - self._started)
+        return hours > 0 and since >= hours * 3600
 
     def due(self, game: "Game") -> bool:
         if self._restart_due(game):
@@ -40,16 +46,18 @@ class ReconnectTask(Task):
     def run(self, game: "Game") -> None:
         reason = "scheduled restart" if self._restart_due(game) else "disconnect"
         game.notify("Rejoining", f"Reason: {reason}", "warn", screenshot=True,
-                    ping="disconnect" if reason == "disconnect" else "")
+                    ping="disconnect" if reason == "disconnect" and not self._gave_up else "")
         for attempt in range(1, 6):
             if game.rejoin():
                 game.state.mark("restart")
+                self._gave_up = False
                 game.notify("Rejoined", f"Back in game after {attempt} attempt(s).",
                             "good")
                 return
             game.control.sleep(min(60, 10 * attempt))
-        game.notify("Could not rejoin", "Gave up after 5 attempts.", "bad",
-                    screenshot=True, ping="failed rejoin")
+        game.notify("Could not rejoin", "5 attempts failed; it keeps trying.", "bad",
+                    screenshot=True, ping="" if self._gave_up else "failed rejoin")
+        self._gave_up = True
         game.state.mark("restart")
 
 
