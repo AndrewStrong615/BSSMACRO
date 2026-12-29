@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import pictures
+from . import layout, pictures
 
 try:
     import cv2
@@ -95,8 +95,8 @@ def is_mobs(frame: np.ndarray, bar: Bar) -> bool:
 
 
 def news_corner(frame: np.ndarray) -> np.ndarray:
-    h, w = frame.shape[:2]
-    return frame[int(h * 0.80):, int(w * 0.70):]
+    k = layout.scale(frame)
+    return frame[-round(306 * k):, -round(768 * k):]
 
 
 def news(frame: np.ndarray, word: str) -> bool:

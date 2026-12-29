@@ -534,3 +534,102 @@ def test_new_discord_settings_reach_the_bot_without_a_restart(app):
     app.cfg.discord.bot_token = "tok"
     assert app.save() and app.engine.bots == 1
     assert app.save() and app.engine.bots == 1
+
+
+# ------------------------------------------------- when something isn't right
+def test_a_damaged_file_with_settings_is_put_aside(tmp_path, monkeypatch):
+    told = []
+    monkeypatch.setattr(W, "tell", lambda *a: told.append(a))
+    (tmp_path / "p.yaml").write_text("gather: [this: is, not")
+    app = gui.App(tmp_path / "p.yaml")
+    try:
+        assert app.damaged and (tmp_path / "p.yaml.damaged").exists()
+        assert app.current == "setup"
+    finally:
+        app.close()
+
+
+def test_start_says_what_keeps_it_from_reading_the_game(app, monkeypatch):
+    from bssmacro import checkup
+
+    wrong = [checkup.Check("Display scale", False, "Windows shows everything at 125%.", "Set it to 100%.")]
+    shown, answer = [], [QtWidgets.QDialog.DialogCode.Rejected]
+    monkeypatch.setattr(checkup, "before_start", lambda cfg: wrong)
+    monkeypatch.setattr(gui.helping.Checks, "exec", lambda box: shown.append(box) or answer[0])
+    monkeypatch.setattr(gui.sys, "platform", "win32")
+    monkeypatch.setattr(app, "come_forward", lambda: None)
+    app.start()
+    assert len(shown) == 1 and (app.engine is None or not app.engine.running)
+    answer[0] = QtWidgets.QDialog.DialogCode.Accepted
+    app.start()
+    assert app.engine.running
+    app.stop()
+    app.start()                         # they know by now
+    assert len(shown) == 2 and app.engine.running
+
+
+def test_what_was_looked_at_is_drawn_with_its_marks(app):
+    from bssmacro import checkup
+
+    box = gui.helping.Checks(app.window, "1 thing to fix", "", [
+        checkup.Check("Window size", True, "It's 1920 by 1009."),
+        checkup.Check("Display scale", False, "It's 125%.", "Set it to 100%.", checkup.DISPLAY_SETTINGS)])
+    marks = [m.grab().toImage() for m in box.findChildren(gui.helping.Mark)]
+    assert len(marks) == 2 and marks[0] != marks[1]
+    names = [b.accessibleName() or b.text for b in box.findChildren(W.Button)]
+    assert len(names) == 2                      # OK, and one to the setting that's wrong
+    box.deleteLater()
+
+
+def test_start_without_the_game_open_says_so(app, monkeypatch):
+    from bssmacro import checkup
+
+    told = []
+    monkeypatch.setattr(checkup, "before_start", lambda cfg: [
+        checkup.Check("Bee Swarm Simulator", False, "It isn't open.", "Open Roblox.")])
+    monkeypatch.setattr(W, "tell", lambda *a: told.append(a[1]))
+    monkeypatch.setattr(gui.sys, "platform", "win32")
+    monkeypatch.setattr(app, "come_forward", lambda: None)
+    app.start()
+    assert told == ["Bee Swarm Simulator isn't open"]
+    assert app.engine is None or not app.engine.running
+
+
+def test_a_better_walk_speed_is_asked_about_once(app, monkeypatch):
+    asked, answer = [], [False]
+    monkeypatch.setattr(W, "ask", lambda *a: asked.append(a[1]) or answer[0])
+    app.start()
+    app.engine.game.better_walkspeed = 33.35
+    app.show("hive")
+    app._stopped()
+    app._stopped()
+    assert asked == ["Is your walk speed 33.35?"] and app.cfg.character.walkspeed == 28.0
+    app.told.clear()
+    answer[0] = True
+    app._stopped()
+    assert app.cfg.character.walkspeed == 33.35 and app.current == "hive"
+    assert app.commit() and Config.load(app.preset).character.walkspeed == 33.35
+
+
+def test_the_window_fits_a_small_screen(app, monkeypatch):
+    room = app.window.screen().availableGeometry()
+    assert app.window.height() <= room.height() and app.window.width() <= room.width()
+
+
+def test_a_report_is_saved_from_the_settings_page(app, monkeypatch, tmp_path):
+    from bssmacro import report
+
+    box = gui.helping.ReportDialog(app.window)
+    assert "Nothing is sent" in " ".join(w.text() for w in box.findChildren(QtWidgets.QLabel))
+    box.deleteLater()
+
+    saved, seen = [], []
+    monkeypatch.setattr(gui.helping.ReportDialog, "exec",
+                        lambda box: box.words.setPlainText("It stood still") or
+                        QtWidgets.QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(report, "save", lambda folder, cfg, words, checks:
+                        saved.append(words) or tmp_path / "r.zip")
+    monkeypatch.setattr(gui.helping, "show_file", seen.append)
+    monkeypatch.setattr(W, "ask", lambda *a: False)
+    gui.helping.save_report(app)
+    assert saved == ["It stood still"] and seen == [tmp_path / "r.zip"]

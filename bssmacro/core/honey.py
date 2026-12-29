@@ -12,6 +12,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from . import layout
+
 try:  # OpenCV is optional; without it the counter isn't read.
     import cv2  # type: ignore
 except Exception:  # pragma: no cover - depends on install
@@ -175,9 +177,8 @@ DIGITS = (
 
 def honey_box(frame: np.ndarray) -> np.ndarray:
     """The part of the picture with the counter's number, left of the pollen box."""
-    h, w = frame.shape[:2]
-    cx = w // 2
-    return frame[int(h * 0.01):max(1, int(h * 0.036)), cx - int(w * 0.095):cx - int(w * 0.006)]
+    k, cx = layout.scale(frame), frame.shape[1] // 2
+    return frame[int(15 * k):max(1, int(55.1 * k)), max(0, cx - int(243.2 * k)):cx - int(15.4 * k)]
 
 
 @lru_cache(maxsize=1)

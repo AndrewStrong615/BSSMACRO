@@ -40,8 +40,9 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
 
 ## First-time setup
 
-1. **Game settings.** Run Roblox windowed or full screen at 1280x720 or
-   larger, with Shift Lock off.
+1. **Game settings.** Run Roblox maximized or full screen (at least 1280x650), with
+   Windows' display scale at 100%, HDR off, the game in English, Roblox's text size at its
+   smallest and Shift Lock off. Start says so when one that it can see isn't right.
 2. **The first questions.** The first time it opens, the window asks for your
    hive's color, how many bees you have, your walk speed **without** haste or
    other buffs (28 is a common value; every route is timed from it, so it
@@ -51,8 +52,9 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
 3. **Hive slot.** Found by itself. If it can't, it goes by Settings > Reconnect >
    More options: 1 to 6, counted from the ramp side (slot 1 is next to the
    ramp, the same numbering Natro uses).
-4. **Calibrate.** With the game open, run `python -m bssmacro calibrate`. It
-   saves `data/calibration.png` and prints what it reads (backpack %,
+4. **Calibrate.** With the game open, choose **Settings > Check my setup**: it says what the
+   macro can't read on this PC and what to do about it. `python -m bssmacro calibrate`
+   shows more: it saves `data/calibration.png` and prints what it reads (backpack %,
    brightness, disconnect check). The backpack is read from the color of
    the pollen meter at the top of the screen (green when empty, red when
    full). If it says "meter not found", adjust `capture.backpack_offset`.
@@ -60,6 +62,9 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    runs, the window shrinks to a small bar in the bottom left corner, so you can
    see it without it covering what the macro reads. Both stay above
    the game, unless you switch that off in Settings.
+6. **When it goes wrong**, Settings > Report a problem saves one zip on your desktop: the end of
+   the log, the settings and what this PC is like, without names, links, Discord or pictures. Nothing
+   is sent. What's taken out is in `bssmacro/report.py`.
 
 ### How routes work
 

@@ -120,6 +120,7 @@ QLineEdit#search {{ background: {c.panel}; border-color: {c.line}; padding-left:
 QLineEdit#search:focus {{ border-color: {c.honey}; }}
 QPlainTextEdit {{ background: transparent; border: 0; font-family: "{MONO}"; font-size: 12px;
   color: {c.soft}; selection-background-color: {c.honey}; selection-color: {c.on_honey}; }}
+QPlainTextEdit#words {{ font-family: "{TEXT}"; font-size: 13px; color: {c.text}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: 0; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {c.edge}; border-radius: 3px; min-height: 36px; }}

@@ -38,7 +38,7 @@ import numpy as np
 
 from .. import constants
 from ..config import Config, FieldSlot
-from ..core import blooms, buffs, vision
+from ..core import blooms, buffs, layout, vision
 from ..core.buffs import SpeedBuffs
 from ..core.control import Control
 from ..core.input import FakeInput
@@ -696,8 +696,7 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     from ..tasks import gather
 
     cfg = Config.from_dict((cfg or Config()).to_dict())
-    # Settings are for a 2560 px window; the pretend one is a quarter of that.
-    cfg.ai.studs_per_pixel = STUDS_PER_PIXEL
+    cfg.ai.studs_per_pixel = STUDS_PER_PIXEL * H / layout.HIGH
     cfg.character.haste_compensation = bool(world and world.haste)
     cfg.training.log_trips = cfg.training.auto_tune = cfg.training.record_frames = False
     cfg.convert.max_backpack = 100

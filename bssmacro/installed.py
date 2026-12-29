@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
@@ -47,10 +48,11 @@ def bring_settings(old: Path = OLD_DATA_DIR, new: Path = DATA_DIR) -> None:
 
 
 def first_files(source: Path = ROOT / "data", target: Path = DATA_DIR) -> None:
-    """Put the files the program comes with in the settings folder, unless they're there."""
+    """Put the files the program comes with in the settings folder, unless they're there.
+    No settings: having none is how the window knows to ask the first questions."""
     for path in source.rglob("*"):
         to = target / path.relative_to(source)
-        if path.is_file() and not to.exists():
+        if path.is_file() and not to.exists() and path.parent.name != "presets":
             to.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, to)
 
@@ -103,7 +105,12 @@ def _number(version: str) -> tuple[int, ...]:
 
 def check(fetch: Callable[[str], bytes] = _get, current: str = __version__) -> UpdateInfo:
     """Compare this version with the newest release."""
-    release = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest"))
+    try:
+        release = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest"))
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return UpdateInfo(False, current, current)      # nothing is published yet
     latest = release["tag_name"].lstrip("v")
     setup = next((a for a in release["assets"] if a["name"] == SETUP), None)
     if setup is None or _number(latest) <= _number(current):

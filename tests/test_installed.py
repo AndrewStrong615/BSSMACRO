@@ -1,13 +1,15 @@
 """The installed program: its first files, and updating to the newest release."""
 
+import errno
 import hashlib
 import io
 import json
+import urllib.error
 
 import pytest
 
 from bssmacro import installed, selfcheck
-from bssmacro.updater import UpdateInfo
+from bssmacro.updater import UpdateInfo, in_words
 
 
 def release(tag, name=installed.SETUP, digest="sha256:abc"):
@@ -26,6 +28,30 @@ def test_offers_only_a_newer_release(tag, newer):
 
 def test_a_release_without_the_setup_is_no_update():
     assert not installed.check(release("v9.0", name="source.zip"), current="0.3.0").available
+
+
+def fails(code):
+    def fetch(url):
+        raise urllib.error.HTTPError(url, code, "no", {}, None)
+    return fetch
+
+
+def test_nothing_published_yet_is_no_update_and_no_error():
+    assert not installed.check(fails(404), current="0.3.0").available
+    with pytest.raises(urllib.error.HTTPError):
+        installed.check(fails(500), current="0.3.0")
+
+
+@pytest.mark.parametrize("exc, says", [
+    (urllib.error.URLError("[Errno 11001] getaddrinfo failed"), "Check your internet"),
+    (TimeoutError("timed out"), "Check your internet"),
+    (urllib.error.HTTPError("https://x", 403, "rate limit exceeded", {}, None), "in an hour"),
+    (urllib.error.HTTPError("https://x", 502, "Bad Gateway", {}, None), "(502)"),
+    (PermissionError(13, "Access is denied"), "virus scanner"),
+    (OSError(errno.ENOSPC, "No space left"), "disk is full"),
+    (OSError("The download was damaged. Please try again."), "was damaged")])
+def test_what_went_wrong_with_an_update_is_said_in_words(exc, says):
+    assert says in in_words(exc) and "Errno" not in in_words(exc)
 
 
 def download(data: bytes, sha256: str, told=None):
@@ -50,7 +76,7 @@ def test_a_file_we_cant_vouch_for_is_never_run(sha256):
         download(b"something else", sha256)
 
 
-def test_first_files_leave_yours_alone(tmp_path):
+def test_first_files_leave_yours_alone_and_bring_no_settings(tmp_path):
     source, target = tmp_path / "data", tmp_path / "mine"
     (source / "presets").mkdir(parents=True)
     (source / "presets/default.yaml").write_text("theirs")
@@ -61,6 +87,9 @@ def test_first_files_leave_yours_alone(tmp_path):
     installed.first_files(source, target)
     assert (target / "presets/default.yaml").read_text() == "mine"
     assert (target / "templates/honey.png").read_text() == "picture"
+    installed.first_files(source, tmp_path / "new")     # or it wouldn't ask the first questions
+    assert (tmp_path / "new/templates/honey.png").exists()
+    assert not (tmp_path / "new/presets/default.yaml").exists()
 
 
 def test_settings_from_under_the_old_name_come_along_once(tmp_path):

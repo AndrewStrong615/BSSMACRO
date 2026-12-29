@@ -1,4 +1,5 @@
-"""What Windows' own text reader makes of real pictures. Only on Windows, in ``package``."""
+"""What only Windows can tell: its own text reader on real pictures, and a window's size.
+Only on Windows, in ``package``."""
 
 from pathlib import Path
 
@@ -110,3 +111,31 @@ def test_how_many_to_feed_is_read(digits, number):
             frame[688:688 + one.shape[0], x:x + one.shape[1]] = one
             x += one.shape[1]
     assert menus.read_number(Game, frame, at)[0] == number
+
+
+def test_the_games_window_is_found_with_its_size_and_scale():
+    """At any display scale the size has to be in real pixels, and a folder that's called
+    Roblox too isn't the game."""
+    import tkinter
+
+    from bssmacro import checkup, report
+    from bssmacro.core import layout, screen
+
+    root = tkinter.Tk()
+    try:
+        root.title("Roblox")
+        root.geometry("800x600+10+10")
+        root.update()
+        found = screen.Screen("Roblox")
+        assert found.locate()
+        assert (found.rect.width, found.rect.height) == (800, 600) and layout._window == 600
+        assert found.scale() in range(100, 301, 25)
+        assert screen._program(found._hwnd).startswith("python")
+        assert [c.name for c in checkup.window(found) if c.name == "Window size" and not c.ok]
+        assert found.grab().shape == (600, 800, 3)
+    finally:
+        root.destroy()
+        layout.set_window(layout.HIGH)
+    assert "GB" in report.this_pc()
+    assert checkup.reading().ok
+    assert checkup.tokens().says.endswith(".")

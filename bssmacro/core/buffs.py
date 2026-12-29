@@ -19,15 +19,16 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from . import layout
 from .buff_glyphs import HASTE_EDGES, PRECISION, STACKS
 
 log = logging.getLogger(__name__)
 
-# Buff bar geometry measured at a 2560x1529 window.
-REF_HEIGHT = 1529
+# Buff bar geometry, in pixels of the window whatever its size (see layout).
 TILE = 38  # one buff tile, px
 TILE_TOP = 57  # top of the buff row, px from the window's top
 BAR = 1200  # studied width of the buff row, px
+BAR_ROWS = TILE_TOP + 2 * TILE  # rows from the top that read_speed_buffs looks at
 # How well a tile's edges must match the icon's. The tile is see-through, so
 # matching the runner's grey missed it over grey, blue or yellow ground: in 340
 # of 1090 live pictures with haste. That sent us wrong in the field and on
@@ -114,16 +115,9 @@ def _edges(light: np.ndarray) -> np.ndarray:
                                cv2.Sobel(light, cv2.CV_32F, 0, 1, ksize=3)), 80.0)
 
 
-def buff_bar_rows(height: int) -> int:
-    """How many rows from the top :func:`read_speed_buffs` looks at, in a window
-    this high."""
-    return max(BUFF_ROWS.stop, round((TILE_TOP + 2 * TILE) * height / REF_HEIGHT))
-
-
 def find_haste_tiles(frame: np.ndarray) -> list[tuple[int, int, int]]:
     """Left edges (x, top, tile size) of tiles showing the haste icon, left to right."""
-    h = frame.shape[0]
-    scale = h / REF_HEIGHT
+    scale = layout.scale(frame)
     tile = max(8, round(TILE * scale))
     top = round(TILE_TOP * scale)
     pad = max(2, tile // 10)
@@ -158,7 +152,7 @@ def read_precision(frame: np.ndarray) -> tuple[int, float]:
     It has no place of its own: the row moves up when a buff before it ends.
     Its purple drains from the top in the 60 seconds since the last full set.
     The first third is behind the pick: until then the answer is 60."""
-    k = frame.shape[0] / REF_HEIGHT
+    k = layout.scale(frame)
     tile, top = max(8, round(TILE * k)), round(TILE_TOP * k)
     pad = max(2, tile // 10)
     band = frame[max(0, top - pad) : top + tile + pad, : round(BAR * k)]

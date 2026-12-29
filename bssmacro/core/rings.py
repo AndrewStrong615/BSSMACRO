@@ -22,6 +22,7 @@ from functools import partial
 
 import numpy as np
 
+from . import layout
 from .vision import VIEWS, cv2
 
 WIDTH = 640             # pixels across at which rings are looked for
@@ -149,7 +150,7 @@ def purple_beam(frame: np.ndarray, rings: list[Ring]) -> Beam | None:
         return cv2.bitwise_and(cv2.inRange(lines, BEAM + 1, 255), cv2.inRange(red, FAINT + 1, 255))
 
     purple = thin(cv2.subtract(cv2.min(red, blue), green))
-    purple[:int(0.065 * h)] = 0
+    purple[:int(0.72 * layout.top() * h)] = 0
     lines = cv2.HoughLinesP(purple, 1, math.pi / 360, 45, minLineLength=70, maxLineGap=30)
     if lines is None or not len(lines):
         return None
@@ -175,7 +176,7 @@ def purple_beam(frame: np.ndarray, rings: list[Ring]) -> Beam | None:
             continue
         (x, y), way = (ends[1], (ux, uy)) if bee == {0} else (ends[0], (-ux, -uy))
         px, py = int(x + way[0] * 22), int(y + way[1] * 22)
-        cut = not (0 <= px < w and 0.07 * h <= py < h) or not frame[py, px].any()
+        cut = not (0 <= px < w and 0.78 * layout.top() * h <= py < h) or not frame[py, px].any()
         return Beam(x, y, way, cut)
     return None
 

@@ -16,10 +16,12 @@ gets the newest release instead, see ``installed``.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import io
 import json
 import logging
+import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -59,6 +61,21 @@ def _get(url: str, timeout: float = 20) -> bytes:
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
+
+
+def in_words(exc: BaseException) -> str:
+    """What went wrong with an update, for somebody who doesn't know what a socket is."""
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (403, 429):
+            return "GitHub is busy. Try again in an hour."
+        return f"GitHub gave an error ({exc.code}). Try again later."
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return "It can't reach GitHub. Check your internet, and try again."
+    if isinstance(exc, PermissionError):
+        return "Windows wouldn't let it write the file. A virus scanner may be holding it back."
+    if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        return "Your disk is full."
+    return str(exc) or type(exc).__name__
 
 
 def read_install(root: Path = ROOT) -> dict:
