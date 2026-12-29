@@ -21,7 +21,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
-from .choose import beside, walk
+from .choose import Tours, beside, walk
 
 Point = tuple[float, float]
 CAMERA = 62.0           # studs from the camera down to the ground
@@ -388,24 +388,13 @@ class Flower:
     ready: float = 0.0
 
 
-def _turn(a: float) -> float:
-    """The same angle from -pi to pi."""
-    return (a + math.pi) % math.tau - math.pi
-
-
 @dataclass(eq=False)
-class Round:
-    """The circle we walk round a bloom that popped, whatever else there is."""
+class Corner:
+    """A spot to walk by round a bloom that popped."""
 
-    when: float             # it popped
     x: float
     z: float
-    way: int = 0            # 1 or -1: which way round; 0 before we know
-    to: object = None       # what we're bound for: a petal, or a corner of the circle
-    at: float = 0.0         # which way from the bloom that is, in radians
-    swept: float = 0.0      # how far round we've come
-    spot: Point | None = None   # where to walk for it,
-    been: bool = False          # ... and whether we've been there
+    been: bool = False
 
 
 class Garden:
@@ -430,10 +419,11 @@ class Garden:
     AWAY = 6.0          # studs from it that its petals are at once: nearer are its own leaves
     LAP = 2.7           # seconds after it popped that its petals are gone (four pops on film: 2 to 3)
     LAST = 3.2          # ... at most, as long as we still see them
+    STAYS = 0.8         # seconds more to give one that's still in sight then
     OUT = 14.0          # studs from it to walk where no petal is in sight (as Fuzzy Macro's BloomsAI does)
-    CORNERS = 8         # ... and corners of that round: each side of it is one heading
-    IN, FAR = 8.0, 24.0         # studs from it that a petal may lie to go by it on the way round
-    MOST = 4.5          # seconds after it popped to end the round by, full or not
+    CORNERS = 6         # ... and corners of that round
+    TURN_OFF = 1.4      # how much better another way round must be to turn off for it
+    BLIND = 0.3         # what such a corner counts, to a petal's 1
 
     def __init__(self) -> None:
         self.flowers: list[Flower] = []
@@ -442,8 +432,12 @@ class Garden:
         self.dwell = self.DWELL
         self.one: Flower | None = None      # the one we stick to, while a quest wants petals
         self.covered: list[Flower] = []     # those of ``popped``, should they turn up again
-        self.round: Round | None = None     # the one we're on
-        self.rounded = -math.inf            # when the last bloom popped that we went round
+        self.rounds = Tours()
+        self.rounds.HURRY, self.rounds.TURN = 6.0, 0.1      # as many petals as we can get, in whichever order
+        self.rounds.TOKENS, self.rounds.DEEP = 12, 8
+        self.lapped: float | None = None    # when the bloom popped that we walk round
+        self.corners: list[Corner] = []
+        self.bound = None                   # the petal or corner we're on our way to
 
     def look(self, found: list[tuple], when: float, in_view) -> None:
         """``found``: (x, z, seconds left, filled, hues[, leaves]) of each bloom
@@ -517,105 +511,48 @@ class Garden:
                            default=None)
         return self.one
 
-    def circle(self, here: Point, now: float, speed: float, petals: list[Flyer], ready, safe, counts) -> list[Point]:
-        """The rest of the way round the bloom that popped, by where its petals come down;
-        empty if there's none, or it's done. Once begun we go on all the way, one way round
-        (andrew, Dec 29: "once it breaks a bloom it fully commits for a brief time and makes
-        the full circle"). Planning anew at every look turned us back 2.3 times in the 3 s
-        after a pop in Clover, and 8 of 134 rounds were whole (live, Dec 29).
-        ``ready(petal)``: seconds until it's low enough to touch. ``safe(x, z)``: where to
-        stand for (x, z), or None. ``counts(hues)``: whether a quest counts such a bloom."""
-        r = self.round
-        if r is not None and (now - r.when > self.MOST
-                              or r.swept >= math.tau and (now - r.when > self.LAST
-                                                          or not self._thrown(petals, r.when, r.x, r.z))
-                              or now - r.when < self.FLY - 0.5 and all(p[0] != r.when for p in self.popped)):
-            r = self.round = None
-        if r is None:
-            for when, x, z, hues in reversed(self.popped):
-                # Of 37 in Clover whose colours we couldn't read hardly one gave a petal that
-                # counts (live, Dec 29): only if we see one.
-                if when > self.rounded and now - when < self.LAP - self.SOON and counts(hues) \
-                        and (hues or self._thrown(petals, when, x, z)):
-                    r = self.round = Round(when, x, z)
-                    self.rounded = when
-                    break
-            else:
-                return []
-        stops = []
-        for f in self._thrown(petals, r.when, r.x, r.z):
-            stops.append((f, f.x, f.z))
-        side = math.tau / self.CORNERS
-        for k in range(self.CORNERS):
-            a = side * (k + 0.5)
-            if all(abs(_turn(math.atan2(z - r.z, x - r.x) - a)) > side / 2 for _f, x, z in stops):
-                stops.append((k, r.x + self.OUT * math.cos(a), r.z + self.OUT * math.sin(a)))
-        spots = {}
-        for to, x, z in stops:
-            spot = safe(x, z)
-            if spot is not None:
-                spots[to] = spot, math.atan2(z - r.z, x - r.x)
-        if not spots:
-            self.round = None
+    def lap(self, here: Point, heading: tuple[int, int], speed: float, now: float,
+            petals: list[Flyer], ready, safe) -> list[Point]:
+        """Corners of a lap round the bloom that just popped, through where its petals
+        come down; empty if there's none, or it's over. ``ready(petal)``: seconds until we
+        can touch it. ``safe(x, z)``: where to stand for (x, z), or None."""
+        if not self.popped:
             return []
-        if not r.way:
-            r.to, r.way = self._begin(r, here, now, speed, spots, ready)
-            r.at = spots[r.to][1]
-        elif r.to not in spots:         # caught, or a petal has taken the place of that corner
-            self._next(r, spots)
-        else:
-            r.at = spots[r.to][1]
-        r.spot = spots[r.to][0]
-        for _ in spots:
-            self.walked(here)
-            if not r.been:
-                break
-            self._next(r, spots)
-        order = sorted((k for k in spots if k != r.to), key=lambda k: (r.way * (spots[k][1] - r.at)) % math.tau)
-        return [spots[k][0] for k in [r.to, *order]]
+        when, x, z, _hues = self.popped[-1]
+        petals = [p for p in petals if p.first >= when]     # else it's a balloon that was there before
+        left = max(when + self.LAP - now, self.STAYS if petals and now - when < self.LAST else 0.0)
+        if left <= 0:
+            return []
+        if when != self.lapped:
+            turn = math.tau / self.CORNERS
+            self.lapped, self.bound = when, None
+            self.corners = [Corner(x + self.OUT * math.cos(turn * k), z + self.OUT * math.sin(turn * k))
+                            for k in range(self.CORNERS)]
+        stops, begins = [], {}
+        for f in petals:
+            spot = safe(f.x, f.z)
+            if spot is not None:
+                stops.append((f, *spot, 1.0))
+                begins[id(f)] = ready(f)
+        for c in self.corners:
+            c.been = c.been or math.dist(here, (c.x, c.z)) < 4.0
+            spot = safe(c.x, c.z)
+            if spot is not None and not c.been and all(math.dist(spot, s[1:3]) > self.OUT / 2 for s in stops):
+                stops.append((c, *spot, self.BLIND))
+        until = {id(s[0]): left for s in stops}
 
-    def _thrown(self, petals: list[Flyer], when: float, x: float, z: float) -> list[Flyer]:
-        """Those of a bloom that popped: what was there before is a balloon."""
-        return [p for p in petals if p.first >= when and self.IN <= math.dist((p.x, p.z), (x, z)) <= self.FAR]
+        def plan(first=None):
+            return self.rounds.plan(stops, here, heading, speed, first=first, until=until, ready=begins)
 
-    def _begin(self, r: Round, here: Point, now: float, speed: float, spots: dict, ready) -> tuple:
-        """Where to begin and which way round, for as many petals as we can: they come down
-        in the last second or so, and what we pass before is still too high."""
-        ways = {}
-        for way in (1, -1):
-            ring = sorted(spots, key=lambda k: way * spots[k][1])
-            for i, first in enumerate(ring):
-                t, at, got = now, here, set()
-                for k in (ring[i:] + ring[:i]) * 2:
-                    t += walk(at, spots[k][0]) / max(speed, 1.0)
-                    at = spots[k][0]
-                    if t - r.when > self.LAST:
-                        break
-                    if isinstance(k, Flyer) and t >= now + ready(k):
-                        got.add(k)
-                ways[first, way] = len(got) - walk(here, spots[first][0]) / 100.0
-        return max(ways, key=ways.get)
-
-    @staticmethod
-    def _next(r: Round, spots: dict) -> None:
-        """On to the next stop round the way we go."""
-        ahead = {k: (r.way * (at - r.at)) % math.tau for k, (_spot, at) in spots.items() if k != r.to}
-        if ahead:
-            to = min(ahead, key=ahead.get)
-            r.swept += ahead[to]
-            r.to, r.at = to, spots[to][1]
-        else:
-            r.swept += math.tau
-        r.spot, r.been = spots[r.to][0], False
-
-    def walked(self, here: Point) -> None:
-        """At every step: a look comes some 10 studs apart, and going by those we turned back."""
-        r = self.round
-        if r is None or r.spot is None or r.been:
-            return
-        past = r.way * _turn(math.atan2(here[1] - r.z, here[0] - r.x) - r.at)
-        off = math.dist(here, r.spot)
-        r.been = off <= 3.0 or off < 12.0 and math.dist(here, (r.x, r.z)) > 6.0 and 0.0 < past < math.pi / 2
+        tour = plan()
+        # Every look moves them a little: without this it turned round at every other one.
+        if any(s[0] is self.bound for s in stops):
+            same = plan(self.bound)
+            if tour.worth < self.TURN_OFF * same.worth:
+                tour = same
+        self.bound = tour.order[0] if tour.order else None
+        place = {id(s[0]): s[1:3] for s in stops}
+        return [place[id(s)] for s in tour.order]
 
     def step(self, here: Point, now: float) -> None:
         for f in self.flowers:
