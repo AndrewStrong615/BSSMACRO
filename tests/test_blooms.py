@@ -215,7 +215,7 @@ def _circle(g, petals=(), safe=lambda x, z: (x, z), counts=lambda h: True):
     x = z = 0.0
     t, went = 10.4, []
     while t < 16:
-        way = g.circle((x, z), t, [p for p in petals if p.first <= t <= p.last], safe, counts)
+        way = g.circle((x, z), t, 45.0, [p for p in petals if p.first <= t <= p.last], lambda p: 0.0, safe, counts)
         if not way:
             break
         for _ in range(8):
@@ -243,7 +243,7 @@ def test_a_popped_bloom_is_gone_round_all_the_way():
     g = Garden()
     g.popped = [(10.0, 0.0, 0.0, (113,))]
     went = _circle(g)
-    assert _full(went) and 12.5 < went[-1][0] < 14.6
+    assert _full(went) and 12.0 < went[-1][0] < 14.6
     turned = [math.atan2(b[2], b[1]) - math.atan2(a[2], a[1]) for a, b in zip(went, went[1:])
               if min(math.hypot(*a[1:]), math.hypot(*b[1:])) > 8]
     ways = {math.copysign(1, (d + math.pi) % math.tau - math.pi) for d in turned if abs(d) > 1e-6}
@@ -271,9 +271,9 @@ def test_a_round_that_isnt_worth_it():
     # It still stands: a balloon had covered it.
     g = Garden()
     g.popped = [(10.0, 0.0, 0.0, (113,))]
-    assert g.circle((0.0, 0.0), 10.4, [], lambda x, z: (x, z), lambda h: True)
+    assert g.circle((0.0, 0.0), 10.4, 45.0, [], None, lambda x, z: (x, z), lambda h: True)
     g.popped = []
-    assert not g.circle((0.0, 5.0), 10.6, [], lambda x, z: (x, z), lambda h: True)
+    assert not g.circle((0.0, 5.0), 10.6, 45.0, [], None, lambda x, z: (x, z), lambda h: True)
 
 
 def test_one_look_at_a_flower_without_its_sign_isnt_enough():

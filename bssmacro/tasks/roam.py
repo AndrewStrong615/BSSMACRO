@@ -1987,8 +1987,13 @@ class Roamer:
         now, here = self.now(), self._run_on()
         if self.off_since is None:      # little honey without tokens: that ends other trips as lost
             self.trip.at_blooms = self.tracked_at
-        stops = self.garden.circle(here, now, [f for f in self.air.flyers if f.kind == "petal" and f.sure],
+        was = self.garden.round
+        stops = self.garden.circle(here, now, speed, [f for f in self.air.flyers if f.kind == "petal" and f.sure],
+                                   lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
                                    self._round_by, self._counts)
+        if was is not None and self.garden.round is not was:
+            log.debug("Round the bloom: %.0f%% of the way, over %.1f s after it popped",
+                      100 * was.swept / math.tau, now - was.when)
         flower = None if stops else self.garden.pick(self.mover.offset, speed, now, self._stand, self._petals_of)
         if flower is not None:
             if self._by_bloom(here):

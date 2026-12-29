@@ -517,17 +517,18 @@ class Garden:
                            default=None)
         return self.one
 
-    def circle(self, here: Point, now: float, petals: list[Flyer], safe, counts) -> list[Point]:
+    def circle(self, here: Point, now: float, speed: float, petals: list[Flyer], ready, safe, counts) -> list[Point]:
         """The rest of the way round the bloom that popped, by where its petals come down;
         empty if there's none, or it's done. Once begun we go on all the way, one way round
         (andrew, Dec 29: "once it breaks a bloom it fully commits for a brief time and makes
         the full circle"). Planning anew at every look turned us back 2.3 times in the 3 s
         after a pop in Clover, and 8 of 134 rounds were whole (live, Dec 29).
-        ``safe(x, z)``: where to stand for (x, z), or None. ``counts(hues)``: whether a
-        quest counts such a bloom."""
+        ``ready(petal)``: seconds until it's low enough to touch. ``safe(x, z)``: where to
+        stand for (x, z), or None. ``counts(hues)``: whether a quest counts such a bloom."""
         r = self.round
         if r is not None and (now - r.when > self.MOST
-                              or r.swept >= math.tau and now - r.when > (self.LAST if petals else self.LAP)
+                              or r.swept >= math.tau and (now - r.when > self.LAST
+                                                          or not self._thrown(petals, r.when, r.x, r.z))
                               or now - r.when < self.FLY - 0.5 and all(p[0] != r.when for p in self.popped)):
             r = self.round = None
         if r is None:
@@ -558,11 +559,8 @@ class Garden:
             self.round = None
             return []
         if not r.way:
-            # Out to the nearest petal, or corner, and on to the side with the next petal.
-            first = min(spots, key=lambda k: (isinstance(k, int), math.dist(here, spots[k][0])))
-            r.to, r.at = first, spots[first][1]
-            others = [_turn(spots[k][1] - r.at) for k in spots if not isinstance(k, int) and k is not first]
-            r.way = 1 if not others or min(others, key=abs) >= 0 else -1
+            r.to, r.way = self._begin(r, here, now, speed, spots, ready)
+            r.at = spots[r.to][1]
         elif r.to not in spots:         # caught, or a petal has taken the place of that corner
             self._next(r, spots)
         else:
@@ -579,6 +577,24 @@ class Garden:
     def _thrown(self, petals: list[Flyer], when: float, x: float, z: float) -> list[Flyer]:
         """Those of a bloom that popped: what was there before is a balloon."""
         return [p for p in petals if p.first >= when and self.IN <= math.dist((p.x, p.z), (x, z)) <= self.FAR]
+
+    def _begin(self, r: Round, here: Point, now: float, speed: float, spots: dict, ready) -> tuple:
+        """Where to begin and which way round, for as many petals as we can: they come down
+        in the last second or so, and what we pass before is still too high."""
+        ways = {}
+        for way in (1, -1):
+            ring = sorted(spots, key=lambda k: way * spots[k][1])
+            for i, first in enumerate(ring):
+                t, at, got = now, here, set()
+                for k in (ring[i:] + ring[:i]) * 2:
+                    t += walk(at, spots[k][0]) / max(speed, 1.0)
+                    at = spots[k][0]
+                    if t - r.when > self.LAST:
+                        break
+                    if isinstance(k, Flyer) and t >= now + ready(k):
+                        got.add(k)
+                ways[first, way] = len(got) - walk(here, spots[first][0]) / 100.0
+        return max(ways, key=ways.get)
 
     @staticmethod
     def _next(r: Round, spots: dict) -> None:
