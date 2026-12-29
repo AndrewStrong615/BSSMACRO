@@ -87,10 +87,17 @@ class PretendAir:
         for _ in range(50):
             x, z = rng.uniform(-land.hx + 4, land.hx - 4), rng.uniform(-land.hz + 4, land.hz - 4)
             if land.on_field(x, z):
-                self.blooms.append(_Bloom(x, z, level, land.t, first, rng.choice(list(COLOURS)),
+                self.blooms.append(_Bloom(x, z, level, land.t, first, self._hue(),
                                           rng.uniform(0.3, 2.5)))
                 land.score.blooms += 1
                 return
+
+    def _hue(self) -> int:
+        hues, quest = list(COLOURS), self.world.quest
+        if not quest.endswith("petal"):
+            return self.rng.choice(hues)
+        wanted = {"red": 0, "blue": 113}.get(quest.split()[0], 58)
+        return wanted if self.rng.random() < self.world.counting else self.rng.choice([h for h in hues if h != wanted])
 
     def step(self, dt: float) -> None:
         land, rng, t = self.land, self.rng, self.land.t
@@ -130,6 +137,7 @@ class PretendAir:
                     land.score.lobs_caught += 1
                 else:
                     land.score.petals_caught += 1
+                    land.score.petals_counted += o.hue == {"red petal": 0, "blue petal": 113}.get(self.world.quest)
             elif t - o.born >= o.lasts:
                 self.things.remove(o)
 

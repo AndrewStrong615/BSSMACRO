@@ -11,8 +11,8 @@ import pytest
 from bssmacro.config import Config
 from bssmacro.core import blooms, vision
 from bssmacro.tasks.choose import Tours
-from bssmacro.tasks.flying import Air, Garden, height, straight
-from bssmacro.tasks.roam import is_hue
+from bssmacro.tasks.flying import Air, Flyer, Garden, height, straight
+from bssmacro.tasks.roam import Roamer, is_hue
 from bssmacro.training import sim
 
 DATA = Path(__file__).parent / "data" / "blooms"
@@ -179,6 +179,51 @@ def test_a_bloom_that_wilts_or_is_far_didnt_pop():
     assert not g.pops and not g.flowers
 
 
+def test_a_bloom_that_was_only_covered_up_didnt_pop():
+    """A balloon over it for two looks sent us off round a bloom that still stood (simulator)."""
+    g = Garden()
+    for t in (0.0, 0.2, 0.4):
+        g.look([(20.0, 0.0, 15.0 - t, 0.5, (113,))], t, lambda x, z: True)
+        g.step((20.0, 0.0), t)
+    for t in (0.6, 0.8):
+        g.look([], t, lambda x, z: True)
+    assert g.pops == 1 and g.popped
+    g.look([(20.5, 0.0, 14.0, 0.5, (113,))], 1.0, lambda x, z: True)
+    assert g.pops == 0 and not g.popped and len(g.flowers) == 1 and g.flowers[0].came == 0.0
+    for t in (1.2, 1.4):
+        g.look([], t, lambda x, z: True)
+    g.look([(20.5, 0.0, 19.9, 0.0, (113,))], 1.6, lambda x, z: True)       # a new one: the next level
+    assert g.pops == 1 and len(g.flowers) == 1
+
+
+def test_it_sticks_to_one_bloom_until_it_pops():
+    g, there = Garden(), lambda x, z: (x, z)
+    def pick(here):
+        return g.pick(here, 30.0, 0.0, there, lambda f: 0.0 if 58 in f.hues else 1.0)
+    g.look([(5.0, 0.0, 15.0, 0.0, (58,)), (20.0, 0.0, 15.0, 0.0, (113,)), (-40.0, 0.0, 15.0, 0.0, (113,))],
+           0.0, lambda x, z: True)
+    one = pick((0.0, 0.0))
+    assert one.x == 20.0                        # the nearest that counts
+    assert pick((-35.0, 0.0)) is one            # another one is nearer by now
+    g.flowers.remove(one)
+    assert pick((0.0, 0.0)).x == -40.0
+
+
+def test_a_lap_goes_by_its_petals_and_then_ends():
+    g, there = Garden(), lambda x, z: (x, z)
+    g.popped = [(10.0, 0.0, 0.0, (113,))]
+    def lap(now, *petals):
+        return g.lap((0.0, 0.0), (0, 0), 40.0, now, list(petals), lambda f: 0.0, there)
+    blind = lap(10.2)
+    assert len(blind) >= 4 and all(math.dist(c, (0, 0)) == pytest.approx(g.OUT) for c in blind)
+    petal = Flyer(0.0, 16.0, "petal", 10.3, 10.4, sure=True)
+    balloon = Flyer(0.0, -16.0, "petal", 9.0, 10.4, sure=True)      # there before it popped
+    way = lap(10.5, petal, balloon)
+    assert (0.0, 16.0) in way and (0.0, -16.0) not in way
+    assert lap(12.9) == []                      # they're down
+    assert lap(12.9, petal) and not lap(13.5, petal)
+
+
 def test_one_look_at_a_flower_without_its_sign_isnt_enough():
     g, there = Garden(), lambda x, z: (x, z)
     g.look([(10.0, 0.0, None, 0.0, (BLUE,), ((BLUE, 0.2),))], 1.0, lambda x, z: True)
@@ -242,3 +287,21 @@ def test_it_goes_for_blooms_petals_and_lobs():
     assert with_them["popped"] >= 2 * without["popped"] + 3
     assert with_them["petals"] > without["petals"]
     assert with_them["lobs"] > without["lobs"]
+
+
+def test_a_petal_quest_knows_nothing_but_blooms(monkeypatch):
+    """andrew, Dec 29: "It should not see or notice any tokens besides blooms ... stick to a
+    bloom, collect all of it, move to the next one"."""
+    goals, tokens = [], []
+    plan, seen = Roamer._plan, Roamer._tokens
+    monkeypatch.setattr(Roamer, "_plan", lambda self: (plan(self), goals.append((self.garden.one, self.goal))))
+    monkeypatch.setattr(Roamer, "_tokens", lambda self, *a: (tokens.append(1), seen(self, *a)))
+    cfg = Config()
+    cfg.ai.hive_color = "blue"
+    s = sim.run_trip("pine tree", cfg, sim.World.live(blooms=6.0, quest="blue petal", precise=False), 1.0, 3)
+    assert not s.lost and not s.left
+    assert not tokens and {type(goal).__name__ for _one, goal in goals} <= {"Flower", "NoneType"}
+    assert s.popped >= 3 and s.petals_counted >= 2
+    # From one bloom to the next, and never back to one it left.
+    kept = [one for k, (one, _g) in enumerate(goals) if one is not None and (k == 0 or goals[k - 1][0] is not one)]
+    assert len(kept) == len({id(one) for one in kept})

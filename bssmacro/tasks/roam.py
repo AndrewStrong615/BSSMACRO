@@ -37,7 +37,7 @@ from ..core.groundmosaic import GroundMosaic
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import LASTS, LASTS_ELSE, Token, priorities_for
 from .choose import Buffs, Precision, Tours, beside, walk
-from .flying import Air, Flower, Flyer, Garden
+from .flying import CAMERA, Air, Flower, Flyer, Garden
 
 if TYPE_CHECKING:
     from ..game import Game
@@ -239,6 +239,9 @@ ABILITIES = frozenset(("blue boost", "red boost", "focus", "haste", "bomb", "tok
 # Of 180, white is -1. Blue leaves are 113 to 116 in every live picture. Cyan ones (92 to
 # 95) and violet ones (131) are petals of their own, with another buff, and passed for blue.
 HUES = {"red": (-15, 14), "blue": (104, 124), "white": (-1, -1)}
+
+
+LEAF = {"red": 0, "blue": 114, "white": -1}       # ... and where a flying petal is looked for
 
 
 def is_hue(hue: int, colour: str) -> bool:
@@ -740,7 +743,8 @@ class Roamer:
             if self.goal is not None:
                 # As near as the edge lets us and still not picked up: without
                 # this we stood there until the token went away.
-                self.goal.tries += 1
+                # At a bloom a quest wants we're meant to stay till it pops.
+                self.goal.tries += self.goal is not self.garden.one
                 self.goal = None
             if self.held and not self._clear_ahead(6.0):
                 self._keys(set())       # better a short stop than over the edge
@@ -867,7 +871,7 @@ class Roamer:
                 view.stacks = read_precision(full)
         if self.ai.blooms and zoom < self.RINGS:
             self._see_blooms(view, whole, begun)
-        if self.ai.balloons and self.ai.hive_color == "blue" and zoom < self.RINGS \
+        if self.ai.balloons and self.ai.hive_color == "blue" and self._petal_wanted() is None and zoom < self.RINGS \
                 and begun - self.floated >= self.BALLOONS_EVERY:
             self.floated = begun
             view.balloons = [studs_from_us(b, whole.shape[:2], zoom) for b in find_balloons(whole)]
@@ -1334,23 +1338,39 @@ class Roamer:
         if self.path and not self._way_is_safe():
             self.replan = True
         self._zoom_out(look.zoom, now, read)
-        if self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.FIND:
+        # Tokens aren't even looked for while a quest wants petals, see _for_petals.
+        if self._petal_wanted() is None and self.looker.idle and fits and 1 / self.CLOSE < look.zoom < self.FIND:
             self.looker.start(look.full, (pose, look.full.shape[:2], look.at, look.zoom))
 
     def _blooms(self, look: View, pose: tuple[float, float], in_view) -> None:
         """Note where the blooms stand, and where petals fly."""
-        self.garden.dwell = Garden.DWELL if self._petal_wanted() is None else Garden.FOR_QUEST
+        colour = self._petal_wanted()
+        self.garden.dwell = Garden.DWELL if colour is None else Garden.FOR_QUEST
         if look.blooms is not None:
             self.garden.look([(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.blooms],
                              look.at, in_view)
         self.hues = self.garden.hues()
-        if self.garden.pops != self.popped:
-            self.popped = self.garden.pops
-            log.debug("Bloom %d of %d popped, hues %s", self.popped, self.garden.seen,
-                      self.garden.popped[-1][3] if self.garden.popped else ())
+        if colour:
+            # Only those the quest counts, and also when the bloom's own colours couldn't be
+            # read: of 3058 that popped in the night of Dec 28, 434 had none, and so no petal
+            # of theirs was looked for.
+            self.hues = (LEAF[colour],) if self.garden.throwing() else ()
+        if self.garden.pops > self.popped and self.garden.covered:
+            bloom = self.garden.covered[-1]
+            log.debug("Bloom %d of %d popped, hues %s, %.1f s after we got there; %d petals caught so far",
+                      self.garden.pops, self.garden.seen, bloom.hues, bloom.last - (bloom.came or bloom.last),
+                      self.air.caught["petal"])
+        self.popped = self.garden.pops
         petals = [(pose[0] + dx, pose[1] + dz, *more) for dx, dz, *more in look.petals]
-        self.air.petals([p for p in petals if self.garden.threw(*p[:2])], look.at, in_view)
-        if self.garden.flowers or self.air.flyers:
+        petals = [p for p in petals if self.garden.threw(*p[:2])]
+        if colour is not None and self.garden.popped:
+            eye = pose[0], pose[1] - CAMERA * vision.OVERVIEW_TILT / look.zoom
+            self.air.falling(petals, look.at, in_view, eye, self.garden.popped[-1][:3])
+        else:
+            self.air.petals(petals, look.at, in_view)
+        if colour is not None:
+            self.garden.burst([f for f in self.air.flyers if f.kind == "petal"], look.at)
+        if self.garden.flowers or self.garden.popped or self.air.flyers:
             self.replan = True
 
     def _zoom_out(self, zoom: float, now: float, read: float) -> None:
@@ -1784,27 +1804,20 @@ class Roamer:
         wanted = getattr(self.game, "quest_tokens", ())
         if kind in wanted or "ability" in wanted and kind in ABILITIES:
             return max(prio, FOR_QUEST)
-        # andrew, Dec 26: "if it needs to collect blooms it shoul priortize blooms and the
-        # pedals". They pass sooner than tokens do, and a bloom is where petals come from.
-        if kind in ("petal", "bloom") and self._petal_wanted() is not None:
-            return max(prio, FOR_QUEST + (kind == "petal"))
         return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
 
     def _petal_wanted(self) -> str | None:
-        """The colour of the petals a quest counts, "" if any will do, None without one."""
+        """The colour of the petals a quest counts in this field, "" if any will do, None
+        without one."""
+        asks = [ask for quest in getattr(self.game, "quests", None) or () for ask in quest.left("petals")]
+        if asks:
+            return next((ask.tokens.removesuffix("petal").strip() for ask in asks
+                         if ask.what == self.field or ask.what not in constants.FIELDS), None)
         return next((token.removesuffix("petal").strip() for token
                      in getattr(self.game, "quest_tokens", ()) if token.endswith("petal")), None)
 
     def _worth(self, s) -> float:
         prio, conf = self._priority(s.kind), s.conf
-        if s.kind in ("bloom", "petal") and (colour := self._petal_wanted()):
-            # A colour that the quest doesn't count is worth no more than without one.
-            hues = s.hues if s.kind == "bloom" else () if s.hue is None else (s.hue,)
-            if hues and not any(is_hue(hue, colour) for hue in hues):
-                prio = self.prio.get(s.kind, 10)
-            elif s.kind == "bloom" and s.leaves:
-                # It throws a petal for each leaf: one blue among green ones is just one.
-                conf *= min(1.0, 0.4 + sum(part for hue, part in s.leaves if is_hue(hue, colour)))
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
@@ -1824,6 +1837,8 @@ class Roamer:
         out = self._from_under(here)
         if out:
             self.goal, self.path = None, out
+            return
+        if self._by_bloom(here):
             return
         lost = not self.tracked and self.now() - self.tracked_at > self.LOST_WAY \
             and self.now() - self.closed_at > 1.0
@@ -1868,6 +1883,8 @@ class Roamer:
             return
         self.lost_way = 0
         speed = self._speed()
+        if self._for_petals(speed):
+            return
         # The rings make honey; what a quest counts comes before them.
         if not getattr(self.game, "quest_tokens", ()) and (
                 self._go_for_rings(here) or self._stay(here) or self._await_rings(here)):
@@ -1950,6 +1967,72 @@ class Roamer:
             return                      # keep on to the flowers we were walking to
         self.path = self._flowers(here)
 
+    def _for_petals(self, speed: float) -> bool:
+        """While a quest wants petals there's nothing but blooms (andrew, Dec 29: "it should
+        not see or notice any tokens besides blooms ... stick to a bloom, collect all of it,
+        move to the next one"). In the night before, Bucko's petals took 8.7 of 13.6 hours: 5
+        blooms a minute popped as we ran by, and each gave 2 petals of the 3 to 11 it throws."""
+        colour = self._petal_wanted()
+        if colour is None:
+            return False
+        now, here = self.now(), self._run_on()
+        stops = self.garden.lap(here, self.heading, speed, now,
+                                [f for f in self.air.flyers if f.kind == "petal" and f.sure],
+                                lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
+                                self._stand) if self.garden.popped and self._counts(self.garden.popped[-1][3]) else []
+        flower = None if stops else self.garden.pick(here, speed, now, self._stand, self._petals_of)
+        if flower is not None:
+            if self._by_bloom(here):
+                return True
+            near = math.dist(here, (flower.x, flower.z)) <= self.garden.STAND
+            stops = [flower.meet if near else self._stand(flower.x, flower.z) or flower.meet]
+        path: list | None = None
+        for to in stops:
+            leg = self.map.route(path[-1] if path else here, to, (0, 0) if path else self.heading)
+            if leg is None:
+                break
+            path = (path or []) + leg
+        if path is not None:            # empty if we're there
+            self.goal, self.path = flower, path
+            return True
+        if flower is not None:
+            flower.tries += 1
+            self.replan = True
+        # None in sight that counts: on over the field until there is one.
+        self.goal = None
+        if not self.path or not self._way_is_safe():
+            self.path = self._flowers(here)
+        return True
+
+    def _by_bloom(self, here) -> bool:
+        """Stand right at the bloom we stick to, amid what it will throw. Balloons may cover
+        all we know our place by: we've not moved, so that's no reason to walk off."""
+        flower, now = self.garden.one, self.now()
+        if self.homing or self.off_since is not None or flower is None \
+                or flower not in self.garden.flowers or now > flower.until or flower.tries >= 3 \
+                or self._petal_wanted() is None or now - (flower.came or now) > self.garden.PATIENT \
+                or math.dist(here, (flower.x, flower.z)) > self.garden.STAND:
+            return False
+        self.goal, self.path = None, []
+        self._keys(set())
+        return True
+
+    def _petals_of(self, flower: Flower) -> float:
+        """What a bloom is worth to a quest, 0 if it doesn't count its petals: in Clover
+        four in five are green, and of 198 of those not one petal counted (Dec 28)."""
+        colour = self._petal_wanted()
+        if not self._counts(flower.hues):
+            return 0.0
+        # It throws a petal for each leaf: one blue among green ones is just one.
+        return min(1.0, 0.4 + sum(part for hue, part in flower.leaves if is_hue(hue, colour))) \
+            if colour and flower.leaves else 1.0
+
+    def _counts(self, hues) -> bool:
+        """Whether a quest counts the petals of a bloom with leaves of these hues, or may:
+        those of some couldn't be read."""
+        colour = self._petal_wanted()
+        return not colour or not hues or any(is_hue(hue, colour) for hue in hues)
+
     def _pull(self, here) -> float:
         """What it's worth to go on to another part of the field, ``self.away``.
 
@@ -1995,12 +2078,14 @@ class Roamer:
     def _passing(self, here, speed: float) -> list[tuple]:
         """Lobs, petals and blooms we can still get to, each with the seconds
         it has left."""
-        def stand(x: float, z: float) -> tuple[float, float] | None:
-            to = self.map.nearest_safe(x, z)
-            return to if math.dist(to, (x, z)) <= 3.0 and not self._is_dim(*to) else None
-
         now = self.now()
-        return self.air.reachable(here, speed, now, stand) + self.garden.reachable(here, speed, now, stand)
+        return self.air.reachable(here, speed, now, self._stand) \
+            + self.garden.reachable(here, speed, now, self._stand)
+
+    def _stand(self, x: float, z: float) -> tuple[float, float] | None:
+        """Where to stand for something in the air at (x, z)."""
+        to = self.map.nearest_safe(x, z)
+        return to if math.dist(to, (x, z)) <= 3.0 and not self._is_dim(*to) else None
 
     def _go_for_rings(self, here) -> bool:
         """Walk over the Precise Bee's targets while they last."""
