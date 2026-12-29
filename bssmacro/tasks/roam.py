@@ -1846,6 +1846,9 @@ class Roamer:
             return
         if self._by_bloom(here):
             return
+        if self.garden.round is not None and self.off_since is None and not self.homing \
+                and self.now() - self.tracked_at <= self.COVERED and self._for_petals(self._speed()):
+            return                      # all the way round, also under balloons
         lost = not self.tracked and self.now() - self.tracked_at > self.LOST_WAY \
             and self.now() - self.closed_at > 1.0
         if not self.tracked and self.off_since is not None or lost:
@@ -1984,10 +1987,8 @@ class Roamer:
         now, here = self.now(), self._run_on()
         if self.off_since is None:      # little honey without tokens: that ends other trips as lost
             self.trip.at_blooms = self.tracked_at
-        stops = self.garden.lap(here, self.heading, speed, now,
-                                [f for f in self.air.flyers if f.kind == "petal" and f.sure],
-                                lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
-                                self._stand) if self.garden.popped and self._counts(self.garden.popped[-1][3]) else []
+        stops = self.garden.circle(here, now, [f for f in self.air.flyers if f.kind == "petal" and f.sure],
+                                   self._round_by, self._counts)
         flower = None if stops else self.garden.pick(self.mover.offset, speed, now, self._stand, self._petals_of)
         if flower is not None:
             if self._by_bloom(here):
@@ -2102,6 +2103,12 @@ class Roamer:
         """Where to stand for something in the air at (x, z)."""
         to = self.map.nearest_safe(x, z)
         return to if math.dist(to, (x, z)) <= 3.0 and not self._is_dim(*to) else None
+
+    def _round_by(self, x: float, z: float) -> tuple[float, float] | None:
+        """Where to go round a popped bloom for (x, z): along the edge if it's past that, and
+        also where the view gets covered, or the round had gaps we turned back at."""
+        to = self.map.nearest_safe(x, z)
+        return to if math.dist(to, (x, z)) <= self.garden.OUT / 2 else None
 
     def _go_for_rings(self, here) -> bool:
         """Walk over the Precise Bee's targets while they last."""
@@ -2381,6 +2388,7 @@ class Roamer:
             self.replan = True
         now = self.now()
         self.garden.step(here, now)
+        self.garden.walked(self._run_on())
         for f in self.air.step(was, here, now):
             self.trip.tokens[f.kind] += 1
             self.game.stats.add(f"tokens: {f.kind}")
