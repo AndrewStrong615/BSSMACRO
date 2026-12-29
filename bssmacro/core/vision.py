@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from ..config import TEMPLATE_DIR
+from . import layout
 
 log = logging.getLogger(__name__)
 
@@ -161,9 +162,8 @@ def pollen_counter(frame: np.ndarray) -> np.ndarray:
     two masks with :func:`counter_changed`. Only bright text pixels count, so
     the game showing through the bar doesn't look like a change.
     """
-    h, w = frame.shape[:2]
-    cx = w // 2
-    crop = frame[int(h * 0.012):max(1, int(h * 0.04)), cx + int(w * 0.012):cx + int(w * 0.115)]
+    k, cx = layout.scale(frame), frame.shape[1] // 2
+    crop = frame[int(18.4 * k):max(1, int(61.2 * k)), cx + int(30.8 * k):cx + int(294.5 * k)]
     text = (crop.min(axis=2) >= 215).astype(np.uint8)
     # An E-prompt (e.g. "Send Trade Request to ..." near another player) can
     # lie over the counter; mark the columns its blue box covers as unknown.
@@ -350,6 +350,12 @@ def prompt_region(frame: np.ndarray) -> np.ndarray:
     y0, y1 = PROMPT_BOX_ROWS
     return frame[min(h, y0):min(h, y1),
                  max(0, w // 2 - PROMPT_BOX_HALF_WIDTH):w // 2 + PROMPT_BOX_HALF_WIDTH]
+
+
+def prompt_words(frame: np.ndarray) -> np.ndarray:
+    """The same, with room for the longest words, to be read."""
+    k, middle = layout.scale(frame), frame.shape[1] // 2
+    return frame[:max(1, int(153 * k)), max(0, middle - int(512 * k)):middle + int(512 * k)]
 
 
 def _prompt_box(region: np.ndarray, min_row: int = 30):
@@ -792,8 +798,8 @@ _FIELD_SUFFIXES = (" field", " patch", " forest")
 def announcement_region(frame: np.ndarray) -> np.ndarray:
     """The bottom-right corner where the game announces things
     ('Activated "Pumpkin Patch Boost" x 2' after a field booster)."""
-    h, w = frame.shape[:2]
-    return frame[int(h * 0.90):h, int(w * 0.70):w]
+    k = layout.scale(frame)
+    return frame[-round(153 * k):, -round(768 * k):]
 
 
 def boosted_field(text: str) -> str | None:
@@ -854,6 +860,7 @@ def off_field_score(frame: np.ndarray, close: bool = False) -> float:
     With the camera ``close``, what's brown there is the pack on our own back:
     under a stalk of bamboo it made us "off the field" in mid-field (Dec 23).
     """
+    frame = layout.ground(frame)
     h, w = frame.shape[:2]
     t, b_, l, r_ = view()["feet"]
     reg = frame[int(h * t):int(h * b_), int(w * l):int(w * r_), :3].astype(np.int16)
@@ -880,6 +887,7 @@ def flower_signature(frame: np.ndarray) -> tuple[float, float, float]:
     and white, no red), so a big change means we've walked into another
     field (live, Dec 21: off clover's edge and down into blue flower, which
     the grass check can't see)."""
+    frame = layout.ground(frame)
     h, w = frame.shape[:2]
     reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
@@ -897,6 +905,7 @@ def flowers_among_leaves(frame: np.ndarray) -> tuple[float, float, float]:
     ones too: live (Dec 23, laps 5 and 6) good cannon landings on cactus
     counted as misses, by night (less than half as bright) and by day.
     """
+    frame = layout.ground(frame)
     h, w = frame.shape[:2]
     reg = frame[int(h * 0.55):int(h * 0.95), int(w * 0.2):int(w * 0.8), :3].astype(np.float32)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
@@ -973,6 +982,7 @@ def red_share(frame: np.ndarray, look) -> float | None:
 
 def ground_patch(frame: np.ndarray) -> np.ndarray:
     """A small grey copy of the ground round the player, to compare looks."""
+    frame = layout.ground(frame)
     h, w = frame.shape[:2]
     t, b, l, r = view()["patch"]
     reg = frame[int(h * t):int(h * b), int(w * l):int(w * r), :3]
@@ -1001,9 +1011,9 @@ def view_still(a: np.ndarray | None, b: np.ndarray, peak: float = 0.12) -> bool:
 def health(frame: np.ndarray) -> float | None:
     """How full the player's own health bar is, 0-1, or None while it isn't
     shown (it only shows in the top right corner while we're hurt)."""
-    h, w = frame.shape[:2]
-    y = int(round(0.0227 * h))
-    bar = frame[y - 1:y + 2, int(0.9475 * w):int(0.9925 * w), :3].astype(np.int16).mean(axis=0)
+    k, w = layout.scale(frame), frame.shape[1]
+    y = int(round(34.7 * k))
+    bar = frame[y - 1:y + 2, w - round(135 * k):w - round(20 * k), :3].astype(np.int16).mean(axis=0)
     first = bar[:max(2, len(bar) // 16)]
     colour = first.mean(axis=0)
     if colour.max() < 170 or colour.max() - colour.min() < 110 or colour[2] > 130 \
@@ -1045,7 +1055,7 @@ def stump_middle(flat: np.ndarray) -> tuple[float, float] | None:
     few = flat[::every, ::every].astype(np.float32)
     r, g, b = few[..., 0], few[..., 1], few[..., 2]
     sand = (r > 70) & (np.abs(r / (g + 1) - 1.21) < 0.05) & (np.abs(g / (b + 1) - 1.38) < 0.09)
-    sand[:int(0.09 * len(sand))] = sand[int(0.9 * len(sand)):] = False
+    sand[:int(layout.top() * len(sand))] = sand[int(layout.end() * len(sand)):] = False
     ys, xs = np.nonzero(sand)
     if len(xs) < 60:
         return None
@@ -1110,8 +1120,6 @@ def _flat_matrix(w: int, h: int) -> np.ndarray:
     return np.linalg.inv(middle) @ tilt @ middle
 
 
-LOW = 0.87      # share of the window above the hotbar
-
 QUESTS_WIDE = 322       # pixels from the left that the quest log and its scroll bar take
 QUESTS_LEAST = 24       # rows of it that tell; a title has 30, a bar 40
 # Its title, its own blue, and what's left of a bar (live, Dec 25).
@@ -1143,12 +1151,14 @@ def flatten(frame: np.ndarray, whole: bool = False) -> np.ndarray:
         return frame
     h, w = frame.shape[:2]
     img = frame[..., :3].copy()
-    img[:int(0.09 * h)] = 0
+    img[:int(layout.top() * h)] = 0
     img[pinned_quests(frame), :QUESTS_WIDE] = 0
     if whole:
-        img[int(LOW * h):, int(0.37 * w):int(0.69 * w)] = 0
+        k = layout.scale(frame)
+        img[int(layout.low() * h):, max(0, int(w / 2 - layout.HOTBAR_LEFT * k)):
+            int(w / 2 + layout.HOTBAR_RIGHT * k)] = 0
     else:
-        img[int(LOW * h):] = 0
+        img[int(layout.low() * h):] = 0
     return cv2.warpPerspective(img, _flat_matrix(w, h), (w, h), flags=cv2.INTER_LINEAR)
 
 
@@ -1158,7 +1168,7 @@ def above_hotbar(flat: np.ndarray) -> np.ndarray:
         return flat
     h, w = flat.shape[:2]
     out = flat.copy()
-    out[math.ceil(flat_point(w / 2, int(LOW * h) - 1, (h, w))[1]):] = 0
+    out[math.ceil(flat_point(w / 2, int(layout.low() * h) - 1, (h, w))[1]):] = 0
     return out
 
 
@@ -1188,8 +1198,9 @@ def info_card(frame: np.ndarray) -> tuple[int, int] | None:
     """
     if cv2 is None:
         return None
-    h, w = frame.shape[:2]
-    y0, y1, x0, x1 = int(0.15 * h), int(0.75 * h), int(0.25 * w), int(0.75 * w)
+    k, (h, w) = layout.scale(frame), frame.shape[:2]
+    y0, y1 = max(0, int(h / 2 - 535 * k)), int(h / 2 + 382 * k)
+    x0, x1 = max(0, int(w / 2 - 640 * k)), int(w / 2 + 640 * k)
     reg = frame[y0:y1, x0:x1].astype(np.int16)
     r, g, b = reg[..., 0], reg[..., 1], reg[..., 2]
     red = ((r > 190) & (g < 90) & (b < 80)).astype(np.uint8)
@@ -1197,7 +1208,7 @@ def info_card(frame: np.ndarray) -> tuple[int, int] | None:
     n, _lab, stats, _ = cv2.connectedComponentsWithStats(red)
     for i in range(1, n):
         x, y, bw, bh, area = stats[i]
-        if not (0.010 * w < bw < 0.026 * w and 0.75 < bw / max(1, bh) < 1.33
+        if not (25.6 * k < bw < 66.6 * k and 0.75 < bw / max(1, bh) < 1.33
                 and area > 0.6 * bw * bh):
             continue
         title = yellow[y + 2:y + bh - 2, x + bw + 2:x + 6 * bw]
@@ -1236,6 +1247,7 @@ def edge_ahead(frame: np.ndarray, keys, near: float | None = None, far: float | 
         return 0.0
     n = (dx * dx + dy * dy) ** 0.5
     dx, dy = dx / n, dy / n * v["vscale"]
+    frame = layout.ground(frame)
     h, w = frame.shape[:2]
     px, py = at[0] * w, at[1] * h
     half = 0.04 * w
@@ -1351,7 +1363,7 @@ def _flower_steps(flat: np.ndarray, width: int) -> list[tuple[float, float]]:
     pixels wide: (how plainly, times the usual distance between flowers)."""
     s = cv2.resize(flat[..., :3], (width, width * flat.shape[0] // flat.shape[1]),
                    interpolation=cv2.INTER_AREA)
-    s = s[int(0.09 * len(s)):int(0.9 * len(s))]
+    s = s[int(layout.top() * len(s)):int(layout.end() * len(s))]
     r, g, b = (s[..., i].astype(np.float32) for i in range(3))
     p = np.minimum((r + b) / 2 / (_wide_blur(g, 12, 4) + 10), 1.5)
     p = np.clip(p - _wide_blur(p, 6, 2), -0.3, 0.3)
@@ -1460,7 +1472,7 @@ def ground_grid(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     h, w = frame.shape[:2]
     block = max(4, int(round(GROUND_BLOCK_STUDS / view()["studs_per_pixel"] * w / 2560)))
     step = max(1, block // 9)
-    y0, y1 = int(h * 0.09), int(h * 0.90)
+    y0, y1 = int(h * layout.top()), int(h * layout.end())
     ny, nx = (y1 - y0) // block, w // block
     inside = np.arange(0, block, step)
     per = len(inside)
@@ -1550,19 +1562,20 @@ def amulet_keep_old(frame: np.ndarray) -> tuple[int, int] | None:
     by side on a yellow card: a band of rows holding both colours, red on
     the left, with yellow card above and below.
     """
-    h, w = frame.shape[:2]
-    y0, y1, x0, x1 = int(h * 0.25), int(h * 0.80), int(w * 0.30), int(w * 0.70)
+    k, (h, w) = layout.scale(frame), frame.shape[:2]
+    y0, y1 = max(0, int(h / 2 - 382 * k)), int(h / 2 + 459 * k)
+    x0, x1 = max(0, int(w / 2 - 512 * k)), int(w / 2 + 512 * k)
     r = frame[y0:y1, x0:x1].astype(np.int16)
     red = (np.abs(r - np.array(AMULET_RED)).max(axis=2) <= 40)
     green = (np.abs(r - np.array(AMULET_GREEN)).max(axis=2) <= 40)
-    rows = np.where((red.sum(1) > w * 0.03) & (green.sum(1) > w * 0.03))[0]
-    if len(rows) < h * 0.012 or rows[-1] - rows[0] > h * 0.08:
+    rows = np.where((red.sum(1) > 77 * k) & (green.sum(1) > 77 * k))[0]
+    if len(rows) < 18.3 * k or rows[-1] - rows[0] > 122 * k:
         return None
     rx = np.where(red[rows].mean(0) > 0.5)[0]
     gx = np.where(green[rows].mean(0) > 0.5)[0]
     if not len(rx) or not len(gx) or rx.max() >= gx.min():
         return None
-    above = r[max(0, rows[0] - int(h * 0.03)):rows[0]]
+    above = r[max(0, rows[0] - int(46 * k)):rows[0]]
     yellow = (above[..., 0] > 200) & (above[..., 1] > 180) & (above[..., 2] < 140)
     if yellow.mean() < 0.15:
         return None

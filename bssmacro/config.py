@@ -562,7 +562,10 @@ class Config:
     def save(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False))
+        # Never half a file, also when the PC goes off while it's written.
+        part = path.with_name(path.name + ".part")
+        part.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False), encoding="utf-8")
+        os.replace(part, path)
 
     @classmethod
     def load(cls, path: str | Path) -> "Config":
@@ -570,7 +573,7 @@ class Config:
         if not path.exists():
             log.info("No preset at %s, using defaults", path)
             return cls()
-        return cls.from_dict(yaml.safe_load(path.read_text()))
+        return cls.from_dict(yaml.safe_load(path.read_text(encoding="utf-8")))
 
     def out_of_reach(self) -> list[str]:
         """What's switched on but needs more bees than the hive has. It's left out."""

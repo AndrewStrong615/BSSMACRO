@@ -27,10 +27,12 @@ from pathlib import Path
 
 import numpy as np
 
+from . import layout
 from .vision import cv2
 
 SIGN = Path(__file__).resolve().parent.parent / "models" / "bloom_sign.png"     # "Bloom", in grey
 FULL = 2560             # pixels across at which all this was measured
+LEAST = 0.43            # of that, the smallest picture to look for blooms in
 SIZES = 0.9, 1.0, 1.1, 1.25, 1.45       # the farther off or the closer the camera, the smaller or bigger
 MATCH = 0.58            # least likeness of the word: 0.60 to 0.90 live, by day and night
 LASTS = 20.0            # seconds a bloom stands
@@ -99,9 +101,17 @@ def find_blooms(frame: np.ndarray) -> list[Bloom]:
     """The blooms in a full window picture (RGB) of the overview camera."""
     if cv2 is None or not SIGN.exists():
         return []
-    w = frame.shape[1]
-    if abs(w - FULL) > FULL // 5:
-        return []               # the letters are too small to be read
+    k = frame.shape[1] / FULL
+    if k < LEAST:
+        return []               # the simulator's
+    if not 0.8 <= k <= 1.2:
+        # A window of another size. Shrunk and enlarged again, of five live ones all five are still
+        # found at 1377 rows, four from 1080 down to 900, and those four by their flower at 690.
+        found = find_blooms(cv2.resize(frame, (FULL, round(frame.shape[0] / k)),
+                                       interpolation=cv2.INTER_CUBIC if k < 1 else cv2.INTER_AREA))
+        for b in found:
+            b.x, b.y = b.x * k, b.y * k
+        return found
     found = _by_sign(frame)
     # In 448 full-size pictures (Dec 22) signs alone gave 66, and with these it's 87, a few of them look-alikes.
     found += [b for b in _by_flower(frame)
@@ -272,7 +282,7 @@ def find_petals(frame: np.ndarray, hues, flowers=()) -> list[Petal]:
     k = w / FULL
     hsv = cv2.cvtColor(np.ascontiguousarray(frame[..., :3]), cv2.COLOR_RGB2HSV)
     # The game's own buttons, bars and messages.
-    top, low = int(0.09 * h), int(0.9 * h)
+    top, low = int(layout.top() * h), int(layout.end() * h)
     round_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, round(22 * k)),) * 2)
     out: list[Petal] = []
     for hue in dict.fromkeys(hues):

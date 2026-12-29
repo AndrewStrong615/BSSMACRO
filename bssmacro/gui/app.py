@@ -23,7 +23,7 @@ from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPen, QShortcut
+from PySide6.QtGui import QColor, QGuiApplication, QKeySequence, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -33,10 +33,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import __version__, presets
+from .. import __version__, presets, report
 from ..config import APP, Config
 from ..engine import Engine
 from ..hotkeys import start_hotkeys
+from . import help as helping
 from . import theme as T
 from . import widgets as W
 from .forms import search_index
@@ -147,6 +148,7 @@ PAGES: dict[str, Spec] = {**MAIN, **{k: spec for sections in UNDER.values()
                                      for pages in sections.values() for k, spec in pages.items()}}
 PARENT = {k: hub for hub, sections in UNDER.items() for pages in sections.values() for k in pages}
 
+TITLE_BAR = 40      # Windows' own, with some to spare: it isn't part of the window's size
 LOG_LINES = 2000
 
 
@@ -481,7 +483,9 @@ class Fade(QWidget):
 class App:
     def __init__(self, preset: Path):
         self.preset = Path(preset)
-        self.cfg = Config.load(preset)
+        self.cfg = self._load()
+        self.told: set[str | float] = set()         # what they were asked about, and left as it is
+        self.checks: list = []                      # what was found when it was last looked over
         self.engine: Engine | None = None
         self.log_q: queue.Queue = queue.Queue()
         self.log_lines: list[LogLine] = []
@@ -498,8 +502,11 @@ class App:
         self.window = Window(self)
         self.window.setWindowTitle("Honeywise Macro")
         self.window.setWindowIcon(T.window_icon())
-        self.window.setMinimumSize(1120, 640)
-        self.window.resize(1220, 830)
+        # Windows' display scale makes a screen smaller than its pixels: a laptop's of 1366
+        # by 768 at 125% has 1093 by 614, and the buttons were below it.
+        room = QGuiApplication.primaryScreen().availableGeometry()
+        self.window.setMinimumSize(min(1120, room.width()), min(640, room.height() - TITLE_BAR))
+        self.window.resize(min(1220, room.width()), min(830, room.height() - TITLE_BAR))
         self.search = Search()
         self.nav = NavList(self.show)
         self.stack = QStackedWidget()
@@ -520,6 +527,8 @@ class App:
         self.apply_topmost(self.cfg.capture.always_on_top)
         self.show("setup" if self.fresh else "home")
         self.window.setFocus()              # not in the search, until asked
+        if self.damaged:
+            QTimer.singleShot(0, lambda: W.tell(self.window, "Your settings couldn't be read", self.damaged))
         self.timer = QTimer(self.window, interval=1000)
         self.timer.timeout.connect(self._tick)
         self.timer.start()
@@ -532,6 +541,21 @@ class App:
                       lambda: self.calls.ask.emit(self.start),
                       lambda: self.calls.ask.emit(self.pause),
                       lambda: self.calls.ask.emit(self.stop))
+
+    def _load(self) -> Config:
+        """The settings. A damaged file is put aside, or the window would never open again."""
+        self.damaged = ""
+        try:
+            return Config.load(self.preset)
+        except Exception as exc:            # edited by hand, or cut short
+            aside = self.preset.with_name(self.preset.name + ".damaged")
+            logging.getLogger(__name__).error("Can't read %s: %s", self.preset, exc)
+            try:
+                self.preset.replace(aside)
+                self.damaged = f"The file was damaged, so it starts afresh. The old one is kept as {aside.name}."
+            except OSError:
+                self.damaged = "The file is damaged, so it starts afresh."
+            return Config()
 
     # ------------------------------------------------------------ layout
     def _sidebar(self) -> QWidget:
@@ -804,7 +828,10 @@ class App:
         if not self.commit():
             return
         self._saved()
-        if self.engine is None or not self.engine.running:
+        going = self.engine is not None and self.engine.running
+        if not going and sys.platform == "win32" and not helping.may_start(self):
+            return
+        if not going:
             self.engine = Engine(self.cfg)
         self.engine.on_status = self._on_engine_status
         try:
@@ -813,9 +840,40 @@ class App:
         except ValueError as exc:
             W.tell(self.window, "Can't start yet", str(exc))
 
+    def come_forward(self) -> None:
+        """In front of the game, for something that can't wait."""
+        if self.window.isMinimized():
+            self.window.showNormal()
+        self.window.raise_()
+        self.window.activateWindow()
+        if sys.platform == "win32":
+            from ..core.screen import bring_forward
+            bring_forward(int(self.window.winId()))
+
     def _on_engine_status(self, text: str) -> None:
         if text == "Stopped":
-            self.calls.ask.emit(lambda: self.compact(False))
+            self.calls.ask.emit(self._stopped)
+
+    def _stopped(self) -> None:
+        self.compact(False)
+        better = getattr(getattr(self.engine, "game", None), "better_walkspeed", None)
+        now = self.cfg.character.walkspeed
+        if not better or better == now or better in self.told:
+            return
+        self.told.add(better)               # asked once
+        if not W.ask(self.window, f"Is your walk speed {better:g}?",
+                     f"It's set to {now:g}, but the walks came out as if it were {better:g}. It changes "
+                     "with your bees: a gifted Hasty Bee makes you 15% faster. If it's wrong, the macro "
+                     "misses fields and your hive. The game's settings show it, at the bottom, "
+                     "while you have no haste.", f"Use {better:g}", f"Keep {now:g}"):
+            return
+        if self.commit():
+            self.cfg.character.walkspeed = better
+            self._saved()
+            here = self.current
+            for page in list(self.pages):   # they still show the old one
+                self.forget(page)
+            self.show(here)
 
     def apply_topmost(self, on: bool) -> None:
         """Keep the window above Roblox. It still doesn't take keyboard focus
@@ -877,8 +935,8 @@ class App:
                 info = (installed if APP else updater).check()
             except Exception as exc:
                 logging.getLogger(__name__).warning("Update check failed: %s", exc)
-                self.calls.ask.emit(lambda: self._no_update(
-                    "" if quiet else "Couldn't check for updates"))
+                why = "" if quiet else f"No update. {updater.in_words(exc)}"
+                self.calls.ask.emit(lambda: self._no_update(why))
                 return
             self.calls.ask.emit(lambda: self._offer_update(info) if info.available
                                 else self._no_update("" if quiet else
@@ -910,13 +968,14 @@ class App:
         try:
             updater.update()
         except Exception as exc:
-            W.tell(self.window, "The update didn't work", str(exc))
+            logging.getLogger(__name__).exception("The update failed")
+            W.tell(self.window, "The update didn't work", updater.in_words(exc))
             return
         restart_app()
 
     def _fetch_update(self, info) -> None:
         """The installed program: fetch the new setup, then make way for it."""
-        from .. import installed
+        from .. import installed, updater
 
         def tell(text: str) -> None:
             self.calls.ask.emit(lambda: self.version.setText(text))
@@ -925,7 +984,8 @@ class App:
             try:
                 path = installed.download(info, lambda pct: tell(f"Downloading {pct}%"))
             except Exception as exc:
-                why = str(exc)
+                logging.getLogger(__name__).exception("The download failed")
+                why = updater.in_words(exc)
                 tell(f"v{__version__}")
                 self.calls.ask.emit(lambda: W.tell(self.window, "The update didn't work", why))
                 return
@@ -935,7 +995,7 @@ class App:
         threading.Thread(target=work, daemon=True).start()
 
     def _hand_over(self, path: Path) -> None:
-        from .. import installed
+        from .. import installed, updater
 
         self.stop()
         if not self.save():         # something on a page isn't right; it says what
@@ -945,7 +1005,7 @@ class App:
             installed.run_setup(path)
         except OSError as exc:      # a virus scanner may have taken it away
             self.version.setText(f"v{__version__}")
-            W.tell(self.window, "The update didn't work", str(exc))
+            W.tell(self.window, "The update didn't work", updater.in_words(exc))
             return
         os._exit(0)
 
@@ -985,6 +1045,7 @@ def run_gui(preset: Path) -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("HoneywiseMacro")
     qt = QApplication.instance() or QApplication(sys.argv[:1])
     qt.setQuitOnLastWindowClosed(False)     # the window hides while the macro runs
+    logging.getLogger(__name__).info("Opened. %s", report.this_pc().replace("\n", "; "))
     app = App(preset)
     app.window.show()
     if APP:     # start.bat looks before it opens the window

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .. import constants
-from ..core import blooms, vision
+from ..core import blooms, layout, vision
 from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.balloons import find_balloons
@@ -164,6 +164,7 @@ class View:
     balloons: list | None = None    # (right, up) of each; None if not looked for
     told: bool = True           # False: it doesn't show how close the camera was
     copying: float = 0.0        # seconds it took to copy the picture off the screen
+    raw: np.ndarray | None = None   # the whole window, where ``full`` isn't (layout.ground)
 
 
 class Eyes(Worker):
@@ -846,8 +847,9 @@ class Roamer:
         """Take a picture and read all that doesn't need our position. This
         runs on the eyes' thread, so it only reads what never changes."""
         begun = self.now()
-        full = self.game.grab()
+        raw = self.game.grab()
         copying = self.now() - begun
+        full = layout.ground(raw)
         at = begun + copying / 2
         # Half the pixels each way is plenty for everything but the tokens,
         # and four times as quick.
@@ -856,9 +858,9 @@ class Roamer:
         flat = vision.above_hotbar(whole)
         (zoom, *others), told = vision.zooms_told(flat)
         view = View(at, full, vision.info_card(frame),
-                    vision.health(full) if self.field == "stump" else None,
+                    vision.health(raw) if self.field == "stump" else None,
                     zoom, [(z, flat) for z in others], *self._read(flat, zoom), told=told,
-                    copying=copying)
+                    copying=copying, raw=raw)
         if self.ai.precise and zoom < self.RINGS:
             if self.precision.ours(begun):
                 rings = find_rings(whole, zoom)
@@ -869,7 +871,7 @@ class Roamer:
                         view.beam = (*studs_from_us(beam, whole.shape[:2], zoom), beam.way, beam.cut)
             if begun - self.barred >= self.BAR_EVERY:
                 self.barred = begun
-                view.stacks = read_precision(full)
+                view.stacks = read_precision(raw)
         if self.ai.blooms and zoom < self.RINGS:
             self._see_blooms(view, whole, begun)
         if self.ai.balloons and self.ai.hive_color == "blue" and self._petal_wanted() is None and zoom < self.RINGS \
@@ -1288,7 +1290,7 @@ class Roamer:
         self.look_done, self.blind = now, False
         read = look.zoom                # by the flowers; the map may say otherwise
         self._track(look)
-        self.looked_before, self.newest = look.at, look.full
+        self.looked_before, self.newest = look.at, look.full if look.raw is None else look.raw
         pose = self.mover.x - self.since[0], self.mover.z - self.since[1]
         restarts = self.map.restarts
         fits = self.map.observe(look.flat, pose, now, learn=self.tracked, ground=look.ground,
@@ -1412,7 +1414,7 @@ class Roamer:
         """How far to the sides and up and down of us a look surely shows a ring, in studs."""
         v, (h, w) = vision.view(), look.full.shape[:2]
         per_px = v["studs_per_pixel"] * 2560 / w / look.zoom
-        return 0.46 * w * per_px, 0.40 * h * per_px / v["vscale"]
+        return 0.46 * w * per_px, layout.half() * h * per_px / v["vscale"]
 
     def _in_reach(self, x: float, z: float) -> bool:
         """Can a ring be stepped on from inside the field? Those thrown past its
@@ -1583,8 +1585,10 @@ class Roamer:
             self._crab(look, pose, now)
         if look.card is not None and now - self.card_at > 3.0:
             self.card_at = now
-            k = self.game.screen.rect.width / look.flat.shape[1]
-            self.game.click_in_window(look.card[0] * k, look.card[1] * k)
+            r = self.game.screen.rect
+            k = r.height / look.flat.shape[0]
+            self.game.click_in_window(layout.from_ground(look.card[0] * k, (r.width, r.height)),
+                                      look.card[1] * k)
 
     def _snail(self, look: View, pose, now: float) -> None:
         """Its shell is a big brown patch where the map knows flowers. It
@@ -1663,7 +1667,7 @@ class Roamer:
         self.trip.looks = getattr(self.trip, "looks", 0) + 1
         placed = []
         for t in found:
-            if t.y < 0.09 * h or t.y > 0.9 * h or (t.x > 0.94 * w and t.y < 0.14 * h):
+            if t.y < layout.top() * h or t.y > layout.end() * h or (t.x > 0.94 * w and t.y < 1.55 * layout.top() * h):
                 continue        # the game's own buttons and bars
             if math.hypot((t.x - ax) * per_px, (t.y - ay) * per_px) < 2.5:
                 continue        # the buff disc over our head goes wherever we go
@@ -1676,7 +1680,7 @@ class Roamer:
                 self.trip.skipped["off the field"] += 1
                 continue
             placed.append((x, z, t))
-        half = 0.46 * w * per_px, 0.40 * h * per_px / v["vscale"]
+        half = 0.46 * w * per_px, layout.half() * h * per_px / v["vscale"]
 
         def in_view(x: float, z: float) -> bool:
             return abs(x - px) < half[0] and abs(z - pz) < half[1]
@@ -1846,9 +1850,6 @@ class Roamer:
             return
         if self._by_bloom(here):
             return
-        if self.garden.round is not None and self.off_since is None and not self.homing \
-                and self.now() - self.tracked_at <= self.COVERED and self._for_petals(self._speed()):
-            return                      # all the way round, also under balloons
         lost = not self.tracked and self.now() - self.tracked_at > self.LOST_WAY \
             and self.now() - self.closed_at > 1.0
         if not self.tracked and self.off_since is not None or lost:
@@ -1987,13 +1988,10 @@ class Roamer:
         now, here = self.now(), self._run_on()
         if self.off_since is None:      # little honey without tokens: that ends other trips as lost
             self.trip.at_blooms = self.tracked_at
-        was = self.garden.round
-        stops = self.garden.circle(here, now, speed, [f for f in self.air.flyers if f.kind == "petal" and f.sure],
-                                   lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
-                                   self._round_by, self._counts)
-        if was is not None and self.garden.round is not was:
-            log.debug("Round the bloom: %.0f%% of the way, over %.1f s after it popped",
-                      100 * was.swept / math.tau, now - was.when)
+        stops = self.garden.lap(here, self.heading, speed, now,
+                                [f for f in self.air.flyers if f.kind == "petal" and f.sure],
+                                lambda f: max(0.0, self.air.height(f, now) - self.air.LOW) / self.air.FALLS,
+                                self._stand) if self.garden.popped and self._counts(self.garden.popped[-1][3]) else []
         flower = None if stops else self.garden.pick(self.mover.offset, speed, now, self._stand, self._petals_of)
         if flower is not None:
             if self._by_bloom(here):
@@ -2108,12 +2106,6 @@ class Roamer:
         """Where to stand for something in the air at (x, z)."""
         to = self.map.nearest_safe(x, z)
         return to if math.dist(to, (x, z)) <= 3.0 and not self._is_dim(*to) else None
-
-    def _round_by(self, x: float, z: float) -> tuple[float, float] | None:
-        """Where to go round a popped bloom for (x, z): along the edge if it's past that, and
-        also where the view gets covered, or the round had gaps we turned back at."""
-        to = self.map.nearest_safe(x, z)
-        return to if math.dist(to, (x, z)) <= self.garden.OUT / 2 else None
 
     def _go_for_rings(self, here) -> bool:
         """Walk over the Precise Bee's targets while they last."""
@@ -2393,7 +2385,6 @@ class Roamer:
             self.replan = True
         now = self.now()
         self.garden.step(here, now)
-        self.garden.walked(self._run_on())
         for f in self.air.step(was, here, now):
             self.trip.tokens[f.kind] += 1
             self.game.stats.add(f"tokens: {f.kind}")

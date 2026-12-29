@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import logging
 import sys
+import threading
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -25,6 +27,32 @@ def setup_logging(verbose: bool) -> None:
         format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S",
         # The installed program has no console to write to.
         handlers=[logging.StreamHandler(), file] if sys.stderr else [file])
+    note_crashes()
+
+
+_crashes = None         # stays open: Python writes in it when it can do nothing else any more
+
+
+def note_crashes() -> None:
+    """Have what ends the program, or a part of it, in the log. The installed one has no
+    console to say it in."""
+    global _crashes
+
+    def noted(kind, exc, trace) -> None:
+        if not issubclass(kind, KeyboardInterrupt):
+            logging.getLogger(__name__).critical("Something broke", exc_info=(kind, exc, trace))
+        if sys.stderr:
+            sys.__excepthook__(kind, exc, trace)
+
+    sys.excepthook = noted
+    threading.excepthook = lambda args: args.exc_type is SystemExit or noted(
+        args.exc_type, args.exc_value, args.exc_traceback)
+    if APP:
+        try:
+            _crashes = (DATA_DIR / "crash.log").open("a", encoding="utf-8")
+            faulthandler.enable(_crashes)
+        except OSError:
+            pass
 
 
 def cmd_run(args) -> int:

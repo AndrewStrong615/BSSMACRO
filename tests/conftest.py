@@ -182,6 +182,12 @@ def natro_says(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _the_window_it_was_measured_in(monkeypatch):
+    from bssmacro.core import layout
+    monkeypatch.setattr(layout, "_window", layout.HIGH)
+
+
+@pytest.fixture(autouse=True)
 def _models_load_afresh(monkeypatch):
     import bssmacro.core.tokens as tokens
     monkeypatch.setattr(tokens, "_loaded", None)

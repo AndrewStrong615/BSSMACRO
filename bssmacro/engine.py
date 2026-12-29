@@ -9,6 +9,7 @@ import weakref
 from typing import Callable
 
 from . import experimental
+from .checkup import bars
 from .config import Config
 from .core.control import Control, StopRequested
 from .core.input import create_input
@@ -189,6 +190,21 @@ class Engine:
         release_on_crash._bssmacro = True  # type: ignore[attr-defined]
         threading.excepthook = release_on_crash
 
+    def _see_the_bars(self, game: Game, tries: int = 4) -> None:
+        """Say so when nothing at the top of the game can be read: on another PC that's
+        its display scale, HDR or a tiny window, and the macro would only get stuck."""
+        for left in reversed(range(tries)):
+            try:
+                found = bars(game.grab(), self.cfg.capture.backpack_offset)
+            except Exception as exc:  # noqa: BLE001 - only a warning is lost
+                log.warning("Couldn't look at the game's bars: %s", exc)
+                return
+            if found.ok:
+                return
+            if left:                        # still loading, or something hangs over it
+                game.control.sleep(1.0)
+        game.notify("Can't read the game", f"{found.says} {found.fix}", "warn")
+
     def _run(self) -> None:
         game = self.game
         assert game is not None
@@ -203,6 +219,7 @@ class Engine:
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)
+            self._see_the_bars(game)
             if not self.cfg.server_hop.enabled:     # that leaves this server at once
                 self._try(game.ensure_hive)     # claims a free hive if the player has none
             while True:
