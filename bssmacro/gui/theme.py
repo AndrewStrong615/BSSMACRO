@@ -193,7 +193,7 @@ def window_icon() -> QIcon:
 
 
 # ------------------------------------------------------------- Windows' own frame
-def leave_out_of_pictures(window: QWidget) -> bool:
+def leave_out_of_pictures(window: QWidget, out: bool = True) -> bool:
     """Have Windows (10 of 2020 or later) leave a window out of screenshots: what's
     under it is in them instead, so it can't hide anything from the macro."""
     if sys.platform != "win32" or QGuiApplication.platformName() != "windows":
@@ -201,7 +201,7 @@ def leave_out_of_pictures(window: QWidget) -> bool:
     import ctypes
     try:            # WDA_EXCLUDEFROMCAPTURE
         return bool(ctypes.windll.user32.SetWindowDisplayAffinity(
-            ctypes.c_void_p(int(window.winId())), 0x11))
+            ctypes.c_void_p(int(window.winId())), 0x11 if out else 0))
     except (AttributeError, OSError):
         return False
 
