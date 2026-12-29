@@ -32,6 +32,7 @@ a = Analysis(
     datas=[(str(ROOT / part), part) for part in (
         "bssmacro/builtin_routes", "bssmacro/core/pictures", "bssmacro/gui/fonts",
         "bssmacro/models", "bssmacro/web", "data/templates")]
+    + [(str(ROOT / "bssmacro/gui/opening.bmp"), "bssmacro/gui")]
     + [(str(ROOT / name), ".") for name in ("LICENSE", "NOTICE.md")]
     + [(str(licences), "licences")],
     binaries=collect_dynamic_libs("onnxruntime"),

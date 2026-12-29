@@ -18,7 +18,7 @@ function Run($file, $arguments) {
 }
 function Opened {       # the window shows within a minute
   foreach ($i in 1..60) {
-    $p = Get-Process 'Honeywise Macro' -ErrorAction Ignore | Where-Object MainWindowTitle
+    $p = Get-Process 'Honeywise Macro' -ErrorAction Ignore | Where-Object MainWindowTitle -eq 'Honeywise Macro'
     if ($p) { return $p }
     Start-Sleep 1
   }
@@ -81,6 +81,19 @@ try {
 
   Stop-Process $first -Force
   $first.WaitForExit()
+
+  $p = Start-Process $exe -PassThru
+  $seen = $false
+  foreach ($i in 1..400) {
+    $p.Refresh()
+    if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $seen = $true; Picture 'opening'; break }
+    if ($p.MainWindowTitle) { break }
+    Start-Sleep -Milliseconds 10
+  }
+  Must 'a picture shows while it loads' $seen
+  Must 'and then the window' (Opened)
+  Stop-Process $p -Force
+  $p.WaitForExit()
 
   # How long it takes to open, as its log says; also with a virus scanner looking on.
   foreach ($scanner in $false, $true) {
