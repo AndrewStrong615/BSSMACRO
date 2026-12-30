@@ -192,6 +192,37 @@ def test_a_token_counts_once_and_a_fake_is_dropped():
     assert not mem.spots and len(mem.duds) == 1
 
 
+def test_what_falls_where_we_just_picked_one_up_is_a_new_token():
+    # Until Dec 29 it passed for the old one, then for a sign, and all that fell
+    # within 3 studs of it was left lying for 45 seconds, Token Links too.
+    mem, honey, link = TokenMemory(), Token(0, 0, 8, "honey", 0.9), Token(0, 0, 8, "token link", 0.9)
+    everywhere = lambda x, z: True      # noqa: E731
+    mem.look([(10, 0, honey)], 1.0, everywhere)
+    mem.touched(10, 0, 1.2)
+    mem.look([(10, 0, honey)], 1.4, everywhere)     # still fading out
+    assert not mem.spots
+    mem.look([], 1.6, everywhere), mem.look([], 1.8, everywhere)        # gone: we have it
+    mem.look([(11, 0, link)], 3.0, everywhere)
+    assert [s.kind for s in mem.spots] == ["token link"] and not mem.duds
+
+
+def test_a_sign_is_left_alone_only_as_long_as_it_shows():
+    mem, tok = TokenMemory(), Token(0, 0, 8, "honey", 0.9)
+    everywhere = lambda x, z: True      # noqa: E731
+    mem.look([(10, 0, tok)], 1.0, everywhere)
+    mem.touched(10, 0, 1.2)
+    for n in range(20):                             # missed now and then, as looks go
+        mem.look([(10, 0, tok)] if n % 4 else [], 2.4 + n / 5, everywhere)
+    assert len(mem.duds) == 1 and not mem.spots
+    for n in range(20):                             # out of view says nothing
+        mem.look([], 7.0 + n / 5, lambda x, z: False)
+    assert len(mem.duds) == 1
+    for n in range(TokenMemory.FORGET_LOOKS):
+        mem.look([], 12.0 + n / 5, everywhere)
+    mem.look([(10, 0, tok)], 14.0, everywhere)
+    assert not mem.duds and len(mem.spots) == 1
+
+
 @pytest.mark.parametrize("name, world", [
     ("clover", sim.World(obstacle=7.0, walls="wa")),
     ("pine tree", sim.World(signs=5, hidden=0.5, speed_error=0.1)),
@@ -1338,7 +1369,7 @@ def test_tokens_are_picked_up_with_the_camera_a_step_too_close(monkeypatch):
 
     closer = land.LandField._closer
     monkeypatch.setattr(land.LandField, "_closer", lambda self, *a: max(1.29, closer(self, *a)))
-    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6003)
+    score = sim.run_trip("cactus", world=sim.World.live(), minutes=0.6, seed=6007)
     # A trip with several throws: seeds with only one say little about the rings.
     assert score.taken >= 15 and score.rings >= score.sets >= 3 and not score.left
 

@@ -59,6 +59,12 @@ VALUABLE = 70                   # priority from which a token counts as one it m
 DROPS = {"honey": 30, "treat": 14, "other": 16, "blue boost": 8, "red boost": 6, "haste": 5,
          "focus": 4, "precise mark": 3, "token link": 4, "bomb": 5, "melody": 3, "inspire": 2}
 
+# ... and what does on andrew's blue hive, so that a trip shows each kind about as often as the 16
+# trips of Dec 25 did (Pine Tree, 160 minutes): a third are blue boosts and bombs, and hardly any
+# Target Practice or red boosts, for which the films of his white hive had us run about.
+BLUE_DROPS = {"honey": 14, "treat": 3, "other": 8, "blue boost": 30, "bomb": 15, "focus": 6, "inspire": 3,
+              "token link": 3, "haste": 1.5, "baby love": 1.5, "melody": 1, "bear morph": 0.5}
+
 
 @dataclass
 class World:
@@ -108,6 +114,7 @@ class World:
     ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
     ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
     ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
+    blue_hive: bool = False         # its tokens: BLUE_DROPS
     balloons: int = 0               # blue ones over the field at a time, each for half a minute
     strays: float = 0.0             # orange rings a minute that aren't ours: nothing comes of them
     # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
@@ -141,12 +148,14 @@ class World:
     def blue(cls, **changes) -> "World":
         """The same with andrew's blue hive (since Dec 25): no Precise Bee's
         rings, but a field full of balloons."""
-        return cls.filmed(**{"precise": False, "balloons": 10, "blooms": 6.0, "bees": 5, "bee_share": 0.2} | changes)
+        return cls.filmed(**{"precise": False, "blue_hive": True, "tokens_per_minute": 120.0, "flashes": 400.0,
+                             "balloons": 10, "blooms": 6.0, "bees": 5, "bee_share": 0.2} | changes)
 
 
 # What the finder takes those for, by weight (the same films).
 FLASHES = {"generic": 54, "honey": 31, "treat": 5, "target practice": 4, "bomb": 4, "focus": 4, "red boost": 3,
            "haste": 2, "melody": 2}
+BLUE_FLASHES = {"generic": 30, "honey": 25, "blue boost": 8, "bomb": 6, "treat": 2, "focus": 2, "inspire": 1}
 
 
 @dataclass
@@ -405,12 +414,13 @@ class PretendField(TokenDetector):
                                           else 4.0 if life < (low + high) / 2 else 12.0)
                 self.drops.append(_Drop(x, z, kind, self.t, self.t + life))
 
+        flashes = BLUE_FLASHES if world.blue_hive else FLASHES
         while world.flashes and self.t >= self.next_flash:
             self.next_flash += self.noise.expovariate(world.flashes / 60)
             self.flashes = [f for f in self.flashes if f[3] > self.t]
             self.flashes.append((self.x + self.noise.gauss(0, world.token_spread),
                                  self.z + self.noise.gauss(0, world.token_spread),
-                                 self.noise.choices(list(FLASHES), FLASHES.values())[0],
+                                 self.noise.choices(list(flashes), flashes.values())[0],
                                  self.t + self.noise.expovariate(1 / world.flash_seconds)))
 
     # ------------------------------------------------------- the screen
