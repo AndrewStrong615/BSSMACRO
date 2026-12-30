@@ -22,7 +22,7 @@ from ..core import vision
 from ..core.tokens import Token
 from . import lands
 from .air import PretendAir
-from .sim import ANCHOR, H, STUDS_PER_PIXEL, W, PretendField, World
+from .sim import ANCHOR, BLUE_DROPS, H, STUDS_PER_PIXEL, W, PretendField, World
 from .sim import DROPS as sim_drops
 
 cv2 = vision.cv2
@@ -34,6 +34,9 @@ RING = {"orange": (253, 201, 113), "purple": (253, 130, 253)}
 ON_RING = 4.2                   # studs from a ring's middle that count as on it
 BEAM = {"orange": (240, 190, 120), "purple": (205, 150, 255)}      # from the bee to each ring
 COVERED = 0.5                   # seconds something in front of a ring stays there
+SEE_THROUGH = 0.25              # how much of the ground shows through a balloon: at 0 the map took them for
+                                # holes in the field, and saw an edge ahead in 5% of looks from its middle; live
+                                # (41,530 looks, Dec 25) it was 0.3%, and with this it is 0.6%
 PLAIN = ("honey", "treat")      # tokens that abilities don't collect
 BEE_OFF = 25.0                  # studs from us to the Precise Bee (std dev each way)
 STACK_SECONDS = 60.0            # Precision lasts this long after the last stack
@@ -124,7 +127,7 @@ class LandField(PretendField):
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.name, self.land = name, lands.LANDS[name]
         if not world.precise:
-            self.DROPS = sim_drops
+            self.DROPS = BLUE_DROPS if world.blue_hive else sim_drops
         super().__init__(name, cfg, world, seed)
         rng, e = self.rng, world.arrival_error
         self.hx, self.hz = lands.half_size(name)
@@ -565,8 +568,12 @@ class LandField(PretendField):
                 dot(d.x, d.z, 1.7, (235, 190, 60) if d.kind == "honey" else (240, 240, 240), 2.0)
                 dot(d.x, d.z, 0.9, (40, 40, 40), 2.0)
         self.air.draw(out, at)
+        clear = out.copy() if self.balloons else out
         for bx, bz, _until in self.balloons:
             dot(bx, bz, 7.0, (50, 75, 190), 5.0)
+        if self.balloons:
+            cv2.addWeighted(clear, SEE_THROUGH, out, 1 - SEE_THROUGH, 0, dst=out)
+        for bx, bz, _until in self.balloons:
             u, v = at(bx, bz, 5.0)      # its bar is as big however close the camera is
             if 0 <= u < W and 0 <= v < H:
                 cv2.rectangle(out, (int(u) - 14, int(v) - 3), (int(u) + 14, int(v) + 3), (22, 105, 35), -1)

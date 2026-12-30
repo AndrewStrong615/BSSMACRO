@@ -349,3 +349,18 @@ def test_each_kind_of_token_lasts_as_long_as_in_the_game():
     for d in p.drops:
         lasts.setdefault(d.kind, set()).add(round(d.dies - d.born, 3))
     assert lasts["token link"] == lasts["focus"] == {4.0} and lasts["honey"] == {10.0} and lasts["other"] == {4.0, 12.0}
+
+
+def test_balloons_over_the_field_arent_holes_in_it():
+    """Live (41,530 looks on a blue hive, Dec 25) the ground under them hardly ever read as plain."""
+    before = next(n for n, v in vision.VIEWS.items() if v is vision.view())
+    vision.set_view("overview")
+    try:
+        p = stand("pine tree", 0.0, 0.0)
+        p.sleep(1.0)                # until the camera is there too
+        plain = []
+        for p.balloons in [], [(x, z, 9e9) for x in (-24, 0, 24) for z in (-12, 12)]:
+            plain.append(float((vision.ground_grid(vision.flatten(p.frame()))[0] < 0).mean()))
+        assert plain[1] - plain[0] < 0.01
+    finally:
+        vision.set_view(before)
