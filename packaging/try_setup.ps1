@@ -136,9 +136,9 @@ try {
 
   foreach ($i in 1..20) {
     pwsh -NoProfile -File "$PSScriptRoot\open_searched.ps1" $exe
-    if ($LASTEXITCODE) { throw "Not so: it stays open while another program searches its window (opening $i)" }
+    if ($LASTEXITCODE) { throw "Not so: it stays open and answers while another program searches its window (opening $i)" }
   }
-  Write-Host 'ok    it stays open while another program searches its window'
+  Write-Host 'ok    it stays open and answers while another program searches its window'
 
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
