@@ -12,14 +12,13 @@ from PySide6.QtWidgets import QFileDialog, QWidget
 from .. import constants, experimental
 from ..config import FieldSlot, PatternCard
 from ..core import scripts
-from ..core.fieldmap import CELL
 from ..core.lua import ScriptError
 from ..updater import REPO
 from . import theme as T
 from . import widgets as W
 
 HOW_TO = f"https://github.com/{REPO}/blob/main/docs/PATTERNS.md"
-MARGIN = 2 * CELL           # studs the walk stays off the edge of most fields
+MARGIN = 4.0                # studs the walk stays off the edge of most fields (two of the map's squares)
 OWN = "Its own"
 
 
