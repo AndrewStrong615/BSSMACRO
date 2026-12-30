@@ -511,6 +511,60 @@ def test_leaves_prizes_we_dont_want(make_game):
     assert set(board._known_pair()) == set(others)
 
 
+def board_with(match, *pairs, **choice):
+    """A board on which these pairs have been seen, by the names of their pictures."""
+    match.prizes[:2 * len(pairs)] = [p for p in pairs for _ in range(2)]
+    match.uses, match.playing, match.turns = 1, True, 30
+    board = Board(match.game, False, **choice)
+    for i in range(2 * len(pairs)):
+        assert board._turn_over(i)
+        match.up, match.won, match.hide_at = [], [], None
+    return board
+
+
+def test_takes_the_prizes_picked_first_before_others(make_game):
+    board = board_with(Match(make_game), "Treat", "Blueberry", "Ticket", first=["tickets"])
+    assert board._known_pair() == (4, 5)
+    board.won |= {4, 5}
+    assert board._known_pair() == (0, 1)        # then the rest as before
+
+
+def test_goes_only_for_the_prizes_picked_for_a_board(make_game):
+    board = board_with(Match(make_game), "Treat", "Blueberry", "Ticket", only=["Blueberries"])
+    assert board._known_pair() == (2, 3) and board.unwanted == {0, 1, 4, 5}
+    board = board_with(Match(make_game), "Treat", "Ticket", only=["treats", "tickets"],
+                        skip=["treats"], first=["treats"])
+    assert board._known_pair() == (2, 3) and board.unwanted == {0, 1}   # never is never
+
+
+@pytest.mark.parametrize("kind", ["normal", "mega", "extreme", "winter"])
+def test_each_board_has_its_own_picks(make_game, kind, monkeypatch):
+    from bssmacro.tasks import memory
+    cfg = Config()
+    for board in constants.MEMORY_PRIZES:
+        setattr(cfg.collect, f"memory_{board}", ["treats"] if board == kind else ["oil"])
+    cfg.collect.memory_first, cfg.collect.memory_skip = ["glitter"], ["tickets"]
+    boards = []
+    monkeypatch.setattr(memory, "Board", lambda *a, **k: boards.append(Board(*a, **k)) or boards[-1])
+    match = Match(make_game, kind, cfg=cfg)
+    MemoryMatchTask(kind).run(with_route(match.game, f"memory_{kind}"))
+    assert [(b.only, b.first, b.skip) for b in boards] == [({"Treat"}, {"Glitter"}, {"Ticket"})]
+    assert match.turns == 0 and {boards[0].items[i] for i in boards[0].seen} <= set(match.prizes)
+
+
+@pytest.mark.parametrize("only", [[], ["treats"]])
+def test_picking_one_prize_still_plays_whole_boards(make_game, only):
+    """Every turn is used, and a pair of what was picked is never left lying."""
+    for seed in range(4):
+        cfg = Config()
+        cfg.collect.memory_normal = only
+        match = Match(make_game, turns=6, seed=seed, cfg=cfg)
+        MemoryMatchTask("normal").run(with_route(match.game, "memory_normal"))
+        assert match.turns == 0
+        treats = [i for i in match.looked[:-2] if match.prizes[i] == "Treat"]
+        assert len(set(treats)) < 2 or "Treat" in {match.prizes[i] for i in match.won}
+
+
 MEMORY = {path.stem: np.asarray(Image.open(path).convert("RGB"))
           for path in (Path(__file__).parent / "data" / "memory").glob("*.png")}
 LIVE_ITEMS = ["Enzyme", "Gumdrop", "Honeysuckle", "MoonCharm", "Pineapple", "Ticket"]
@@ -604,6 +658,20 @@ def test_names_the_live_prizes(make_game, item):
         j for j, prize in enumerate(match.prizes) if prize != item)
     assert board._turn_over(i) and board._turn_over(other)
     assert board.items == {i: item, other: match.prizes[other]} and board.unwanted == {i}
+
+
+@pytest.mark.parametrize("item", LIVE_ITEMS)
+def test_a_prize_it_cant_name_is_always_wanted(make_game, monkeypatch, item):
+    """There's no picture of a Star Treat, the rarest on the winter board. So take away
+    the picture of a live prize: it isn't taken for another, and goes first."""
+    from bssmacro.tasks import memory
+    monkeypatch.setattr(memory, "PICTURES", {
+        k: v for k, v in memory.PICTURES.items() if v != item})
+    other = next(i for i in LIVE_ITEMS if i != item)
+    board = board_with(LiveMatch(make_game), other, item, only=["treats"],
+                       first=[constants.MEMORY_OTHER])
+    assert board.items == {0: other, 1: other, 2: "?", 3: "?"} and board.unwanted == {0, 1}
+    assert board._known_pair() == (2, 3)
 
 
 def test_pressed_e_but_no_board(make_game):
@@ -926,10 +994,14 @@ def test_settings_for_stops_are_checked_and_kept(tmp_path):
     cfg.collect.blender = [BlenderSlot("oil", 2, 0), BlenderSlot("bread")]
     cfg.collect.wind_shrine = [ShrineSlot("ant pass", 0, 1)]
     cfg.collect.memory_skip = ["Treats", "honey"]
+    cfg.collect.memory_mega, cfg.collect.memory_extreme = ["treats"], ["oil", "bread rolls"]
+    cfg.collect.memory_first = ["pies", constants.MEMORY_OTHER]
     cfg.collect.sticker_printer, cfg.collect.sticker_stack = "wooden", "skins"
     said = "\n".join(cfg.validate())
-    for word in ("bread", "amount", "honey", "wooden", "sticker_stack"):
+    for word in ("bread", "amount", "honey", "wooden", "sticker_stack", "bread rolls", "pies",
+                 "for the mega memory match"):
         assert word in said
-    assert "Treats" not in said and "oil'" not in said
+    assert "'treats'" not in said and "'oil'" not in said and "extreme memory" not in said
+    assert constants.MEMORY_OTHER not in said
     cfg.save(tmp_path / "x.yaml")
     assert Config.load(tmp_path / "x.yaml").collect == cfg.collect

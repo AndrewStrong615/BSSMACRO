@@ -3,12 +3,16 @@
 Ported from Natro Macro's nm_MemoryMatch and nm_SolveMemoryMatch (GPL-3.0) by
 OfficerAC. Each turn shows two tiles and a pair is won. So remember every tile
 seen, take the pairs we know, and otherwise turn over ones we haven't seen.
+
+Which prizes to go for is chosen as in Revolution Macro: some never, on each board
+perhaps only a few, and some before the others when there's more than one pair to take.
 """
 
 from __future__ import annotations
 
 import logging
 import random
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -38,12 +42,19 @@ def _plain(area: np.ndarray, colour: tuple[int, int, int], off: int = 12) -> boo
     return bool(area.size and (np.abs(area[..., :3].astype(int) - colour) <= off).all())
 
 
+def _items(names: Iterable[str]) -> set[str]:
+    """The pictures' names for ours; "?" is a prize we have no picture of."""
+    return {"?" if n.lower() == constants.MEMORY_OTHER else constants.MEMORY_ITEMS[n.lower()]
+            for n in names}
+
+
 class Board:
-    def __init__(self, game: "Game", wide: bool, skip: list[str] = (),
-                 rng: random.Random | None = None):
+    def __init__(self, game: "Game", wide: bool, skip: Iterable[str] = (),
+                 rng: random.Random | None = None, only: Iterable[str] = (),
+                 first: Iterable[str] = ()):
         self.game = game
         self.rng = rng or random.Random()
-        self.skip = [constants.MEMORY_ITEMS[s.lower()] for s in skip]
+        self.skip, self.only, self.first = _items(skip), _items(only), _items(first)
         r = game.screen.rect
         self.mx, self.my = r.width // 2, r.height // 2
         self.left = 40 if wide else 0
@@ -95,6 +106,10 @@ class Board:
         return False
 
     # ------------------------------------------------------------- choosing
+    def _wanted(self, item: str) -> bool:
+        """What we can't name may be the rarest of all, so that's always wanted."""
+        return item == "?" or (item not in self.skip and (not self.only or item in self.only))
+
     def _alike(self, i: int, j: int) -> bool:
         """By name too: one item can be drawn a bit differently on two tiles (live,
         Dec 25: Enzymes x3 twice, and the pair was left lying)."""
@@ -122,7 +137,7 @@ class Board:
         self.unsure = None
 
     def _known_pair(self, unwanted_too: bool = False) -> tuple[int, int] | None:
-        for i in self.seen:
+        for i in sorted(self.seen, key=lambda i: self.items[i] not in self.first):
             if i not in self.won and (unwanted_too or i not in self.unwanted):
                 j = self._match(i, unwanted_too)
                 if j is not None:
@@ -168,7 +183,7 @@ class Board:
                     look = self._still(i)
                     self.seen[i] = look
                     self.items[i] = PICTURES.get(pictures.most_like(look, PICTURES, ITEM), "?")
-                    if self.items[i] in self.skip:
+                    if not self._wanted(self.items[i]):
                         self.unwanted.add(i)
                     return True
                 game.control.sleep(0.05)
@@ -239,7 +254,9 @@ class MemoryMatchTask(TimedRouteTask):
 
     def use(self, game: "Game") -> bool:
         press_e(game, 1.5)
-        board = Board(game, self.item in WIDE, game.cfg.collect.memory_skip)
+        c = game.cfg.collect
+        board = Board(game, self.item in WIDE, c.memory_skip, first=c.memory_first,
+                      only=getattr(c, f"memory_{self.item}"))
         pairs = board.play()
         if pairs is None:
             log.warning("Pressed E at the %s, but no board opened.", self.name)

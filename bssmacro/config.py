@@ -16,6 +16,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import yaml
 
+from . import constants
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
 
@@ -311,7 +312,13 @@ class CollectSettings:
     memory_match: dict[str, bool] = field(default_factory=lambda: {
         "normal": False, "mega": False, "extreme": False,
     })
-    memory_skip: list[str] = field(default_factory=list)  # memory match prizes you don't want, like treats, oil
+    memory_first: list[str] = field(default_factory=lambda: [
+        "super smoothies", constants.MEMORY_OTHER])     # known pairs of these go before other pairs
+    memory_skip: list[str] = field(default_factory=list)  # prizes you don't want on any board, like treats, oil
+    memory_normal: list[str] = field(default_factory=list)      # the only prizes to go for there; empty = any
+    memory_mega: list[str] = field(default_factory=list)
+    memory_extreme: list[str] = field(default_factory=list)
+    memory_winter: list[str] = field(default_factory=list)
     # These use up your own items, so they do nothing until you fill them in.
     blender: list[BlenderSlot] = field(default_factory=list)
     wind_shrine: list[ShrineSlot] = field(default_factory=list)
@@ -544,8 +551,6 @@ class Config:
     def use_hive(self, colour: str) -> None:
         """Set everything that depends on the hive's colour. Fields are only
         changed for a blue or red hive that gathers in none of its colour."""
-        from . import constants
-
         self.ai.hive_color = colour
         self.convert.max_backpack = BAG_LIMIT.get(colour, OTHER_BAG_LIMIT)
         if colour in NECTAR_PRESETS:
@@ -589,8 +594,6 @@ class Config:
 
     def out_of_reach(self) -> list[str]:
         """What's switched on but needs more bees than the hive has. It's left out."""
-        from . import constants
-
         c = self.collect
         wanted = [("the Stump Snail", "stump", c.bosses.get("stump snail")),
                   ("the Coconut Crab", "coconut", c.bosses.get("coconut crab")),
@@ -603,8 +606,6 @@ class Config:
 
     def validate(self) -> list[str]:
         """Return human-readable problems; empty means the config is usable."""
-        from . import constants
-
         problems = []
         if not self.gather.fields and not self.gather.disable_gathering:
             problems.append("Add at least one gather field or disable gathering.")
@@ -664,10 +665,17 @@ class Config:
                 elif item.amount < 1 or item.repeat < 0:
                     problems.append(f"The {where} needs an amount of 1 or more, "
                                     "and a repeat of 0 or more.")
-        for name in self.collect.memory_skip:
-            if name.lower() not in constants.MEMORY_ITEMS:
-                problems.append(f"Memory match has no '{name}'. It has: "
-                                + ", ".join(constants.MEMORY_ITEMS) + ".")
+        skip = {n.lower() for n in self.collect.memory_skip}
+        only = {b: {n.lower() for n in getattr(self.collect, f"memory_{b}")}
+                for b in constants.MEMORY_PRIZES}
+        first = {n.lower() for n in self.collect.memory_first} - {constants.MEMORY_OTHER}
+        for name in sorted(skip.union(first, *only.values()) - set(constants.MEMORY_ITEMS)):
+            problems.append(f"Memory match has no '{name}'. It has: "
+                            + ", ".join(constants.MEMORY_ITEMS) + ".")
+        for board, names in only.items():
+            if names and names <= skip:
+                problems.append(f"Every prize picked for the {board} memory match is also "
+                                "one you never want.")
         if self.collect.sticker_printer not in ("off", *constants.PRINTER_EGGS):
             problems.append(f"The sticker printer takes no '{self.collect.sticker_printer}' egg.")
         if self.collect.beesmas_time not in ("auto", "on", "off"):
