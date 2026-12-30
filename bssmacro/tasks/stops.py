@@ -62,6 +62,7 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
         log.info("No E to press at the %s (try %d of %d). The game says: '%s'",
                  what, attempt, tries, text)
         game._save_debug_frame(game.grab(), "missed_stop")
+        game.note_the_way("missed_stop")
     game.stats.add("missed stops")
     return "missed"
 

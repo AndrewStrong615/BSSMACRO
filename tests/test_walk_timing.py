@@ -339,3 +339,91 @@ def test_a_late_haste_drop_isnt_paid_back_in_another_direction(clock, control, m
     mover.hold(["d"], 4.0)                          # believed 1 s into this one
     # That second counted for 1.5: only its own half second is walked back.
     assert clock.now() - start == pytest.approx(4.0, abs=0.35)
+
+
+# Blue HQ, missed (andrew, Dec 29, 5:04 PM): the trip took as long as it should, and he
+# stood in Blue Flower, tiles off. No log said that he paused or used another window.
+def _walked(game, clock, away=(0.0, 0.0)):
+    """Where Bucko Bee's way takes him, in tiles from where he lands, with another
+    window in front from ``away[0]`` to ``away[1]`` s after the cannon."""
+    start, at, last = clock.t, [0.0, 0.0], [clock.t]
+
+    def front():
+        return not away[0] <= clock.t - start < away[1]
+
+    def sleep(seconds, real=clock.sleep):
+        keys = game.inp.held if front() else ()
+        x, z = ("d" in keys) - ("a" in keys), ("w" in keys) - ("s" in keys)
+        far = seconds * 8.0 / (np.hypot(x, z) or 1.0)
+        if clock.t - start > 6.2:               # till then he flies
+            at[0] += x * far
+            at[1] += z * far
+        last[0] = clock.t
+        real(seconds)
+
+    game.control._sleeper = sleep
+    game.screen.is_foreground = front
+    game.go_to_cannon = lambda: None
+    game.mover.speed = lambda: 1.0              # any reader: routes always have one
+    game.mover.attend, game.mover.every = getattr(game, "wait_for_front", None), ROUTE_LOOK_GAP
+    route = game.routes.get("quest_bucko_bee_cannon")
+    route.steps = route.steps[1:]               # the ramp is before the flight
+    game._play(route)
+    return at
+
+
+def _bucko(make_game, clock, **way):
+    cfg = Config()
+    cfg.character.walkspeed = 32.0
+    return _walked(make_game(cfg, builtin_routes=True), clock, **way)
+
+
+@pytest.mark.parametrize("since, until", [(11.0, 12.0), (17.5, 19.0), (18.0, 28.0)])
+def test_another_window_in_front_doesnt_shorten_the_way_to_blue_hq(make_game, clock, since, until, caplog):
+    caplog.set_level(logging.INFO)
+    right = _bucko(make_game, clock)
+    there = _bucko(make_game, clock, away=(since, until))
+    assert there == pytest.approx(right, abs=0.4)       # tiles; the door is 5 wide
+    assert "Another window was in front of Roblox" in caplog.text
+
+
+def test_roblox_is_brought_back_when_the_other_window_stays(make_game, clock):
+    game = make_game()
+    front = [False]
+    game.screen.is_foreground = lambda: front[0]
+    game.screen.activate = lambda: front.__setitem__(0, True) or True
+    game.inp.keys_down(["w"])
+    began = clock.t
+    game.wait_for_front()
+    assert front[0] and 3.0 <= clock.t - began < 4.0 and game.inp.held == {"w"}
+    assert game.control.waited == pytest.approx(clock.t - began)
+
+
+def test_a_window_that_wont_give_way_doesnt_stop_the_walk(make_game, clock):
+    game = make_game()
+    game.screen.is_foreground = game.screen.activate = lambda: False
+    game.wait_for_front()
+    began = clock.t
+    game.wait_for_front()
+    assert clock.t == began and not game.away()
+
+
+@pytest.mark.parametrize("speed", [None, lambda: 1.0])
+def test_a_pause_doesnt_shorten_a_leg(speed):
+    control, inp = Control(), StampedInput()
+    control.on_pause = lambda paused: inp.suspend() if paused else inp.restore()
+    threading.Timer(0.2, control.pause).start()
+    threading.Timer(0.6, control.resume).start()
+    Mover(inp, control, 32.0, speed).hold(["w"], 0.8)
+    assert sum(held for _, held in inp.holds) == pytest.approx(0.8, abs=0.1)
+
+
+def test_a_missed_stop_says_how_the_way_went(make_game, clock, caplog):
+    from bssmacro.tasks import stops
+
+    caplog.set_level(logging.INFO)
+    cfg = Config()
+    cfg.character.walkspeed = 32.0
+    game = make_game(cfg, builtin_routes=True)
+    assert stops.arrive(game, "dispenser_ant pass dispenser", "ant pass dispenser", tries=1) == "missed"
+    assert "at walk speed 32, haste x1.00 to x1.00" in caplog.text and "stood waiting 0.0 s" in caplog.text

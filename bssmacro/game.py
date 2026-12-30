@@ -83,6 +83,7 @@ SPAWN_TO_HIVE = (
     (("a", 4), ("aw", 20)),
     (("aw", 12), ("a", 13), ("aw", 10)),
 )
+AWAY_SECONDS = 3.0          # s that another window may be in front before we take Roblox back
 ROUTE_LOOK_GAP = 0.01       # s between looks at our speed on a route; Natro never pauses
 CLAIM_TRIES = 4             # walks along the row for a free hive, as Natro does
 FIELD_CHECK_SECONDS = 1.5
@@ -152,6 +153,8 @@ class Game:
         self._bar = Glance(self.grab_buff_bar, self.control.now)    # for the speed reader
         self._glancing = False
         self._trail = Trail(self.grab_middle, self.control.now)     # of the last route played
+        self._way = ""                  # how that went, in words
+        self._cant_front = False        # Windows doesn't let us bring Roblox to the front
         self._hive_looks: list[tuple[float, np.ndarray]] = []   # of the last walk along the hives
         # How often to reset for the hive to show: a few times until it has shown
         # once, so a hive that doesn't look like one to us costs little.
@@ -264,6 +267,7 @@ class Game:
             return
         reader = self.mover.speed if isinstance(self.mover.speed, SpeedReader) else None
         own, every = reader.grab if reader else None, self.mover.every
+        self._cant_front, self.mover.attend = False, self.wait_for_front
         self._bar.fresh()
         self._glancing, self.mover.every = True, ROUTE_LOOK_GAP
         if reader:
@@ -272,7 +276,7 @@ class Game:
             with priority.above_normal():
                 yield
         finally:
-            self._glancing, self.mover.every = False, every
+            self._glancing, self.mover.every, self.mover.attend = False, every, None
             if reader:
                 reader.grab, reader.newest_only = own, False
 
@@ -328,6 +332,33 @@ class Game:
                       "window, then press %s.", self.cfg.hotkeys.start.upper())
             return False
         return True
+
+    def away(self) -> bool:
+        """Whether another window gets our keys (one that Windows lets us put behind Roblox)."""
+        return not self._cant_front and not self.screen.is_foreground()
+
+    def wait_for_front(self) -> None:
+        """Stand still while another window has the keyboard, then go on.
+
+        Roblox gets no key then, and a route that walks on by the clock ends short: a
+        click on another window for a second is 8 tiles. After AWAY_SECONDS we bring
+        Roblox back ourselves; nobody may be there to do it.
+        """
+        if not self.away():
+            return
+        held, since = sorted(self.inp.held), self.control.now()
+        paused = self.control.waited
+        self.inp.keys_up(held)
+        while not self.screen.is_foreground():
+            if self.control.now() - since >= AWAY_SECONDS:
+                self._cant_front = not self.focus_roblox()
+                break
+            self.control.sleep(0.05)
+        self.control.check()
+        self.inp.keys_down(held)
+        away = self.control.now() - since
+        self.control.waited = paused + away
+        log.info("Another window was in front of Roblox for %.1f s; stood still meanwhile.", away)
 
     def click_in_window(self, x: float, y: float) -> None:
         """Click a spot in the Roblox window, then put the mouse away again
@@ -536,8 +567,22 @@ class Game:
     def _play(self, route) -> None:
         # Pretend time has no use for a thread of its own (see ``_walking``).
         following = self._trail.following() if self.control.real_time else nullcontext()
-        with self._walking(), following:
-            self._play_walking(route)
+        self.mover.forget_way()
+        began, waited = self.control.now(), self.control.waited
+        try:
+            with self._walking(), following:
+                self._play_walking(route)
+        finally:
+            m = self.mover
+            self._way = (f"{self.control.now() - began:.1f} s from hive {self.cfg.reconnect.hive_slot} at walk "
+                         f"speed {m.walkspeed:g}, haste x{min(m.slowest, m.fastest or 1.0):.2f} to "
+                         f"x{m.fastest or 1.0:.2f}, looks at most {m.longest_gap:.2f} s apart, "
+                         f"stood waiting {self.control.waited - waited:.1f} s")
+
+    def note_the_way(self, name: str) -> None:
+        """After a miss: how the last route went, in the log and as pictures."""
+        log.info("The way there: %s.", self._way)
+        self._save_debug_frame(sheet_of(self._trail.looks), f"{name}_way")
 
     def _play_walking(self, route) -> None:
         """Natro's own routes are played exactly as Natro plays them (andrew,

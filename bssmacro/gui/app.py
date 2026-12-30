@@ -767,6 +767,9 @@ class App:
         paused = running and eng.control.paused
         game = getattr(eng, "game", None) if eng else None
         runtime = f" for {_hm(game.stats.runtime())}" if running and game else ""
+        # Lying over the game (live, Dec 28) it was taken for the field: he was "blocked" on
+        # all sides. Only while it plays, or nobody could take a picture of the window.
+        T.leave_out_of_pictures(self.window, running)
         self.light.put("warn" if paused else "good" if running else "muted",
                        running and not paused)
         self.state.setText(f"Paused{runtime and ', running' + runtime}" if paused

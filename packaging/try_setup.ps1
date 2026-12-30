@@ -95,7 +95,7 @@ try {
   $p = Start-Process $exe -PassThru
   $seen = $false
   $honey = 0
-  foreach ($i in 1..800) {
+  foreach ($i in 1..400) {
     $p.Refresh()
     if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') {
       $seen = $true

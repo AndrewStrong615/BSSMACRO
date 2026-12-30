@@ -22,6 +22,7 @@ class Control:
         self._running = threading.Event()
         self._running.set()
         self.on_pause = None   # callback(paused: bool), set by the engine
+        self.waited = 0.0      # s in all that we stood waiting, paused or for Roblox's window
 
     # ------------------------------------------------------------- state
     def now(self) -> float:
@@ -66,10 +67,14 @@ class Control:
         """Block while paused and raise if stopped."""
         if self._stop.is_set():
             raise StopRequested
+        if self._running.is_set():
+            return
+        since = self.now()
         while not self._running.is_set():
             self._running.wait(0.1)
             if self._stop.is_set():
                 raise StopRequested
+        self.waited += self.now() - since
 
     def sleep(self, seconds: float) -> None:
         """Sleep in small slices so pause and stop stay responsive.
