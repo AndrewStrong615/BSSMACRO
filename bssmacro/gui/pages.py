@@ -3,6 +3,7 @@ settings pages."""
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QRectF, QSize, Qt, QUrl
@@ -95,17 +96,26 @@ class HivePage(SettingsPage):
         self.hive = W.Segmented(app.cfg.ai.hive_color, [(c, c.title()) for c in HIVES], HIVES)
         self.hive.changed.connect(self._use)
         text = W.column(None, W.label("Color", "strong"), W.label(
-            "What most of your bees are. It sets which tokens to go for, when to go home and "
-            "which nectars to grow.", "small", wrap=True), gap=1)
+            "What most of your bees are. It sets which tokens to go for, how to move about, when "
+            "to go home and which nectars to grow.", "small", wrap=True), gap=1)
         line = W.row(card, gap=24, margins=(16, 14, 16, 14))
         line.addLayout(text, 1)
         line.addWidget(self.hive)
+        self.new = W.label("", "small", wrap=True)
         self.scroll.box.insertWidget(0, card)
-        self.scroll.box.insertSpacing(1, 8)
+        self.scroll.box.insertWidget(1, self.new)
+        self.scroll.box.insertSpacing(2, 8)
+        self._tell()
 
     def _use(self, *_) -> None:
         if not self.app.use_hive(self.hive.value()):
             self.hive.set_value(self.app.cfg.ai.hive_color)
+        self._tell()
+
+    def _tell(self) -> None:
+        note = experimental.HIVES.get(self.app.cfg.ai.hive_color, "")
+        self.new.setText(note)
+        self.new.setVisible(bool(note))
 
 
 # -------------------------------------------------- pages that lead to others
@@ -199,6 +209,7 @@ class SetupPage(Page):
             (o, option(o)) for o in constants.SPRINKLER_COUNTS])
         self.slot = W.whole_numbers(W.Entry(str(cfg.gather.sprinkler_slot), 90), 1, 7)
         self.fields = [f.name for f in cfg.gather.fields]
+        self.suggested = cfg.ai.hive_color      # the color those fields are for
         self.scrolling(760)
         self.inside = self.scroll.box
         self.scroll.widget().layout().setContentsMargins(40, 54, 40, 24)
@@ -258,6 +269,9 @@ class SetupPage(Page):
             tiles.append(tile)
         self.hives = tiles
         self.inside.addWidget(W.TileGrid(tiles, 150, 10))
+        self.new = W.label("", "small", wrap=True)
+        self.inside.addWidget(self.new)
+        self._pick_hive(self.colour)
         self._ask(("How many bees do you have?", "Some fields only open up with enough bees.",
                    self.bees))
 
@@ -265,6 +279,8 @@ class SetupPage(Page):
         self.colour = colour
         for tile in self.hives:
             tile.put(tile.colour == colour)
+        self.new.setText(experimental.HIVES.get(colour, ""))
+        self.new.setVisible(colour in experimental.HIVES)
 
     def _you(self) -> None:
         self._say("How fast do you walk?", "The macro times every path from your walk speed, so "
@@ -278,10 +294,19 @@ class SetupPage(Page):
         self._say("Where should it gather?", "Pick one or more. It takes one field per trip, in "
                   "the order you pick them.")
         bees = int(self.bees.text() or 0)
+        if self.colour != self.suggested:       # start from the fields of the color just picked
+            self.suggested = self.colour
+            trial = copy.deepcopy(self.app.cfg)
+            trial.character.hive_bees = bees
+            trial.gather.fields[:] = [FieldSlot(name=n) for n in self.fields]
+            trial.use_hive(self.colour)
+            self.fields = [f.name for f in trial.gather.fields]
         open_now = [n for n, f in constants.FIELDS.items() if f["zone"] <= bees]
         self.fields = [n for n in self.fields if n in open_now]
-        # Those of your own color first, then the ones that take the most bees.
-        open_now.sort(key=lambda n: (constants.FIELDS[n]["color"] != self.colour,
+        # Those of your own color first, then the ones that take the most bees. For a mixed
+        # hive blue ones make the most honey (Earlygame guide 101, for hives still mixed).
+        own = "blue" if self.colour == "mixed" else self.colour
+        open_now.sort(key=lambda n: (constants.FIELDS[n]["color"] != own,
                                      -constants.FIELDS[n]["zone"], n))
         tiles = [FieldTile(n, n in self.fields) for n in open_now]
         for tile in tiles:
@@ -348,9 +373,9 @@ class SetupPage(Page):
 
     def _keep(self) -> None:
         cfg = self.app.cfg
+        cfg.character.hive_bees = int(self.bees.text())     # first: it says which fields are open
         if self.colour != cfg.ai.hive_color or self.app.fresh:
             cfg.use_hive(self.colour)
-        cfg.character.hive_bees = int(self.bees.text())
         cfg.character.walkspeed = float(self.speed.text())
         cfg.gather.sprinkler = self.sprinkler.value()
         cfg.gather.sprinkler_slot = int(self.slot.text())

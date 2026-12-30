@@ -171,6 +171,7 @@ class Game:
         self.at_hive = False
         self.current_field: str | None = None
         self.last_convert = self.last_balloon = self.control.now()
+        self.makes_balloons = False         # an Inflate Balloons token showed: see tasks/roam.py
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
         self._honey_seen: list[int] = []    # honey read while the balloon converted
         # Set by the scheduler: returns True when a higher-priority task

@@ -82,8 +82,17 @@ NECTAR_PRESETS: dict[str, tuple[dict[str, int], tuple[str, ...]]] = {
 # one ends a trip first. On a white hive (Pineapple, live, Dec 24) leaving at 80
 # made more honey than staying with a full bag. Blue ones fill balloons too:
 # Natro has 95% and 10 minutes for Pine Tree, Revolution's blue setup 98 and 10.
-BAG_LIMIT = {"blue": 95}
+# Red ones turn pollen into honey on the field: Revolution's red setup has 95 and 10.
+BAG_LIMIT = {"blue": 95, "red": 95}
 OTHER_BAG_LIMIT = 80
+
+# Where a hive of that colour gathers, the best first: the one that's open to it is
+# picked if it gathers in none of its own colour yet. The first ones are Revolution's
+# (docs, Set up AI Gather, Dec 2026); Rose and Strawberry come next in red hive
+# guides. White and mixed hives have no such list, so theirs stay as they are.
+HOME_FIELDS = {"blue": ("pine tree", "bamboo", "blue flower"),
+               "red": ("pepper", "rose", "strawberry", "mushroom")}
+HOME_MINUTES = 10.0
 
 
 def nectar_goals(hive: str) -> list["NectarGoal"]:
@@ -151,7 +160,8 @@ class AIGatherSettings:
     blooms: bool = True
     lobs: bool = True
     # On a blue hive: gather near the balloons that float over the field. Most of
-    # its honey is pollen they took in from the flowers round them.
+    # its honey is pollen they took in from the flowers round them. On a mixed one
+    # too, half as much, once it has shown that it makes them.
     balloons: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
@@ -599,7 +609,7 @@ class Config:
 
     def use_hive(self, colour: str) -> None:
         """Set everything that depends on the hive's colour. Fields are only
-        changed for a blue hive that gathers in no blue one: to Pine Tree."""
+        changed for a blue or red hive that gathers in none of its colour."""
         self.ai.hive_color = colour
         self.convert.max_backpack = BAG_LIMIT.get(colour, OTHER_BAG_LIMIT)
         if colour in NECTAR_PRESETS:
@@ -608,12 +618,14 @@ class Config:
             self.planters.allowed_fields = {f: f in allowed for f in FIELD_PLANTERS}
         if colour == "blue":
             self.convert.convert_balloon = True
-            if not any(constants.FIELDS.get(f.name, {}).get("color") == "blue"
+        if colour in HOME_FIELDS:
+            if not any(constants.FIELDS.get(f.name, {}).get("color") == colour
                        for f in self.gather.fields):
-                self.gather.fields[:] = [FieldSlot()]
+                self.gather.fields[:] = [FieldSlot(name=next(
+                    n for n in HOME_FIELDS[colour] if constants.is_open(n, self.character.hive_bees)))]
             for f in self.gather.fields:
-                if f.name == "pine tree":
-                    f.gather_minutes, f.max_backpack = 10.0, 95
+                if f.name == HOME_FIELDS[colour][0]:
+                    f.gather_minutes, f.max_backpack = HOME_MINUTES, BAG_LIMIT[colour]
 
     # ----------------------------------------------------------------- io
     def to_dict(self) -> dict[str, Any]:

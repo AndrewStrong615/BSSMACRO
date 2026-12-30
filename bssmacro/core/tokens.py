@@ -376,7 +376,11 @@ def create_detector(model_path: str, hive_color: str, use_coins: bool = True) ->
 # walks through bubble clusters. What comes first is the same for all of them:
 # Target Practice, then Token Links (andrew, Dec 23), see AIGatherSettings.
 HIVE_PRIORITY: dict[str, dict[str, int]] = {
-    "red": {"red boost": 100, "coconut": 90, "flame": 70, "bubble": 20},
+    # "generic" is on red what it is on blue: every token we have no name for, here
+    # Inferno and Flame Fuel (flames), Red Pulse, Mark Surge, Rage and the like, which
+    # a red hive lives on (wiki, Ability Tokens, Dec 2026). At the 10 it has by itself
+    # they came after every treat.
+    "red": {"red boost": 100, "coconut": 90, "flame": 70, "bubble": 20, "generic": 60},
     # "generic" is every token the finder has no name for: on a blue hive mostly
     # Inflate Balloons, Summon Frog and Blue Pulse, which fill the balloons and
     # make bubbles. Boosters pick up every one of the first (bssmeta.org, Dec 2026).
@@ -386,7 +390,10 @@ HIVE_PRIORITY: dict[str, dict[str, int]] = {
     "blue": {"inflate balloons": 130, "blue boost": 100, "coconut": 90, "bubble": 80, "flame": 20,
              "generic": 60},
     "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
-    "mixed": {"coconut": 90, "bubble": 50, "flame": 45},
+    # A mixed hive has some of both, so all of the above count, none as much as at home.
+    # Not "generic": at 50 it took fewer tokens, not more (37 a minute against 42, simulator).
+    "mixed": {"red boost": 100, "blue boost": 100, "coconut": 90, "inflate balloons": 90,
+              "bubble": 50, "flame": 50},
 }
 
 

@@ -30,6 +30,12 @@ PAGES = {
     "vichop": "It joins servers and looks for the bee in Roblox, but hasn't met one yet. Stay near "
               "for its first run.",
 }
+# Hive colors, with what to say beside them.
+HIVES = {
+    "red": "Red hives are tested offline, but not tried in Roblox yet. Stay near for the first run.",
+    "mixed": "Mixed hives are tested offline, but not tried in Roblox yet. Stay near for the first "
+             "run. Your fields and nectars stay as they are.",
+}
 # Single settings, as "Class.name" or "Class.name.key" for one of a set of switches.
 SETTINGS = {
     "CollectSettings.dispensers.glue dispenser",
@@ -62,7 +68,8 @@ def switched_on(cfg: Config) -> list[str]:
         ("Blender", any(s.item != "none" for s in c.blender)),
         ("Wind Shrine", any(s.item != "none" for s in c.wind_shrine)),
         ("Sticker Printer", c.sticker_printer != "off"),
-        ("Sticker Stack", c.sticker_stack != "off")) if on]
+        ("Sticker Stack", c.sticker_stack != "off"),
+        (f"{nice(cfg.ai.hive_color)} hive", cfg.ai.hive_color in HIVES)) if on]
     if c.beesmas_time != "off" and any(c.beesmas.values()):
         out.append("Beesmas stops")
     parts = [c, cfg.quests, cfg.discord]

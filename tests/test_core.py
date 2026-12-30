@@ -305,6 +305,49 @@ def test_one_choice_sets_everything_for_a_blue_hive():
     assert not cfg.validate()
 
 
+@pytest.mark.parametrize("bees, field", [(50, "pepper"), (35, "pepper"), (30, "rose"), (10, "strawberry"),
+                                         (3, "mushroom")])
+def test_a_red_hive_gets_the_best_red_field_it_can_enter(bees, field):
+    cfg = Config()
+    cfg.character.hive_bees = bees
+    cfg.use_hive("red")
+    (slot,) = cfg.gather.fields
+    assert slot.name == field and slot.max_backpack == 95 and not cfg.validate()
+    assert slot.gather_minutes == (10 if field == "pepper" else 15)
+    assert cfg.convert.max_backpack == 95 and cfg.planters.goals[0].nectar == "invigorating"
+    cfg.gather.fields[0].name = "mushroom"
+    cfg.use_hive("red")
+    assert cfg.gather.fields[0].name == "mushroom"      # red already: kept
+
+
+def test_a_mixed_hive_keeps_its_fields_and_nectars():
+    cfg = Config()
+    before = Config().to_dict()
+    cfg.use_hive("mixed")
+    after = cfg.to_dict()
+    assert after["ai"].pop("hive_color") == "mixed" and before["ai"].pop("hive_color") == "blue"
+    assert after["convert"].pop("max_backpack") == 80 and before["convert"].pop("max_backpack") == 95
+    assert after == before
+
+
+def test_nothing_changed_for_a_blue_hive():
+    """andrew plays one: what the other colours got must not touch his."""
+    from bssmacro.core.tokens import priorities_for
+    from bssmacro.tasks.roam import Roamer
+
+    cfg = Config()
+    was = cfg.to_dict()
+    cfg.use_hive("blue")
+    now = cfg.to_dict()
+    assert now["gather"]["fields"][0].pop("gather_minutes") == 10
+    was["gather"]["fields"][0].pop("gather_minutes")
+    assert now == was
+    prio = priorities_for(cfg.ai)
+    assert {k: prio[k] for k in ("inflate balloons", "blue boost", "bubble", "flame", "generic")} == {
+        "inflate balloons": 130, "blue boost": 100, "bubble": 80, "flame": 20, "generic": 60}
+    assert Roamer.BY_BALLOONS["blue"] == 1 and "blue" not in Roamer.IN_THE_MIDDLE
+
+
 def _live_topbar(w=2560, h=1529):
     """The top of andrew's real window: Roblox bar, then an empty meter."""
     f = np.full((h, w, 3), 90, dtype=np.uint8)
