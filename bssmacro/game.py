@@ -49,6 +49,7 @@ from .state import State
 from .stats import Stats
 from .tasks.fieldboost import FieldBoost
 from .tasks.system import use_due_items
+from .team import Team, same_link
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
@@ -176,6 +177,11 @@ class Game:
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
         self.field_boost = FieldBoost(self)
+        self.team = Team(self.cfg)      # the player's other accounts (the engine has the real one)
+        self.team.game = self
+        self._instance: str | None = None       # the public server we joined by its id
+        self._public = False                    # we asked for any public one
+        self._roblox_log = RobloxLog()
         self.better_walkspeed: float | None = None  # fits the walks better than the setting; see _doubt_walkspeed
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
@@ -1255,12 +1261,33 @@ class Game:
             log.warning("The private server didn't let us in %d or more times in a row: joining a "
                         "public one.", self.PRIVATE_TRIES)
             code = None
+        self._instance, self._public = instance_id, not (instance_id or code)
         if instance_id:
             return (f"roblox://experiences/start?placeId={constants.PLACE_ID}"
                     f"&gameInstanceId={instance_id}")
         if code:
             return f"roblox://placeID={constants.PLACE_ID}&linkCode={code}"
         return f"roblox://placeID={constants.PLACE_ID}"
+
+    def private_code(self) -> str | None:
+        return private_link_code(self.cfg.reconnect.private_server_link)
+
+    def server(self) -> dict | None:
+        """The server we're on, as a card says it (team.py): a public one by its id; the
+        private one, which nobody gets into by that, by what stands for its link."""
+        if self._instance:
+            return {"id": self._instance}
+        code = self.private_code()
+        if code and not self._public:
+            return {"link": same_link(code)}
+        found = self._roblox_log.server()
+        return {"id": found} if found else None
+
+    def boost(self) -> tuple[str | None, float]:
+        """The field that's boosted, if we know of one, and for how many seconds."""
+        left = self.boost_until - self.control.now()
+        return (self.boosted_field, left) if self.boosted_field and left > 0 \
+            else self.field_boost.left()
 
     def rejoin(self, instance_id: str | None = None, load_seconds: float = 35) -> bool:
         """Close Roblox, join again, wait for the game, and claim a hive.
@@ -1617,6 +1644,41 @@ def roblox_command(url: str) -> list[str] | None:
     if not any("%1" in part for part in parts):
         parts.append("%1")
     return [part.replace("%1", url) for part in parts]
+
+
+class RobloxLog:
+    """Which server Roblox says it joined last, in the log it writes. Bloxstrap goes by the
+    same line."""
+
+    EVERY = 10.0                    # s between looks
+    JOINED = re.compile(rb"! Joining game '([0-9a-f\-]{36})'")
+
+    def __init__(self, folder: Path | None = None):
+        self.folder = folder or (
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Roblox" / "logs" if sys.platform == "win32"
+            else Path.home() / "Library" / "Logs" / "Roblox")
+        self._looked, self._found = float("-inf"), None
+        self._file, self._read = None, 0
+
+    def server(self) -> str | None:
+        if time.monotonic() - self._looked >= self.EVERY:
+            self._looked = time.monotonic()
+            try:
+                self._look()
+            except (OSError, ValueError) as exc:    # none written yet, or it's just being changed
+                log.debug("Couldn't read Roblox's log: %s", exc)
+        return self._found
+
+    def _look(self) -> None:
+        newest = max(self.folder.glob("*.log"), key=lambda p: p.stat().st_mtime)
+        if newest != self._file:
+            self._file, self._read, self._found = newest, 0, None
+        with newest.open("rb") as f:
+            f.seek(max(0, self._read - 100))        # the line may have been half written
+            text = f.read()
+            self._read = f.tell()
+        if joined := self.JOINED.findall(text):
+            self._found = joined[-1].decode()
 
 
 def private_link_code(link: str) -> str | None:

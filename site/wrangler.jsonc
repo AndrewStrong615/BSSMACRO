@@ -1,5 +1,5 @@
 {
-  // The small website behind "Watch from anywhere". How to put it online: docs/WATCH.md
+  // The small website behind "Watch from anywhere", and where helper accounts can meet. How to put it online: docs/WATCH.md
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "honeywise-tracker", // "honeywise" is the download page
   "main": "src/index.js",
@@ -8,6 +8,6 @@
     "directory": "../bssmacro/web", // the same page the macro shows on the PC itself
     "run_worker_first": ["/api/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "RELAYS", "class_name": "Relay" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Relay"] }]
 }

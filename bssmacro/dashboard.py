@@ -11,12 +11,12 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .relay import own_ip
 from .watch import picture
 
 log = logging.getLogger(__name__)
@@ -25,16 +25,6 @@ WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
          ".jpg": "image/jpeg"}
-
-
-def _own_ip() -> str:
-    """This PC's address on the Wi-Fi. Nothing is sent: it only asks which way out it'd take."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try:
-            s.connect(("192.0.2.1", 9))
-            return s.getsockname()[0]
-        except OSError:
-            return "localhost"
 
 
 class Dashboard:
@@ -92,7 +82,7 @@ class Dashboard:
 
     def address(self, phone: bool = False) -> str:
         """Where to open the page, on this PC or on a phone on the same Wi-Fi."""
-        host = _own_ip() if phone else "localhost"
+        host = own_ip() if phone else "localhost"
         return f"http://{host}:{self.port}/" + (f"?key={self.key}" if self.key else "")
 
     def close(self) -> None:

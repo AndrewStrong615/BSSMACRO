@@ -18,7 +18,16 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QWidget
 
 from .. import constants, experimental
-from ..config import AI_STYLES, BUG_FIELDS, HOTBAR_WHEN, STICKER_STACK
+from ..config import (
+    AI_STYLES,
+    BUG_FIELDS,
+    HOP_ROLES,
+    HOTBAR_WHEN,
+    RELAY_MODES,
+    ROBO_ORDERS,
+    STICKER_STACK,
+    TEAM_ROLES,
+)
 from ..words import nice
 from . import theme as T
 from . import widgets as W
@@ -40,6 +49,14 @@ CHOICES: dict[str, list[str]] = {
     "sticker_stack": list(STICKER_STACK),
     "beesmas_time": ["auto", "on", "off"],
     "backend": ["auto", "mss", "pil"],
+    "VicHopSettings.role": list(HOP_ROLES),
+    "MondoHopSettings.role": list(HOP_ROLES),
+    "TadSyncSettings.role": list(TEAM_ROLES),
+    "RoboBearSettings.role": list(TEAM_ROLES),
+    "RoboBearSettings.order": list(ROBO_ORDERS),
+    "RelaySettings.mode": list(RELAY_MODES),
+    **{f"RoboBearSettings.{c}_field": sorted(constants.FIELDS)
+       for c in ("any", "white", "red", "blue")},
 }
 # The same for settings that take any number of them.
 MANY: dict[str, list[str]] = {
@@ -50,9 +67,37 @@ MANY: dict[str, list[str]] = {
     "tune_styles": list(AI_STYLES),
     "bug_skip": list(BUG_FIELDS),
     "boost_fields": sorted(constants.FIELDS),
+    "glitter_fields": sorted(constants.FIELDS),
 }
 
 LABELS = {
+    "RelaySettings.mode": "How to connect",
+    "RelaySettings.name": "This account's name",
+    "RelaySettings.code": "Code",
+    "RelaySettings.address": "The hosting account's address",
+    "RelaySettings.site": "Your website",
+    "VicHopSettings.role": "This account is",
+    "MondoHopSettings.role": "This account is",
+    "TadSyncSettings.role": "This account is",
+    "RoboBearSettings.role": "This account is",
+    "TadSyncSettings.enabled": "Use Tad Sync",
+    "RoboBearSettings.enabled": "Use Robo Bear helpers",
+    "RoboBearSettings.order": "Which fields first",
+    "any_field": "For any pollen, or goo",
+    "white_field": "For white pollen",
+    "red_field": "For red pollen",
+    "blue_field": "For blue pollen",
+    "glitter_before": "Use it before the end by",
+    "glitter_extend": "Extend boosts with Glitter",
+    "glitter_fields": "Only in these fields",
+    "glitter_stay": "Stay in the field for it",
+    "helper_1": "Move helper 1 on",
+    "helper_2": "Move helper 2 on",
+    "helper_3": "Move helper 3 on",
+    "helpers_per_field": "Helpers in one field at most",
+    "hop_meanwhile": "Hop servers meanwhile",
+    "reset_to_field": "Change fields by a reset",
+    "threshold": "On to the next field at",
     "auto_tune": "Learn the best style per field",
     "amulet_popup": "Amulet popups",
     "ant_challenge": "Ant Challenge",
@@ -183,6 +228,27 @@ LABELS = {
 }
 # Where the comment in config.py says too little, or is written for programmers.
 HELP = {
+    "mode": "One account hosts, the others join it. With accounts on different networks, meet at "
+            "a website of your own.",
+    "code": "The same on all your accounts. Keep it to yourself: whoever has it can join.",
+    "address": "To join it. The page of the hosting account shows it.",
+    "hop_meanwhile": "As the main account. Off does everything else until a searcher finds a bee.",
+    "glitter_before": "Seconds before the boost is over.",
+    "glitter_extend": "As the main account, in a field that a field booster picked. The hotbar slot "
+                      "and the most a day are on the page Auto Field Boost.",
+    "glitter_fields": "",
+    "glitter_stay": "Doesn't go home in the last minute before.",
+    "helper_1": "To the field picked as its next, under Helper accounts.",
+    "helper_2": "",
+    "helper_3": "",
+    "helpers_per_field": "",
+    "order": "Hard fields are those that need more bees. By hand, you send them yourself.",
+    "any_field": "Only while no quest asks for a field or color.",
+    "white_field": "",
+    "red_field": "",
+    "blue_field": "",
+    "reset_to_field": "As a helper. Faster, but the pollen in its bag is lost.",
+    "threshold": "How far the quest is by then.",
     "amulet_popup": "Keep the one you have, or leave the popup for you.",
     "auto_tune": "Compares the AI's styles on your fields, by the honey they make.",
     "backend": "Auto is right unless the macro can't see the game.",
@@ -286,6 +352,7 @@ HELP = {
     "webhook_url": "From your channel's settings in Discord, under Integrations.",
 }
 UNITS = {
+    "threshold": "%", "glitter_before": "s",
     "gather_minutes": "min", "boost_minutes": "min", "mondo_window_minutes": "min past",
     "loot_seconds": "s", "bug_kill_seconds": "s", "record_every": "s", "balloon_wait": "s",
     "convert_timeout": "s",
@@ -310,7 +377,8 @@ HINTS = {"webhook_url": "https://discord.com/api/webhooks/…", "model_path": "B
 
 ADVANCED = "More options"
 # Groups that start folded away: few people need them, and a page is easier without.
-FOLDED = {ADVANCED, "From anywhere", "Token order", "Hop style", "Control it from Discord",
+TEAM = "More than one account"
+FOLDED = {ADVANCED, TEAM, "Fields for each color", "From anywhere", "Token order", "Hop style", "Control it from Discord",
           "Pictures for the token model"}
 # The settings of a class in groups: (title, a line under it, names), and the page
 # that has them (see app.PAGES) where a class is spread over more than one.
@@ -379,6 +447,7 @@ GROUPS: dict[str, list[tuple]] = {
     "MondoHopSettings": [
         ("", "In the first 14 minutes of every hour. It leaves your server, and goes back to "
          "your private one after, if you have one.", ["enabled"]),
+        (TEAM, "Searchers begin the fights, the main account joins them for the loot", ["role"]),
         (ADVANCED, "", ["loot_seconds", "hop_timeout_seconds"])],
     "ServerHopSettings": [
         ("", "Pauses the macro once it's there, for you to play. Resume to hop on. Nothing else "
@@ -387,7 +456,22 @@ GROUPS: dict[str, list[tuple]] = {
     "VicHopSettings": [
         ("", "The first hunt downloads Fuzzy Macro's bee detector, 11 MB.",
          ["enabled", "fields"]),
+        (TEAM, "Searchers find the bee, the main account kills it", ["role", "hop_meanwhile"]),
         (ADVANCED, "", ["every_minutes", "max_servers", "hop_timeout_seconds"])],
+    "RelaySettings": [
+        ("", "", ["mode", "name", "code", "address", "site"]),
+        (ADVANCED, "", ["port"])],
+    "TadSyncSettings": [
+        ("", "Once the main account gets a field boosted, its helpers gather there too, on the "
+         "same server.", ["enabled", "role", "reset_to_field"]),
+        ("Glitter", "Uses your Glitter, so it's off until you switch it on.",
+         ["glitter_extend", "glitter_before", "glitter_stay", "glitter_fields"])],
+    "RoboBearSettings": [
+        ("", "You play the challenge yourself on the main account, with its quests pinned. The "
+         "macro only looks at them there, and never presses a key.",
+         ["enabled", "role", "order", "threshold", "helpers_per_field", "reset_to_field"]),
+        ("Fields for each color", "For quests that don't name a field",
+         ["any_field", "white_field", "red_field", "blue_field"])],
     "ReconnectSettings": [
         ("", "", ["enabled", "private_server_link", "fallback_public"]),
         (ADVANCED, "", ["scheduled_restart_hours", "check_seconds", "hive_slot"])],
@@ -402,7 +486,9 @@ GROUPS: dict[str, list[tuple]] = {
          ["site", "remote", "remote_picture"]),
         (ADVANCED, "", ["port"])],
     "HotkeySettings": [("", "Click one to change it, then restart Honeywise Macro.",
-                        ["start", "pause", "stop"])],
+                        ["start", "pause", "stop"]),
+                       (TEAM, "Send a helper account to its next field",
+                        ["helper_1", "helper_2", "helper_3"])],
     "CharacterSettings": [
         ("You", "", ["walkspeed", "hive_bees"], "hive"),
         ("", "", ["move_method", "haste_compensation", "amulet_popup"], "travel"),
@@ -608,7 +694,7 @@ class Form:
             self.getters.append(lambda: setattr(obj, name, w.value()))
             return w
         if type(obj).__name__ == "HotkeySettings":
-            w = W.KeyPicker(value)
+            w = W.KeyPicker(value, name.startswith("helper_"))
             w.changed.connect(self.on_change)
             self.getters.append(lambda: setattr(obj, name, w.value()))
             return w
