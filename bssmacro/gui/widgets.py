@@ -868,9 +868,9 @@ class KeyPicker(Press):
 
     changed = Signal(str)
 
-    def __init__(self, value: str):
+    def __init__(self, value: str, optional: bool = False):
         super().__init__()
-        self._value, self.listening = str(value), False
+        self._value, self.listening, self.optional = str(value), False, optional
         self.setFixedSize(130, 34)
         self.clicked.connect(self._listen)
 
@@ -891,7 +891,9 @@ class KeyPicker(Press):
             name = QKeySequence(key).toString().lower()
         if key == Qt.Key.Key_Escape or name:
             self.listening = False
-            if name and name != self._value:
+            if not name and self.optional:
+                name = ""                   # Esc takes the key away
+            if name is not None and name != self._value:
                 self._value = name
                 self.changed.emit(name)
             self.update()
@@ -909,7 +911,8 @@ class KeyPicker(Press):
         p.setFont(T.font(13, 600))
         p.setPen(QColor(c.accent if on else c.text))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                   "Press a key…" if on else self._value.replace("_", " ").upper())
+                   ("Esc for none" if self.optional else "Press a key…") if on
+                   else self._value.replace("_", " ").upper() or "None")
         _focus_ring(p, self, 8)
 
 

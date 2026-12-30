@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 from .. import __version__, constants, experimental
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, OTHERS, Quest, switched_off
+from ..relay import new_code, own_ip
+from ..team import MAIN
 from ..words import doing as _doing
 from ..words import nice
 from . import help as helping
@@ -66,7 +68,7 @@ class SettingsPage(Page):
 
     def __init__(self, app, key: str, spec: Spec):
         super().__init__(app)
-        self.title, self.subtitle = spec.title, spec.about
+        self.title, self.subtitle, self.attrs = spec.title, spec.about, spec.attrs
         box = self.scrolling()
         if key in experimental.PAGES:
             notice = W.frame()
@@ -554,6 +556,122 @@ class LivePage(SettingsPage):
             self._sender.keys.renew()
             self._sender.wake()
             self.app.toast.put("Copy your new link")
+
+
+class HelperRow(QWidget):
+    """Another account: what it is and does and, on the main one, where to send it."""
+
+    FIELDS = [("", "Its own choice"), *((f, nice(f)) for f in sorted(constants.FIELDS))]
+
+    def __init__(self, page: TeamPage, name: str, nth: int | None):
+        super().__init__()
+        self.dot = W.Dot("good")
+        self.about = W.label("", "small", wrap=True)
+        text = W.column(None, W.label(name if nth is None else f"{nth + 1}. {name}", "strong"),
+                        self.about, gap=1)
+        line = W.row(self, self.dot, gap=12, margins=(16, 10, 16, 10))
+        line.addLayout(text, 1)
+        self.now: W.Select | None = None
+        if nth is None:
+            return
+        self.now, after = W.Select("", self.FIELDS, 160), W.Select("", [
+            ("", "None"), *self.FIELDS[1:]], 150)
+        self.now.setAccessibleName(f"{name}'s field")
+        after.setAccessibleName(f"{name}'s next field")
+        after.set_value(page.team.orders.get(name, {}).get("next", ""))
+        self.now.changed.connect(lambda field: page.team.send(name, field))
+        after.changed.connect(lambda field: page.team.tell(name, next=field))
+        for title, w in (("Now", self.now), ("Next", after)):
+            line.addLayout(W.column(None, W.label(title, "small"), w, gap=3))
+        line.addWidget(W.Button("", lambda: page.team.reset(name), "ghost", "refresh-cw", small=True,
+                                tip="Reset its character"))
+
+
+class TeamPage(SettingsPage):
+    """The settings of working together, under who's connected."""
+
+    def __init__(self, app, key: str, spec: Spec):
+        super().__init__(app, key, spec)
+        self.dot, self.state = W.Dot(), W.label("", "soft", wrap=True)
+        self.copy = W.Button("Copy the address and code", self._copy, icon="copy", small=True)
+        head = W.row(None, self.dot, gap=12, margins=(16, 14, 16, 14))
+        head.addWidget(self.state, 1)
+        head.addWidget(self.copy)
+        self.rows: dict[str, HelperRow] = {}
+        self.list = QWidget()
+        self.lines = W.column(self.list)
+        card = W.frame()
+        W.column(card, head, self.list)
+        self.scroll.box.insertWidget(0, card)
+        self.scroll.box.insertSpacing(1, 16)
+        self._drawn = None
+        if key == "team":
+            self.code = self.form.rows["code"].findChild(W.Entry)
+            self.form.rows["mode"].findChild(W.Segmented).changed.connect(self._mode)
+            W.add(self.form.rows["code"].layout(), W.Button("New code", self._new_code, "ghost",
+                                                            small=True))
+
+    @property
+    def team(self):
+        return getattr(self.app.engine, "team", None)
+
+    def _mode(self, mode: str) -> None:
+        if mode == "host" and not self.code.value().strip():
+            self._new_code()
+
+    def _new_code(self) -> None:
+        self.code.set_value(new_code())
+        self.app.mark_dirty()
+
+    def _copy(self) -> None:
+        r = self.app.cfg.relay
+        QGuiApplication.clipboard().setText(f"{self._address()}  {r.code}")
+        self.app.toast.put("Copied")
+
+    def _address(self) -> str:
+        r = self.app.cfg.relay
+        return r.site if r.mode == "website" else f"{own_ip()}:{r.port}"
+
+    def refresh(self) -> None:
+        team, r = self.team, self.app.cfg.relay
+        line = team.relay if team is not None else None
+        people = team.people() if team is not None else []
+        good = line is not None and line.connected and not line.problem
+        self.dot.put("good" if good else "muted" if line is None else "warn")
+        self.copy.setVisible(good and r.mode != "join")
+        where = f" The others join at {self._address()}, with the code." if r.mode == "host" else ""
+        self.state.setText(
+            "Not connected. " + ("Pick how to connect below." if "relay" in self.attrs
+                                 else "Set that up under Helper accounts.") if line is None
+            else line.problem if line.problem else "Connecting…" if not good
+            else (f"{len(people)} other account{'s' * (len(people) > 1)} connected." if people
+                  else "Connected, but none of your other accounts is yet.") + where)
+        self._draw(team, people)
+
+    def _draw(self, team, people) -> None:
+        leads = team is not None and MAIN in (team.role("tad sync"), team.role("robo bear"))
+        helpers = [p.name for p in team.helpers()] if leads else []
+        drawn = [(p.name, helpers.index(p.name) if p.name in helpers else None) for p in people]
+        if drawn != self._drawn:
+            self._drawn = drawn
+            W.clear(self.lines)
+            self.rows = {name: HelperRow(self, name, nth) for name, nth in drawn}
+            for row in self.rows.values():
+                self.lines.addLayout(W.row(None, W.line(), margins=(16, 0, 16, 0)))
+                self.lines.addWidget(row)
+        by_hand = self.app.cfg.robo_bear.order == "by hand" or not team or not team.role("robo bear")
+        for p in people:
+            row, card = self.rows[p.name], p.card
+            running = bool(card.get("running"))
+            row.dot.put("good" if running else "muted")
+            roles = card.get("roles") if isinstance(card.get("roles"), dict) else {}
+            jobs = [f"{role} for {str(job).title()}" for job, role in roles.items()]
+            jobs[:1] = [job[:1].upper() + job[1:] for job in jobs[:1]]
+            row.about.setText(", ".join(jobs) + ". " * bool(jobs)
+                              + (str(card.get("doing", "")) if running else "Not running"))
+            if row.now is not None:
+                row.now.set_value(team.orders.get(p.name, {}).get("field", ""))
+                row.now.setEnabled(by_hand)
 
 
 # --------------------------------------------------------------------- home
@@ -1163,6 +1281,10 @@ def switched_on(cfg: Config) -> dict[str, str]:
     out["vichop"] = "On" if cfg.vichop.enabled else ""
     out["mondohop"] = "On" if cfg.mondo_hop.enabled else ""
     out["serverhop"] = "On" if cfg.server_hop.enabled else ""
+    out["team"] = {"host": "Hosting", "join": "Joining", "website": "On your website"}.get(
+        cfg.relay.mode, "")
+    out["tadsync"] = cfg.tad_sync.role.title() if cfg.tad_sync.enabled else ""
+    out["robobear"] = cfg.robo_bear.role.title() if cfg.robo_bear.enabled else ""
     slots = [s.name or f"Slot {s.slot}" for s in cfg.hotbar if s.enabled]
     out["hotbar"] = few(slots)
     out["reconnect"] = "On" if cfg.reconnect.enabled else ""

@@ -21,7 +21,7 @@ from .config import PRESET_DIR, Config
 log = logging.getLogger(__name__)
 
 # Whole parts of the config, and single settings.
-OWN = ("character", "training", "reconnect", "discord", "dashboard", "hotkeys", "capture",
+OWN = ("character", "training", "reconnect", "discord", "dashboard", "hotkeys", "capture", "relay",
        "gather.sprinkler", "gather.sprinkler_slot", "ai.model_path", "ai.studs_per_pixel")
 ACTIVE = "active.txt"           # in the presets' folder: the name of the one in use
 LONGEST_NAME, BIGGEST = 40, 200_000

@@ -48,9 +48,30 @@ room for about 30 that run around the clock. One of your own is free:
 5. Fill the address in as **Your own website for it** under Settings > Live tracker > From
    anywhere, and switch on **Watch from anywhere**.
 
+## Helper accounts
+
+The same website can be where your accounts meet, if they aren't on one network
+(Extra jobs > Helper accounts > **Website**). If you put yours up before that was added, update
+your fork on GitHub (**Sync fork**), and Cloudflare puts the new version online by itself.
+
+* `bssmacro/relay.py` is the macro's side: each account sends a card with what it does when
+  that changes, and waits for the cards of the others. When one hosts, it does what the
+  website does otherwise.
+* The website keeps the cards only in memory. A card says the account's name, its field, its
+  jobs and its server's id, never the link of a private server.
+* Whoever has the code can join, so treat it like a password. It's sent to the host or the
+  website you typed in and nowhere else. Between PCs of one network it's sent unencrypted, so
+  don't host on a network you share with strangers.
+* Accounts connected around the clock keep the website busy all day: by our sums about
+  10,800 of the 13,000 GB-seconds a day that Cloudflare's free plan had in December 2026.
+  With **Watch from anywhere** on too it can run out, and then both stop until midnight UTC.
+  On one network, let one of the accounts host instead.
+
 ## Working on it
 
 * The page with sample numbers: `python -m http.server -d bssmacro/web`, then open
   `http://localhost:8000/#demo`.
 * The website on this PC: `npm install` and `npx wrangler dev` in `site/`, then put
   `http://localhost:8787` in as **Your own website for it**.
+* The helper accounts' tests against that website:
+  `RELAY_SITE=http://localhost:8787 python -m pytest -q tests/test_team.py`.

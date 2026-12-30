@@ -46,6 +46,7 @@ from .pages import (
     HomePage,
     HubPage,
     LivePage,
+    TeamPage,
     LogPage,
     MorePage,
     Page,
@@ -124,6 +125,14 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                          ("mondo_hop",), "server", art="mountain_top_s"),
         "serverhop": Spec("Server Hop", "refresh-cw", "Join other servers until it's night",
                           ("server_hop",), "change server", art="cannon_s"),
+        "team": Spec("Helper accounts", "layers", "Connect your other accounts, to work "
+                     "together", ("relay",), "relay multi account alts host join code",
+                     art="hive_s"),
+        "tadsync": Spec("Tad Sync", "sparkles", "Helpers gather in the main account's boosted "
+                        "field", ("tad_sync",), "tadsync alts helper glitter extend",
+                        art="token_haste"),
+        "robobear": Spec("Robo Bear helpers", "layout-grid", "Helpers gather for Robo Bear's "
+                         "quests", ("robo_bear",), "rbc alts challenge", art="token_focus"),
     }},
     "settings": {
         "Gathering": {
@@ -505,6 +514,7 @@ class App:
         self.fresh = not self.preset.exists()       # nobody has set anything up yet
         self.watched = replace(self.cfg.dashboard)  # what the web pages were set up with
         self.discord = deepcopy(self.cfg.discord)   # and the bot
+        self.relay = replace(self.cfg.relay)        # and the line to the other accounts
         self.handler = QueueHandler(self.log_q)
         logging.getLogger().addHandler(self.handler)
         self.calls = Calls()
@@ -557,7 +567,14 @@ class App:
         start_hotkeys(hk.start, hk.pause, hk.stop,
                       lambda: self.calls.ask.emit(self.start),
                       lambda: self.calls.ask.emit(self.pause),
-                      lambda: self.calls.ask.emit(self.stop))
+                      lambda: self.calls.ask.emit(self.stop),
+                      {key: lambda nth=nth: self.calls.ask.emit(lambda: self.move_helper(nth))
+                       for nth, key in enumerate((hk.helper_1, hk.helper_2, hk.helper_3))})
+
+    def move_helper(self, nth: int) -> None:
+        team = getattr(self.engine, "team", None)
+        if team is not None:
+            team.move_on(nth)
 
     def _load(self) -> Config:
         """The settings. A damaged file is put aside, or the window would never open again."""
@@ -642,7 +659,8 @@ class App:
             own = {"home": HomePage, "gather": GatherPage, "planters": _planters_page,
                    "log": LogPage, "setup": SetupPage, "presets": PresetsPage}
             kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage,
-                     "quests": QuestsPage, "dashboard": LivePage}
+                     "quests": QuestsPage, "dashboard": LivePage,
+                     "team": TeamPage, "tadsync": TeamPage, "robobear": TeamPage}
             page = (own[key](self) if key in own
                     else kinds.get(key, SettingsPage)(self, key, PAGES[key]))
             self.pages[key] = page
@@ -836,6 +854,9 @@ class App:
         if self.engine is not None and self.discord != self.cfg.discord:
             self.discord = deepcopy(self.cfg.discord)
             self.engine.attach_discord()
+        if self.engine is not None and self.relay != self.cfg.relay:
+            self.relay = replace(self.cfg.relay)
+            self.engine.attach_team()
 
     def save(self) -> bool:
         if not self.commit():

@@ -21,6 +21,7 @@ from .history import shared as shared_history
 from .scheduler import Scheduler
 from .state import State
 from .tasks.base import Task
+from .team import MAIN, Team
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class Engine:
         self.bot = None
         self.dashboard = None
         self.sender = None          # to the web page that can be opened from anywhere
+        self.team: Team | None = None   # the player's other accounts
         self.recorder: Recorder | None = None
         self.history: History | None = None
         if game_factory is None:      # tests pass a factory and want no servers
@@ -54,6 +56,7 @@ class Engine:
         if self.dry_run:
             return
         self.attach_discord()
+        self.attach_team()
         self.history = shared_history()
         self.attach_pages()
 
@@ -68,6 +71,13 @@ class Engine:
                 self.bot.engine = self
         except Exception as exc:
             log.warning("Discord bot not started: %s", exc)
+
+    def attach_team(self) -> None:
+        """Connect to the player's other accounts; also after the settings for that change."""
+        try:
+            self.team = Team.for_settings(self.cfg)
+        except Exception as exc:
+            log.warning("Not connected to your other accounts: %s", exc)
 
     def attach_pages(self) -> None:
         """Hook up the web pages that show what the macro does; also after their settings
@@ -114,6 +124,9 @@ class Engine:
         log.info("Starting: walk speed %g, hive %d, by %s.", me.walkspeed,
                  self.cfg.reconnect.hive_slot, me.move_method)
         self.game = self._factory(self.cfg, self.control)
+        if self.team is not None:
+            self.game.team = self.team
+            self.team.begin(self.game, lambda: self.running)
         self.control.on_pause = self._on_pause
         self._hook_thread_crashes()
         self.thread = threading.Thread(target=self._run, name="bssmacro", daemon=True)
@@ -224,7 +237,8 @@ class Engine:
                 game.control.sleep(5.0)
             game.control.sleep(0.5)
             self._see_the_bars(game)
-            if not self.cfg.server_hop.enabled:     # that leaves this server at once
+            # Server Hop leaves this server at once, and Robo Bear you play yourself.
+            if not self.cfg.server_hop.enabled and game.team.role("robo bear") != MAIN:
                 self._try(game.ensure_hive)     # claims a free hive if the player has none
             while True:
                 game.control.check()

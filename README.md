@@ -199,6 +199,22 @@ went, how long each buff was on, what got done and what went wrong.
 * *From anywhere:* for that you need a free website of your own:
   [docs/WATCH.md](docs/WATCH.md).
 
+**Helper accounts:** more than one Roblox account can work together, each with a macro of its own.
+The macro plays one Roblox window, so every account needs its own PC, or its own Windows user
+signed in through remote desktop. None of this was tried in Roblox yet.
+
+1. On one account, go to Extra jobs > Helper accounts, give it a name and pick **Host**. That makes
+   the code. If Windows asks whether it may use the network, allow private networks.
+2. On the others, pick **Join** and fill in another name, the same code, and the address the
+   hosting one shows. For accounts on different networks, pick **Website** on all of them:
+   that takes a free website of your own ([docs/WATCH.md](docs/WATCH.md)).
+3. Set what each one does: *main* or *searcher* under Vicious Bee and Mondo Hop, *main* or
+   *helper* under Tad Sync (gather in the main account's boosted field) and Robo Bear helpers
+   (gather for Robo Bear's quests while you play the challenge). To follow the main account onto
+   a private server, helpers need the same server link under Reconnect.
+
+Keep the code to yourself: whoever has it can join and send your helpers to other fields.
+
 **Training (making honey faster):** Settings > Training teaches the macro from
 its own runs, in two ways.
 
