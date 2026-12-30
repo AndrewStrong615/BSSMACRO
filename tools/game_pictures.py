@@ -53,6 +53,9 @@ PLACES = {
     "beetle": ("frames/roam3/stump_walk_home_fail_214308_718", (347, 160, 2427, 1330)),
     "snail": (Q + "r2_131602_407", (400, 160, 2430, 1302)),
 }
+# The fields the website shows large too, and where to look in the other places' cells (across, 0 to 1).
+LARGE = ("coconut", "pine_tree")
+CELLS = {"hive": .19, "cannon": .3, "beetle": .84, "snail": .64}
 # Names over other players' bees and bears, painted out: the middle of each, in the same 1000 by 562.
 NAMES = {
     "bamboo": (631, 266), "blue_flower": (356, 358), "cactus": (613, 205), "clover": (732, 162),
@@ -62,7 +65,7 @@ NAMES = {
 }
 # Pictures only the website has: the shot, its cut and the size.
 EXTRA = {
-    "tokens": (S + "r2_130417_405", (250, 165, 2250, 1290), (1600, 900)),
+    "tokens": (S + "r2_130417_405", (250, 165, 2250, 1290), (2000, 1125)),
     "quests": ("quests/2026-12-26_bucko_try/quest_log_1907_g13", (0, 640, 900, 1290), (900, 650)),
     "memory": ("", (692, 84, 1028, 336), (480, 360)),
 }
@@ -114,6 +117,15 @@ def unnamed(pic: np.ndarray, x: int, y: int) -> np.ndarray:
     mask = np.zeros(pic.shape[:2], np.uint8)
     mask[t:b, l:r] = 255
     return cv2.inpaint(pic, mask, 5, cv2.INPAINT_TELEA)
+
+
+def cell(name: str, pic: np.ndarray, middle: float) -> None:
+    """A picture for a cell of the website's honeycomb, which is higher than it's wide."""
+    h, w = pic.shape[:2]
+    side = round(h * 600 / 693)
+    left = int(np.clip(middle * w - side / 2, 0, w - side))
+    cv2.imwrite(str(SITE / f"{name}_c.webp"), fit(pic[:, left:left + side], 600, 693),
+                [cv2.IMWRITE_WEBP_QUALITY, 74])
 
 
 def jpg(path: Path, pic: np.ndarray, quality: int = 82) -> None:
@@ -196,7 +208,9 @@ def main() -> None:
         k = pic.shape[1] / 1000
         small = pic[int(y * k):int((y + side) * k), int(x * k):int((x + side) * k)]
         jpg(GAME / f"{name}_s.jpg", fit(small, 112, 112))
-        cv2.imwrite(str(SITE / f"{name}.webp"), fit(pic, 1600, 900), [cv2.IMWRITE_WEBP_QUALITY, 74])
+        cell(name, pic, (x + side / 2) / 1000)
+        if name in LARGE:
+            cv2.imwrite(str(SITE / f"{name}.webp"), fit(pic, 1600, 900), [cv2.IMWRITE_WEBP_QUALITY, 74])
         jpg(SITE / f"{name}_s.jpg", fit(pic, 224, 126), 78)
     for name, (shot, (l, t, r, b)) in PLACES.items():
         pic = read(frames, shot)[t:b, l:r]
@@ -204,7 +218,10 @@ def main() -> None:
         side = pic.shape[0]
         small = pic[:, -side:] if name in ("beetle", "hive") else pic[:, :side]
         jpg(GAME / f"{name}_s.jpg", fit(small, 112, 112))
-        cv2.imwrite(str(SITE / f"{name}.webp"), fit(pic, 1280, 720), [cv2.IMWRITE_WEBP_QUALITY, 76])
+        size = (1920, 1080) if name == "cannon" else (1280, 720)
+        cv2.imwrite(str(SITE / f"{name}.webp"), fit(pic, *size), [cv2.IMWRITE_WEBP_QUALITY, 76])
+        if name in CELLS:
+            cell(name, pic, CELLS[name])
 
     shrine = sorted(frames.glob("stops/*/*/look_wind_shrine_*.png"))[0].parent
     for i, name in enumerate(SHRINE, 1):

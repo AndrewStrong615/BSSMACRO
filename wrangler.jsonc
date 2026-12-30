@@ -1,0 +1,8 @@
+{
+  // The public download page (docs/index.html) on Cloudflare: each merge to `main` puts it online.
+  // Not the tracker: that one has its own settings, in site/.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "honeywise",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./docs" }
+}
