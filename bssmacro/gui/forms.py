@@ -44,7 +44,9 @@ CHOICES: dict[str, list[str]] = {
 # The same for settings that take any number of them.
 MANY: dict[str, list[str]] = {
     "VicHopSettings.fields": ["pepper", "mountain top", "rose", "cactus", "spider", "clover"],
+    "memory_first": [*sorted(constants.MEMORY_ITEMS), constants.MEMORY_OTHER],
     "memory_skip": sorted(constants.MEMORY_ITEMS),
+    **{f"memory_{board}": sorted(names) for board, names in constants.MEMORY_PRIZES.items()},
     "tune_styles": list(AI_STYLES),
     "bug_skip": list(BUG_FIELDS),
     "boost_fields": sorted(constants.FIELDS),
@@ -116,7 +118,12 @@ LABELS = {
     "max_frames": "Keep at most",
     "max_minutes": "Go home at least every",
     "max_servers": "Servers to try in one go",
-    "memory_skip": "Prizes you don't want",
+    "memory_first": "Prizes to take first",
+    "memory_skip": "Prizes you never want",
+    "memory_normal": "Normal: only go for",
+    "memory_mega": "Mega: only go for",
+    "memory_extreme": "Extreme: only go for",
+    "memory_winter": "Winter: only go for",
     "min_backpack": "But only with a bag of at least",
     "min_minutes": "Never sooner than",
     "min_priority": "Ignore tokens below",
@@ -345,7 +352,12 @@ GROUPS: dict[str, list[tuple]] = {
         ("", "", ["field_boosters", "gather_boosted_field", "boost_minutes",
                  "stagger_boosts", "boost_fields"], "boosters"),
         ("", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
-         ["memory_match", "memory_skip"], "memory"),
+         ["memory_match"], "memory"),
+        ("Which prizes to go for", "With none picked for a board, it goes for any prize there. "
+         "The winter board is switched on under Beesmas.",
+         ["memory_normal", "memory_mega", "memory_extreme", "memory_winter"], "memory"),
+        ("On every board", "Prizes to take first go before other pairs it knows. Anything else "
+         "is what it can't name, like Star Treats.", ["memory_first", "memory_skip"], "memory"),
         ("", "These use up your own items, so they do nothing until you fill them in.",
          ["blender", "wind_shrine", "sticker_printer", "sticker_stack"], "machines"),
         ("", "", ["beesmas_time", "beesmas", "beesmas_interrupt"], "beesmas")],
@@ -471,8 +483,9 @@ def search_index(cls: type, page: str = "") -> list[tuple[str, str, str]]:
     return out
 
 
-def _picked(chosen: list[str]) -> str:
-    return f"{len(chosen)} picked" if chosen else "None picked"
+def _picked(chosen: list[str], name: str = "") -> str:
+    any_prize = name.removeprefix("memory_") in constants.MEMORY_PRIZES
+    return f"{len(chosen)} picked" if chosen else "Any prize" if any_prize else "None picked"
 
 
 class Form:
@@ -546,8 +559,8 @@ class Form:
                 continue
             card = None
             if isinstance(wide, W.Chips) and len(wide.options) > 12:    # out of the way
-                fold = W.Fold(label_for(name), _picked(wide.value()))
-                wide.changed.connect(lambda v, fold=fold: fold.put(_picked(v)))
+                fold = W.Fold(label_for(name), _picked(wide.value(), name))
+                wide.changed.connect(lambda v, fold=fold, name=name: fold.put(_picked(v, name)))
                 fold.box.addWidget(wide)
                 box.addSpacing(8)
                 box.addWidget(fold)
