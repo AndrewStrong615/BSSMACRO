@@ -306,6 +306,8 @@ class PretendField(TokenDetector):
         # The true position is measured from the field's middle; the macro
         # counts from wherever it arrived, which is where the saturator is.
         self.trip = None                # the gather task's own notes on the trip
+        self.saturators: list[tuple[float, float]] = []     # where one was put down, in order
+        self.bare = False               # none was where we landed (only the pictures of land.py show this)
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
         self.own_speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
@@ -698,6 +700,8 @@ class _SimInput(FakeInput):
         self.world.pressed(key, down)
         if down:
             self.world.turned(key)
+            if key == str(self.world.cfg.gather.sprinkler_slot):
+                self.world.saturators.append((self.world.x, self.world.z))
 
 
 def _slot(name: str, minutes: float) -> FieldSlot:
@@ -778,7 +782,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
             game.quests = {"bucko_bee": Quest("bucko_bee", "petals" if petals else "tokens", [
                 Objective("petals", world.quest.split()[0], tokens=world.quest) if petals
                 else Objective("collect", "any", tokens=world.quest)])}
-        game.go_to_field = lambda *_a, **_k: True
+        def go(_name, sprinklers=False, **_k):
+            pretend.bare = not sprinklers
+            return True
+        game.go_to_field = go
         game.place_sprinklers = lambda *_a, **_k: None
         game.return_to_hive = go_home
         game.convert = lambda *_a, **_k: None

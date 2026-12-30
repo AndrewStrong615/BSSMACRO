@@ -41,6 +41,8 @@ FORWARD, BACKWARD, LEFT, RIGHT = "Forward", "Backward", "Left", "Right"
 WAYS = {FORWARD: (0, 1), BACKWARD: (0, -1), LEFT: (-1, 0), RIGHT: (1, 0)}
 POSITIONS = ("center", "top", "bottom", "left", "right",
              "top-left", "top-right", "bottom-left", "bottom-right")
+LANDING = "landing"     # ... or a sprinkler goes where the route leaves us, or with the pattern ("")
+SPRINKLER_SPOTS = ("", LANDING, *POSITIONS)
 TURNS = {"RotLeft": -1, "RotRight": 1}
 JUMP = "Space"
 # What Revolution's scripts may also press. Items are never a script's to use: that's
@@ -67,6 +69,23 @@ class Moves:
     def spots(self) -> list[tuple[float, float]]:
         """Where it goes, with where it begins."""
         return [(0.0, 0.0)] + [(s[1], s[2]) for s in self.steps if s[0] == "go"]
+
+    @property
+    def box(self) -> tuple[float, float, float, float]:
+        """How far it goes to the left, down, right and up from where it begins."""
+        xs, zs = zip(*self.spots)
+        return min(xs), min(zs), max(xs), max(zs)
+
+    @property
+    def middle(self) -> tuple[float, float]:
+        left, low, right, high = self.box
+        return (left + right) / 2, (low + high) / 2
+
+    def lap(self, speed: float) -> float:
+        """Seconds that one go through it takes."""
+        spots = self.spots
+        return sum(map(math.dist, spots, spots[1:])) / max(1.0, speed) \
+            + sum(s[1] for s in self.steps if s[0] == "wait")
 
 
 class _Enough(Exception):
@@ -323,15 +342,16 @@ class Pattern:
         said = moves.said
         lr = bool(card.flip_sides) != true(said.get("InvertLR"))
         fb = bool(card.flip_ends) != true(said.get("InvertFB"))
-        moves.steps = [_turned(s, lr, fb, card.rotation) if s[0] == "go" else s for s in moves.steps]
+        moves.steps = [_turned(s, lr, fb, card.rotation, card.size) if s[0] == "go" else s
+                       for s in moves.steps]
         moves.position = card.position or said.get("Position", "center")
         moves.distance = max(0.0, float(card.distance if card.distance >= 0 else said.get("Distance", 0.0)))
         return moves
 
 
-def _turned(step: tuple, lr: bool, fb: bool, rotation: int) -> tuple:
+def _turned(step: tuple, lr: bool, fb: bool, rotation: int, size: float) -> tuple:
     _go, x, z = step
-    x, z = -x if lr else x, -z if fb else z
+    x, z = size * (-x if lr else x), size * (-z if fb else z)
     a = math.radians(45 * rotation)
     return "go", x * math.cos(a) + z * math.sin(a), z * math.cos(a) - x * math.sin(a)
 
@@ -340,14 +360,28 @@ def place(moves: Moves, half: tuple[float, float]) -> tuple[float, float]:
     """Where in a field to begin, in studs from its middle, so that the whole pattern
     lies in the middle, or up against the side or corner it's for. ``half`` is how far
     it is from the field's middle to where we may walk, across and up."""
-    spots, out = moves.spots, []
+    return _against(moves.position, moves.distance, moves.box, half)
+
+
+def sprinkler(moves: Moves, card: "PatternCard", half: tuple[float, float]) -> tuple[float, float] | None:
+    """Where the sprinkler goes, in studs from the field's middle. None: where we land."""
+    if card.sprinkler == LANDING:
+        return None
+    if card.sprinkler:
+        return _against(card.sprinkler, card.sprinkler_distance, (0.0, 0.0, 0.0, 0.0), half)
+    at, middle = place(moves, half), moves.middle
+    return tuple(min(h, max(-h, a + m)) for a, m, h in zip(at, middle, half))
+
+
+def _against(position: str, off: float, box: tuple, half: tuple[float, float]) -> tuple[float, float]:
+    out = []
     for i, (low, high) in enumerate((("left", "right"), ("bottom", "top"))):
-        least, most = (f(s[i] for s in spots) for f in (min, max))
-        parts = moves.position.split("-")
+        least, most = box[i], box[i + 2]
+        parts = position.split("-")
         if low in parts:
-            out.append(-half[i] + moves.distance - least)
+            out.append(-half[i] + off - least)
         elif high in parts:
-            out.append(half[i] - moves.distance - most)
+            out.append(half[i] - off - most)
         else:
             out.append(-(least + most) / 2)
     return out[0], out[1]

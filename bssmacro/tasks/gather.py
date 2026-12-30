@@ -117,7 +117,8 @@ class GatherTrip:
         use_gumdrops(g, self.slot.name)
         tokens = self._for_tokens()
         stay = tokens or g.field_boost.keeps_us(self.slot.name)
-        if self.elapsed() >= self.slot.gather_minutes * 60 and not stay and not self._for_quest():
+        longest = self.slot.gather_minutes * 60 or math.inf
+        if self.elapsed() >= longest and not stay and not self._for_quest():
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
@@ -299,11 +300,14 @@ class GatherTask(Task):
             if self.tuner is None:
                 self.tuner = StyleTuner(tcfg, TripLog(training.TRIP_LOG))
             slot = self.tuner.choose(slot, _style(game, slot))
-        if not game.go_to_field(slot.name, sprinklers=True):
+        self.pattern = follower(game, slot)
+        # A pattern has its own place for them. A test round wants to know if the game
+        # takes one where we land.
+        here = not (self.pattern and self.pattern.sprinklers) or game.check_arrival
+        if not game.go_to_field(slot.name, sprinklers=here):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        self.pattern = follower(game, slot)
         how = f"pattern {self.pattern.name}" if self.pattern else f"AI {_style(game, slot)}"
         game.status(f"Gathering in {slot.name} ({how})"
                     + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))

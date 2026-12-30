@@ -547,8 +547,9 @@ class LandField(PretendField):
             a = self.t * 0.15
             dot(self.home[0] + dx + 8 * math.cos(a + dx), self.home[1] + dz + 8 * math.sin(a + dz), r,
                 (225, 240, 225), line=1)
-        for high in (0.0, 2.0, 4.0):
-            dot(*self.home, 1.6, vision.SATURATOR_RGB, high)
+        stands = self.saturators[-1:] or ([] if self.bare else [self.home])
+        for high in (0.0, 2.0, 4.0) if stands else ():
+            dot(*stands[0], 1.6, vision.SATURATOR_RGB, high)
         for s in self.thrown:
             for r in s.rings:
                 if r.born <= self.t < r.dies and not r.on:

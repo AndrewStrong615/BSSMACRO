@@ -23,7 +23,9 @@ def test_an_export_has_no_secret_and_nothing_about_the_player():
     cfg.ai.model_path = "C:/Users/secret-name/tokens.onnx"
     assert "secret-relay-code" in marked and "secret-discord-bot_token" in marked and "secret-reconnect-private_server_link" in marked
     text = presets.shared_text(cfg)
-    assert "secret" not in text and "walkspeed" not in text and "sprinkler" not in text
+    assert "secret" not in text and "walkspeed" not in text
+    got = yaml.safe_load(text)["gather"]        # a field's place for it isn't about the player
+    assert got["fields"] and not [k for k in got if "sprinkler" in k]
 
 
 def test_a_preset_comes_back_as_it_was_and_keeps_what_is_mine():
