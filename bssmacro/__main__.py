@@ -50,7 +50,10 @@ def note_crashes() -> None:
     if APP:
         try:
             _crashes = (DATA_DIR / "crash.log").open("a", encoding="utf-8")
-            faulthandler.enable(_crashes)
+            # Not all threads. It also writes at errors that harm nobody, like the one Windows
+            # gives when a screen reader looks at our window, and reading what another thread
+            # is at while that one runs on ends the program.
+            faulthandler.enable(_crashes, all_threads=False)
         except OSError:
             pass
 
