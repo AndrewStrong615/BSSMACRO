@@ -134,19 +134,6 @@ try {
   Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Continue
   Select-String 'Opening took' "$data\macro.log" | ForEach-Object Line | Write-Host
 
-  # TEMPORARY: how often does it end by itself while its windows are searched?
-  $died = 0
-  foreach ($i in 1..80) {
-    $p = Start-Process $exe -PassThru
-    $until = (Get-Date).AddSeconds(3)
-    while ((Get-Date) -lt $until) { Button 'Not now' 1 | Out-Null; if ($p.HasExited) { break } }
-    if ($p.HasExited) { $died++; Write-Host "try $i ended by itself: $($p.ExitCode)" }
-    else { Stop-Process $p -Force; $p.WaitForExit() }
-  }
-  Write-Host "$died of 80 ended by themselves"
-  if ($died) { Get-Content "$data\crash.log" -TotalCount 150 | Write-Host }
-  Must 'it never ends by itself' ($died -eq 0)
-
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
   & "$PSScriptRoot\try_update.ps1"
