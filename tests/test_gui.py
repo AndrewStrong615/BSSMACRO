@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn't ours
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
-from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -94,7 +94,19 @@ def app(tmp_path, monkeypatch):
     app.window.show()
     yield app
     app.close()
+    # Or every window of every test stays: some thousands of widgets, which hold up a later one.
+    for left in qt.topLevelWidgets():
+        left.deleteLater()
+    qt.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qt.processEvents()
+
+
+def soon(so, seconds=5):
+    """Wait for something, as long as it takes on a busy PC."""
+    end = time.monotonic() + seconds
+    while not so() and time.monotonic() < end:
+        QTest.qWait(10)
+    return so()
 
 
 def test_memory_match_prizes_are_picked_for_each_board(app):
@@ -347,12 +359,12 @@ def test_changes_save_themselves(app):
     app.saving.setInterval(10)
     box.selectAll()
     QTest.keyClicks(box, "x")
-    QTest.qWait(300)
-    assert app.dirty and "Not saved yet" in app.toast.lbl.text()     # no question while typing
+    assert soon(lambda: "Not saved yet" in app.toast.lbl.text())
+    assert app.dirty                        # and no question while typing
     box.selectAll()
     QTest.keyClicks(box, "31")
-    QTest.qWait(300)
-    assert not app.dirty and Config.load(app.preset).character.walkspeed == 31
+    assert soon(lambda: not app.dirty)
+    assert Config.load(app.preset).character.walkspeed == 31
 
 
 def test_extra_jobs_say_what_is_on_and_lead_back(app):
