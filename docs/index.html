@@ -368,12 +368,13 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   };
   if (!still) {
     document.documentElement.classList.add('live');
-    let p = -1, size = '';
+    let p = -1, size = '', last = 0;
     const place = () => mid(-trip.getBoundingClientRect().top / (trip.offsetHeight - stage.offsetHeight), 0, 1);
-    const tick = () => {
-      const want = place(), now = innerWidth + 'x' + stage.clientHeight;
+    const tick = time => {
+      const soon = 1 - Math.exp((last - time) / 95), want = place(), now = innerWidth + 'x' + stage.clientHeight;
       if (p < 0 || Math.abs(want - p) > .5) p = want;
-      if (Math.abs(want - p) > .0002 || now !== size) { p = Math.abs(want - p) < .0004 ? want : mix(p, want, .16); size = now; draw(p); }
+      if (Math.abs(want - p) > .0002 || now !== size) { p = Math.abs(want - p) < .0004 ? want : mix(p, want, soon); size = now; draw(p); }
+      last = time;
       const top = pane.getBoundingClientRect().top;
       if (top < innerHeight && top > -pane.offsetHeight) pane.style.setProperty('--p', ease(mid((innerHeight - top) / (innerHeight * .75), 0, 1)).toFixed(3));
       requestAnimationFrame(tick);
