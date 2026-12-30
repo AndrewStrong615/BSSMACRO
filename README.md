@@ -21,7 +21,7 @@ has said is allowed.
 ## Install
 
 **Windows 10 or 11:** download
-[Honeywise-Macro-Setup.exe](https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe)
+[Honeywise-Macro-Setup.exe](https://github.com/AndrewStrong615/HONEYWISE/releases/latest/download/Honeywise-Macro-Setup.exe)
 and open it. It puts Honeywise Macro on your desktop, with nothing else to install. Windows may say it
 "protected your PC", because the app is new: choose **More info**, then **Run anyway**.
 
