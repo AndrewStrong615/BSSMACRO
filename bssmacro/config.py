@@ -16,6 +16,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import yaml
 
+from .core.scripts import POSITIONS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
 
@@ -28,6 +29,7 @@ _HOME = Path(os.environ.get("LOCALAPPDATA") or Path.home())
 DATA_DIR = _HOME / "Honeywise Macro" if APP else ROOT / "data"
 PRESET_DIR = DATA_DIR / "presets"
 ROUTE_DIR = DATA_DIR / "routes"
+PATTERN_DIR = DATA_DIR / "patterns"      # the player's own gathering patterns (core/scripts.py)
 TEMPLATE_DIR = DATA_DIR / "templates"
 STATE_FILE = DATA_DIR / "state.json"
 
@@ -86,8 +88,24 @@ def nectar_goals(hive: str) -> list["NectarGoal"]:
 
 
 @dataclass
+class PatternCard:
+    """A fixed pattern to walk in a field instead of the AI's own way, and how to lay it
+    out. Everything but ``name`` starts as the pattern itself wants it."""
+
+    name: str = ""                  # a pattern's file, without .lua ("" = the AI gathers)
+    length: float = 0.0             # how long its lanes are, or its size (0 = the pattern's own)
+    width: float = 0.0              # how many lanes, or how far across (0 = the pattern's own)
+    repetitions: int = 0            # how often it goes round (0 = the pattern's own)
+    position: str = ""              # the part of the field it's for ("" = the pattern's own)
+    distance: float = -1.0          # studs off the side or corner of that part (-1 = the pattern's own)
+    rotation: int = 0               # turned to the right, in steps of 45 degrees
+    flip_sides: bool = False        # left for right
+    flip_ends: bool = False         # up for down
+
+
+@dataclass
 class FieldSlot:
-    """One field in the gather rotation. Gathering in it is always AI gather."""
+    """One field in the gather rotation. The AI gathers in it, unless it has a pattern."""
 
     name: str = "pine tree"
     style: str = ""                 # AI style for this field: smart or hop ("" = the AI tab's style)
@@ -95,6 +113,7 @@ class FieldSlot:
     max_backpack: int = 95          # leave the field at this backpack %
     return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
+    walk: PatternCard = field(default_factory=PatternCard)      # a fixed pattern, if you want one
 
 
 @dataclass
@@ -151,8 +170,8 @@ class AIGatherSettings:
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
-    # There are no fixed gather patterns: in the field the macro always
-    # decides where to walk itself.
+    # In the field the macro decides where to walk itself, unless a field has
+    # a fixed pattern (FieldSlot.walk).
     # "hop": move like top boosters do in their videos (see
     # data/pro_footage/report.md): no lanes, short hops between tokens and
     # clusters, a look round every few seconds, some standing still, and a
@@ -608,6 +627,12 @@ class Config:
                 problems.append(f"AI style for {slot.name} must be smart or hop, not '{slot.style}'.")
             if slot.return_method not in ("reset", "walk"):
                 problems.append(f"Return method for {slot.name} must be reset or walk.")
+            card = slot.walk
+            if card.position and card.position not in POSITIONS:
+                problems.append(f"{slot.name.title()}'s pattern can't be at '{card.position}'.")
+            if not (0 <= card.length <= 200 and 0 <= card.width <= 200 and 0 <= card.repetitions <= 50
+                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7):
+                problems.append(f"The pattern of {slot.name.title()} has a size or turn that's out of range.")
         if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:
             problems.append(f"Unknown sprinkler '{self.gather.sprinkler}'.")
         if not 1 <= self.reconnect.hive_slot <= 6:

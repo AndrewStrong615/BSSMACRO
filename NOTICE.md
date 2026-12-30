@@ -10,6 +10,10 @@ zaappiix, noobyguy, dully176, rpertusio, Lorddrak, misc and SP, as credited
 in the original files). `tools/port_natro_paths.py` does the conversion and
 can be re-run on newer Natro paths.
 
+The gathering patterns in `bssmacro/builtin_patterns/` are Natro Macro's too (GPL-3.0), written over
+from its AutoHotkey files, except `stationary.lua`. The calls a pattern can make (`bssmacro/core/scripts.py`)
+follow Revolution Macro's public docs; none of its code or patterns were used.
+
 The pictures in `bssmacro/core/pictures/` (buttons, menus, items) are Natro
 Macro's too, cut out by `tools/port_natro_pictures.py`, except `bar_hp.png`. `bssmacro/menus.py`,
 `bssmacro/tasks/memory.py` and `bssmacro/tasks/machines.py` follow how Natro

@@ -12,7 +12,7 @@ def nice(name: str) -> str:
 
 def doing(task: str) -> tuple[str, str]:
     """The macro's own words for what it does, as a line and a headline."""
-    if m := re.match(r"Gathering in (.+?)(?: \(AI .*)?$", task):
+    if m := re.match(r"Gathering in (.+?)(?: \((?:AI|pattern) .*)?$", task):
         return "Gathering in", nice(m[1])
     if m := re.match(r"Travelling: (.+?)(_cannon)?( \(cannon\))?$", task):
         way = "By cannon" if m[2] or m[3] else "On foot"
