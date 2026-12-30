@@ -30,21 +30,23 @@ paths taken out, and the picture of the game, which can show your Roblox name an
 The website keeps the last numbers for two weeks after a macro goes quiet, and the picture
 only in memory.
 
-## Putting the website online
+## The website online
 
-Once, by whoever owns the project. It fits in Cloudflare's free plan.
+It's at https://honeywise.andrew-strong.workers.dev (`SITE` in `bssmacro/watch.py`), in
+andrew's free Cloudflare account, and each merge to `main` updates it by itself. To put up
+your own:
 
 1. Make a free account at https://dash.cloudflare.com/sign-up.
 2. Go to **Workers & Pages** > **Create application** > **GitHub**, sign in to GitHub when
-   it asks, and pick the BSSMACRO repository.
+   it asks, and pick the repository.
 3. Set the project name to `honeywise`, the branch to `main` and the root directory to
    `site`. Leave the build command empty and the deploy command as it is
    (`npx wrangler deploy`). Press **Save and Deploy**.
-4. It ends with an address like `https://honeywise.<your account>.workers.dev`. Put it in
-   `SITE` in `bssmacro/watch.py`, so everyone's macro uses it. To try it first, fill it in as
-   **Your own website for it** under Settings > Watch from your phone > More options.
-
-From then on each merge to `main` updates the website by itself.
+4. Open the address it ends with. It should say "Watch your macro from anywhere". If it
+   shows the download page, the root directory is empty: Cloudflare then finds
+   `docs/index.html` and puts that up. Set it under **Settings** > **Build** and retry the build.
+5. Fill the address in as **Your own website for it** under Settings > Watch from your
+   phone > More options.
 
 **Room on the free plan:** 100,000 requests a day. A macro that runs around the clock sends
 2,880 of them, so there's room for about 30 at once. Past that, sends fail until the next

@@ -436,13 +436,7 @@ def test_not_now_or_no_internet_leaves_it_as_it_is(app, monkeypatch):
 def test_the_page_from_anywhere_gives_its_link(app):
     app.show("dashboard")
     page = app.pages["dashboard"]
-    assert page.open.isHidden() and "isn't online yet" in page.text.text()
-    app.cfg.dashboard.site = "https://example.com"
-    del app.pages["dashboard"]          # opened afresh, with the address above
-    app.show("home")
-    app.show("dashboard")
-    page = app.pages["dashboard"]
-    assert "Switch on" in page.text.text()
+    assert page.open.isHidden() and "Switch on" in page.text.text()
     page.form.rows["remote"].findChild(W.Toggle).click()
     assert app.save()
     page.refresh()

@@ -9,7 +9,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplication, QPainterPath, QPen
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
-from .. import __version__, constants, experimental, watch
+from .. import __version__, constants, experimental
 from ..config import Config, FieldSlot
 from ..questdata import GIVERS, OTHERS, Quest, switched_off
 from ..words import doing as _doing
@@ -503,11 +503,9 @@ class LivePage(SettingsPage):
 
     def refresh(self) -> None:
         sender = getattr(self.app.engine, "sender", None)
-        if not watch.address(self.app.cfg.dashboard):
-            text = "The website for it isn't online yet. The page on this PC works already."
-        elif not sender:
-            text = ("Switch on \"Watch from anywhere\" and save. You get a link to a page with what "
-                    "the macro does now and a report of every hour, for your phone or any computer.")
+        if not sender:
+            text = ("Switch on \"Watch from anywhere\" to get a link to a page with what the macro "
+                    "does now and a report of every hour, for your phone or any computer.")
         elif sender.problem:
             text = f"Couldn't send the last numbers ({sender.problem}). It keeps trying."
         elif not sender.sent:
