@@ -63,7 +63,7 @@ def test_a_frog_is_no_token():
 # ------------------------------------------------------------------ playing
 def roamer(balloons):
     r = Roamer.__new__(Roamer)
-    r.balloons, r.shaded = balloons, []
+    r.balloons, r.shaded, r.by_balloons = balloons, [], 1.0
     return r
 
 
@@ -76,7 +76,7 @@ def test_balloons_are_remembered_for_a_while_and_counted_once():
     assert len(r.balloons) == 2
 
 
-@pytest.mark.parametrize("colour, sees", [("blue", True), ("white", False)])
+@pytest.mark.parametrize("colour, sees", [("blue", True), ("white", False), ("red", False), ("mixed", False)])
 def test_only_a_blue_hive_looks_for_balloons(monkeypatch, colour, sees):
     from bssmacro.tasks import roam
 
@@ -86,6 +86,22 @@ def test_only_a_blue_hive_looks_for_balloons(monkeypatch, colour, sees):
     cfg.ai.hive_color = colour
     sim.run_trip("pine tree", cfg, sim.World.live(balloons=3), 0.15, 1)
     assert bool(looks) == sees
+
+
+def test_a_mixed_hive_looks_for_balloons_once_it_has_shown_it_makes_them(monkeypatch):
+    from bssmacro.tasks import roam
+
+    looks = []
+    monkeypatch.setattr(roam, "find_balloons", lambda f: looks.append(1) or [])
+    monkeypatch.setitem(sim.HIVE_DROPS, "mixed", {"inflate balloons": 1})
+    cfg = Config()
+    cfg.use_hive("mixed")
+    sim.run_trip("pine tree", cfg, sim.World.mixed(), 0.5, 1)
+    assert looks
+    r = roamer([(0.0, 0.0, 10.0)])
+    whole = r._shade(0.0, 0.0) - 1
+    r.by_balloons = roam.Roamer.BY_BALLOONS["mixed"]
+    assert 0 < r._shade(0.0, 0.0) - 1 < whole
 
 
 def test_a_trip_among_balloons_stays_near_them(caplog):

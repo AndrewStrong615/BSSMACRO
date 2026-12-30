@@ -361,6 +361,9 @@ def test_what_was_never_tried_in_roblox_exists_and_is_said():
         assert setting in {f.name for f in dataclasses.fields(cls)}, name
         assert not key or key[0] in getattr(cls(), setting), name
     assert not experimental.switched_on(Config())
+    red = Config()
+    red.ai.hive_color = "red"
+    assert experimental.switched_on(red) == ["Red hive"]
     said = experimental.switched_on(everything())
     assert {"Auto Field Boost", "Vic Hop", "Blender", "Beesmas stops", "Glue Dispenser",
             "Coconut Crab", "Riley Bee"} <= set(said)
