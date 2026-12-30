@@ -43,7 +43,8 @@ nav~* a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:inset 0 1px 0
 .say{position:absolute;z-index:3;left:var(--gut);top:calc(50svh + 30px);translate:0 -50%;width:min(47vw,780px)}
 .say .lead{margin:26px 0 30px;max-width:25em}
 .say small{display:block;font-size:16px;margin-top:18px;font-weight:500}
-.comb{position:absolute;left:var(--cx);top:var(--cy);width:0;height:0;will-change:transform}
+.stage .bg~*{position:absolute}#coins{inset:0;pointer-events:none}.stage .bg~.say{z-index:3}.stage .bg~.view{z-index:auto}
+.stage>.comb{position:absolute;z-index:auto;left:var(--cx);top:var(--cy);width:0;height:0;will-change:transform}
 .comb div{position:absolute;width:var(--s);aspect-ratio:.866;left:calc(var(--gap)*(var(--q) + var(--r)/2) - var(--s)/2);top:calc(var(--gap)*.866*var(--r) - var(--s)*.5774);animation:pop .8s cubic-bezier(.2,1.35,.4,1) backwards;animation-delay:calc(var(--i)*60ms)}
 .comb div:last-child{display:none}
 /* A cell is a block of honeycomb: its side below, a light rim, and the picture set into it. */
@@ -102,8 +103,40 @@ nav~* a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:inset 0 1px 0
 .stop{position:absolute;left:4%;bottom:6%;width:52px;height:52px;border-radius:50%;background:#fff;color:var(--ink);display:none;place-items:center;box-shadow:0 5px 0 #c9b48f}
 .live .stop{display:grid}.stop:active{translate:0 4px;box-shadow:0 1px 0 #c9b48f}
 
+/* What's behind the sections: honeycomb, real flowers, and sky. Things in front get their own layer. */
+.bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.bg~*{position:relative;z-index:1}
+.bg i{position:absolute;display:block}
+.wax{inset:-60px 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='194'%3E%3Cg fill='none' stroke-width='2.5'%3E%3Cpath d='M0.0 -60.0L54.1 -28.8L54.1 33.7L0.0 65.0L-54.1 33.8L-54.1 -28.8Z' stroke='%23b87400' stroke-opacity='.5'/%3E%3Cpath d='M0.0 -62.5L54.1 -31.3L54.1 31.2L0.0 62.5L-54.1 31.3L-54.1 -31.3Z' stroke='%23fff3b8' stroke-opacity='.95'/%3E%3Cpath d='M112.0 -60.0L166.1 -28.8L166.1 33.7L112.0 65.0L57.9 33.8L57.9 -28.8Z' stroke='%23b87400' stroke-opacity='.5'/%3E%3Cpath d='M112.0 -62.5L166.1 -31.3L166.1 31.2L112.0 62.5L57.9 31.3L57.9 -31.3Z' stroke='%23fff3b8' stroke-opacity='.95'/%3E%3Cpath d='M56.0 37.0L110.1 68.2L110.1 130.8L56.0 162.0L1.9 130.8L1.9 68.2Z' stroke='%23b87400' stroke-opacity='.5'/%3E%3Cpath d='M56.0 34.5L110.1 65.8L110.1 128.2L56.0 159.5L1.9 128.3L1.9 65.8Z' stroke='%23fff3b8' stroke-opacity='.95'/%3E%3Cpath d='M0.0 134.0L54.1 165.2L54.1 227.8L0.0 259.0L-54.1 227.8L-54.1 165.2Z' stroke='%23b87400' stroke-opacity='.5'/%3E%3Cpath d='M0.0 131.5L54.1 162.8L54.1 225.2L0.0 256.5L-54.1 225.3L-54.1 162.8Z' stroke='%23fff3b8' stroke-opacity='.95'/%3E%3Cpath d='M112.0 134.0L166.1 165.2L166.1 227.8L112.0 259.0L57.9 227.8L57.9 165.2Z' stroke='%23b87400' stroke-opacity='.5'/%3E%3Cpath d='M112.0 131.5L166.1 162.8L166.1 225.2L112.0 256.5L57.9 225.3L57.9 162.8Z' stroke='%23fff3b8' stroke-opacity='.95'/%3E%3C/g%3E%3C/svg%3E") 50% 0;opacity:.6}
+.lit{inset:-60px 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='582'%3E%3Cg fill='%23fff0a6'%3E%3Cpath d='M168.0 39.0L218.2 68.0L218.2 126.0L168.0 155.0L117.8 126.0L117.8 68.0Z'/%3E%3Cpath d='M336.0 136.0L386.2 165.0L386.2 223.0L336.0 252.0L285.8 223.0L285.8 165.0Z'/%3E%3Cpath d='M224.0 330.0L274.2 359.0L274.2 417.0L224.0 446.0L173.8 417.0L173.8 359.0Z'/%3E%3Cpath d='M504.0 427.0L554.2 456.0L554.2 514.0L504.0 543.0L453.8 514.0L453.8 456.0Z'/%3E%3Cpath d='M168.0 233.0L218.2 262.0L218.2 320.0L168.0 349.0L117.8 320.0L117.8 262.0Z'/%3E%3C/g%3E%3C/svg%3E") 50% 0;opacity:.75}.lit+.lit{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='582'%3E%3Cg fill='%23f2a100'%3E%3Cpath d='M280.0 39.0L330.2 68.0L330.2 126.0L280.0 155.0L229.8 126.0L229.8 68.0Z'/%3E%3Cpath d='M504.0 233.0L554.2 262.0L554.2 320.0L504.0 349.0L453.8 320.0L453.8 262.0Z'/%3E%3Cpath d='M168.0 427.0L218.2 456.0L218.2 514.0L168.0 543.0L117.8 514.0L117.8 456.0Z'/%3E%3Cpath d='M336.0 330.0L386.2 359.0L386.2 417.0L336.0 446.0L285.8 417.0L285.8 359.0Z'/%3E%3C/g%3E%3C/svg%3E");opacity:.45}
+.live .lit{animation:glow 5s ease-in-out infinite alternate}.live .lit+.lit{animation-delay:-5s}
+@keyframes glow{from{opacity:.12}to{opacity:.8}}
+.bg.comb2{-webkit-mask:var(--m);mask:var(--m)}
+.bloom{inset:-160px -40px;background:url(game/flowers.webp) 50% 0/calc(var(--f,60px)*12);transform:translateY(calc(var(--go,0)*120px - 60px));will-change:transform}
+.dusk{inset:0;background:var(--over)}
+.sky{background:linear-gradient(#4fa9f2,#9bd4ff 48%,#e6f6ff 74%)}
+.sun{width:70vw;height:70vw;left:52%;top:-42vw;border-radius:50%;background:radial-gradient(#fffbe0,#fff6c988 18%,#fff0 62%)}
+.cloud{--k:1;width:calc(330px*var(--k));height:calc(96px*var(--k));border-radius:99px;background:linear-gradient(#fff,#e9f5ff);opacity:.92;filter:blur(1.2px)}
+.cloud::before,.cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
+.cloud::before{width:44%;aspect-ratio:1;left:16%;bottom:22%}.cloud::after{width:58%;aspect-ratio:1;right:10%;bottom:8%;background:linear-gradient(#fff 40%,#e9f5ff)}
+.live .cloud{animation:drift var(--t,60s) linear infinite alternate}
+@keyframes drift{from{transform:translateX(-7vw)}to{transform:translateX(9vw)}}
+.land{left:0;right:0;bottom:0;height:var(--h,42%);perspective:700px;perspective-origin:50% 0;overflow:hidden;background:#3a9a46}
+.land::before{content:"";position:absolute;left:-120%;right:-120%;top:0;height:1500px;background:url(game/flowers.webp) 50% 0/calc(var(--f,38px)*12);transform-origin:50% 0;transform:rotateX(66deg) translateY(calc(var(--go,0)*-110px))}
+.land::after{content:"";position:absolute;inset:0;background:linear-gradient(#e6f6ff,#e2f4f2d0 7%,#a9dcb166 24%,#0000 46%)}
+
+/* What changes with the hive */
+.hives{position:relative;overflow:hidden;background:var(--sky);padding-bottom:clamp(60px,6vw,100px)}
+.kinds{list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(20px,2.4vw,44px)}
+.kinds li{position:relative;padding:0 clamp(18px,1.9vw,34px) clamp(22px,2.2vw,36px);background:#fff;border-radius:30px;margin-top:clamp(90px,9vw,170px);box-shadow:0 7px 0 #bcd9ea,0 40px 60px -28px #06304f99}
+.kinds .hexed{position:relative;width:min(84%,370px);aspect-ratio:.866;margin:calc(-1*clamp(90px,9vw,170px)) auto 44px;transition:translate .45s cubic-bezier(.2,1.6,.4,1)}
+.kinds li:hover .hexed{translate:0 -10px}
+.kinds .coin{--w:clamp(58px,5.4vw,92px);z-index:3;right:7%;top:-14px}
+.kinds h3{font-size:clamp(21px,1.75vw,29px)}.kinds p{margin-top:12px}
+.also{margin-top:36px;width:max-content;max-width:100%;padding:10px 20px;border-radius:14px;background:#fff;font-weight:500}
+
 /* All the fields, as a comb of 6, 5 and 6 */
-.fields{background:var(--leaf);color:#fff;overflow:hidden}
+.fields{position:relative;background:var(--leaf);color:#fff;overflow:hidden}
 .head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 64px;align-items:end}
 .wall{--n:6;list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(calc(var(--n)*2),minmax(0,1fr));gap:0 0}
 .wall li{grid-column:span 2;position:relative;aspect-ratio:.866;margin:4px;margin-bottom:calc(-14.43%*2 + 7px);clip-path:var(--hex);background:linear-gradient(160deg,#ffe48a,#ffc21a 50%,#c98100);overflow:hidden;transition:scale .35s cubic-bezier(.2,1.7,.4,1)}.wall li:hover{scale:1.05;z-index:2}
@@ -119,7 +152,7 @@ nav~* a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:inset 0 1px 0
 .part{position:sticky;top:0;min-height:100svh;padding:0;display:grid;overflow:hidden;border-radius:clamp(26px,3vw,48px) clamp(26px,3vw,48px) 0 0;box-shadow:0 -20px 60px -20px #0006;background:var(--c);color:var(--t,var(--ink));grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
 .part .txt{position:relative;z-index:1;align-self:center;padding:110px var(--gut) 60px clamp(28px,4.5vw,80px);display:grid;gap:30px}
 .part.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.part.flip .txt{padding-inline:var(--gut) clamp(28px,4.5vw,80px)}
-.part>img{width:100%;height:100%;object-fit:cover}.live .part>img{scale:calc(1.16 - var(--p,1)*.16);will-change:scale}
+.part>.bg{grid-area:auto}.part>img{width:100%;height:100%;object-fit:cover}.live .part>img{scale:calc(1.16 - var(--p,1)*.16);will-change:scale}
 .part.full{display:grid;grid-template:"a" minmax(0,1fr)/minmax(0,1fr)}.part.full>*{grid-area:a}.part.full>img{height:100svh}
 .part.full .txt{align-self:end;justify-self:start;color:#fff;width:100%;background:linear-gradient(0deg,#120a01f2 10%,#120a01a8 55%,#120a0100);padding:200px var(--gut) clamp(40px,7vh,80px);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 64px;align-items:end}
 .parts{background:var(--leaf)}
@@ -143,7 +176,7 @@ nav~* a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:inset 0 1px 0
 .live .pane img{transform:rotateX(calc((1 - var(--p,1))*32deg)) scale(calc(.86 + var(--p,1)*.14))}
 
 .grow{position:relative;background:var(--leaf);color:#fff;--soft:#c4dccb;padding-top:clamp(170px,18vw,290px)}
-.drip{position:absolute;left:0;top:-1px;width:100%;height:clamp(90px,11vw,180px);display:block;overflow:visible}.drip path{fill:var(--honey)}.drip .hi{fill:none;stroke:#fff3c0;stroke-width:5;stroke-linecap:round;opacity:.85}
+.grow .drip{position:absolute;left:0;top:-1px;width:100%;height:clamp(90px,11vw,180px);display:block;overflow:visible}.drip path{fill:var(--honey)}.drip .hi{fill:none;stroke:#fff3c0;stroke-width:5;stroke-linecap:round;opacity:.85}
 .grow .head{margin-bottom:clamp(32px,4vw,56px)}
 .own{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .own button{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:#ffffff14;text-align:left;line-height:1.2;font-weight:500;transition:background .15s}
@@ -166,7 +199,7 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:
 .hours{display:flex;justify-content:space-between;color:var(--soft);font-size:14px}
 .fine{font-size:15px;color:var(--soft);margin-top:14px;max-width:80ch}
 
-.away{background:var(--sky);overflow:hidden}
+.away{position:relative;background:var(--sky);overflow:hidden}
 .away .set{position:relative;margin-top:clamp(40px,5vw,72px);padding-right:min(24%,300px);padding-bottom:70px}
 .web img{width:100%;height:auto}.web{border-radius:20px;overflow:hidden;box-shadow:0 40px 80px -30px #06304f99;background:#0d1210}
 .web>div{display:flex;gap:8px;align-items:center;padding:12px 18px;background:#1b211e;color:#b9c6bd;font-size:14px}.web>div i{width:12px;height:12px;border-radius:50%;background:#3b4640}.web>div span{margin-left:12px}
@@ -175,13 +208,13 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:
 .chat b{color:#f2f3f5;font-weight:700}.box{background:#2b2d31;border-left:4px solid var(--c);border-radius:5px;padding:11px 13px;margin-top:4px}
 .box b{display:block}.box img{border-radius:6px;margin-top:10px;width:100%;height:auto}
 
-.how{background:radial-gradient(80vw 50vw at 30% 40%,#ffe07a,#ffc21a00),var(--honey)}
+.how{position:relative;overflow:hidden;background:radial-gradient(80vw 50vw at 30% 40%,#ffe07a,#ffc21a00),var(--honey)}
 .how ol{margin:clamp(40px,5vw,72px) 0 0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 36px}
 .how li{counter-increment:n}
 .how li::before{content:counter(n);display:grid;place-items:center;width:104px;height:120px;margin-bottom:24px;background:linear-gradient(160deg,#4a300c,var(--ink) 60%);color:var(--honey);font:400 46px "Dela Gothic One","Arial Black",sans-serif;clip-path:var(--hex);transition:scale .4s cubic-bezier(.2,1.7,.4,1)}.how li:hover::before{scale:1.09}
 .how p{margin-top:10px}
 kbd{font:700 .82em Onest,sans-serif;border:2px solid currentColor;border-radius:7px;padding:1px 8px}
-.ask{background:#fff}
+.ask{position:relative;background:radial-gradient(60vw 50vw at 0 100%,#ffd34f,#ffe69a 40%,#fff0),linear-gradient(#fff6d9,#fffaf0)}
 .ask .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:36px 72px}
 details{border-top:2px solid var(--ink)}details:last-child{border-bottom:2px solid var(--ink)}
 summary{cursor:pointer;padding:20px 48px 20px 0;font-weight:700;font-size:20px;line-height:1.35;list-style:none;position:relative}
@@ -203,7 +236,8 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   .stage{--cx:50vw;--s:min(56vw,30svh);--cy:calc(515px + var(--s)*.5774)}.comb [style*="r:-"]{display:none}.comb div:last-child{display:block}
   .say{top:96px;translate:none;width:auto;right:var(--gut)}h1{font-size:clamp(40px,min(12.4vw,7.4svh),92px)}.say .lead{margin:16px 0 20px}.say small{margin-top:12px;font-size:15px}
   .view::after{background:linear-gradient(#08271af7 330px,#08271a00 450px),linear-gradient(0deg,#08271af2 80px,#08271a00 150px)}
-  .coin:nth-child(n+3){display:none}.coin:nth-child(1){left:6%!important;top:92%!important}.coin:nth-child(2){left:86%!important;top:58%!important}
+  .comb2{opacity:.55}.dusk{background-color:#0b321cb0}.part .land{--h:15%!important}.part .sky~.txt{padding-bottom:calc(15vh + 30px)}
+  #coins .coin:nth-child(n+3){display:none}#coins .coin:nth-child(1){left:6%!important;top:92%!important}#coins .coin:nth-child(2){left:86%!important;top:58%!important}
   .watch .in{grid-template-columns:minmax(0,1fr)}.disc{width:min(100%,70svh);margin-inline:auto}.speed{width:84px;font-size:24px;right:-2%;top:0}
   .found{top:92px;translate:none;width:auto;right:var(--gut)}.found .lead{margin-top:14px}.count{margin-top:18px}.count i{width:22px;height:25px}.cap{bottom:16px;font-size:14px}
   .head,.part.full .txt{grid-template-columns:minmax(0,1fr)}
@@ -213,6 +247,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   .four{--s:min(36vw,25svh)}
 }
 @media(max-width:760px){
+  .kinds{grid-template-columns:minmax(0,1fr);gap:26px}.kinds li{margin-top:110px}.kinds .hexed{width:min(74%,300px);margin-top:-110px;margin-bottom:36px}.kinds .coin{--w:64px;right:10%}.hives .land{--h:10%!important}
   .wall{--n:3}.wall .more{display:block;background:var(--honey);color:var(--ink)}.wall .more::after,.wall .more::before{display:none!important}.wall .more b{inset:43% 0 auto}.wall li,.wall li:nth-child(11n+7){grid-column:span 2;margin:3px;margin-bottom:calc(-28.86% + 5px)}.wall li:nth-child(5n+4){grid-column:2/span 2}
   .away .set{padding:0}.chat{position:relative;width:min(390px,94%);margin:-60px auto 0}.web{margin-inline:-6px}
   .pane img{width:180%;max-width:none}.pane{overflow:hidden;border-radius:16px 0 0;margin-right:calc(-1*var(--gut))}
@@ -227,10 +262,11 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 </head>
 <body>
 <nav aria-label="Main"><b><img src="icon.png" width="32" height="32" alt="">Honeywise</b>
-  <a href="#does">What it does</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a>
+  <a href="#does">What it does</a><a href="#hives">Your hive</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a>
   <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">Download</a></nav>
 
 <header class="trip" id="trip"><div class="stage" id="stage">
+  <div class="bg comb2" aria-hidden="true" style="--m:radial-gradient(70% 80% at 30% 46%,#0002 45%,#000 90%)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div>
   <div class="comb" id="comb"></div>
   <div id="coins" aria-hidden="true"></div>
   <div class="say" id="say">
@@ -253,7 +289,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   <canvas class="dust" id="dust" aria-hidden="true"></canvas>
 </div></header>
 
-<section class="watch" id="watch"><div class="in">
+<section class="watch" id="watch"><div class="bg comb2" aria-hidden="true" style="--m:radial-gradient(60% 75% at 26% 46%,#0002 40%,#000 90%)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div><div class="in">
   <div class="up"><h2>Watch it work a field</h2>
     <p class="lead">This is the macro in the Stump Field, seen from above. For a minute and a half it runs from token to token and stays on the flowers.</p>
     <ul class="key"><li><i class="line"></i>The way it just walked</li><li><i class="you"></i>Where it is</li></ul></div>
@@ -262,7 +298,23 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     <div class="speed">5×<small>speed</small></div><button class="stop" id="stop" type="button" aria-label="Pause the film"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button></div>
 </div></section>
 
-<section class="fields"><div class="in">
+<section class="hives" id="hives"><div class="bg sky" aria-hidden="true"><i class="sun"></i><i class="cloud" style="left:60%;top:4%;--k:0.7;--t:75s"></i><i class="cloud" style="left:88%;top:14%;--k:1;--t:60s"></i><i class="cloud" style="left:-6%;top:30%;--k:0.8;--t:85s"></i><i class="cloud" style="left:44%;top:24%;--k:0.5;--t:70s"></i><i class="land" style="--h:27%"></i></div><div class="in">
+  <div class="head"><h2>It plays your hive’s way</h2><p class="lead">Pick your hive’s color once. It changes which tokens the macro goes for, when it walks home and which nectars it grows.</p></div>
+  <ul class="kinds">
+    <li><div class="hexed"><img src="game/balloon_c.webp" width="600" height="693" loading="lazy" alt="A blue hive in the game with a big blue balloon in front of it, holding 681 million."></div>
+      <div class="coin" style="--t:9s"><b><img src="game/token_balloon.webp" alt=""><img src="game/token_balloon.webp" alt=""></b></div>
+      <h3>Balloons for blue hives</h3><p>It gathers beside the balloons in the field and picks up Inflate Balloons tokens. At home it waits up to 10 minutes, until your hive balloon is honey too.</p></li>
+    <li><div class="hexed"><img src="game/rings_c.webp" width="600" height="693" loading="lazy" alt="Two orange rings and a purple one on the Stump Field, with beams from the bee that threw them."></div>
+      <div class="coin" style="--t:9s"><b><img src="game/token_target_practice.webp" alt=""><img src="game/token_target_practice.webp" alt=""></b></div>
+      <h3>Precision for any hive</h3><p>It walks all three of the Precise Bee’s rings for a stack of Precision, up to ten. After that it only goes for the purple ring, until the stacks are about to run out.</p></li>
+    <li><div class="hexed"><img src="game/white_c.webp" width="600" height="693" loading="lazy" alt="White flowers in the Spider Field, with honey tokens and bees."></div>
+      <div class="coin" style="--t:9s"><b><img src="game/token_honey.webp" alt=""><img src="game/token_honey.webp" alt=""></b></div>
+      <h3>Shorter trips for white hives</h3><p>It heads home with the bag 80% full instead of 95%, so it’s back in the field sooner. Its planters grow Satisfying nectar first.</p></li>
+  </ul>
+  <p class="also">Red and mixed hives have their own settings too, and you can change any of it.</p>
+</div></section>
+
+<section class="fields"><div class="bg " aria-hidden="true"><i class="bloom" style="--f:64px"></i><i class="dusk" style="--over:radial-gradient(75% 70% at 45% 34%,#0b321cf7,#0b321ce8 45%,#0b321c99)"></i></div><div class="in">
   <div class="head"><h2>It gathers in all 17 fields</h2><p class="lead">Pick one, or a list to go round. It knows the way to each, how big it is, and where the edges are.</p></div>
   <ul class="wall">
     <li data-f="sunflower"><img src="game/sunflower_c.webp" width="440" height="508" loading="lazy" alt=""><b>Sunflower</b></li>
@@ -289,20 +341,20 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 <div class="parts">
 <section class="part full"><img src="game/cannon.webp" width="1920" height="1080" loading="lazy" alt="The red cannon in the game, with bears behind it.">
   <div class="txt"><h2>It flies out by cannon</h2><p class="lead">It takes the red cannon to nearly every field, like you would, and starts to gather when it lands. With your bag full, it walks back to your hive.</p></div></section>
-<section class="part" style="--c:var(--honey)"><img src="game/hive.webp" width="1280" height="720" loading="lazy" style="object-position:12% 50%" alt="Two beehives full of bees in the game, with a big blue balloon in front of one.">
+<section class="part" style="--c:var(--honey)"><div class="bg comb2" aria-hidden="true" style="--m:radial-gradient(46% 60% at 80% 50%,#0002 45%,#000 95%)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div><img src="game/hive.webp" width="1280" height="720" loading="lazy" style="object-position:12% 50%" alt="Two beehives full of bees in the game, with a big blue balloon in front of one.">
   <div class="txt"><h2>Then it makes the honey</h2><p class="lead">It stays at the hive until your pollen is honey, balloon included. Once that’s done it heads for the next field on your list.</p></div></section>
-<section class="part flip" style="--c:var(--leaf);--t:#fff"><div class="txt"><h2>It does the rounds between trips</h2><p class="lead">The Wealth Clock, dispensers, field boosters and memory matches each have their own timer, and it goes when one is ready. It can fight bugs and bosses too. You choose what’s on.</p></div>
+<section class="part flip" style="--c:var(--leaf);--t:#fff"><div class="bg " aria-hidden="true"><i class="bloom" style="--f:76px"></i><i class="dusk" style="--over:radial-gradient(70% 90% at 18% 50%,#0b321cf7 30%,#0b321ccc 62%,#0b321c59)"></i></div><div class="txt"><h2>It does the rounds between trips</h2><p class="lead">The Wealth Clock, dispensers, field boosters and memory matches each have their own timer, and it goes when one is ready. It can fight bugs and bosses too. You choose what’s on.</p></div>
   <div class="four"><div style="--x:-.75;--y:-.5"><img src="game/dispenser.webp" loading="lazy" alt="" style="object-position:52% 50%"><b>Dispensers</b></div><div style="--x:.25;--y:-.5"><img src="game/beetle_c.webp" loading="lazy" alt=""><b>Bugs</b></div><div style="--x:-.25;--y:.5"><img src="game/snail_c.webp" loading="lazy" alt=""><b>Bosses</b></div><div style="--x:.75;--y:.5"><img src="game/memory.webp" loading="lazy" alt=""><b>Memory Match</b></div></div></section>
-<section class="part" style="--c:var(--sky)"><div class="log"><div class="hexed"><img src="game/blue_flower_c.webp" width="600" height="693" loading="lazy" alt=""></div><div class="paper"><img src="game/quests.webp" width="900" height="650" loading="lazy" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green."></div></div>
+<section class="part" style="--c:var(--sky)"><div class="bg sky" aria-hidden="true"><i class="sun"></i><i class="cloud" style="left:38%;top:13%;--k:0.8;--t:70s"></i><i class="cloud" style="left:80%;top:17%;--k:1;--t:55s"></i><i class="cloud" style="left:-6%;top:22%;--k:0.7;--t:80s"></i><i class="land" style="--h:25%"></i></div><div class="log"><div class="hexed"><img src="game/blue_flower_c.webp" width="600" height="693" loading="lazy" alt=""></div><div class="paper"><img src="game/quests.webp" width="900" height="650" loading="lazy" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green."></div></div>
   <div class="txt"><h2>It can do your quests</h2><p class="lead">It reads your quest log, gathers in the fields a quest asks for, beats the bugs, and hands it in for the next one.</p><p>This part is new. Bucko Bee and Polar Bear have had the most practice. The others are still marked Experimental in the app.</p></div></section>
 </div>
 
-<section class="app"><div class="in">
+<section class="app"><div class="bg comb2" aria-hidden="true" style="--m:radial-gradient(60% 45% at 50% 14%,#0002 40%,#000 100%)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div><div class="in">
   <div class="head"><h2>You set it all in one window</h2><p class="lead">Pick your fields, and add extra jobs when you want them. Until you do, it gathers, makes honey and visits the Wealth Clock.</p></div>
   <div class="pane" id="pane"><img src="app.webp" width="1700" height="1157" loading="lazy" alt="The Honeywise Macro window on its Fields page, set to gather in Pine Tree, then Strawberry, then Sunflower."></div>
 </div></section>
 
-<section class="grow" id="planters"><svg class="drip" viewBox="0 0 1440 180" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path id="drip"/></svg><div class="in">
+<section class="grow" id="planters"><div class="bg " aria-hidden="true"><i class="bloom" style="--f:64px"></i><i class="dusk" style="--over:linear-gradient(#0b321c80,#0b321ceb 26%,#0b321cf2 80%,#0b321cc0)"></i></div><svg class="drip" viewBox="0 0 1440 180" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path id="drip"/></svg><div class="in">
   <div class="head"><h2>It plans your planters</h2>
     <p class="lead">Tell it which planters you own and how much of each nectar you want. It works out what to plant where, and when to pick it up. Try it: this is the same plan the app makes.</p></div>
   <div class="own" id="own" role="group" aria-label="Planters you own"></div>
@@ -313,7 +365,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   </div>
 </div></section>
 
-<section class="away"><div class="in">
+<section class="away"><div class="bg sky" aria-hidden="true"><i class="sun"></i><i class="cloud" style="left:66%;top:3%;--k:0.9;--t:75s"></i><i class="cloud" style="left:28%;top:6%;--k:0.6;--t:60s"></i><i class="cloud" style="left:86%;top:24%;--k:1.1;--t:65s"></i><i class="cloud" style="left:-7%;top:17%;--k:1;--t:85s"></i><i class="land" style="--h:46%"></i></div><div class="in">
   <div class="head"><h2>You can leave it alone</h2><p class="lead">If Roblox drops you, it joins again and claims a hive. The Live view page shows what it’s doing, and you can open it to your phone on the same Wi-Fi. Connect Discord, and it reports every hour and tells you when something goes wrong.</p></div>
   <div class="set">
     <div class="web"><div><i></i><i></i><i></i><span>localhost:8765</span></div><img src="live.webp" width="1500" height="1447" loading="lazy" alt="The Live view page with sample numbers: gathering in Pine Tree, the backpack at 73%, and a bar of honey for each hour."></div>
@@ -324,7 +376,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   </div>
 </div></section>
 
-<section class="how" id="setup"><div class="in">
+<section class="how" id="setup"><div class="bg comb2" aria-hidden="true" style="--m:linear-gradient(#000 4%,#0003 26%,#0003 66%,#000)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div><div class="in">
   <h2>Set it up in a few minutes</h2>
   <ol>
     <li><h3>Open the download</h3><p>Your browser or Windows may warn you, because the app is new and not signed. <a href="#warning">Here’s how to get past it</a>.</p></li>
@@ -334,7 +386,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   </ol>
 </div></section>
 
-<section class="ask" id="questions"><div class="in">
+<section class="ask" id="questions"><div class="bg comb2" aria-hidden="true" style="--m:linear-gradient(100deg,#000,#0004 34%,#0000 48%,#0000 84%,#0008)"><i class="wax"></i><i class="lit"></i><i class="lit"></i></div><div class="in">
   <h2>Questions</h2>
   <div>
     <details open id="warning"><summary>Windows says it protected my PC. What now?</summary><p>That's the message for any app Windows doesn't know yet. Click <b>More info</b>, then <b>Run anyway</b>. If your browser holds the download back first, open its list of downloads and choose to <b>keep</b> it. If Windows says that Smart App Control blocked it, there's no button to allow one app, and we don't suggest switching that off for a macro.</p></details>
@@ -460,7 +512,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     };
 
     // What the scroll moves further down.
-    const parts = [...document.querySelectorAll('.part')], drip = $('drip'), RUNS = [[70, 46, .5], [205, 30, .95], [330, 58, .62], [505, 34, 1], [660, 50, .42], [800, 26, .82], [935, 60, .7], [1105, 34, .98], [1245, 48, .5], [1375, 30, .85]];
+    const parts = [...document.querySelectorAll('.part')], grounds = document.querySelectorAll('.bloom,.land'), drip = $('drip'), RUNS = [[70, 46, .5], [205, 30, .95], [330, 58, .62], [505, 34, 1], [660, 50, .42], [800, 26, .82], [935, 60, .7], [1105, 34, .98], [1245, 48, .5], [1375, 30, .85]];
     const run = t => {                            // the honey's lower edge, with drops of these widths and lengths
       let d = 'M0 0V22';
       for (const [x, w, l] of RUNS) { const y = 30 + 140 * l * mid(t * 1.5 - (1 - l) * .5, .08, 1), r = w / 2; d += `H${x - r - 16}Q${x - r} 22 ${x - r} 40V${y - r}A${r} ${r} 0 0 0 ${x + r} ${y - r}V40Q${x + r} 22 ${x + r + 16} 22`; }
@@ -470,12 +522,13 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     const scrolled = () => {
       const H = innerHeight, r = drip.parentNode.getBoundingClientRect();
       if (r.top < H && r.bottom > 0) run(mid((H - r.top) / (H * .9), 0, 1));
+      for (const e of grounds) { const b = e.parentNode.parentNode.getBoundingClientRect(); if (b.top < H && b.bottom > 0) e.style.setProperty('--go', ((H - b.top) / (H + b.height)).toFixed(4)); }
       for (const e of parts) { const t = e.getBoundingClientRect().top; if (t < H && t > -H) e.style.setProperty('--p', mid(1 - t / H, 0, 1).toFixed(3)); }
     };
     addEventListener('scroll', scrolled, {passive: true}); addEventListener('resize', scrolled); scrolled();
 
     // Things rise into place, and the film plays, when you get to them.
-    document.querySelectorAll('.head>*,.wall li,.how li,.how h2,.own button,.msg,.last .in>*,.part .lead,.ask details').forEach(e => { e.classList.add('up'); const n = [...e.parentNode.children].indexOf(e); e.style.setProperty('--d', Math.min(n, 6)); e.style.setProperty('--i', n); });
+    document.querySelectorAll('.head>*,.kinds li,.also,.wall li,.how li,.how h2,.own button,.msg,.last .in>*,.part .lead,.ask details').forEach(e => { e.classList.add('up'); const n = [...e.parentNode.children].indexOf(e); e.style.setProperty('--d', Math.min(n, 6)); e.style.setProperty('--i', n); });
     const seen = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
     document.querySelectorAll('.up').forEach(e => seen.observe(e));
     const film = $('film'), stop = $('stop'); film.src = 'gather.mp4'; let held = false;
