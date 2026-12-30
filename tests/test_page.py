@@ -29,7 +29,9 @@ def test_every_picture_is_there():
     assert "app.webp" in pictures
     fields = {f.replace(" ", "_") for f in FIELDS}
     assert set(re.findall(r'data-f="(\w+)"', page)) == fields
-    pictures |= {f"game/{f}{end}" for f in fields for end in (".webp", "_s.jpg")}
+    pictures |= {f"game/{f}{end}" for f in fields for end in ("_c.webp", "_s.jpg")}
+    comb = page[page.index("const CELLS = "):page.index("const comb = ")]       # at the top
+    pictures |= {f"game/{f}_c.webp" for f in re.findall(r"'(\w+)'", comb)}
     pictures |= {f"game/planter_{p.replace(' ', '_')}.png" for p in PLANTERS}
     pictures |= {f"game/nectar_{n}.png" for n in NECTAR_FIELDS}
     assert [p for p in sorted(pictures) if not (docs / p).is_file()] == []
