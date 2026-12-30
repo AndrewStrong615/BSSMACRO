@@ -20,7 +20,7 @@ release = json.dumps({"tag_name": f"v{version}", "assets": [{
 class GitHub(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         body = {"/setup.exe": data,
-                "/repos/AndrewStrong615/BSSMACRO/releases/latest": release}.get(self.path)
+                "/repos/AndrewStrong615/HONEYWISE/releases/latest": release}.get(self.path)
         print("GET", self.path, flush=True)
         self.send_response(200 if body else 404)
         self.send_header("Content-Length", str(len(body or b"")))
