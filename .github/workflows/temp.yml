@@ -4,15 +4,37 @@ permissions: {contents: read}
 jobs:
   try:
     if: github.head_ref == 'claude/project-thread-id7hrp'
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [before, after]
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {path: code, ref: "${{ matrix.code == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}"}
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "**/requirements.txt"}
       - run: |
-          foreach ($how in 'all', 'one', 'all', 'one') {
-            python tools/temp_try.py $how
-            echo "RESULT $how : $LASTEXITCODE"
+          cd code
+          pip install -q -r requirements.txt -r packaging/requirements.txt
+          pyinstaller --noconfirm --log-level ERROR packaging/bssmacro.spec
+      - run: |
+          $data = "$env:LOCALAPPDATA\Honeywise Macro"
+          New-Item -ItemType Directory -Force "$data\presets" | Out-Null
+          Copy-Item code\data\presets\default.yaml "$data\presets"
+          $exe = (Resolve-Path 'code\dist\Honeywise Macro\Honeywise Macro.exe').Path
+          $died = 0
+          foreach ($i in 1..120) {
+            $before = @(Get-Content "$data\crash.log" -ErrorAction Ignore).Count
+            $said = pwsh -NoProfile -File tools\temp_one.ps1 $exe
+            if ($LASTEXITCODE) {
+              $died++
+              echo "RESULT try $i $said"
+              if ($died -le 3) { Get-Content "$data\crash.log" | Select-Object -Skip $before | Select-Object -First 60 }
+            }
           }
+          echo "RESULT ${{ matrix.code }}: $died of 120 ended by themselves"
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 3 -ErrorAction Ignore | ForEach-Object Message
           exit 0

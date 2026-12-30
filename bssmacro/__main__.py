@@ -50,9 +50,7 @@ def note_crashes() -> None:
     if APP:
         try:
             _crashes = (DATA_DIR / "crash.log").open("a", encoding="utf-8")
-            # Not all threads: Windows has it write also at errors that harm nobody, and reading
-            # what another thread is at while that one runs on ended the program.
-            faulthandler.enable(_crashes, all_threads=False)
+            faulthandler.enable(_crashes)
         except OSError:
             pass
 
