@@ -115,6 +115,7 @@ QLabel[role="bad"] {{ color: {c.bad}; font-size: 14px; }}
 QLineEdit {{ background: {c.panel}; border: 1px solid {c.edge}; border-radius: 8px;
   padding: 0 10px; min-height: 38px; selection-background-color: {c.honey};
   selection-color: {c.on_honey}; }}
+QLineEdit:disabled {{ color: {c.muted}; background: transparent; border-color: {c.line}; }}
 QLineEdit:hover {{ border-color: {c.muted}; }}
 QLineEdit:focus {{ border-color: {c.honey}; }}
 QLineEdit[bad="true"] {{ border-color: {c.bad}; }}

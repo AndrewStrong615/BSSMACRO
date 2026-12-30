@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import time
 
 import pytest
@@ -14,7 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn't ours
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
-from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -23,8 +24,9 @@ import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro import config, experimental, planting, relay  # noqa: E402
-from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
+from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
+from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
@@ -94,7 +96,19 @@ def app(tmp_path, monkeypatch):
     app.window.show()
     yield app
     app.close()
+    # Or every window of every test stays: some thousands of widgets, which hold up a later one.
+    for left in qt.topLevelWidgets():
+        left.deleteLater()
+    qt.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qt.processEvents()
+
+
+def soon(so, seconds=5):
+    """Wait for something, as long as it takes on a busy PC."""
+    end = time.monotonic() + seconds
+    while not so() and time.monotonic() < end:
+        QTest.qWait(10)
+    return so()
 
 
 def test_memory_match_prizes_are_picked_for_each_board(app):
@@ -232,13 +246,9 @@ def test_search_finds_a_setting_and_goes_there(app):
 def on_screen(page):
     """The name of everything on a page that can be pressed, picked or filled in, and its
     headings."""
-    out, box = set(), getattr(page, "pattern", None)
+    out = set()
     for w in page.widget.findChildren(QtWidgets.QWidget):
         if not w.isVisibleTo(page.widget) or isinstance(w, planters_page.TrackChip):
-            continue
-        # The pattern box says itself what's in it, in patterns.FINDS.
-        if w is not box and box is not None and box.isAncestorOf(w) \
-                and not hasattr(patterns_page, "FINDS"):
             continue
         name = w.accessibleName()
         if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLineEdit, W.Segmented, W.Slider)):
@@ -335,8 +345,7 @@ def test_no_page_is_wider_than_a_small_screen(app):
     """A laptop of 1366 by 768 at 125% has 1093 by 614 to give."""
     app.window.setMinimumSize(1093, 574)
     app.window.resize(1093, 574)
-    if hasattr(patterns_page, "FINDS"):
-        app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
     app.cfg.planters.allowed_planters.update(candy=True, tacky=True)
     wide = {}
 
@@ -486,12 +495,12 @@ def test_changes_save_themselves(app):
     app.saving.setInterval(10)
     box.selectAll()
     QTest.keyClicks(box, "x")
-    QTest.qWait(300)
-    assert app.dirty and "Not saved yet" in app.toast.lbl.text()     # no question while typing
+    assert soon(lambda: "Not saved yet" in app.toast.lbl.text())
+    assert app.dirty                        # and no question while typing
     box.selectAll()
     QTest.keyClicks(box, "31")
-    QTest.qWait(300)
-    assert not app.dirty and Config.load(app.preset).character.walkspeed == 31
+    assert soon(lambda: not app.dirty)
+    assert Config.load(app.preset).character.walkspeed == 31
 
 
 def test_extra_jobs_say_what_is_on_and_lead_back(app):
@@ -569,38 +578,126 @@ def pattern_box(app):
     return page, page.pattern
 
 
-def slider(box, name):
-    return next(s for s in box.inside.findChildren(W.Slider) if s.accessibleName().startswith(name))
+def control(box, name):
+    return next((w for w in box.inside.findChildren(QtWidgets.QWidget) if w.accessibleName() == name), None)
+
+
+def fill(box, name, text):
+    w = control(box, name)
+    w.setText(text)
+    w.textEdited.emit(text)
+    return w
 
 
 def test_a_field_can_have_a_fixed_pattern(app, tmp_path):
     page, box = pattern_box(app)
     walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
-    assert not walk().name and box.ai.isVisible() and not box.inside.isVisible()    # the AI, unless asked
-    box.who.changed.emit("pattern")
+    assert not walk().name and box.pick.value() == ""       # the AI, unless asked
+    assert not box.inside.isVisible() and not box.tag.isVisible() and not box.ai.isHidden()
+    box.pick.changed.emit("cornerxsnake")
     QTest.qWait(20)
-    assert walk().name == "cornerxsnake" and not box.ai.isVisible() and box.inside.isVisible()
+    assert walk().name == "cornerxsnake" and box.ai.isHidden() and box.inside.isVisible()
     assert len(box.plan.spots) > 5 and not box.plan.problem
     assert "by a pattern" in pages_module._field_summary(app.cfg.gather.fields[0], app.cfg)
     before = list(box.plan.spots)
-    slider(box, "Length").changed.emit(2.0)
-    assert walk().length == 2 and box.plan.spots != before
-    slider(box, "Length").changed.emit(1.0)         # its own again, so it follows the script
-    assert walk().length == 0 and box.plan.spots == before
-    slider(box, "Turned").changed.emit(2)
-    assert walk().rotation == 2 and box.plan.spots != before
+    fill(box, "Length", "2.5")
+    assert walk().length == 2.5 and box.plan.spots != before
+    for own in ("1", ""):                           # so it follows the script
+        fill(box, "Length", own)
+        assert walk().length == 0 and box.plan.spots == before
+    for wrong in ("a", "0", "-3", "900", "nan", "inf"):
+        assert fill(box, "Length", wrong).property("bad") and walk().length == 0
+    assert not fill(box, "Length", "3").property("bad")
+    control(box, "Rotation").changed.emit("2")
+    control(box, "Flip").changed.emit("both")
+    assert (walk().rotation, walk().flip_sides, walk().flip_ends) == (2, True, True)
+    control(box, "Flip").changed.emit("ends")
+    assert (walk().flip_sides, walk().flip_ends) == (False, True)
     box.plan.grab()
     app.save()
     assert Config.load(tmp_path / "p.yaml").gather.fields[0].walk == walk()
-    box.who.changed.emit("")
-    assert not walk().name and box.ai.isVisible()
+    dict(box.actions())["Reset to default"]()
+    assert walk() == PatternCard(name="cornerxsnake") and box.plan.spots == before
+    box.pick.changed.emit("")
+    assert walk() == PatternCard() and not box.ai.isHidden()
+
+
+def test_a_patterns_place_is_the_sprinklers_too(app):
+    page, box = pattern_box(app)
+    app.cfg.gather.sprinkler = "golden"
+    box.pick.changed.emit("snake")
+    walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
+    middle, off = list(box.plan.sprinklers), control(box, "Distance")
+    assert len(middle) == 3 and not off.isEnabled()         # nothing to stay off there
+    control(box, "Position").changed.emit("top-right")
+    fill(box, "Distance", "10")
+    assert (walk().position, walk().distance) == ("top-right", 10) and off.isEnabled()
+    assert box.plan.sprinklers[0][0] > middle[0][0] and box.plan.sprinklers[0][1] > middle[0][1]
+    control(box, "Position").changed.emit("center")
+    assert walk().position == "" and not off.isEnabled()
+    app.cfg.gather.sprinkler = "none"
+    box.render_all()
+    assert not box.plan.sprinklers and not box.plan.problem
+
+
+def test_only_what_a_pattern_uses_can_be_set(app):
+    page, box = pattern_box(app)
+    for name in scripts.files():
+        box._pick(name)
+        assert not box.plan.problem and not control(box, "Rounds")
+        for key in ("Length", "Width"):
+            before = list(box.plan.spots)
+            if control(box, key):
+                fill(box, key, "4")
+                assert box.plan.spots != before, (name, key)
+            else:
+                assert name == "stationary"
+
+
+def test_a_fields_settings_can_be_pasted_in_another(app, monkeypatch):
+    monkeypatch.setattr(patterns_page.PatternBox, "copied", None)
+    page, box = pattern_box(app)
+    assert "Paste" not in dict(box.actions())
+    pine, rose = app.cfg.gather.fields[0], FieldSlot(name="rose", turn_camera=2)
+    app.cfg.gather.fields.append(rose)
+    page.render_all()
+    page.pattern.pick.changed.emit("snake")
+    pine.gather_minutes, pine.return_method, pine.walk.length = 7, "reset", 2
+    dict(page.pattern.actions())["Copy"]()
+    pine.walk.length = 3
+    page.select(1)
+    dict(page.pattern.actions())["Paste"]()
+    assert rose == FieldSlot(name="rose", turn_camera=2, gather_minutes=7, return_method="reset",
+                             walk=PatternCard(name="snake", length=2))
+    assert page.pattern.pick.value() == "snake" and control(page.pattern, "Length").text() == "2"
+    page.pattern._set("width", 5.0)
+    assert not pine.walk.width and app.dirty        # its own now
+
+
+def test_the_pattern_box_fits_a_small_screen(app):
+    page, box = pattern_box(app)
+    box.pick.changed.emit("cornerxsnake")
+    QTest.qWait(20)
+    assert box.minimumSizeHint().width() < 430
+
+
+def test_a_field_without_a_time_limit(app):
+    page, box = pattern_box(app)
+    mins = next(s for s in page.widget.findChildren(W.Slider) if s.accessibleName() == "Leave after")
+    slot = app.cfg.gather.fields[0]
+    mins.changed.emit(mins.high)
+    assert slot.gather_minutes == 0 and mins.fmt(mins.high) == "No limit" and not app.cfg.validate()
+    said = pages_module._field_summary(slot, app.cfg)
+    assert "0 min" not in said and "full" in said
+    mins.changed.emit(12)
+    assert slot.gather_minutes == 12
 
 
 def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):
     own = tmp_path / "patterns"
     monkeypatch.setattr(config, "PATTERN_DIR", own)
     page, box = pattern_box(app)
-    box.who.changed.emit("pattern")
+    box.pick.changed.emit("cornerxsnake")
     told, new = [], tmp_path / "My Lanes.lua"
     monkeypatch.setattr(patterns_page.QFileDialog, "getOpenFileName", lambda *a: (str(new), ""))
     monkeypatch.setattr(patterns_page.W, "tell", lambda _w, title, text: told.append((title, text)))

@@ -579,6 +579,8 @@ class Roamer:
         self.tracked_at = now
         self.settled: tuple[float, float] | None = None     # where we stood still and saw our place
         self.start: tuple[float, float] | None = None   # where the saturator stands
+        # Where we landed, if that's not where it stands: a pattern puts it elsewhere.
+        self.landed: tuple[float, float] | None = (0.0, 0.0) if pattern and pattern.sprinklers else None
         self.arrive = constants.FIELDS.get(field, {}).get("arrive")
         self.usual: tuple[float, float] | None = None   # where the route usually leaves us
         self.home = constants.FIELDS.get(field, {}).get("home", (0.0, 0.0))    # the way home, from there
@@ -1879,6 +1881,14 @@ class Roamer:
         return self.tours.worth(prio) * conf / (1 + s.tries) \
             * self._shade(s.x, s.z) * self.memory.sure(s)
 
+    def put_sprinkler(self) -> None:
+        """Put one down here. A saturator from before is gone from its place then, so
+        that no longer tells us where we are; this one will, once we've seen it a few times."""
+        self.game.put_sprinkler()
+        self.start = self.says = None
+        self.strange = 0
+        self.fixes.clear()
+
     def _way_lost(self) -> bool:
         return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
 
@@ -2485,7 +2495,7 @@ class Roamer:
     def _home_spot(self) -> tuple[float, float]:
         """Where the way home starts: where the route into the field ends, or
         a set way from there."""
-        x, z = self.usual or self.start or (0.0, 0.0)
+        x, z = self.usual or self.landed or self.start or (0.0, 0.0)
         return x + self.home[0], z + self.home[1]
 
     def _usual(self) -> tuple[float, float] | None:
@@ -2494,7 +2504,7 @@ class Roamer:
         to trip, and walked home from wherever that was (Dec 22-23)."""
         if self.arrive is None:
             return None
-        landed = self.start or (0.0, 0.0)
+        landed = self.landed or self.start or (0.0, 0.0)
         lies = self.map.lies()
         spot = tuple(at if m is None else m + a for m, a, at in zip(lies, self.arrive, landed))
         x, z = landed[0] - spot[0], landed[1] - spot[1]
@@ -2503,7 +2513,7 @@ class Roamer:
         # An edge we didn't see leaves that way as it is, but not if we landed
         # beside the field: then only the way we came leads back there.
         if None in lies and (self.way_back or lies == (None, None)
-                             or self.drifted and self.start is None):
+                             or self.drifted and (self.start is None or self.landed is not None)):
             return None
         self.way_back = []
         return spot
@@ -2626,15 +2636,16 @@ class Roamer:
             known = self.now() - self.tracked_at < 1.0 or self.settled == self.mover.offset
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
-                     "the usual spot" if self.usual else "the saturator" if self.start
+                     "the usual spot" if self.usual else "the saturator" if self.start and not self.landed
                      else "where we landed",
                      "known" if known else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
-                and (self.usual is not None or self.start is not None or not self.drifted) \
+                and (self.usual is not None or self.start is not None and self.landed is None
+                     or not self.drifted) \
                 and known and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
-            at = self.start or (0.0, 0.0)
-            self.trip.saturator = at[0] - sx, at[1] - sz
+            at = self.start or (None if self.landed else (0.0, 0.0))
+            self.trip.saturator = at and (at[0] - sx, at[1] - sz)
             self.trip.apart = self.memory.apart
             self.trip.roamed = float(np.mean(self.roamed)) if self.roamed else None
             if self.shaded:

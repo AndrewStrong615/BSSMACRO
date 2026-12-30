@@ -1060,15 +1060,23 @@ class Game:
             return
         # Several sprinklers: a small square around the center, jumping to
         # place each one so they do not stack on the same spot.
-        spacing = 6.0
-        offsets = [(-1, -1), (1, -1), (1, 1), (-1, 1)][:count]
-        for ox, oz in offsets:
-            self.mover.walk_to(ox * spacing / 2, oz * spacing / 2)
-            self.mover.jump()
-            self.control.sleep(0.15)
-            self.inp.press(key)
+        for x, z in self.sprinkler_spots():
+            self.mover.walk_to(x, z)
+            self.put_sprinkler()
             self.control.sleep(0.4)
         self.mover.walk_to(0, 0)
+
+    def sprinkler_spots(self) -> list[tuple[float, float]]:
+        """Where each of yours goes, in studs from the middle of them."""
+        return constants.sprinkler_spots(self.cfg.gather.sprinkler, self.cfg.gather.sprinkler_spacing)
+
+    def put_sprinkler(self) -> None:
+        """One, right here. In a jump if there are several: they can stand closer then."""
+        g = self.cfg.gather
+        if constants.SPRINKLER_COUNTS.get(g.sprinkler, 0) > 1:
+            self.mover.jump()
+            self.control.sleep(0.15)
+        self.inp.press(str(g.sprinkler_slot))
 
     # -------------------------------------------------------- converting
     def convert(self, balloon: bool = True, longest: float | None = None) -> None:

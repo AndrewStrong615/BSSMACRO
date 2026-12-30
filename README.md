@@ -63,7 +63,8 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    runs, the window shrinks to a small bar in the bottom left corner, so you can
    see it without it covering what the macro reads. Both stay above
    the game, unless you switch that off in Settings.
-6. **When it goes wrong**, Help > Report a problem saves one zip on your desktop: the end of
+6. **When it goes wrong**, look for the same problem under
+   [Issues](https://github.com/AndrewStrong615/HONEYWISE/issues), or tell us there. Help > Report a problem saves one zip on your desktop: the end of
    the log, the settings and what this PC is like, without names, links, Discord or pictures. Nothing
    is sent. What's taken out is in `bssmacro/report.py`.
 

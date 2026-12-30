@@ -22,7 +22,8 @@ log = logging.getLogger(__name__)
 
 # Whole parts of the config, and single settings.
 OWN = ("character", "training", "reconnect", "discord", "dashboard", "hotkeys", "capture", "relay",
-       "gather.sprinkler", "gather.sprinkler_slot", "ai.model_path", "ai.studs_per_pixel")
+       "gather.sprinkler", "gather.sprinkler_slot", "gather.sprinkler_spacing",
+       "ai.model_path", "ai.studs_per_pixel")
 ACTIVE = "active.txt"           # in the presets' folder: the name of the one in use
 LONGEST_NAME, BIGGEST = 40, 200_000
 _TAKEN_BY_WINDOWS = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)", re.IGNORECASE)

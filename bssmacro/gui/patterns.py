@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPen, QPolygonF
-from PySide6.QtWidgets import QFileDialog, QWidget
+from PySide6.QtWidgets import QFileDialog, QGridLayout, QWidget
 
 from .. import constants, experimental
-from ..config import FieldSlot, PatternCard
+from ..config import Config, FieldSlot, PatternCard
+from ..constants import sprinkler_spots
 from ..core import scripts
 from ..core.lua import ScriptError
 from ..updater import REPO
@@ -19,28 +21,39 @@ from . import widgets as W
 
 HOW_TO = f"https://github.com/{REPO}/blob/main/docs/PATTERNS.md"
 MARGIN = 4.0                # studs the walk stays off the edge of most fields (two of the map's squares)
-OWN = "Its own"
+# What the window's search finds in here, each spelled as it is on screen or in the menu.
+FINDS = ("Length", "Width", "Rounds", "Distance", "Rotation", "Position", "Flip",
+         "More for this pattern", "Copy", "Paste", "Reset to default", "Add a pattern",
+         "Open the pattern folder", "How to write a pattern")
+FLIPS = [("", "None"), ("sides", "Left and right"), ("ends", "Front and back"), ("both", "Both")]
+BOX = 126                   # how wide each of them is: two and the picture fit a small screen
 
 
 class Plan(QWidget):
     """A field from above, with the way a pattern goes in it."""
 
-    def __init__(self, high: int = 220):
+    def __init__(self, wide: int = 124, high: int = 190):
         super().__init__()
-        self.setFixedHeight(high)
-        self.field, self.spots, self.problem = "", [], ""
+        self.setFixedSize(wide, high)
+        self.field, self.spots, self.sprinklers, self.problem = "", [], [], ""
 
-    def put(self, slot: FieldSlot, speed: float) -> scripts.Moves | None:
-        """Show this field's pattern; what it says about itself, or None if it doesn't work."""
-        self.field, self.spots, self.problem, moves = slot.name, [], "", None
+    def put(self, slot: FieldSlot, speed: float,
+            sprinklers: list[tuple[float, float]] = ()) -> scripts.Moves | None:
+        """Show this field's pattern; what it says about itself, or None if it doesn't work.
+        ``sprinklers``: where each goes, from the middle of them."""
+        self.field, self.spots, self.sprinklers, self.problem, moves = slot.name, [], [], "", None
         info = constants.FIELDS.get(slot.name, {"size": (24, 24)})
         up = (info.get("looks", 0) + slot.turn_camera) % 8
         try:
             moves = scripts.load(slot.walk.name).play(slot.walk, speed, up)
             half = [max(0.0, n * constants.STUDS_PER_FLOWER / 2 - MARGIN) for n in info["size"]]
+
+            def inside(x: float, z: float) -> tuple[float, float]:
+                return min(half[0], max(-half[0], x)), min(half[1], max(-half[1], z))
             x0, z0 = scripts.place(moves, (half[0], half[1]))
-            self.spots = [(min(half[0], max(-half[0], x0 + x)), min(half[1], max(-half[1], z0 + z)))
-                          for x, z in moves.spots]
+            self.spots = [inside(x0 + x, z0 + z) for x, z in moves.spots]
+            at = scripts.sprinkler(moves, (half[0], half[1]))
+            self.sprinklers = [inside(at[0] + x, at[1] + z) for x, z in sprinklers]
         except ScriptError as exc:
             self.problem = str(exc)
         self.setAccessibleName(self.problem or "The way the pattern goes in the field")
@@ -68,29 +81,29 @@ class Plan(QWidget):
         p.drawPolyline(line)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(c.text))
-        p.drawEllipse(line[0], 4, 4)
+        p.drawEllipse(line[0], 3.5, 3.5)
+        p.setBrush(QColor(T.FLOWERS["blue"]))
+        p.setPen(QPen(QColor(c.panel), 2))
+        for x, z in self.sprinklers:
+            p.drawEllipse(QPointF(at.x() + x * k, at.y() - z * k), 5, 5)
 
 
 class PatternBox(QWidget):
-    """Who picks the way in a field: the AI, or a pattern, and then which and how."""
+    """What gathers in a field: the AI or a pattern, and how that lies there. Laid out as
+    Revolution Macro's field card: a list to pick from, a few boxes, and a menu."""
 
-    def __init__(self, slot: FieldSlot, speed: float, ai: QWidget, changed: Callable[[], None],
-                 say: Callable[[str], None]):
-        """``ai`` is shown while the AI does."""
+    copied: FieldSlot | None = None     # by Copy, for any other field
+
+    def __init__(self, slot: FieldSlot, cfg: Config, ai: QWidget, changed: Callable[[], None],
+                 pasted: Callable[[], None], say: Callable[[str], None]):
+        """``ai`` is shown while the AI gathers. ``pasted``: more than the pattern changed."""
         super().__init__()
-        self.slot, self.speed, self.ai, self.changed, self.say = slot, speed, ai, changed, say
-        self.who = W.Segmented("pattern" if slot.walk.name else "",
-                               [("", "The AI"), ("pattern", "A fixed pattern")])
-        self.who.changed.connect(self._who)
-        self.inside = QWidget()
+        self.slot, self.cfg, self.ai, self.changed, self.pasted, self.say = \
+            slot, cfg, ai, changed, pasted, say
+        self.tag = W.tag(experimental.TAG, experimental.NOTE)
+        self.head, self.inside = W.row(), QWidget()
         self.box = W.column(self.inside)
-        W.column(self, W.label("Who picks the way", "soft"), 6, W.row(None, self.who, None), 14, ai,
-                 self.inside)
-        self.render_all()
-
-    def _who(self, who: str) -> None:
-        self.slot.walk = PatternCard(name="cornerxsnake" if who else "")
-        self.changed()
+        W.column(self, W.row(None, W.label("Pattern", "soft"), None, self.tag), 6, self.head, self.inside)
         self.render_all()
 
     def _pick(self, key: str) -> None:
@@ -101,75 +114,134 @@ class PatternBox(QWidget):
     def _set(self, name: str, value) -> None:
         setattr(self.slot.walk, name, value)
         self.changed()
-        self.plan.put(self.slot, self.speed)
+        self._show()
+
+    def _show(self) -> scripts.Moves | None:
+        return self.plan.put(self.slot, self.cfg.character.walkspeed, sprinkler_spots(
+            self.cfg.gather.sprinkler, self.cfg.gather.sprinkler_spacing))
 
     def render_all(self) -> None:
+        W.clear(self.head)
         W.clear(self.box)
         card = self.slot.walk
+        for w in (self.inside, self.tag):
+            w.setVisible(bool(card.name))
         self.ai.setVisible(not card.name)
-        self.inside.setVisible(bool(card.name))
-        if not card.name:
-            return
         found = scripts.files()
-        names = [(k, scripts.title(k) + ("" if path.parent == scripts.BUILTIN_DIR else " (yours)"))
-                 for k, path in found.items()]
-        if card.name not in found:
+        names = [("", "AI gathering"), *(
+            (k, scripts.title(k) + ("" if path.parent == scripts.BUILTIN_DIR else " (yours)"))
+            for k, path in found.items())]
+        if card.name and card.name not in found:
             names.append((card.name, card.name))
         self.pick = W.Select(card.name, names, 230)
+        self.pick.setAccessibleName("Pattern")
         self.pick.changed.connect(self._pick)
-        add = W.Button("Add one", self.add, icon="plus", tip="A pattern in Lua, also one made for Revolution Macro")
+        self.more = W.Button("", self._menu, "ghost", "ellipsis", tip="More for this pattern")
+        for item in (self.pick, self.more, None):
+            W.add(self.head, item)
+        if not card.name:
+            return
         self.plan = Plan()
-        moves = self.plan.put(self.slot, self.speed)
-        for item in (W.row(None, self.pick, add, None, W.tag(experimental.TAG, experimental.NOTE)), 12):
-            W.add(self.box, item)
+        moves = self._show()
+        W.add(self.box, 14)
         if moves is None:
-            for item in (W.label("This pattern doesn't work, so the AI gathers here.", "strong", wrap=True), 4,
-                         W.label(self.plan.problem, "muted", wrap=True)):
-                W.add(self.box, item)
-        else:
-            for item in (self.plan, 8, W.label(
-                    "It walks this way over and over and doesn't turn aside for tokens. The macro "
-                    "still keeps it in the field. When a quest needs this field, the AI takes "
-                    "over.", "small", wrap=True), 14, *self._shape(moves)):
-                W.add(self.box, item)
-        links = W.row(None, W.Button("How to write one", lambda: QDesktopServices.openUrl(QUrl(HOW_TO)),
-                                     "ghost", small=True),
-                      W.Button("Open the folder", self.open_folder, "ghost", small=True), None)
-        W.add(self.box, 8)
-        W.add(self.box, links)
+            W.add(self.box, W.label("This pattern doesn't work, so the AI gathers here.", "strong", wrap=True))
+            W.add(self.box, 4)
+            W.add(self.box, W.label(self.plan.problem, "muted", wrap=True))
+            return
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
+        for i, (name, w) in enumerate(self._boxes(moves)):
+            w.setAccessibleName(name)
+            grid.addLayout(W.column(None, W.label(name, "small"), 4, w), i // 2, i % 2)
+        side = W.column(None, self.plan, None)
+        W.add(self.box, W.row(None, W.column(None, grid, None), side, None, gap=16))
+        W.add(self.box, 10)
+        W.add(self.box, W.label("Your sprinkler (blue) goes in the middle of the pattern.", "small", wrap=True))
 
-    def _shape(self, moves: scripts.Moves) -> list:
-        """What can be changed about it: only what makes a difference to this one."""
+    def _boxes(self, moves: scripts.Moves) -> list[tuple[str, QWidget]]:
+        """What can be set, by name. A size the pattern doesn't ask for isn't there."""
         card, said = self.slot.walk, moves.said
         source = scripts.read(scripts.files()[card.name])
-        sliders = []
-        for key, text, name in (("Length", "Length", "length"), ("Width", "Width", "width"),
-                                ("Repetitions", "Rounds", "repetitions")):
-            own = float(said.get(key, 1.0 if key == "Repetitions" else 4.0))
-            if f"Pattern.{key}" not in source or own <= 0:
-                continue
-            step = 1.0 if key == "Repetitions" or own >= 2 or key == "Width" else 0.25
-            slider = W.Slider(text, getattr(card, name) or own, step, max(4 * own, 4 * step), step,
-                              lambda v, own=own: f"{v:g}" + (" (its own)" if abs(v - own) < 1e-6 else ""))
-            slider.changed.connect(lambda v, n=name, own=own: self._set(
-                n, type(getattr(PatternCard, n))(0 if abs(v - own) < 1e-6 else v)))
-            sliders.append(slider)
-        turn = W.Slider("Turned", card.rotation, 0, 7, 1, lambda v: f"{v * 45:g}°")
+        out: list[tuple[str, QWidget]] = []
+        for text, name, key, own, most in (("Length", "length", "Length", 4.0, 200),
+                                           ("Width", "width", "Width", 4.0, 200),
+                                           ("Rounds", "repetitions", "Repetitions", 1.0, 50)):
+            if f"Pattern.{key}" in source:
+                own = float(said.get(key, own))
+                out.append((text, self._number(name, getattr(card, name) or own, own, 0, most)))
+        own = float(max(0.0, said.get("Distance", 0.0)))
+        off = self._number("distance", moves.distance, own, -1, 100, "studs")
+        off.setEnabled(moves.position != "center")      # nothing to stay off there
+        off.setToolTip("How far it stays off the edge of the field")
+        own_place = said.get("Position", "center")
+
+        def put(v: str) -> None:
+            self._set("position", "" if v == own_place else v)
+            off.setEnabled(v != "center")
+        where = W.Select(moves.position, [(p, _place(p)) for p in scripts.POSITIONS], BOX)
+        where.changed.connect(put)
+        turn = W.Select(str(card.rotation), [(str(n), f"{n * 45}°") for n in range(8)], BOX)
         turn.changed.connect(lambda v: self._set("rotation", int(v)))
-        off = W.Slider("Off the edge", max(0.0, moves.distance), 0, 60, 2, lambda v: f"{v:g} studs")
-        off.changed.connect(lambda v: self._set("distance", float(v)))
-        own = said.get("Position", "center")
-        where = W.Select(card.position, [("", f"{OWN} ({_place(own)})"), *(
-            (p, _place(p).capitalize()) for p in scripts.POSITIONS)], 230)
-        off.setVisible(moves.position != "center")
-        where.changed.connect(lambda v: (self._set("position", v), off.setVisible((v or own) != "center")))
-        sides = W.Tile("Left for right", card.flip_sides)
-        sides.changed.connect(lambda on: self._set("flip_sides", bool(on)))
-        ends = W.Tile("Up for down", card.flip_ends)
-        ends.changed.connect(lambda on: self._set("flip_ends", bool(on)))
-        return [W.TileGrid([*sliders, turn], 150, 24), 14, W.label("Where in the field", "soft"), 6,
-                W.row(None, where, None), 8, off, 12, W.label("Flip it", "soft"), 6,
-                W.TileGrid([sides, ends], 150)]
+        flip = W.Select("both" if card.flip_sides and card.flip_ends else "sides" if card.flip_sides
+                        else "ends" if card.flip_ends else "", FLIPS, BOX)
+
+        def flipped(v: str) -> None:
+            card.flip_ends = v in ("ends", "both")
+            self._set("flip_sides", v in ("sides", "both"))
+        flip.changed.connect(flipped)
+        return [*out, ("Position", where), ("Distance", off), ("Rotation", turn), ("Flip", flip)]
+
+    def _number(self, name: str, now: float, own: float, none: float, most: float, unit: str = "") -> W.Entry:
+        """A box for one of the card's numbers. ``none`` is what the card says for the
+        pattern's own, which an empty box means too."""
+        box = W.Entry(f"{now:g}", BOX, unit)
+        kind = type(getattr(PatternCard, name))
+
+        def typed(text: str) -> None:
+            try:
+                n = float(text.replace(",", ".")) if text.strip() else own
+                fine = (0 <= n if none < 0 else 0 < n) and n <= most and (kind is float or n == int(n))
+            except (ValueError, OverflowError):     # not a number, or no end to it
+                fine = False
+            box.set_bad(not fine)
+            if fine:
+                self._set(name, kind(none if n == own else n))
+        box.textEdited.connect(typed)
+        box.setPlaceholderText(f"{own:g}")
+        return box
+
+    # ---------------------------------------------------------------- menu
+    def _menu(self) -> None:
+        menu = W.popup_menu(self.more)
+        for text, do in self.actions():
+            if do is None:
+                menu.addSeparator()
+            else:
+                menu.addAction(text).triggered.connect(lambda _=False, do=do: do())
+        menu.popup(self.more.mapToGlobal(QPoint(0, self.more.height() + 4)))
+
+    def actions(self) -> list[tuple[str, Callable[[], None] | None]]:
+        out = [("Copy", self.copy)]
+        if PatternBox.copied is not None:
+            out.append(("Paste", self.paste))
+        if self.slot.walk.name:
+            out.append(("Reset to default", lambda: self._pick(self.slot.walk.name)))
+        return [*out, ("", None), ("Add a pattern", self.add), ("Open the pattern folder", self.open_folder),
+                ("How to write a pattern", lambda: QDesktopServices.openUrl(QUrl(HOW_TO)))]
+
+    def copy(self) -> None:
+        PatternBox.copied = copy.deepcopy(self.slot)
+        self.say("Copied. Pick another field and paste it there")
+
+    def paste(self) -> None:
+        """All but which field it is, and which way the camera should look there."""
+        theirs = copy.deepcopy(PatternBox.copied)
+        for name in ("walk", "style", "gather_minutes", "max_backpack", "return_method"):
+            setattr(self.slot, name, getattr(theirs, name))
+        self.say(f"Pasted from {theirs.name.title()}")
+        self.pasted()
 
     # ------------------------------------------------------------- scripts
     def add(self) -> None:
@@ -192,4 +264,4 @@ class PatternBox(QWidget):
 
 
 def _place(position: str) -> str:
-    return "middle" if position == "center" else position.replace("-", " ")
+    return "Middle" if position == "center" else position.replace("-", " ").capitalize()

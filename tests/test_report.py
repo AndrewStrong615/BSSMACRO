@@ -48,6 +48,27 @@ def test_what_the_macro_did_stays(line):
     assert report.clean(line, private()) == line
 
 
+def test_your_other_accounts_stay_out_of_it():
+    cfg = private()
+    cfg.relay.mode, cfg.relay.name, cfg.relay.code = "website", "alice_main", "ABCD-EFGH-JKMN"
+    cfg.relay.address, cfg.relay.site = "alice-pc:8766", "https://bees.alice.dev/"
+    said = "\n".join([
+        "12:03:11 INFO    alice alt 2 is connected.",
+        "12:03:12 INFO    alice alt 2 isn't connected any more.",
+        "12:03:13 INFO    Sending alice to go to Pine Tree.",
+        "12:03:14 WARNING alice wants us in Pepper, which needs more bees.",
+        "12:03:15 WARNING alice is on a private server. Set the same private server link here.",
+        "12:03:16 WARNING Not connected to your other accounts: Can't reach bees.alice.dev. It keeps trying.",
+        "12:03:17 WARNING Not connected to your other accounts: Can't reach alice-pc:8766. Is it open?",
+        "12:03:18 WARNING Another account is called “alice_main” already.",
+        "12:03:19 INFO    The code is ABCD-EFGH-JKMN"])
+    text = report.clean(said, cfg)
+    assert "alice" not in text and "ABCD" not in text and len(text.splitlines()) == 9
+    assert "Sending [removed] to Pine Tree." in text and "wants us in Pepper" in text
+    whole = report.settings(cfg)
+    assert "alice" not in whole and "ABCD" not in whole
+
+
 def test_the_whole_report(tmp_path):
     data, desk = tmp_path / "data", tmp_path / "Desktop"
     data.mkdir()

@@ -328,7 +328,8 @@ def test_stays_in_the_field_for_the_glitter_if_asked(make_game, clock):
     assert not boost.keeps_us("pine tree")
     clock.t += 900 - 100
     assert boost.keeps_us("pine tree") and not boost.keeps_us("rose")
-    trip = GatherTrip(bar.game, FieldSlot(name="pine tree", gather_minutes=0.0))
+    trip = GatherTrip(bar.game, FieldSlot(name="pine tree", gather_minutes=0.5))
+    clock.t += 40
     trip.check(force=True)
     bar.game.cfg.tad_sync.glitter_stay = False
     with pytest.raises(LeaveField):

@@ -353,6 +353,12 @@ def place(moves: Moves, half: tuple[float, float]) -> tuple[float, float]:
     return out[0], out[1]
 
 
+def sprinkler(moves: Moves, half: tuple[float, float]) -> tuple[float, float]:
+    """Where the sprinkler goes: in the middle of the pattern, as far as that's in the field."""
+    middle = ((min(ns) + max(ns)) / 2 for ns in zip(*moves.spots))
+    return tuple(min(h, max(-h, a + m)) for a, m, h in zip(place(moves, half), middle, half))
+
+
 # --------------------------------------------------------------------- files
 def own_dir() -> Path:
     from .. import config

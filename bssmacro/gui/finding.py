@@ -126,18 +126,10 @@ def _hand(page: str, *names: str | tuple[str, str], **same) -> list[Thing]:
                   also="" if isinstance(n, str) else n[1], **same) for n in names]
 
 
-def _pattern_names() -> tuple[str, ...]:
-    return getattr(patterns, "FINDS", (
-        "A fixed pattern", "Add one", "How to write one", "Open the folder", "Length", "Width",
-        "Rounds", "Turned", "Off the edge", "Where in the field", "Left for right",
-        "Up for down", "Flip it"))
-
-
 def by_hand() -> list[Thing]:
     fields = sorted(constants.FIELDS)
     first = dict(instead="Add a field", hint="Add a field first.")
-    pattern = dict(where="More options", part="more", instead="Who picks the way",
-                   hint="Pick a fixed pattern to see this.")
+    pattern = dict(instead="Pattern", hint="Pick a pattern to see this. More for it is under the three dots.")
     none = dict(instead="Your planters", hint="Switch on a planter you have, and pick Automatic, "
                 "to see this.")
     manual = dict(where="Manual", part="manual", instead="Your planters",
@@ -153,11 +145,11 @@ def by_hand() -> list[Thing]:
                ("Leave after", "gather minutes time how long"),
                ("Or with a bag of", "backpack full percent"),
                ("Way home", "walk reset return go back"), **first),
-        *_hand("gather", ("Who picks the way", "pattern ai path movement"),
-               ("How the AI moves", "style smart hop as set"),
+        *_hand("gather", ("Pattern", "ai path movement who picks the way fixed"), **first),
+        *_hand("gather", ("How the AI moves", "style smart hop as set"),
                ("Turn the camera on arrival", "rotate view degrees"),
                where="More options", part="more", **first),
-        *_hand("gather", *((n, "movement pattern shape size lua script") for n in _pattern_names()),
+        *_hand("gather", *((n, "movement pattern shape size lua script") for n in patterns.FINDS),
                **pattern),
         *(Thing(nice(f), "gather", f, also="field gather", instead="Add a field",
                 hint=f"{nice(f)} isn't on your list. Add it with this button.") for f in fields),

@@ -8,7 +8,7 @@ on:
     paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py, bssmacro/core/ocr.py,
             bssmacro/core/pinned.py, bssmacro/core/screen.py, bssmacro/core/layout.py, bssmacro/core/tokens.py,
             bssmacro/checkup.py, bssmacro/report.py, bssmacro/gui/help.py, bssmacro/menus.py, tests/test_windows_reading.py,
-            bssmacro/config.py, bssmacro/__init__.py, bssmacro/gui/app.py, .github/workflows/package.yml]
+            CHANGES.md, bssmacro/config.py, bssmacro/__init__.py, bssmacro/gui/app.py, .github/workflows/package.yml]
   push:
     branches: [main]
 permissions:
@@ -24,6 +24,7 @@ jobs:
       build: ${{ steps.look.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+      - run: python3 packaging/notes.py "$(sed -n 's/^__version__ = "\(.*\)"/\1/p' bssmacro/__init__.py)"
       - id: look
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
@@ -78,6 +79,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
+      - uses: actions/checkout@v4
+      - run: python3 packaging/notes.py "${{ needs.version.outputs.number }}" > /tmp/notes.md
       - uses: actions/download-artifact@v4
         with: {name: Honeywise-Macro-Setup}
       - name: Put it in a draft
@@ -88,4 +91,4 @@ jobs:
         run: |
           gh release delete "$TAG" --yes || true      # an older draft of the same version
           gh release create "$TAG" Honeywise-Macro-Setup.exe --draft --target "$GITHUB_SHA" \
-            --title "Honeywise Macro ${TAG#v}" --generate-notes
+            --title "Honeywise Macro ${TAG#v}" --notes-file /tmp/notes.md

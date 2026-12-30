@@ -2,7 +2,7 @@
 
 In a field, Honeywise Macro's AI picks every step itself and goes for tokens. That's the default, and
 usually the better choice. A **fixed pattern** walks the same way over and over instead, as older macros
-do. You pick one per field: Fields > your field > More options > **A fixed pattern**.
+do. You pick one per field: Fields > your field > **Pattern**.
 
 * It keeps to the pattern and doesn't turn aside for tokens.
 * The macro still watches where it is. It stays off the edge, goes round what's in the way, and walks
@@ -14,10 +14,40 @@ Lines, Slimline, Snake, Squares, SuperCat and XSnake. Stationary stands still.
 
 Patterns were tested in our simulator, but not in Roblox yet.
 
+## Settings
+
+They work as on Revolution Macro's field card. Every field has its own.
+
+| Setting | What it does |
+|---|---|
+| Length, Width | How big it moves, in the pattern's own measure. For the ones that come with it, Length 1 is medium and 2 is twice that, and Width is how many lanes or rounds |
+| Rounds | How often it goes round, if the pattern asks for that |
+| Position | The middle, a side or a corner of the field |
+| Distance | How many studs it stays off that side or corner |
+| Rotation | Turns the pattern, 45° at a time |
+| Flip | Left for right, front for back, or both |
+
+An empty box means the pattern's own number. The picture shows how it lies in the field. **The sprinkler
+goes in the middle of the pattern**, so Position moves it too. Which sprinkler you have, and how far apart
+several stand, is set once under Your hive.
+
+The three dots next to the pattern:
+
+* **Copy** and **Paste** take a field's pattern, time, bag limit and way home to another field.
+* **Reset to default** puts the pattern back as it came.
+* **Add a pattern**, **Open the pattern folder** and **How to write a pattern** are for scripts.
+
+At the end of its slider, **Leave after** says **No limit**. Then only a full bag, or a bag that stops
+filling, ends the trip.
+
+Revolution Macro also has these, and they're left out because the macro has no use for them: lining up
+with a wall and drift compensation (it sees where it is and corrects itself), and tilt, zoom and shift lock
+(it needs its own view of the field).
+
 ## Adding one
 
-Press **Add one** and pick a `.lua` file. The macro first checks that it works. You can also put files in
-the `patterns` folder yourself (**Open the folder**); an edited file counts from the next trip on, without
+Press the three dots next to the pattern, **Add a pattern**, and pick a `.lua` file. The macro first checks that it works. You can also put files in
+the `patterns` folder yourself (**Open the pattern folder**); an edited file counts from the next trip on, without
 a restart. If a pattern stops working, the AI gathers instead and the log says which line is wrong.
 
 Patterns written for Revolution Macro use the same calls, so most should run as they are.
@@ -44,8 +74,8 @@ end
 Walk(Left, Pattern.Width * 8)       -- back to where it began
 ```
 
-Directions are as you see them on screen when the macro gets to the field. The picture under
-**A fixed pattern** shows how it lies there. Each time round, the whole pattern is put back in its place: the
+Directions are as you see them on screen when the macro gets to the field. The picture
+in the window shows how it lies there. Each time round, the whole pattern is put back in its place: the
 middle of the field, or the side or corner you picked.
 
 | Call | What it does |

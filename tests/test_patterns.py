@@ -292,8 +292,51 @@ def test_a_pattern_is_only_for_its_own_field(make_game):
     assert game.cfg.gather.fields[0].walk.name == "snake"
 
 
-def trip(monkeypatch, name, field="pine tree", minutes=0.4, **card):
-    """A trip on a pretend field: its score, the way we went, and where the pattern was to go."""
+@pytest.mark.parametrize("card, spot", [
+    ({}, (0, 0)), ({"position": "top-right", "distance": 3}, (40 - 3 - 2, 60 - 3 - 5)),
+    ({"position": "left", "distance": 500}, (40, 0)),       # stays in the field
+])
+def test_the_sprinkler_goes_in_the_middle_of_the_pattern(card, spot):
+    moves = play("Walk(Forward, 10) Walk(Right, 4)", **card)
+    assert scripts.sprinkler(moves, (40.0, 60.0)) == pytest.approx(spot)
+
+
+def test_sprinklers_go_down_with_the_pattern_and_else_where_we_land(make_game, monkeypatch):
+    for kind, name, first in (("golden", "snake", 3), ("supreme", "snake", 1), ("none", "snake", 0),
+                              ("golden", "", 0)):
+        game = game_with(make_game, name=name)
+        game.cfg.gather.sprinkler, game.cfg.gather.sprinkler_spacing = kind, 12.0
+        walks = fixed.follower(game, game.cfg.gather.fields[0])
+        assert len(walks.sprinklers if walks else ()) == first
+        asked = []
+        monkeypatch.setattr(game, "go_to_field", lambda _n, sprinklers: asked.append(sprinklers))
+        gather.GatherTask().run(game)
+        assert asked == [not first]
+    game.cfg.gather.sprinkler = "golden"
+    assert game.sprinkler_spots() == [(-6, -6), (6, -6), (6, 6)]
+
+
+def test_a_field_can_go_on_until_the_bag_is_full(make_game):
+    game = game_with(make_game)
+    slot = game.cfg.gather.fields[0]
+    slot.gather_minutes = 0
+    assert not game.cfg.validate()
+    trip = gather.GatherTrip(game, slot)
+    game.control.sleep(5000)
+    trip.backpack = 10
+    trip.check(force=True)          # no LeaveField
+
+
+def test_out_of_range_settings_are_said(make_game):
+    for card, word in (({"length": 900}, "size"), ({"position": "roof"}, "roof"), ({"distance": -9}, "range")):
+        cfg = Config()
+        cfg.gather.fields = [FieldSlot(walk=PatternCard(name="snake", **card))]
+        assert any(word in p for p in cfg.validate()), card
+
+
+def trip(monkeypatch, name, field="pine tree", minutes=0.4, seed=1, put=None, **card):
+    """A trip on a pretend field: its score, the way we went, and where the pattern was to go.
+    ``put`` gets (where the sprinkler was put down, where we knew it to stand at the end)."""
     from bssmacro.tasks import roam
     from bssmacro.training import sim
 
@@ -307,12 +350,20 @@ def trip(monkeypatch, name, field="pine tree", minutes=0.4, **card):
 
     def begun(self, r):
         begin(self, r)
-        laid.append([(self.start[0] + s[1], self.start[1] + s[2]) for s in self.steps if s[0] == "go"])
+        ends = max((i for i, s in enumerate(self.steps) if s[0] == "sprinkler"), default=-1)
+        laid.append([(self.start[0] + s[1], self.start[1] + s[2]) for s in list(self.steps)[ends + 1:] if s[0] == "go"])
+    down = roam.Roamer.put_sprinkler
+
+    def placed(self):
+        down(self)
+        put.append((self.mover.offset, self))
+    if put is not None:
+        monkeypatch.setattr(roam.Roamer, "put_sprinkler", placed)
     monkeypatch.setattr(roam.Roamer, "step", stepped)
     monkeypatch.setattr(fixed.Follower, "_begin", begun)
     cfg = Config()
     cfg.gather.fields = [FieldSlot(walk=PatternCard(name=name, **card))]
-    return sim.run_trip(field, cfg, sim.World.live(), minutes, seed=1), went, laid
+    return sim.run_trip(field, cfg, sim.World.live(), minutes, seed=seed), went, laid
 
 
 def test_the_walk_goes_over_every_corner_again_and_again(monkeypatch):
@@ -336,3 +387,15 @@ def test_a_script_that_breaks_later_hands_over_to_the_ai(monkeypatch, own, caplo
         score, _went, laid = trip(monkeypatch, "later", minutes=0.3)
     assert len(laid) == 2 and sum("oops isn't" in m for m in caplog.messages) == 1
     assert score.left == score.lost == 0 and score.taken > 0
+
+
+@pytest.mark.parametrize("field, corner", [("pine tree", "top-right"), ("sunflower", "bottom-left")])
+def test_it_walks_to_put_the_sprinkler_down_and_still_finds_home(monkeypatch, field, corner):
+    put = []
+    score, went, laid = trip(monkeypatch, "squares", field, minutes=0.6, put=put, position=corner,
+                             distance=4)
+    assert score.left == score.lost == score.astray == 0 and len(put) == 1 and len(laid) >= 2
+    at, r = put[0]
+    assert math.hypot(*at) > 8                              # not where we landed
+    assert r.start is not None and math.dist(r.start, at) < 6   # seen again there, and gone by
+    assert r.trip.place_known

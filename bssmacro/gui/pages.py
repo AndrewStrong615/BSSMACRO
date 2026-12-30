@@ -1099,6 +1099,9 @@ class RoundRow(QWidget):
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 11, 11)
 
 
+NO_LIMIT = 61       # past the hour, the slider for the minutes says there's no limit
+
+
 class GatherPage(Page):
     title = "Fields"
     subtitle = "One field per trip, from top to bottom."
@@ -1227,8 +1230,9 @@ class GatherPage(Page):
             self.app.mark_dirty()
             self.rows[self.selected].put(f, self.app.cfg)
 
-        mins = W.Slider("Leave after", f.gather_minutes, 1, 60, 1, lambda v: f"{v:g} min")
-        mins.changed.connect(lambda v: put(gather_minutes=float(v)))
+        mins = W.Slider("Leave after", f.gather_minutes or NO_LIMIT, 1, NO_LIMIT, 1,
+                        lambda v: "No limit" if v == NO_LIMIT else f"{v:g} min")
+        mins.changed.connect(lambda v: put(gather_minutes=float(v % NO_LIMIT)))
         bag = W.Slider("Or with a bag of", f.max_backpack, 10, 100, 5, lambda v: f"{v:g}%")
         bag.changed.connect(lambda v: put(max_backpack=int(v)))
         same = _style_name(FieldSlot(), self.app.cfg)
@@ -1250,20 +1254,23 @@ class GatherPage(Page):
                         wrap=True)
         limit.setVisible(f.max_backpack > most)
         bag.changed.connect(lambda v: limit.setVisible(v > most))
-        more = W.Fold("More options", "Patterns, how the AI moves, the camera", self.more)
+        more = W.Fold("More options", "How the AI moves, the camera", self.more)
         more.head.toggled.connect(lambda on: setattr(self, "more", on))
         moves = QWidget()
-        W.column(moves, W.label("How the AI moves", "soft"), 6, W.row(None, style, None))
+        W.column(moves, W.label("How the AI moves", "soft"), 6, W.row(None, style, None), 18)
 
         def patterned() -> None:
             self.app.mark_dirty()
             self.rows[self.selected].put(f, self.app.cfg)
-        self.pattern = PatternBox(f, self.app.cfg.character.walkspeed, moves, patterned,
-                                  self.app.toast.put)
+
+        def pasted() -> None:
+            patterned()
+            self.render_detail()
+        self.pattern = PatternBox(f, self.app.cfg, moves, patterned, pasted, self.app.toast.put)
         turns.changed.connect(lambda _v: self.pattern.render_all())
-        for item in (self.pattern, 18, turns):
+        for item in (moves, turns):
             W.add(more.box, item)
-        right = W.column(None, head, 22, W.TileGrid([mins, bag], 190, 24), limit, 18,
+        right = W.column(None, head, 22, self.pattern, 22, W.TileGrid([mins, bag], 190, 24), limit, 18,
                          W.label("Way home", "soft"), 6,
                          W.row(None, home, None), 6, W.label(
                              f"From {nice(f.name)} it always resets." if always else
@@ -1340,9 +1347,11 @@ def _bag_limit(f: FieldSlot, cfg: Config) -> int:
 def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
     if long:
         way = constants.goes_home_by(f.name, f.return_method)
-        return (f"For up to {f.gather_minutes:g} minutes, then "
+        until = f"For up to {f.gather_minutes:g} minutes" if f.gather_minutes else "Until the bag is full"
+        return (f"{until}, then "
                 f"{'it walks home' if way == 'walk' else 'it resets to go home'}")
-    return (f"{f.gather_minutes:g} min or {_bag_limit(f, cfg)}% full"
+    return ((f"{f.gather_minutes:g} min or " if f.gather_minutes else "")
+            + f"{_bag_limit(f, cfg)}% full"
             + (", by a pattern" if f.walk.name else ""))
 
 
