@@ -118,7 +118,7 @@ def pages():
 def test_every_field_and_job_has_its_picture_from_the_game(app):
     names = [scenery.file(f) + end for f in FIELDS for end in ("", "_s")] + ["hive"]
     assert [n for n in names if not (scenery.GAME / f"{n}.jpg").is_file()] == []
-    art = [s.art for s in gui.UNDER["jobs"][""].values()] + list(forms.ART.values())
+    art = [s.art for part in gui.UNDER["jobs"].values() for s in part.values()] + list(forms.ART.values())
     art += [f"token_{c}_boost" for c in ("blue", "red", "white")] 
     art += [planters_page._art(p) for p in planters_page.PLANTERS]
     art += [f"nectar_{n}" for n in planters_page.NECTAR_FIELDS]
@@ -209,17 +209,156 @@ def test_switches_tiles_keys_and_lists(app):
 
 def test_search_finds_a_setting_and_goes_there(app):
     app.found.find("walk speed")
-    assert app.found.hits[0][3:] == ("hive", "walkspeed")
+    assert (app.found.hits[0].page, app.found.hits[0].key) == ("hive", "walkspeed")
     app.found.go()
     assert app.current == "hive"
     app.found.find("studs per pixel")           # folded away under More options
     app.found.go()
     form = app.pages["ai"].form
     assert app.current == "ai" and form.folds["studs_per_pixel"].inside.isVisible()
-    app.found.find("vic hop")                   # what it was called before
-    assert app.found.hits[0][3] == "vichop"
-    app.found.find("no such thing")
-    assert not app.found.hits
+    for text, page in (("vic hop", "vichop"),       # what it was called before
+                       ("dark mode", "settings"),   # words that aren't on the screen
+                       ("how do i change my speed", "hive"), ("report", "help"),
+                       ("balons", "ai"),            # a typo
+                       ("rose", "gather"), ("neonberries", "memory")):
+        app.found.find(text)
+        assert page in [t.page for t in app.found.hits[:3]], text
+    app.found.find("qqqq")
+    assert not app.found.hits and "qqqq" in app.found.note.text()
+    app.found.find("")
+    assert app.found.isHidden()
+
+
+def on_screen(page):
+    """The name of everything on a page that can be pressed, picked or filled in, and its
+    headings."""
+    out, box = set(), getattr(page, "pattern", None)
+    for w in page.widget.findChildren(QtWidgets.QWidget):
+        if not w.isVisibleTo(page.widget) or isinstance(w, planters_page.TrackChip):
+            continue
+        # The pattern box says itself what's in it, in patterns.FINDS.
+        if w is not box and box is not None and box.isAncestorOf(w) \
+                and not hasattr(patterns_page, "FINDS"):
+            continue
+        name = w.accessibleName()
+        if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLineEdit, W.Segmented, W.Slider)):
+            out.add(name or getattr(w, "text", str)() or f"a {type(w).__name__} without a name")
+        elif isinstance(w, QtWidgets.QLabel) and w.property("role") == "h2":
+            out.add(w.text())
+        if isinstance(w, W.Segmented):
+            out |= {text for _, text in w.options}
+    return {n.split(" (")[0] for n in out}      # "Until it's fully grown (4 h)"
+
+
+def test_the_search_finds_everything_on_every_page(app):
+    """andrew, Dec 30: "the search bar also doesn't search for every single thing"."""
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True, pesticide=True)
+    seen: dict[str, set] = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        seen.setdefault(key, set()).update(on_screen(page))
+    for key in pages():
+        app.show(key)
+        look(key)
+    page = app.pages["gather"]
+    page.more = True
+    for i in (0, 1):                                # by a pattern, and by the AI
+        page.select(i)
+        look("gather")
+    page = app.pages["planters"]
+    app.show("planters")
+    app.cfg.planters.harvest = "hours"
+    for tab, _ in planters_page.TABS:
+        page.tab = tab
+        page.rebuild()
+        look("planters")
+    page.set(rebuild=True, mode="manual")
+    for clock in (False, True):
+        page.cfg.follow_clock = clock
+        page._add_track(0)
+        page.cfg.cycles[0].tracks[-1].hours = 2.0
+        page.rebuild()
+        look("planters")
+    # Said of one of a list ("Rose's next field"), of what's in a file, or by pictures.
+    ours = {"Default", "P", "Earlier", "Later", "Higher priority", "Lower priority", "None"}
+    missing = []
+    for key, names_ in seen.items():
+        for name in sorted(names_ - ours - {s.title for s in gui.PAGES.values()}):
+            hits, guess = app.found.index.find(name)
+            if guess or not any(t.page == key for t in hits):
+                missing.append(f"{key}: {name}")
+    assert not missing, "\n".join(missing)
+
+
+def test_whatever_is_found_lights_up_on_its_page(app, monkeypatch):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True)
+    lit = []
+    monkeypatch.setattr(forms, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module.QTimer, "singleShot", lambda ms, do: (
+        QtWidgets.QApplication.processEvents(), do()))
+    dead = []
+    for thing in app.found.index.things:
+        if thing.key:
+            lit.clear()
+            app.show(thing.page)
+            app.pages[thing.page].reveal(thing)
+            if not lit:
+                dead.append(f"{thing.page}: {thing.name}")
+    assert not dead, "\n".join(dead)
+    app.pages["planters"].reveal(next(t for t in app.found.index.things if t.name == "Build nectars"))
+    assert app.pages["planters"].tab == "harvest"
+    app.found.find("rose")
+    app.found.go()
+    assert app.current == "gather" and app.pages["gather"].selected == 1
+
+
+def test_nothing_to_press_is_too_small(app):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.planters.allowed_planters.update(candy=True)
+    small = {f"{key}: {b.accessibleName() or b.text()} {b.width()}x{b.height()}"
+             for key in pages() if app.show(key) is None and QTest.qWait(5) is None
+             for b in app.window.findChildren(QtWidgets.QAbstractButton)
+             if b.isVisible() and min(b.width(), b.height()) < 28}
+    assert not small
+
+
+def test_no_page_is_wider_than_a_small_screen(app):
+    """A laptop of 1366 by 768 at 125% has 1093 by 614 to give."""
+    app.window.setMinimumSize(1093, 574)
+    app.window.resize(1093, 574)
+    if hasattr(patterns_page, "FINDS"):
+        app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True)
+    wide = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        if page.scroll and page.scroll.widget().minimumSizeHint().width() > page.scroll.viewport().width():
+            wide[key] = page.scroll.widget().minimumSizeHint().width()
+    for key in pages():
+        app.show(key)
+        look(key)
+    app.show("planters")
+    for tab, _ in planters_page.TABS:
+        app.pages["planters"].tab = tab
+        app.pages["planters"].rebuild()
+        look("planters")
+    app.pages["planters"].set(rebuild=True, mode="manual")
+    app.pages["planters"]._add_track(0)
+    look("planters")
+    assert not wide
 
 
 def test_every_setting_is_shown_or_hidden_on_purpose():

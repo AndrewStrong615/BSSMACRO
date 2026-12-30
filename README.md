@@ -48,11 +48,12 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    other buffs (28 is a common value; every route is timed from it, so it
    matters), your sprinkler and the fields to gather in. To change these later:
    **Your hive** and **Fields**. Everything else is optional: more to do is under
-   **Extra jobs**, and the rest under **Settings**. Changes save themselves.
+   **Extra jobs**, and the rest under **Settings**. The search at the top left finds all
+   of it. Changes save themselves.
 3. **Hive slot.** Found by itself. If it can't, it goes by Settings > Reconnect >
    More options: 1 to 6, counted from the ramp side (slot 1 is next to the
    ramp, the same numbering Natro uses).
-4. **Calibrate.** With the game open, choose **Settings > Check my setup**: it says what the
+4. **Calibrate.** With the game open, choose **Help > Check my setup**: it says what the
    macro can't read on this PC and what to do about it. `python -m bssmacro calibrate`
    shows more: it saves `data/calibration.png` and prints what it reads (backpack %,
    brightness, disconnect check). The backpack is read from the color of
@@ -62,7 +63,7 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    runs, the window shrinks to a small bar in the bottom left corner, so you can
    see it without it covering what the macro reads. Both stay above
    the game, unless you switch that off in Settings.
-6. **When it goes wrong**, Settings > Report a problem saves one zip on your desktop: the end of
+6. **When it goes wrong**, Help > Report a problem saves one zip on your desktop: the end of
    the log, the settings and what this PC is like, without names, links, Discord or pictures. Nothing
    is sent. What's taken out is in `bssmacro/report.py`.
 
@@ -74,7 +75,7 @@ hive slot, and follows the route. Routes are in tiles (one flower, 4 studs)
 and timed from your walk speed.
 
 Far fields (Pine Tree, Rose, Pumpkin, Cactus, Mountain Top and others) also
-have Natro's cannon paths. With **Travel by** set to `Cannon` (Settings >
+have Natro's cannon paths. With **Travel by** set to `Cannon` (Fields >
 Getting around, the default) the macro walks from the ramp onto the red cannon, waits
 for its "Fire Cannon" prompt, then fires and glides like Natro does. It needs
 a parachute. If it can't reach the cannon it resets and tries again, up to ten
@@ -87,7 +88,7 @@ seconds ends with a reset, and so does a walk home that doesn't find your hive.
 A reset empties the pollen bag.
 
 If every route runs backwards or sideways, the camera check after the reset
-picked the wrong direction: set **Extra turns after a reset** (Settings > Getting around) to 4
+picked the wrong direction: set **Extra turns after a reset** (Fields > Getting around) to 4
 to flip it, or 2 / -2 for a quarter turn.
 
 If a single route misses on your setup, you can fix it two ways:
@@ -164,7 +165,7 @@ AI decides every step itself: `smart` (the default) goes for the best
 token it can see, weighted for your hive colour, or else to the patch of
 flowers it left longest; `hop` moves like pro boosters do in their videos.
 Both look ahead and turn back before the field edge or a wall. Pick the
-style under Settings > AI gathering, or per field under Fields > More options.
+style under Fields > AI gathering, or per field under Fields > More options.
 
 **Presets:** Settings > Presets keeps more than one setup. A preset has your fields, jobs and
 how the macro gathers. Switch there or at the bottom of the sidebar, and copy, rename, import and
