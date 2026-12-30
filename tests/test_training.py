@@ -436,6 +436,19 @@ def test_colour_priorities():
     assert set(cfg.ai.token_priority) >= set(CLASSES) - {"other"}
 
 
+def test_a_red_hive_goes_for_its_bees_nameless_tokens():
+    from bssmacro.core.tokens import priorities_for
+
+    cfg = Config()
+    prio = {}
+    for cfg.ai.hive_color in ("red", "mixed", "white"):
+        prio[cfg.ai.hive_color] = priorities_for(cfg.ai)
+    assert prio["red"]["honey"] < prio["red"]["generic"] < prio["red"]["red boost"]     # Inferno, Red Pulse
+    for p in prio["white"], prio["mixed"]:
+        assert p["generic"] < p["treat"]
+    assert prio["mixed"]["red boost"] == prio["mixed"]["blue boost"]
+
+
 def test_precise_then_links_come_first_for_every_hive_and_in_old_presets():
     from bssmacro.core.tokens import priorities_for
 

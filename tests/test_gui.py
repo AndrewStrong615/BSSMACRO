@@ -162,7 +162,7 @@ def test_every_page_builds_and_saves(app):
     app.show("convert")
     assert app.save() and not app.dirty
     loaded = Config.load(app.preset)
-    assert loaded.ai.hive_color == "red" and loaded.convert.max_backpack == 80
+    assert loaded.ai.hive_color == "red" and loaded.convert.max_backpack == 95
     assert [f.name for f in loaded.gather.fields] == ["pine tree", "sunflower", "rose"]
 
 
@@ -289,6 +289,43 @@ def test_the_first_time_it_asks_a_few_questions(tmp_path, app):
     again = gui.App(tmp_path / "new.yaml")
     assert again.current == "home"          # and never by itself again
     again.close()
+
+
+@pytest.mark.parametrize("colour, bees, first", [("red", 40, ["pepper"]), ("red", 20, ["rose"]),
+                                                  ("mixed", 20, ["pine tree"])])
+def test_the_first_steps_start_from_a_field_for_the_hive(tmp_path, colour, bees, first):
+    new = gui.App(tmp_path / "new.yaml")
+    try:
+        page = new.pages["setup"]
+        page.bees.setText(str(bees))
+        QTest.mouseClick(next(t for t in page.hives if t.colour == colour), LEFT)
+        assert "not tried in Roblox" in page.new.text() and not page.new.isHidden()
+        page._next()
+        page._next()
+        assert page.fields == first
+        page._pick_field(next(t for t in page.tiles if t.name == "clover"))
+        page.go(1)
+        page._next()
+        assert page.fields == [*first, "clover"]        # what was picked stays
+        page._next()
+        page._next()
+        cfg = Config.load(new.preset)
+        assert cfg.ai.hive_color == colour and not cfg.validate()
+        assert [f.name for f in cfg.gather.fields] == [*first, "clover"]
+    finally:
+        new.close()
+
+
+def test_the_hive_page_says_which_colors_are_new(app):
+    app.show("hive")
+    page = app.pages["hive"]
+    assert page.new.isHidden()              # blue: tried
+    page.hive.set_value("red")
+    page._use()
+    assert experimental.HIVES["red"] in page.new.text() and not page.new.isHidden()
+    page.hive.set_value("blue")
+    page._use()
+    assert page.new.isHidden()
 
 
 def test_going_through_the_first_steps_again_keeps_the_rest(app):
