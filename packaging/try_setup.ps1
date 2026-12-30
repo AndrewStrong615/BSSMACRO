@@ -30,6 +30,16 @@ function Picture($name) {
   [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $img.Save("$PWD\pictures\$name.png")
 }
+function HoneyIn($name) {        # the logo's colour, #FFC038, in the middle of the screen
+  $img = New-Object Drawing.Bitmap "$PWD\pictures\$name.png"
+  $honey = 0
+  foreach ($x in -40..40) { foreach ($y in -85..0) {
+    $c = $img.GetPixel($img.Width / 2 + $x, $img.Height / 2 + $y)
+    if ([Math]::Abs($c.R - 255) + [Math]::Abs($c.G - 192) + [Math]::Abs($c.B - 56) -lt 30) { $honey++ }
+  } }
+  $img.Dispose()            # or the next picture can't be saved over it
+  $honey
+}
 function Button($name, $seconds = 60) {      # by the words on it, in any of our windows
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
   $named = New-Object Windows.Automation.PropertyCondition(
@@ -84,20 +94,20 @@ try {
 
   $p = Start-Process $exe -PassThru
   $seen = $false
+  $honey = 0
   foreach ($i in 1..400) {
     $p.Refresh()
-    if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $seen = $true; Picture 'opening'; break }
-    if ($p.MainWindowTitle) { break }
+    if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') {
+      $seen = $true
+      Picture 'opening'
+      $p.Refresh()          # still the picture, not the window after it
+      if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $honey = HoneyIn 'opening' }
+      # The window is there a moment before Windows has drawn it: then look again.
+      if ($honey -gt 500) { break }
+    } elseif ($p.MainWindowTitle) { break }
     Start-Sleep -Milliseconds 10
   }
   Must 'a picture shows while it loads' $seen
-  $img = New-Object Drawing.Bitmap "$PWD\pictures\opening.png"
-  $honey = 0                # the logo's colour, #FFC038, in the middle of the screen
-  foreach ($x in -40..40) { foreach ($y in -85..0) {
-    $c = $img.GetPixel($img.Width / 2 + $x, $img.Height / 2 + $y)
-    if ([Math]::Abs($c.R - 255) + [Math]::Abs($c.G - 192) + [Math]::Abs($c.B - 56) -lt 30) { $honey++ }
-  } }
-  $img.Dispose()
   Write-Host "$honey honey pixels"
   Must 'with the logo in it' ($honey -gt 500)
   Must 'and then the window' (Opened)

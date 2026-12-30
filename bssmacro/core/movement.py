@@ -40,15 +40,24 @@ class Mover:
         # Optional: called every ~0.1 s while walking; may raise to stop the
         # walk (the gather trip's off-field guard). ``held`` is what's down.
         self.guard = None
+        # Optional: called just as often on a walk; waits, with the keys let go,
+        # while the game can't get them (see Game.wait_for_front).
+        self.attend = None
         self.held: tuple[str, ...] = ()
         # How far the last walk got, in seconds at walkspeed, and the speed
         # it ended at (see :meth:`walked_before`).
         self.covered = 0.0
         self._pace = 1.0
+        self.forget_way()
 
     # ------------------------------------------------------------ origin
     def reset_origin(self) -> None:
         self.x = self.z = 0.0
+
+    def forget_way(self) -> None:
+        """A route begins: note afresh how its walks went, in case it misses."""
+        self.slowest, self.fastest = math.inf, 0.0      # times our walk speed
+        self.longest_gap = 0.0                          # s without a look at our speed
 
     @property
     def offset(self) -> tuple[float, float]:
@@ -225,13 +234,21 @@ class Mover:
 
     def _walk_until(self, left: list[float], start: float) -> None:
         """Count ``left[0]`` seconds of walking down to nothing. Between two
-        looks at our speed we count the average of both, as Natro's Walk does."""
-        last, before, unseen = start, None, 0.0
+        looks at our speed we count the average of both, as Natro's Walk does.
+        Time we stood waiting isn't walking: a pause of a second made a leg a
+        second short, and he stopped before Blue HQ's door."""
+        last, before, unseen, waited = start, None, 0.0, self.control.waited
         while True:
+            if self.attend is not None:
+                self.attend()
             factor = 1.0 if self.speed is None else max(0.25, min(4.0, float(self.speed())))
             if self.speed is not None and (not self._factors or self._factors[-1] != factor):
                 self._factors.append(factor)
+                self.slowest, self.fastest = min(self.slowest, factor), max(self.fastest, factor)
+            last, waited = last + self.control.waited - waited, self.control.waited
             now = self.control.now()
+            if before is not None:
+                self.longest_gap = max(self.longest_gap, now - last)
             left[0] -= (now - last) * (factor if before is None else (before + factor) / 2)
             if before is not None and now - last > max(LONG_GAP, unseen):
                 unseen = now - last

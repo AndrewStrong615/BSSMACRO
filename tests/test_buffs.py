@@ -236,7 +236,7 @@ def test_hold_lets_go_sooner_under_haste():
     from bssmacro.core.movement import Mover
 
     class Clock:
-        t = 0.0
+        t = waited = 0.0
 
         def now(self):
             return self.t

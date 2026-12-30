@@ -2373,6 +2373,11 @@ class Roamer:
             self.replan = True
 
     def step(self) -> None:
+        if self.game.away():
+            self._keys(set())
+            self.game.wait_for_front()
+            self.last_step = self.now()
+            self.replan = True
         if not self.homing:
             # On the last look's picture: a screenshot of its own could hang
             # here with the keys down.

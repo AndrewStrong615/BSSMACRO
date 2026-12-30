@@ -110,6 +110,9 @@ class Engine:
                         "; ".join(missing))
         if new := experimental.switched_on(self.cfg):
             log.info("On, but not tried in Roblox yet: %s.", ", ".join(new))
+        me = self.cfg.character
+        log.info("Starting: walk speed %g, hive %d, by %s.", me.walkspeed,
+                 self.cfg.reconnect.hive_slot, me.move_method)
         self.game = self._factory(self.cfg, self.control)
         self.control.on_pause = self._on_pause
         self._hook_thread_crashes()
@@ -143,6 +146,7 @@ class Engine:
                 self.game.inp.suspend()
             else:
                 self.game.inp.restore()
+        log.info("Paused" if paused else "Resumed")
         self._emit("Paused" if paused else "Resumed")
         self._tell_page()
 
