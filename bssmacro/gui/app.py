@@ -1,8 +1,8 @@
 """The settings and control window, built with Qt (PySide6).
 
-Layout: a sidebar with the five pages people use, a search over every setting,
-and the page on the right under the Start, Pause and Stop buttons. Everything else
-is a page under Extra jobs or Settings. With no settings yet, it opens on a few
+Layout: a sidebar with the six pages people use, a search over everything (see
+``finding.py``), and the page on the right under the Start, Pause and Stop buttons.
+Everything else is a page under Fields, Extra jobs, Settings or Help. With no settings yet, it opens on a few
 questions instead (``SetupPage``). Changes save themselves. While the macro runs,
 the window makes way for a small bar in the bottom left corner of the screen. Most
 settings pages are generated from the dataclasses in ``config.py`` (see
@@ -39,9 +39,10 @@ from ..hotkeys import start_hotkeys
 from . import help as helping
 from . import theme as T
 from . import widgets as W
-from .forms import search_index
+from .finding import Index, Thing, everything
 from .pages import (
     GatherPage,
+    HelpPage,
     HivePage,
     HomePage,
     HubPage,
@@ -87,61 +88,69 @@ class Spec:
 # In the sidebar.
 MAIN = {
     "home": Spec("Home", "house"),
-    "gather": Spec("Fields", "flower", "Where to gather, and for how long.", ("gather",),
+    "gather": Spec("Fields", "flower", "Where to gather, for how long, and how.", ("gather",),
                    "gather round"),
     "hive": Spec("Your hive", "hexagon", "What the macro has to know about you.",
                  ("character", "gather"), "character color blue red white mixed"),
     "jobs": Spec("Extra jobs", "layout-grid", "What else to do between trips. All of it is "
                  "optional."),
-    "settings": Spec("Settings", "sliders", "Fine as they are. Change them when you want to.",
-                     (), "theme dark light colors top updates first steps"),
+    "settings": Spec("Settings", "sliders", "Fine as they are. Change them when you want to."),
+    "help": Spec("Help", "circle-help", "For when something doesn't work."),
 }
 # The pages under those, in sections.
 UNDER: dict[str, dict[str, dict[str, Spec]]] = {
-    "jobs": {"": {
-        "stops": Spec("Dispensers", "shopping-basket", "Wealth Clock, Glue, Treats and more",
-                      ("collect",), "stops collect", art="clock_s"),
-        "quests": Spec("Quests", "scroll-text", "For the bears and bees you pick", ("quests",),
-                       art="token_bear_morph"),
-        "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar",
-                         art="planter_blue_clay"),
-        "bugs": Spec("Bugs and bosses", "bug", "Fight them whenever they're back",
-                     ("collect",), "mobs kill", art="beetle_s"),
-        "boosters": Spec("Field boosters", "zap", "Use one, then gather in the boosted field",
-                         ("collect",), art="field_dice"),
-        "fieldboost": Spec("Auto Field Boost", "sparkles", "Keep one field boosted. Uses your "
-                           "dice and glitter", ("field_boost",), "afb", art="glitter"),
-        "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",),
-                       art="jelly_beans"),
-        "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",),
-                        art="snowflake"),
-        "memory": Spec("Memory Match", "copy", "Play the boards. Costs honey", ("collect",),
-                       art="memory_s"),
-        "machines": Spec("Machines", "refresh-cw", "Blender, Wind Shrine and stickers. Uses your "
-                         "items", ("collect",), art="super_smoothie"),
-        "vichop": Spec("Vicious Bee", "swords", "Join other servers to find and fight it",
-                       ("vichop",), "vic hop", art="stinger"),
-        "mondohop": Spec("Mondo Hop", "swords", "Join other servers to fight Mondo Chick",
-                         ("mondo_hop",), "server", art="mountain_top_s"),
-        "serverhop": Spec("Server Hop", "refresh-cw", "Join other servers until it's night",
-                          ("server_hop",), "change server", art="cannon_s"),
-        "team": Spec("Helper accounts", "layers", "Connect your other accounts, to work "
-                     "together", ("relay",), "relay multi account alts host join code",
-                     art="hive_s"),
-        "tadsync": Spec("Tad Sync", "sparkles", "Helpers gather in the main account's boosted "
-                        "field", ("tad_sync",), "tadsync alts helper glitter extend",
-                        art="token_haste"),
-        "robobear": Spec("Robo Bear helpers", "layout-grid", "Helpers gather for Robo Bear's "
-                         "quests", ("robo_bear",), "rbc alts challenge", art="token_focus"),
-    }},
-    "settings": {
-        "Gathering": {
-            "ai": Spec("AI gathering", "sparkles", "How it moves, and what it goes for", ("ai",)),
+    "gather": {
+        "For every field": {
+            "ai": Spec("AI gathering", "sparkles", "How it moves, which tokens", ("ai",)),
             "convert": Spec("Going home", "house", "When to go, and the balloon",
                             ("convert",), "make honey convert"),
             "travel": Spec("Getting around", "user-round", "Cannon, haste and popups",
                            ("character",), "character travel"),
         },
+    },
+    "jobs": {
+        "Collecting": {
+            "stops": Spec("Dispensers", "shopping-basket", "Wealth Clock, Glue, Treats and more",
+                          ("collect",), "stops collect", art="clock_s"),
+            "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar",
+                             art="planter_blue_clay"),
+            "memory": Spec("Memory Match", "copy", "Play the boards. Costs honey", ("collect",),
+                           art="memory_s"),
+            "machines": Spec("Machines", "refresh-cw", "Blender, Wind Shrine, stickers. Use items", ("collect",), art="super_smoothie"),
+            "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",),
+                            art="snowflake"),
+        },
+        "Quests and fights": {
+            "quests": Spec("Quests", "scroll-text", "For the bears and bees you pick", ("quests",),
+                           art="token_bear_morph"),
+            "bugs": Spec("Bugs and bosses", "bug", "Fight them whenever they're back",
+                         ("collect",), "mobs kill", art="beetle_s"),
+            "vichop": Spec("Vicious Bee", "swords", "Join other servers to find and fight it",
+                           ("vichop",), "vic hop", art="stinger"),
+            "mondohop": Spec("Mondo Hop", "swords", "Join other servers to fight Mondo Chick",
+                             ("mondo_hop",), "server", art="mountain_top_s"),
+        },
+        "Boosts and items": {
+            "boosters": Spec("Field boosters", "zap", "Use one, then gather in the boosted field",
+                             ("collect",), art="field_dice"),
+            "fieldboost": Spec("Auto Field Boost", "sparkles", "Keep one boosted. Uses dice and glitter", ("field_boost",), "afb", art="glitter"),
+            "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",),
+                           art="jelly_beans"),
+        },
+        "Other servers and accounts": {
+            "serverhop": Spec("Server Hop", "refresh-cw", "Join other servers until it's night",
+                              ("server_hop",), "change server", art="cannon_s"),
+            "team": Spec("Helper accounts", "layers", "Connect your other accounts, to work "
+                         "together", ("relay",), "relay multi account alts host join code",
+                         art="hive_s"),
+            "tadsync": Spec("Tad Sync", "sparkles", "Helpers gather in the main account's boosted "
+                            "field", ("tad_sync",), "tadsync alts helper glitter extend",
+                            art="token_haste"),
+            "robobear": Spec("Robo Bear helpers", "layout-grid", "Helpers gather for Robo Bear's "
+                             "quests", ("robo_bear",), "rbc alts challenge", art="token_focus"),
+        },
+    },
+    "settings": {
         "Staying connected": {
             "reconnect": Spec("Reconnect", "plug", "Rejoin after a disconnect",
                               ("reconnect",)),
@@ -155,13 +164,15 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                             "import export copy profile"),
             "hotkeys": Spec("Hotkeys", "command", "Start, pause and stop",
                             ("hotkeys",)),
-            "log": Spec("Log", "terminal", "Everything it did"),
             "capture": Spec("Game window", "app-window", "If it can't see Roblox",
                             ("capture",)),
             "training": Spec("Training", "graduation-cap", "Learn from its own trips",
                              ("training",)),
         },
     },
+    "help": {"": {
+        "log": Spec("Log", "terminal", "Everything it did"),
+    }},
 }
 PAGES: dict[str, Spec] = {**MAIN, **{k: spec for sections in UNDER.values()
                                      for pages in sections.values() for k, spec in pages.items()}}
@@ -200,7 +211,7 @@ class Calls(QObject):
 
 # ------------------------------------------------------------------ sidebar
 class NavItem(W.Press):
-    HIGH = 42
+    HIGH = 48
 
     def __init__(self, text: str, icon: str):
         super().__init__()
@@ -221,11 +232,11 @@ class NavItem(W.Press):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(T.color(c.hover, 0.7 * self.hover.at))
             p.drawRoundedRect(QRectF(self.rect()), 9, 9)
-        T.draw_icon(p, self.icon_name, QRectF(12, self.HIGH / 2 - 9, 18, 18),
+        T.draw_icon(p, self.icon_name, QRectF(13, self.HIGH / 2 - 10, 20, 20),
                     QColor(c.accent) if self.on else T.mix(c.muted, c.text, self.hover.at), 1.9)
-        p.setFont(T.font(14, 600 if self.on else 500))
+        p.setFont(T.font(16, 600 if self.on else 500))
         p.setPen(QColor(c.text) if self.on else T.mix(c.soft, c.text, self.hover.at))
-        p.drawText(self.rect().adjusted(42, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter,
+        p.drawText(self.rect().adjusted(46, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter,
                    self.text())
         W._focus_ring(p, self, 9)
 
@@ -275,103 +286,119 @@ class Brand(QWidget):
     def paintEvent(self, _event) -> None:
         p = W._painter(self)
         T.draw_logo(p, QRectF(5, 3, 32, 32))
-        p.setFont(T.font(17, 700, T.DISPLAY))
+        p.setFont(T.font(18, 700, T.DISPLAY))
         p.setPen(QColor(T.C.text))
         p.drawText(self.rect().adjusted(46, 0, 0, -1), Qt.AlignmentFlag.AlignVCenter, "Honeywise Macro")
 
 
 class Found(QFrame):
-    """What the search over the settings found, under its box."""
+    """What the search found, under its box."""
+
+    MOST = 40
 
     def __init__(self, app: App):
         super().__init__(app.window)
         self.setObjectName("card")
         self.app = app
-        self.index: list[tuple[str, str, str, str, str]] = []   # text to match, name, page, key
-        for key, spec in PAGES.items():
-            self.index.append((f"{spec.title} {spec.about} {spec.also}".lower(), spec.title, "",
-                               key, ""))
-            for attr in spec.attrs:
-                value = getattr(app.cfg, attr)
-                if not isinstance(value, list):
-                    self.index += [(f"{n} {desc}".lower(), n, spec.title, key, k)
-                                   for n, k, desc in search_index(type(value), key)]
-        self.box = W.column(self, margins=(6, 6, 6, 6), gap=1)
-        self.hits: list[tuple] = []
+        self.index = Index(everything(PAGES, UNDER, app.cfg), PAGES)
+        self.note = W.label("", "muted", wrap=True)
+        self.note.setContentsMargins(12, 8, 12, 8)
+        self.scroll = W.Scroll(margins=(0, 0, 0, 0), gap=2)
+        W.column(self, self.note, self.scroll, margins=(6, 6, 6, 6))
+        self.hits: list[Thing] = []
+        self.rows: list[Hit] = []
         self.at = 0
         self.hide()
 
     def find(self, text: str) -> None:
-        words = text.lower().split()
-        self.hits = [h for h in self.index if all(w in h[0] for w in words)] if words else []
-        # A setting named for it before one that only mentions it.
-        self.hits.sort(key=lambda h: (not h[1].lower().startswith(words[0]),
-                                      not all(w in h[1].lower() for w in words)))
-        del self.hits[8:]
-        self.at = 0
-        W.clear(self.box)
-        if not words:
+        if not text.strip():
+            self.hits = []
             self.hide()
             return
-        for i, (_, name, page, *_rest) in enumerate(self.hits):
-            self.box.addWidget(Hit(self, i, name, page))
-        if not self.hits:
-            none = W.label(f"No setting has “{text.strip()}”.", "muted")
-            none.setContentsMargins(10, 8, 10, 8)
-            self.box.addWidget(none)
+        self.hits, guess = self.index.find(text)
+        del self.hits[self.MOST:]
+        self.at = 0
+        self.note.setText(f"Nothing says “{text.strip()}”." + (" The closest:" if self.hits else
+                                                              " Try another word for it."))
+        self.note.setVisible(guess or not self.hits)
+        W.clear(self.scroll.box)
+        self.rows = [Hit(self, i, t, self.index.option(t, text)) for i, t in enumerate(self.hits)]
+        for row in self.rows:
+            self.scroll.box.addWidget(row)
+        self.scroll.setVisible(bool(self.hits))
+        self.scroll.verticalScrollBar().setValue(0)
         host = self.app.search
         at = host.mapTo(self.app.window, host.rect().bottomLeft())
-        self.setGeometry(at.x(), at.y() + 6, 330, 35 * max(1, len(self.hits)) + 13)
+        wide = 460
+        high = 14 + (Hit.HIGH + 2) * len(self.hits)
+        if not self.note.isHidden():
+            high += self.note.heightForWidth(wide - 14)
+        self.setGeometry(at.x(), at.y() + 6, wide,
+                         min(high, self.app.window.height() - at.y() - 24))
         self.show()
         self.raise_()
 
     def step(self, d: int) -> None:
         self.at = max(0, min(len(self.hits) - 1, self.at + d))
-        for w in self.findChildren(Hit):
+        for w in self.rows:
             w.update()
+        if self.rows:
+            self.scroll.ensureWidgetVisible(self.rows[self.at], 0, 4)
 
     def go(self, i: int | None = None) -> None:
         if self.hits:
-            _, _, _, page, key = self.hits[self.at if i is None else i]
+            thing = self.hits[self.at if i is None else i]
             self.app.search.clear()
             self.app.search.clearFocus()
-            self.app.show(page)
-            if key:
-                self.app.pages[page].reveal(key)
+            self.hide()
+            self.app.show(thing.page)
+            if thing.key:
+                self.app.pages[thing.page].reveal(thing)
 
 
 class Hit(W.Press):
-    def __init__(self, found: Found, i: int, name: str, page: str):
+    """Something found: its name, and the way to it."""
+
+    HIGH = 56
+
+    def __init__(self, found: Found, i: int, thing: Thing, option: str):
         super().__init__()
-        self.found, self.i, self.name, self.page = found, i, name, page
-        self.setFixedHeight(34)
+        self.found, self.i, self.name = found, i, thing.name
+        page = PAGES[thing.page]
+        self.icon_name = page.icon
+        way = [PAGES[PARENT[thing.page]].title] if thing.page in PARENT else []
+        way += [page.title] * bool(thing.key or thing.name != page.title)
+        way += [thing.where] * (thing.where not in ("", thing.name))
+        self.way = " › ".join(way) or page.about
+        if option and option != thing.name:
+            self.way = f"Has “{option}” · {self.way}"
+        self.setFixedHeight(self.HIGH)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setAccessibleName(f"{name}, {page}" if page else name)
+        self.setAccessibleName(f"{self.name}, {self.way}")
         self.clicked.connect(lambda: found.go(i))
 
     def paintEvent(self, _event) -> None:
         c, p = T.C, W._painter(self)
+        on = self.found.at == self.i
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.color(c.hover, 1 if self.found.at == self.i else self.hover.at))
-        p.drawRoundedRect(QRectF(self.rect()), 7, 7)
-        page = self.page or "Page"
-        small = T.font(12)
-        room = W.QFontMetrics(small).horizontalAdvance(page) + 14
-        p.setFont(small)
-        p.setPen(QColor(c.muted))
-        p.drawText(self.rect().adjusted(0, 0, -10, 0), Qt.AlignmentFlag.AlignRight
-                   | Qt.AlignmentFlag.AlignVCenter, page)
-        f = T.font(13, 500)
-        p.setFont(f)
-        p.setPen(QColor(c.text))
-        p.drawText(self.rect().adjusted(10, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter,
-                   W.QFontMetrics(f).elidedText(self.name, Qt.TextElideMode.ElideRight,
-                                                self.width() - 20 - room))
+        p.setBrush(T.color(c.hover, 1 if on else self.hover.at))
+        p.drawRoundedRect(QRectF(self.rect()), 8, 8)
+        T.draw_icon(p, self.icon_name, QRectF(13, self.HIGH / 2 - 9, 18, 18),
+                    QColor(c.accent if on else c.muted), 1.9)
+        room = self.width() - 58
+        for text, f, y, ink in ((self.name, T.font(15, 600), 7, c.text),
+                                (self.way, T.font(13), 29, c.muted)):
+            p.setFont(f)
+            p.setPen(QColor(ink))
+            p.drawText(QRectF(44, y, room, 21), Qt.AlignmentFlag.AlignVCenter,
+                       W.QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight, room))
 
 
 class Search(W.Entry):
     def __init__(self):
-        super().__init__("", 204, hint="Find a setting")
+        super().__init__("", 228, hint="Search everything")
+        self.setAccessibleName("Search everything")
         self.setObjectName("search")
         self.found: Found | None = None
 
@@ -394,10 +421,10 @@ class Search(W.Entry):
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
         p = W._painter(self)
-        T.draw_icon(p, "search", QRectF(11, self.height() / 2 - 7.5, 15, 15),
+        T.draw_icon(p, "search", QRectF(11, self.height() / 2 - 8.5, 17, 17),
                     QColor(T.C.muted), 2)
         if not self.text() and not self.hasFocus():
-            p.setFont(T.font(11, 500))
+            p.setFont(T.font(13, 500))
             p.setPen(QColor(T.C.muted))
             p.drawText(self.rect().adjusted(0, 0, -10, 0), Qt.AlignmentFlag.AlignRight
                        | Qt.AlignmentFlag.AlignVCenter, "Ctrl K")
@@ -442,7 +469,7 @@ class MiniBar(QWidget):
         self.task.setFixedWidth(196)
         self.bag = W.Comb(6.5, 2)
         self.pct = W.label("", "strong")
-        self.pct.setFixedWidth(38)
+        self.pct.setFixedWidth(46)
         self.pause = W.Button("", app.pause, icon="pause", small=True, tip="Pause")
         stop = W.Button("", app.stop, "danger", "square", small=True, tip="Stop")
         full = W.Button("", lambda: app.compact(False), "ghost", "maximize-2", small=True,
@@ -594,10 +621,10 @@ class App:
     # ------------------------------------------------------------ layout
     def _sidebar(self) -> QWidget:
         side = QWidget()
-        side.setFixedWidth(228)
+        side.setFixedWidth(252)
         self.version = W.label(f"v{__version__}", "small")
         self.saved = W.label("", "small")
-        self.switcher = W.Select("", [], 204)
+        self.switcher = W.Select("", [], 228)
         self.switcher.setAccessibleName("Preset")
         self.switcher.changed.connect(
             lambda name: self.use_preset(self.preset.with_name(name)))
@@ -611,10 +638,10 @@ class App:
 
     def _main(self) -> QWidget:
         panel = W.frame("panel")
-        self.title, self.sub = W.label("", "h1"), W.label("", "muted")
-        self.back = W.Button("", self.go_back, icon="chevron-left", small=True)
+        self.title, self.sub = W.label("", "h1"), W.label("", "muted", wrap=True)
+        self.back = W.Button("", self.go_back, icon="chevron-left")
         self.gap = QWidget()
-        self.gap.setFixedWidth(2)
+        self.gap.setFixedWidth(8)
         self.light, self.state = W.Dot(), W.label("", "soft")
         self.btn_start = W.Button("Start", self.start, "primary", "play",
                                   self.cfg.hotkeys.start.upper())
@@ -623,11 +650,11 @@ class App:
         self.btn_stop = W.Button("Stop", self.stop, "danger", "square",
                                  self.cfg.hotkeys.stop.upper())
         self.head = QWidget()
-        self.head.setFixedHeight(82)
-        W.row(self.head, self.back, self.gap,
-              W.column(None, None, self.title, self.sub, None, gap=1), None, self.light,
-              self.state, 10, self.btn_start, self.btn_pause, self.btn_stop, gap=6,
-              margins=(28, 0, 24, 0))
+        self.head.setFixedHeight(88)
+        line = W.row(self.head, self.back, self.gap, gap=6, margins=(28, 0, 24, 0))
+        line.addLayout(W.column(None, None, self.title, self.sub, None, gap=1), 1)
+        for item in (self.light, self.state, 10, self.btn_start, self.btn_pause, self.btn_stop):
+            W.add(line, item)
         W.column(panel, self.head, self.stack, margins=(1, 1, 1, 1))
         self.holder = QWidget()
         W.column(self.holder, panel, margins=(0, 10, 0, 0))
@@ -658,7 +685,7 @@ class App:
         if key not in self.pages:
             own = {"home": HomePage, "gather": GatherPage, "planters": _planters_page,
                    "log": LogPage, "setup": SetupPage, "presets": PresetsPage}
-            kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage,
+            kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage, "help": HelpPage,
                      "quests": QuestsPage, "dashboard": LivePage,
                      "team": TeamPage, "tadsync": TeamPage, "robobear": TeamPage}
             page = (own[key](self) if key in own
@@ -759,6 +786,7 @@ class App:
         for w in (self.back, self.gap):
             w.setVisible(hub is not None)
         if hub:
+            self.back.put(text=PAGES[hub].title)
             self.back.setToolTip(f"Back to {PAGES[hub].title}")
             self.back.setAccessibleName(self.back.toolTip())
         self.title.setText(page.title)

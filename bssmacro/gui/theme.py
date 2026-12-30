@@ -24,7 +24,7 @@ THEMES = {
     "dark": dict(
         bg="#0E1311", panel="#151B18", card="#1B2320", raised="#252F2B", hover="#2B3631",
         line="#27312D", edge="#36433D",
-        text="#EDF2ED", soft="#C4CEC7", muted="#8E9C94",
+        text="#EDF2ED", soft="#C4CEC7", muted="#A6B4AC",
         honey="#FFC038", honey_hi="#FFD069", honey_lo="#C98B12", on_honey="#1D1503",
         accent="#FFCB57", tint="#2F2A17",
         good="#63D391", warn="#FF9E57", bad="#FF7468", bad_bg="#33201E",
@@ -33,7 +33,7 @@ THEMES = {
     "light": dict(
         bg="#E6ECE4", panel="#F6F8F4", card="#FFFFFF", raised="#EBF0E9", hover="#E1E8DF",
         line="#E0E7DD", edge="#C6D1C5",
-        text="#151D18", soft="#3B4840", muted="#5F6E65",
+        text="#151D18", soft="#3B4840", muted="#54635A",
         honey="#FFBB2B", honey_hi="#FFC94F", honey_lo="#D9940C", on_honey="#1D1503",
         accent="#8A5700", tint="#FFF1CC",
         good="#1F8A50", warn="#B85A0A", bad="#C5362B", bad_bg="#FCE9E6",
@@ -59,7 +59,7 @@ def mix(a: str | QColor, b: str | QColor, t: float) -> QColor:
     return QColor.fromRgbF(*(x + (y - x) * t for x, y in zip(a.getRgbF(), b.getRgbF())))
 
 
-def font(size: int = 13, weight: int = 400, family: str = TEXT) -> QFont:
+def font(size: int = 15, weight: int = 400, family: str = TEXT) -> QFont:
     f = QFont(family)
     f.setPixelSize(size)
     f.setWeight(QFont.Weight(weight))
@@ -93,7 +93,7 @@ def apply(which: str) -> None:
 def _qss() -> str:
     c = C
     return f"""
-* {{ font-family: "{TEXT}"; font-size: 13px; color: {c.text}; outline: 0; }}
+* {{ font-family: "{TEXT}"; font-size: 15px; color: {c.text}; outline: 0; }}
 QWidget#window, QDialog {{ background: {c.bg}; }}
 QFrame#panel {{ background: {c.panel}; border: 1px solid {c.line}; border-radius: 14px; }}
 QFrame#card {{ background: {c.card}; border: 1px solid {c.line}; border-radius: 12px; }}
@@ -101,31 +101,31 @@ QFrame#inset {{ background: {c.panel}; border: 1px solid {c.line}; border-radius
 QFrame#line {{ background: {c.line}; border: 0; }}
 QLabel {{ background: transparent; }}
 QLabel[role="display"] {{ font-family: "{DISPLAY}"; font-size: 36px; font-weight: 700; }}
-QLabel[role="h1"] {{ font-family: "{DISPLAY}"; font-size: 22px; font-weight: 700; }}
+QLabel[role="h1"] {{ font-family: "{DISPLAY}"; font-size: 24px; font-weight: 700; }}
 QLabel[role="figure"] {{ font-family: "{DISPLAY}"; font-size: 24px; font-weight: 700; }}
-QLabel[role="h2"] {{ font-size: 15px; font-weight: 600; }}
+QLabel[role="h2"] {{ font-size: 17px; font-weight: 600; }}
 QLabel[role="strong"] {{ font-weight: 600; }}
 QLabel[role="soft"] {{ color: {c.soft}; }}
 QLabel[role="muted"] {{ color: {c.muted}; }}
-QLabel[role="small"] {{ color: {c.muted}; font-size: 12px; }}
-QLabel[role="section"] {{ color: {c.muted}; font-size: 12px; font-weight: 500; }}
-QLabel[role="tag"] {{ color: {c.warn}; font-size: 11px; font-weight: 600;
+QLabel[role="small"] {{ color: {c.muted}; font-size: 14px; }}
+QLabel[role="section"] {{ color: {c.muted}; font-size: 14px; font-weight: 500; }}
+QLabel[role="tag"] {{ color: {c.warn}; font-size: 12px; font-weight: 600;
     border: 1px solid {c.warn}; border-radius: 7px; padding: 0 6px; }}
-QLabel[role="bad"] {{ color: {c.bad}; font-size: 12px; }}
+QLabel[role="bad"] {{ color: {c.bad}; font-size: 14px; }}
 QLineEdit {{ background: {c.panel}; border: 1px solid {c.edge}; border-radius: 8px;
-  padding: 0 10px; min-height: 32px; selection-background-color: {c.honey};
+  padding: 0 10px; min-height: 38px; selection-background-color: {c.honey};
   selection-color: {c.on_honey}; }}
 QLineEdit:hover {{ border-color: {c.muted}; }}
 QLineEdit:focus {{ border-color: {c.honey}; }}
 QLineEdit[bad="true"] {{ border-color: {c.bad}; }}
-QLineEdit#search {{ background: {c.panel}; border-color: {c.line}; padding-left: 30px; }}
+QLineEdit#search {{ background: {c.panel}; border-color: {c.line}; padding-left: 34px; }}
 QLineEdit#search:focus {{ border-color: {c.honey}; }}
-QPlainTextEdit {{ background: transparent; border: 0; font-family: "{MONO}"; font-size: 12px;
+QPlainTextEdit {{ background: transparent; border: 0; font-family: "{MONO}"; font-size: 14px;
   color: {c.soft}; selection-background-color: {c.honey}; selection-color: {c.on_honey}; }}
-QPlainTextEdit#words {{ font-family: "{TEXT}"; font-size: 13px; color: {c.text}; }}
+QPlainTextEdit#words {{ font-family: "{TEXT}"; font-size: 15px; color: {c.text}; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: 0; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: {c.edge}; border-radius: 3px; min-height: 36px; }}
+QScrollBar:vertical {{ background: transparent; width: 14px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {c.edge}; border-radius: 5px; min-height: 44px; }}
 QScrollBar::handle:vertical:hover {{ background: {c.muted}; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page
   {{ background: transparent; height: 0; width: 0; }}
@@ -133,7 +133,7 @@ QScrollBar:horizontal {{ height: 0; }}
 QToolTip {{ background: {c.raised}; color: {c.text}; border: 1px solid {c.edge};
   padding: 5px 8px; }}
 QMenu {{ background: {c.card}; border: 1px solid {c.edge}; border-radius: 10px; padding: 5px; }}
-QMenu::item {{ padding: 7px 26px 7px 12px; border-radius: 6px; }}
+QMenu::item {{ padding: 9px 26px 9px 12px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {c.hover}; }}
 QMenu::item:checked {{ color: {c.accent}; font-weight: 600; }}
 QMenu::indicator {{ width: 0; }}
