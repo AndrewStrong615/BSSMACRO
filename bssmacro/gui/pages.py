@@ -22,6 +22,7 @@ from . import scenery
 from . import theme as T
 from . import widgets as W
 from .forms import Form, ListForm, label_for, option
+from .patterns import PatternBox
 
 if TYPE_CHECKING:
     from .app import App, Spec
@@ -1188,7 +1189,16 @@ class GatherPage(Page):
         bag.changed.connect(lambda v: limit.setVisible(v > most))
         more = W.Fold("More options", "", self.more)
         more.head.toggled.connect(lambda on: setattr(self, "more", on))
-        for item in (W.label("How the AI moves", "soft"), 6, W.row(None, style, None), 18, turns):
+        moves = QWidget()
+        W.column(moves, W.label("How the AI moves", "soft"), 6, W.row(None, style, None))
+
+        def patterned() -> None:
+            self.app.mark_dirty()
+            self.rows[self.selected].put(f, self.app.cfg)
+        self.pattern = PatternBox(f, self.app.cfg.character.walkspeed, moves, patterned,
+                                  self.app.toast.put)
+        turns.changed.connect(lambda _v: self.pattern.render_all())
+        for item in (self.pattern, 18, turns):
             W.add(more.box, item)
         right = W.column(None, head, 22, W.TileGrid([mins, bag], 150, 24), limit, 18,
                          W.label("Way home", "soft"), 6,
@@ -1268,7 +1278,8 @@ def _field_summary(f: FieldSlot, cfg: Config, long: bool = False) -> str:
         way = constants.goes_home_by(f.name, f.return_method)
         return (f"For up to {f.gather_minutes:g} minutes, then "
                 f"{'it walks home' if way == 'walk' else 'it resets to go home'}")
-    return f"Up to {f.gather_minutes:g} min or {_bag_limit(f, cfg)}% full"
+    return (f"Up to {f.gather_minutes:g} min or {_bag_limit(f, cfg)}% full"
+            + (", by a pattern" if f.walk.name else ""))
 
 
 def _current_field(fields: list[FieldSlot], task: str) -> FieldSlot | None:

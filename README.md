@@ -4,8 +4,8 @@
 
 An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
 in Python. It covers the core of what macros like Revolution do: AI gathering
-(no fixed patterns: it picks every step, goes for the tokens top boosters
-take, and stays off walls and inside the field), converting honey, dispensers,
+(it picks every step, goes for the tokens top boosters take, and stays off
+walls and inside the field; or a fixed pattern, if you pick one), converting honey, dispensers,
 field boosters, bug runs, bosses, planters, quests, Vic Hop, reconnecting and
 Discord reports. See [docs/RESEARCH.md](docs/RESEARCH.md) for the full
 feature comparison.
@@ -145,6 +145,9 @@ bssmacro/
     movement.py    walks in studs using your walk speed, camera control
     patterns.py    walking shapes for fights and loot (not gathering)
     routes.py      route format, playback and recorder
+    lua.py         closed-in reader for pattern scripts
+    scripts.py     fixed gathering patterns: what a script can say
+  builtin_patterns/  the gathering patterns that come with it, mostly Natro Macro's
   builtin_routes/  142 routes ported from Natro Macro (tile units)
     tokens.py      token detection and target picking for AI gather
   gui/             the window, built with Qt (PySide6); settings pages come from config.py
@@ -155,8 +158,9 @@ within a fraction of a second. Cooldown timers are saved to
 `data/state.json`, so restarting the macro does not re-collect a dispenser
 that is still on cooldown.
 
-**Gathering is AI only:** there are no fixed gather patterns. In a field the
-macro decides every step itself: `smart` (the default) goes for the best
+**Gathering is by AI,** unless you give a field a fixed pattern ([docs/PATTERNS.md](docs/PATTERNS.md):
+twelve come with it, and you can add your own in Lua, also those made for Revolution). In a field the
+AI decides every step itself: `smart` (the default) goes for the best
 token it can see, weighted for your hive colour, or else to the patch of
 flowers it left longest; `hop` moves like pro boosters do in their videos.
 Both look ahead and turn back before the field edge or a wall. Pick the

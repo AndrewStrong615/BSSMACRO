@@ -49,6 +49,7 @@ SETTINGS = {
     "QuestSettings.honey_bee", "QuestSettings.one_time",
     "PlanterSettings.where_gathering", "PlanterSettings.follow_clock", "PlanterTrack.glitter",
     "DiscordSettings.bot_token",
+    "FieldSlot.walk",
 }
 
 
@@ -69,7 +70,8 @@ def switched_on(cfg: Config) -> list[str]:
         ("Wind Shrine", any(s.item != "none" for s in c.wind_shrine)),
         ("Sticker Printer", c.sticker_printer != "off"),
         ("Sticker Stack", c.sticker_stack != "off"),
-        (f"{nice(cfg.ai.hive_color)} hive", cfg.ai.hive_color in HIVES)) if on]
+        (f"{nice(cfg.ai.hive_color)} hive", cfg.ai.hive_color in HIVES),
+        ("Fixed gathering patterns", any(f.walk.name for f in cfg.gather.fields))) if on]
     if c.beesmas_time != "off" and any(c.beesmas.values()):
         out.append("Beesmas stops")
     parts = [c, cfg.quests, cfg.discord]

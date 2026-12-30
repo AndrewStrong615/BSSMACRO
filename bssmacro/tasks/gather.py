@@ -1,5 +1,5 @@
-"""Gathering: travel to a field, place sprinklers, AI gather (no fixed
-patterns) until it is time to leave, then go home and convert."""
+"""Gathering: travel to a field, place sprinklers, gather there (the AI, or a fixed
+pattern if the field has one) until it is time to leave, then go home and convert."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .. import constants
-from ..config import AI_STYLES, FieldSlot
+from ..config import AI_STYLES, FieldSlot, PatternCard
 from ..core import honey, layout, priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
 from .. import training
@@ -19,6 +19,7 @@ from ..training.recorder import FrameRecorder
 from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
+from .fixed import follower
 from .quests import GATHERED, QuestWatch, use_gumdrops
 from .system import convert_due, use_due_items
 
@@ -254,6 +255,7 @@ class GatherTask(Task):
         self.guard: FieldGuard | None = None
         self.box: FieldBox | None = None
         self.fixed_at = float("-inf")
+        self.pattern = None         # the fixed one of this trip's field, if it has one
 
     def enabled(self, game: "Game") -> bool:
         g = game.cfg.gather
@@ -266,18 +268,18 @@ class GatherTask(Task):
         fields = game.cfg.gather.fields
         if game.field_override:
             same = [s for s in fields if s.name == game.field_override]
-            return same[0] if same else replace(fields[0], name=game.field_override)
+            return same[0] if same else _like(fields[0], game.field_override)
         wanted = game.team.field()
         if wanted and game.routes.has(f"hive_to_{wanted}"):
             same = [s for s in fields if s.name == wanted]
-            return same[0] if same else replace(fields[0], name=wanted)
+            return same[0] if same else _like(fields[0], wanted)
         if game.boosted_field and game.control.now() < game.boost_until \
                 and game.routes.has(f"hive_to_{game.boosted_field}"):
             same = [s for s in fields if s.name == game.boosted_field]
-            return same[0] if same else replace(fields[0], name=game.boosted_field)
+            return same[0] if same else _like(fields[0], game.boosted_field)
         if game.quest_field and game.routes.has(f"hive_to_{game.quest_field}"):
-            same = [s for s in fields if s.name == game.quest_field] or [fields[0]]
-            return replace(same[0], name=game.quest_field)
+            same = [s for s in fields if s.name == game.quest_field]
+            return same[0] if same else _like(fields[0], game.quest_field)
         slot = fields[self.index % len(fields)]
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)
@@ -293,7 +295,7 @@ class GatherTask(Task):
         cycle_start = game.control.now()
         slot = self.next_slot(game)
         tcfg = game.cfg.training
-        if tcfg.auto_tune:
+        if tcfg.auto_tune and not slot.walk.name:
             if self.tuner is None:
                 self.tuner = StyleTuner(tcfg, TripLog(training.TRIP_LOG))
             slot = self.tuner.choose(slot, _style(game, slot))
@@ -301,14 +303,16 @@ class GatherTask(Task):
             # Without a route we cannot reach the field; avoid a tight loop.
             game.control.sleep(5)
             return
-        game.status(f"Gathering in {slot.name} (AI {_style(game, slot)})"
+        self.pattern = follower(game, slot)
+        how = f"pattern {self.pattern.name}" if self.pattern else f"AI {_style(game, slot)}"
+        game.status(f"Gathering in {slot.name} ({how})"
                     + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
         # A slightly higher camera keeps the saturator in view round the
         # player (drift correction) and shows tokens (AI). Levelled again
         # below so the route home plays with the usual view.
-        overview = bool(game.cfg.ai.overview)
+        overview = bool(game.cfg.ai.overview) or self.pattern is not None
         tilt = max(0, int(game.cfg.ai.overview_pitch if overview else game.cfg.ai.camera_tilt))
         game.mover.look_down(tilt)
         vision.set_view("overview" if overview else "tilted")
@@ -434,7 +438,8 @@ class GatherTask(Task):
             boosted = (game.boosted_field == slot.name
                        and game.control.now() < game.boost_until) or game.field_boost.on(slot.name)
             rec = TripRecord(
-                field=slot.name, pattern=f"ai:{_style(game, slot)}", size=0.0, width=0,
+                field=slot.name, pattern=f"pattern:{self.pattern.name}" if self.pattern
+                else f"ai:{_style(game, slot)}", size=0.0, width=0,
                 seconds=round(trip.elapsed(), 1), start_pct=trip.first_pct,
                 end_pct=trip.backpack if trip.first_pct is not None else None,
                 reason=reason, tokens=dict(trip.tokens), boosted=boosted,
@@ -477,7 +482,8 @@ class GatherTask(Task):
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
-        """Gather with no fixed path: the macro picks every step itself.
+        """Gather with no fixed path, unless the field has a pattern: the macro
+        picks every step itself.
 
         ``smart`` (default) goes for the best token in reach, or else to the
         part of the field left longest; ``hop`` moves like pro boosters in
@@ -487,8 +493,8 @@ class GatherTask(Task):
         detector = create_detector(ai.model_path, ai.hive_color, ai.coin_detours)
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
-        self.coverage = Coverage(bounds) if _style(game, slot) == "smart" else None
-        if ai.overview and self.coverage is not None \
+        self.coverage = Coverage(bounds) if _style(game, slot) == "smart" or self.pattern else None
+        if (ai.overview or self.pattern) and self.coverage is not None \
                 and vision.view() is not vision.VIEWS["tilted"]:
             from .roam import Roamer
             guard, game.mover.guard = game.mover.guard, None    # the walk checks for itself
@@ -498,7 +504,8 @@ class GatherTask(Task):
                 far = max(constants.FIELDS.get(slot.name, {"size": (24, 24)})["size"]) \
                     * constants.STUDS_PER_FLOWER
                 Roamer(game, trip, slot.name, Coverage((far, far)), looker=create_looker(detector),
-                       rng=random.Random(), counters=self.guard, eyes=create_eyes()).run()
+                       rng=random.Random(), counters=self.guard, eyes=create_eyes(),
+                       pattern=self.pattern).run()
             finally:
                 game.mover.guard = guard
         self._hop_loop(game, trip, ai, detector, bounds)
@@ -1029,6 +1036,11 @@ def step_back_onto_field(game: "Game", off: _OffField, guard: FieldGuard,
         game.mover.guard = guard_fn
         guard.rearm()
     return lined_up
+
+
+def _like(slot: FieldSlot, field: str) -> FieldSlot:
+    """A field that isn't on the list, gathered as this one is, except for its pattern."""
+    return replace(slot, name=field, walk=PatternCard())
 
 
 def _style(game: "Game", slot: FieldSlot) -> str:

@@ -52,7 +52,8 @@ screen and send normal keyboard and mouse input.
 |---|---|---|
 | Input-only, screen reading | Done | Scan-code `SendInput` on Windows, `pynput` on macOS. |
 | Start/pause/stop on F1/F2/F3 | Done | Configurable. Pause releases held keys. |
-| Field rotation and pattern cards | Done | Pattern, size, width, rotation, mirror, offset, time and backpack limits, return by reset or walk. 10 original patterns plus Natro's named community patterns (CornerXSnake, XSnake, SuperCat, Auryn, e_lol, Fork, Slimline...). |
+| Field rotation | Done | Time and backpack limits per field, return by reset or walk. |
+| Fixed patterns and Lua scripts | Built, simulator only | A choice per field; the AI stays the default. Natro's eleven patterns and standing still, with length, width, position, rotation and mirror. Runs scripts written for Revolution's pattern API, by its public docs, in a small Lua of our own that can only walk, wait, jump and log ([PATTERNS.md](PATTERNS.md)). The walk is the AI's, so it stays in the field and doesn't drift. Not here: hotbar keys, zoom, and really turning the camera. |
 | Sprinklers, dipper | Done | Multi-sprinkler placement for silver/golden/diamond. |
 | Convert rules | Done | Same rule shape: max %, max minutes + min %, min minutes, wait for the balloon until "Balloon Blessing" or no E prompt (Natro), at most 10 min. |
 | Stuck detection | Done | Leaves if the backpack stops changing. |

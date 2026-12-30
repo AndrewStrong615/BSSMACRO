@@ -1,7 +1,8 @@
 """Walking shapes for tasks that aren't gathering.
 
-Gathering has no fixed patterns: in a field the AI picks every step itself
-(see :mod:`bssmacro.tasks.gather`). These shapes are only for other jobs,
+Gathering doesn't use these: in a field the AI picks every step itself (see
+:mod:`bssmacro.tasks.gather`), or a script does if the field has one
+(:mod:`bssmacro.core.scripts`). These shapes are only for other jobs,
 such as sweeping the honeystorm area, circling a mob in a fight and picking
 up its loot (:mod:`bssmacro.tasks.collect`).
 

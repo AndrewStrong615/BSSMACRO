@@ -110,10 +110,10 @@ def test_old_fixed_pattern_presets_load_as_ai_gather(caplog):
     assert "Ignoring unknown setting" not in caplog.text
 
 
-def test_no_gather_patterns_left():
-    """Only the walking shapes fights and loot use remain."""
+def test_the_ai_gathers_unless_a_field_has_a_pattern():
+    assert Config().gather.fields[0].walk.name == "" and FieldSlot(name="rose").walk.name == ""
+    # The shapes for fights and loot are a thing of their own.
     assert sorted(PATTERNS) == ["orbit", "snake"]
-    assert "pattern" not in {f.name for f in __import__("dataclasses").fields(FieldSlot)}
 
 
 def test_pattern_invert_mirrors():

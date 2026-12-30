@@ -733,7 +733,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
     cfg.hotbar = []
+    walk = [f.walk for f in cfg.gather.fields][:1]
     cfg.gather.fields = [_slot(name, minutes)]
+    if walk:
+        cfg.gather.fields[0].walk = walk[0]     # a fixed pattern, if that's what is tried
     world = world or World()
     if world.land:
         from .land import LandField

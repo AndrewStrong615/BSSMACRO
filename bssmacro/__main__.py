@@ -333,7 +333,17 @@ def cmd_simulate(args) -> int:
     if unknown:
         print(f"No such field: {', '.join(unknown)}. There are: {', '.join(lands.LANDS)}")
         return 2
-    print(sim.ranking(sim.run_fields(args.fields or None, Config.load(args.preset),
+    cfg = Config.load(args.preset)
+    if args.pattern:
+        from .config import FieldSlot, PatternCard
+        from .core import scripts
+        try:
+            scripts.load(args.pattern).play(PatternCard())
+        except scripts.ScriptError as exc:
+            print(f"The pattern {args.pattern} doesn't work. {exc}")
+            return 2
+        cfg.gather.fields[:] = [FieldSlot(walk=PatternCard(name=args.pattern))]
+    print(sim.ranking(sim.run_fields(args.fields or None, cfg,
                                      getattr(sim.World, args.world)(), args.minutes, args.trips, args.seed,
                                      args.workers)))
     return 0
@@ -582,6 +592,8 @@ def main(argv: list[str] | None = None) -> int:
     smu.add_argument("--workers", type=int, default=2, help="trips at a time")
     smu.add_argument("--world", choices=("live", "filmed", "blue"), default="live",
                      help="filmed: with as much as our films have that isn't a token; blue: that, for a blue hive")
+    smu.add_argument("--pattern", default="", help="walk this fixed pattern instead of the AI's own way: "
+                                                   "a script's file name, without .lua")
     rnd = sub.add_parser("round", help="play a live test round, score it, and stop")
     rnd.add_argument("fields", nargs="*", help="only these fields")
     rnd.add_argument("--all", action="store_true", help="all 17 fields")

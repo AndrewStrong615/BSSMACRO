@@ -30,7 +30,7 @@ a = Analysis(
     [str(ROOT / "packaging/start.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / part), part) for part in (
-        "bssmacro/builtin_routes", "bssmacro/core/pictures", "bssmacro/gui/fonts",
+        "bssmacro/builtin_routes", "bssmacro/builtin_patterns", "bssmacro/core/pictures", "bssmacro/gui/fonts",
         "bssmacro/models", "bssmacro/web", "data/templates")]
     + [(str(ROOT / "bssmacro/gui/opening.bmp"), "bssmacro/gui")]
     + [(str(ROOT / name), ".") for name in ("LICENSE", "NOTICE.md")]

@@ -34,9 +34,11 @@ from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.balloons import find_balloons
 from ..core.groundmosaic import GroundMosaic
+from ..core.lua import ScriptError
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import LASTS, LASTS_ELSE, Token, priorities_for
 from .choose import Buffs, Precision, Tours, beside, walk
+from .fixed import broken
 from .flying import CAMERA, Air, Flower, Flyer, Garden
 
 if TYPE_CHECKING:
@@ -512,8 +514,9 @@ class Roamer:
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
-                 rng=None, counters=None, eyes=None):
+                 rng=None, counters=None, eyes=None, pattern=None):
         self.game, self.trip, self.rng = game, trip, rng
+        self.pattern = pattern                      # a fixed one to walk (tasks/fixed.py), or None
         trip.idle = 0.0
         self.ai = game.cfg.ai
         self.mover, self.inp = game.mover, game.inp
@@ -691,7 +694,8 @@ class Roamer:
             self.trip.stayed += dt      # we mean to: that isn't being stuck
         elif not self.held:
             self.trip.idle += dt
-        elif (self.goal is None or self.goal is self.away) and not self.targets and not self.homing:
+        elif (self.goal is None or self.goal is self.away) and not self.targets and not self.homing \
+                and self.pattern is None:
             self.trip.aimless += dt
         if self.held and dt > 0:
             x, z = self.mover.offset
@@ -721,8 +725,11 @@ class Roamer:
         return at[0] + self.behind[0] + x - self.gone[0], at[1] + self.behind[1] + z - self.gone[1]
 
     def _go(self) -> None:
-        if not self.path and self.out is None and not self.homing and self.ai.precise \
-                and self.precision.staying(self.now()):
+        if self.pattern is not None and not self.homing and self.pattern.waiting(self.now()):
+            self._keys(set())
+            self.replan = True      # until it goes on
+        elif not self.path and self.out is None and not self.homing and self.ai.precise \
+                and self.pattern is None and self.precision.staying(self.now()):
             self._keys(set())
             self.replan = True      # until the second is over
         else:
@@ -1930,6 +1937,13 @@ class Roamer:
             self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]
             return
         self.lost_way = 0
+        if self.pattern is not None:
+            try:
+                self.pattern.plan(self)
+                return
+            except ScriptError as exc:
+                broken(self.pattern.name, exc)
+                self.pattern = None
         speed = self._speed()
         if self._for_petals(speed):
             return
@@ -2453,6 +2467,8 @@ class Roamer:
         if not self.homing and self.now() - self.begun < self.CAME and \
                 (not self.came or math.dist(self.came[-1], here) >= 1.0):
             self.came.append(here)
+        if self.pattern is not None and not self.homing and self.pattern.wants_more(self):
+            self.replan = True
         if self.replan:
             self._plan()
         self._go()

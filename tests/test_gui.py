@@ -20,8 +20,9 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.pages as pages_module  # noqa: E402
+import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
-from bssmacro import experimental, planting, relay  # noqa: E402
+from bssmacro import config, experimental, planting, relay  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -417,6 +418,66 @@ def test_fields_drag_into_another_order(app):
     QTest.mouseRelease(first, LEFT)
     QTest.qWait(300)
     assert [f.name for f in app.cfg.gather.fields] == ["clover", "spider", "rose"]
+
+
+def pattern_box(app):
+    app.cfg.gather.fields[:] = [FieldSlot(name="pine tree")]
+    app.show("gather")
+    page = app.pages["gather"]
+    page.more = True
+    page.render_all()
+    QTest.qWait(20)
+    return page, page.pattern
+
+
+def slider(box, name):
+    return next(s for s in box.inside.findChildren(W.Slider) if s.accessibleName().startswith(name))
+
+
+def test_a_field_can_have_a_fixed_pattern(app, tmp_path):
+    page, box = pattern_box(app)
+    walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
+    assert not walk().name and box.ai.isVisible() and not box.inside.isVisible()    # the AI, unless asked
+    box.who.changed.emit("pattern")
+    QTest.qWait(20)
+    assert walk().name == "cornerxsnake" and not box.ai.isVisible() and box.inside.isVisible()
+    assert len(box.plan.spots) > 5 and not box.plan.problem
+    assert "by a pattern" in pages_module._field_summary(app.cfg.gather.fields[0], app.cfg)
+    before = list(box.plan.spots)
+    slider(box, "Length").changed.emit(2.0)
+    assert walk().length == 2 and box.plan.spots != before
+    slider(box, "Length").changed.emit(1.0)         # its own again, so it follows the script
+    assert walk().length == 0 and box.plan.spots == before
+    slider(box, "Turned").changed.emit(2)
+    assert walk().rotation == 2 and box.plan.spots != before
+    box.plan.grab()
+    app.save()
+    assert Config.load(tmp_path / "p.yaml").gather.fields[0].walk == walk()
+    box.who.changed.emit("")
+    assert not walk().name and box.ai.isVisible()
+
+
+def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):
+    own = tmp_path / "patterns"
+    monkeypatch.setattr(config, "PATTERN_DIR", own)
+    page, box = pattern_box(app)
+    box.who.changed.emit("pattern")
+    told, new = [], tmp_path / "My Lanes.lua"
+    monkeypatch.setattr(patterns_page.QFileDialog, "getOpenFileName", lambda *a: (str(new), ""))
+    monkeypatch.setattr(patterns_page.W, "tell", lambda _w, title, text: told.append((title, text)))
+    new.write_text("Walk(Forward, 10)\nWalk(Forwards, 10)\n")
+    box.add()
+    walk = app.cfg.gather.fields[0].walk
+    assert "line 2" in told[0][1].lower() and walk.name == "cornerxsnake" and not list(own.glob("*"))
+    new.write_text("Walk(Forward, 10)\nWalk(Backward, 10)\n")
+    box.add()
+    walk = app.cfg.gather.fields[0].walk
+    assert walk.name == "my lanes" and len(told) == 1 and box.plan.spots
+    next(own.glob("*")).write_text("Walk(")         # spoiled later on
+    box.render_all()
+    assert box.plan.problem and not box.plan.spots
+    assert box.plan.problem in [w.text() for w in box.inside.findChildren(QtWidgets.QLabel)]
+    box.plan.grab()
 
 
 def test_planters_page_edits_goals_and_schedule(app):
