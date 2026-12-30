@@ -1,7 +1,0 @@
-{
-  // The download page, at https://honeywise.andrew-strong.workers.dev: Cloudflare puts up
-  // docs/ again after each merge to main. The live tracker's own website is in site/.
-  "name": "honeywise",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "docs" }
-}
