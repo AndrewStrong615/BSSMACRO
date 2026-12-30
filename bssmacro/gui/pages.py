@@ -480,59 +480,80 @@ def quest_lines(quests: dict[str, Quest] | None, cfg: Config | None = None,
 
 
 # ---------------------------------------------------------------- live view
+TRACKER = ("What the macro does now and a report of every hour: honey, buffs, planters and "
+           "what went wrong.")
+
+
+def open_tracker(app) -> None:
+    page = getattr(app.engine, "dashboard", None)
+    if page:
+        QDesktopServices.openUrl(QUrl(page.address()))
+    elif app.engine is None:
+        app.toast.put("Still loading. Try again in a moment")
+    else:
+        app.toast.put("It couldn't start. Try another port under Settings > Live tracker")
+
+
 class LivePage(SettingsPage):
-    """The settings, under the link to the page that opens from anywhere."""
+    """The live tracker: buttons that open it, over its settings."""
 
     def __init__(self, app, *args):
         super().__init__(app, *args)
         card = W.frame()
-        self.text = W.label("", "soft", wrap=True)
-        self.open = W.Button("Open", self._open, "primary", "monitor-play")
-        self.copy = W.Button("Copy the link", self._copy, icon="copy")
+        self.open = W.Button("Open", lambda: open_tracker(app), "primary", "monitor-play")
+        self.phone, self.phone_copy = self._link_row(lambda: self._page.address(phone=True))
+        self.away, self.away_copy = self._link_row(lambda: self._sender.keys.link(self._sender.site))
         self.new = W.Button("Make a new link", self._renew, "ghost")
-        W.column(card, W.label("Your page", "h2"), 4, self.text, 12,
-                 W.row(None, self.open, self.copy, self.new, None, gap=8),
+        phone = W.row(None, self.phone, self.phone_copy, gap=8)
+        away = W.row(None, self.away, self.new, self.away_copy, gap=8)
+        for links in (phone, away):
+            links.setStretch(0, 1)
+        W.column(card, W.row(None, W.label("On this PC", "h2"), None, self.open), 2,
+                 W.label(TRACKER, "soft", wrap=True), 8, phone, 8, away,
                  margins=(18, 16, 18, 16))
         self.scroll.box.insertWidget(0, card)
         self.scroll.box.insertSpacing(1, 12)
 
+    def _link_row(self, link) -> tuple:
+        def copy() -> None:
+            QGuiApplication.clipboard().setText(link())
+            self.app.toast.put("Link copied")
+
+        return W.label("", "soft", wrap=True), W.Button("Copy the link", copy, icon="copy")
+
     @property
-    def _link(self) -> str:
-        sender = getattr(self.app.engine, "sender", None)
-        return sender.keys.link(sender.site) if sender else ""
+    def _page(self):
+        return getattr(self.app.engine, "dashboard", None)
+
+    @property
+    def _sender(self):
+        return getattr(self.app.engine, "sender", None)
 
     def refresh(self) -> None:
-        sender = getattr(self.app.engine, "sender", None)
-        if not sender:
-            text = ("Switch on \"Watch from anywhere\" to get a link to a page with what the macro "
-                    "does now and a report of every hour, for your phone or any computer.")
-        elif sender.problem:
-            text = f"Couldn't send the last numbers ({sender.problem}). It keeps trying."
-        elif not sender.sent:
-            text = "Connecting…"
-        else:
-            text = ("It's on. Whoever has the link can look, but not change anything. "
-                    "To get it on your phone, open it here and scan the code on it.")
-        self.text.setText(text)
-        for button in (self.open, self.copy, self.new):
-            button.setVisible(bool(sender))
-
-    def _open(self) -> None:
-        QDesktopServices.openUrl(QUrl(self._link))
-
-    def _copy(self) -> None:
-        QGuiApplication.clipboard().setText(self._link)
-        self.app.toast.put("Link copied")
+        page, sender = self._page, self._sender
+        self.open.setVisible(self.app.cfg.dashboard.enabled)
+        phone = bool(page and page.lan)
+        if phone:
+            self.phone.setText(f"On your phone, on the same Wi-Fi: {page.address(phone=True)}")
+        for w in (self.phone, self.phone_copy):
+            w.setVisible(phone)
+        if sender and sender.problem:
+            self.away.setText(f"From anywhere: couldn't send the last numbers ({sender.problem}). "
+                              "It keeps trying.")
+        elif sender:
+            self.away.setText("From anywhere: whoever has the link can look, but not change "
+                              "anything." if sender.sent else "From anywhere: connecting…")
+        for w in (self.away, self.away_copy, self.new):
+            w.setVisible(bool(sender))
 
     def _renew(self) -> None:
         box = W.Dialog(self.app.window, "Make a new link?",
                        "The one you have now stops getting news, also on your phone.",
                        "Make a new link", "Keep this one")
         if box.exec() == W.QDialog.DialogCode.Accepted:
-            sender = self.app.engine.sender
-            sender.keys.renew()
-            sender.wake()
-            self.app.toast.put("Open or copy your new link")
+            self._sender.keys.renew()
+            self._sender.wake()
+            self.app.toast.put("Copy your new link")
 
 
 # --------------------------------------------------------------------- home
@@ -645,6 +666,15 @@ class HomePage(Page):
             below.addWidget(card, 1)
         box.addLayout(below)
 
+        self.tracker = W.frame()
+        W.row(self.tracker, W.column(None, W.label("Live tracker", "h2"),
+                                     W.label("What it does now and a report of every hour, in "
+                                             "your browser", "soft"), gap=2),
+              None, W.Button("Open", lambda: open_tracker(app), icon="monitor-play", small=True,
+                             tip="Open the live tracker in your browser"),
+              gap=12, margins=(16, 12, 12, 14))
+        box.addWidget(self.tracker)
+
         self.log = W.frame()
         self.activity = Activity()
         W.column(self.log, W.row(None, W.label("What happened", "h2"), None,
@@ -714,6 +744,7 @@ class HomePage(Page):
 
         self._draw_round(fields, cur if running else None)
         self._draw_also()
+        self.tracker.setVisible(app.cfg.dashboard.enabled)
         self.log.setVisible(running or bool(app.log_lines))
         self.activity.put(app.log_lines[-60:])
 
@@ -1136,5 +1167,5 @@ def switched_on(cfg: Config) -> dict[str, str]:
     out["hotbar"] = few(slots)
     out["reconnect"] = "On" if cfg.reconnect.enabled else ""
     out["discord"] = "On" if cfg.discord.webhook_url or cfg.discord.bot_token else ""
-    out["dashboard"] = "On" if cfg.dashboard.remote else ""
+    out["dashboard"] = "On" if cfg.dashboard.enabled else ""
     return {k: v for k, v in out.items() if v}

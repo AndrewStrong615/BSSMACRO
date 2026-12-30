@@ -138,8 +138,8 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                               ("reconnect",)),
             "discord": Spec("Discord", "message-circle", "Reports and remote control",
                             ("discord",)),
-            "dashboard": Spec("Watch from your phone", "monitor-play", "See what it's doing",
-                              ("dashboard",), "live view"),
+            "dashboard": Spec("Live tracker", "monitor-play", "Its page in your browser",
+                              ("dashboard",), "live view watch from your phone localhost"),
         },
         "The program": {
             "presets": Spec("Presets", "layers", "Save, switch and share setups", (),

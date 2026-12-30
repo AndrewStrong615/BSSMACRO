@@ -19,6 +19,7 @@ from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
+import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro import experimental, planting  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
@@ -38,18 +39,29 @@ class FakeSender:
     keys = type("Keys", (), {"link": lambda self, site: site + "/#room"})()
 
 
+class FakePage:
+    """The live tracker's page on this PC, without a server."""
+
+    def __init__(self, lan):
+        self.lan = lan
+
+    def address(self, phone=False):
+        return f"http://{'192.168.1.5' if phone else 'localhost'}:8765/{'?key=k' * self.lan}"
+
+
 class FakeEngine:
     """Never plays, so no test can press a key."""
 
     def __init__(self, cfg):
         self.cfg, self.running, self.game, self.on_status = cfg, False, None, None
         self.control = type("Control", (), {"paused": False})()
-        self.sender = None
+        self.attach_pages()
 
     def attach_discord(self):
         self.bots = getattr(self, "bots", 0) + 1
 
     def attach_pages(self):
+        self.dashboard = FakePage(self.cfg.dashboard.lan)
         self.sender = FakeSender() if self.cfg.dashboard.remote else None
 
     def start(self):
@@ -433,15 +445,29 @@ def test_not_now_or_no_internet_leaves_it_as_it_is(app, monkeypatch):
     assert said == [""]         # it just opens, without a word about it
 
 
-def test_the_page_from_anywhere_gives_its_link(app):
+def test_the_live_tracker_opens_from_home_and_shows_its_links(app, monkeypatch):
+    opened = []
+    monkeypatch.setattr(pages_module.QDesktopServices, "openUrl",
+                        lambda url: opened.append(url.toString()))
+    app.make_ready()
+    app.show("home")
+    home = app.pages["home"]
+    home.tracker.findChild(W.Button).click()
+    assert opened == ["http://localhost:8765/"]
+
     app.show("dashboard")
     page = app.pages["dashboard"]
-    assert page.open.isHidden() and "Switch on" in page.text.text()
+    assert page.phone.isHidden() and page.away.isHidden()
+    page.open.click()
+    assert len(opened) == 2
+    page.form.rows["lan"].findChild(W.Toggle).click()
     page.form.rows["remote"].findChild(W.Toggle).click()
     assert app.save()
     page.refresh()
-    assert not page.copy.isHidden() and "Whoever has the link" in page.text.text()
-    page._copy()
+    assert "http://192.168.1.5:8765/?key=k" in page.phone.text()
+    page.phone_copy.click()
+    assert QGuiApplication.clipboard().text() == "http://192.168.1.5:8765/?key=k"
+    page.away_copy.click()
     assert QGuiApplication.clipboard().text() == "https://example.com/#room"
 
 

@@ -1,7 +1,7 @@
 """Lets you follow the macro from anywhere, on the web page in ``bssmacro/web``.
 
 Nothing connects to this PC. The macro sends what the page shows to a small website of
-ours (``site/``) every half minute, and every few seconds while somebody looks. Whoever
+your own (``site/``) every half minute, and every few seconds while somebody looks. Whoever
 has the link can look, and only look: the page has no way to tell the macro anything.
 
 The link holds a random number that only this PC knows. The one needed to send is kept
@@ -29,7 +29,6 @@ from .words import doing, nice
 
 log = logging.getLogger(__name__)
 
-SITE = "https://honeywise.andrew-strong.workers.dev"       # site/, online (docs/WATCH.md)
 FILE = DATA_DIR / "watch.json"
 IDLE, WATCHED = 30.0, 5.0       # s between sends, and while somebody looks
 FAILED = 300.0                  # longest wait after sends that fail
@@ -123,12 +122,13 @@ class Keys:
         return hashlib.sha256(self.secret.encode()).hexdigest()[:32]
 
     def link(self, site: str) -> str:
-        # What follows a # isn't sent to any website, not even ours.
+        # What follows a # isn't sent to any website, not even this one.
         return f"{site.rstrip('/')}/#{self.room}"
 
 
 def address(settings) -> str:
-    return (settings.site.strip() or SITE).rstrip("/")
+    """The website to send to: the player's own (docs/WATCH.md), as there's none of ours."""
+    return settings.site.strip().rstrip("/")
 
 
 # ----------------------------------------------------------------- sending
@@ -151,7 +151,7 @@ class Sender:
     def for_settings(cls, settings, view) -> Sender | None:
         """The one sender for these settings, started if needed (or None if it's off)."""
         old, site = cls._shared, address(settings)
-        if settings.remote:
+        if settings.remote and site:
             if old and (old.site, old.pictures) == (site, settings.remote_picture):
                 old.view = view
                 old.wake()
@@ -159,7 +159,7 @@ class Sender:
         if old:
             old.close()
         cls._shared = None
-        if settings.remote:
+        if settings.remote and site:
             cls._shared = cls(site, view, settings.remote_picture)
             threading.Thread(target=cls._shared._loop, name="watch", daemon=True).start()
         return cls._shared

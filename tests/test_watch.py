@@ -115,7 +115,7 @@ def test_the_sender_follows_the_settings(site, view, keys, monkeypatch):
     try:
         assert watch.Sender.for_settings(cfg, view) is None         # off unless asked for
         cfg.remote = True
-        assert watch.address(cfg) == watch.SITE and watch.SITE.startswith("https://")
+        assert watch.Sender.for_settings(cfg, view) is None         # nor without a website
         cfg.site = site.url + "/"
         sender = watch.Sender.for_settings(cfg, view)
         assert sender.site == site.url

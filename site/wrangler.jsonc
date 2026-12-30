@@ -1,7 +1,7 @@
 {
   // The small website behind "Watch from anywhere". How to put it online: docs/WATCH.md
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "honeywise",
+  "name": "honeywise-tracker", // "honeywise" is the download page, in ../wrangler.jsonc
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
