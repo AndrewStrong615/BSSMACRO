@@ -391,8 +391,9 @@ HIVE_PRIORITY: dict[str, dict[str, int]] = {
              "generic": 60},
     "white": {"focus": 98, "coconut": 90, "bubble": 40, "flame": 30},
     # A mixed hive has some of both, so all of the above count, none as much as at home.
+    # Not "generic": at 50 it took fewer tokens, not more (37 a minute against 42, simulator).
     "mixed": {"red boost": 100, "blue boost": 100, "coconut": 90, "inflate balloons": 90,
-              "bubble": 50, "flame": 50, "generic": 50},
+              "bubble": 50, "flame": 50},
 }
 
 
