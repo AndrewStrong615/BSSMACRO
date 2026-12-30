@@ -30,21 +30,33 @@ section{padding-block:clamp(72px,10vw,150px)}
 nav{position:fixed;z-index:20;top:14px;left:50%;translate:-50% 0;width:min(1760px,100% - 2*var(--gut) + 36px);display:flex;align-items:center;gap:4px 28px;padding:8px 8px 8px 18px;background:#fff;border-radius:18px;box-shadow:0 10px 30px -12px #22140266}
 nav b{display:flex;align-items:center;gap:10px;font:400 18px "Dela Gothic One","Arial Black",sans-serif;letter-spacing:-.02em;margin-right:auto;white-space:nowrap}
 nav a{text-decoration:none;font-weight:500;padding-block:10px}nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
-nav .get{font-size:16px;padding:10px 18px;border-radius:12px;background:var(--ink);color:#fff}
-.get{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:#fff;font-weight:700;font-size:20px;text-decoration:none;padding:20px 30px;border-radius:18px;transition:translate .18s,box-shadow .18s}
-a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:0 14px 26px -12px #221402b0}a.get:active{translate:0 0;box-shadow:none}
-.get.sun{background:var(--honey);color:var(--ink)}
+
+.get{--edge:#5b3a0a;display:inline-flex;align-items:center;gap:12px;background:linear-gradient(#3a2508,var(--ink));color:#fff;font-weight:700;font-size:20px;text-decoration:none;padding:20px 30px;border-radius:18px;box-shadow:inset 0 1px 0 #ffffff38,0 6px 0 var(--edge),0 22px 30px -14px #2214028c;transition:translate .16s,box-shadow .16s}
+nav .get{font-size:16px;padding:10px 18px;border-radius:12px;color:#fff;box-shadow:inset 0 1px 0 #ffffff38}nav .get:hover{box-shadow:inset 0 1px 0 #ffffff38;translate:none;background:#4a300c}
+nav~* a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:inset 0 1px 0 #ffffff38,0 9px 0 var(--edge),0 30px 36px -14px #2214028c}nav~* a.get:active{translate:0 5px;box-shadow:inset 0 1px 0 #ffffff38,0 1px 0 var(--edge)}
+.get svg{transition:translate .25s cubic-bezier(.3,1.8,.5,1)}.get:hover svg{translate:0 3px}
+.get.sun{--edge:#b06d00;background:linear-gradient(#ffd65c,var(--honey));color:var(--ink)}
 
 /* The top: a comb of the game's pictures. With script, scrolling flies into its middle cell. */
-.stage{--cx:71vw;--cy:53svh;--s:min(23.5vw,45svh);--gap:calc(var(--s)*1.045);position:relative;height:200svh;overflow:hidden;background:var(--honey)}
+.stage{--rim:max(4px,.34vw);--cx:71vw;--cy:53svh;--s:min(23.5vw,45svh);--gap:calc(var(--s)*1.045);position:relative;height:200svh;overflow:hidden;background:radial-gradient(60vw 70svh at 74% 46%,#ffe07a,#ffce3f 45%,#ffc21a00),var(--honey)}
 .live .trip{height:520svh}.live .stage{position:sticky;top:0;height:100svh}
 .say{position:absolute;z-index:3;left:var(--gut);top:calc(50svh + 30px);translate:0 -50%;width:min(47vw,780px)}
 .say .lead{margin:26px 0 30px;max-width:25em}
 .say small{display:block;font-size:16px;margin-top:18px;font-weight:500}
 .comb{position:absolute;left:var(--cx);top:var(--cy);width:0;height:0;will-change:transform}
-.comb div{position:absolute;width:var(--s);aspect-ratio:.866;left:calc(var(--gap)*(var(--q) + var(--r)/2) - var(--s)/2);top:calc(var(--gap)*.866*var(--r) - var(--s)*.5774);clip-path:var(--hex);background:#e9a400;overflow:hidden;animation:pop .7s cubic-bezier(.2,1.3,.4,1) backwards;animation-delay:calc(var(--i)*55ms)}
-.comb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity 1s,scale .6s cubic-bezier(.2,.8,.2,1)}.comb div:last-child{display:none}.comb div:hover img{scale:1.07}
+.comb div{position:absolute;width:var(--s);aspect-ratio:.866;left:calc(var(--gap)*(var(--q) + var(--r)/2) - var(--s)/2);top:calc(var(--gap)*.866*var(--r) - var(--s)*.5774);animation:pop .8s cubic-bezier(.2,1.35,.4,1) backwards;animation-delay:calc(var(--i)*60ms)}
+.comb div:last-child{display:none}
+/* A cell is a block of honeycomb: its side below, a light rim, and the picture set into it. */
+.comb i{position:absolute;inset:0;transition:translate .45s cubic-bezier(.2,1.6,.4,1)}
+.live .comb i{animation:bob 7s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-1.7s)}.live .comb div:first-child i{animation:none}
+.comb i::before,.comb i::after,.comb u{content:"";position:absolute;inset:0;clip-path:var(--hex)}
+.comb i::before{top:calc(var(--s)*.055);bottom:calc(var(--s)*-.055);background:linear-gradient(90deg,#c97f00,#e39a00 49.8%,#b56f00 50.2%,#a86400)}
+.comb i::after{clip-path:none;background:none;inset:12% 0 -14%;z-index:-1;border-radius:50%;box-shadow:0 0 0 #0000;filter:blur(18px);background:#a864004d}
+.comb u{background:linear-gradient(160deg,#fff3c0,#ffd34f 45%,#f0a800)}
+.comb img,.comb video{position:absolute;inset:var(--rim);width:calc(100% - 2*var(--rim));height:calc(100% - 2*var(--rim));object-fit:cover;clip-path:var(--hex);transition:opacity 1s}
+.comb div:hover i{translate:0 -10px}
 .comb img.new{opacity:0}
+@keyframes bob{from{transform:translateY(-5px)}to{transform:translateY(6px)}}
 @keyframes pop{from{transform:scale(0)}}
 .view{position:absolute;left:0;top:100svh;width:100%;height:100svh;overflow:hidden;background:var(--deep)}
 .live .view{top:0;clip-path:polygon(0 0,0 0,0 0);will-change:clip-path}
@@ -65,36 +77,73 @@ a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:0 14px 26px -12px #
 .count span{margin-left:10px;font-size:20px;font-variant-numeric:tabular-nums}
 .cap{position:absolute;z-index:2;left:var(--gut);bottom:26px;width:min(36em,100% - 2*var(--gut));font-size:15px;line-height:1.45;color:#dcebdf;opacity:var(--shade,1)}
 
+/* The game's own tokens, as coins that turn */
+.coin{position:absolute;width:var(--w);height:var(--w);perspective:500px;pointer-events:none}
+.coin b{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(-24deg)}.live .coin b{animation:spin var(--t,9s) linear infinite}
+.coin b::before{content:"";position:absolute;inset:0;border-radius:50%;background:#7a4a00;transform:translateZ(-1px)}
+.coin img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;backface-visibility:hidden;transform:translateZ(4px);box-shadow:0 0 0 3px #fff}
+.coin img+img{transform:rotateY(180deg) translateZ(4px)}
+@keyframes spin{from{transform:rotateY(-24deg)}to{transform:rotateY(336deg)}}
+.dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+
+/* The field from above */
+.watch{position:relative;background:radial-gradient(70vw 60vw at 72% 50%,#ffe07a,#ffce3f 45%,#ffc21a00),var(--honey);overflow:hidden;padding-block:clamp(72px,8vw,130px) clamp(90px,10vw,160px)}
+.watch .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px clamp(40px,6vw,110px);align-items:center}
+.watch .lead{margin-top:24px;max-width:27em}
+.key{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:14px;font-weight:500}
+.key li{display:flex;gap:14px;align-items:center}.key i{flex:none;width:44px;height:26px;display:grid;place-items:center}
+.key .line::before{content:"";width:44px;height:7px;border-radius:9px;background:var(--honey);border:2px solid var(--ink);box-sizing:content-box}
+.key .you::before{content:"";width:20px;height:20px;border-radius:50%;border:4px solid #fff;outline:2px solid var(--ink);background:#6b3f22}
+.disc{position:relative;width:min(52vw,84svh,860px);aspect-ratio:1;border-radius:50%;background:#c9a06b;
+  box-shadow:0 0 0 max(8px,.7vw) #7d4c2f,0 max(22px,2.4vw) 0 max(8px,.7vw) #55301b,0 max(60px,6vw) 60px -10px #7a4a0080}
+.disc video,.disc>img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scale(1.075);clip-path:circle(46.4%)}
+.speed{position:absolute;right:2%;top:5%;width:112px;aspect-ratio:.866;display:grid;place-content:center;text-align:center;background:var(--ink);color:var(--honey);clip-path:var(--hex);font:400 32px/1 "Dela Gothic One","Arial Black",sans-serif}
+.speed small{font:700 13px/1.2 Onest,sans-serif;color:#fff;margin-top:5px}
+.stop{position:absolute;left:4%;bottom:6%;width:52px;height:52px;border-radius:50%;background:#fff;color:var(--ink);display:none;place-items:center;box-shadow:0 5px 0 #c9b48f}
+.live .stop{display:grid}.stop:active{translate:0 4px;box-shadow:0 1px 0 #c9b48f}
+
 /* All the fields, as a comb of 6, 5 and 6 */
 .fields{background:var(--leaf);color:#fff;overflow:hidden}
 .head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 64px;align-items:end}
 .wall{--n:6;list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(calc(var(--n)*2),minmax(0,1fr));gap:0 0}
-.wall li{grid-column:span 2;position:relative;aspect-ratio:.866;margin:4px;margin-bottom:calc(-14.43%*2 + 7px);clip-path:var(--hex);background:#17593a;overflow:hidden}
+.wall li{grid-column:span 2;position:relative;aspect-ratio:.866;margin:4px;margin-bottom:calc(-14.43%*2 + 7px);clip-path:var(--hex);background:linear-gradient(160deg,#ffe48a,#ffc21a 50%,#c98100);overflow:hidden;transition:scale .35s cubic-bezier(.2,1.7,.4,1)}.wall li:hover{scale:1.05;z-index:2}
 .wall li:nth-child(11n+7){grid-column:2/span 2}
 .wall{padding-bottom:5%}
-.wall .more{display:none}.wall img{width:100%;height:100%;object-fit:cover;transition:scale .5s cubic-bezier(.2,.8,.2,1)}.wall li:hover img{scale:1.1}
-.wall li::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(#08271a00,#08271ad9 60%)}
+.wall .more{display:none}.wall img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:cover;clip-path:var(--hex)}
+.wall li::after{content:"";position:absolute;inset:4px;clip-path:var(--hex);background:linear-gradient(#08271a00 45%,#08271ad9 78%)}
+.live .wall li::before{content:"";position:absolute;z-index:1;inset:0;background:linear-gradient(115deg,#fff0 40%,#fff8 50%,#fff0 60%) 130% 0/300% 100% no-repeat;animation:shine 7s linear infinite;animation-delay:calc(var(--i)*.09s)}
+@keyframes shine{0%,72%{background-position:130% 0}100%{background-position:-40% 0}}
 .wall b{position:absolute;z-index:1;inset:auto 0 23%;text-align:center;font-size:clamp(13px,1.35vw,19px);line-height:1.1}
 
 /* One trip: each part slides over the one before */
-.part{position:sticky;top:0;min-height:100svh;padding:0;display:grid;overflow:hidden;background:var(--c);color:var(--t,var(--ink));grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
-.part .txt{align-self:center;padding:110px var(--gut) 60px clamp(28px,4.5vw,80px);display:grid;gap:24px}
+.part{position:sticky;top:0;min-height:100svh;padding:0;display:grid;overflow:hidden;border-radius:clamp(26px,3vw,48px) clamp(26px,3vw,48px) 0 0;box-shadow:0 -20px 60px -20px #0006;background:var(--c);color:var(--t,var(--ink));grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.part .txt{position:relative;z-index:1;align-self:center;padding:110px var(--gut) 60px clamp(28px,4.5vw,80px);display:grid;gap:30px}
 .part.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.part.flip .txt{padding-inline:var(--gut) clamp(28px,4.5vw,80px)}
-.part>img{width:100%;height:100%;object-fit:cover}
+.part>img{width:100%;height:100%;object-fit:cover}.live .part>img{scale:calc(1.16 - var(--p,1)*.16);will-change:scale}
 .part.full{display:grid;grid-template:"a" minmax(0,1fr)/minmax(0,1fr)}.part.full>*{grid-area:a}.part.full>img{height:100svh}
 .part.full .txt{align-self:end;justify-self:start;color:#fff;width:100%;background:linear-gradient(0deg,#120a01f2 10%,#120a01a8 55%,#120a0100);padding:200px var(--gut) clamp(40px,7vh,80px);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 64px;align-items:end}
-.four{position:relative;overflow:hidden;--s:min(21vw,43svh)}
-.four div{position:absolute;width:var(--s);aspect-ratio:.866;clip-path:var(--hex);left:calc(50% + var(--s)*1.045*var(--x));top:calc(50% + var(--s)*.905*var(--y));translate:-50% -50%;background:#17593a}
-.four img{width:100%;height:100%;object-fit:cover}
-.four b{position:absolute;inset:auto 0 19%;text-align:center;color:#fff;font-size:clamp(14px,1.4vw,19px);text-shadow:0 0 3px #000,0 1px 12px #000}
+.parts{background:var(--leaf)}
+.log{position:relative}
+.log .hexed{position:absolute;right:2%;bottom:9%;width:min(35vw,60svh);aspect-ratio:.866;translate:0 calc((1 - var(--p,1))*120px)}
+.paper{position:absolute;left:var(--gut);top:15%;height:min(76%,680px);aspect-ratio:.56;border-radius:22px;overflow:hidden;border:7px solid #fff;box-shadow:0 8px 0 #7fb3d6,0 50px 70px -24px #06304fb0;rotate:calc(-9deg + var(--p,1)*5deg);translate:0 calc((1 - var(--p,1))*220px)}
+.paper img{height:100%;width:auto;max-width:none}
+.four{position:relative;--s:min(19vw,41svh)}
+.four div{position:absolute;width:var(--s);aspect-ratio:.866;left:calc(50% + var(--s)*1.045*var(--x));top:calc(50% + var(--s)*.905*var(--y));translate:-50% -50%}
+.four div::before,.four div::after,.hexed::before,.hexed::after{content:"";position:absolute;inset:0;clip-path:var(--hex);background:linear-gradient(160deg,#fff3c0,#ffd34f 45%,#f0a800)}.four div::before,.hexed::before{translate:0 5.5%;background:linear-gradient(90deg,#c97f00,#e39a00 49.8%,#b56f00 50.2%,#a86400)}
+.four img,.hexed img{position:absolute;z-index:1;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:cover;clip-path:var(--hex)}.four div{transition:scale .4s cubic-bezier(.2,1.7,.4,1)}.four div:hover{scale:1.05;z-index:2}
+.four b{position:absolute;z-index:2;inset:auto 0 19%;text-align:center;color:#fff;font-size:clamp(14px,1.4vw,19px);text-shadow:0 0 3px #000,0 1px 12px #000}
 
-.app{position:relative;background:var(--honey);overflow:hidden;padding-bottom:0;z-index:1}
+/* With script, things rise into place when you get to them */
+.live .up{opacity:0;translate:0 44px}.live .up.here{opacity:1;translate:none;transition:opacity .7s,translate .9s cubic-bezier(.2,.9,.25,1);transition-delay:calc(var(--d,0)*90ms)}
+.live .wall li.up{translate:none;scale:.5}.live .wall li.up.here{scale:1;transition:opacity .4s,scale .7s cubic-bezier(.2,1.5,.4,1);transition-delay:calc(var(--i)*35ms)}
+.app{position:relative;margin-top:-48px;border-radius:clamp(26px,3vw,48px) clamp(26px,3vw,48px) 0 0;background:radial-gradient(70vw 40vw at 50% 60%,#ffe07a,#ffc21a00),var(--honey);overflow:hidden;padding-bottom:0;z-index:1}
 .app .head{margin-bottom:clamp(40px,5vw,72px)}
 .pane{perspective:1600px}
 .pane img{width:100%;height:auto;border-radius:20px 20px 0 0;box-shadow:0 -10px 90px -10px #5c360066;transform-origin:50% 100%}
 .live .pane img{transform:rotateX(calc((1 - var(--p,1))*32deg)) scale(calc(.86 + var(--p,1)*.14))}
 
-.grow{background:var(--leaf);color:#fff;--soft:#c4dccb}
+.grow{position:relative;background:var(--leaf);color:#fff;--soft:#c4dccb;padding-top:clamp(170px,18vw,290px)}
+.drip{position:absolute;left:0;top:-1px;width:100%;height:clamp(90px,11vw,180px);display:block;overflow:visible}.drip path{fill:var(--honey)}.drip .hi{fill:none;stroke:#fff3c0;stroke-width:5;stroke-linecap:round;opacity:.85}
 .grow .head{margin-bottom:clamp(32px,4vw,56px)}
 .own{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .own button{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:#ffffff14;text-align:left;line-height:1.2;font-weight:500;transition:background .15s}
@@ -126,9 +175,10 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:
 .chat b{color:#f2f3f5;font-weight:700}.box{background:#2b2d31;border-left:4px solid var(--c);border-radius:5px;padding:11px 13px;margin-top:4px}
 .box b{display:block}.box img{border-radius:6px;margin-top:10px;width:100%;height:auto}
 
+.how{background:radial-gradient(80vw 50vw at 30% 40%,#ffe07a,#ffc21a00),var(--honey)}
 .how ol{margin:clamp(40px,5vw,72px) 0 0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 36px}
 .how li{counter-increment:n}
-.how li::before{content:counter(n);display:grid;place-items:center;width:104px;height:120px;margin-bottom:24px;background:var(--ink);color:var(--honey);font:400 46px "Dela Gothic One","Arial Black",sans-serif;clip-path:var(--hex)}
+.how li::before{content:counter(n);display:grid;place-items:center;width:104px;height:120px;margin-bottom:24px;background:linear-gradient(160deg,#4a300c,var(--ink) 60%);color:var(--honey);font:400 46px "Dela Gothic One","Arial Black",sans-serif;clip-path:var(--hex);transition:scale .4s cubic-bezier(.2,1.7,.4,1)}.how li:hover::before{scale:1.09}
 .how p{margin-top:10px}
 kbd{font:700 .82em Onest,sans-serif;border:2px solid currentColor;border-radius:7px;padding:1px 8px}
 .ask{background:#fff}
@@ -144,6 +194,7 @@ details p{padding-bottom:24px;max-width:66ch;color:#4b3c29}
 .last::after{content:"";position:absolute;inset:0;background:linear-gradient(80deg,#08271af2 14%,#08271ab8 40%,#08271a00 72%)}
 .last .in{position:relative;z-index:1}.last h2{max-width:9em;font-size:clamp(40px,6vw,100px)}.last .get{margin-top:36px}
 .last small{display:block;font-size:16px;margin-top:18px}
+::selection{background:var(--ink);color:var(--honey)}
 footer{background:var(--deep);color:#c4dccb;padding-block:44px;font-size:15px}
 footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px 64px}
 
@@ -152,14 +203,17 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   .stage{--cx:50vw;--s:min(56vw,30svh);--cy:calc(515px + var(--s)*.5774)}.comb [style*="r:-"]{display:none}.comb div:last-child{display:block}
   .say{top:96px;translate:none;width:auto;right:var(--gut)}h1{font-size:clamp(40px,min(12.4vw,7.4svh),92px)}.say .lead{margin:16px 0 20px}.say small{margin-top:12px;font-size:15px}
   .view::after{background:linear-gradient(#08271af7 330px,#08271a00 450px),linear-gradient(0deg,#08271af2 80px,#08271a00 150px)}
+  .coin:nth-child(n+3){display:none}.coin:nth-child(1){left:6%!important;top:92%!important}.coin:nth-child(2){left:86%!important;top:58%!important}
+  .watch .in{grid-template-columns:minmax(0,1fr)}.disc{width:min(100%,70svh);margin-inline:auto}.speed{width:84px;font-size:24px;right:-2%;top:0}
   .found{top:92px;translate:none;width:auto;right:var(--gut)}.found .lead{margin-top:14px}.count{margin-top:18px}.count i{width:22px;height:25px}.cap{bottom:16px;font-size:14px}
   .head,.part.full .txt{grid-template-columns:minmax(0,1fr)}
+  .log .hexed{width:min(50vw,33svh);right:var(--gut)}.paper{top:20%;height:86%;border-width:5px}
   .part,.part.flip{grid-template-columns:minmax(0,1fr);grid-template-rows:46svh auto}.part.full{grid-template-rows:minmax(0,1fr)}
   .part .txt,.part.flip .txt{padding:34px var(--gut) 48px;align-self:start;gap:16px}.part.flip>:last-child{order:-1}.part.full .txt{align-self:end;padding-top:140px}
   .four{--s:min(36vw,25svh)}
 }
 @media(max-width:760px){
-  .wall{--n:3}.wall .more{display:block;background:var(--honey);color:var(--ink)}.wall .more::after{display:none}.wall .more b{inset:43% 0 auto}.wall li,.wall li:nth-child(11n+7){grid-column:span 2;margin:3px;margin-bottom:calc(-28.86% + 5px)}.wall li:nth-child(5n+4){grid-column:2/span 2}
+  .wall{--n:3}.wall .more{display:block;background:var(--honey);color:var(--ink)}.wall .more::after,.wall .more::before{display:none!important}.wall .more b{inset:43% 0 auto}.wall li,.wall li:nth-child(11n+7){grid-column:span 2;margin:3px;margin-bottom:calc(-28.86% + 5px)}.wall li:nth-child(5n+4){grid-column:2/span 2}
   .away .set{padding:0}.chat{position:relative;width:min(390px,94%);margin:-60px auto 0}.web{margin-inline:-6px}
   .pane img{width:180%;max-width:none}.pane{overflow:hidden;border-radius:16px 0 0;margin-right:calc(-1*var(--gut))}
   .own{grid-template-columns:repeat(2,minmax(0,1fr))}.own button{grid-template-columns:36px minmax(0,1fr) auto;gap:6px;padding-inline:6px 8px;font-size:15px}.own img{width:36px;height:36px}
@@ -178,6 +232,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 
 <header class="trip" id="trip"><div class="stage" id="stage">
   <div class="comb" id="comb"></div>
+  <div id="coins" aria-hidden="true"></div>
   <div class="say" id="say">
     <h1>It plays Bee Swarm while you’re away</h1>
     <p class="lead">A free macro for Bee Swarm Simulator on Roblox. It gathers pollen, makes honey and does your rounds for as long as you leave it on.</p>
@@ -195,7 +250,17 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     </div>
     <small class="cap">A real shot from the Spider Field. The marks are tokens its finder picked out here, and the line is one way round them.</small>
   </div>
+  <canvas class="dust" id="dust" aria-hidden="true"></canvas>
 </div></header>
+
+<section class="watch" id="watch"><div class="in">
+  <div class="up"><h2>Watch it work a field</h2>
+    <p class="lead">This is the macro in the Stump Field, seen from above. For a minute and a half it runs from token to token and stays on the flowers.</p>
+    <ul class="key"><li><i class="line"></i>The way it just walked</li><li><i class="you"></i>Where it is</li></ul></div>
+  <div class="disc up" style="--d:1"><img src="gather.webp" width="960" height="960" loading="lazy" alt="The Stump Field from above, full of blue and white flowers, with a yellow line showing how the macro walked over it.">
+    <video id="film" muted loop playsinline preload="none" width="960" height="960" poster="gather.webp" aria-hidden="true"></video>
+    <div class="speed">5×<small>speed</small></div><button class="stop" id="stop" type="button" aria-label="Pause the film"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button></div>
+</div></section>
 
 <section class="fields"><div class="in">
   <div class="head"><h2>It gathers in all 17 fields</h2><p class="lead">Pick one, or a list to go round. It knows the way to each, how big it is, and where the edges are.</p></div>
@@ -228,7 +293,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   <div class="txt"><h2>Then it makes the honey</h2><p class="lead">It stays at the hive until your pollen is honey, balloon included. Once that’s done it heads for the next field on your list.</p></div></section>
 <section class="part flip" style="--c:var(--leaf);--t:#fff"><div class="txt"><h2>It does the rounds between trips</h2><p class="lead">The Wealth Clock, dispensers, field boosters and memory matches each have their own timer, and it goes when one is ready. It can fight bugs and bosses too. You choose what’s on.</p></div>
   <div class="four"><div style="--x:-.75;--y:-.5"><img src="game/dispenser.webp" loading="lazy" alt="" style="object-position:52% 50%"><b>Dispensers</b></div><div style="--x:.25;--y:-.5"><img src="game/beetle_c.webp" loading="lazy" alt=""><b>Bugs</b></div><div style="--x:-.25;--y:.5"><img src="game/snail_c.webp" loading="lazy" alt=""><b>Bosses</b></div><div style="--x:.75;--y:.5"><img src="game/memory.webp" loading="lazy" alt=""><b>Memory Match</b></div></div></section>
-<section class="part" style="--c:var(--sky)"><img src="game/quests.webp" width="900" height="650" loading="lazy" style="object-position:0 0" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green.">
+<section class="part" style="--c:var(--sky)"><div class="log"><div class="hexed"><img src="game/blue_flower_c.webp" width="600" height="693" loading="lazy" alt=""></div><div class="paper"><img src="game/quests.webp" width="900" height="650" loading="lazy" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green."></div></div>
   <div class="txt"><h2>It can do your quests</h2><p class="lead">It reads your quest log, gathers in the fields a quest asks for, beats the bugs, and hands it in for the next one.</p><p>This part is new. Bucko Bee and Polar Bear have had the most practice. The others are still marked Experimental in the app.</p></div></section>
 </div>
 
@@ -237,7 +302,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   <div class="pane" id="pane"><img src="app.webp" width="1700" height="1157" loading="lazy" alt="The Honeywise Macro window on its Fields page, set to gather in Pine Tree, then Strawberry, then Sunflower."></div>
 </div></section>
 
-<section class="grow" id="planters"><div class="in">
+<section class="grow" id="planters"><svg class="drip" viewBox="0 0 1440 180" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path id="drip"/></svg><div class="in">
   <div class="head"><h2>It plans your planters</h2>
     <p class="lead">Tell it which planters you own and how much of each nectar you want. It works out what to plant where, and when to pick it up. Try it: this is the same plan the app makes.</p></div>
   <div class="own" id="own" role="group" aria-label="Planters you own"></div>
@@ -318,7 +383,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   const CELLS = [[0, 0, 'spider'], [1, -1, 'cannon'], [0, 1, 'strawberry'], [1, 0, 'hive'], [0, -1, 'cactus'], [-1, 1, 'coconut'],
     [1, 1, 'pineapple'], [2, -1, 'mushroom'], [1, -2, 'rose'], [2, -2, 'pepper'], [-1, 2, 'snail'], [0, 2, 'sunflower'], [-2, 2, 'blue_flower'], [-1, 0, 'mountain_top']];
   const comb = $('comb');
-  comb.innerHTML = CELLS.map(([q, r, f], i) => `<div style="--q:${q};--r:${r};--i:${i}"><img src="game/${f}_c.webp" alt=""></div>`).join('');
+  comb.innerHTML = CELLS.map(([q, r, f], i) => `<div style="--q:${q};--r:${r};--i:${i}"><i><u></u><img src="game/${f}_c.webp" alt=""></i></div>`).join('');
 
   // ---------------------------------------------------------------- the tokens in one shot
   // Where the macro's token finder (bssmacro/models/tokens.onnx) saw them, in a picture of 1000 by 562.
@@ -348,14 +413,18 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 
   // ---------------------------------------------------------------- flying in, by scrolling
   const trip = $('trip'), stage = $('stage'), view = $('view'), say = $('say'), pane = $('pane');
+  const coins = $('coins'), dust = $('dust'), lean = [0, 0], mouse = [0, 0];
+  coins.innerHTML = [['token_link', 45, 78, 82, 11], ['honey', 56.5, 14, 64, 8], ['focus', 93, 49, 92, 13], ['haste', 50.5, 47, 54, 9], ['melody', 81, 88, 70, 10], ['baby_love', 38, 81, 50, 7]]
+    .map(([n, x, y, w, t], i) => `<div class="coin" data-k="${w / 60}" style="left:${x}%;top:${y}%;--w:clamp(30px,${w / 14.4}vw,${w * 1.4}px);--t:${t}s"><b style="animation-delay:-${i * 1.3}s"><img src="game/token_${n}.webp" alt=""><img src="game/token_${n}.webp" alt=""></b></div>`).join('');
   const draw = p => {
     const W = stage.clientWidth, H = stage.clientHeight, box = getComputedStyle(comb), cell = comb.firstElementChild;
-    const cx = parseFloat(box.left), cy = parseFloat(box.top), wide = cell.offsetWidth, R0 = wide * .5774 + 1;
+    const cx = parseFloat(box.left) + lean[0] * 16, cy = parseFloat(box.top) + lean[1] * 12, wide = cell.offsetWidth, R0 = wide * .5774 - parseFloat(getComputedStyle(cell.querySelector('img')).top) * 1.1547 + 1;
     const tall = W < 761 || W < H, far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) / .86;
     const zoom = part(p, .02, .3), R = R0 * (far / R0) ** ease(zoom), k = R / R0, t = ease(part(p, .38, .93));
     say.style.opacity = 1 - part(p, .02, .1); say.style.translate = `${-part(p, 0, .14) * 90}px ${tall ? 0 : '-50%'}`;
     say.inert = p > .1;
-    comb.style.transform = `scale(${k})`; comb.style.visibility = zoom === 1 ? 'hidden' : '';
+    comb.style.transform = `translate(${lean[0] * 16}px,${lean[1] * 12}px) scale(${k})`;
+    coins.style.opacity = 1 - part(p, 0, .1); dust.style.opacity = 1 - part(p, .16, .3); comb.style.visibility = zoom === 1 ? 'hidden' : '';
     view.style.clipPath = zoom === 1 ? 'none' : 'polygon(' + [0, 1, 2, 3, 4, 5].map(i => `${(cx + R * Math.sin(i * Math.PI / 3)).toFixed(1)}px ${(cy - R * Math.cos(i * Math.PI / 3)).toFixed(1)}px`).join() + ')';
     const shade = part(p, .22, .34); view.style.setProperty('--shade', shade);
     $('does').style.visibility = shade ? '' : 'hidden';
@@ -369,11 +438,59 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
   if (!still) {
     document.documentElement.classList.add('live');
     let p = -1, size = '', last = 0;
+    if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { mouse[0] = .5 - e.clientX / innerWidth; mouse[1] = .5 - e.clientY / innerHeight; }, {passive: true});
+    // The strawberry's cell shows the field from above, filmed.
+    const clip = Object.assign(document.createElement('video'), {muted: true, loop: true, playsInline: true, autoplay: true, src: 'gather_s.mp4', poster: 'gather_s.webp'});
+    clip.setAttribute('aria-hidden', 'true'); comb.children[2].querySelector('img').replaceWith(clip); CELLS[2][2] = 'stump';
+
+    // Pollen in the air: soft specks that rise and sway, nearer ones larger and quicker.
+    const air = dust.getContext('2d'), specks = Array.from({length: 70}, () => ({x: Math.random(), y: Math.random(), z: .25 + Math.random() ** 2, a: Math.random() * 7}));
+    const puff = document.createElement('canvas'), soft = puff.getContext('2d'), glow = soft.createRadialGradient(32, 32, 0, 32, 32, 32);
+    puff.width = puff.height = 64; for (const [at, a] of [[0, 1], [.22, .95], [.4, .35], [1, 0]]) glow.addColorStop(at, `rgba(255,248,214,${a})`);
+    soft.fillStyle = glow; soft.fillRect(0, 0, 64, 64);
+    const pollen = (time, step) => {
+      const k = Math.min(devicePixelRatio, 2), w = dust.clientWidth, h = dust.clientHeight;
+      if (dust.width !== Math.round(w * k) || dust.height !== Math.round(h * k)) { dust.width = Math.round(w * k); dust.height = Math.round(h * k); }
+      air.setTransform(k, 0, 0, k, 0, 0); air.clearRect(0, 0, w, h);
+      for (const d of specks) {
+        d.y -= step * .000028 * (.4 + d.z); if (d.y < -.03) { d.y = 1.03; d.x = Math.random(); }
+        const x = d.x * w + Math.sin(time / 2600 + d.a) * 26 * d.z + lean[0] * 70 * d.z, y = d.y * h + lean[1] * 50 * d.z, r = 4 + 13 * d.z;
+        air.globalAlpha = .6 + .4 * Math.sin(time / 900 + d.a * 3); air.drawImage(puff, x - r, y - r, 2 * r, 2 * r);
+      }
+    };
+
+    // What the scroll moves further down.
+    const parts = [...document.querySelectorAll('.part')], drip = $('drip'), RUNS = [[70, 46, .5], [205, 30, .95], [330, 58, .62], [505, 34, 1], [660, 50, .42], [800, 26, .82], [935, 60, .7], [1105, 34, .98], [1245, 48, .5], [1375, 30, .85]];
+    const run = t => {                            // the honey's lower edge, with drops of these widths and lengths
+      let d = 'M0 0V22';
+      for (const [x, w, l] of RUNS) { const y = 30 + 140 * l * mid(t * 1.5 - (1 - l) * .5, .08, 1), r = w / 2; d += `H${x - r - 16}Q${x - r} 22 ${x - r} 40V${y - r}A${r} ${r} 0 0 0 ${x + r} ${y - r}V40Q${x + r} 22 ${x + r + 16} 22`; }
+      drip.setAttribute('d', d + 'H1440V0Z');
+    };
+    run(0);
+    const scrolled = () => {
+      const H = innerHeight, r = drip.parentNode.getBoundingClientRect();
+      if (r.top < H && r.bottom > 0) run(mid((H - r.top) / (H * .9), 0, 1));
+      for (const e of parts) { const t = e.getBoundingClientRect().top; if (t < H && t > -H) e.style.setProperty('--p', mid(1 - t / H, 0, 1).toFixed(3)); }
+    };
+    addEventListener('scroll', scrolled, {passive: true}); addEventListener('resize', scrolled); scrolled();
+
+    // Things rise into place, and the film plays, when you get to them.
+    document.querySelectorAll('.head>*,.wall li,.how li,.how h2,.own button,.msg,.last .in>*,.part .lead,.ask details').forEach(e => { e.classList.add('up'); const n = [...e.parentNode.children].indexOf(e); e.style.setProperty('--d', Math.min(n, 6)); e.style.setProperty('--i', n); });
+    const seen = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('here'); seen.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
+    document.querySelectorAll('.up').forEach(e => seen.observe(e));
+    const film = $('film'), stop = $('stop'); film.src = 'gather.mp4'; let held = false;
+    const watch = new IntersectionObserver(l => l.forEach(({target: v, isIntersecting: on}) => { if (on && !(v === film && held)) v.play().catch(() => {}); else v.pause(); }));
+    watch.observe(film); watch.observe(clip);
+    stop.onclick = () => { held = !held; if (held) film.pause(); else film.play(); stop.setAttribute('aria-label', held ? 'Play the film' : 'Pause the film'); stop.querySelector('path').setAttribute('d', held ? 'M5 2l13 8-13 8z' : 'M4 2h4v16H4zM12 2h4v16h-4z'); };
+
     const place = () => mid(-trip.getBoundingClientRect().top / (trip.offsetHeight - stage.offsetHeight), 0, 1);
     const tick = time => {
       const soon = 1 - Math.exp((last - time) / 95), want = place(), now = innerWidth + 'x' + stage.clientHeight;
       if (p < 0 || Math.abs(want - p) > .5) p = want;
-      if (Math.abs(want - p) > .0002 || now !== size) { p = Math.abs(want - p) < .0004 ? want : mix(p, want, soon); size = now; draw(p); }
+      const sway = Math.abs(mouse[0] - lean[0]) + Math.abs(mouse[1] - lean[1]) > .002;
+      if (sway) lean.forEach((v, i) => { lean[i] = mix(v, mouse[i], soon * .5); });
+      if (p < .3) { pollen(time, Math.min(time - last, 60)); if (sway && p < .1) for (const c of coins.children) c.style.translate = `${lean[0] * 90 * c.dataset.k}px ${lean[1] * 70 * c.dataset.k}px`; }
+      if (Math.abs(want - p) > .0002 || now !== size || sway && p < .3) { p = Math.abs(want - p) < .0004 ? want : mix(p, want, soon); size = now; draw(p); }
       last = time;
       const top = pane.getBoundingClientRect().top;
       if (top < innerHeight && top > -pane.offsetHeight) pane.style.setProperty('--p', ease(mid((innerHeight - top) / (innerHeight * .75), 0, 1)).toFixed(3));
@@ -386,14 +503,14 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     let turn = 0;
     setInterval(async () => {
       if (document.hidden || p > .02) return;
-      const cells = [...comb.children].slice(1, 8), cell = cells[turn++ * 3 % cells.length], shown = CELLS.map(c => c[2]);
+      const cells = [1, 3, 4, 5, 6, 7].map(i => comb.children[i]), cell = cells[turn++ * 5 % cells.length].firstChild, shown = CELLS.map(c => c[2]);
       const free = fields.filter(f => !shown.includes(f)), f = free[Math.floor(Math.random() * free.length)];
       const img = new Image(); img.alt = ''; img.src = `game/${f}_c.webp`; img.className = 'new';
       await img.decode().catch(() => {});
-      cell.append(img); img.offsetWidth; img.className = ''; CELLS[[...comb.children].indexOf(cell)][2] = f;
-      setTimeout(() => { while (cell.children.length > 1) cell.firstChild.remove(); }, 1100);
+      cell.append(img); img.offsetWidth; img.className = ''; CELLS[[...comb.children].indexOf(cell.parentNode)][2] = f;
+      setTimeout(() => { while (cell.children.length > 2) cell.children[1].remove(); }, 1100);
     }, 2600);
-  } else go(1);
+  } else { go(1); $('drip').setAttribute('d', 'M0 0V40Q360 110 720 60T1440 50V0Z'); }
 
   // ---------------------------------------------------------------- planters, as bssmacro/planting.py
   const NECTAR = {comforting: '#6db9ea', refreshing: '#6fd18f', satisfying: '#f4a9c6', motivating: '#b295ff', invigorating: '#f47a68'};

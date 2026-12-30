@@ -122,10 +122,10 @@ def unnamed(pic: np.ndarray, x: int, y: int) -> np.ndarray:
 def cell(name: str, pic: np.ndarray, middle: float) -> None:
     """A picture for a cell of the website's honeycomb, which is higher than it's wide."""
     h, w = pic.shape[:2]
-    side = round(h * 440 / 508)
+    side = round(h * 600 / 693)
     left = int(np.clip(middle * w - side / 2, 0, w - side))
-    cv2.imwrite(str(SITE / f"{name}_c.webp"), fit(pic[:, left:left + side], 440, 508),
-                [cv2.IMWRITE_WEBP_QUALITY, 76])
+    cv2.imwrite(str(SITE / f"{name}_c.webp"), fit(pic[:, left:left + side], 600, 693),
+                [cv2.IMWRITE_WEBP_QUALITY, 74])
 
 
 def jpg(path: Path, pic: np.ndarray, quality: int = 82) -> None:
