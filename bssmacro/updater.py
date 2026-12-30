@@ -32,7 +32,7 @@ from .config import DATA_DIR, ROOT
 
 log = logging.getLogger(__name__)
 
-REPO = "AndrewStrong615/BSSMACRO"
+REPO = "AndrewStrong615/HONEYWISE"
 BRANCH = "main"
 INSTALL_FILE = DATA_DIR / "installed.json"
 

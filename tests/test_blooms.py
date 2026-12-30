@@ -275,8 +275,8 @@ def _trips(on):
     cfg = Config()
     cfg.ai.blooms = cfg.ai.lobs = on
     total = Counter()
-    for seed in range(1, 7):        # a trip has only a few lobs, and luck decides over those
-        s = sim.run_trip("pineapple", cfg, sim.World.live(blooms=2.0, lobs=0.25), 1.0, seed)
+    for seed in range(1, 7):        # a trip has only a few of each, and luck decides over those
+        s = sim.run_trip("pineapple", cfg, sim.World.live(blooms=6.0, lobs=0.25), 1.0, seed)
         assert not s.left and not s.false_alarms
         total.update(popped=s.popped, petals=s.petals_caught, lobs=s.lobs_caught)
     return total

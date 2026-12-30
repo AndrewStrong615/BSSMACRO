@@ -226,6 +226,19 @@ class Tally:
     taken: bool = False
 
 
+@dataclass
+class Trodden:
+    """A spot where we picked up a token, or walked over what turned out to be none."""
+
+    x: float
+    z: float
+    when: float                 # when we picked it up; for a dud, until when it's one
+    misses: int = 0             # looks in a row that should have shown something there and didn't
+
+    def near(self, x: float, z: float) -> bool:
+        return math.hypot(x - self.x, z - self.z) <= TokenMemory.SAME
+
+
 def fades_in(s, now: float) -> float:
     """Seconds until a token is gone, by its kind and since when we've known it."""
     left = s.first + LASTS.get(s.kind, LASTS_ELSE) - now
@@ -270,12 +283,15 @@ class TokenMemory:
     WORTH_A_LOOK = frozenset(("token link", "target practice"))     # except in these: they come first (andrew),
                         # and one that's there after all brings more than the walk costs
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
+    GONE = 2            # looks in a row without the one we picked up, and we have it: what shows there
+                        # later has just fallen there. It passed for the old one, and then for a dud, and
+                        # all that fell round it was left lying for 45 s: 3% of our pickups (simulator)
     LIFE = 12.0         # seconds out of sight after which it's another token
 
     def __init__(self):
         self.spots: list[Spot] = []
-        self.walked: list[tuple[float, float, float]] = []      # (x, z, when) we picked up
-        self.duds: list[tuple[float, float, float]] = []        # (x, z, until)
+        self.walked: list[Trodden] = []         # what we picked up
+        self.duds: list[Trodden] = []
         self.tally: list[Tally] = []                            # every token of the trip, once
 
     def count(self, s: Spot) -> bool:
@@ -301,18 +317,24 @@ class TokenMemory:
              taken: float | None = None) -> None:
         """``found`` was on screen at ``taken`` (default: ``now``)."""
         taken = now if taken is None else taken
-        self.duds = [d for d in self.duds if d[2] > now]
+        self.duds = [d for d in self.duds if d.when > now]
         # Tokens hang in the air a moment after we touch them, so only one that
         # is still there a second later is something else: a sign, a glow.
-        self.walked = [w for w in self.walked if now - w[2] < 6.0]
+        self.walked = [w for w in self.walked if now - w.when < 6.0]
+        for t in (*[w for w in self.walked if w.misses < self.GONE], *self.duds):
+            if any(t.near(x, z) for x, z, _tok in found):
+                t.misses = 0
+            elif in_view(t.x, t.z):
+                t.misses += 1
+        self.duds = [d for d in self.duds if d.misses < self.FORGET_LOOKS]      # a sign would still be there
         free = list(self.spots)
         for x, z, tok in sorted(found, key=lambda f: -f[2].confidence):
-            if any(math.hypot(x - dx, z - dz) <= self.SAME for dx, dz, _t in self.duds):
+            if any(d.near(x, z) for d in self.duds):
                 continue
-            mine = [w for w in self.walked if math.hypot(x - w[0], z - w[1]) <= self.SAME]
+            mine = [w for w in self.walked if w.misses < self.GONE and w.near(x, z)]
             if mine:
-                if any(taken - w[2] > 1.0 for w in mine):
-                    self.duds.append((x, z, now + self.DUD_SECONDS))
+                if any(taken - w.when > 1.0 for w in mine):
+                    self.duds.append(Trodden(x, z, now + self.DUD_SECONDS))
                     self.tally = [t for t in self.tally if not t.taken or now - t.last > 6.0
                                   or math.hypot(x - t.x, z - t.z) > self.SAME]
                 continue
@@ -346,7 +368,7 @@ class TokenMemory:
         got = [s for s in self.spots if beside((s.x, s.z), was or (x, z), (x, z)) <= self.TOUCH]
         if got:
             self.spots = [s for s in self.spots if s not in got]
-            self.walked += [(s.x, s.z, now) for s in got]
+            self.walked += [Trodden(s.x, s.z, now) for s in got]
             for s in got:
                 if s.entry is not None:
                     s.entry.taken, s.entry.last = True, now
@@ -1686,7 +1708,8 @@ class Roamer:
             return abs(x - px) < half[0] and abs(z - pz) < half[1]
 
         if self.ai.lobs:
-            placed = self.air.tokens(placed, self.memory.spots, taken, in_view, self.memory.walked)
+            placed = self.air.tokens(placed, self.memory.spots, taken, in_view,
+                                     [(w.x, w.z, w.when) for w in self.memory.walked])
             for f in self.air.flyers:       # its first looks made tokens of it
                 if f.kind == "lob":
                     self.memory.spots = [s for s in self.memory.spots if s.counted
@@ -2350,6 +2373,11 @@ class Roamer:
             self.replan = True
 
     def step(self) -> None:
+        if self.game.away():
+            self._keys(set())
+            self.game.wait_for_front()
+            self.last_step = self.now()
+            self.replan = True
         if not self.homing:
             # On the last look's picture: a screenshot of its own could hang
             # here with the keys down.

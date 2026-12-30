@@ -237,7 +237,7 @@ HELP = {
     "hive_bees": "Some places only open up with enough bees.",
     "hive_slot": "1 to 6, counted from the ramp.",
     "key_delay": "",
-    "lan": "They need the key from the log.",
+    "lan": "Shows the address to open on them above.",
     "lobs": "Catch tokens that abilities throw through the air.",
     "log_trips": "In data/training/trips.jsonl.",
     "max_backpack": "In every field. A field can have a lower limit of its own.",
@@ -264,7 +264,7 @@ HELP = {
     "reset_turn_offset": "In steps of 45 degrees. 4 if paths run backwards.",
     "rotate_fields": "Off stays with the first field.",
     "scheduled_restart_hours": "0 never does.",
-    "site": "Its address. Empty uses ours.",
+    "site": "Its address.",
     "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
     "studs_per_pixel": "Measured by the calibrate command of the source code.",
     "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
@@ -303,7 +303,7 @@ HINTS = {"webhook_url": "https://discord.com/api/webhooks/…", "model_path": "B
 
 ADVANCED = "More options"
 # Groups that start folded away: few people need them, and a page is easier without.
-FOLDED = {ADVANCED, "Token order", "Hop style", "Control it from Discord",
+FOLDED = {ADVANCED, "From anywhere", "Token order", "Hop style", "Control it from Discord",
           "Pictures for the token model"}
 # The settings of a class in groups: (title, a line under it, names), and the page
 # that has them (see app.PAGES) where a class is spread over more than one.
@@ -385,8 +385,10 @@ GROUPS: dict[str, list[tuple]] = {
          ["bot_token", "bot_channel_id", "reports_channel_id", "problems_channel_id",
           "bot_allowed_users"])],
     "DashboardSettings": [
-        ("", "", ["remote", "remote_picture"]),
-        (ADVANCED, "", ["enabled", "lan", "port", "site"])],
+        ("", "", ["enabled", "lan"]),
+        ("From anywhere", "Needs a website of your own. The steps are on our GitHub page",
+         ["site", "remote", "remote_picture"]),
+        (ADVANCED, "", ["port"])],
     "HotkeySettings": [("", "Click one to change it, then restart Honeywise Macro.",
                         ["start", "pause", "stop"])],
     "CharacterSettings": [

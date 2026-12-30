@@ -21,7 +21,7 @@ has said is allowed.
 ## Install
 
 **Windows 10 or 11:** download
-[Honeywise-Macro-Setup.exe](https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe)
+[Honeywise-Macro-Setup.exe](https://github.com/AndrewStrong615/HONEYWISE/releases/latest/download/Honeywise-Macro-Setup.exe)
 and open it. It puts Honeywise Macro on your desktop, with nothing else to install. Windows may say it
 "protected your PC", because the app is new: choose **More info**, then **Run anyway**.
 
@@ -187,19 +187,17 @@ private: anyone who has it can control the bot. Reports and problems can each go
 their own, and you pick what to be pinged for. The same commands also work as plain messages
 (`!status`) if you switch on **Message Content Intent** on the Bot page.
 
-**Live view:** a page with what the macro does now (field, backpack, honey an
-hour, buffs, nectar, planters, a picture of the game) and a report of every hour
-of the last two days: honey each minute, where the time went, how long each buff
-was on, what got done and what went wrong.
+**Live tracker:** a page in your browser with what the macro does now (field,
+backpack, honey an hour, buffs, nectar, planters, a picture of the game) and a
+report of every hour of the last two days: honey each minute, where the time
+went, how long each buff was on, what got done and what went wrong.
 
-* *On this PC:* http://localhost:8765 while the macro is open, with Pause and Stop
-  buttons. For your phone on the same Wi-Fi, switch on **Let phones
-  on your Wi-Fi watch** under Settings > Watch from your phone. The
-  page then needs the `?key=...` that the macro prints in its log, using your PC's
-  IP instead of localhost.
-* *From anywhere:* switch on **Watch from anywhere** in the same place and open
-  the link it gives you. That page can only look. How it works, and how to put its
-  website online: [docs/WATCH.md](docs/WATCH.md).
+* *On this PC:* press **Open** under Live tracker on the Home page, or go to
+  http://localhost:8765 while the macro is open. It has Pause and Stop buttons.
+* *On your phone, on the same Wi-Fi:* switch on **Let phones on your Wi-Fi watch**
+  under Settings > Live tracker, and open the address it shows there.
+* *From anywhere:* for that you need a free website of your own:
+  [docs/WATCH.md](docs/WATCH.md).
 
 **Training (making honey faster):** Settings > Training teaches the macro from
 its own runs, in two ways.

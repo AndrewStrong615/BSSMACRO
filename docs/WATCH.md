@@ -1,22 +1,22 @@
-# Watching the macro from anywhere
+# The live tracker
 
-The live view (Settings > Watch from your phone) shows what the macro does now, and a report of every hour of the last
-two days. The same page (`bssmacro/web/`) opens in two ways:
+It shows what the macro does now, and a report of every hour of the last two days. The same
+page (`bssmacro/web/`) opens in two ways:
 
 | | Where | What it can do |
 | --- | --- | --- |
-| On the PC | http://localhost:8765, and over Wi-Fi with a key if you tick `lan` | Look, pause, stop |
-| From anywhere | The link under Settings > Watch from your phone, once **Watch from anywhere** is on | Look only |
+| On the PC | **Open** on the Home page, or http://localhost:8765. On your phone over Wi-Fi with **Let phones on your Wi-Fi watch** on, at the address under Settings > Live tracker | Look, pause, stop |
+| From anywhere | The link under Settings > Live tracker, with a website of your own and **Watch from anywhere** on | Look only |
 
 ## How it works
 
 * `bssmacro/history.py` writes down each hour while the macro runs. It only looks at
   pictures the macro takes anyway, in a thread of its own, and keeps two days in
   `data/history.json`.
-* `bssmacro/watch.py` sends what the page shows to a small website, every 30 seconds, or
+* `bssmacro/watch.py` sends what the page shows to your website, every 30 seconds, or
   every 5 while somebody looks. The game's picture is only sent while somebody looks, and
   can be switched off. Nothing ever connects to the PC, so no ports need opening.
-* `site/` is that website: a Cloudflare Worker that keeps the last thing each macro sent.
+* `site/` is that website: a Cloudflare Worker that keeps the last thing the macro sent.
   It's the macro's own page plus `src/index.js`, under a hundred lines.
 
 ## Who can see it
@@ -30,26 +30,23 @@ paths taken out, and the picture of the game, which can show your Roblox name an
 The website keeps the last numbers for two weeks after a macro goes quiet, and the picture
 only in memory.
 
-## Putting the website online
+## Putting up a website of your own
 
-Once, by whoever owns the project. It fits in Cloudflare's free plan.
+There's no shared one: everyone's macro would send to it, and Cloudflare's free plan has
+room for about 30 that run around the clock. One of your own is free:
 
-1. Make a free account at https://dash.cloudflare.com/sign-up.
+1. Fork this repository on GitHub, and make a free account at
+   https://dash.cloudflare.com/sign-up.
 2. Go to **Workers & Pages** > **Create application** > **GitHub**, sign in to GitHub when
-   it asks, and pick the BSSMACRO repository.
-3. Set the project name to `honeywise`, the branch to `main` and the root directory to
-   `site`. Leave the build command empty and the deploy command as it is
+   it asks, and pick the repository.
+3. Set the project name to `honeywise-tracker`, the branch to `main` and the root directory
+   to `site`. Leave the build command empty and the deploy command as it is
    (`npx wrangler deploy`). Press **Save and Deploy**.
-4. It ends with an address like `https://honeywise.<your account>.workers.dev`. Put it in
-   `SITE` in `bssmacro/watch.py`, so everyone's macro uses it. To try it first, fill it in as
-   **Your own website for it** under Settings > Watch from your phone > More options.
-
-From then on each merge to `main` updates the website by itself.
-
-**Room on the free plan:** 100,000 requests a day. A macro that runs around the clock sends
-2,880 of them, so there's room for about 30 at once. Past that, sends fail until the next
-day and the page says when it last heard from the macro; the macro itself plays on. The
-paid plan ($5 a month) lifts it.
+4. Open the address it ends with. It should say "Watch your macro from anywhere". If it
+   shows the download page, the root directory isn't `site`: set it under **Settings** >
+   **Build** and retry the build.
+5. Fill the address in as **Your own website for it** under Settings > Live tracker > From
+   anywhere, and switch on **Watch from anywhere**.
 
 ## Working on it
 

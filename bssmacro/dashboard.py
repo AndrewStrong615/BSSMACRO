@@ -1,8 +1,8 @@
 """Live view: the web page in ``web/``, from this PC, with Pause and Stop on it.
 
-Open http://localhost:8765 on the PC. To watch from your phone on the same
-Wi-Fi, turn on ``dashboard.lan``; the page then needs the access key that the
-macro writes to the log when it starts (``http://<pc-ip>:8765/?key=...``).
+The window opens it, at http://localhost:8765. To watch from your phone on the same
+Wi-Fi, turn on ``dashboard.lan``; the page then needs a key, which is in the address the
+window shows for the phone (``http://<pc-ip>:8765/?key=...``).
 Standard library only. For the page that opens from anywhere, see ``watch.py``.
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +25,16 @@ WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
          ".jpg": "image/jpeg"}
+
+
+def _own_ip() -> str:
+    """This PC's address on the Wi-Fi. Nothing is sent: it only asks which way out it'd take."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return "localhost"
 
 
 class Dashboard:
@@ -75,11 +86,14 @@ class Dashboard:
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, name="dashboard",
                          daemon=True).start()
-        url = f"http://localhost:{self.port}/"
-        if self.lan:
-            url += f"?key={self.key}  (from your phone use this PC's IP instead of localhost)"
-        log.info("Live view: %s", url)
+        log.info("Live tracker: %s%s", self.address(),
+                 f"  (on your phone: {self.address(phone=True)})" if self.lan else "")
         return True
+
+    def address(self, phone: bool = False) -> str:
+        """Where to open the page, on this PC or on a phone on the same Wi-Fi."""
+        host = _own_ip() if phone else "localhost"
+        return f"http://{host}:{self.port}/" + (f"?key={self.key}" if self.key else "")
 
     def close(self) -> None:
         if self.server:
@@ -93,7 +107,7 @@ class Dashboard:
         if method == "GET" and not path.startswith("/api/"):
             return self._file(req, path)        # the page itself holds nothing of yours
         if self.key and parse_qs(url.query).get("key", [""])[0] != self.key:
-            return self._send(req, 403, b"Add ?key=... from the macro log.", "text/plain")
+            return self._send(req, 403, b"Open the address the macro's window shows.", "text/plain")
         if method == "GET" and path == "/api/local":
             doc = {**(self.view() if self.view else {"state": "stopped", "hours": []}),
                    "local": True}

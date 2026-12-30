@@ -1,7 +1,7 @@
 """Lets you follow the macro from anywhere, on the web page in ``bssmacro/web``.
 
 Nothing connects to this PC. The macro sends what the page shows to a small website of
-ours (``site/``) every half minute, and every few seconds while somebody looks. Whoever
+your own (``site/``) every half minute, and every few seconds while somebody looks. Whoever
 has the link can look, and only look: the page has no way to tell the macro anything.
 
 The link holds a random number that only this PC knows. The one needed to send is kept
@@ -29,7 +29,6 @@ from .words import doing, nice
 
 log = logging.getLogger(__name__)
 
-SITE = ""               # the address of site/, once it's put online (docs/WATCH.md)
 FILE = DATA_DIR / "watch.json"
 IDLE, WATCHED = 30.0, 5.0       # s between sends, and while somebody looks
 FAILED = 300.0                  # longest wait after sends that fail
@@ -123,12 +122,13 @@ class Keys:
         return hashlib.sha256(self.secret.encode()).hexdigest()[:32]
 
     def link(self, site: str) -> str:
-        # What follows a # isn't sent to any website, not even ours.
+        # What follows a # isn't sent to any website, not even this one.
         return f"{site.rstrip('/')}/#{self.room}"
 
 
 def address(settings) -> str:
-    return (settings.site.strip() or SITE).rstrip("/")
+    """The website to send to: the player's own (docs/WATCH.md), as there's none of ours."""
+    return settings.site.strip().rstrip("/")
 
 
 # ----------------------------------------------------------------- sending

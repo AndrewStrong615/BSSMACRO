@@ -85,6 +85,8 @@ def test_lan_mode_needs_the_key(make_game):
             get(d, "/api/local")
         assert err.value.code == 403
         code, _, _ = get(d, f"/api/local?key={d.key}")
+        assert d.address() == f"http://localhost:{d.port}/?key={d.key}"
+        assert d.address(phone=True).endswith(f":{d.port}/?key={d.key}")
         assert code == 200
     finally:
         d.close()
