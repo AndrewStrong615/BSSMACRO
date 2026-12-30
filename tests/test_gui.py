@@ -92,6 +92,20 @@ def app(tmp_path, monkeypatch):
     qt.processEvents()
 
 
+def test_memory_match_prizes_are_picked_for_each_board(app):
+    app.show("memory")
+    form, c = app.pages["memory"].form, app.cfg.collect
+    fold = form.folds["memory_mega"]
+    assert fold.head.note == "Any prize" and form.folds["memory_skip"].head.note == "None picked"
+    chips = fold.findChild(W.Chips)
+    assert "coconuts" in chips.options and "neonberries" not in chips.options
+    fold.open()
+    QTest.mouseClick(chips.tiles["coconuts"], LEFT)
+    form.commit()
+    assert fold.head.note == "1 picked" and c.memory_mega == ["coconuts"]
+    assert c.memory_normal == c.memory_skip == []
+
+
 def pages():
     return list(gui.PAGES)
 

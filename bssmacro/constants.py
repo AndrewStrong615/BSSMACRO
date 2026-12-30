@@ -176,6 +176,24 @@ MEMORY_ITEMS: dict[str, str] = {
     "gingerbread bears": "Gingerbread", "silver eggs": "SilverEgg", "gold eggs": "GoldEgg",
     "diamond eggs": "DiamondEgg",
 }
+MEMORY_OTHER = "anything else"      # a prize there's no picture of, like a Star Treat
+# What each board can have, by Natro's list. Honeysuckles are only on its winter board,
+# but one was on the normal board too (live, Dec 24), so they are offered for all.
+_EVERY_BOARD = ("treats", "tickets", "jelly beans", "gumdrops", "micro-converters",
+                "magic beans", "glitter", "honeysuckles")
+_NOT_WINTER = (*_EVERY_BOARD, "sunflower seeds", "blueberries", "strawberries", "pineapples",
+               "royal jelly", "oil", "enzymes")
+MEMORY_PRIZES: dict[str, tuple[str, ...]] = {
+    "normal": (*_NOT_WINTER, "moon charms", "field dice", "night bells", "diamond eggs"),
+    "mega": (*_NOT_WINTER, "moon charms", "field dice", "glue", "red extract", "blue extract",
+             "stingers", "coconuts", "star jelly", "tropical drink", "cyan sticker"),
+    "extreme": (*_NOT_WINTER, "red extract", "blue extract", "stingers", "coconuts",
+                "star jelly", "tropical drink", "cloud vials", "gold eggs", "diamond eggs"),
+    "winter": (*_EVERY_BOARD, "field dice", "night bells", "glue", "star jelly",
+               "tropical drink", "soft wax", "hard wax", "swirled wax", "super smoothies",
+               "smooth dice", "neonberries", "gingerbread bears", "silver eggs", "gold eggs",
+               "diamond eggs"),
+}
 PRINTER_EGGS = ("basic", "silver", "gold", "diamond", "mythic")
 
 SPRINKLER_COUNTS: dict[str, int] = {
