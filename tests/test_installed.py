@@ -2,13 +2,15 @@
 
 import errno
 import hashlib
+import importlib.util
 import io
 import json
 import urllib.error
+from pathlib import Path
 
 import pytest
 
-from bssmacro import installed, selfcheck
+from bssmacro import __version__, installed, selfcheck
 from bssmacro.updater import UpdateInfo, in_words
 
 
@@ -190,3 +192,16 @@ def test_selfcheck_names_the_part_that_fails():
 @pytest.mark.parametrize("part", [selfcheck.settings, selfcheck.paths, selfcheck.pictures])
 def test_the_macros_own_files_are_all_there(part):
     assert part()
+
+
+def test_the_release_notes_are_for_this_version():
+    root = Path(installed.__file__).parents[1]
+    spec = importlib.util.spec_from_file_location("notes", root / "packaging" / "notes.py")
+    notes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(notes)
+    text = notes.notes(__version__, (root / "CHANGES.md").read_text(encoding="utf-8"))
+    assert installed.SETUP in text and "## " not in text
+    two = "# New\n\n## 0.10.0\n\nten\n\n## 0.1.0\n\none\n"
+    assert notes.notes("0.10.0", two).startswith("ten\n") and notes.notes("0.1.0", two).startswith("one\n")
+    with pytest.raises(SystemExit):
+        notes.notes("0.2.0", two)

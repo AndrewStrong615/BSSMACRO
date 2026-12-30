@@ -422,7 +422,7 @@ GROUPS: dict[str, list[tuple]] = {
         ("", "Costs honey: 25K for normal, 500K for mega, 25M for extreme.",
          ["memory_match"], "memory"),
         ("Which prizes to go for", "With none picked for a board, it goes for any prize there. "
-         "The winter board is switched on under Beesmas.",
+         "Picking prizes wasn't tried in Roblox yet. The winter board is switched on under Beesmas.",
          ["memory_normal", "memory_mega", "memory_extreme", "memory_winter"], "memory"),
         ("On every board", "Prizes to take first go before other pairs it knows. Anything else "
          "is what it can't name, like Star Treats.", ["memory_first", "memory_skip"], "memory"),

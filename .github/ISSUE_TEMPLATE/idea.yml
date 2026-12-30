@@ -1,0 +1,8 @@
+name: Idea
+description: Something the macro could do, or do better
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do?
+    validations: {required: true}

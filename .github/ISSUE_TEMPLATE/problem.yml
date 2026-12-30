@@ -1,0 +1,27 @@
+name: Something goes wrong
+description: The macro gets stuck, walks past things, won't open, or does something else it shouldn't
+body:
+  - type: markdown
+    attributes:
+      value: |
+        First check your walk speed under **Your hive**, and open **Settings > Check my setup** with the game open. That solves most of it.
+
+        Issues are public. Please leave out your Discord links and your private server's link.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: It flew to Pine Tree, landed beside the field and stood still.
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom left of the window.
+      placeholder: v0.5.3
+    validations: {required: true}
+  - type: textarea
+    id: report
+    attributes:
+      label: Problem report
+      description: Settings > Report a problem saves a zip on your desktop, without your name or your Discord. Drag it in here.

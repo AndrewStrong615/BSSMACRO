@@ -50,6 +50,8 @@ SETTINGS = {
     "PlanterSettings.where_gathering", "PlanterSettings.follow_clock", "PlanterTrack.glitter",
     "DiscordSettings.bot_token",
     "FieldSlot.walk",
+    "CollectSettings.memory_normal", "CollectSettings.memory_mega", "CollectSettings.memory_extreme",
+    "CollectSettings.memory_winter",
 }
 
 
