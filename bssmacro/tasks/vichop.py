@@ -23,6 +23,7 @@ import numpy as np
 from ..core import mobs, pictures, viciousbee, vision
 from ..core.routes import STUDS_PER_TILE, RouteError, walk_to_ramp
 from . import vicpaths
+from ..team import MAIN, SEARCHER
 from .base import Task
 from .bosses import Fight
 from .bugs import swinging
@@ -42,6 +43,10 @@ LOST_SECONDS = 20.0         # no health bar for so long: the fight is in another
 # No other mob comes there: a health bar is the bee's. In Cactus it was a Werewolf's,
 # and got counted as a kill (live, Dec 25).
 BY_BAR = ("pepper",)
+
+
+class Spotted(Exception):
+    """A searcher has found it, and leaves it to the main account."""
 
 
 class Area(NamedTuple):
@@ -120,6 +125,7 @@ class VicHopTask(Hopper, Task):
         self._found = False                 # it's attacking
         self._announced = False             # and the chat said so
         self._locked = False                # shift lock is on
+        self._scouting = False              # only find it
 
     def enabled(self, game: "Game") -> bool:
         return game.cfg.vichop.enabled
@@ -128,9 +134,78 @@ class VicHopTask(Hopper, Task):
         return game.cfg.vichop.hop_timeout_seconds
 
     def due(self, game: "Game") -> bool:
+        team, role = game.team, game.cfg.vichop.role
+        if role == SEARCHER:                # for nobody it isn't worth it
+            return team.main_of(self.name) is not None
+        if role == MAIN and (team.next_bee() or not game.cfg.vichop.hop_meanwhile):
+            return team.next_bee() is not None
         return game.state.ready(self.name, game.cfg.vichop.every_minutes * 60)
 
+    def interrupts(self, game: "Game") -> bool:
+        """A night is short, so a found bee can't wait for the end of a trip."""
+        return game.cfg.vichop.role == SEARCHER or game.team.next_bee() is not None
+
     def run(self, game: "Game") -> None:
+        role = game.cfg.vichop.role
+        if role == SEARCHER:
+            return self.scout(game)
+        if role == MAIN and game.team.next_bee():
+            self.start_over()
+            return self.go_home(game, self.fetch(game)[1])
+        return self.go_through(game)
+
+    # ------------------------------------------------- with more than one account
+    def scout(self, game: "Game") -> None:
+        """A searcher's go: from server to server, and tell the main account where a bee is.
+        The scheduler comes back for the next go."""
+        if AREAS["pepper"].bees <= game.cfg.character.hive_bees:
+            viciousbee.load()
+        for _ in range(max(1, game.cfg.vichop.max_servers)):
+            if game.team.main_of(self.name) is None:
+                log.info("The main account isn't there any more.")
+                break
+            if not self.hop(game):
+                continue
+            game.stats.add("servers searched")
+            if not game.night():
+                log.info("It's day.")
+                continue
+            if not game.ensure_hive():
+                continue
+            self._scouting = True
+            try:
+                log.info("Vicious Bee: %s.", self.hunt(game))
+            except Spotted as bee:          # and on at once: we may hold the last free place there
+                field = str(bee)
+                log.info("Found a Vicious Bee in %s. Telling the main account.", field)
+                game.team.found_bee(self.server, field)
+                game.stats.add("vicious bees found")
+            finally:
+                self._scouting = False
+        if game.team.main_of(self.name) is None:
+            self.go_home(game, False)
+
+    def fetch(self, game: "Game") -> tuple[int, bool]:
+        """The main account's part: kill what the searchers found. How many it was, and
+        whether we have a hive in the end."""
+        killed, has_hive = 0, False
+        while bee := game.team.next_bee():
+            game.team.take_bee(bee)
+            log.info("A searcher found a Vicious Bee in %s.", bee.field)
+            has_hive = self.hop(game, bee.server) and game.ensure_hive()
+            if not has_hive:
+                continue
+            came = self.hunt(game, bee.field)
+            log.info("Vicious Bee: %s.", came)
+            if came == "killed":
+                killed += 1
+                game.stats.add("vicious bees")
+                game.notify("Vicious Bee defeated", f"In {bee.field}, found by a searcher.",
+                            "good", screenshot=True)
+        return killed, has_hive
+
+    # -------------------------------------------------------------- alone
+    def go_through(self, game: "Game") -> None:
         """One go through ``max_servers`` servers, after a look at the one we're on."""
         self.start_over()
         joined = nights = killed = 0
@@ -140,6 +215,11 @@ class VicHopTask(Hopper, Task):
         if AREAS["pepper"].bees <= game.cfg.character.hive_bees:
             viciousbee.load()       # downloaded once; a night is too short to wait for that
         for n in range(game.cfg.vichop.max_servers + 1):
+            if game.team.next_bee():
+                more, has_hive = self.fetch(game)
+                killed += more
+                if not n:
+                    continue
             if n:
                 before = len(self._visited)
                 came = self.hop(game)
@@ -177,9 +257,9 @@ class VicHopTask(Hopper, Task):
         game.state.mark(self.name)
 
     # ------------------------------------------------------- on one server
-    def hunt(self, game: "Game") -> str:
+    def hunt(self, game: "Game", field: str = "") -> str:
         """"killed", "gone" (someone else did), "not found", "lost" (it attacked,
-        but we didn't meet it) or "too long"."""
+        but we didn't meet it) or "too long". With a ``field`` we know where it is."""
         self._found = self._announced = False
         self._chat = float("-inf")
         self._end = game.control.now() + NIGHT_SECONDS
@@ -187,8 +267,10 @@ class VicHopTask(Hopper, Task):
         fields = [name for name, area in AREAS.items()
                   if name in game.cfg.vichop.fields and area.bees <= bees]
         dead = False
+        if field:
+            fields = [name for name in fields if name == field]
         # The walk goes through the gate to Pepper, whichever fields we want.
-        if AREAS["pepper"].bees <= bees and set(fields) & set(vicpaths.APPROACH):
+        elif AREAS["pepper"].bees <= bees and set(fields) & set(vicpaths.APPROACH):
             try:
                 dead, fields = self.hunt_below(game, fields)
             except RouteError as exc:
@@ -247,6 +329,8 @@ class VicHopTask(Hopper, Task):
                     log.info("Nothing below any field, after %.0f s.", game.control.now() - start)
                     return False, []
                 log.info("The Vicious Bee is in %s, seen after %.0f s.", name, game.control.now() - start)
+                if self._scouting:
+                    raise Spotted(name)
                 self.follow(game, vicpaths.APPROACH[name])
         finally:
             self.lock(game, False)
@@ -363,6 +447,8 @@ class VicHopTask(Hopper, Task):
         when no health bar shows for a while: the chat also tells of a bee that
         attacks someone in another field, and stays there after it. If the chat
         never told us, that's also how we know it's dead."""
+        if self._scouting:
+            raise Spotted(name)
         game.status(f"Fighting the Vicious Bee in {name}")
         fight = Fight(game, gone=None, planters=True)
         with swinging(game):

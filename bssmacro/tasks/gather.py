@@ -112,10 +112,12 @@ class GatherTrip:
         if not force and now - self._last_check < self.CHECK_EVERY:
             return
         self._last_check = now
+        self._check_team()
         use_due_items(g, "in a field")
         use_gumdrops(g, self.slot.name)
         tokens = self._for_tokens()
-        if self.elapsed() >= self.slot.gather_minutes * 60 and not tokens and not self._for_quest():
+        stay = tokens or g.field_boost.keeps_us(self.slot.name)
+        if self.elapsed() >= self.slot.gather_minutes * 60 and not stay and not self._for_quest():
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
@@ -134,7 +136,7 @@ class GatherTrip:
         if pct is None:
             # Meter not visible (menu open, effect on screen): rely on time.
             self._last_change = now
-            if convert_due(g, None, minutes) and not tokens:
+            if convert_due(g, None, minutes) and not stay:
                 raise LeaveField(f"convert rule ({minutes:.0f} min)")
         else:
             self.backpack = pct
@@ -159,9 +161,9 @@ class GatherTrip:
                 # A Micro-Converter has emptied it: look again before going home.
                 self._full, self._last_check = 0, now - self.CHECK_EVERY + ITEM_SECONDS
                 return
-            if pct >= self.slot.max_backpack and not tokens:
+            if pct >= self.slot.max_backpack and not stay:
                 raise LeaveField(f"backpack {pct}%")
-            if convert_due(g, pct, minutes) and not tokens:
+            if convert_due(g, pct, minutes) and not stay:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
                 raise LeaveField("backpack stopped changing (lost?)")
@@ -173,6 +175,21 @@ class GatherTrip:
                 self.walks_home = False
                 raise LeaveField(DUE_RESET_REASON)
             raise LeaveField("another task is due")
+
+    def _check_team(self) -> None:
+        """Leave if we help another account that wants us elsewhere."""
+        team, cfg = self.game.team, self.game.cfg
+        if not team.job():
+            return
+        wanted = team.field()
+        reset = team.told_to_reset()
+        if not reset and (wanted in (None, self.slot.name) or self.game.field_override):
+            return
+        if reset or (cfg.tad_sync if team.job() == "tad sync" else cfg.robo_bear).reset_to_field:
+            team.was_reset()
+            self.walks_home = False
+            raise LeaveField(TEAM_RESET_REASON)
+        raise LeaveField("the main account wants us elsewhere")
 
     def _for_quest(self) -> bool:
         """Whether to stay past the field's own time, as a quest isn't done with it: a full
@@ -252,6 +269,10 @@ class GatherTask(Task):
         if game.field_override:
             same = [s for s in fields if s.name == game.field_override]
             return same[0] if same else _like(fields[0], game.field_override)
+        wanted = game.team.field()
+        if wanted and game.routes.has(f"hive_to_{wanted}"):
+            same = [s for s in fields if s.name == wanted]
+            return same[0] if same else _like(fields[0], wanted)
         if game.boosted_field and game.control.now() < game.boost_until \
                 and game.routes.has(f"hive_to_{game.boosted_field}"):
             same = [s for s in fields if s.name == game.boosted_field]
@@ -365,7 +386,7 @@ class GatherTask(Task):
             game.stats.add("trips without honey")
             game.reset_character()
             return
-        if reason in (QUEST_RESET_REASON, DUE_RESET_REASON):
+        if reason in (QUEST_RESET_REASON, DUE_RESET_REASON, TEAM_RESET_REASON):
             self._log_trip(game, slot, trip, reason, 0.0)
             game.reset_character()
             return
@@ -673,6 +694,7 @@ NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 DUE_RESET_REASON = "another task is due, with little in the bag"
+TEAM_RESET_REASON = "the main account wants us elsewhere, or to reset"
 DRY_REASON = "the quest's tokens hardly come any more"
 QUEST_MINUTES = 30          # at most in one trip for a quest, while there's room in the bag
 TOKEN_MINUTES = 30          # at most in one trip for a quest that counts tokens ...

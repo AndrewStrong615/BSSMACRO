@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from .. import constants
 from ..core import pictures
+from ..team import SEARCHER
 from .base import Task
 from .bosses import Fight, interrupted, sweep
 from .hopping import Hopper
@@ -361,6 +362,7 @@ class MondoTask(Task):
         came = fight.find()
         if came != "found":
             return came or "absent"
+        self.met(game)
         game.status("Fighting Mondo Chick")
         start = clicked = game.control.now()
         c = game.cfg.collect
@@ -376,6 +378,9 @@ class MondoTask(Task):
                 clicked = game.control.now()
                 game.inp.click()
         return "too long"
+
+    def met(self, game: "Game") -> None:
+        """He's here."""
 
     def loot(self, game: "Game", seconds: float = LOOT_SECONDS) -> None:
         game.status("Looting Mondo Chick")
@@ -419,12 +424,15 @@ class MondoHopTask(Hopper, MondoTask):
         self.start_over()
         joined = killed = refused = 0
         moved, has_hive = False, True
-        if not self.dead_already(game):
+        self.server = ""
+        searches = game.cfg.mondo_hop.role == SEARCHER
+        # The main account is on the first server itself.
+        if not searches and not self.dead_already(game):
             killed += self.beat(game)
         while self._minute(game) < self.LAST_MINUTE and refused < self.REFUSALS:
             log.info("Going to another server for Mondo Chick.")
             before = len(self._visited)
-            came = self.hop(game)
+            came = self.hop(game, game.team.next_mondo(self._visited))
             if len(self._visited) > before:     # we had one to go to, so we've left ours
                 moved, has_hive = True, False
             if not came:
@@ -448,13 +456,22 @@ class MondoHopTask(Hopper, MondoTask):
         game.state.mark(self.KEY)       # the plain Mondo Chick has nothing left to do this hour
 
     def beat(self, game: "Game") -> bool:
-        """Beat him on this server and take the loot. Whether we did."""
-        came = self.battle(game)
+        """Beat him on this server and take the loot, which a searcher leaves to the main
+        account. Whether we did."""
+        try:
+            came = self.battle(game)
+        finally:
+            game.team.met_mondo(None)
         if came == "missed":
             game.stats.add("missed stops")
         if came != "dead":
             return False
         game.stats.add("mondo chick")
         game.notify("Mondo Chick defeated", "", "good")
-        self.loot(game, game.cfg.mondo_hop.loot_seconds)
+        if game.cfg.mondo_hop.role != SEARCHER:
+            self.loot(game, game.cfg.mondo_hop.loot_seconds)
         return True
+
+    def met(self, game: "Game") -> None:
+        if game.cfg.mondo_hop.role == SEARCHER and self.server:
+            game.team.met_mondo(self.server)

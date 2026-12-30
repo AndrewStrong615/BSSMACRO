@@ -22,13 +22,14 @@ import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
-from bssmacro import config, experimental, planting  # noqa: E402
+from bssmacro import config, experimental, planting, relay  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
 from bssmacro.stats import Stats  # noqa: E402
+from bssmacro.team import Team  # noqa: E402
 
 LEFT = Qt.MouseButton.LeftButton
 
@@ -57,6 +58,10 @@ class FakeEngine:
         self.cfg, self.running, self.game, self.on_status = cfg, False, None, None
         self.control = type("Control", (), {"paused": False})()
         self.attach_pages()
+        self.team = Team(cfg)
+
+    def attach_team(self):
+        self.lines = getattr(self, "lines", 0) + 1
 
     def attach_discord(self):
         self.bots = getattr(self, "bots", 0) + 1
@@ -656,6 +661,62 @@ def test_new_discord_settings_reach_the_bot_without_a_restart(app):
     app.cfg.discord.bot_token = "tok"
     assert app.save() and app.engine.bots == 1
     assert app.save() and app.engine.bots == 1
+
+
+# ------------------------------------------------------- more than one account
+def test_hosting_makes_a_code_and_opens_the_line(app):
+    app.show("team")
+    page = app.pages["team"]
+    page.refresh()
+    assert page.state.text().startswith("Not connected.") and not page.copy.isVisible()
+    mode = page.form.rows["mode"].findChild(W.Segmented)
+    mode.set_value("host")
+    mode.changed.emit("host")
+    page.form.rows["name"].findChild(W.Entry).set_value("Main")
+    app.mark_dirty()
+    assert app.save() and app.engine.lines == 1
+    code = app.cfg.relay.code
+    assert app.cfg.relay.mode == "host" and len(relay.plain(code)) == relay.CODE
+    assert app.save() and app.engine.lines == 1     # nothing about it changed
+    mode.changed.emit("host")                       # hosting again keeps the code
+    assert app.save() and app.cfg.relay.code == code
+
+
+def test_the_main_account_sends_its_helpers_to_fields(app):
+    team = app.engine.team
+    card = {"roles": {"robo bear": "helper"}, "running": True, "doing": "Gathering in Rose"}
+    line = type("Line", (), {"connected": True, "problem": "", "people": lambda self: [
+        relay.Person("Alt", card, 0.0), relay.Person("Friend", {"roles": {}}, 0.0)]})()
+    team.relay = line
+    app.show("robobear")
+    page = app.pages["robobear"]
+    page.refresh()
+    assert page.rows["Alt"].now is None             # only the main account gives orders
+    app.cfg.robo_bear.enabled, app.cfg.robo_bear.order = True, "by hand"
+    page.refresh()
+    row = page.rows["Alt"]
+    assert row.about.text() == "Helper for Robo Bear. Gathering in Rose"
+    assert page.rows["Friend"].now is None and page.rows["Friend"].about.text() == "Not running"
+    row.now.changed.emit("clover")
+    assert team.orders["Alt"]["field"] == "clover"
+    team.tell("Alt", next="rose")
+    app.move_helper(0)
+    page.refresh()
+    assert team.orders["Alt"]["field"] == "rose" == row.now.value()
+    row.findChild(W.Button).click()
+    assert team.orders["Alt"]["reset"] > 0
+    app.cfg.robo_bear.order = "hard first"          # then the macro picks the fields
+    page.refresh()
+    assert not row.now.isEnabled()
+
+
+def test_a_helpers_key_can_be_taken_away(app):
+    app.show("hotkeys")
+    key = app.pages["hotkeys"].form.rows["helper_1"].findChild(W.KeyPicker)
+    for press, value in ((Qt.Key.Key_F6, "f6"), (Qt.Key.Key_Escape, "")):
+        key._listen()
+        QTest.keyClick(key, press)
+        assert key.value() == value and app.save() and app.cfg.hotkeys.helper_1 == value
 
 
 # ------------------------------------------------- when something isn't right

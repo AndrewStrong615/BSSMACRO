@@ -22,7 +22,11 @@ PAGES = {
     "machines": "The macro opens and reads these in Roblox, but hasn't used one's items yet. Stay "
                 "near for its first run.",
     "mondohop": NOTE,
+    "robobear": NOTE,
     "serverhop": NOTE,
+    "tadsync": NOTE,
+    "team": "Tested between macros on one PC, but not between two PCs or in Roblox yet. Stay near "
+            "for its first run.",
     "vichop": "It joins servers and looks for the bee in Roblox, but hasn't met one yet. Stay near "
               "for its first run.",
 }
@@ -54,6 +58,8 @@ def switched_on(cfg: Config) -> list[str]:
     out = [name for name, on in (
         ("Auto Field Boost", cfg.field_boost.enabled), ("Mondo Hop", cfg.mondo_hop.enabled),
         ("Server Hop", cfg.server_hop.enabled), ("Vic Hop", cfg.vichop.enabled),
+        ("Tad Sync", cfg.tad_sync.enabled), ("Robo Bear helpers", cfg.robo_bear.enabled),
+        ("Helper accounts", cfg.relay.mode != "off"),
         ("Blender", any(s.item != "none" for s in c.blender)),
         ("Wind Shrine", any(s.item != "none" for s in c.wind_shrine)),
         ("Sticker Printer", c.sticker_printer != "off"),

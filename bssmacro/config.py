@@ -36,6 +36,10 @@ STATE_FILE = DATA_DIR / "state.json"
 
 
 AI_STYLES = ("smart", "hop")
+RELAY_MODES = ("off", "host", "join", "website")
+HOP_ROLES = ("alone", "main", "searcher")
+TEAM_ROLES = ("main", "helper")
+ROBO_ORDERS = ("hard first", "easy first", "by hand")
 STICKER_STACK = ("off", "stickers", "tickets", "both")
 # When a hotbar item is used: Revolution Macro's five moments, and whenever it's due.
 HOTBAR_WHEN = ("in a field", "bag full", "making honey", "going home", "travelling", "any time")
@@ -439,6 +443,9 @@ class VicHopSettings:
     max_servers: int = 30           # servers to try, then back to everything else
     every_minutes: int = 60         # from the end of one hunt to the start of the next
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+    # With more than one account (team.py): searchers find the bee, the main one kills it.
+    role: str = "alone"             # alone, main or searcher
+    hop_meanwhile: bool = False     # the main account also hops by itself, instead of only when one is found
 
 
 @dataclass
@@ -448,6 +455,8 @@ class MondoHopSettings:
     enabled: bool = False
     loot_seconds: int = 30          # how long to collect what he drops, 15 to 60
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+    # With more than one account: searchers begin the fights, the main one joins them and loots.
+    role: str = "alone"             # alone, main or searcher
 
 
 @dataclass
@@ -459,6 +468,49 @@ class ServerHopSettings:
     join_empty: bool = False        # the emptiest servers first
     max_hops: int = 0               # pause after this many servers by day (0 = no limit)
     hop_timeout_seconds: int = 45
+
+
+@dataclass
+class RelaySettings:
+    """How this account reaches the player's other ones (relay.py)."""
+
+    mode: str = "off"               # off, host, join or website
+    name: str = ""                  # what the others see this account as
+    code: str = ""                  # who has it is in
+    address: str = ""               # of the hosting account, to join it
+    site: str = ""                  # a website of your own to meet at
+    port: int = 8766
+
+
+@dataclass
+class TadSyncSettings:
+    """Helpers gather in the field that the main account has boosted."""
+
+    enabled: bool = False
+    role: str = "main"              # main or helper
+    reset_to_field: bool = False    # a helper leaves its field by a reset, which loses its bag
+    # The main account's Glitter, on fields that a booster picked. Its slot and the most a
+    # day are Auto Field Boost's.
+    glitter_extend: bool = False
+    glitter_fields: list[str] = field(default_factory=list)     # only these; empty = any
+    glitter_before: int = 70        # seconds before the boost is over
+    glitter_stay: bool = False      # don't leave the field while it's nearly time
+
+
+@dataclass
+class RoboBearSettings:
+    """Helpers gather in the fields of Robo Bear's quests, while you play the challenge."""
+
+    enabled: bool = False
+    role: str = "main"              # main or helper
+    order: str = "hard first"       # hard first, easy first or by hand
+    threshold: int = 80             # on to the next field once a quest is this far, in %
+    helpers_per_field: int = 2
+    any_field: str = "mushroom"     # for quests that take any pollen, or goo
+    white_field: str = "dandelion"
+    red_field: str = "mushroom"
+    blue_field: str = "blue flower"
+    reset_to_field: bool = True     # a helper leaves its field by a reset, which loses its bag
 
 
 @dataclass
@@ -506,6 +558,10 @@ class HotkeySettings:
     start: str = "f1"
     pause: str = "f2"
     stop: str = "f3"
+    # Send a helper account to the field picked as its next. Empty: no key.
+    helper_1: str = ""
+    helper_2: str = ""
+    helper_3: str = ""
 
 
 @dataclass
@@ -550,6 +606,9 @@ class Config:
     vichop: VicHopSettings = field(default_factory=VicHopSettings)
     mondo_hop: MondoHopSettings = field(default_factory=MondoHopSettings)
     server_hop: ServerHopSettings = field(default_factory=ServerHopSettings)
+    relay: RelaySettings = field(default_factory=RelaySettings)
+    tad_sync: TadSyncSettings = field(default_factory=TadSyncSettings)
+    robo_bear: RoboBearSettings = field(default_factory=RoboBearSettings)
     reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
     discord: DiscordSettings = field(default_factory=DiscordSettings)
     dashboard: DashboardSettings = field(default_factory=DashboardSettings)
@@ -611,6 +670,42 @@ class Config:
                 for what, field, on in wanted
                 if on and not constants.is_open(field, self.character.hive_bees)]
 
+    def _team_problems(self) -> list[str]:
+        """What's wrong with how several accounts work together."""
+        from . import constants
+
+        out = []
+        tad, robo = self.tad_sync, self.robo_bear
+        if self.relay.mode not in RELAY_MODES:
+            out.append(f"relay.mode must be {', '.join(RELAY_MODES)}, not '{self.relay.mode}'.")
+        for part, name in ((self.vichop, "Vicious Bee"), (self.mondo_hop, "Mondo Hop")):
+            if part.role not in HOP_ROLES:
+                out.append(f"The {name} role must be {', '.join(HOP_ROLES)}.")
+        if tad.role not in TEAM_ROLES or robo.role not in TEAM_ROLES:
+            out.append("The Tad Sync and Robo Bear roles must be main or helper.")
+        together = [n for n, on in (("Tad Sync", tad.enabled), ("Robo Bear helpers", robo.enabled),
+                                    ("the Vicious Bee hunt", self.vichop.enabled),
+                                    ("Mondo Hop", self.mondo_hop.enabled),
+                                    ("Server Hop", self.server_hop.enabled)) if on]
+        if (tad.enabled or robo.enabled) and len(together) > 1:
+            out.append(f"One account can't do {' and '.join(together)} at the same time.")
+        if self.relay.mode == "off" and (tad.enabled or robo.enabled or any(
+                p.enabled and p.role != "alone" for p in (self.vichop, self.mondo_hop))):
+            out.append("Connect your accounts first, under Helper accounts.")
+        if tad.enabled and tad.glitter_extend and not self.field_boost.glitter_slot:
+            out.append("Extending a boost needs Glitter's hotbar slot, under Auto Field Boost.")
+        if not 10 <= tad.glitter_before <= 600:
+            out.append("Glitter goes on 10 to 600 seconds before a boost is over.")
+        if robo.order not in ROBO_ORDERS:
+            out.append(f"The order for Robo Bear must be {', '.join(ROBO_ORDERS)}.")
+        if not 1 <= robo.threshold <= 100 or not 1 <= robo.helpers_per_field <= 11:
+            out.append("Robo Bear helpers move on at 1 to 100%, with 1 to 11 in a field.")
+        for name in (robo.any_field, robo.white_field, robo.red_field, robo.blue_field,
+                     *tad.glitter_fields):
+            if name not in constants.FIELDS:
+                out.append(f"Unknown field '{name}'.")
+        return out
+
     def validate(self) -> list[str]:
         """Return human-readable problems; empty means the config is usable."""
         problems = []
@@ -648,6 +743,7 @@ class Config:
             problems.append("Server Hop's number of servers can't be below 0.")
         if not 15 <= self.mondo_hop.loot_seconds <= 60:
             problems.append("Mondo Hop collects loot for 15 to 60 seconds.")
+        problems += self._team_problems()
         for item in self.hotbar:
             if item.when not in HOTBAR_WHEN:
                 problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "

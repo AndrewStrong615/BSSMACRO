@@ -28,6 +28,7 @@ class Hopper:
     """The list of servers, and joining one after the other. Call ``start_over`` first."""
 
     empty = False               # rather the emptiest than those with a few players
+    server = ""                 # the one we joined last
 
     def hop_timeout(self, game: "Game") -> float:
         """How long a server may take to load."""
@@ -41,18 +42,23 @@ class Hopper:
         self._pages = {"Desc": 0, "Asc": 0}
         self._visited: set[str] = set()
 
-    def hop(self, game: "Game") -> bool:
-        """Join a server we haven't been on, one with room to spare."""
-        if (game.control.now() - self._listed >= LIST_SECONDS
-                or choose_server(self._servers, self._visited, empty=self.empty) is None):
-            self.list_servers(game)
-        server = choose_server(self._servers, self._visited, empty=self.empty)
+    def hop(self, game: "Game", server: str | None = None) -> bool:
+        """Join a server that neither we nor our other accounts have been on, one with
+        room to spare; or the one that's named."""
+        if server is None:
+            been = self._visited | game.team.been()
+            if (game.control.now() - self._listed >= LIST_SECONDS
+                    or choose_server(self._servers, been, empty=self.empty) is None):
+                self.list_servers(game)
+            server = choose_server(self._servers, been, empty=self.empty)
         if server is None:
             log.warning("No server with room that we haven't been on.")
             self._visited.clear()
             game.control.sleep(15)          # the list is only given out so often
             return False
         self._visited.add(server)
+        self.server = server
+        game.team.went_to(server)
         return game.join_server(server, self.hop_timeout(game))
 
     def list_servers(self, game: "Game") -> None:
