@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import time
 
 import pytest
@@ -23,8 +24,9 @@ import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro import config, experimental, planting, relay  # noqa: E402
-from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
+from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
+from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
@@ -467,6 +469,106 @@ def test_a_field_can_have_a_fixed_pattern(app, tmp_path):
     assert Config.load(tmp_path / "p.yaml").gather.fields[0].walk == walk()
     box.who.changed.emit("")
     assert not walk().name and box.ai.isVisible()
+
+
+def pick(box, text):
+    return next(s for s in box.inside.findChildren(W.Select) if text in [name for _, name in s.options])
+
+
+def test_a_pattern_can_be_sized_and_the_sprinkler_moved(app):
+    page, box = pattern_box(app)
+    app.cfg.gather.sprinkler = "golden"
+    box.who.changed.emit("pattern")
+    walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
+    studs = lambda: [int(n) for n in re.findall(r"\d+", box.words.text())]  # noqa: E731
+    small, spots = studs(), box.plan.sprinklers
+    assert len(spots) == 3 and "blue is the sprinkler" in box.words.text()
+    slider(box, "Whole size").changed.emit(200)
+    assert walk().size == 2 and studs()[0] == pytest.approx(2 * small[0], abs=1) and studs()[2] > small[2]
+    where, off = pick(box, "Where you land in the field"), slider(box, "Sprinkler off the edge")
+    assert off.isHidden()
+    where.changed.emit("top-right")
+    off.changed.emit(10)
+    assert (walk().sprinkler, walk().sprinkler_distance) == ("top-right", 10) and not off.isHidden()
+    assert box.plan.sprinklers != spots
+    where.changed.emit("landing")
+    assert not box.plan.sprinklers and off.isHidden()       # where that is isn't known here
+    where.changed.emit("")
+    slider(box, "Sprinkler spacing").changed.emit(20)
+    assert app.cfg.gather.sprinkler_spacing == 20 and box.plan.sprinklers[1][0] - box.plan.sprinklers[0][0] == 20
+    box._pick(walk().name)          # Back to its own settings
+    assert walk() == PatternCard(name="cornerxsnake")
+    app.cfg.gather.sprinkler = "none"
+    box.render_all()
+    assert not box.plan.sprinklers and not box.plan.problem
+
+
+def test_only_what_a_pattern_uses_can_be_set(app):
+    page, box = pattern_box(app)
+    for name in scripts.files():
+        box._pick(name)
+        assert not box.plan.problem
+        shown = [s for s in box.inside.findChildren(W.Slider)]
+        for key in ("Length", "Width", "Rounds"):
+            for s in [s for s in shown if s.accessibleName() == key]:
+                before = list(box.plan.spots), box.words.text()
+                s.changed.emit(s.high)
+                assert (list(box.plan.spots), box.words.text()) != before, (name, key)
+
+
+def test_a_patterns_settings_go_to_the_other_fields(app, monkeypatch):
+    page, box = pattern_box(app)
+    box.who.changed.emit("pattern")
+    copy = lambda: next(b for b in box.inside.findChildren(W.Button)  # noqa: E731
+                        if b.text() == "Copy to my other fields")
+    assert copy().isHidden()        # there are none
+    rose, clover = FieldSlot(name="rose"), FieldSlot(name="clover", walk=PatternCard(name="wild"))
+    app.cfg.gather.fields += [rose, clover]
+    box.render_all()
+    slider(box, "Whole size").changed.emit(150)
+    asked, says = [], [False, True]
+    monkeypatch.setattr(patterns_page.W, "ask", lambda _w, _t, text, _y: asked.append(text) or says.pop(0))
+    box.copy()
+    assert "Clover" in asked[0] and "Rose" not in asked[0] and not rose.walk.name
+    box.copy()
+    mine = app.cfg.gather.fields[0].walk
+    assert rose.walk == clover.walk == mine and mine.size == 1.5 and rose.walk is not mine
+    box.copy()
+    assert len(asked) == 2          # nothing to lose, nothing to ask
+
+
+def test_all_in_the_pattern_box_can_be_searched(app):
+    page, box = pattern_box(app)
+    app.cfg.gather.sprinkler = "golden"
+    box.who.changed.emit("pattern")
+    names = {s.accessibleName() for s in box.inside.findChildren(W.Slider)}
+    names |= {b.text() for kind in (W.Tile, W.Button) for b in box.inside.findChildren(kind)}
+    names |= {w.text() for w in box.findChildren(QtWidgets.QLabel) if w.text() in patterns_page.FINDS}
+    # Rounds is only there for a pattern that has some, and none of ours do.
+    assert names - {""} | {"Rounds"} == set(patterns_page.FINDS)
+
+
+def test_the_pattern_box_fits_a_small_screen(app):
+    page, box = pattern_box(app)
+    app.cfg.gather.sprinkler = "golden"
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    box.who.changed.emit("pattern")
+    box._set("position", "top-right")
+    box.render_all()
+    QTest.qWait(20)
+    assert box.minimumSizeHint().width() < 400      # of 430: a bigger text needs some too
+
+
+def test_a_field_without_a_time_limit(app):
+    page, box = pattern_box(app)
+    mins = next(s for s in page.widget.findChildren(W.Slider) if s.accessibleName() == "Leave after")
+    slot = app.cfg.gather.fields[0]
+    mins.changed.emit(mins.high)
+    assert slot.gather_minutes == 0 and mins.fmt(mins.high) == "No limit" and not app.cfg.validate()
+    said = pages_module._field_summary(slot, app.cfg)
+    assert "0 min" not in said and "full" in said
+    mins.changed.emit(12)
+    assert slot.gather_minutes == 12
 
 
 def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):

@@ -17,7 +17,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 import yaml
 
 from . import constants
-from .core.scripts import POSITIONS
+from .core.scripts import POSITIONS, SPRINKLER_SPOTS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
 
@@ -115,6 +115,12 @@ class PatternCard:
     rotation: int = 0               # turned to the right, in steps of 45 degrees
     flip_sides: bool = False        # left for right
     flip_ends: bool = False         # up for down
+    size: float = 1.0               # all of it, that many times as big
+    # Where the sprinkler goes: with the pattern, in its middle (""), where the route
+    # leaves us ("landing", as when the AI gathers), or a part of the field, that many
+    # studs off its side or corner.
+    sprinkler: str = ""
+    sprinkler_distance: float = 24.0
 
 
 @dataclass
@@ -123,7 +129,7 @@ class FieldSlot:
 
     name: str = "pine tree"
     style: str = ""                 # AI style for this field: smart or hop ("" = the AI tab's style)
-    gather_minutes: float = 15.0    # leave the field after this long
+    gather_minutes: float = 15.0    # leave the field after this long (0 = whenever the bag is full)
     max_backpack: int = 95          # leave the field at this backpack %
     return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
@@ -136,6 +142,7 @@ class GatherSettings:
     rotate_fields: bool = True      # move to the next field after each trip
     sprinkler: str = "supreme"
     sprinkler_slot: int = 1
+    sprinkler_spacing: float = 6.0  # studs between them, if yours is one of which you place several
     use_dipper: bool = True         # hold left click while gathering
     stuck_timeout: int = 180        # leave if the backpack stops changing
     # Leave-the-field guard: if the pollen counter stops moving this many
@@ -739,8 +746,15 @@ class Config:
             if card.position and card.position not in POSITIONS:
                 problems.append(f"{slot.name.title()}'s pattern can't be at '{card.position}'.")
             if not (0 <= card.length <= 200 and 0 <= card.width <= 200 and 0 <= card.repetitions <= 50
-                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7):
+                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7
+                    and 0.1 <= card.size <= 10 and 0 <= card.sprinkler_distance <= 100):
                 problems.append(f"The pattern of {slot.name.title()} has a size or turn that's out of range.")
+            if card.sprinkler not in SPRINKLER_SPOTS:
+                problems.append(f"{slot.name.title()}'s sprinkler can't go to '{card.sprinkler}'.")
+            if slot.gather_minutes < 0:
+                problems.append(f"The time in {slot.name.title()} can't be below 0.")
+        if not 0 <= self.gather.sprinkler_spacing <= 60:
+            problems.append("Sprinklers stand 0 to 60 studs apart.")
         if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:
             problems.append(f"Unknown sprinkler '{self.gather.sprinkler}'.")
         if not 1 <= self.reconnect.hive_slot <= 6:

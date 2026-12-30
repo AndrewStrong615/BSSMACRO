@@ -205,6 +205,7 @@ LABELS = {
     "site": "Your own website for it",
     "snail_minutes": "Leave the Stump Snail after",
     "sprinkler_slot": "Sprinkler's hotbar slot",
+    "sprinkler_spacing": "Sprinkler spacing",
     "sticker_printer": "Sticker printer egg",
     "stagger_boosts": "One boost at a time",
     "stuck_timeout": "Leave when the bag stops filling for",
@@ -339,6 +340,7 @@ HELP = {
     "scheduled_restart_hours": "0 never does.",
     "site": "Its address.",
     "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
+    "sprinkler_spacing": "Between two of them, if yours is one of which you place several.",
     "studs_per_pixel": "Measured by the calibrate command of the source code.",
     "style": "Smart goes for the best token in reach, or the flowers left alone longest. Hop makes "
              "short hops between tokens, like top players.",
@@ -359,7 +361,8 @@ UNITS = {
     "stuck_timeout": "s", "reset_wait": "s", "key_delay": "s", "look_every": "s",
     "max_backpack": "%", "min_backpack": "%", "monster_respawn_percent": "%",
     "scheduled_restart_hours": "h", "stop_after_hours": "h", "walkspeed": "studs/s", "hop_reach": "studs",
-    "hop_length": "studs", "full_bag_detour": "studs", "max_frames": "pictures",
+    "hop_length": "studs", "full_bag_detour": "studs", "sprinkler_spacing": "studs",
+    "max_frames": "pictures",
 }
 
 # Settings that aren't in the generic forms: they live elsewhere in the window ...
@@ -385,7 +388,7 @@ FOLDED = {ADVANCED, TEAM, "Fields for each color", "From anywhere", "Token order
 GROUPS: dict[str, list[tuple]] = {
     "GatherSettings": [
         ("", "", ["rotate_fields"], "gather"),
-        ("Your sprinkler", "", ["sprinkler", "sprinkler_slot"], "hive"),
+        ("Your sprinkler", "", ["sprinkler", "sprinkler_slot", "sprinkler_spacing"], "hive"),
         (ADVANCED, "", ["use_dipper", "stuck_timeout", "field_guard_seconds",
                         "disable_gathering"], "gather")],
     "AIGatherSettings": [

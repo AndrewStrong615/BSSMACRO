@@ -14,6 +14,31 @@ Lines, Slimline, Snake, Squares, SuperCat and XSnake. Stationary stands still.
 
 Patterns were tested in our simulator, but not in Roblox yet.
 
+## Settings
+
+Each field has its own, below its pattern. The picture shows what you get, with its size in studs and how
+long one time round takes.
+
+| Setting | What it does |
+|---|---|
+| Whole size | Everything bigger or smaller, 25 to 400%. Works for every pattern |
+| Length, Width, Rounds | The pattern's own sizes. Only the ones it uses are shown |
+| Turned | In eighths of a full turn |
+| Where in the field | The middle, a side or a corner, and how far off the edge |
+| Where the sprinkler goes | In the middle of the pattern (the default), where you land, the middle of the field, or a side or corner, and how far off the edge |
+| Sprinkler spacing | How far apart yours stand, for the kinds you place several of. The same in every field, also when the AI gathers |
+| Flip it | Left for right, up for down |
+| Copy to my other fields | The same pattern and settings in every field on your list |
+| Back to its own settings | As the pattern came |
+
+Which sprinkler you have is set once, under Your hive. When to leave the field and the way home are the
+field's own settings, above the pattern. At the end of its slider, **Leave after** says **No limit**: then
+only a full bag, or a bag that stops filling, ends the trip.
+
+Revolution Macro also has these, and they're left out because the macro has no use for them: lining up
+with a wall and drift compensation (it sees where it is and corrects itself), and tilt, zoom and shift lock
+(it needs its own view of the field).
+
 ## Adding one
 
 Press **Add one** and pick a `.lua` file. The macro first checks that it works. You can also put files in

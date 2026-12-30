@@ -201,6 +201,14 @@ SPRINKLER_COUNTS: dict[str, int] = {
 }
 
 
+def sprinkler_spots(kind: str, spacing: float) -> list[tuple[float, float]]:
+    """Where each of them goes, in studs from the middle of them."""
+    count, half = SPRINKLER_COUNTS.get(kind, 0), spacing / 2
+    if count == 1:
+        return [(0.0, 0.0)]
+    return [(x * half, z * half) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))[:count]]
+
+
 STUDS_PER_FLOWER = 4.0
 
 

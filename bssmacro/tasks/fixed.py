@@ -29,13 +29,17 @@ log = logging.getLogger(__name__)
 AHEAD = 3               # spots planned at a time, so it turns corners without a stop
 SLACK = 3.0             # seconds to get to a spot on top of three times what it should take:
                         # past that something's in the way, and we go for the next one
+NEXT_ONE = 1.0          # seconds the game wants between two sprinklers (wiki)
 SAY_EVERY = 5.0         # seconds between lines a script writes to the log
 
 
 class Follower:
     """One trip's walk by a pattern."""
 
-    def __init__(self, pattern: scripts.Pattern, slot: "FieldSlot", speed: float):
+    def __init__(self, pattern: scripts.Pattern, slot: "FieldSlot", speed: float,
+                 sprinklers: list[tuple[float, float]] | None = None):
+        """``sprinklers``: where each of them goes, from the middle of them. They aren't
+        down yet: the first thing it does is put them where the field's card says."""
         self.pattern, self.slot, self.speed = pattern, slot, max(1.0, speed)
         # The way we look, as SetYaw counts: 0 is away from the hives.
         self.up = (constants.FIELDS.get(slot.name, {}).get("looks", 0) + slot.turn_camera) % 8
@@ -48,6 +52,7 @@ class Follower:
         self.until = -math.inf                          # standing still, as it says
         self.late = math.inf                            # when to give up on the next spot
         self.said = -math.inf
+        self.sprinklers = [] if slot.walk.sprinkler == scripts.LANDING else list(sprinklers or ())
         self.next: scripts.Moves | None = self._play()  # a script that doesn't work fails here
 
     @property
@@ -84,13 +89,19 @@ class Follower:
         """The next go through it, laid out anew in the field: by now we may know
         better where that lies."""
         moves, self.next = self.next or self._play(), None
-        self.steps.extend(moves.steps)
         middle = self._middle(r)
         size = constants.FIELDS.get(self.slot.name, {"size": (24, 24)})["size"]
         half = tuple(max(0.0, n * constants.STUDS_PER_FLOWER / 2 - r.margin * CELL) for n in size)
         at = scripts.place(moves, half)
         self.start = middle[0] + at[0], middle[1] + at[1]
-        self.steps.appendleft(("go", 0.0, 0.0))
+        spot = scripts.sprinkler(moves, self.slot.walk, half)
+        for i, (x, z) in enumerate(self.sprinklers if spot else ()):
+            if i:
+                self.steps.append(("wait", NEXT_ONE))
+            self.steps += [("go", spot[0] - at[0] + x, spot[1] - at[1] + z), ("sprinkler",)]
+        self.sprinklers = []
+        self.steps.append(("go", 0.0, 0.0))
+        self.steps.extend(moves.steps)
 
     def _middle(self, r: "Roamer") -> tuple[float, float]:
         """The field's, as well as we know it: by its edges, or else by where the route
@@ -128,11 +139,13 @@ class Follower:
                 self.until = now + what[0]
             elif kind == "jump":
                 r.mover.jump()
+            elif kind == "sprinkler":
+                r.put_sprinkler()
             elif now - self.said >= SAY_EVERY:
                 self.said = now
                 log.info("Pattern %s: %s", self.name, what[0])
             self.steps.popleft()
-            if kind in ("wait", "jump"):
+            if kind in ("wait", "jump", "sprinkler"):
                 break
         if self.ahead and not r._way_is_safe():
             self._lay(r)
@@ -179,7 +192,7 @@ def follower(game: "Game", slot: "FieldSlot") -> Follower | None:
         log.info("The AI gathers in %s for a quest, not the pattern %s.", slot.name, key)
         return None
     try:
-        return Follower(scripts.load(key), slot, game.cfg.character.walkspeed)
+        return Follower(scripts.load(key), slot, game.cfg.character.walkspeed, game.sprinkler_spots())
     except ScriptError as exc:
         broken(key, exc)
         return None
