@@ -3,169 +3,243 @@
 <head>
 <meta charset="utf-8">
 <title>Honeywise Macro for Windows</title>
-<meta name="claude:search" content="Download page for Honeywise Macro, a free Windows macro for the Roblox game Bee Swarm Simulator. Opens with real pictures of the game's 17 fields that change by themselves, shows the tokens the macro finds in a real shot, explains with pictures of the game what it does, and has a planter planner to try. Dark green and honey yellow.">
+<meta name="claude:search" content="Download page for Honeywise Macro, a free Windows macro for the Roblox game Bee Swarm Simulator. Honey yellow, with a honeycomb of real pictures of the game. Scrolling flies into one cell, where a line walks past the tokens the macro found. Below: all 17 fields, a trip step by step, the app's window, a planter planner to try, setup and questions.">
 <meta name="description" content="A free, open source macro for Bee Swarm Simulator on Roblox. It gathers pollen, makes honey and does the rounds while you're away.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffc21a">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Geist:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Onest:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--night:#101c14;--field:#1d3a25;--tile:#23452c;--honey:#ffc233;--ink:#f7f4e8;--soft:#bccbb9;--dark:#1c1605}
+:root{color-scheme:light;--honey:#ffc21a;--ink:#221402;--leaf:#0d3a20;--deep:#08271a;--sky:#a5dcff;--red:#e5301c;
+  --hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);--gut:max(20px,5vw)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--night);color:var(--ink);font:17px/1.55 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
-h1{font-size:clamp(36px,5.6vw,60px)}h2{font-size:clamp(30px,4vw,44px)}h3{font-size:21px;line-height:1.2;letter-spacing:-.01em}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{margin:0;background:var(--honey);color:var(--ink);font:17px/1.55 Onest,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Dela Gothic One","Arial Black","Segoe UI",sans-serif;font-weight:400;margin:0;text-wrap:balance}
+h1{font-size:clamp(42px,min(5.5vw,11.5vh),104px);line-height:.98;letter-spacing:-.025em}
+h2{font-size:clamp(33px,4.7vw,76px);line-height:1.02;letter-spacing:-.025em}
+h3{font-size:22px;line-height:1.2;letter-spacing:-.01em}
 p{margin:0}a{color:inherit}img{display:block;max-width:100%}
-:focus-visible{outline:3px solid var(--honey);outline-offset:3px;border-radius:6px}
-.in{width:min(1160px,100% - 40px);margin-inline:auto}
-nav{position:relative;z-index:2;display:flex;align-items:center;gap:6px 26px;padding-block:18px;flex-wrap:wrap}
-nav b{display:flex;align-items:center;gap:10px;font:700 20px "Bricolage Grotesque","Segoe UI",sans-serif;margin-right:auto}
-nav a{text-decoration:none;padding-block:10px;text-shadow:0 1px 6px #000a}nav a:hover{text-decoration:underline;text-underline-offset:5px}
-.seg{display:flex;flex-wrap:wrap;gap:4px;background:#0f1a13;border-radius:12px;padding:4px}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:8px}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px}
-.seg button{flex:1 1 auto;padding:6px 14px;border-radius:9px;color:var(--soft)}.seg button:hover{color:var(--ink)}
-.seg [aria-pressed=true]{background:#2e4836;color:var(--ink);font-weight:600}
-.hero{position:relative;display:grid;grid-template-rows:auto 1fr;height:clamp(560px,86vh,860px);background:#16271c;overflow:hidden}
-.shots,.shots img{position:absolute;inset:0;width:100%;height:100%}
-.shots img{object-fit:cover;opacity:0;transition:opacity 1.2s}.shots img.on{opacity:1}
-.shots.move img.on,.shots.move img.off{animation:drift 9s ease-out both}
-@keyframes drift{from{transform:scale(1.09) translate(var(--dx),1.2%)}to{transform:scale(1.01)}}
-.shots::after{content:"";position:absolute;inset:0;background:linear-gradient(#0b140ecc,#0b140e00 22%),linear-gradient(75deg,#0b140ef2 8%,#0b140eb8 38%,#0b140e00 68%),linear-gradient(0deg,#0b140ecc,#0b140e00 34%)}
-.top{position:relative;align-self:end;padding-block:24px clamp(24px,5vh,56px)}
-.top h1{max-width:13em}.top p{font-size:19px;max-width:34em;margin:18px 0 24px}
-.get{display:inline-flex;align-items:center;gap:12px;background:var(--honey);color:var(--dark);font-weight:600;font-size:19px;text-decoration:none;padding:16px 28px;border-radius:14px;box-shadow:0 5px 0 #b27c00;transition:transform .12s,box-shadow .12s}
-.get:hover{background:#ffcf5c}.get:active{transform:translateY(4px);box-shadow:0 1px 0 #b27c00}
-.top small{display:block;font-size:15px;margin-top:16px}
-.now{position:absolute;right:0;bottom:clamp(24px,5vh,56px);display:flex;align-items:center;gap:12px;font-weight:600;text-shadow:0 1px 6px #000c}
-#run{width:44px;height:44px;border-radius:50%;background:#101c14d9;display:grid;place-items:center}#run:hover{background:#2e4836}
-.strip{background:#0b140e;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#35523d #0b140e}
-.strip div{display:flex;gap:10px;width:max-content;margin-inline:auto;padding:14px 20px}
-.strip button{width:124px;padding:0 0 4px;border-radius:10px;font-size:14px;color:var(--soft);line-height:1.3}
-.strip img{width:124px;height:70px;border-radius:9px;margin-bottom:6px;opacity:.72;outline:2.5px solid transparent;outline-offset:-2.5px;transition:opacity .2s}
-.strip button:hover{color:var(--ink)}.strip button:hover img,.strip [aria-pressed=true] img{opacity:1}
-.strip [aria-pressed=true]{color:var(--ink);font-weight:600}.strip [aria-pressed=true] img{outline-color:var(--honey)}
-.see{position:relative;border-radius:18px;overflow:hidden;margin-top:34px}.see img{width:100%;height:auto}
-.see svg{position:absolute;inset:0;width:100%;height:100%}
-.see circle{fill:#ffc2332e;stroke:#ffc233;stroke-width:3;transform-box:fill-box;transform-origin:center}
-.see path{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
-.see .under{stroke:#101c14cc;stroke-width:8}.see .way{stroke:#ffc233;stroke-width:4}
-.see.wait circle{opacity:0;transform:scale(2.2)}.see.wait path{stroke-dashoffset:1}
-.see.go circle{transition:opacity .3s,transform .45s cubic-bezier(.2,1.5,.4,1);transition-delay:calc(var(--i)*.13s)}
-.see.go path{transition:stroke-dashoffset 3.2s linear 1.5s}
-.tell{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);background:#16271c}section.tell{padding:0}.tell.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
-.tell>img{width:100%;height:100%;min-height:480px;object-fit:cover}
-.tell .say{display:grid;padding:clamp(32px,5vw,72px);max-width:620px;align-content:center;gap:16px}.tell .say:first-child{justify-self:end}.tell p{color:#c9d8c7;font-size:18px;max-width:52ch}
-.four{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(230px,1fr);gap:4px;margin:0}
-.four div{position:relative}.four img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.four b{position:absolute;left:12px;bottom:10px;background:#0b140ee0;border-radius:8px;padding:3px 10px;font-size:14px;font-weight:600}
-.chat{display:grid;align-content:center;gap:20px;padding:clamp(24px,4vw,56px);background:#313338;color:#dbdee1;font-size:16px;line-height:1.4}
-.chat>*{max-width:520px;width:100%;margin-inline:auto}
-.chat .msg{display:grid;grid-template-columns:42px minmax(0,1fr);gap:2px 14px}.chat .msg>img,.chat .msg>i{grid-row:1/4;width:42px;height:42px;border-radius:50%}
-.chat .msg>i{background:#5865f2;display:grid;place-items:center;font:600 17px Geist,sans-serif;color:#fff}
-.chat b{color:#f2f3f5;font-weight:600}.chat .box{background:#2b2d31;border-left:4px solid var(--c);border-radius:5px;padding:12px 14px;margin-top:4px}
-.chat .box b{display:block}.chat .box img{border-radius:6px;margin-top:10px;width:100%;height:auto}
-section.first{padding-block:clamp(44px,6vw,80px)}.first .head{margin-bottom:0}
-.fine{font-size:15px;color:var(--soft);margin-top:14px;max-width:80ch}
-.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px 56px;align-items:end;margin-bottom:34px}.head p{color:var(--lead,var(--soft));max-width:62ch}
-.grow{background:var(--field);--lead:#c9d8c7}
-.own{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}
-.own button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:12px;background:#142a1b;border:1.5px solid transparent;text-align:left;line-height:1.2}
-.own img{width:46px;height:46px;object-fit:contain}
-.own button:hover{background:#19331f}.own [aria-pressed=true]{background:#3b3516;border-color:#a37c1f}
-.hex{width:22px;height:24px;flex:none;background:#35523d;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center}
-[aria-pressed=true] .hex{background:var(--honey)}[aria-pressed=true] .hex::after{content:"";width:9px;height:5px;border:solid var(--dark);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
-.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px 48px;margin-top:36px}
-.plan h3{margin-bottom:14px}.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0}.goal output{font-variant-numeric:tabular-nums;font-weight:600}
+.in{width:min(1760px,100% - 2*var(--gut));margin-inline:auto}
+section{padding-block:clamp(72px,10vw,150px)}
+.lead{font-size:clamp(18px,1.45vw,22px);line-height:1.5;max-width:34em}
+
+nav{position:fixed;z-index:20;top:14px;left:50%;translate:-50% 0;width:min(1760px,100% - 2*var(--gut) + 36px);display:flex;align-items:center;gap:4px 28px;padding:8px 8px 8px 18px;background:#fff;border-radius:18px;box-shadow:0 10px 30px -12px #22140266}
+nav b{display:flex;align-items:center;gap:10px;font:400 18px "Dela Gothic One","Arial Black",sans-serif;letter-spacing:-.02em;margin-right:auto;white-space:nowrap}
+nav a{text-decoration:none;font-weight:500;padding-block:10px}nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+nav .get{font-size:16px;padding:10px 18px;border-radius:12px;background:var(--ink);color:#fff}
+.get{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:#fff;font-weight:700;font-size:20px;text-decoration:none;padding:20px 30px;border-radius:18px;transition:translate .18s,box-shadow .18s}
+a.get:hover{text-decoration:none;translate:0 -3px;box-shadow:0 14px 26px -12px #221402b0}a.get:active{translate:0 0;box-shadow:none}
+.get.sun{background:var(--honey);color:var(--ink)}
+
+/* The top: a comb of the game's pictures. With script, scrolling flies into its middle cell. */
+.stage{--cx:71vw;--cy:53svh;--s:min(23.5vw,45svh);--gap:calc(var(--s)*1.045);position:relative;height:200svh;overflow:hidden;background:var(--honey)}
+.live .trip{height:520svh}.live .stage{position:sticky;top:0;height:100svh}
+.say{position:absolute;z-index:3;left:var(--gut);top:calc(50svh + 30px);translate:0 -50%;width:min(47vw,780px)}
+.say .lead{margin:26px 0 30px;max-width:25em}
+.say small{display:block;font-size:16px;margin-top:18px;font-weight:500}
+.comb{position:absolute;left:var(--cx);top:var(--cy);width:0;height:0;will-change:transform}
+.comb div{position:absolute;width:var(--s);aspect-ratio:.866;left:calc(var(--gap)*(var(--q) + var(--r)/2) - var(--s)/2);top:calc(var(--gap)*.866*var(--r) - var(--s)*.5774);clip-path:var(--hex);background:#e9a400;overflow:hidden;animation:pop .7s cubic-bezier(.2,1.3,.4,1) backwards;animation-delay:calc(var(--i)*55ms)}
+.comb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity 1s,scale .6s cubic-bezier(.2,.8,.2,1)}.comb div:last-child{display:none}.comb div:hover img{scale:1.07}
+.comb img.new{opacity:0}
+@keyframes pop{from{transform:scale(0)}}
+.view{position:absolute;left:0;top:100svh;width:100%;height:100svh;overflow:hidden;background:var(--deep)}
+.live .view{top:0;clip-path:polygon(0 0,0 0,0 0);will-change:clip-path}
+.scene{position:absolute;left:50%;top:50%;width:max(100vw,177.8svh);aspect-ratio:16/9;translate:-50% -50%;transform-origin:0 0}
+.live .scene{left:0;top:0;translate:none;will-change:transform}
+.scene img,.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene path{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1}
+.under{stroke:#221402b3;stroke-width:9}.way{stroke:var(--honey);stroke-width:5}
+.ring circle{fill:#fff3;stroke:#fff;stroke-width:3}
+.ring path{fill:var(--honey);stroke:var(--ink);stroke-width:2.5;stroke-dasharray:none;transform:scale(1);transition:transform .35s cubic-bezier(.2,1.8,.4,1)}
+.live .ring path{transform:scale(0)}.live .ring.on path{transform:scale(1)}
+.me circle{fill:var(--red);stroke:#fff;stroke-width:4}
+.view::after{content:"";position:absolute;inset:0;background:linear-gradient(80deg,#08271af7 14%,#08271ad9 34%,#08271a00 62%);opacity:var(--shade,1)}
+.found{position:absolute;z-index:2;left:var(--gut);top:calc(50% + 30px);translate:0 -50%;width:min(38vw,600px);color:#fff;opacity:var(--shade,1)}
+.found .lead{margin-top:24px}
+.count{display:flex;align-items:center;gap:6px;margin-top:30px;flex-wrap:wrap;font-weight:700}
+.count i{width:30px;height:34px;clip-path:var(--hex);background:var(--honey)}.live .count i{background:#ffffff40;transition:background .2s}.live .count i.on{background:var(--honey)}
+.count span{margin-left:10px;font-size:20px;font-variant-numeric:tabular-nums}
+.cap{position:absolute;z-index:2;left:var(--gut);bottom:26px;width:min(36em,100% - 2*var(--gut));font-size:15px;line-height:1.45;color:#dcebdf;opacity:var(--shade,1)}
+
+/* All the fields, as a comb of 6, 5 and 6 */
+.fields{background:var(--leaf);color:#fff;overflow:hidden}
+.head{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 64px;align-items:end}
+.wall{--n:6;list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(calc(var(--n)*2),minmax(0,1fr));gap:0 0}
+.wall li{grid-column:span 2;position:relative;aspect-ratio:.866;margin:4px;margin-bottom:calc(-14.43%*2 + 7px);clip-path:var(--hex);background:#17593a;overflow:hidden}
+.wall li:nth-child(11n+7){grid-column:2/span 2}
+.wall{padding-bottom:5%}
+.wall .more{display:none}.wall img{width:100%;height:100%;object-fit:cover;transition:scale .5s cubic-bezier(.2,.8,.2,1)}.wall li:hover img{scale:1.1}
+.wall li::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(#08271a00,#08271ad9 60%)}
+.wall b{position:absolute;z-index:1;inset:auto 0 23%;text-align:center;font-size:clamp(13px,1.35vw,19px);line-height:1.1}
+
+/* One trip: each part slides over the one before */
+.part{position:sticky;top:0;min-height:100svh;padding:0;display:grid;overflow:hidden;background:var(--c);color:var(--t,var(--ink));grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.part .txt{align-self:center;padding:110px var(--gut) 60px clamp(28px,4.5vw,80px);display:grid;gap:24px}
+.part.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.part.flip .txt{padding-inline:var(--gut) clamp(28px,4.5vw,80px)}
+.part>img{width:100%;height:100%;object-fit:cover}
+.part.full{display:grid;grid-template:"a" minmax(0,1fr)/minmax(0,1fr)}.part.full>*{grid-area:a}.part.full>img{height:100svh}
+.part.full .txt{align-self:end;justify-self:start;color:#fff;width:100%;background:linear-gradient(0deg,#120a01f2 10%,#120a01a8 55%,#120a0100);padding:200px var(--gut) clamp(40px,7vh,80px);grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 64px;align-items:end}
+.four{position:relative;overflow:hidden;--s:min(21vw,43svh)}
+.four div{position:absolute;width:var(--s);aspect-ratio:.866;clip-path:var(--hex);left:calc(50% + var(--s)*1.045*var(--x));top:calc(50% + var(--s)*.905*var(--y));translate:-50% -50%;background:#17593a}
+.four img{width:100%;height:100%;object-fit:cover}
+.four b{position:absolute;inset:auto 0 19%;text-align:center;color:#fff;font-size:clamp(14px,1.4vw,19px);text-shadow:0 0 3px #000,0 1px 12px #000}
+
+.app{position:relative;background:var(--honey);overflow:hidden;padding-bottom:0;z-index:1}
+.app .head{margin-bottom:clamp(40px,5vw,72px)}
+.pane{perspective:1600px}
+.pane img{width:100%;height:auto;border-radius:20px 20px 0 0;box-shadow:0 -10px 90px -10px #5c360066;transform-origin:50% 100%}
+.live .pane img{transform:rotateX(calc((1 - var(--p,1))*32deg)) scale(calc(.86 + var(--p,1)*.14))}
+
+.grow{background:var(--leaf);color:#fff;--soft:#c4dccb}
+.grow .head{margin-bottom:clamp(32px,4vw,56px)}
+.own{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.own button{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;background:#ffffff14;text-align:left;line-height:1.2;font-weight:500;transition:background .15s}
+.own img{width:50px;height:50px;object-fit:contain}
+.own button:hover{background:#ffffff26}.own [aria-pressed=true],.own [aria-pressed=true]:hover{background:var(--honey);color:var(--ink)}
+.hex{width:22px;height:25px;background:#ffffff30;clip-path:var(--hex);display:grid;place-items:center}
+[aria-pressed=true] .hex{background:var(--ink)}[aria-pressed=true] .hex::after{content:"";width:9px;height:5px;border:solid var(--honey);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:40px 64px;margin-top:48px}
+.plan h3{margin-bottom:16px}.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.seg{display:flex;gap:4px;background:#ffffff14;border-radius:14px;padding:4px}
+.seg button{padding:6px 16px;border-radius:10px;font-weight:500}.seg [aria-pressed=true]{background:#fff;color:var(--ink)}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:9px 0;font-weight:500}.goal output{font-variant-numeric:tabular-nums;font-weight:700}
 .goal i{display:inline-block;width:20px;height:20px;margin-right:9px;vertical-align:-4px;background:var(--c);-webkit-mask:var(--s) center/contain no-repeat;mask:var(--s) center/contain no-repeat}
-.goal small{grid-column:1/-1;color:#c9d8c7;font-size:15px}
+.goal small{grid-column:1/-1;color:var(--soft);font-size:15px;font-weight:400}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--c,var(--honey));cursor:pointer}
-.lane{position:relative;height:84px;background:#142a1b;border-radius:12px;margin-bottom:8px;overflow:hidden}
-.lane div{position:absolute;inset-block:0;padding:0 0 9px 12px;border-radius:12px;border-right:3px solid var(--field);border-bottom:5px solid var(--n);background:linear-gradient(#0b140e33,#0b140ecc),var(--p) center/cover;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;display:flex;align-items:flex-end;gap:8px;text-shadow:0 1px 4px #000}
-.lane div{container-type:inline-size}@container (max-width:140px){.lane img{display:none}}@container (max-width:80px){.lane span{display:none}}
-.lane img{width:38px;height:38px;object-fit:contain;flex:none;margin-left:-4px}
-.lane b{display:block;font-size:15px}
-.hours{display:flex;justify-content:space-between;color:#c9d8c7;font-size:14px}
-.app img{width:100%;height:auto;border-radius:14px;border:1px solid #3a4a3d}
-section{padding-block:clamp(48px,7vw,92px)}
-.how{background:var(--honey);color:var(--dark)}
-.how ol{margin:36px 0 0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:32px 36px}
+.lane{position:relative;height:104px;background:#ffffff14;border-radius:16px;margin-bottom:8px;overflow:hidden}
+.lane div{position:absolute;inset-block:0;padding:0 0 11px 12px;border-radius:16px;border-right:3px solid var(--leaf);border-bottom:6px solid var(--n);background:linear-gradient(#0b140e33,#0b140ecc),var(--p) center/cover;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;display:flex;align-items:flex-end;gap:8px;text-shadow:0 1px 4px #000;container-type:inline-size}
+@container (max-width:140px){.lane img{display:none}}@container (max-width:80px){.lane span{display:none}}
+.lane img{width:42px;height:42px;object-fit:contain;flex:none;margin-left:-4px}.lane b{display:block;font-size:16px}
+.hours{display:flex;justify-content:space-between;color:var(--soft);font-size:14px}
+.fine{font-size:15px;color:var(--soft);margin-top:14px;max-width:80ch}
+
+.away{background:var(--sky);overflow:hidden}
+.away .set{position:relative;margin-top:clamp(40px,5vw,72px);padding-right:min(24%,300px);padding-bottom:70px}
+.web img{width:100%;height:auto}.web{border-radius:20px;overflow:hidden;box-shadow:0 40px 80px -30px #06304f99;background:#0d1210}
+.web>div{display:flex;gap:8px;align-items:center;padding:12px 18px;background:#1b211e;color:#b9c6bd;font-size:14px}.web>div i{width:12px;height:12px;border-radius:50%;background:#3b4640}.web>div span{margin-left:12px}
+.chat{position:absolute;right:0;bottom:0;width:min(390px,44%);display:grid;gap:20px;padding:26px 22px 30px;background:#313338;color:#dbdee1;font-size:15px;line-height:1.4;border-radius:32px;border:8px solid #16171a;box-shadow:0 40px 80px -24px #06304fb0}
+.msg{display:grid;grid-template-columns:38px minmax(0,1fr);gap:2px 12px}.msg>img{grid-row:1/4;width:38px;height:38px;border-radius:50%}
+.chat b{color:#f2f3f5;font-weight:700}.box{background:#2b2d31;border-left:4px solid var(--c);border-radius:5px;padding:11px 13px;margin-top:4px}
+.box b{display:block}.box img{border-radius:6px;margin-top:10px;width:100%;height:auto}
+
+.how ol{margin:clamp(40px,5vw,72px) 0 0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 36px}
 .how li{counter-increment:n}
-.how li::before{content:counter(n);display:grid;place-items:center;width:58px;height:64px;margin-bottom:16px;background:var(--dark);color:var(--honey);font:700 26px "Bricolage Grotesque","Segoe UI",sans-serif;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.how p{margin-top:8px}
-kbd{font:600 15px Geist,sans-serif;border:1.5px solid currentColor;border-radius:6px;padding:1px 7px}
-.ask .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:28px 56px}
-details{border-top:1px solid #35463a}details:last-child{border-bottom:1px solid #35463a}
-summary{cursor:pointer;padding:18px 34px 18px 0;font-weight:600;font-size:18px;list-style:none;position:relative}
+.how li::before{content:counter(n);display:grid;place-items:center;width:104px;height:120px;margin-bottom:24px;background:var(--ink);color:var(--honey);font:400 46px "Dela Gothic One","Arial Black",sans-serif;clip-path:var(--hex)}
+.how p{margin-top:10px}
+kbd{font:700 .82em Onest,sans-serif;border:2px solid currentColor;border-radius:7px;padding:1px 8px}
+.ask{background:#fff}
+.ask .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:36px 72px}
+details{border-top:2px solid var(--ink)}details:last-child{border-bottom:2px solid var(--ink)}
+summary{cursor:pointer;padding:20px 48px 20px 0;font-weight:700;font-size:20px;line-height:1.35;list-style:none;position:relative}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"";position:absolute;right:8px;top:25px;width:9px;height:9px;border:solid var(--honey);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-[open]>summary::after{transform:rotate(225deg);top:30px}
-details p{color:var(--soft);padding-bottom:20px;max-width:66ch}details p a{color:var(--honey)}
-footer{background:#0b140e;color:var(--soft);padding-block:36px;font-size:15px}
-footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-between}footer p{max-width:70ch}
-@media(max-width:860px){.head,.plan,.ask .in,.tell,.tell.flip{grid-template-columns:minmax(0,1fr)}.tell>img{min-height:0;aspect-ratio:16/10}.tell.flip>:last-child{order:-1}.tell .say{padding:28px 20px 48px;max-width:none}.tell .say:first-child{justify-self:start}.four{grid-auto-rows:minmax(150px,34vw)}.see{border-radius:0;margin-inline:-20px}}
-@media(max-width:600px){nav a{display:none}.in{width:calc(100% - 32px)}.hero{height:min(88svh,760px)}.shots::after{background:linear-gradient(#0b140ecc,#0b140e00 20%),linear-gradient(0deg,#0b140ef5 12%,#0b140ec9 48%,#0b140e00 78%)}.top{padding-bottom:84px}.now{left:0;right:auto;bottom:20px;flex-direction:row-reverse}.own{grid-template-columns:repeat(2,minmax(0,1fr))}.own button{grid-template-columns:34px minmax(0,1fr) auto;gap:6px;padding-inline:6px 8px;font-size:15px}.own img{width:34px;height:34px}.tell .say{padding-inline:16px}.see{margin-inline:-16px}.see svg circle{stroke-width:5}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+summary::before,summary::after{content:"";position:absolute;right:6px;top:32px;width:20px;height:3px;background:var(--ink);transition:rotate .2s}summary::after{rotate:90deg}
+[open]>summary::after{rotate:0deg}
+details p{padding-bottom:24px;max-width:66ch;color:#4b3c29}
+.last{position:relative;padding:0;min-height:100svh;display:grid;align-items:center;color:#fff;overflow:hidden;background:var(--deep)}
+.last>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:80% 50%}
+.last::after{content:"";position:absolute;inset:0;background:linear-gradient(80deg,#08271af2 14%,#08271ab8 40%,#08271a00 72%)}
+.last .in{position:relative;z-index:1}.last h2{max-width:9em;font-size:clamp(40px,6vw,100px)}.last .get{margin-top:36px}
+.last small{display:block;font-size:16px;margin-top:18px}
+footer{background:var(--deep);color:#c4dccb;padding-block:44px;font-size:15px}
+footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px 64px}
+
+@media(max-width:1000px){nav a:not(.get){display:none}.how ol{grid-template-columns:repeat(2,minmax(0,1fr))}.plan,.ask .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+  .stage{--cx:50vw;--s:min(56vw,30svh);--cy:calc(515px + var(--s)*.5774)}.comb [style*="r:-"]{display:none}.comb div:last-child{display:block}
+  .say{top:96px;translate:none;width:auto;right:var(--gut)}h1{font-size:clamp(40px,min(12.4vw,7.4svh),92px)}.say .lead{margin:16px 0 20px}.say small{margin-top:12px;font-size:15px}
+  .view::after{background:linear-gradient(#08271af7 330px,#08271a00 450px),linear-gradient(0deg,#08271af2 80px,#08271a00 150px)}
+  .found{top:92px;translate:none;width:auto;right:var(--gut)}.found .lead{margin-top:14px}.count{margin-top:18px}.count i{width:22px;height:25px}.cap{bottom:16px;font-size:14px}
+  .head,.part.full .txt{grid-template-columns:minmax(0,1fr)}
+  .part,.part.flip{grid-template-columns:minmax(0,1fr);grid-template-rows:46svh auto}.part.full{grid-template-rows:minmax(0,1fr)}
+  .part .txt,.part.flip .txt{padding:34px var(--gut) 48px;align-self:start;gap:16px}.part.flip>:last-child{order:-1}.part.full .txt{align-self:end;padding-top:140px}
+  .four{--s:min(36vw,25svh)}
+}
+@media(max-width:760px){
+  .wall{--n:3}.wall .more{display:block;background:var(--honey);color:var(--ink)}.wall .more::after{display:none}.wall .more b{inset:43% 0 auto}.wall li,.wall li:nth-child(11n+7){grid-column:span 2;margin:3px;margin-bottom:calc(-28.86% + 5px)}.wall li:nth-child(5n+4){grid-column:2/span 2}
+  .away .set{padding:0}.chat{position:relative;width:min(390px,94%);margin:-60px auto 0}.web{margin-inline:-6px}
+  .pane img{width:180%;max-width:none}.pane{overflow:hidden;border-radius:16px 0 0;margin-right:calc(-1*var(--gut))}
+  .own{grid-template-columns:repeat(2,minmax(0,1fr))}.own button{grid-template-columns:36px minmax(0,1fr) auto;gap:6px;padding-inline:6px 8px;font-size:15px}.own img{width:36px;height:36px}
+  .how li::before{width:76px;height:88px;font-size:34px;margin-bottom:16px}footer .in{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px){.how ol{grid-template-columns:minmax(0,1fr)}.how li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 18px}.how li::before{grid-row:1/3;margin:0}.how li p{grid-column:2}}
+@media(min-width:600px) and (max-aspect-ratio:1/1){.stage{--cy:calc(590px + var(--s)*.5774)}}
+@media(max-height:560px){.part{position:relative}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="shots" id="shots"><img class="on" src="game/coconut.webp" alt="The Coconut Field in the game, with a player gathering"></div>
-  <nav class="in"><b><img src="icon.png" width="32" height="32" alt="">Honeywise Macro</b>
-    <a href="#does">What it does</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a></nav>
-  <div class="top in">
-    <h1>A macro that plays Bee Swarm Simulator while you're away</h1>
-    <p>It gathers the pollen, makes the honey and goes round your stops, for as long as you leave it on.</p>
-    <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
-      Download for Windows</a>
-    <small>Free and open source, for Windows 10 and 11 (64-bit)</small>
-    <div class="now"><span id="where">Coconut Field</span><button id="run" type="button"></button></div>
-  </div>
-</header>
-<div class="strip"><div id="fields" role="group" aria-label="The game's 17 fields">
-  <button type="button" data-f="coconut" aria-pressed="true"><img src="game/coconut_s.jpg" width="124" height="70" alt="">Coconut</button>
-  <button type="button" data-f="pumpkin" aria-pressed="false"><img src="game/pumpkin_s.jpg" width="124" height="70" alt="">Pumpkin</button>
-  <button type="button" data-f="sunflower" aria-pressed="false"><img src="game/sunflower_s.jpg" width="124" height="70" alt="">Sunflower</button>
-  <button type="button" data-f="pepper" aria-pressed="false"><img src="game/pepper_s.jpg" width="124" height="70" alt="">Pepper</button>
-  <button type="button" data-f="cactus" aria-pressed="false"><img src="game/cactus_s.jpg" width="124" height="70" alt="">Cactus</button>
-  <button type="button" data-f="strawberry" aria-pressed="false"><img src="game/strawberry_s.jpg" width="124" height="70" alt="">Strawberry</button>
-  <button type="button" data-f="stump" aria-pressed="false"><img src="game/stump_s.jpg" width="124" height="70" alt="">Stump</button>
-  <button type="button" data-f="pineapple" aria-pressed="false"><img src="game/pineapple_s.jpg" width="124" height="70" alt="">Pineapple</button>
-  <button type="button" data-f="blue_flower" aria-pressed="false"><img src="game/blue_flower_s.jpg" width="124" height="70" alt="">Blue Flower</button>
-  <button type="button" data-f="mushroom" aria-pressed="false"><img src="game/mushroom_s.jpg" width="124" height="70" alt="">Mushroom</button>
-  <button type="button" data-f="bamboo" aria-pressed="false"><img src="game/bamboo_s.jpg" width="124" height="70" alt="">Bamboo</button>
-  <button type="button" data-f="spider" aria-pressed="false"><img src="game/spider_s.jpg" width="124" height="70" alt="">Spider</button>
-  <button type="button" data-f="pine_tree" aria-pressed="false"><img src="game/pine_tree_s.jpg" width="124" height="70" alt="">Pine Tree</button>
-  <button type="button" data-f="dandelion" aria-pressed="false"><img src="game/dandelion_s.jpg" width="124" height="70" alt="">Dandelion</button>
-  <button type="button" data-f="rose" aria-pressed="false"><img src="game/rose_s.jpg" width="124" height="70" alt="">Rose</button>
-  <button type="button" data-f="clover" aria-pressed="false"><img src="game/clover_s.jpg" width="124" height="70" alt="">Clover</button>
-  <button type="button" data-f="mountain_top" aria-pressed="false"><img src="game/mountain_top_s.jpg" width="124" height="70" alt="">Mountain Top</button>
-</div></div>
+<nav aria-label="Main"><b><img src="icon.png" width="32" height="32" alt="">Honeywise</b>
+  <a href="#does">What it does</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a>
+  <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">Download</a></nav>
 
-<section class="first" id="does"><div class="in">
-  <div class="head"><h2>It sees the tokens and plans its way</h2>
-  <p>The macro looks at your screen, finds the tokens your bees drop, and works out the best way round them: the good ones first, the cheap ones when they're on the way. It does that in all 17 fields above.</p></div>
-  <div class="see" id="see"><img src="game/tokens.webp" width="1600" height="900" loading="lazy" alt="The Spider Field in the game, with rings around nine tokens and a line from the player past them."></div>
-  <p class="fine">A real shot from the Spider Field. The rings are tokens its finder picked out here, and the line is one way round them.</p>
+<header class="trip" id="trip"><div class="stage" id="stage">
+  <div class="comb" id="comb"></div>
+  <div class="say" id="say">
+    <h1>It plays Bee Swarm while you’re away</h1>
+    <p class="lead">A free macro for Bee Swarm Simulator on Roblox. It gathers pollen, makes honey and does your rounds for as long as you leave it on.</p>
+    <a class="get" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+      Download for Windows</a>
+    <small>Free and open source, for Windows 10 and 11</small>
+  </div>
+  <div class="view" id="view">
+    <div class="scene" id="scene"><img src="game/tokens.webp" width="2000" height="1125" alt="The Spider Field in the game, with marks on nine tokens and a line from the player past them."></div>
+    <div class="found" id="does">
+      <h2>It sees the tokens and plans its way</h2>
+      <p class="lead">It looks at your screen, finds the tokens your bees drop, and works out the best way round them: the good ones first, the cheap ones when they’re on the way.</p>
+      <div class="count" id="count" aria-hidden="true"></div>
+    </div>
+    <small class="cap">A real shot from the Spider Field. The marks are tokens its finder picked out here, and the line is one way round them.</small>
+  </div>
+</div></header>
+
+<section class="fields"><div class="in">
+  <div class="head"><h2>It gathers in all 17 fields</h2><p class="lead">Pick one, or a list to go round. It knows the way to each, how big it is, and where the edges are.</p></div>
+  <ul class="wall">
+    <li data-f="sunflower"><img src="game/sunflower_c.webp" width="440" height="508" loading="lazy" alt=""><b>Sunflower</b></li>
+    <li data-f="dandelion"><img src="game/dandelion_c.webp" width="440" height="508" loading="lazy" alt=""><b>Dandelion</b></li>
+    <li data-f="mushroom"><img src="game/mushroom_c.webp" width="440" height="508" loading="lazy" alt=""><b>Mushroom</b></li>
+    <li data-f="blue_flower"><img src="game/blue_flower_c.webp" width="440" height="508" loading="lazy" alt=""><b>Blue Flower</b></li>
+    <li data-f="clover"><img src="game/clover_c.webp" width="440" height="508" loading="lazy" alt=""><b>Clover</b></li>
+    <li data-f="strawberry"><img src="game/strawberry_c.webp" width="440" height="508" loading="lazy" alt=""><b>Strawberry</b></li>
+    <li data-f="bamboo"><img src="game/bamboo_c.webp" width="440" height="508" loading="lazy" alt=""><b>Bamboo</b></li>
+    <li data-f="spider"><img src="game/spider_c.webp" width="440" height="508" loading="lazy" alt=""><b>Spider</b></li>
+    <li data-f="pineapple"><img src="game/pineapple_c.webp" width="440" height="508" loading="lazy" alt=""><b>Pineapple</b></li>
+    <li data-f="stump"><img src="game/stump_c.webp" width="440" height="508" loading="lazy" alt=""><b>Stump</b></li>
+    <li data-f="cactus"><img src="game/cactus_c.webp" width="440" height="508" loading="lazy" alt=""><b>Cactus</b></li>
+    <li data-f="pumpkin"><img src="game/pumpkin_c.webp" width="440" height="508" loading="lazy" alt=""><b>Pumpkin</b></li>
+    <li data-f="pine_tree"><img src="game/pine_tree_c.webp" width="440" height="508" loading="lazy" alt=""><b>Pine Tree</b></li>
+    <li data-f="rose"><img src="game/rose_c.webp" width="440" height="508" loading="lazy" alt=""><b>Rose</b></li>
+    <li data-f="mountain_top"><img src="game/mountain_top_c.webp" width="440" height="508" loading="lazy" alt=""><b>Mountain Top</b></li>
+    <li data-f="pepper"><img src="game/pepper_c.webp" width="440" height="508" loading="lazy" alt=""><b>Pepper</b></li>
+    <li data-f="coconut"><img src="game/coconut_c.webp" width="440" height="508" loading="lazy" alt=""><b>Coconut</b></li>
+    <li class="more"><b>That’s all 17</b></li>
+  </ul>
 </div></section>
 
-<section class="tell"><img src="game/hive.webp" width="1280" height="720" loading="lazy" alt="Two beehives full of bees in the game, with a big blue balloon in front of one.">
-  <div class="say"><h2>Then it makes the honey</h2><p>When your bag is full, it walks back to your hive and turns the pollen into honey, balloon included. Once that's done it heads for the next field on your list.</p></div></section>
-<section class="tell flip"><div class="say"><h2>Between trips it does the rounds</h2><p>The Wealth Clock, dispensers, field boosters and memory matches each have their own timer. The macro keeps track and goes when one is ready. It can fight bugs and bosses too, like the King Beetle and Mondo Chick. You choose what's on.</p></div>
-  <div class="four"><div><img src="game/dispenser.webp" loading="lazy" alt=""><b>Dispensers</b></div><div><img src="game/memory.webp" loading="lazy" alt=""><b>Memory Match</b></div><div><img src="game/beetle.webp" loading="lazy" alt="" style="object-position:88% 50%"><b>Bugs</b></div><div><img src="game/snail.webp" loading="lazy" alt="" style="object-position:60% 50%"><b>Bosses</b></div></div></section>
-<section class="tell"><img src="game/quests.webp" width="900" height="650" loading="lazy" style="object-position:0 0" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green.">
-  <div class="say"><h2>It can do your quests</h2><p>It reads your quest log, gathers in the fields a quest asks for, beats the bugs, and hands it in for the next one. It knows the quests of Polar, Black and Brown Bear, Bucko, Riley and Honey Bee. This part is new, so expect some rough edges.</p></div></section>
-<section class="tell flip"><div class="say"><h2>You can leave it alone</h2><p>If Roblox drops you, it joins again and claims a hive. Connect it to Discord and it reports every hour, tells you when something goes wrong, and listens to you: ask for a screenshot, pause it, or send it to another field.</p></div>
-  <div class="chat" role="img" aria-label="A Discord chat. The macro says it is back in the game, then answers a question with a screenshot.">
-    <div class="msg"><img src="icon.png" alt=""><b>Honeywise Macro</b><div class="box" style="--c:#3ba55d"><b>Rejoined</b>Back in game after 1 attempt(s).</div></div>
-    <div class="msg"><i>Y</i><b>You</b><span>!ss</span></div>
-    <div class="msg"><img src="icon.png" alt=""><b>Honeywise Macro</b><div class="box" style="--c:#ffc233"><b>Screenshot</b><img src="game/pine_tree.webp" width="1600" height="900" loading="lazy" alt=""></div></div>
-  </div></section>
+<div class="parts">
+<section class="part full"><img src="game/cannon.webp" width="1920" height="1080" loading="lazy" alt="The red cannon in the game, with bears behind it.">
+  <div class="txt"><h2>It flies out by cannon</h2><p class="lead">It takes the red cannon to nearly every field, like you would, and starts to gather when it lands. With your bag full, it walks back to your hive.</p></div></section>
+<section class="part" style="--c:var(--honey)"><img src="game/hive.webp" width="1280" height="720" loading="lazy" style="object-position:12% 50%" alt="Two beehives full of bees in the game, with a big blue balloon in front of one.">
+  <div class="txt"><h2>Then it makes the honey</h2><p class="lead">It stays at the hive until your pollen is honey, balloon included. Once that’s done it heads for the next field on your list.</p></div></section>
+<section class="part flip" style="--c:var(--leaf);--t:#fff"><div class="txt"><h2>It does the rounds between trips</h2><p class="lead">The Wealth Clock, dispensers, field boosters and memory matches each have their own timer, and it goes when one is ready. It can fight bugs and bosses too. You choose what’s on.</p></div>
+  <div class="four"><div style="--x:-.75;--y:-.5"><img src="game/dispenser.webp" loading="lazy" alt="" style="object-position:52% 50%"><b>Dispensers</b></div><div style="--x:.25;--y:-.5"><img src="game/beetle_c.webp" loading="lazy" alt=""><b>Bugs</b></div><div style="--x:-.25;--y:.5"><img src="game/snail_c.webp" loading="lazy" alt=""><b>Bosses</b></div><div style="--x:.75;--y:.5"><img src="game/memory.webp" loading="lazy" alt=""><b>Memory Match</b></div></div></section>
+<section class="part" style="--c:var(--sky)"><img src="game/quests.webp" width="900" height="650" loading="lazy" style="object-position:0 0" alt="The quest log in the game: one of Riley Bee's quests, with what's done in green.">
+  <div class="txt"><h2>It can do your quests</h2><p class="lead">It reads your quest log, gathers in the fields a quest asks for, beats the bugs, and hands it in for the next one.</p><p>This part is new. Bucko Bee and Polar Bear have had the most practice. The others are still marked Experimental in the app.</p></div></section>
+</div>
+
+<section class="app"><div class="in">
+  <div class="head"><h2>You set it all in one window</h2><p class="lead">Pick your fields, and add extra jobs when you want them. Until you do, it gathers, makes honey and visits the Wealth Clock.</p></div>
+  <div class="pane" id="pane"><img src="app.webp" width="1700" height="1157" loading="lazy" alt="The Honeywise Macro window on its Fields page, set to gather in Pine Tree, then Strawberry, then Sunflower."></div>
+</div></section>
 
 <section class="grow" id="planters"><div class="in">
   <div class="head"><h2>It plans your planters</h2>
-    <p>Tell it which planters you own and how much of each nectar you want. It works out what to plant where, and when to pick it up. Try it: this is the same plan the app makes.</p></div>
+    <p class="lead">Tell it which planters you own and how much of each nectar you want. It works out what to plant where, and when to pick it up. Try it: this is the same plan the app makes.</p></div>
   <div class="own" id="own" role="group" aria-label="Planters you own"></div>
   <div class="plan">
     <div><div class="row"><h3>Nectar goals</h3><div class="seg" id="preset" role="group" aria-label="Start from the goals for a hive"></div></div><div id="goals"></div></div>
@@ -174,18 +248,24 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
   </div>
 </div></section>
 
-<section class="app"><div class="in">
-  <div class="head"><h2>You set it all in one window</h2><p>Pick your fields, and add extra jobs when you want them. Until you do, it gathers, makes honey and visits the Wealth Clock.</p></div>
-  <img src="app.webp" width="1699" height="1156" loading="lazy" alt="The Honeywise Macro window on its Fields page, set to gather in Pine Tree, then Strawberry, then Sunflower.">
+<section class="away"><div class="in">
+  <div class="head"><h2>You can leave it alone</h2><p class="lead">If Roblox drops you, it joins again and claims a hive. The Live view page shows what it’s doing, and you can open it to your phone on the same Wi-Fi. Connect Discord, and it reports every hour and tells you when something goes wrong.</p></div>
+  <div class="set">
+    <div class="web"><div><i></i><i></i><i></i><span>localhost:8765</span></div><img src="live.webp" width="1500" height="1447" loading="lazy" alt="The Live view page with sample numbers: gathering in Pine Tree, the backpack at 73%, and a bar of honey for each hour."></div>
+    <div class="chat" role="img" aria-label="A Discord chat. The macro says it is back in the game, then sends its hourly report.">
+      <div class="msg"><img src="icon.png" alt=""><b>Honeywise Macro</b><div class="box" style="--c:#3ba55d"><b>Rejoined</b>Back in game after 1 attempt(s).</div></div>
+      <div class="msg"><img src="icon.png" alt=""><b>Honeywise Macro</b><div class="box" style="--c:#ffc233"><b>Hourly report</b>This hour:<br>conversions: 4<br>gather trips: 4<br>planters harvested: 1<img src="game/pine_tree.webp" width="1600" height="900" loading="lazy" alt=""></div></div>
+    </div>
+  </div>
 </div></section>
 
 <section class="how" id="setup"><div class="in">
   <h2>Set it up in a few minutes</h2>
   <ol>
-    <li><h3>Open the download</h3><p>Your browser or Windows may warn you, because the app is new and not signed. <a href="#warning">Here's how to get past it</a>.</p></li>
+    <li><h3>Open the download</h3><p>Your browser or Windows may warn you, because the app is new and not signed. <a href="#warning">Here’s how to get past it</a>.</p></li>
     <li><h3>Let it install</h3><p>It takes a moment, puts Honeywise Macro on your desktop and opens it. Nothing else to install.</p></li>
-    <li><h3>Tell it about you</h3><p>It asks for your hive color, your walk speed without haste or other buffs, your sprinkler and your fields. Four short steps, and you can change it all later.</p></li>
-    <li><h3>Press <kbd>F1</kbd></h3><p>Open Bee Swarm, maximize its window and press <kbd>F1</kbd>. <kbd>F2</kbd> pauses and <kbd>F3</kbd> stops. If your PC isn't set up right for it, it tells you what to change.</p></li>
+    <li><h3>Tell it about you</h3><p>It asks for your hive color, your walk speed without haste or other buffs, your sprinkler and your fields. You can change it all later.</p></li>
+    <li><h3>Press <kbd>F1</kbd></h3><p>Open Bee Swarm, maximize its window and press <kbd>F1</kbd>. <kbd>F2</kbd> pauses and <kbd>F3</kbd> stops. If your PC isn’t set up right for it, it tells you what to change.</p></li>
   </ol>
 </div></section>
 
@@ -204,6 +284,10 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
   </div>
 </div></section>
 
+<section class="last"><img src="game/coconut.webp" width="1600" height="900" loading="lazy" alt="">
+  <div class="in"><h2>Let it do the gathering tonight</h2>
+    <a class="get sun" href="https://github.com/AndrewStrong615/BSSMACRO/releases/latest/download/Honeywise-Macro-Setup.exe">Download for Windows</a>
+    <small>Free and open source, for Windows 10 and 11 (64-bit)</small></div></section>
 <footer><div class="in">
   <p>Honeywise Macro is free software under the <a href="https://github.com/AndrewStrong615/BSSMACRO/blob/main/LICENSE">GNU GPL 3.0</a>. Its walking paths and button pictures come from <a href="https://github.com/NatroTeam/NatroMacro">Natro Macro</a>; <a href="https://github.com/AndrewStrong615/BSSMACRO/blob/main/NOTICE.md">all credits</a>. The pictures are shots of Bee Swarm Simulator, whose art belongs to Onett.</p>
   <p>Not made by or connected to Roblox, Onett or Bee Swarm Simulator.</p>
@@ -225,48 +309,90 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-betwe
     show(picked);
     return show;
   };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mid = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), mix = (a, b, t) => a + (b - a) * t;
+  const part = (p, from, to) => mid((p - from) / (to - from), 0, 1), ease = t => t * t * (3 - 2 * t);
 
-  // ---------------------------------------------------------------- the fields at the top
-  const shots = $('shots'), strip = $('fields'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const buttons = [...strip.children], EACH = 6500;
-  let on = !still, shown = 0, since = 0, seen = true;
-  const field = async i => {
-    const name = buttons[i].dataset.f, img = new Image();
-    shown = i; since = performance.now();
-    img.src = `game/${name}.webp`; img.alt = `The ${nice(name)} Field in the game, with a player gathering`;
-    img.style.setProperty('--dx', i % 2 ? '1.5%' : '-1.5%');
-    await img.decode().catch(() => {});
-    if (shown !== i) return;                      // another one was picked meanwhile
-    shots.append(img); img.offsetWidth;
-    for (const old of shots.querySelectorAll('.on')) { old.className = 'off'; setTimeout(() => old.remove(), 1300); }
-    img.className = 'on'; since = performance.now();
-    $('where').textContent = nice(name) + ' Field';
-    buttons.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
-    const b = buttons[i], box = strip.parentElement;
-    box.scrollTo({left: b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth'});
-  };
-  const button = () => {
-    shots.classList.toggle('move', on);
-    $('run').innerHTML = `<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="${on ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2.500l12 7.500-12 7.500z'}"/></svg>`;
-    $('run').setAttribute('aria-label', on ? 'Stop changing the picture' : 'Go through the fields');
-  };
-  $('run').onclick = () => { on = !on; since = 0; button(); };
-  strip.onclick = e => { const b = e.target.closest('button'); if (b) { on = false; button(); field(buttons.indexOf(b)); } };
-  since = performance.now();
-  setInterval(() => { if (on && seen && !document.hidden && performance.now() - since > EACH) field((shown + 1) % buttons.length); }, 500);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(shots);
-  button();
+  // ---------------------------------------------------------------- the comb at the top
+  // Each cell's place (across, down, from the middle one) and its picture.
+  const CELLS = [[0, 0, 'spider'], [1, -1, 'cannon'], [0, 1, 'strawberry'], [1, 0, 'hive'], [0, -1, 'cactus'], [-1, 1, 'coconut'],
+    [1, 1, 'pineapple'], [2, -1, 'mushroom'], [1, -2, 'rose'], [2, -2, 'pepper'], [-1, 2, 'snail'], [0, 2, 'sunflower'], [-2, 2, 'blue_flower'], [-1, 0, 'mountain_top']];
+  const comb = $('comb');
+  comb.innerHTML = CELLS.map(([q, r, f], i) => `<div style="--q:${q};--r:${r};--i:${i}"><img src="game/${f}_c.webp" alt=""></div>`).join('');
 
   // ---------------------------------------------------------------- the tokens in one shot
   // Where the macro's token finder (bssmacro/models/tokens.onnx) saw them, in a picture of 1000 by 562.
   const FOUND = [[461, 232], [494, 220], [529, 184], [769, 264], [872, 197], [914, 184], [892, 335], [440, 482], [330, 400]];
-  const see = $('see'), way = 'M505 290L' + FOUND.map(p => p.join(' ')).join('L');
-  see.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 1000 562" aria-hidden="true"><path class="under" pathLength="1" d="${way}"/><path class="way" pathLength="1" d="${way}"/>${FOUND.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="21" style="--i:${i}"/>`).join('')}</svg>`);
+  const START = [505, 290], way = 'M' + [START, ...FOUND].map(p => p.join(' ')).join('L');
+  const hex = r => 'M' + [0, 1, 2, 3, 4, 5].map(i => [r * Math.sin(i * Math.PI / 3), -r * Math.cos(i * Math.PI / 3)].map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
+  const scene = $('scene');
+  scene.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 1000 562" aria-hidden="true"><path class="under" pathLength="1" d="${way}"/><path class="way" pathLength="1" d="${way}"/>${FOUND.map(([x, y]) => `<g class="ring" transform="translate(${x} ${y})"><circle r="19"/><path d="${hex(12)}"/></g>`).join('')}<g class="me"><circle r="10"/></g></svg>`);
+  $('count').innerHTML = FOUND.map(() => '<i></i>').join('') + '<span></span>';
+  const lines = scene.querySelectorAll('.under,.way'), rings = scene.querySelectorAll('.ring'), me = scene.querySelector('.me');
+  const dots = $('count').querySelectorAll('i'), tally = $('count').querySelector('span');
+  const long = []; [START, ...FOUND].reduce((a, b) => { long.push(Math.hypot(b[0] - a[0], b[1] - a[1])); return b; });
+  const all = long.reduce((a, b) => a + b), at = long.map((_, i) => long.slice(0, i + 1).reduce((a, b) => a + b) / all);
+  const walk = t => {                             // where it is after this much of the way
+    const i = Math.min(at.findIndex(a => t <= a + 1e-9), FOUND.length - 1), a = i ? FOUND[i - 1] : START, b = FOUND[i], from = i ? at[i - 1] : 0;
+    const k = (t - from) / (at[i] - from);
+    return [mix(a[0], b[0], k), mix(a[1], b[1], k)];
+  };
+  const go = t => {
+    const [x, y] = walk(t), n = at.filter(a => t >= a - .001).length;
+    for (const l of lines) l.style.strokeDashoffset = 1 - t;
+    me.setAttribute('transform', `translate(${x} ${y})`);
+    rings.forEach((r, i) => r.classList.toggle('on', i < n)); dots.forEach((d, i) => d.classList.toggle('on', i < n));
+    tally.textContent = `${n} of ${FOUND.length} tokens`;
+    return [x, y];
+  };
+
+  // ---------------------------------------------------------------- flying in, by scrolling
+  const trip = $('trip'), stage = $('stage'), view = $('view'), say = $('say'), pane = $('pane');
+  const draw = p => {
+    const W = stage.clientWidth, H = stage.clientHeight, box = getComputedStyle(comb), cell = comb.firstElementChild;
+    const cx = parseFloat(box.left), cy = parseFloat(box.top), wide = cell.offsetWidth, R0 = wide * .5774 + 1;
+    const tall = W < 761 || W < H, far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) / .86;
+    const zoom = part(p, .02, .3), R = R0 * (far / R0) ** ease(zoom), k = R / R0, t = ease(part(p, .38, .93));
+    say.style.opacity = 1 - part(p, .02, .1); say.style.translate = `${-part(p, 0, .14) * 90}px ${tall ? 0 : '-50%'}`;
+    say.inert = p > .1;
+    comb.style.transform = `scale(${k})`; comb.style.visibility = zoom === 1 ? 'hidden' : '';
+    view.style.clipPath = zoom === 1 ? 'none' : 'polygon(' + [0, 1, 2, 3, 4, 5].map(i => `${(cx + R * Math.sin(i * Math.PI / 3)).toFixed(1)}px ${(cy - R * Math.cos(i * Math.PI / 3)).toFixed(1)}px`).join() + ')';
+    const shade = part(p, .22, .34); view.style.setProperty('--shade', shade);
+    $('does').style.visibility = shade ? '' : 'hidden';
+    // The camera: first on the player inside the cell, then along with the walk.
+    const [x, y] = go(t), full = scene.offsetWidth, z = ease(zoom), size = Math.max(mix(R0 * 2.1 / .5625, full * (tall ? .84 : 1.12), z), Math.min(H, 2 * R) / .5625, Math.min(W, 1.74 * R));
+    const wx = mix(cx, W * (tall ? .5 : .66), z), wy = mix(cy, tall ? Math.max(H * .66, 440) : H * .52, z), high = size * .5625;
+    const l = Math.max(0, cx - .87 * R), r = Math.min(W, cx + .87 * R), o = Math.max(0, cy - R), u = Math.min(H, cy + R);
+    const tx = mid(wx - x / 1000 * size, r - size, l), ty = mid(wy - y / 562 * high, u - high, o);
+    scene.style.transform = `translate(${tx}px,${ty}px) scale(${size / full})`;
+  };
   if (!still) {
-    see.classList.add('wait');
-    const watch = new IntersectionObserver(([e]) => { if (e.isIntersecting) { see.classList.add('go'); see.classList.remove('wait'); watch.disconnect(); } }, {threshold: .45});
-    watch.observe(see);
-  }
+    document.documentElement.classList.add('live');
+    let p = -1, size = '';
+    const place = () => mid(-trip.getBoundingClientRect().top / (trip.offsetHeight - stage.offsetHeight), 0, 1);
+    const tick = () => {
+      const want = place(), now = innerWidth + 'x' + stage.clientHeight;
+      if (p < 0 || Math.abs(want - p) > .5) p = want;
+      if (Math.abs(want - p) > .0002 || now !== size) { p = Math.abs(want - p) < .0004 ? want : mix(p, want, .16); size = now; draw(p); }
+      const top = pane.getBoundingClientRect().top;
+      if (top < innerHeight && top > -pane.offsetHeight) pane.style.setProperty('--p', ease(mid((innerHeight - top) / (innerHeight * .75), 0, 1)).toFixed(3));
+      requestAnimationFrame(tick);
+    };
+    draw(p = place()); size = innerWidth + 'x' + stage.clientHeight;
+    requestAnimationFrame(tick);
+    // Now and then a cell shows another field.
+    const fields = [...document.querySelectorAll('.wall li')].map(li => li.dataset.f);
+    let turn = 0;
+    setInterval(async () => {
+      if (document.hidden || p > .02) return;
+      const cells = [...comb.children].slice(1, 8), cell = cells[turn++ * 3 % cells.length], shown = CELLS.map(c => c[2]);
+      const free = fields.filter(f => !shown.includes(f)), f = free[Math.floor(Math.random() * free.length)];
+      const img = new Image(); img.alt = ''; img.src = `game/${f}_c.webp`; img.className = 'new';
+      await img.decode().catch(() => {});
+      cell.append(img); img.offsetWidth; img.className = ''; CELLS[[...comb.children].indexOf(cell)][2] = f;
+      setTimeout(() => { while (cell.children.length > 1) cell.firstChild.remove(); }, 1100);
+    }, 2600);
+  } else go(1);
 
   // ---------------------------------------------------------------- planters, as bssmacro/planting.py
   const NECTAR = {comforting: '#6db9ea', refreshing: '#6fd18f', satisfying: '#f4a9c6', motivating: '#b295ff', invigorating: '#f47a68'};
