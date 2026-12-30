@@ -421,6 +421,14 @@ def test_a_new_version_is_only_offered_while_nothing_runs(app, monkeypatch):
     assert "Version 9.0 is out. You have 0.3.0." in asked[0][2] and asked[-1] == "9.0"
 
 
+def test_says_how_far_the_update_is_where_you_see_it(app):
+    app._downloading(3)
+    assert "3%" in app.toast.lbl.text() and app.toast.slide.goal == 1
+    app._saved()                        # a setting that saves itself takes other lines away
+    app._downloading(4)
+    assert "4%" in app.toast.lbl.text() and app.toast.slide.goal == 1
+
+
 def test_not_now_or_no_internet_leaves_it_as_it_is(app, monkeypatch):
     from bssmacro import installed
     from bssmacro.updater import UpdateInfo

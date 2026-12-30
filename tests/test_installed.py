@@ -54,13 +54,86 @@ def test_what_went_wrong_with_an_update_is_said_in_words(exc, says):
     assert says in in_words(exc) and "Errno" not in in_words(exc)
 
 
-def download(data: bytes, sha256: str, told=None):
-    class Response(io.BytesIO):
-        headers = {"Content-Length": str(len(data))}
+class GitHub:
+    """Sends ``data``. Each connection follows its plan: how many bytes come before it breaks
+    off, and how many seconds each piece of 1000 takes. The last plan is kept."""
 
-    info = UpdateInfo(True, "1", "0", setup="https://x/setup.exe", sha256=sha256)
-    return installed.download(info, (told if told is not None else []).append,
-                              lambda request, timeout: Response(data))
+    def __init__(self, data, *plans, ranges=True):
+        self.data, self.plans, self.ranges = data, list(plans) or [(None, 0)], ranges
+        self.now, self.asked = 0.0, []
+
+    def __call__(self, request, timeout):
+        at = request.get_header("Range")
+        self.asked.append(at)
+        begin = int(at[6:-1]) if at and self.ranges else 0
+        until, self.pace = self.plans.pop(0) if len(self.plans) > 1 else self.plans[0]
+        self.status = 206 if begin else 200
+        self.headers = {"Content-Length": str(len(self.data) - begin)}
+        self.body = io.BytesIO(self.data[begin:][:until])
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def read1(self, _n):
+        self.now += self.pace
+        return self.body.read(1000)
+
+
+def fetch(github, sha256=None, told=None):
+    info = UpdateInfo(True, "1", "0", setup="https://x/setup.exe",
+                      sha256=hashlib.sha256(github.data).hexdigest() if sha256 is None else sha256)
+    return installed.download(info, (told if told is not None else []).append, github,
+                              lambda: github.now)
+
+
+def download(data: bytes, sha256: str, told=None):
+    return fetch(GitHub(data), sha256, told)
+
+
+DATA = bytes(range(256)) * 400      # 102,400 bytes
+
+
+def test_a_download_that_crawls_goes_on_over_a_new_connection():
+    github = GitHub(DATA, (None, 1), (None, 0))
+    assert fetch(github).read_bytes() == DATA
+    assert github.asked == [None, "bytes=8000-"]        # after 8 seconds, from where it was
+
+
+def test_a_download_that_breaks_off_goes_on_from_there():
+    github = GitHub(DATA, (5000, 0), (3000, 0), (None, 0))
+    assert fetch(github).read_bytes() == DATA
+    assert github.asked == [None, "bytes=5000-", "bytes=8000-"]
+
+
+def test_a_server_that_sends_it_all_again_is_no_problem():
+    assert fetch(GitHub(DATA, (5000, 0), (None, 0), ranges=False)).read_bytes() == DATA
+
+
+def test_slow_internet_gets_there_too():
+    github = GitHub(DATA, (None, 1))
+    assert fetch(github).read_bytes() == DATA
+    assert len(github.asked) == installed.CONNECTIONS   # and then it stays with the last
+
+
+def test_it_gives_up_when_the_connection_keeps_breaking_off_or_there_is_none():
+    github = GitHub(DATA, (1000, 0))
+    with pytest.raises(OSError):
+        fetch(github)
+    assert len(github.asked) == installed.CONNECTIONS
+
+    asked = []
+
+    def offline(request, timeout):
+        asked.append(1)
+        raise urllib.error.URLError("getaddrinfo failed")
+    offline.data, offline.now = DATA, 0
+    with pytest.raises(urllib.error.URLError):
+        fetch(offline)
+    assert len(asked) == 1
 
 
 def test_downloads_the_setup_and_says_how_far_it_is():
