@@ -2,7 +2,7 @@
 
 Everything was tried on one PC first, and what differs on others is mostly the same few
 things: Windows' display scale, a small window, HDR, another language. Each is said in
-words, with what to do about it, before Start and under Settings > Check my setup.
+words, with what to do about it, before Start and under Help > Check my setup.
 """
 
 from __future__ import annotations

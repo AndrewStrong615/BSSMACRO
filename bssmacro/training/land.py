@@ -22,7 +22,7 @@ from ..core import vision
 from ..core.tokens import Token
 from . import lands
 from .air import PretendAir
-from .sim import ANCHOR, BLUE_DROPS, H, STUDS_PER_PIXEL, W, PretendField, World
+from .sim import ANCHOR, HIVE_DROPS, H, STUDS_PER_PIXEL, W, PretendField, World
 from .sim import DROPS as sim_drops
 
 cv2 = vision.cv2
@@ -126,8 +126,8 @@ class LandField(PretendField):
 
     def __init__(self, name: str, cfg: Config, world: World, seed: int):
         self.name, self.land = name, lands.LANDS[name]
-        if not world.precise:
-            self.DROPS = BLUE_DROPS if world.blue_hive else sim_drops
+        if world.hive or not world.precise:
+            self.DROPS = HIVE_DROPS.get(world.hive, sim_drops)
         super().__init__(name, cfg, world, seed)
         rng, e = self.rng, world.arrival_error
         self.hx, self.hz = lands.half_size(name)
@@ -547,8 +547,9 @@ class LandField(PretendField):
             a = self.t * 0.15
             dot(self.home[0] + dx + 8 * math.cos(a + dx), self.home[1] + dz + 8 * math.sin(a + dz), r,
                 (225, 240, 225), line=1)
-        for high in (0.0, 2.0, 4.0):
-            dot(*self.home, 1.6, vision.SATURATOR_RGB, high)
+        stands = self.saturators[-1:] or ([] if self.bare else [self.home])
+        for high in (0.0, 2.0, 4.0) if stands else ():
+            dot(*stands[0], 1.6, vision.SATURATOR_RGB, high)
         for s in self.thrown:
             for r in s.rings:
                 if r.born <= self.t < r.dies and not r.on:

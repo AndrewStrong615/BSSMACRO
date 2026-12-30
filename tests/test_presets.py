@@ -12,7 +12,8 @@ from bssmacro.config import Config, FieldSlot
 def test_an_export_has_no_secret_and_nothing_about_the_player():
     cfg = Config()
     marked = []
-    for part in ("reconnect", "discord", "dashboard", "capture", "hotkeys", "character"):
+    for part in ("reconnect", "discord", "dashboard", "capture", "hotkeys", "character",
+                 "relay"):
         obj = getattr(cfg, part)
         for f in dataclasses.fields(obj):
             if isinstance(getattr(obj, f.name), str):
@@ -20,9 +21,11 @@ def test_an_export_has_no_secret_and_nothing_about_the_player():
                 setattr(obj, f.name, marked[-1])
     cfg.discord.bot_allowed_users = ["secret-user"]
     cfg.ai.model_path = "C:/Users/secret-name/tokens.onnx"
-    assert "secret-discord-bot_token" in marked and "secret-reconnect-private_server_link" in marked
+    assert "secret-relay-code" in marked and "secret-discord-bot_token" in marked and "secret-reconnect-private_server_link" in marked
     text = presets.shared_text(cfg)
-    assert "secret" not in text and "walkspeed" not in text and "sprinkler" not in text
+    assert "secret" not in text and "walkspeed" not in text
+    got = yaml.safe_load(text)["gather"]        # a field's place for it isn't about the player
+    assert got["fields"] and not [k for k in got if "sprinkler" in k]
 
 
 def test_a_preset_comes_back_as_it_was_and_keeps_what_is_mine():

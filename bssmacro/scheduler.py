@@ -35,6 +35,7 @@ from .tasks.memory import MemoryMatchTask
 from .tasks.planters import PlanterTask
 from .tasks.quests import FeedTask, QuestLogTask, QuestTask
 from .tasks.system import ConvertTask, HotbarTask, ReconnectTask
+from .tasks.team import FollowTask, RoboBearTask
 from .tasks.vichop import VicHopTask
 
 if TYPE_CHECKING:
@@ -46,7 +47,7 @@ log = logging.getLogger(__name__)
 def default_tasks(game: "Game") -> list[Task]:
     cfg = game.cfg
     tasks: list[Task] = [ReconnectTask(), ConvertTask(), VicHopTask(),
-                         MondoHopTask(), ServerHopTask()]
+                         MondoHopTask(), ServerHopTask(), RoboBearTask(), FollowTask()]
     tasks += [HotbarTask(i) for i in range(len(cfg.hotbar))]
     tasks += [BoosterTask(name) for name in constants.FIELD_BOOSTERS]
     tasks.append(PlanterTask())

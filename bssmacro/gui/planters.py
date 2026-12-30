@@ -25,7 +25,7 @@ from .pages import WIDE, Page
 if TYPE_CHECKING:
     from .app import App
 
-ROW_H, AXIS_H, LEFT = 52, 24, 66        # the timeline's rows, its hours, its row names
+ROW_H, AXIS_H, LEFT = 60, 26, 74        # the timeline's rows, its hours, its row names
 AHEAD = 48                              # hours the goals' forecast looks ahead
 TABS = [("goals", "Nectar goals"), ("harvest", "Harvest"), ("fields", "Fields"),
         ("planters", "Planter fields")]
@@ -77,7 +77,7 @@ class Timeline(QWidget):
         c, p = T.C, W._painter(self)
         wide, bottom = self.width() - LEFT - 2, planting.CYCLES * ROW_H
         per_hour = wide / self.span
-        small, bold = T.font(12), T.font(13, 600)
+        small, bold = T.font(14), T.font(15, 600)
         p.setFont(small)
         for i in range(planting.CYCLES):
             p.setPen(Qt.PenStyle.NoPen)
@@ -106,8 +106,8 @@ class Timeline(QWidget):
             p.setBrush(T.mix(c.card, hue, (0.5 if T.name == "dark" else 0.55) if out
                              else (0.36 if T.name == "dark" else 0.42)))
             p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
-            for text, f, y, ink in ((nice(bar.field), bold, 6, c.text),
-                                    (nice(bar.planter), small, 24, c.soft)):
+            for text, f, y, ink in ((nice(bar.field), bold, 8, c.text),
+                                    (nice(bar.planter), small, 28, c.soft)):
                 room = int(box.width() - 16)
                 fits = QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight, room)
                 if room > 24:
@@ -131,7 +131,7 @@ class GoalRow(QWidget):
         self.colour = T.NECTARS[goal.nectar]
         self.note = W.label("", "small")
         names = QWidget()
-        names.setFixedWidth(190)
+        names.setFixedWidth(210)
         W.column(names, None, W.label(nice(goal.nectar), "strong"), self.note, None, gap=1)
         slider = W.Slider("Keep at", goal.percent, 0, 100, 5, lambda v: f"{v:g}%", self.colour)
 
@@ -146,7 +146,7 @@ class GoalRow(QWidget):
         for icon, d in (("chevron-up", -1), ("chevron-down", 1)):
             b = W.Button("", lambda d=d: page._move(i, i + d), "ghost", icon, small=True,
                          tip="Higher priority" if d < 0 else "Lower priority")
-            b.setFixedSize(26, 24)
+            b.setFixedSize(34, 30)
             b.setEnabled(0 <= i + d <= last)
             arrows.addWidget(b)
         line.addLayout(W.column(None, None, arrows, None))
@@ -171,7 +171,7 @@ class PickRow(W.Press):
         super().__init__()
         self.setText(text)
         self.on = on
-        self.setFixedHeight(38)
+        self.setFixedHeight(44)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         if switch:
             W.row(self, None, switch, margins=(0, 0, 8, 0))
@@ -181,7 +181,7 @@ class PickRow(W.Press):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(c.tint) if self.on else T.color(c.hover, self.hover.at))
         p.drawRoundedRect(QRectF(self.rect()), 8, 8)
-        p.setFont(T.font(13, 600 if self.on else 500))
+        p.setFont(T.font(15, 600 if self.on else 500))
         p.setPen(QColor(c.text if self.on else c.soft))
         p.drawText(self.rect().adjusted(12, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, self.text())
         W._focus_ring(p, self, 8)
@@ -200,7 +200,7 @@ class TrackChip(W.Press):
         self.hue = T.NECTARS[planting.FIELD_NECTAR[track.field]]
 
     def sizeHint(self) -> W.QSize:
-        return W.QSize(180, 52)
+        return W.QSize(200, 58)
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, W._painter(self), self.track
@@ -210,8 +210,8 @@ class TrackChip(W.Press):
         room = self.width() - 22
         long = f"{_hours(t.hours) if t.hours else 'until grown'}{' · Glitter' if t.glitter else ''}"
         first = f"{_clock(t.start)} · {nice(t.field)}" if self.clock else nice(t.field)
-        for text, f, y, ink in ((first, T.font(13, 600), 8, c.text),
-                                (f"{nice(t.planter)} · {long}", T.font(12), 26, c.soft)):
+        for text, f, y, ink in ((first, T.font(15, 600), 10, c.text),
+                                (f"{nice(t.planter)} · {long}", T.font(14), 30, c.soft)):
             p.setFont(f)
             p.setPen(QColor(ink))
             p.drawText(QRectF(11, y, room, 18), Qt.AlignmentFlag.AlignVCenter,
@@ -221,7 +221,7 @@ class TrackChip(W.Press):
 
 class PlantersPage(Page):
     title = "Planters"
-    subtitle = "Three planters, kept growing for the nectars you want."
+    subtitle = "Kept growing for the nectars you want."
 
     def __init__(self, app: App):
         super().__init__(app)
@@ -240,6 +240,7 @@ class PlantersPage(Page):
         inside = W.column(self.mine, margins=(18, 14, 18, 18))
         line, _ = _switch(self.cfg.enabled, "Use planters", lambda on: self.set(enabled=on))
         self.mode = W.Segmented(self.cfg.mode, [("auto", "Automatic"), ("manual", "Manual")])
+        self.mode.setAccessibleName("Automatic or manual")
         self.mode.changed.connect(lambda v: self.set(rebuild=True, mode=v))
         inside.addLayout(W.row(None, W.label("Your planters", "h2"), None, self.mode, 6, line))
         self.mine_note = W.label("", "muted", wrap=True)
@@ -250,7 +251,7 @@ class PlantersPage(Page):
             tile = W.Tile(nice(name), bool(self.cfg.allowed_planters.get(name)), _art(name))
             tile.changed.connect(lambda on, n=name: self._have(n, on))
             tiles.append(tile)
-        inside.addWidget(W.TileGrid(tiles, 168))
+        inside.addWidget(W.TileGrid(tiles, 212))
         box.addWidget(self.mine)
 
         # The rest shows once there's a planter to plan with.
@@ -258,6 +259,7 @@ class PlantersPage(Page):
         rest = W.column(self.rest, gap=14)
         card = W.frame()
         spans = W.Segmented(self.span, [(h, f"{h} h") for h in ("12", "24", "48")])
+        spans.setAccessibleName("Hours to show")
         spans.changed.connect(self._zoom)
         self.home = W.Button("", self._bring_home, small=True)
         self.line = Timeline()
@@ -270,6 +272,17 @@ class PlantersPage(Page):
         self.body = W.column(gap=12)
         rest.addLayout(self.body)
         box.addWidget(self.rest)
+        self.rebuild()
+
+    def make_way(self, thing) -> None:
+        """Open the part the search found something in, if it's there to open."""
+        tab, how = thing.part, "manual" if thing.part == "manual" else "auto"
+        if not tab or not self.owned() or self.cfg.mode != how:
+            return
+        if tab != "manual":
+            self.tab = tab
+            if thing.key in FIELD_PLANTERS:
+                self.picked["fields"] = thing.key
         self.rebuild()
 
     # ------------------------------------------------------- changes
@@ -397,6 +410,7 @@ class PlantersPage(Page):
             self._manual(inside)
         else:
             tabs = W.Segmented(self.tab, TABS)
+            tabs.setAccessibleName("What to set")
             tabs.changed.connect(self._show_tab)
             self.body.addLayout(W.row(None, tabs, None))
             {"goals": self._goals, "harvest": self._harvest,
@@ -422,7 +436,7 @@ class PlantersPage(Page):
         rows = [GoalRow(self, i, g, len(self.cfg.goals) - 1)
                 for i, g in enumerate(self.cfg.goals)]
         self.goal_notes = {g.nectar: r.note for g, r in zip(self.cfg.goals, rows)}
-        order = W.Reorder(rows, 62)
+        order = W.Reorder(rows, 70)
         order.moved.connect(self._move)
         box.addWidget(order)
 
@@ -441,6 +455,7 @@ class PlantersPage(Page):
         cfg = self.cfg
         how = W.Segmented(cfg.harvest, [("auto", "Automatic"), ("full", "Fully grown"),
                                         ("hours", "Between set hours")])
+        how.setAccessibleName("When to harvest")
         how.changed.connect(lambda v: self.set(rebuild=True, harvest=v))
         for item in (W.label("When to harvest", "strong"), 8, W.row(None, how, None), 8, W.label(
                 {"auto": "Each planter grows for as long as your goals need.",
@@ -502,7 +517,7 @@ class PlantersPage(Page):
         cfg, one = self.cfg, self.picked[kind]
         groups = NECTAR_FIELDS if kind == "fields" else {"": self.owned()}
         side = QWidget()
-        side.setFixedWidth(270)
+        side.setFixedWidth(290)
         left = W.column(side, W.label(
             "Pick one of your planters to choose its fields." if kind == "planters" else
             "Switch off fields to keep planters out of, such as the one you gather in.",
@@ -546,7 +561,7 @@ class PlantersPage(Page):
                 self.changed()
             tile.changed.connect(flip_pair)
             tiles.append(tile)
-        right.addWidget(W.TileGrid(tiles, 230))
+        right.addWidget(W.TileGrid(tiles, 260))
         right.addStretch(1)
         both = W.row(None, side, gap=28)
         both.addLayout(right, 1)
@@ -565,6 +580,7 @@ class PlantersPage(Page):
             self.track = None
         how = W.Segmented("clock" if cfg.follow_clock else "order",
                           [("order", "One after another"), ("clock", "By the clock")])
+        how.setAccessibleName("One after another, or by the clock")
         how.changed.connect(self._follow)
         head = W.row(None, None, how, gap=10)
         if cfg.follow_clock:
@@ -582,7 +598,7 @@ class PlantersPage(Page):
                 chips.append(chip)
             line = W.row(None, W.label(f"Cycle {i + 1}", "strong"), gap=18)
             if chips:
-                line.addWidget(W.TileGrid(chips, 170), 1)
+                line.addWidget(W.TileGrid(chips, 200), 1)
             else:
                 line.addWidget(W.label("Nothing in it yet.", "muted"), 1)
             line.addWidget(W.Button("Add", lambda i=i: self._add_track(i), icon="plus",
@@ -652,6 +668,7 @@ class PlantersPage(Page):
         top = W.row(gap=10)
         for attr, options in (("planter", self.owned()), ("field", sorted(FIELD_PLANTERS))):
             s = W.Select(getattr(t, attr), [(o, nice(o)) for o in options], 170)
+            s.setAccessibleName(attr.title())
             s.changed.connect(lambda v, a=attr: QTimer.singleShot(0, lambda: pick(a, v)))
             top.addWidget(s)
             if attr == "planter":

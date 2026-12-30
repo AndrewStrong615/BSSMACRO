@@ -8,6 +8,7 @@ release on GitHub, which starts the program again when it's done.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
@@ -120,25 +122,68 @@ def check(fetch: Callable[[str], bytes] = _get, current: str = __version__) -> U
                       (setup.get("digest") or "").removeprefix("sha256:"))
 
 
+SLOW = 250_000          # bytes a second. Below it, a new connection is worth a try
+LOOK = 8                # seconds between two looks at the speed
+CONNECTIONS = 6
+
+
 def download(info: UpdateInfo, progress: Callable[[int], None] = lambda pct: None,
-             open_url=urllib.request.urlopen) -> Path:
-    """Fetch the new version's setup, and make sure it's the file GitHub has."""
+             open_url=urllib.request.urlopen, clock: Callable[[], float] = time.monotonic) -> Path:
+    """Fetch the new version's setup, and make sure it's the file GitHub has.
+
+    One connection can crawl on a fast line (30 KB a second on 500 Mbps, Dec 2026) or break
+    off: then it goes on from there over a new one. The last one may take as long as it needs.
+    """
     path = Path(tempfile.mkdtemp(prefix="HoneywiseMacro-")) / SETUP
-    seen, got, told = hashlib.sha256(), 0, -1
-    request = urllib.request.Request(info.setup, headers={"User-Agent": "HoneywiseMacro-updater"})
-    with open_url(request, timeout=60) as resp, path.open("wb") as out:
-        size = int(resp.headers.get("Content-Length") or 0)
-        while block := resp.read(1 << 18):
+    try:
+        with path.open("wb") as out:
+            for left in reversed(range(CONNECTIONS)):
+                try:
+                    if _fetch(info.setup, out, progress, open_url, clock, bool(left)):
+                        break
+                    why = "it was slow"
+                except urllib.error.HTTPError:
+                    raise
+                except (OSError, http.client.HTTPException) as exc:
+                    if not left or not out.tell():      # no internet at all: say so at once
+                        raise
+                    why = str(exc) or type(exc).__name__
+                log.info("Downloading the update over a new connection from %d bytes on: %s",
+                         out.tell(), why)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != info.sha256:
+            raise OSError("The download was damaged. Please try again.")
+    except BaseException:
+        shutil.rmtree(path.parent, ignore_errors=True)
+        raise
+    return path
+
+
+def _fetch(url: str, out, progress, open_url, clock, may_stop: bool) -> bool:
+    """Add what ``out`` doesn't have yet. False if it stopped because it's slow."""
+    got = out.tell()
+    headers = {"User-Agent": "HoneywiseMacro-updater"}
+    if got:
+        headers["Range"] = f"bytes={got}-"
+    with open_url(urllib.request.Request(url, headers=headers), timeout=20) as resp:
+        if got and resp.status != 206:      # it sends all of it again
+            out.seek(0)
+            out.truncate()
+            got = 0
+        size = got + int(resp.headers.get("Content-Length") or 0)
+        told, since, had = -1, clock(), got
+        while block := resp.read1(1 << 18):
             out.write(block)
-            seen.update(block)
             got += len(block)
             if size and got * 100 // size != told:
                 told = got * 100 // size
                 progress(told)
-    if seen.hexdigest() != info.sha256:
-        shutil.rmtree(path.parent, ignore_errors=True)
-        raise OSError("The download was damaged. Please try again.")
-    return path
+            if (passed := clock() - since) >= LOOK:
+                if may_stop and got < size and got - had < SLOW * passed:
+                    return False
+                since, had = clock(), got
+    if got < size:
+        raise ConnectionError("The connection broke off")
+    return True
 
 
 def run_setup(path: Path) -> None:

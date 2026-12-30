@@ -65,6 +65,14 @@ DROPS = {"honey": 30, "treat": 14, "other": 16, "blue boost": 8, "red boost": 6,
 BLUE_DROPS = {"honey": 14, "treat": 3, "other": 8, "blue boost": 30, "bomb": 15, "focus": 6, "inspire": 3,
               "token link": 3, "haste": 1.5, "baby love": 1.5, "melody": 1, "bear morph": 0.5}
 
+# ... and what may drop on a red and on a mixed one, by the bees such hives have (wiki, Ability
+# Tokens): guesses, since we have no film of either. "other" is Inferno, Flame Fuel, Red Pulse and
+# so on. Good for telling whether anything breaks, not for what earns most.
+RED_DROPS = {"honey": 18, "treat": 5, "other": 22, "red boost": 22, "target practice": 7, "focus": 8, "haste": 6,
+             "bomb": 8, "token link": 4, "melody": 2, "inspire": 1, "baby love": 1}
+MIXED_DROPS = {"honey": 24, "treat": 9, "other": 14, "blue boost": 12, "red boost": 12, "bomb": 9, "focus": 5,
+               "haste": 5, "token link": 3, "inflate balloons": 2, "inspire": 2, "melody": 2, "baby love": 1}
+
 
 @dataclass
 class World:
@@ -114,7 +122,7 @@ class World:
     ring_throw: float = 14.0        # studs from us to the middle of the three (std dev each way)
     ring_apart: float = 9.0         # studs of the rings from that middle (std dev each way)
     ring_hidden: float = 0.0        # share of the time bees, light and numbers cover each ring
-    blue_hive: bool = False         # its tokens: BLUE_DROPS
+    hive: str = ""                  # its tokens: HIVE_DROPS, "" for the films of a white one
     balloons: int = 0               # blue ones over the field at a time, each for half a minute
     strays: float = 0.0             # orange rings a minute that aren't ours: nothing comes of them
     # Blooms as in the pictures of Dec 21-23; how petals and lobs fly is mostly a guess (training/air.py).
@@ -148,9 +156,22 @@ class World:
     def blue(cls, **changes) -> "World":
         """The same with andrew's blue hive (since Dec 25): no Precise Bee's
         rings, but a field full of balloons."""
-        return cls.filmed(**{"precise": False, "blue_hive": True, "tokens_per_minute": 120.0, "flashes": 400.0,
+        return cls.filmed(**{"precise": False, "hive": "blue", "tokens_per_minute": 120.0, "flashes": 400.0,
                              "balloons": 10, "blooms": 6.0, "bees": 5, "bee_share": 0.2} | changes)
 
+    @classmethod
+    def red(cls, **changes) -> "World":
+        """A guess at a red hive: the white one's films (it had Precise Bees too) with its tokens."""
+        return cls.filmed(**{"hive": "red"} | changes)
+
+    @classmethod
+    def mixed(cls, **changes) -> "World":
+        """... and at a mixed one: a few balloons, and no Precise Bee."""
+        return cls.filmed(**{"precise": False, "hive": "mixed", "tokens_per_minute": 120.0,
+                             "balloons": 3} | changes)
+
+
+HIVE_DROPS = {"blue": BLUE_DROPS, "red": RED_DROPS, "mixed": MIXED_DROPS}
 
 # What the finder takes those for, by weight (the same films).
 FLASHES = {"generic": 54, "honey": 31, "treat": 5, "target practice": 4, "bomb": 4, "focus": 4, "red boost": 3,
@@ -285,6 +306,8 @@ class PretendField(TokenDetector):
         # The true position is measured from the field's middle; the macro
         # counts from wherever it arrived, which is where the saturator is.
         self.trip = None                # the gather task's own notes on the trip
+        self.saturators: list[tuple[float, float]] = []     # where one was put down, in order
+        self.bare = False               # none was where we landed (only the pictures of land.py show this)
         self.home = (rng.uniform(-e, e), rng.uniform(-e, e))
         self.x, self.z = self.home
         self.own_speed = 1 + rng.uniform(-world.speed_error, world.speed_error)
@@ -414,7 +437,7 @@ class PretendField(TokenDetector):
                                           else 4.0 if life < (low + high) / 2 else 12.0)
                 self.drops.append(_Drop(x, z, kind, self.t, self.t + life))
 
-        flashes = BLUE_FLASHES if world.blue_hive else FLASHES
+        flashes = BLUE_FLASHES if world.hive == "blue" else FLASHES
         while world.flashes and self.t >= self.next_flash:
             self.next_flash += self.noise.expovariate(world.flashes / 60)
             self.flashes = [f for f in self.flashes if f[3] > self.t]
@@ -677,6 +700,8 @@ class _SimInput(FakeInput):
         self.world.pressed(key, down)
         if down:
             self.world.turned(key)
+            if key == str(self.world.cfg.gather.sprinkler_slot):
+                self.world.saturators.append((self.world.x, self.world.z))
 
 
 def _slot(name: str, minutes: float) -> FieldSlot:
@@ -712,7 +737,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
     cfg.convert.max_backpack = 100
     cfg.convert.max_minutes = 0
     cfg.hotbar = []
+    walk = [f.walk for f in cfg.gather.fields][:1]
     cfg.gather.fields = [_slot(name, minutes)]
+    if walk:
+        cfg.gather.fields[0].walk = walk[0]     # a fixed pattern, if that's what is tried
     world = world or World()
     if world.land:
         from .land import LandField
@@ -754,7 +782,10 @@ def run_trip(name: str, cfg: Config | None = None, world: World | None = None,
             game.quests = {"bucko_bee": Quest("bucko_bee", "petals" if petals else "tokens", [
                 Objective("petals", world.quest.split()[0], tokens=world.quest) if petals
                 else Objective("collect", "any", tokens=world.quest)])}
-        game.go_to_field = lambda *_a, **_k: True
+        def go(_name, sprinklers=False, **_k):
+            pretend.bare = not sprinklers
+            return True
+        game.go_to_field = go
         game.place_sprinklers = lambda *_a, **_k: None
         game.return_to_hive = go_home
         game.convert = lambda *_a, **_k: None

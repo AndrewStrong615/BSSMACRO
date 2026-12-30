@@ -132,7 +132,8 @@ again. Merge it with a merge commit, so that `test` and `main` keep the same his
 
 People who installed Honeywise Macro with the setup get **releases**, not every change on `main`:
 
-1. Raise `__version__` in `bssmacro/__init__.py` and get it into `main` like any other change.
+1. Raise `__version__` in `bssmacro/__init__.py`, write what's new for players in `CHANGES.md`
+   (it goes on the releases page), and get both into `main` like any other change.
 2. The `package` workflow builds the setup, tries it on Windows and puts it in a **draft** release.
    Until that is published, every merge into `main` renews the draft.
 3. Publish the draft on the releases page, when andrew says so. From then on it's the download on

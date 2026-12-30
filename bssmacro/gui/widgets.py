@@ -252,13 +252,13 @@ class Button(Press):
             self.update()
 
     def _fonts(self):
-        return T.font(12 if self.small else 13, 600), T.font(11, 600)
+        return T.font(14 if self.small else 15, 600), T.font(13, 600)
 
     def _parts(self) -> list[tuple[str, float]]:
         body, cap = self._fonts()
         parts = []
         if self.icon_name:
-            parts.append(("icon", 15 if self.small else 16))
+            parts.append(("icon", 17 if self.small else 18))
         if self.text():
             parts.append(("text", QFontMetrics(body).horizontalAdvance(self.text()) + 1))
         if self.key:
@@ -267,10 +267,10 @@ class Button(Press):
 
     def sizeHint(self) -> QSize:
         parts = self._parts()
-        h = 28 if self.small else 36
+        h = 36 if self.small else 42
         if [k for k, _ in parts] == ["icon"]:
             return QSize(h, h)
-        pad = 10 if self.small else 14
+        pad = 13 if self.small else 16
         return QSize(int(sum(w for _, w in parts) + 8 * (len(parts) - 1) + 2 * pad), h)
 
     def paintEvent(self, _event) -> None:
@@ -303,7 +303,7 @@ class Button(Press):
                 p.drawText(QRectF(x, 0, w + 2, self.height()), Qt.AlignmentFlag.AlignVCenter,
                            self.text())
             else:
-                box = QRectF(x, self.height() / 2 - 9, w, 18)
+                box = QRectF(x, self.height() / 2 - 11, w, 22)
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(T.color(ink, 0.14))
                 p.drawRoundedRect(box, 5, 5)
@@ -324,7 +324,7 @@ class Toggle(Press):
         self.setCheckable(True)
         self.setChecked(bool(value))
         self.setAccessibleName(name)
-        self.setFixedSize(40, 24)
+        self.setFixedSize(48, 28)
         self.knob = Glide(self, float(bool(value)))
         self.toggled.connect(lambda on: self.knob.to(float(on)))
         self.clicked.connect(self.changed)
@@ -334,17 +334,17 @@ class Toggle(Press):
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, _painter(self), self.knob.at
-        r = QRectF(1, 1, 38, 22)
+        r = QRectF(1, 1, 46, 26)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(T.mix(T.mix(c.off, c.muted, 0.35 * self.hover.at), c.honey, t))
-        p.drawRoundedRect(r, 11, 11)
+        p.drawRoundedRect(r, 13, 13)
         stretch = 3 if self.isDown() else 0
-        x = 4 + t * (16 - stretch)
+        x = 4 + t * (20 - stretch)
         p.setBrush(T.color(c.shadow, 0.18))
-        p.drawRoundedRect(QRectF(x, 5, 16 + stretch, 16), 8, 8)
+        p.drawRoundedRect(QRectF(x, 5, 20 + stretch, 20), 10, 10)
         p.setBrush(T.mix(c.knob, "#FFFFFF", t))
-        p.drawRoundedRect(QRectF(x, 4, 16 + stretch, 16), 8, 8)
-        _focus_ring(p, self, 12)
+        p.drawRoundedRect(QRectF(x, 4, 20 + stretch, 20), 10, 10)
+        _focus_ring(p, self, 14)
 
 
 class Segmented(QWidget):
@@ -379,7 +379,7 @@ class Segmented(QWidget):
         return next((i for i, (v, _) in enumerate(self.options) if v == self._value), 0)
 
     def _widths(self) -> list[int]:
-        m = QFontMetrics(T.font(13, 600))
+        m = QFontMetrics(T.font(15, 600))
         return [m.horizontalAdvance(t) + 26 + (14 if v in self.dots else 0)
                 for v, t in self.options]
 
@@ -388,7 +388,7 @@ class Segmented(QWidget):
         return 3 + sum(w[:i]), w[i]
 
     def sizeHint(self) -> QSize:
-        return QSize(sum(self._widths()) + 6, 34)
+        return QSize(sum(self._widths()) + 6, 40)
 
     def _pick(self, i: int) -> None:
         if 0 <= i < len(self.options) and self.options[i][0] != self._value:
@@ -434,18 +434,18 @@ class Segmented(QWidget):
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
         p.setPen(QPen(QColor(c.edge), 1))
         p.setBrush(QColor(c.hover if T.name == "dark" else c.card))
-        p.drawRoundedRect(QRectF(self.x_at.at + 0.5, 3.5, self.w_at.at - 1, 27), 7, 7)
-        p.setFont(T.font(13, 600))
+        p.drawRoundedRect(QRectF(self.x_at.at + 0.5, 3.5, self.w_at.at - 1, 33), 7, 7)
+        p.setFont(T.font(15, 600))
         for i, (v, text) in enumerate(self.options):
             x, w = self._cell(i)
             on = v == self._value
             if v in self.dots:
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(T.color(self.dots[v], 1 if on else 0.6))
-                p.drawEllipse(QPointF(x + 15, 17), 4, 4)
+                p.drawEllipse(QPointF(x + 15, 20), 4, 4)
                 x, w = x + 14, w - 14
             p.setPen(QColor(c.text if on or i == self._hot else c.muted))
-            p.drawText(QRectF(x, 0, w, 34), Qt.AlignmentFlag.AlignCenter, text)
+            p.drawText(QRectF(x, 0, w, 40), Qt.AlignmentFlag.AlignCenter, text)
         _focus_ring(p, self, 9)
 
 
@@ -473,7 +473,7 @@ class Tile(Press):
     set_value = QAbstractButton.setChecked
 
     def sizeHint(self) -> QSize:
-        return QSize(200, 54 if self.tall else 48 if self.art else 44)
+        return QSize(200, 62 if self.tall else 56 if self.art else 50)
 
     def paintEvent(self, _event) -> None:
         c, p, t = T.C, _painter(self), self.lit.at
@@ -484,9 +484,9 @@ class Tile(Press):
         p.drawRoundedRect(r, 10, 10)
         x = 12.0
         if self.art:
-            size = 34
+            size = 38
             scenery.draw_item(p, self.art, QRectF(8, (self.height() - size) / 2, size, size))
-            x = 51
+            x = 55
         # The tick, in a cell of honeycomb
         cx, cy = self.width() - 21, self.height() / 2
         p.setPen(QPen(T.mix(c.edge, c.honey, t), 1.5))
@@ -497,17 +497,17 @@ class Tile(Press):
             T.draw_icon(p, "check", QRectF(cx - 6, cy - 6, 12, 12), QColor(c.on_honey), 3.4)
             p.setOpacity(1)
         room = self.width() - x - 38
-        f = T.font(13, 500)
+        f = T.font(15, 500)
         text = QFontMetrics(f).elidedText(self.text(), Qt.TextElideMode.ElideRight, int(room))
         p.setFont(f)
         p.setPen(T.mix(c.soft, c.text, max(t, self.hover.at)))
-        up = -9 if self.note else 0
+        up = -10 if self.note else 0
         p.drawText(QRectF(x, up, room, self.height()), Qt.AlignmentFlag.AlignVCenter, text)
         if self.note:
-            f = T.font(12)
+            f = T.font(14)
             p.setFont(f)
             p.setPen(QColor(c.muted))
-            p.drawText(QRectF(x, 9, room, self.height()), Qt.AlignmentFlag.AlignVCenter,
+            p.drawText(QRectF(x, 11, room, self.height()), Qt.AlignmentFlag.AlignVCenter,
                        QFontMetrics(f).elidedText(self.note, Qt.TextElideMode.ElideRight,
                                                   int(room)))
         _focus_ring(p, self, 10)
@@ -534,7 +534,7 @@ class Door(Press):
             self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(330, 52 if self.small else 78 if self.art else 70)
+        return QSize(330, 60 if self.small else 84 if self.art else 78)
 
     def paintEvent(self, _event) -> None:
         c, p, h = T.C, _painter(self), self.height()
@@ -544,7 +544,7 @@ class Door(Press):
         p.setBrush(T.color(c.hover, 0.6 * self.hover.at) if self.small
                    else T.mix(c.card, c.hover, 0.6 * self.hover.at))
         p.drawRoundedRect(box, 11, 11)
-        side = 34 if self.small else 52 if self.art else 40
+        side = 40 if self.small else 56 if self.art else 42
         x = 6 if self.small else 14
         cell = QRectF(x, (h - side) / 2, side, side)
         p.setPen(Qt.PenStyle.NoPen)
@@ -558,17 +558,17 @@ class Door(Press):
                         QColor(c.accent if self.on else c.muted), 1.9)
         left = x + side + 13
         room = int(self.width() - left - 40)
-        for text, f, up, ink in ((self.text(), T.font(13, 600), -9, c.text),
-                                 (self.note, T.font(12), 10, c.accent if self.on else c.muted)):
+        for text, f, up, ink in ((self.text(), T.font(15, 600), -11, c.text),
+                                 (self.note, T.font(14), 12, c.accent if self.on else c.muted)):
             p.setFont(f)
             p.setPen(QColor(ink))
             p.drawText(QRectF(left, up, room, h), Qt.AlignmentFlag.AlignVCenter,
                        QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight, room))
         if self.tag:
-            f, after = T.font(11, 600), QFontMetrics(T.font(13, 600)).horizontalAdvance(self.text())
+            f, after = T.font(12, 600), QFontMetrics(T.font(15, 600)).horizontalAdvance(self.text())
             wide = QFontMetrics(f).horizontalAdvance(self.tag) + 14
             if after + 8 + wide <= room:            # else the tooltip has it
-                pill = QRectF(left + after + 8, h / 2 - 9 - 8.5, wide, 17)
+                pill = QRectF(left + after + 8, h / 2 - 11 - 9.5, wide, 19)
                 p.setFont(f)
                 p.setPen(QPen(QColor(c.warn), 1))
                 p.setBrush(Qt.BrushStyle.NoBrush)
@@ -648,7 +648,7 @@ class Slider(QWidget):
         self.update()
 
     def sizeHint(self) -> QSize:
-        return QSize(240, 46)
+        return QSize(240, 52)
 
     def _go(self, value: float) -> None:
         value = min(self.high, max(self.low, value))
@@ -701,15 +701,15 @@ class Slider(QWidget):
     def paintEvent(self, _event) -> None:
         c, p = T.C, _painter(self)
         fill = self.fill or c.honey
-        p.setFont(T.font(13))
+        p.setFont(T.font(15))
         p.setPen(QColor(c.soft))
-        p.drawText(QRectF(0, 0, self.width(), 20), Qt.AlignmentFlag.AlignLeft
+        p.drawText(QRectF(0, 0, self.width(), 24), Qt.AlignmentFlag.AlignLeft
                    | Qt.AlignmentFlag.AlignVCenter, self.text_)
-        p.setFont(T.font(13, 600))
+        p.setFont(T.font(15, 600))
         p.setPen(QColor(c.text))
-        p.drawText(QRectF(0, 0, self.width(), 20), Qt.AlignmentFlag.AlignRight
+        p.drawText(QRectF(0, 0, self.width(), 24), Qt.AlignmentFlag.AlignRight
                    | Qt.AlignmentFlag.AlignVCenter, self.fmt(self._value))
-        y, w = 34.0, self.width() - 16
+        y, w = 39.0, self.width() - 16
         x = 8 + w * (self._value - self.low) / max(1e-9, self.high - self.low)
         x = min(8 + w, max(8, x))
         p.setPen(Qt.PenStyle.NoPen)
@@ -726,7 +726,7 @@ class Slider(QWidget):
             p.drawEllipse(QPointF(x, y), 12, 12)
         p.setBrush(QColor(c.card))
         p.setPen(QPen(QColor(fill), 3))
-        p.drawEllipse(QPointF(x, y), 6.5, 6.5)
+        p.drawEllipse(QPointF(x, y), 8, 8)
         _focus_ring(p, self, 6)
 
 
@@ -742,7 +742,7 @@ class Entry(QLineEdit):
         if secret:
             self.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
         if unit:
-            room = QFontMetrics(T.font(12)).horizontalAdvance(unit) + 8
+            room = QFontMetrics(T.font(14)).horizontalAdvance(unit) + 8
             self.setTextMargins(0, 0, room, 0)
 
     def value(self) -> str:
@@ -773,7 +773,7 @@ class Entry(QLineEdit):
         super().paintEvent(event)
         if self.unit:
             p = QPainter(self)
-            p.setFont(T.font(12))
+            p.setFont(T.font(14))
             p.setPen(QColor(T.C.muted))
             p.drawText(self.rect().adjusted(0, 0, -11, 0), Qt.AlignmentFlag.AlignRight
                        | Qt.AlignmentFlag.AlignVCenter, self.unit)
@@ -787,7 +787,7 @@ class Select(Press):
     def __init__(self, value: str, options: Sequence[tuple[str, str]], width: int = 190):
         super().__init__()
         self.options, self._value = list(options), str(value)
-        self.setFixedSize(width, 34)
+        self.setFixedSize(width, 40)
         self.clicked.connect(self._open)
 
     def value(self) -> str:
@@ -818,13 +818,13 @@ class Select(Press):
         p.setBrush(QColor(c.panel))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
         text = next((t for v, t in self.options if v == self._value), self._value)
-        f = T.font(13)
+        f = T.font(15)
         p.setFont(f)
         p.setPen(QColor(c.text))
         p.drawText(self.rect().adjusted(11, 0, -30, 0), Qt.AlignmentFlag.AlignVCenter,
                    QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight,
                                               self.width() - 42))
-        T.draw_icon(p, "chevron-down", QRectF(self.width() - 26, 10, 14, 14), QColor(c.muted), 2)
+        T.draw_icon(p, "chevron-down", QRectF(self.width() - 28, 12, 16, 16), QColor(c.muted), 2)
         _focus_ring(p, self, 8)
 
 
@@ -850,7 +850,7 @@ class Chips(QWidget):
         for t in self.tiles.values():
             t.changed.connect(lambda _on: self.changed.emit(self.value()))
         longest = max(map(len, self.options), default=0)
-        column(self, TileGrid(self.tiles.values(), 150 if longest <= 20 else 240))
+        column(self, TileGrid(self.tiles.values(), 165 if longest <= 14 else 210 if longest <= 20 else 270))
 
     def value(self) -> list[str]:
         return [o for o, t in self.tiles.items() if t.value()]
@@ -868,10 +868,10 @@ class KeyPicker(Press):
 
     changed = Signal(str)
 
-    def __init__(self, value: str):
+    def __init__(self, value: str, optional: bool = False):
         super().__init__()
-        self._value, self.listening = str(value), False
-        self.setFixedSize(130, 34)
+        self._value, self.listening, self.optional = str(value), False, optional
+        self.setFixedSize(140, 40)
         self.clicked.connect(self._listen)
 
     def value(self) -> str:
@@ -891,7 +891,9 @@ class KeyPicker(Press):
             name = QKeySequence(key).toString().lower()
         if key == Qt.Key.Key_Escape or name:
             self.listening = False
-            if name and name != self._value:
+            if not name and self.optional:
+                name = ""                   # Esc takes the key away
+            if name is not None and name != self._value:
                 self._value = name
                 self.changed.emit(name)
             self.update()
@@ -906,10 +908,11 @@ class KeyPicker(Press):
         p.setPen(QPen(QColor(c.honey) if on else T.mix(c.edge, c.muted, self.hover.at), 1))
         p.setBrush(QColor(c.tint if on else c.raised))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
-        p.setFont(T.font(13, 600))
+        p.setFont(T.font(15, 600))
         p.setPen(QColor(c.accent if on else c.text))
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                   "Press a key…" if on else self._value.replace("_", " ").upper())
+                   ("Esc for none" if self.optional else "Press a key…") if on
+                   else self._value.replace("_", " ").upper() or "None")
         _focus_ring(p, self, 8)
 
 
@@ -1106,26 +1109,28 @@ class _FoldHead(Press):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def sizeHint(self) -> QSize:
-        return QSize(200, 40)
+        return QSize(200, 52)
 
     def paintEvent(self, _event) -> None:
         c, p = T.C, _painter(self)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.color(c.hover, 0.6 * self.hover.at))
-        p.drawRoundedRect(QRectF(self.rect()), 9, 9)
+        p.setPen(QPen(T.mix(c.line, c.edge, self.hover.at), 1))
+        p.setBrush(T.mix(c.card, c.hover, 0.6 * self.hover.at))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 11, 11)
         p.save()
-        p.translate(18, 20)
+        p.translate(24, 26)
         p.rotate(90 * self.turn.at)
         T.draw_icon(p, "chevron-right", QRectF(-8, -8, 16, 16), QColor(c.muted), 2.2)
         p.restore()
-        f = T.font(14, 600)
+        f = T.font(16, 600)
         p.setFont(f)
         p.setPen(QColor(c.text))
-        p.drawText(QRectF(34, 0, self.width(), 40), Qt.AlignmentFlag.AlignVCenter, self.text())
-        p.setFont(T.font(12))
+        p.drawText(QRectF(44, 0, self.width(), self.height()), Qt.AlignmentFlag.AlignVCenter, self.text())
+        f, x = T.font(14), 44 + QFontMetrics(f).horizontalAdvance(self.text()) + 14
+        room = self.width() - x - 14
+        p.setFont(f)
         p.setPen(QColor(c.muted))
-        x = 34 + QFontMetrics(f).horizontalAdvance(self.text()) + 12
-        p.drawText(QRectF(x, 1, self.width() - x, 40), Qt.AlignmentFlag.AlignVCenter, self.note)
+        p.drawText(QRectF(x, 1, room, self.height()), Qt.AlignmentFlag.AlignVCenter,
+                   QFontMetrics(f).elidedText(self.note, Qt.TextElideMode.ElideRight, int(room)))
         _focus_ring(p, self, 9)
 
 
@@ -1218,7 +1223,8 @@ class Toast(QWidget):
         self.timer.timeout.connect(lambda: self.slide.to(0))
         self.hide()
 
-    def put(self, text: str, button: Button | None = None, stay: bool = False) -> None:
+    def put(self, text: str, button: Button | None = None, stay: bool = False,
+            ms: int = 2600) -> None:
         if self.button is not None:
             self.button.deleteLater()
         self.button = button
@@ -1226,14 +1232,14 @@ class Toast(QWidget):
         if button:
             self.box.addWidget(button)
         self.box.setContentsMargins(16, 0, 7 if button else 16, 0)
-        self.resize(self.box.sizeHint().width(), 48)
+        self.resize(self.box.sizeHint().width(), 52)
         self.show()
         self.raise_()
         self.slide.to(1)
         self._place()
         self.timer.stop()
         if not stay:
-            self.timer.start(2600)
+            self.timer.start(ms)
 
     def away(self) -> None:
         self.timer.stop()
@@ -1261,7 +1267,7 @@ class Dialog(QDialog):
         top = parent.window()
         self.setGeometry(top.geometry())
         self.card = frame()
-        self.card.setFixedWidth(420)
+        self.card.setFixedWidth(460)
         self.inside = column(self.card, label(title, "h1", wrap=True), margins=(24, 22, 24, 20),
                              gap=10)
         if text:
@@ -1297,7 +1303,7 @@ class NameDialog(Dialog):
                  check: Callable[[str], object]):
         super().__init__(parent, title, yes=yes, no="Cancel")
         self.check = check
-        self.entry, self.wrong = Entry(name, 372), label("", "small", wrap=True)
+        self.entry, self.wrong = Entry(name, 412), label("", "small", wrap=True)
         self.entry.setAccessibleName("Name")
         self.entry.selectAll()
         self.entry.returnPressed.connect(self.accept)

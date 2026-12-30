@@ -49,6 +49,7 @@ from .state import State
 from .stats import Stats
 from .tasks.fieldboost import FieldBoost
 from .tasks.system import use_due_items
+from .team import Team, same_link
 from .webhook import Webhook
 
 log = logging.getLogger(__name__)
@@ -170,12 +171,18 @@ class Game:
         self.at_hive = False
         self.current_field: str | None = None
         self.last_convert = self.last_balloon = self.control.now()
+        self.makes_balloons = False         # an Inflate Balloons token showed: see tasks/roam.py
         self._honey: tuple[int, float] | None = None   # honey at the last visit, and when
         self._honey_seen: list[int] = []    # honey read while the balloon converted
         # Set by the scheduler: returns True when a higher-priority task
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
         self.field_boost = FieldBoost(self)
+        self.team = Team(self.cfg)      # the player's other accounts (the engine has the real one)
+        self.team.game = self
+        self._instance: str | None = None       # the public server we joined by its id
+        self._public = False                    # we asked for any public one
+        self._roblox_log = RobloxLog()
         self.better_walkspeed: float | None = None  # fits the walks better than the setting; see _doubt_walkspeed
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
@@ -1053,15 +1060,23 @@ class Game:
             return
         # Several sprinklers: a small square around the center, jumping to
         # place each one so they do not stack on the same spot.
-        spacing = 6.0
-        offsets = [(-1, -1), (1, -1), (1, 1), (-1, 1)][:count]
-        for ox, oz in offsets:
-            self.mover.walk_to(ox * spacing / 2, oz * spacing / 2)
-            self.mover.jump()
-            self.control.sleep(0.15)
-            self.inp.press(key)
+        for x, z in self.sprinkler_spots():
+            self.mover.walk_to(x, z)
+            self.put_sprinkler()
             self.control.sleep(0.4)
         self.mover.walk_to(0, 0)
+
+    def sprinkler_spots(self) -> list[tuple[float, float]]:
+        """Where each of yours goes, in studs from the middle of them."""
+        return constants.sprinkler_spots(self.cfg.gather.sprinkler, self.cfg.gather.sprinkler_spacing)
+
+    def put_sprinkler(self) -> None:
+        """One, right here. In a jump if there are several: they can stand closer then."""
+        g = self.cfg.gather
+        if constants.SPRINKLER_COUNTS.get(g.sprinkler, 0) > 1:
+            self.mover.jump()
+            self.control.sleep(0.15)
+        self.inp.press(str(g.sprinkler_slot))
 
     # -------------------------------------------------------- converting
     def convert(self, balloon: bool = True, longest: float | None = None) -> None:
@@ -1255,12 +1270,33 @@ class Game:
             log.warning("The private server didn't let us in %d or more times in a row: joining a "
                         "public one.", self.PRIVATE_TRIES)
             code = None
+        self._instance, self._public = instance_id, not (instance_id or code)
         if instance_id:
             return (f"roblox://experiences/start?placeId={constants.PLACE_ID}"
                     f"&gameInstanceId={instance_id}")
         if code:
             return f"roblox://placeID={constants.PLACE_ID}&linkCode={code}"
         return f"roblox://placeID={constants.PLACE_ID}"
+
+    def private_code(self) -> str | None:
+        return private_link_code(self.cfg.reconnect.private_server_link)
+
+    def server(self) -> dict | None:
+        """The server we're on, as a card says it (team.py): a public one by its id; the
+        private one, which nobody gets into by that, by what stands for its link."""
+        if self._instance:
+            return {"id": self._instance}
+        code = self.private_code()
+        if code and not self._public:
+            return {"link": same_link(code)}
+        found = self._roblox_log.server()
+        return {"id": found} if found else None
+
+    def boost(self) -> tuple[str | None, float]:
+        """The field that's boosted, if we know of one, and for how many seconds."""
+        left = self.boost_until - self.control.now()
+        return (self.boosted_field, left) if self.boosted_field and left > 0 \
+            else self.field_boost.left()
 
     def rejoin(self, instance_id: str | None = None, load_seconds: float = 35) -> bool:
         """Close Roblox, join again, wait for the game, and claim a hive.
@@ -1617,6 +1653,41 @@ def roblox_command(url: str) -> list[str] | None:
     if not any("%1" in part for part in parts):
         parts.append("%1")
     return [part.replace("%1", url) for part in parts]
+
+
+class RobloxLog:
+    """Which server Roblox says it joined last, in the log it writes. Bloxstrap goes by the
+    same line."""
+
+    EVERY = 10.0                    # s between looks
+    JOINED = re.compile(rb"! Joining game '([0-9a-f\-]{36})'")
+
+    def __init__(self, folder: Path | None = None):
+        self.folder = folder or (
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Roblox" / "logs" if sys.platform == "win32"
+            else Path.home() / "Library" / "Logs" / "Roblox")
+        self._looked, self._found = float("-inf"), None
+        self._file, self._read = None, 0
+
+    def server(self) -> str | None:
+        if time.monotonic() - self._looked >= self.EVERY:
+            self._looked = time.monotonic()
+            try:
+                self._look()
+            except (OSError, ValueError) as exc:    # none written yet, or it's just being changed
+                log.debug("Couldn't read Roblox's log: %s", exc)
+        return self._found
+
+    def _look(self) -> None:
+        newest = max(self.folder.glob("*.log"), key=lambda p: p.stat().st_mtime)
+        if newest != self._file:
+            self._file, self._read, self._found = newest, 0, None
+        with newest.open("rb") as f:
+            f.seek(max(0, self._read - 100))        # the line may have been half written
+            text = f.read()
+            self._read = f.tell()
+        if joined := self.JOINED.findall(text):
+            self._found = joined[-1].decode()
 
 
 def private_link_code(link: str) -> str | None:

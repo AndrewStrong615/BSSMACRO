@@ -16,6 +16,8 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import yaml
 
+from . import constants
+from .core.scripts import POSITIONS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
 
@@ -28,11 +30,16 @@ _HOME = Path(os.environ.get("LOCALAPPDATA") or Path.home())
 DATA_DIR = _HOME / "Honeywise Macro" if APP else ROOT / "data"
 PRESET_DIR = DATA_DIR / "presets"
 ROUTE_DIR = DATA_DIR / "routes"
+PATTERN_DIR = DATA_DIR / "patterns"      # the player's own gathering patterns (core/scripts.py)
 TEMPLATE_DIR = DATA_DIR / "templates"
 STATE_FILE = DATA_DIR / "state.json"
 
 
 AI_STYLES = ("smart", "hop")
+RELAY_MODES = ("off", "host", "join", "website")
+HOP_ROLES = ("alone", "main", "searcher")
+TEAM_ROLES = ("main", "helper")
+ROBO_ORDERS = ("hard first", "easy first", "by hand")
 STICKER_STACK = ("off", "stickers", "tickets", "both")
 # When a hotbar item is used: Revolution Macro's five moments, and whenever it's due.
 HOTBAR_WHEN = ("in a field", "bag full", "making honey", "going home", "travelling", "any time")
@@ -77,8 +84,17 @@ NECTAR_PRESETS: dict[str, tuple[dict[str, int], tuple[str, ...]]] = {
 # one ends a trip first. On a white hive (Pineapple, live, Dec 24) leaving at 80
 # made more honey than staying with a full bag. Blue ones fill balloons too:
 # Natro has 95% and 10 minutes for Pine Tree, Revolution's blue setup 98 and 10.
-BAG_LIMIT = {"blue": 95}
+# Red ones turn pollen into honey on the field: Revolution's red setup has 95 and 10.
+BAG_LIMIT = {"blue": 95, "red": 95}
 OTHER_BAG_LIMIT = 80
+
+# Where a hive of that colour gathers, the best first: the one that's open to it is
+# picked if it gathers in none of its own colour yet. The first ones are Revolution's
+# (docs, Set up AI Gather, Dec 2026); Rose and Strawberry come next in red hive
+# guides. White and mixed hives have no such list, so theirs stay as they are.
+HOME_FIELDS = {"blue": ("pine tree", "bamboo", "blue flower"),
+               "red": ("pepper", "rose", "strawberry", "mushroom")}
+HOME_MINUTES = 10.0
 
 
 def nectar_goals(hive: str) -> list["NectarGoal"]:
@@ -86,15 +102,32 @@ def nectar_goals(hive: str) -> list["NectarGoal"]:
 
 
 @dataclass
+class PatternCard:
+    """A fixed pattern to walk in a field instead of the AI's own way, and how to lay it
+    out. Everything but ``name`` starts as the pattern itself wants it."""
+
+    name: str = ""                  # a pattern's file, without .lua ("" = the AI gathers)
+    length: float = 0.0             # how long its lanes are, or its size (0 = the pattern's own)
+    width: float = 0.0              # how many lanes, or how far across (0 = the pattern's own)
+    repetitions: int = 0            # how often it goes round (0 = the pattern's own)
+    position: str = ""              # the part of the field it's for ("" = the pattern's own)
+    distance: float = -1.0          # studs off the side or corner of that part (-1 = the pattern's own)
+    rotation: int = 0               # turned to the right, in steps of 45 degrees
+    flip_sides: bool = False        # left for right
+    flip_ends: bool = False         # up for down
+
+
+@dataclass
 class FieldSlot:
-    """One field in the gather rotation. Gathering in it is always AI gather."""
+    """One field in the gather rotation. The AI gathers in it, unless it has a pattern."""
 
     name: str = "pine tree"
     style: str = ""                 # AI style for this field: smart or hop ("" = the AI tab's style)
-    gather_minutes: float = 15.0    # leave the field after this long
+    gather_minutes: float = 15.0    # leave the field after this long (0 = whenever the bag is full)
     max_backpack: int = 95          # leave the field at this backpack %
     return_method: str = "walk"     # "walk" (keeps pollen) or "reset" (loses it)
     turn_camera: int = 0            # camera turns ("," / ".") after arriving
+    walk: PatternCard = field(default_factory=PatternCard)      # a fixed pattern, if you want one
 
 
 @dataclass
@@ -103,6 +136,7 @@ class GatherSettings:
     rotate_fields: bool = True      # move to the next field after each trip
     sprinkler: str = "supreme"
     sprinkler_slot: int = 1
+    sprinkler_spacing: float = 6.0  # studs between them, if yours is one of which you place several
     use_dipper: bool = True         # hold left click while gathering
     stuck_timeout: int = 180        # leave if the backpack stops changing
     # Leave-the-field guard: if the pollen counter stops moving this many
@@ -146,13 +180,14 @@ class AIGatherSettings:
     blooms: bool = True
     lobs: bool = True
     # On a blue hive: gather near the balloons that float over the field. Most of
-    # its honey is pollen they took in from the flowers round them.
+    # its honey is pollen they took in from the flowers round them. On a mixed one
+    # too, half as much, once it has shown that it makes them.
     balloons: bool = True
     # Keep out of the Coconut Crab's reach. Off: live on Dec 22 it still killed
     # us in both trips, once without being seen at all.
     dodge_crab: bool = False
-    # There are no fixed gather patterns: in the field the macro always
-    # decides where to walk itself.
+    # In the field the macro decides where to walk itself, unless a field has
+    # a fixed pattern (FieldSlot.walk).
     # "hop": move like top boosters do in their videos (see
     # data/pro_footage/report.md): no lanes, short hops between tokens and
     # clusters, a look round every few seconds, some standing still, and a
@@ -301,7 +336,13 @@ class CollectSettings:
     memory_match: dict[str, bool] = field(default_factory=lambda: {
         "normal": False, "mega": False, "extreme": False,
     })
-    memory_skip: list[str] = field(default_factory=list)  # memory match prizes you don't want, like treats, oil
+    memory_first: list[str] = field(default_factory=lambda: [
+        "super smoothies", constants.MEMORY_OTHER])     # known pairs of these go before other pairs
+    memory_skip: list[str] = field(default_factory=list)  # prizes you don't want on any board, like treats, oil
+    memory_normal: list[str] = field(default_factory=list)      # the only prizes to go for there; empty = any
+    memory_mega: list[str] = field(default_factory=list)
+    memory_extreme: list[str] = field(default_factory=list)
+    memory_winter: list[str] = field(default_factory=list)
     # These use up your own items, so they do nothing until you fill them in.
     blender: list[BlenderSlot] = field(default_factory=list)
     wind_shrine: list[ShrineSlot] = field(default_factory=list)
@@ -413,6 +454,9 @@ class VicHopSettings:
     max_servers: int = 30           # servers to try, then back to everything else
     every_minutes: int = 60         # from the end of one hunt to the start of the next
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+    # With more than one account (team.py): searchers find the bee, the main one kills it.
+    role: str = "alone"             # alone, main or searcher
+    hop_meanwhile: bool = False     # the main account also hops by itself, instead of only when one is found
 
 
 @dataclass
@@ -422,6 +466,8 @@ class MondoHopSettings:
     enabled: bool = False
     loot_seconds: int = 30          # how long to collect what he drops, 15 to 60
     hop_timeout_seconds: int = 45   # try another server if one hasn't loaded by then
+    # With more than one account: searchers begin the fights, the main one joins them and loots.
+    role: str = "alone"             # alone, main or searcher
 
 
 @dataclass
@@ -433,6 +479,49 @@ class ServerHopSettings:
     join_empty: bool = False        # the emptiest servers first
     max_hops: int = 0               # pause after this many servers by day (0 = no limit)
     hop_timeout_seconds: int = 45
+
+
+@dataclass
+class RelaySettings:
+    """How this account reaches the player's other ones (relay.py)."""
+
+    mode: str = "off"               # off, host, join or website
+    name: str = ""                  # what the others see this account as
+    code: str = ""                  # who has it is in
+    address: str = ""               # of the hosting account, to join it
+    site: str = ""                  # a website of your own to meet at
+    port: int = 8766
+
+
+@dataclass
+class TadSyncSettings:
+    """Helpers gather in the field that the main account has boosted."""
+
+    enabled: bool = False
+    role: str = "main"              # main or helper
+    reset_to_field: bool = False    # a helper leaves its field by a reset, which loses its bag
+    # The main account's Glitter, on fields that a booster picked. Its slot and the most a
+    # day are Auto Field Boost's.
+    glitter_extend: bool = False
+    glitter_fields: list[str] = field(default_factory=list)     # only these; empty = any
+    glitter_before: int = 70        # seconds before the boost is over
+    glitter_stay: bool = False      # don't leave the field while it's nearly time
+
+
+@dataclass
+class RoboBearSettings:
+    """Helpers gather in the fields of Robo Bear's quests, while you play the challenge."""
+
+    enabled: bool = False
+    role: str = "main"              # main or helper
+    order: str = "hard first"       # hard first, easy first or by hand
+    threshold: int = 80             # on to the next field once a quest is this far, in %
+    helpers_per_field: int = 2
+    any_field: str = "mushroom"     # for quests that take any pollen, or goo
+    white_field: str = "dandelion"
+    red_field: str = "mushroom"
+    blue_field: str = "blue flower"
+    reset_to_field: bool = True     # a helper leaves its field by a reset, which loses its bag
 
 
 @dataclass
@@ -480,6 +569,10 @@ class HotkeySettings:
     start: str = "f1"
     pause: str = "f2"
     stop: str = "f3"
+    # Send a helper account to the field picked as its next. Empty: no key.
+    helper_1: str = ""
+    helper_2: str = ""
+    helper_3: str = ""
 
 
 @dataclass
@@ -524,6 +617,9 @@ class Config:
     vichop: VicHopSettings = field(default_factory=VicHopSettings)
     mondo_hop: MondoHopSettings = field(default_factory=MondoHopSettings)
     server_hop: ServerHopSettings = field(default_factory=ServerHopSettings)
+    relay: RelaySettings = field(default_factory=RelaySettings)
+    tad_sync: TadSyncSettings = field(default_factory=TadSyncSettings)
+    robo_bear: RoboBearSettings = field(default_factory=RoboBearSettings)
     reconnect: ReconnectSettings = field(default_factory=ReconnectSettings)
     discord: DiscordSettings = field(default_factory=DiscordSettings)
     dashboard: DashboardSettings = field(default_factory=DashboardSettings)
@@ -533,9 +629,7 @@ class Config:
 
     def use_hive(self, colour: str) -> None:
         """Set everything that depends on the hive's colour. Fields are only
-        changed for a blue hive that gathers in no blue one: to Pine Tree."""
-        from . import constants
-
+        changed for a blue or red hive that gathers in none of its colour."""
         self.ai.hive_color = colour
         self.convert.max_backpack = BAG_LIMIT.get(colour, OTHER_BAG_LIMIT)
         if colour in NECTAR_PRESETS:
@@ -544,12 +638,14 @@ class Config:
             self.planters.allowed_fields = {f: f in allowed for f in FIELD_PLANTERS}
         if colour == "blue":
             self.convert.convert_balloon = True
-            if not any(constants.FIELDS.get(f.name, {}).get("color") == "blue"
+        if colour in HOME_FIELDS:
+            if not any(constants.FIELDS.get(f.name, {}).get("color") == colour
                        for f in self.gather.fields):
-                self.gather.fields[:] = [FieldSlot()]
+                self.gather.fields[:] = [FieldSlot(name=next(
+                    n for n in HOME_FIELDS[colour] if constants.is_open(n, self.character.hive_bees)))]
             for f in self.gather.fields:
-                if f.name == "pine tree":
-                    f.gather_minutes, f.max_backpack = 10.0, 95
+                if f.name == HOME_FIELDS[colour][0]:
+                    f.gather_minutes, f.max_backpack = HOME_MINUTES, BAG_LIMIT[colour]
 
     # ----------------------------------------------------------------- io
     def to_dict(self) -> dict[str, Any]:
@@ -577,8 +673,6 @@ class Config:
 
     def out_of_reach(self) -> list[str]:
         """What's switched on but needs more bees than the hive has. It's left out."""
-        from . import constants
-
         c = self.collect
         wanted = [("the Stump Snail", "stump", c.bosses.get("stump snail")),
                   ("the Coconut Crab", "coconut", c.bosses.get("coconut crab")),
@@ -589,10 +683,44 @@ class Config:
                 for what, field, on in wanted
                 if on and not constants.is_open(field, self.character.hive_bees)]
 
-    def validate(self) -> list[str]:
-        """Return human-readable problems; empty means the config is usable."""
+    def _team_problems(self) -> list[str]:
+        """What's wrong with how several accounts work together."""
         from . import constants
 
+        out = []
+        tad, robo = self.tad_sync, self.robo_bear
+        if self.relay.mode not in RELAY_MODES:
+            out.append(f"relay.mode must be {', '.join(RELAY_MODES)}, not '{self.relay.mode}'.")
+        for part, name in ((self.vichop, "Vicious Bee"), (self.mondo_hop, "Mondo Hop")):
+            if part.role not in HOP_ROLES:
+                out.append(f"The {name} role must be {', '.join(HOP_ROLES)}.")
+        if tad.role not in TEAM_ROLES or robo.role not in TEAM_ROLES:
+            out.append("The Tad Sync and Robo Bear roles must be main or helper.")
+        together = [n for n, on in (("Tad Sync", tad.enabled), ("Robo Bear helpers", robo.enabled),
+                                    ("the Vicious Bee hunt", self.vichop.enabled),
+                                    ("Mondo Hop", self.mondo_hop.enabled),
+                                    ("Server Hop", self.server_hop.enabled)) if on]
+        if (tad.enabled or robo.enabled) and len(together) > 1:
+            out.append(f"One account can't do {' and '.join(together)} at the same time.")
+        if self.relay.mode == "off" and (tad.enabled or robo.enabled or any(
+                p.enabled and p.role != "alone" for p in (self.vichop, self.mondo_hop))):
+            out.append("Connect your accounts first, under Helper accounts.")
+        if tad.enabled and tad.glitter_extend and not self.field_boost.glitter_slot:
+            out.append("Extending a boost needs Glitter's hotbar slot, under Auto Field Boost.")
+        if not 10 <= tad.glitter_before <= 600:
+            out.append("Glitter goes on 10 to 600 seconds before a boost is over.")
+        if robo.order not in ROBO_ORDERS:
+            out.append(f"The order for Robo Bear must be {', '.join(ROBO_ORDERS)}.")
+        if not 1 <= robo.threshold <= 100 or not 1 <= robo.helpers_per_field <= 11:
+            out.append("Robo Bear helpers move on at 1 to 100%, with 1 to 11 in a field.")
+        for name in (robo.any_field, robo.white_field, robo.red_field, robo.blue_field,
+                     *tad.glitter_fields):
+            if name not in constants.FIELDS:
+                out.append(f"Unknown field '{name}'.")
+        return out
+
+    def validate(self) -> list[str]:
+        """Return human-readable problems; empty means the config is usable."""
         problems = []
         if not self.gather.fields and not self.gather.disable_gathering:
             problems.append("Add at least one gather field or disable gathering.")
@@ -608,6 +736,16 @@ class Config:
                 problems.append(f"AI style for {slot.name} must be smart or hop, not '{slot.style}'.")
             if slot.return_method not in ("reset", "walk"):
                 problems.append(f"Return method for {slot.name} must be reset or walk.")
+            card = slot.walk
+            if card.position and card.position not in POSITIONS:
+                problems.append(f"{slot.name.title()}'s pattern can't be at '{card.position}'.")
+            if not (0 <= card.length <= 200 and 0 <= card.width <= 200 and 0 <= card.repetitions <= 50
+                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7):
+                problems.append(f"The pattern of {slot.name.title()} has a size or turn that's out of range.")
+            if slot.gather_minutes < 0:
+                problems.append(f"The time in {slot.name.title()} can't be below 0.")
+        if not 0 <= self.gather.sprinkler_spacing <= 60:
+            problems.append("Sprinklers stand 0 to 60 studs apart.")
         if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:
             problems.append(f"Unknown sprinkler '{self.gather.sprinkler}'.")
         if not 1 <= self.reconnect.hive_slot <= 6:
@@ -622,6 +760,7 @@ class Config:
             problems.append("Server Hop's number of servers can't be below 0.")
         if not 15 <= self.mondo_hop.loot_seconds <= 60:
             problems.append("Mondo Hop collects loot for 15 to 60 seconds.")
+        problems += self._team_problems()
         for item in self.hotbar:
             if item.when not in HOTBAR_WHEN:
                 problems.append(f"A hotbar item is used {', '.join(HOTBAR_WHEN)}, "
@@ -652,10 +791,17 @@ class Config:
                 elif item.amount < 1 or item.repeat < 0:
                     problems.append(f"The {where} needs an amount of 1 or more, "
                                     "and a repeat of 0 or more.")
-        for name in self.collect.memory_skip:
-            if name.lower() not in constants.MEMORY_ITEMS:
-                problems.append(f"Memory match has no '{name}'. It has: "
-                                + ", ".join(constants.MEMORY_ITEMS) + ".")
+        skip = {n.lower() for n in self.collect.memory_skip}
+        only = {b: {n.lower() for n in getattr(self.collect, f"memory_{b}")}
+                for b in constants.MEMORY_PRIZES}
+        first = {n.lower() for n in self.collect.memory_first} - {constants.MEMORY_OTHER}
+        for name in sorted(skip.union(first, *only.values()) - set(constants.MEMORY_ITEMS)):
+            problems.append(f"Memory match has no '{name}'. It has: "
+                            + ", ".join(constants.MEMORY_ITEMS) + ".")
+        for board, names in only.items():
+            if names and names <= skip:
+                problems.append(f"Every prize picked for the {board} memory match is also "
+                                "one you never want.")
         if self.collect.sticker_printer not in ("off", *constants.PRINTER_EGGS):
             problems.append(f"The sticker printer takes no '{self.collect.sticker_printer}' egg.")
         if self.collect.beesmas_time not in ("auto", "on", "off"):

@@ -22,9 +22,19 @@ PAGES = {
     "machines": "The macro opens and reads these in Roblox, but hasn't used one's items yet. Stay "
                 "near for its first run.",
     "mondohop": NOTE,
+    "robobear": NOTE,
     "serverhop": NOTE,
+    "tadsync": NOTE,
+    "team": "Tested between macros on one PC, but not between two PCs or in Roblox yet. Stay near "
+            "for its first run.",
     "vichop": "It joins servers and looks for the bee in Roblox, but hasn't met one yet. Stay near "
               "for its first run.",
+}
+# Hive colors, with what to say beside them.
+HIVES = {
+    "red": "Red hives are tested offline, but not tried in Roblox yet. Stay near for the first run.",
+    "mixed": "Mixed hives are tested offline, but not tried in Roblox yet. Stay near for the first "
+             "run. Your fields and nectars stay as they are.",
 }
 # Single settings, as "Class.name" or "Class.name.key" for one of a set of switches.
 SETTINGS = {
@@ -39,6 +49,9 @@ SETTINGS = {
     "QuestSettings.honey_bee", "QuestSettings.one_time",
     "PlanterSettings.where_gathering", "PlanterSettings.follow_clock", "PlanterTrack.glitter",
     "DiscordSettings.bot_token",
+    "FieldSlot.walk",
+    "CollectSettings.memory_normal", "CollectSettings.memory_mega", "CollectSettings.memory_extreme",
+    "CollectSettings.memory_winter",
 }
 
 
@@ -53,10 +66,14 @@ def switched_on(cfg: Config) -> list[str]:
     out = [name for name, on in (
         ("Auto Field Boost", cfg.field_boost.enabled), ("Mondo Hop", cfg.mondo_hop.enabled),
         ("Server Hop", cfg.server_hop.enabled), ("Vic Hop", cfg.vichop.enabled),
+        ("Tad Sync", cfg.tad_sync.enabled), ("Robo Bear helpers", cfg.robo_bear.enabled),
+        ("Helper accounts", cfg.relay.mode != "off"),
         ("Blender", any(s.item != "none" for s in c.blender)),
         ("Wind Shrine", any(s.item != "none" for s in c.wind_shrine)),
         ("Sticker Printer", c.sticker_printer != "off"),
-        ("Sticker Stack", c.sticker_stack != "off")) if on]
+        ("Sticker Stack", c.sticker_stack != "off"),
+        (f"{nice(cfg.ai.hive_color)} hive", cfg.ai.hive_color in HIVES),
+        ("Fixed gathering patterns", any(f.walk.name for f in cfg.gather.fields))) if on]
     if c.beesmas_time != "off" and any(c.beesmas.values()):
         out.append("Beesmas stops")
     parts = [c, cfg.quests, cfg.discord]

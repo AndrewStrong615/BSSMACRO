@@ -19,28 +19,30 @@ BASE_WALKSPEED = 16.0
 # right come out 15 studs right of hive 1's middle: we then walked in behind it (live,
 # laps 7 and 9, Dec 24). Some 20 studs up the fence by the shop stops us before the hives
 # (laps 5 and 11). We land up to 7 studs off, so start in the middle of what's left.
+# ``looks``: which way the camera looks when we get there, in turns of 45 degrees to the
+# right from straight away from the hives (Revolution's SetYaw). Its routes' turns say so.
 # ``reset_home``: go home by resetting, whatever the preset says; it empties the bag.
 # andrew asked for it on stump (Dec 24), after lap 24's walk home from there went astray.
 FIELDS: dict[str, dict] = {
-    "sunflower":    {"size": (33, 20), "color": "white", "zone": 0, "arrive": (7, 8)},
-    "dandelion":    {"size": (18, 36), "color": "white", "zone": 0, "arrive": (14, 1),
+    "sunflower":    {"size": (33, 20), "looks": 6, "color": "white", "zone": 0, "arrive": (7, 8)},
+    "dandelion":    {"size": (18, 36), "looks": 2, "color": "white", "zone": 0, "arrive": (14, 1),
                      "home": (0, 8)},
-    "mushroom":     {"size": (32, 23), "color": "red",   "zone": 0, "arrive": (-11, -4)},
-    "blue flower":  {"size": (17, 43), "color": "blue",  "zone": 0, "arrive": (-23, 23)},
-    "clover":       {"size": (26, 29), "color": "mixed", "zone": 0, "arrive": (-22, -2)},
-    "strawberry":   {"size": (26, 22), "color": "red",   "zone": 5, "arrive": (22, -3)},
-    "spider":       {"size": (28, 26), "color": "white", "zone": 5, "arrive": (-15, 1)},
-    "bamboo":       {"size": (18, 39), "color": "blue",  "zone": 5, "arrive": (-27, 50)},
-    "pineapple":    {"size": (33, 23), "color": "white", "zone": 10, "arrive": (37, 21)},
-    "stump":        {"size": (27, 27), "color": "mixed", "zone": 10, "arrive": (-17, 24),
+    "mushroom":     {"size": (32, 23), "looks": 0, "color": "red",   "zone": 0, "arrive": (-11, -4)},
+    "blue flower":  {"size": (17, 43), "looks": 2, "color": "blue",  "zone": 0, "arrive": (-23, 23)},
+    "clover":       {"size": (26, 29), "looks": 4, "color": "mixed", "zone": 0, "arrive": (-22, -2)},
+    "strawberry":   {"size": (26, 22), "looks": 6, "color": "red",   "zone": 5, "arrive": (22, -3)},
+    "spider":       {"size": (28, 26), "looks": 0, "color": "white", "zone": 5, "arrive": (-15, 1)},
+    "bamboo":       {"size": (18, 39), "looks": 2, "color": "blue",  "zone": 5, "arrive": (-27, 50)},
+    "pineapple":    {"size": (33, 23), "looks": 0, "color": "white", "zone": 10, "arrive": (37, 21)},
+    "stump":        {"size": (27, 27), "looks": 2, "color": "mixed", "zone": 10, "arrive": (-17, 24),
                      "reset_home": True},
-    "cactus":       {"size": (33, 18), "color": "mixed", "zone": 15, "arrive": (-3, -36)},
-    "pumpkin":      {"size": (33, 17), "color": "white", "zone": 15, "arrive": (1, 14)},
-    "pine tree":    {"size": (23, 31), "color": "blue",  "zone": 15, "arrive": (0, 43)},
-    "rose":         {"size": (20, 31), "color": "red",   "zone": 15, "arrive": (10, 8)},
-    "mountain top": {"size": (24, 28), "color": "mixed", "zone": 25, "arrive": (8, 4)},
-    "pepper":       {"size": (27, 21), "color": "red",   "zone": 35, "arrive": (5, 5)},
-    "coconut":      {"size": (30, 21), "color": "white", "zone": 35},
+    "cactus":       {"size": (33, 18), "looks": 4, "color": "mixed", "zone": 15, "arrive": (-3, -36)},
+    "pumpkin":      {"size": (33, 17), "looks": 0, "color": "white", "zone": 15, "arrive": (1, 14)},
+    "pine tree":    {"size": (23, 31), "looks": 0, "color": "blue",  "zone": 15, "arrive": (0, 43)},
+    "rose":         {"size": (20, 31), "looks": 6, "color": "red",   "zone": 15, "arrive": (10, 8)},
+    "mountain top": {"size": (24, 28), "looks": 4, "color": "mixed", "zone": 25, "arrive": (8, 4)},
+    "pepper":       {"size": (27, 21), "looks": 6, "color": "red",   "zone": 35, "arrive": (5, 5)},
+    "coconut":      {"size": (30, 21), "looks": 4, "color": "white", "zone": 35},
 }
 
 def goes_home_by(field: str, method: str) -> str:
@@ -174,11 +176,37 @@ MEMORY_ITEMS: dict[str, str] = {
     "gingerbread bears": "Gingerbread", "silver eggs": "SilverEgg", "gold eggs": "GoldEgg",
     "diamond eggs": "DiamondEgg",
 }
+MEMORY_OTHER = "anything else"      # a prize there's no picture of, like a Star Treat
+# What each board can have, by Natro's list. Honeysuckles are only on its winter board,
+# but one was on the normal board too (live, Dec 24), so they are offered for all.
+_EVERY_BOARD = ("treats", "tickets", "jelly beans", "gumdrops", "micro-converters",
+                "magic beans", "glitter", "honeysuckles")
+_NOT_WINTER = (*_EVERY_BOARD, "sunflower seeds", "blueberries", "strawberries", "pineapples",
+               "royal jelly", "oil", "enzymes")
+MEMORY_PRIZES: dict[str, tuple[str, ...]] = {
+    "normal": (*_NOT_WINTER, "moon charms", "field dice", "night bells", "diamond eggs"),
+    "mega": (*_NOT_WINTER, "moon charms", "field dice", "glue", "red extract", "blue extract",
+             "stingers", "coconuts", "star jelly", "tropical drink", "cyan sticker"),
+    "extreme": (*_NOT_WINTER, "red extract", "blue extract", "stingers", "coconuts",
+                "star jelly", "tropical drink", "cloud vials", "gold eggs", "diamond eggs"),
+    "winter": (*_EVERY_BOARD, "field dice", "night bells", "glue", "star jelly",
+               "tropical drink", "soft wax", "hard wax", "swirled wax", "super smoothies",
+               "smooth dice", "neonberries", "gingerbread bears", "silver eggs", "gold eggs",
+               "diamond eggs"),
+}
 PRINTER_EGGS = ("basic", "silver", "gold", "diamond", "mythic")
 
 SPRINKLER_COUNTS: dict[str, int] = {
     "none": 0, "basic": 1, "silver": 2, "golden": 3, "diamond": 4, "supreme": 1,
 }
+
+
+def sprinkler_spots(kind: str, spacing: float) -> list[tuple[float, float]]:
+    """Where each of them goes, in studs from the middle of them."""
+    count, half = SPRINKLER_COUNTS.get(kind, 0), spacing / 2
+    if count == 1:
+        return [(0.0, 0.0)]
+    return [(x * half, z * half) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))[:count]]
 
 
 STUDS_PER_FLOWER = 4.0

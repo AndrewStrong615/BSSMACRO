@@ -20,6 +20,7 @@ import numpy as np
 from .. import constants
 from ..core import buffbar, pictures
 from ..core.buffs import TILE, TILE_TOP
+from ..team import MAIN
 from .stops import reachable
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ log = logging.getLogger(__name__)
 
 LASTS = 15 * 60
 GLITTER_AGAIN = 15.5 * 60       # Glitter's own cooldown, as Revolution counts it
+NEARLY = 60.0                   # s before it's time for Glitter: don't leave the field any more
 EVERY = 2.0                     # seconds between two rolls or looks (Natro's)
 DAY = 24 * 60 * 60
 # Every dice boosts some field. After this many without a new boost on any field there
@@ -160,11 +162,36 @@ class FieldBoost:
     def wants(self, booster: str) -> bool:
         return self.due() == "booster" and self._booster() == booster
 
+    def left(self) -> tuple[str | None, float]:
+        """Our field and for how many seconds it's still boosted, or (None, 0)."""
+        since, by = self._last()
+        return (self.field(), LASTS - since) if by and self.field() else (None, 0.0)
+
+    def _extends_in(self, field: str) -> float | None:
+        """Seconds until a boost that a booster gave this field is to be extended with
+        Glitter, as Revolution's Tad Sync does for the main account. None if it won't be."""
+        g, c = self.game, self.game.cfg.tad_sync
+        left = g.boost_until - g.control.now()
+        if g.team.role("tad sync") != MAIN or not c.glitter_extend or field == self.field() \
+                or field != g.boosted_field or left <= 0 \
+                or c.glitter_fields and field not in c.glitter_fields \
+                or not self._has("glitter") or not glitter_ready(g.state):
+            return None
+        return max(0.0, left - c.glitter_before)
+
+    def keeps_us(self, field: str) -> bool:
+        """Whether to stay in this field because it's nearly time for Glitter."""
+        soon = self._extends_in(field) if self.game.cfg.tad_sync.glitter_stay else None
+        return soon is not None and soon <= NEARLY
+
     # -------------------------------------------------------------- doing
     def in_field(self, field: str, frame: np.ndarray) -> None:
         """Every few seconds while gathering."""
         if field == self.field():
             self._step(self.due(), frame)
+        elif self._extends_in(field) == 0 and self.game.control.now() - self._looked >= EVERY:
+            self._looked = self.game.control.now()
+            self._sprinkle(new_boosts(frame), field)
 
     def at_hive(self, frame: np.ndarray) -> bool:
         """Every second while making honey. True when our field needs us now."""
@@ -191,7 +218,7 @@ class FieldBoost:
         if due == "dice":
             self._roll(new)
         else:
-            self._sprinkle(new)
+            self._sprinkle(new, self.field())
 
     def _roll(self, new: set[str]) -> None:
         if self.field() in new:
@@ -211,8 +238,8 @@ class FieldBoost:
         self.game.inp.press(str(self.game.cfg.field_boost.dice_slot))
         self._count("dice")
 
-    def _sprinkle(self, new: set[str]) -> None:
-        took = self._tries > 0 and self.field() in new
+    def _sprinkle(self, new: set[str], field: str) -> None:
+        took = self._tries > 0 and field in new
         if not took and self._tries < GLITTER_TRIES:
             self._tries += 1
             self.game.inp.press(str(self.game.cfg.field_boost.glitter_slot))
@@ -220,15 +247,18 @@ class FieldBoost:
         self._tries, self._misses = 0, 0 if took else self._misses + 1
         glitter_used(self.game.state)
         self._count("glitter")          # maybe it did work, and we couldn't see it
-        if took:
+        if took and field == self.field():
             self._boosted("glitter")
+        elif took:
+            self.game.boost_until = self.game.control.now() + LASTS
+            self.game.stats.add("field boosts")
+            log.info("Glitter keeps %s boosted.", field)
         elif self._misses >= GLITTER_MISSES:
             self.off.add("glitter")
             self._tell("Glitter boosted nothing that we could see, twice: no more until the next "
                        f"start. Is there any left in slot {self.game.cfg.field_boost.glitter_slot}?")
         else:
-            log.info("Glitter didn't boost %s; trying again once it can be used again.",
-                     self.field())
+            log.info("Glitter didn't boost %s; trying again once it can be used again.", field)
 
     def used_booster(self, booster: str, boosted: str | None) -> None:
         """A free booster was used, and said it boosted this field (None: unread)."""

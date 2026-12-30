@@ -34,9 +34,11 @@ from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
 from ..core.balloons import find_balloons
 from ..core.groundmosaic import GroundMosaic
+from ..core.lua import ScriptError
 from ..core.rings import find_rings, purple_beam, studs_from_us
 from ..core.tokens import LASTS, LASTS_ELSE, Token, priorities_for
 from .choose import Buffs, Precision, Tours, beside, walk
+from .fixed import broken
 from .flying import CAMERA, Air, Flower, Flyer, Garden
 
 if TYPE_CHECKING:
@@ -469,6 +471,11 @@ class Roamer:
     UNDER = 1.5             # what a token is worth more for each balloon it lies by: on a blue hive the
                             # balloons made 85% of the honey, tokens and flowers the rest (live, Dec 25)
     LEAN = 0.4              # ... and flowers, whose worth is 1 at most, when no token is about
+    BY_BALLOONS = {"blue": 1.0, "mixed": 0.5}   # share of that by the hive's colour: a mixed one has
+                            # fewer bees for them (a guess), and red and white ones don't live on them
+    IN_THE_MIDDLE = frozenset(("red",))     # hives that keep to the middle of the field when no token
+                            # is about: flames only pay near us, and red boosters hardly leave it
+                            # (data/pro_footage); Revolution's red setup is in the centre too
     MANY = 3                # balloons that count
     BLOOMS_EVERY = 0.5      # seconds between looks for blooms
     BLOOM_EVERY = 0.2       # ... while we're popping one
@@ -507,8 +514,9 @@ class Roamer:
     STUCK_SECONDS = 4.0     # keys down this long without getting anywhere: do something else
 
     def __init__(self, game: "Game", trip, field: str, coverage, looker=None, detector=None,
-                 rng=None, counters=None, eyes=None):
+                 rng=None, counters=None, eyes=None, pattern=None):
         self.game, self.trip, self.rng = game, trip, rng
+        self.pattern = pattern                      # a fixed one to walk (tasks/fixed.py), or None
         trip.idle = 0.0
         self.ai = game.cfg.ai
         self.mover, self.inp = game.mover, game.inp
@@ -538,6 +546,8 @@ class Roamer:
         self.sought = -math.inf                     # when we last looked for those
         self.balloons: list[tuple[float, float, float]] = []    # (x, z, when seen) over the field
         self.floated = -math.inf                    # when we last looked for them
+        self.by_balloons = self.BY_BALLOONS.get(self.ai.hive_color, 0.0) if self.ai.balloons else 0.0
+        self.central = self.ai.hive_color in self.IN_THE_MIDDLE
         self.shaded: list[float] = []               # how many we were by, look by look
         self.hues: tuple = ()                       # colours of petals that may be flying
         self.tours = Tours()
@@ -569,6 +579,8 @@ class Roamer:
         self.tracked_at = now
         self.settled: tuple[float, float] | None = None     # where we stood still and saw our place
         self.start: tuple[float, float] | None = None   # where the saturator stands
+        # Where we landed, if that's not where it stands: a pattern puts it elsewhere.
+        self.landed: tuple[float, float] | None = (0.0, 0.0) if pattern and pattern.sprinklers else None
         self.arrive = constants.FIELDS.get(field, {}).get("arrive")
         self.usual: tuple[float, float] | None = None   # where the route usually leaves us
         self.home = constants.FIELDS.get(field, {}).get("home", (0.0, 0.0))    # the way home, from there
@@ -684,7 +696,8 @@ class Roamer:
             self.trip.stayed += dt      # we mean to: that isn't being stuck
         elif not self.held:
             self.trip.idle += dt
-        elif (self.goal is None or self.goal is self.away) and not self.targets and not self.homing:
+        elif (self.goal is None or self.goal is self.away) and not self.targets and not self.homing \
+                and self.pattern is None:
             self.trip.aimless += dt
         if self.held and dt > 0:
             x, z = self.mover.offset
@@ -714,8 +727,11 @@ class Roamer:
         return at[0] + self.behind[0] + x - self.gone[0], at[1] + self.behind[1] + z - self.gone[1]
 
     def _go(self) -> None:
-        if not self.path and self.out is None and not self.homing and self.ai.precise \
-                and self.precision.staying(self.now()):
+        if self.pattern is not None and not self.homing and self.pattern.waiting(self.now()):
+            self._keys(set())
+            self.replan = True      # until it goes on
+        elif not self.path and self.out is None and not self.homing and self.ai.precise \
+                and self.pattern is None and self.precision.staying(self.now()):
             self._keys(set())
             self.replan = True      # until the second is over
         else:
@@ -896,11 +912,17 @@ class Roamer:
                 view.stacks = read_precision(raw)
         if self.ai.blooms and zoom < self.RINGS:
             self._see_blooms(view, whole, begun)
-        if self.ai.balloons and self.ai.hive_color == "blue" and self._petal_wanted() is None and zoom < self.RINGS \
+        if self._makes_balloons() and self._petal_wanted() is None and zoom < self.RINGS \
                 and begun - self.floated >= self.BALLOONS_EVERY:
             self.floated = begun
             view.balloons = [studs_from_us(b, whole.shape[:2], zoom) for b in find_balloons(whole)]
         return view
+
+    def _makes_balloons(self) -> bool:
+        """Does our own hive? A blue one does. Of a mixed one we know it once an Inflate
+        Balloons token showed: only our own bees' tokens do. Else they're others'."""
+        return self.by_balloons > 0 and (self.ai.hive_color == "blue"
+                                         or self.game.makes_balloons)
 
     def _balloons(self, look: View, pose: tuple[float, float]) -> None:
         """Note where balloons float. They stay where they came up."""
@@ -917,7 +939,7 @@ class Roamer:
 
     def _shade(self, x: float, z: float) -> float:
         """How many times more it's worth to be there for the balloons."""
-        return 1 + self.UNDER * self._by_balloons(x, z)
+        return 1 + self.UNDER * self.by_balloons * self._by_balloons(x, z)
 
     def _see_blooms(self, view: View, whole: np.ndarray, begun: float) -> None:
         """Blooms by their signs, now and then, and in every look the petals of
@@ -1719,6 +1741,8 @@ class Roamer:
             if not s.counted and s.hits >= 2:
                 if self.memory.count(s):
                     self.trip.seen[s.kind] += 1
+                if s.kind == "inflate balloons":
+                    self.game.makes_balloons = True
         self.replan = True
 
     def _feet(self, score: float, now: float) -> None:
@@ -1857,6 +1881,14 @@ class Roamer:
         return self.tours.worth(prio) * conf / (1 + s.tries) \
             * self._shade(s.x, s.z) * self.memory.sure(s)
 
+    def put_sprinkler(self) -> None:
+        """Put one down here. A saturator from before is gone from its place then, so
+        that no longer tells us where we are; this one will, once we've seen it a few times."""
+        self.game.put_sprinkler()
+        self.start = self.says = None
+        self.strange = 0
+        self.fixes.clear()
+
     def _way_lost(self) -> bool:
         return self.start is not None and self.now() - self.tracked_at > self.LOST_WAY
 
@@ -1915,6 +1947,13 @@ class Roamer:
             self.goal, self.path = None, self.map.route(here, to, self.heading) or [to]
             return
         self.lost_way = 0
+        if self.pattern is not None:
+            try:
+                self.pattern.plan(self)
+                return
+            except ScriptError as exc:
+                broken(self.pattern.name, exc)
+                self.pattern = None
         speed = self._speed()
         if self._for_petals(speed):
             return
@@ -2101,7 +2140,7 @@ class Roamer:
 
     def _left_long(self, here, now: float) -> Spot | None:
         """The part of the field that pulls most, if any does yet."""
-        rows, cols = self.map.safe.nonzero()
+        rows, cols = self._safe_spots(self.central)
         if now - self.begun < self.LEFT or not self.lately or not len(rows):
             return None
         spots = np.array([self.map.centre(r, c) for r, c in zip(rows[::3], cols[::3])])
@@ -2290,6 +2329,16 @@ class Roamer:
         then = self._gone_at(self.looked_before)
         return x + then[0] - self.gone[0] + way[0] * 14.0, z + then[1] - self.gone[1] + way[1] * 14.0
 
+    def _safe_spots(self, inner: bool) -> tuple[np.ndarray, np.ndarray]:
+        """Rows and columns of the map's safe squares; ``inner``: only of the field's middle half."""
+        rows, cols = self.map.safe.nonzero()
+        if inner and len(rows):
+            (top, low), (left, right) = np.percentile(rows, (25, 75)), np.percentile(cols, (25, 75))
+            mid = (rows >= top) & (rows <= low) & (cols >= left) & (cols <= right)
+            if mid.sum() >= 5:
+                rows, cols = rows[mid], cols[mid]
+        return rows, cols
+
     def _flowers(self, here, inner: bool = False) -> list[tuple[float, float]]:
         """A long sweep over the flowers left longest, on from the way we're
         already going: boosters cross the field and pick tokens up on the way,
@@ -2298,12 +2347,7 @@ class Roamer:
         c, (hx, hz) = self.coverage, here
         going = self.heading
         near, far = self.SWEEP
-        rows, cols = self.map.safe.nonzero()
-        if inner and len(rows):
-            (top, low), (left, right) = np.percentile(rows, (25, 75)), np.percentile(cols, (25, 75))
-            mid = (rows >= top) & (rows <= low) & (cols >= left) & (cols <= right)
-            if mid.sum() >= 5:
-                rows, cols = rows[mid], cols[mid]
+        rows, cols = self._safe_spots(inner or self.central)
         pick = self.rng.randrange(5)
         for r, q in zip(rows[pick::5], cols[pick::5]):
             x, z = self.map.centre(r, q)
@@ -2319,7 +2363,7 @@ class Roamer:
             score = sum(c.grown(*c.cell(*s), now) for s in spots) / 4 + 0.03 * self.rng.random()
             score -= 0.03 * max(0.0, near - d)      # short hops only if there's nothing else
             score -= 0.3 * sum(self._is_dim(*s) for s in spots)
-            score += self.LEAN * self._by_balloons(x, z)
+            score += self.LEAN * self.by_balloons * self._by_balloons(x, z)
             if any(going) and diag + abs(dx) + abs(dz) > 0:
                 first = (dx, dz) if diag < 1.0 else (ux, uz)
                 n = math.hypot(*first) * math.hypot(*going)
@@ -2433,6 +2477,8 @@ class Roamer:
         if not self.homing and self.now() - self.begun < self.CAME and \
                 (not self.came or math.dist(self.came[-1], here) >= 1.0):
             self.came.append(here)
+        if self.pattern is not None and not self.homing and self.pattern.wants_more(self):
+            self.replan = True
         if self.replan:
             self._plan()
         self._go()
@@ -2449,7 +2495,7 @@ class Roamer:
     def _home_spot(self) -> tuple[float, float]:
         """Where the way home starts: where the route into the field ends, or
         a set way from there."""
-        x, z = self.usual or self.start or (0.0, 0.0)
+        x, z = self.usual or self.landed or self.start or (0.0, 0.0)
         return x + self.home[0], z + self.home[1]
 
     def _usual(self) -> tuple[float, float] | None:
@@ -2458,7 +2504,7 @@ class Roamer:
         to trip, and walked home from wherever that was (Dec 22-23)."""
         if self.arrive is None:
             return None
-        landed = self.start or (0.0, 0.0)
+        landed = self.landed or self.start or (0.0, 0.0)
         lies = self.map.lies()
         spot = tuple(at if m is None else m + a for m, a, at in zip(lies, self.arrive, landed))
         x, z = landed[0] - spot[0], landed[1] - spot[1]
@@ -2467,7 +2513,7 @@ class Roamer:
         # An edge we didn't see leaves that way as it is, but not if we landed
         # beside the field: then only the way we came leads back there.
         if None in lies and (self.way_back or lies == (None, None)
-                             or self.drifted and self.start is None):
+                             or self.drifted and (self.start is None or self.landed is not None)):
             return None
         self.way_back = []
         return spot
@@ -2590,15 +2636,16 @@ class Roamer:
             known = self.now() - self.tracked_at < 1.0 or self.settled == self.mover.offset
             log.info("End of trip at (%.1f, %.1f), %.1f studs from the start of the way home "
                      "(%s), place %s", x, z, math.hypot(x - sx, z - sz),
-                     "the usual spot" if self.usual else "the saturator" if self.start
+                     "the usual spot" if self.usual else "the saturator" if self.start and not self.landed
                      else "where we landed",
                      "known" if known else "guessed")
             self.trip.place_known = leave.reason != OFF_FIELD_REASON \
-                and (self.usual is not None or self.start is not None or not self.drifted) \
+                and (self.usual is not None or self.start is not None and self.landed is None
+                     or not self.drifted) \
                 and known and math.hypot(x - sx, z - sz) <= self.BACK
             self.trip.start_outside = not self.map.is_safe(sx, sz)
-            at = self.start or (0.0, 0.0)
-            self.trip.saturator = at[0] - sx, at[1] - sz
+            at = self.start or (None if self.landed else (0.0, 0.0))
+            self.trip.saturator = at and (at[0] - sx, at[1] - sz)
             self.trip.apart = self.memory.apart
             self.trip.roamed = float(np.mean(self.roamed)) if self.roamed else None
             if self.shaded:

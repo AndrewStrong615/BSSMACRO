@@ -45,14 +45,20 @@ _PRIVATE = [
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"), GONE),
     (re.compile(r"\b\d{17,20}\b"), GONE),   # a Discord user, channel or server
     (re.compile(r"(trade request to|teleport to)[^\n]*", re.I), rf"\1 {GONE}"),    # other players
+    # What your other accounts are called (relay.py, team.py), often their names in Roblox.
+    (re.compile(r"((?:INFO|WARNING)\s+)[^\n]+?( is connected\.| isn't connected any more\.| wants us in "
+                r"| is on a private server\.)"), rf"\1{GONE}\2"),
+    (re.compile(r"(is called “)[^”\n]*(” already)"), rf"\1{GONE}\2"),
+    (re.compile(r"(INFO\s+Sending )[^\n]+( to )"), rf"\1{GONE}\2"),
 ]
 
 
 def secrets(cfg: Config) -> list[str]:
     """What's typed in the settings that nobody else may see, longest first."""
-    d, w = cfg.discord, cfg.dashboard
+    d, w, r = cfg.discord, cfg.dashboard, cfg.relay
     found = [cfg.reconnect.private_server_link, d.webhook_url, d.ping_user_id, d.bot_token,
-             d.bot_channel_id, d.reports_channel_id, d.problems_channel_id, *d.bot_allowed_users, w.site]
+             d.bot_channel_id, d.reports_channel_id, d.problems_channel_id, *d.bot_allowed_users, w.site,
+             r.code, r.address, r.site, r.site.partition("://")[2].rstrip("/")]
     return sorted({str(s).strip() for s in found if len(str(s).strip()) >= 4}, key=len, reverse=True)
 
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import time
 
 import pytest
@@ -14,20 +15,23 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn't ours
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
-from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.pages as pages_module  # noqa: E402
+import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
-from bssmacro import experimental, planting  # noqa: E402
-from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot  # noqa: E402
+from bssmacro import config, experimental, planting, relay  # noqa: E402
+from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
+from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
 from bssmacro.stats import Stats  # noqa: E402
+from bssmacro.team import Team  # noqa: E402
 
 LEFT = Qt.MouseButton.LeftButton
 
@@ -56,6 +60,10 @@ class FakeEngine:
         self.cfg, self.running, self.game, self.on_status = cfg, False, None, None
         self.control = type("Control", (), {"paused": False})()
         self.attach_pages()
+        self.team = Team(cfg)
+
+    def attach_team(self):
+        self.lines = getattr(self, "lines", 0) + 1
 
     def attach_discord(self):
         self.bots = getattr(self, "bots", 0) + 1
@@ -88,7 +96,33 @@ def app(tmp_path, monkeypatch):
     app.window.show()
     yield app
     app.close()
+    # Or every window of every test stays: some thousands of widgets, which hold up a later one.
+    for left in qt.topLevelWidgets():
+        left.deleteLater()
+    qt.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qt.processEvents()
+
+
+def soon(so, seconds=5):
+    """Wait for something, as long as it takes on a busy PC."""
+    end = time.monotonic() + seconds
+    while not so() and time.monotonic() < end:
+        QTest.qWait(10)
+    return so()
+
+
+def test_memory_match_prizes_are_picked_for_each_board(app):
+    app.show("memory")
+    form, c = app.pages["memory"].form, app.cfg.collect
+    fold = form.folds["memory_mega"]
+    assert fold.head.note == "Any prize" and form.folds["memory_skip"].head.note == "None picked"
+    chips = fold.findChild(W.Chips)
+    assert "coconuts" in chips.options and "neonberries" not in chips.options
+    fold.open()
+    QTest.mouseClick(chips.tiles["coconuts"], LEFT)
+    form.commit()
+    assert fold.head.note == "1 picked" and c.memory_mega == ["coconuts"]
+    assert c.memory_normal == c.memory_skip == []
 
 
 def pages():
@@ -98,7 +132,7 @@ def pages():
 def test_every_field_and_job_has_its_picture_from_the_game(app):
     names = [scenery.file(f) + end for f in FIELDS for end in ("", "_s")] + ["hive"]
     assert [n for n in names if not (scenery.GAME / f"{n}.jpg").is_file()] == []
-    art = [s.art for s in gui.UNDER["jobs"][""].values()] + list(forms.ART.values())
+    art = [s.art for part in gui.UNDER["jobs"].values() for s in part.values()] + list(forms.ART.values())
     art += [f"token_{c}_boost" for c in ("blue", "red", "white")] 
     art += [planters_page._art(p) for p in planters_page.PLANTERS]
     art += [f"nectar_{n}" for n in planters_page.NECTAR_FIELDS]
@@ -142,7 +176,7 @@ def test_every_page_builds_and_saves(app):
     app.show("convert")
     assert app.save() and not app.dirty
     loaded = Config.load(app.preset)
-    assert loaded.ai.hive_color == "red" and loaded.convert.max_backpack == 80
+    assert loaded.ai.hive_color == "red" and loaded.convert.max_backpack == 95
     assert [f.name for f in loaded.gather.fields] == ["pine tree", "sunflower", "rose"]
 
 
@@ -189,17 +223,151 @@ def test_switches_tiles_keys_and_lists(app):
 
 def test_search_finds_a_setting_and_goes_there(app):
     app.found.find("walk speed")
-    assert app.found.hits[0][3:] == ("hive", "walkspeed")
+    assert (app.found.hits[0].page, app.found.hits[0].key) == ("hive", "walkspeed")
     app.found.go()
     assert app.current == "hive"
     app.found.find("studs per pixel")           # folded away under More options
     app.found.go()
     form = app.pages["ai"].form
     assert app.current == "ai" and form.folds["studs_per_pixel"].inside.isVisible()
-    app.found.find("vic hop")                   # what it was called before
-    assert app.found.hits[0][3] == "vichop"
-    app.found.find("no such thing")
-    assert not app.found.hits
+    for text, page in (("vic hop", "vichop"),       # what it was called before
+                       ("dark mode", "settings"),   # words that aren't on the screen
+                       ("how do i change my speed", "hive"), ("report", "help"),
+                       ("balons", "ai"),            # a typo
+                       ("rose", "gather"), ("neonberries", "memory")):
+        app.found.find(text)
+        assert page in [t.page for t in app.found.hits[:3]], text
+    app.found.find("qqqq")
+    assert not app.found.hits and "qqqq" in app.found.note.text()
+    app.found.find("")
+    assert app.found.isHidden()
+
+
+def on_screen(page):
+    """The name of everything on a page that can be pressed, picked or filled in, and its
+    headings."""
+    out = set()
+    for w in page.widget.findChildren(QtWidgets.QWidget):
+        if not w.isVisibleTo(page.widget) or isinstance(w, planters_page.TrackChip):
+            continue
+        name = w.accessibleName()
+        if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLineEdit, W.Segmented, W.Slider)):
+            out.add(name or getattr(w, "text", str)() or f"a {type(w).__name__} without a name")
+        elif isinstance(w, QtWidgets.QLabel) and w.property("role") == "h2":
+            out.add(w.text())
+        if isinstance(w, W.Segmented):
+            out |= {text for _, text in w.options}
+    return {n.split(" (")[0] for n in out}      # "Until it's fully grown (4 h)"
+
+
+def test_the_search_finds_everything_on_every_page(app):
+    """andrew, Dec 30: "the search bar also doesn't search for every single thing"."""
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True, pesticide=True)
+    seen: dict[str, set] = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        seen.setdefault(key, set()).update(on_screen(page))
+    for key in pages():
+        app.show(key)
+        look(key)
+    page = app.pages["gather"]
+    page.more = True
+    for i in (0, 1):                                # by a pattern, and by the AI
+        page.select(i)
+        look("gather")
+    page = app.pages["planters"]
+    app.show("planters")
+    app.cfg.planters.harvest = "hours"
+    for tab, _ in planters_page.TABS:
+        page.tab = tab
+        page.rebuild()
+        look("planters")
+    page.set(rebuild=True, mode="manual")
+    for clock in (False, True):
+        page.cfg.follow_clock = clock
+        page._add_track(0)
+        page.cfg.cycles[0].tracks[-1].hours = 2.0
+        page.rebuild()
+        look("planters")
+    # Said of one of a list ("Rose's next field"), of what's in a file, or by pictures.
+    ours = {"Default", "P", "Earlier", "Later", "Higher priority", "Lower priority", "None"}
+    missing = []
+    for key, names_ in seen.items():
+        for name in sorted(names_ - ours - {s.title for s in gui.PAGES.values()}):
+            hits, guess = app.found.index.find(name)
+            if guess or not any(t.page == key for t in hits):
+                missing.append(f"{key}: {name}")
+    assert not missing, "\n".join(missing)
+
+
+def test_whatever_is_found_lights_up_on_its_page(app, monkeypatch):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True)
+    lit = []
+    monkeypatch.setattr(forms, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module.QTimer, "singleShot", lambda ms, do: (
+        QtWidgets.QApplication.processEvents(), do()))
+    dead = []
+    for thing in app.found.index.things:
+        if thing.key:
+            lit.clear()
+            app.show(thing.page)
+            app.pages[thing.page].reveal(thing)
+            if not lit:
+                dead.append(f"{thing.page}: {thing.name}")
+    assert not dead, "\n".join(dead)
+    app.pages["planters"].reveal(next(t for t in app.found.index.things if t.name == "Build nectars"))
+    assert app.pages["planters"].tab == "harvest"
+    app.found.find("rose")
+    app.found.go()
+    assert app.current == "gather" and app.pages["gather"].selected == 1
+
+
+def test_nothing_to_press_is_too_small(app):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.planters.allowed_planters.update(candy=True)
+    small = {f"{key}: {b.accessibleName() or b.text()} {b.width()}x{b.height()}"
+             for key in pages() if app.show(key) is None and QTest.qWait(5) is None
+             for b in app.window.findChildren(QtWidgets.QAbstractButton)
+             if b.isVisible() and min(b.width(), b.height()) < 28}
+    assert not small
+
+
+def test_no_page_is_wider_than_a_small_screen(app):
+    """A laptop of 1366 by 768 at 125% has 1093 by 614 to give."""
+    app.window.setMinimumSize(1093, 574)
+    app.window.resize(1093, 574)
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True)
+    wide = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        if page.scroll and page.scroll.widget().minimumSizeHint().width() > page.scroll.viewport().width():
+            wide[key] = page.scroll.widget().minimumSizeHint().width()
+    for key in pages():
+        app.show(key)
+        look(key)
+    app.show("planters")
+    for tab, _ in planters_page.TABS:
+        app.pages["planters"].tab = tab
+        app.pages["planters"].rebuild()
+        look("planters")
+    app.pages["planters"].set(rebuild=True, mode="manual")
+    app.pages["planters"]._add_track(0)
+    look("planters")
+    assert not wide
 
 
 def test_every_setting_is_shown_or_hidden_on_purpose():
@@ -271,6 +439,43 @@ def test_the_first_time_it_asks_a_few_questions(tmp_path, app):
     again.close()
 
 
+@pytest.mark.parametrize("colour, bees, first", [("red", 40, ["pepper"]), ("red", 20, ["rose"]),
+                                                  ("mixed", 20, ["pine tree"])])
+def test_the_first_steps_start_from_a_field_for_the_hive(tmp_path, colour, bees, first):
+    new = gui.App(tmp_path / "new.yaml")
+    try:
+        page = new.pages["setup"]
+        page.bees.setText(str(bees))
+        QTest.mouseClick(next(t for t in page.hives if t.colour == colour), LEFT)
+        assert "not tried in Roblox" in page.new.text() and not page.new.isHidden()
+        page._next()
+        page._next()
+        assert page.fields == first
+        page._pick_field(next(t for t in page.tiles if t.name == "clover"))
+        page.go(1)
+        page._next()
+        assert page.fields == [*first, "clover"]        # what was picked stays
+        page._next()
+        page._next()
+        cfg = Config.load(new.preset)
+        assert cfg.ai.hive_color == colour and not cfg.validate()
+        assert [f.name for f in cfg.gather.fields] == [*first, "clover"]
+    finally:
+        new.close()
+
+
+def test_the_hive_page_says_which_colors_are_new(app):
+    app.show("hive")
+    page = app.pages["hive"]
+    assert page.new.isHidden()              # blue: tried
+    page.hive.set_value("red")
+    page._use()
+    assert experimental.HIVES["red"] in page.new.text() and not page.new.isHidden()
+    page.hive.set_value("blue")
+    page._use()
+    assert page.new.isHidden()
+
+
 def test_going_through_the_first_steps_again_keeps_the_rest(app):
     app.cfg.gather.fields[:] = [FieldSlot(name="rose", gather_minutes=7), FieldSlot(name="spider")]
     app.cfg.convert.max_backpack = 60
@@ -290,12 +495,12 @@ def test_changes_save_themselves(app):
     app.saving.setInterval(10)
     box.selectAll()
     QTest.keyClicks(box, "x")
-    QTest.qWait(300)
-    assert app.dirty and "Not saved yet" in app.toast.lbl.text()     # no question while typing
+    assert soon(lambda: "Not saved yet" in app.toast.lbl.text())
+    assert app.dirty                        # and no question while typing
     box.selectAll()
     QTest.keyClicks(box, "31")
-    QTest.qWait(300)
-    assert not app.dirty and Config.load(app.preset).character.walkspeed == 31
+    assert soon(lambda: not app.dirty)
+    assert Config.load(app.preset).character.walkspeed == 31
 
 
 def test_extra_jobs_say_what_is_on_and_lead_back(app):
@@ -363,6 +568,163 @@ def test_fields_drag_into_another_order(app):
     assert [f.name for f in app.cfg.gather.fields] == ["clover", "spider", "rose"]
 
 
+def pattern_box(app):
+    app.cfg.gather.fields[:] = [FieldSlot(name="pine tree")]
+    app.show("gather")
+    page = app.pages["gather"]
+    page.more = True
+    page.render_all()
+    QTest.qWait(20)
+    return page, page.pattern
+
+
+def control(box, name):
+    return next((w for w in box.inside.findChildren(QtWidgets.QWidget) if w.accessibleName() == name), None)
+
+
+def fill(box, name, text):
+    w = control(box, name)
+    w.setText(text)
+    w.textEdited.emit(text)
+    return w
+
+
+def test_a_field_can_have_a_fixed_pattern(app, tmp_path):
+    page, box = pattern_box(app)
+    walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
+    assert not walk().name and box.pick.value() == ""       # the AI, unless asked
+    assert not box.inside.isVisible() and not box.tag.isVisible() and not box.ai.isHidden()
+    box.pick.changed.emit("cornerxsnake")
+    QTest.qWait(20)
+    assert walk().name == "cornerxsnake" and box.ai.isHidden() and box.inside.isVisible()
+    assert len(box.plan.spots) > 5 and not box.plan.problem
+    assert "by a pattern" in pages_module._field_summary(app.cfg.gather.fields[0], app.cfg)
+    before = list(box.plan.spots)
+    fill(box, "Length", "2.5")
+    assert walk().length == 2.5 and box.plan.spots != before
+    for own in ("1", ""):                           # so it follows the script
+        fill(box, "Length", own)
+        assert walk().length == 0 and box.plan.spots == before
+    for wrong in ("a", "0", "-3", "900", "nan", "inf"):
+        assert fill(box, "Length", wrong).property("bad") and walk().length == 0
+    assert not fill(box, "Length", "3").property("bad")
+    control(box, "Rotation").changed.emit("2")
+    control(box, "Flip").changed.emit("both")
+    assert (walk().rotation, walk().flip_sides, walk().flip_ends) == (2, True, True)
+    control(box, "Flip").changed.emit("ends")
+    assert (walk().flip_sides, walk().flip_ends) == (False, True)
+    box.plan.grab()
+    app.save()
+    assert Config.load(tmp_path / "p.yaml").gather.fields[0].walk == walk()
+    dict(box.actions())["Reset to default"]()
+    assert walk() == PatternCard(name="cornerxsnake") and box.plan.spots == before
+    box.pick.changed.emit("")
+    assert walk() == PatternCard() and not box.ai.isHidden()
+
+
+def test_a_patterns_place_is_the_sprinklers_too(app):
+    page, box = pattern_box(app)
+    app.cfg.gather.sprinkler = "golden"
+    box.pick.changed.emit("snake")
+    walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
+    middle, off = list(box.plan.sprinklers), control(box, "Distance")
+    assert len(middle) == 3 and not off.isEnabled()         # nothing to stay off there
+    control(box, "Position").changed.emit("top-right")
+    fill(box, "Distance", "10")
+    assert (walk().position, walk().distance) == ("top-right", 10) and off.isEnabled()
+    assert box.plan.sprinklers[0][0] > middle[0][0] and box.plan.sprinklers[0][1] > middle[0][1]
+    control(box, "Position").changed.emit("center")
+    assert walk().position == "" and not off.isEnabled()
+    app.cfg.gather.sprinkler = "none"
+    box.render_all()
+    assert not box.plan.sprinklers and not box.plan.problem
+
+
+def test_only_what_a_pattern_uses_can_be_set(app):
+    page, box = pattern_box(app)
+    for name in scripts.files():
+        box._pick(name)
+        assert not box.plan.problem and not control(box, "Rounds")
+        for key in ("Length", "Width"):
+            before = list(box.plan.spots)
+            if control(box, key):
+                fill(box, key, "4")
+                assert box.plan.spots != before, (name, key)
+            else:
+                assert name == "stationary"
+
+
+def test_a_fields_settings_can_be_pasted_in_another(app, monkeypatch):
+    monkeypatch.setattr(patterns_page.PatternBox, "copied", None)
+    page, box = pattern_box(app)
+    assert "Paste" not in dict(box.actions())
+    pine, rose = app.cfg.gather.fields[0], FieldSlot(name="rose", turn_camera=2)
+    app.cfg.gather.fields.append(rose)
+    page.render_all()
+    page.pattern.pick.changed.emit("snake")
+    pine.gather_minutes, pine.return_method, pine.walk.length = 7, "reset", 2
+    dict(page.pattern.actions())["Copy"]()
+    pine.walk.length = 3
+    page.select(1)
+    dict(page.pattern.actions())["Paste"]()
+    assert rose == FieldSlot(name="rose", turn_camera=2, gather_minutes=7, return_method="reset",
+                             walk=PatternCard(name="snake", length=2))
+    assert page.pattern.pick.value() == "snake" and control(page.pattern, "Length").text() == "2"
+    page.pattern._set("width", 5.0)
+    assert not pine.walk.width and app.dirty        # its own now
+
+
+def test_the_pattern_box_fits_a_small_screen(app):
+    page, box = pattern_box(app)
+    box.pick.changed.emit("cornerxsnake")
+    QTest.qWait(20)
+    assert box.minimumSizeHint().width() < 430
+
+
+def test_a_field_without_a_time_limit(app):
+    page, box = pattern_box(app)
+    mins, bag = (next(e for e in page.detail.findChildren(W.Entry) if e.accessibleName() == name)
+                 for name in ("Leave after", "Or with a bag of"))
+
+    def fill_in(entry, text):
+        entry.setText(text)
+        entry.textEdited.emit(text)
+    slot = app.cfg.gather.fields[0]
+    fill_in(mins, "")
+    assert slot.gather_minutes == 0 and mins.placeholderText() == "No limit" and not app.cfg.validate()
+    said = pages_module._field_summary(slot, app.cfg)
+    assert "0 min" not in said and "full" in said
+    fill_in(mins, "12")
+    fill_in(bag, "80")
+    assert (slot.gather_minutes, slot.max_backpack) == (12, 80)
+    for wrong in ("", "5", "80.5", "x"):
+        fill_in(bag, wrong)
+        assert bag.property("bad") and slot.max_backpack == 80
+
+
+def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):
+    own = tmp_path / "patterns"
+    monkeypatch.setattr(config, "PATTERN_DIR", own)
+    page, box = pattern_box(app)
+    box.pick.changed.emit("cornerxsnake")
+    told, new = [], tmp_path / "My Lanes.lua"
+    monkeypatch.setattr(patterns_page.QFileDialog, "getOpenFileName", lambda *a: (str(new), ""))
+    monkeypatch.setattr(patterns_page.W, "tell", lambda _w, title, text: told.append((title, text)))
+    new.write_text("Walk(Forward, 10)\nWalk(Forwards, 10)\n")
+    box.add()
+    walk = app.cfg.gather.fields[0].walk
+    assert "line 2" in told[0][1].lower() and walk.name == "cornerxsnake" and not list(own.glob("*"))
+    new.write_text("Walk(Forward, 10)\nWalk(Backward, 10)\n")
+    box.add()
+    walk = app.cfg.gather.fields[0].walk
+    assert walk.name == "my lanes" and len(told) == 1 and box.plan.spots
+    next(own.glob("*")).write_text("Walk(")         # spoiled later on
+    box.render_all()
+    assert box.plan.problem and not box.plan.spots
+    assert box.plan.problem in [w.text() for w in box.inside.findChildren(QtWidgets.QLabel)]
+    box.plan.grab()
+
+
 def test_planters_page_edits_goals_and_schedule(app):
     app.show("planters")
     page = app.pages["planters"]
@@ -419,6 +781,14 @@ def test_a_new_version_is_only_offered_while_nothing_runs(app, monkeypatch):
     app.small = False
     app._offer_update(info)
     assert "Version 9.0 is out. You have 0.3.0." in asked[0][2] and asked[-1] == "9.0"
+
+
+def test_says_how_far_the_update_is_where_you_see_it(app):
+    app._downloading(3)
+    assert "3%" in app.toast.lbl.text() and app.toast.slide.goal == 1
+    app._saved()                        # a setting that saves itself takes other lines away
+    app._downloading(4)
+    assert "4%" in app.toast.lbl.text() and app.toast.slide.goal == 1
 
 
 def test_not_now_or_no_internet_leaves_it_as_it_is(app, monkeypatch):
@@ -573,6 +943,62 @@ def test_new_discord_settings_reach_the_bot_without_a_restart(app):
     app.cfg.discord.bot_token = "tok"
     assert app.save() and app.engine.bots == 1
     assert app.save() and app.engine.bots == 1
+
+
+# ------------------------------------------------------- more than one account
+def test_hosting_makes_a_code_and_opens_the_line(app):
+    app.show("team")
+    page = app.pages["team"]
+    page.refresh()
+    assert page.state.text().startswith("Not connected.") and not page.copy.isVisible()
+    mode = page.form.rows["mode"].findChild(W.Segmented)
+    mode.set_value("host")
+    mode.changed.emit("host")
+    page.form.rows["name"].findChild(W.Entry).set_value("Main")
+    app.mark_dirty()
+    assert app.save() and app.engine.lines == 1
+    code = app.cfg.relay.code
+    assert app.cfg.relay.mode == "host" and len(relay.plain(code)) == relay.CODE
+    assert app.save() and app.engine.lines == 1     # nothing about it changed
+    mode.changed.emit("host")                       # hosting again keeps the code
+    assert app.save() and app.cfg.relay.code == code
+
+
+def test_the_main_account_sends_its_helpers_to_fields(app):
+    team = app.engine.team
+    card = {"roles": {"robo bear": "helper"}, "running": True, "doing": "Gathering in Rose"}
+    line = type("Line", (), {"connected": True, "problem": "", "people": lambda self: [
+        relay.Person("Alt", card, 0.0), relay.Person("Friend", {"roles": {}}, 0.0)]})()
+    team.relay = line
+    app.show("robobear")
+    page = app.pages["robobear"]
+    page.refresh()
+    assert page.rows["Alt"].now is None             # only the main account gives orders
+    app.cfg.robo_bear.enabled, app.cfg.robo_bear.order = True, "by hand"
+    page.refresh()
+    row = page.rows["Alt"]
+    assert row.about.text() == "Helper for Robo Bear. Gathering in Rose"
+    assert page.rows["Friend"].now is None and page.rows["Friend"].about.text() == "Not running"
+    row.now.changed.emit("clover")
+    assert team.orders["Alt"]["field"] == "clover"
+    team.tell("Alt", next="rose")
+    app.move_helper(0)
+    page.refresh()
+    assert team.orders["Alt"]["field"] == "rose" == row.now.value()
+    row.findChild(W.Button).click()
+    assert team.orders["Alt"]["reset"] > 0
+    app.cfg.robo_bear.order = "hard first"          # then the macro picks the fields
+    page.refresh()
+    assert not row.now.isEnabled()
+
+
+def test_a_helpers_key_can_be_taken_away(app):
+    app.show("hotkeys")
+    key = app.pages["hotkeys"].form.rows["helper_1"].findChild(W.KeyPicker)
+    for press, value in ((Qt.Key.Key_F6, "f6"), (Qt.Key.Key_Escape, "")):
+        key._listen()
+        QTest.keyClick(key, press)
+        assert key.value() == value and app.save() and app.cfg.hotkeys.helper_1 == value
 
 
 # ------------------------------------------------- when something isn't right
