@@ -23,7 +23,7 @@ from . import theme as T
 from . import widgets as W
 from .finding import Thing
 from .forms import Form, ListForm, label_for, light_up, option
-from .patterns import PatternBox
+from .patterns import PatternBox, Plan, grid, number
 
 if TYPE_CHECKING:
     from .app import App, Spec
@@ -1099,9 +1099,6 @@ class RoundRow(QWidget):
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 11, 11)
 
 
-NO_LIMIT = 61       # past the hour, the slider for the minutes says there's no limit
-
-
 class GatherPage(Page):
     title = "Fields"
     subtitle = "One field per trip, from top to bottom."
@@ -1230,18 +1227,16 @@ class GatherPage(Page):
             self.app.mark_dirty()
             self.rows[self.selected].put(f, self.app.cfg)
 
-        mins = W.Slider("Leave after", f.gather_minutes or NO_LIMIT, 1, NO_LIMIT, 1,
-                        lambda v: "No limit" if v == NO_LIMIT else f"{v:g} min")
-        mins.changed.connect(lambda v: put(gather_minutes=float(v % NO_LIMIT)))
-        bag = W.Slider("Or with a bag of", f.max_backpack, 10, 100, 5, lambda v: f"{v:g}%")
-        bag.changed.connect(lambda v: put(max_backpack=int(v)))
+        mins = number(f.gather_minutes or None, lambda n: put(gather_minutes=n or 0.0), 0, 600, "min",
+                      "No limit")
+        mins.setToolTip("Leave it empty to stay until the bag is full")
+        bag = number(f.max_backpack, lambda n: put(max_backpack=int(n)), 10, 100, "%", whole=True)
         same = _style_name(FieldSlot(), self.app.cfg)
         style = W.Segmented(f.style, [("", f"As set ({same})"), ("smart", "Smart"),
                                       ("hop", "Hop")])
         style.setAccessibleName("How the AI moves")
         style.changed.connect(lambda v: put(style=v))
-        home = W.Segmented(f.return_method, [("walk", "Walk"), ("reset", "Reset")])
-        home.setAccessibleName("Way home")
+        home = W.Select(f.return_method, [("walk", "Walk"), ("reset", "Reset")])
         home.changed.connect(lambda v: put(return_method=v))
         turns = W.Slider("Turn the camera on arrival", f.turn_camera, -4, 4, 1,
                          lambda v: "No" if not v else f"{abs(v) * 45:g}° "
@@ -1253,11 +1248,14 @@ class GatherPage(Page):
         limit = W.label(f"It goes home at {most}% from every field. That's set under Going home, below.", "small",
                         wrap=True)
         limit.setVisible(f.max_backpack > most)
-        bag.changed.connect(lambda v: limit.setVisible(v > most))
+        bag.textEdited.connect(lambda _t: limit.setVisible(f.max_backpack > most))
         more = W.Fold("More options", "How the AI moves, the camera", self.more)
         more.head.toggled.connect(lambda on: setattr(self, "more", on))
         moves = QWidget()
         W.column(moves, W.label("How the AI moves", "soft"), 6, W.row(None, style, None), 18)
+
+        photo, plan = W.Picture(f.name, 210), Plan()
+        W.row(photo, None, plan, margins=(10, 10, 10, 10))
 
         def patterned() -> None:
             self.app.mark_dirty()
@@ -1266,17 +1264,17 @@ class GatherPage(Page):
         def pasted() -> None:
             patterned()
             self.render_detail()
-        self.pattern = PatternBox(f, self.app.cfg, moves, patterned, pasted, self.app.toast.put)
+        self.pattern = PatternBox(f, self.app.cfg, moves, patterned, pasted, self.app.toast.put, plan)
         turns.changed.connect(lambda _v: self.pattern.render_all())
         for item in (moves, turns):
             W.add(more.box, item)
-        right = W.column(None, head, 22, self.pattern, 22, W.TileGrid([mins, bag], 190, 24), limit, 18,
-                         W.label("Way home", "soft"), 6,
-                         W.row(None, home, None), 6, W.label(
+        right = W.column(None, head, 20, self.pattern, 14, grid(
+                             [("Leave after", mins), ("Or with a bag of", bag), ("Way home", home)]),
+                         8, limit, W.label(
                              f"From {nice(f.name)} it always resets." if always else
                              "Walking keeps your pollen. A reset empties the bag.", "small",
-                             wrap=True), 12, more, None)
-        self.detail_box.addWidget(W.Picture(f.name, 210))
+                             wrap=True), 14, more, None)
+        self.detail_box.addWidget(photo)
         self.detail_box.addSpacing(18)
         self.detail_box.addLayout(right)
 
