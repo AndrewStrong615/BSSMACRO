@@ -12,7 +12,7 @@ INSTALL = """\
 Windows may say it "protected your PC", because the app is new and not signed: choose **More info**, \
 then **Run anyway**. If you have Honeywise Macro already, it offers this update when it opens.
 
-Something wrong? Settings > Report a problem saves a file you can add to \
+Something wrong? Help > Report a problem saves a file you can add to \
 [an issue](https://github.com/AndrewStrong615/HONEYWISE/issues/new/choose)."""
 
 

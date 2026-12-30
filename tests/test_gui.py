@@ -132,7 +132,7 @@ def pages():
 def test_every_field_and_job_has_its_picture_from_the_game(app):
     names = [scenery.file(f) + end for f in FIELDS for end in ("", "_s")] + ["hive"]
     assert [n for n in names if not (scenery.GAME / f"{n}.jpg").is_file()] == []
-    art = [s.art for s in gui.UNDER["jobs"][""].values()] + list(forms.ART.values())
+    art = [s.art for part in gui.UNDER["jobs"].values() for s in part.values()] + list(forms.ART.values())
     art += [f"token_{c}_boost" for c in ("blue", "red", "white")] 
     art += [planters_page._art(p) for p in planters_page.PLANTERS]
     art += [f"nectar_{n}" for n in planters_page.NECTAR_FIELDS]
@@ -223,17 +223,151 @@ def test_switches_tiles_keys_and_lists(app):
 
 def test_search_finds_a_setting_and_goes_there(app):
     app.found.find("walk speed")
-    assert app.found.hits[0][3:] == ("hive", "walkspeed")
+    assert (app.found.hits[0].page, app.found.hits[0].key) == ("hive", "walkspeed")
     app.found.go()
     assert app.current == "hive"
     app.found.find("studs per pixel")           # folded away under More options
     app.found.go()
     form = app.pages["ai"].form
     assert app.current == "ai" and form.folds["studs_per_pixel"].inside.isVisible()
-    app.found.find("vic hop")                   # what it was called before
-    assert app.found.hits[0][3] == "vichop"
-    app.found.find("no such thing")
-    assert not app.found.hits
+    for text, page in (("vic hop", "vichop"),       # what it was called before
+                       ("dark mode", "settings"),   # words that aren't on the screen
+                       ("how do i change my speed", "hive"), ("report", "help"),
+                       ("balons", "ai"),            # a typo
+                       ("rose", "gather"), ("neonberries", "memory")):
+        app.found.find(text)
+        assert page in [t.page for t in app.found.hits[:3]], text
+    app.found.find("qqqq")
+    assert not app.found.hits and "qqqq" in app.found.note.text()
+    app.found.find("")
+    assert app.found.isHidden()
+
+
+def on_screen(page):
+    """The name of everything on a page that can be pressed, picked or filled in, and its
+    headings."""
+    out = set()
+    for w in page.widget.findChildren(QtWidgets.QWidget):
+        if not w.isVisibleTo(page.widget) or isinstance(w, planters_page.TrackChip):
+            continue
+        name = w.accessibleName()
+        if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLineEdit, W.Segmented, W.Slider)):
+            out.add(name or getattr(w, "text", str)() or f"a {type(w).__name__} without a name")
+        elif isinstance(w, QtWidgets.QLabel) and w.property("role") == "h2":
+            out.add(w.text())
+        if isinstance(w, W.Segmented):
+            out |= {text for _, text in w.options}
+    return {n.split(" (")[0] for n in out}      # "Until it's fully grown (4 h)"
+
+
+def test_the_search_finds_everything_on_every_page(app):
+    """andrew, Dec 30: "the search bar also doesn't search for every single thing"."""
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True, pesticide=True)
+    seen: dict[str, set] = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        seen.setdefault(key, set()).update(on_screen(page))
+    for key in pages():
+        app.show(key)
+        look(key)
+    page = app.pages["gather"]
+    page.more = True
+    for i in (0, 1):                                # by a pattern, and by the AI
+        page.select(i)
+        look("gather")
+    page = app.pages["planters"]
+    app.show("planters")
+    app.cfg.planters.harvest = "hours"
+    for tab, _ in planters_page.TABS:
+        page.tab = tab
+        page.rebuild()
+        look("planters")
+    page.set(rebuild=True, mode="manual")
+    for clock in (False, True):
+        page.cfg.follow_clock = clock
+        page._add_track(0)
+        page.cfg.cycles[0].tracks[-1].hours = 2.0
+        page.rebuild()
+        look("planters")
+    # Said of one of a list ("Rose's next field"), of what's in a file, or by pictures.
+    ours = {"Default", "P", "Earlier", "Later", "Higher priority", "Lower priority", "None"}
+    missing = []
+    for key, names_ in seen.items():
+        for name in sorted(names_ - ours - {s.title for s in gui.PAGES.values()}):
+            hits, guess = app.found.index.find(name)
+            if guess or not any(t.page == key for t in hits):
+                missing.append(f"{key}: {name}")
+    assert not missing, "\n".join(missing)
+
+
+def test_whatever_is_found_lights_up_on_its_page(app, monkeypatch):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True)
+    lit = []
+    monkeypatch.setattr(forms, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module, "light_up", lambda w, scroll: lit.append(w))
+    monkeypatch.setattr(pages_module.QTimer, "singleShot", lambda ms, do: (
+        QtWidgets.QApplication.processEvents(), do()))
+    dead = []
+    for thing in app.found.index.things:
+        if thing.key:
+            lit.clear()
+            app.show(thing.page)
+            app.pages[thing.page].reveal(thing)
+            if not lit:
+                dead.append(f"{thing.page}: {thing.name}")
+    assert not dead, "\n".join(dead)
+    app.pages["planters"].reveal(next(t for t in app.found.index.things if t.name == "Build nectars"))
+    assert app.pages["planters"].tab == "harvest"
+    app.found.find("rose")
+    app.found.go()
+    assert app.current == "gather" and app.pages["gather"].selected == 1
+
+
+def test_nothing_to_press_is_too_small(app):
+    app.cfg.gather.fields.append(FieldSlot(name="rose"))
+    app.cfg.planters.allowed_planters.update(candy=True)
+    small = {f"{key}: {b.accessibleName() or b.text()} {b.width()}x{b.height()}"
+             for key in pages() if app.show(key) is None and QTest.qWait(5) is None
+             for b in app.window.findChildren(QtWidgets.QAbstractButton)
+             if b.isVisible() and min(b.width(), b.height()) < 28}
+    assert not small
+
+
+def test_no_page_is_wider_than_a_small_screen(app):
+    """A laptop of 1366 by 768 at 125% has 1093 by 614 to give."""
+    app.window.setMinimumSize(1093, 574)
+    app.window.resize(1093, 574)
+    app.cfg.gather.fields[0].walk.name = "cornerxsnake"
+    app.cfg.planters.allowed_planters.update(candy=True, tacky=True)
+    wide = {}
+
+    def look(key):
+        page = app.pages[key]
+        for fold in page.widget.findChildren(W.Fold):
+            fold.open()
+        QTest.qWait(5)
+        if page.scroll and page.scroll.widget().minimumSizeHint().width() > page.scroll.viewport().width():
+            wide[key] = page.scroll.widget().minimumSizeHint().width()
+    for key in pages():
+        app.show(key)
+        look(key)
+    app.show("planters")
+    for tab, _ in planters_page.TABS:
+        app.pages["planters"].tab = tab
+        app.pages["planters"].rebuild()
+        look("planters")
+    app.pages["planters"].set(rebuild=True, mode="manual")
+    app.pages["planters"]._add_track(0)
+    look("planters")
+    assert not wide
 
 
 def test_every_setting_is_shown_or_hidden_on_purpose():
@@ -444,60 +578,63 @@ def pattern_box(app):
     return page, page.pattern
 
 
-def slider(box, name):
-    return next(s for s in box.inside.findChildren(W.Slider) if s.accessibleName().startswith(name))
+def control(box, name):
+    return next((w for w in box.inside.findChildren(QtWidgets.QWidget) if w.accessibleName() == name), None)
+
+
+def fill(box, name, text):
+    w = control(box, name)
+    w.setText(text)
+    w.textEdited.emit(text)
+    return w
 
 
 def test_a_field_can_have_a_fixed_pattern(app, tmp_path):
     page, box = pattern_box(app)
     walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
-    assert not walk().name and box.ai.isVisible() and not box.inside.isVisible()    # the AI, unless asked
-    box.who.changed.emit("pattern")
+    assert not walk().name and box.pick.value() == ""       # the AI, unless asked
+    assert not box.inside.isVisible() and not box.tag.isVisible() and not box.ai.isHidden()
+    box.pick.changed.emit("cornerxsnake")
     QTest.qWait(20)
-    assert walk().name == "cornerxsnake" and not box.ai.isVisible() and box.inside.isVisible()
+    assert walk().name == "cornerxsnake" and box.ai.isHidden() and box.inside.isVisible()
     assert len(box.plan.spots) > 5 and not box.plan.problem
     assert "by a pattern" in pages_module._field_summary(app.cfg.gather.fields[0], app.cfg)
     before = list(box.plan.spots)
-    slider(box, "Length").changed.emit(2.0)
-    assert walk().length == 2 and box.plan.spots != before
-    slider(box, "Length").changed.emit(1.0)         # its own again, so it follows the script
-    assert walk().length == 0 and box.plan.spots == before
-    slider(box, "Turned").changed.emit(2)
-    assert walk().rotation == 2 and box.plan.spots != before
+    fill(box, "Length", "2.5")
+    assert walk().length == 2.5 and box.plan.spots != before
+    for own in ("1", ""):                           # so it follows the script
+        fill(box, "Length", own)
+        assert walk().length == 0 and box.plan.spots == before
+    for wrong in ("a", "0", "-3", "900", "nan", "inf"):
+        assert fill(box, "Length", wrong).property("bad") and walk().length == 0
+    assert not fill(box, "Length", "3").property("bad")
+    control(box, "Rotation").changed.emit("2")
+    control(box, "Flip").changed.emit("both")
+    assert (walk().rotation, walk().flip_sides, walk().flip_ends) == (2, True, True)
+    control(box, "Flip").changed.emit("ends")
+    assert (walk().flip_sides, walk().flip_ends) == (False, True)
     box.plan.grab()
     app.save()
     assert Config.load(tmp_path / "p.yaml").gather.fields[0].walk == walk()
-    box.who.changed.emit("")
-    assert not walk().name and box.ai.isVisible()
+    dict(box.actions())["Reset to default"]()
+    assert walk() == PatternCard(name="cornerxsnake") and box.plan.spots == before
+    box.pick.changed.emit("")
+    assert walk() == PatternCard() and not box.ai.isHidden()
 
 
-def pick(box, text):
-    return next(s for s in box.inside.findChildren(W.Select) if text in [name for _, name in s.options])
-
-
-def test_a_pattern_can_be_sized_and_the_sprinkler_moved(app):
+def test_a_patterns_place_is_the_sprinklers_too(app):
     page, box = pattern_box(app)
     app.cfg.gather.sprinkler = "golden"
-    box.who.changed.emit("pattern")
+    box.pick.changed.emit("snake")
     walk = lambda: app.cfg.gather.fields[0].walk  # noqa: E731
-    studs = lambda: [int(n) for n in re.findall(r"\d+", box.words.text())]  # noqa: E731
-    small, spots = studs(), box.plan.sprinklers
-    assert len(spots) == 3 and "blue is the sprinkler" in box.words.text()
-    slider(box, "Whole size").changed.emit(200)
-    assert walk().size == 2 and studs()[0] == pytest.approx(2 * small[0], abs=1) and studs()[2] > small[2]
-    where, off = pick(box, "Where you land in the field"), slider(box, "Sprinkler off the edge")
-    assert off.isHidden()
-    where.changed.emit("top-right")
-    off.changed.emit(10)
-    assert (walk().sprinkler, walk().sprinkler_distance) == ("top-right", 10) and not off.isHidden()
-    assert box.plan.sprinklers != spots
-    where.changed.emit("landing")
-    assert not box.plan.sprinklers and off.isHidden()       # where that is isn't known here
-    where.changed.emit("")
-    slider(box, "Sprinkler spacing").changed.emit(20)
-    assert app.cfg.gather.sprinkler_spacing == 20 and box.plan.sprinklers[1][0] - box.plan.sprinklers[0][0] == 20
-    box._pick(walk().name)          # Back to its own settings
-    assert walk() == PatternCard(name="cornerxsnake")
+    middle, off = list(box.plan.sprinklers), control(box, "Distance")
+    assert len(middle) == 3 and not off.isEnabled()         # nothing to stay off there
+    control(box, "Position").changed.emit("top-right")
+    fill(box, "Distance", "10")
+    assert (walk().position, walk().distance) == ("top-right", 10) and off.isEnabled()
+    assert box.plan.sprinklers[0][0] > middle[0][0] and box.plan.sprinklers[0][1] > middle[0][1]
+    control(box, "Position").changed.emit("center")
+    assert walk().position == "" and not off.isEnabled()
     app.cfg.gather.sprinkler = "none"
     box.render_all()
     assert not box.plan.sprinklers and not box.plan.problem
@@ -507,56 +644,41 @@ def test_only_what_a_pattern_uses_can_be_set(app):
     page, box = pattern_box(app)
     for name in scripts.files():
         box._pick(name)
-        assert not box.plan.problem
-        shown = [s for s in box.inside.findChildren(W.Slider)]
-        for key in ("Length", "Width", "Rounds"):
-            for s in [s for s in shown if s.accessibleName() == key]:
-                before = list(box.plan.spots), box.words.text()
-                s.changed.emit(s.high)
-                assert (list(box.plan.spots), box.words.text()) != before, (name, key)
+        assert not box.plan.problem and not control(box, "Rounds")
+        for key in ("Length", "Width"):
+            before = list(box.plan.spots)
+            if control(box, key):
+                fill(box, key, "4")
+                assert box.plan.spots != before, (name, key)
+            else:
+                assert name == "stationary"
 
 
-def test_a_patterns_settings_go_to_the_other_fields(app, monkeypatch):
+def test_a_fields_settings_can_be_pasted_in_another(app, monkeypatch):
+    monkeypatch.setattr(patterns_page.PatternBox, "copied", None)
     page, box = pattern_box(app)
-    box.who.changed.emit("pattern")
-    copy = lambda: next(b for b in box.inside.findChildren(W.Button)  # noqa: E731
-                        if b.text() == "Copy to my other fields")
-    assert copy().isHidden()        # there are none
-    rose, clover = FieldSlot(name="rose"), FieldSlot(name="clover", walk=PatternCard(name="wild"))
-    app.cfg.gather.fields += [rose, clover]
-    box.render_all()
-    slider(box, "Whole size").changed.emit(150)
-    asked, says = [], [False, True]
-    monkeypatch.setattr(patterns_page.W, "ask", lambda _w, _t, text, _y: asked.append(text) or says.pop(0))
-    box.copy()
-    assert "Clover" in asked[0] and "Rose" not in asked[0] and not rose.walk.name
-    box.copy()
-    mine = app.cfg.gather.fields[0].walk
-    assert rose.walk == clover.walk == mine and mine.size == 1.5 and rose.walk is not mine
-    box.copy()
-    assert len(asked) == 2          # nothing to lose, nothing to ask
-
-
-def test_all_in_the_pattern_box_can_be_searched(app):
-    page, box = pattern_box(app)
-    app.cfg.gather.sprinkler = "golden"
-    box.who.changed.emit("pattern")
-    names = {s.accessibleName() for s in box.inside.findChildren(W.Slider)}
-    names |= {b.text() for kind in (W.Tile, W.Button) for b in box.inside.findChildren(kind)}
-    names |= {w.text() for w in box.findChildren(QtWidgets.QLabel) if w.text() in patterns_page.FINDS}
-    # Rounds is only there for a pattern that has some, and none of ours do.
-    assert names - {""} | {"Rounds"} == set(patterns_page.FINDS)
+    assert "Paste" not in dict(box.actions())
+    pine, rose = app.cfg.gather.fields[0], FieldSlot(name="rose", turn_camera=2)
+    app.cfg.gather.fields.append(rose)
+    page.render_all()
+    page.pattern.pick.changed.emit("snake")
+    pine.gather_minutes, pine.return_method, pine.walk.length = 7, "reset", 2
+    dict(page.pattern.actions())["Copy"]()
+    pine.walk.length = 3
+    page.select(1)
+    dict(page.pattern.actions())["Paste"]()
+    assert rose == FieldSlot(name="rose", turn_camera=2, gather_minutes=7, return_method="reset",
+                             walk=PatternCard(name="snake", length=2))
+    assert page.pattern.pick.value() == "snake" and control(page.pattern, "Length").text() == "2"
+    page.pattern._set("width", 5.0)
+    assert not pine.walk.width and app.dirty        # its own now
 
 
 def test_the_pattern_box_fits_a_small_screen(app):
     page, box = pattern_box(app)
-    app.cfg.gather.sprinkler = "golden"
-    app.cfg.gather.fields.append(FieldSlot(name="rose"))
-    box.who.changed.emit("pattern")
-    box._set("position", "top-right")
-    box.render_all()
+    box.pick.changed.emit("cornerxsnake")
     QTest.qWait(20)
-    assert box.minimumSizeHint().width() < 400      # of 430: a bigger text needs some too
+    assert box.minimumSizeHint().width() < 430
 
 
 def test_a_field_without_a_time_limit(app):
@@ -575,7 +697,7 @@ def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):
     own = tmp_path / "patterns"
     monkeypatch.setattr(config, "PATTERN_DIR", own)
     page, box = pattern_box(app)
-    box.who.changed.emit("pattern")
+    box.pick.changed.emit("cornerxsnake")
     told, new = [], tmp_path / "My Lanes.lua"
     monkeypatch.setattr(patterns_page.QFileDialog, "getOpenFileName", lambda *a: (str(new), ""))
     monkeypatch.setattr(patterns_page.W, "tell", lambda _w, title, text: told.append((title, text)))

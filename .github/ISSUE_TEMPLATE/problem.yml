@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        First check your walk speed under **Your hive**, and open **Settings > Check my setup** with the game open. That solves most of it.
+        First check your walk speed under **Your hive**, and open **Help > Check my setup** with the game open. That solves most of it.
 
         Issues are public. Please leave out your Discord links and your private server's link.
   - type: textarea
@@ -24,4 +24,4 @@ body:
     id: report
     attributes:
       label: Problem report
-      description: Settings > Report a problem saves a zip on your desktop, without your name or your Discord. Drag it in here.
+      description: Help > Report a problem saves a zip on your desktop, without your name or your Discord. Drag it in here.

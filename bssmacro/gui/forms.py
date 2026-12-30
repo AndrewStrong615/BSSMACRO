@@ -559,17 +559,17 @@ def groups_for(cls: type, page: str = "") -> list[tuple[str, str, list[str]]]:
     return [g for g in groups if g[2]]
 
 
-def search_index(cls: type, page: str = "") -> list[tuple[str, str, str]]:
-    """(name, key, description) of all there is to find in a class's form."""
-    out = []
-    obj = cls()
-    for _, _, names in groups_for(cls, page):
-        for name in names:
-            out.append((label_for(name, cls), name, help_for(cls, name)))
-            value = getattr(obj, name)
-            if isinstance(value, dict):
-                out += [(nice(k), f"{name}.{k}", label_for(name)) for k in value]
-    return out
+def options_for(cls: type, name: str) -> tuple[str, ...]:
+    """What there is to pick for a setting, as it reads in the window."""
+    one, many = _for(CHOICES, cls, name), _for(MANY, cls, name)
+    return tuple(option(o) for o in one or ()) + tuple(nice(o) for o in many or ())
+
+
+def item_type(cls: type, name: str) -> type | None:
+    """What a list of small dataclasses holds."""
+    tp = get_type_hints(cls)[name]
+    item = get_args(tp)[0] if get_origin(tp) is list else None
+    return item if dataclasses.is_dataclass(item) else None
 
 
 def _picked(chosen: list[str], name: str = "") -> str:
@@ -586,7 +586,7 @@ class Form:
     def __init__(self, objs: list[Any], on_change: Callable[[], None], page: str = ""):
         self.on_change = on_change
         self.getters: list[Callable[[], None]] = []
-        self.rows: dict[str, QWidget] = {}          # by the key in search_index
+        self.rows: dict[str, QWidget] = {}          # by the key in finding.py
         self.folds: dict[str, W.Fold] = {}
         self.widget = QWidget()
         self.box = W.column(self.widget)
@@ -597,7 +597,8 @@ class Form:
     # ------------------------------------------------------------ layout
     def _group(self, obj, title: str, note: str, names: list[str]) -> None:
         if title in FOLDED:
-            part = W.Fold(title, note or "Fine as they are for most people")
+            # Says what's in there: "More options" alone hid too much (andrew, Dec 30).
+            part = W.Fold(title, note or ", ".join(label_for(n, type(obj)) for n in names))
             box = part.box
             self.folds.update(dict.fromkeys(names, part))
         else:
@@ -611,7 +612,7 @@ class Form:
                 box.addSpacing(10)
         last = self.box.count() and self.box.itemAt(self.box.count() - 1).widget()
         if last:
-            self.box.addSpacing(2 if isinstance(last, W.Fold) and isinstance(part, W.Fold) else 24)
+            self.box.addSpacing(10 if isinstance(last, W.Fold) and isinstance(part, W.Fold) else 24)
         self.box.addWidget(part)
         hints = get_type_hints(type(obj))
         tiles = [n for n in names if n in TILES.get(type(obj).__name__, ())]
@@ -701,13 +702,13 @@ class Form:
             w.changed.connect(self.on_change)
             self.getters.append(lambda: setattr(obj, name, w.value()))
             return w
-        width, unit = 250, None
+        width, unit = 280, None
         if origin is list:
             text, conv = ", ".join(map(str, value)), (
                 lambda s: [v.strip() for v in s.split(",") if v.strip()])
         elif origin is tuple:
             types = [type(v) for v in value]
-            text, width = ", ".join(map(str, value)), 110
+            text, width = ", ".join(map(str, value)), 130
 
             def conv(s: str) -> tuple:
                 parts = s.split(",")
@@ -717,7 +718,7 @@ class Form:
                              for t, v in zip(types, parts))
         elif tp in (int, float):
             text, unit, conv = f"{value:g}" if tp is float else str(value), unit_for(name), tp
-            width = 86 + 7 * len(unit)
+            width = 96 + 8 * len(unit)
         else:
             text, conv = str(value), str
         options = _for(CHOICES, type(obj), name)
@@ -754,7 +755,7 @@ class Form:
             t.changed.connect(self.on_change)
             self.rows[key.format(k)] = t
             self.getters.append(lambda k=k, t=t: put(k, t.value()))
-        return W.TileGrid(tiles.values(), 200)
+        return W.TileGrid(tiles.values(), 230)
 
     def _many(self, obj, name: str, tp, value) -> QWidget:
         chosen = value if isinstance(value, list) else [
@@ -769,8 +770,8 @@ class Form:
         cells = []
         for k, v in values.items():
             cell = W.frame("inset")
-            cell.setFixedHeight(48)
-            box = W.Entry(str(v), 64, "")
+            cell.setFixedHeight(56)
+            box = W.Entry(str(v), 72, "")
             box.setAccessibleName(k)
             box.textEdited.connect(self.on_change)
             W.row(cell, W.label(nice(k)), None, box, margins=(12, 0, 7, 0))
@@ -785,9 +786,9 @@ class Form:
                     box.set_bad(True)
                     raise ValueError(f"“{box.text()}” isn't a whole number ({k}).") from None
             self.getters.append(get)
-        grid = W.TileGrid(cells, 200)
+        grid = W.TileGrid(cells, 230)
         for c in cells:
-            c.sizeHint = lambda: W.QSize(200, 48)
+            c.sizeHint = lambda: W.QSize(220, 56)
         return grid
 
     def commit(self) -> None:
@@ -802,16 +803,29 @@ class Form:
         fold = self.folds.get(key)
         if fold is not None:
             fold.open()
-        QTimer.singleShot(60, lambda: (scroll.show_widget(w, 120), Flash(w)))
+        light_up(w, scroll)
+
+
+def light_up(w: QWidget, scroll: W.Scroll | None) -> None:
+    """Scroll to something and make it glow, once the page has found its place."""
+    def do() -> None:
+        try:
+            if scroll is not None and scroll.widget().isAncestorOf(w):
+                scroll.show_widget(w, 120)
+            Flash(w)
+        except RuntimeError:        # gone again by now
+            pass
+    QTimer.singleShot(60, do)
 
 
 class Flash(QWidget):
     """A honey-coloured glow over a widget that fades away."""
 
     def __init__(self, over: QWidget):
-        super().__init__(over)
+        small = isinstance(over, W.QLabel)      # a line of text: a little room round it
+        super().__init__(over.parentWidget() if small else over)
         self.setAttribute(W.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setGeometry(over.rect())
+        self.setGeometry(over.geometry().adjusted(-8, -5, 8, 5) if small else over.rect())
         self.show()
         self.glow = W.Glide(self, 1, ms=1600)
         self.glow.finished.connect(self.deleteLater)
@@ -824,10 +838,13 @@ class Flash(QWidget):
         p.drawRoundedRect(W.QRectF(self.rect()).adjusted(2, 2, -2, -2), 10, 10)
 
 
+def add_words(item_type: type) -> str:
+    """What the button says that adds one to a list."""
+    return "Add a slot" if item_type.__name__ == "HotbarSlot" else "Add an item"
+
+
 class ListEditor(QWidget):
     """Edits a list of small dataclasses (hotbar slots, blender items), one a line."""
-
-    NAMES = {"HotbarSlot": "slot", "BlenderSlot": "item", "ShrineSlot": "item"}
 
     def __init__(self, owner, attr: str, item_type: type, form: Form):
         super().__init__()
@@ -835,9 +852,7 @@ class ListEditor(QWidget):
         self.getters: list[Callable[[], None]] = []
         self.lines = QWidget()
         self.box = W.column(self.lines, gap=8)
-        what = self.NAMES.get(item_type.__name__, "one")
-        add = W.Button(f"Add {'an' if what[0] in 'aeiou' else 'a'} {what}", self.add, icon="plus",
-                       small=True)
+        add = W.Button(add_words(item_type), self.add, icon="plus", small=True)
         W.column(self, self.lines, W.row(None, add, None), gap=8)
         form.getters.append(self.commit)
         self.render_lines()
@@ -858,9 +873,9 @@ class ListEditor(QWidget):
                 name = SHORT.get(f.name, label_for(f.name))
                 control.setAccessibleName(name)
                 if isinstance(control, W.Entry) and f.name in ("slot", "amount", "repeat"):
-                    control.setFixedWidth(64)
+                    control.setFixedWidth(72)
                 if isinstance(control, W.Entry) and f.name == "name":
-                    control.setFixedWidth(150)
+                    control.setFixedWidth(170)
                     control.setPlaceholderText("What's in it")
                 cells.addLayout(W.column(None, W.label(name, "small"), None, control, None, gap=3))
             self.getters += self.form.getters[before:]

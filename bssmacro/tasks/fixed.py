@@ -39,7 +39,7 @@ class Follower:
     def __init__(self, pattern: scripts.Pattern, slot: "FieldSlot", speed: float,
                  sprinklers: list[tuple[float, float]] | None = None):
         """``sprinklers``: where each of them goes, from the middle of them. They aren't
-        down yet: the first thing it does is put them where the field's card says."""
+        down yet: the first thing it does is put them in the middle of the pattern."""
         self.pattern, self.slot, self.speed = pattern, slot, max(1.0, speed)
         # The way we look, as SetYaw counts: 0 is away from the hives.
         self.up = (constants.FIELDS.get(slot.name, {}).get("looks", 0) + slot.turn_camera) % 8
@@ -52,7 +52,7 @@ class Follower:
         self.until = -math.inf                          # standing still, as it says
         self.late = math.inf                            # when to give up on the next spot
         self.said = -math.inf
-        self.sprinklers = [] if slot.walk.sprinkler == scripts.LANDING else list(sprinklers or ())
+        self.sprinklers = list(sprinklers or ())
         self.next: scripts.Moves | None = self._play()  # a script that doesn't work fails here
 
     @property
@@ -94,8 +94,8 @@ class Follower:
         half = tuple(max(0.0, n * constants.STUDS_PER_FLOWER / 2 - r.margin * CELL) for n in size)
         at = scripts.place(moves, half)
         self.start = middle[0] + at[0], middle[1] + at[1]
-        spot = scripts.sprinkler(moves, self.slot.walk, half)
-        for i, (x, z) in enumerate(self.sprinklers if spot else ()):
+        spot = scripts.sprinkler(moves, half)
+        for i, (x, z) in enumerate(self.sprinklers):
             if i:
                 self.steps.append(("wait", NEXT_ONE))
             self.steps += [("go", spot[0] - at[0] + x, spot[1] - at[1] + z), ("sprinkler",)]

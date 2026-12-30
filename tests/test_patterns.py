@@ -292,29 +292,22 @@ def test_a_pattern_is_only_for_its_own_field(make_game):
     assert game.cfg.gather.fields[0].walk.name == "snake"
 
 
-def test_all_of_a_pattern_can_be_bigger_and_says_how_big():
-    small, big = (play("Walk(Forward, 10) Walk(Right, 4) Sleep(500)", size=n) for n in (1, 2.5))
-    assert small.box == pytest.approx((0, 0, 4, 10)) and big.box == pytest.approx((0, 0, 10, 25))
-    assert small.lap(10) == pytest.approx(1.9) and big.lap(10) == pytest.approx(4.0)
-
-
 @pytest.mark.parametrize("card, spot", [
-    ({}, (0, 0)), ({"sprinkler": "landing"}, None), ({"sprinkler": "center"}, (0, 0)),
-    ({"position": "top-right", "distance": 3}, (40 - 3 - 2, 60 - 3 - 5)),     # with the pattern
-    ({"position": "top-right", "sprinkler": "bottom-left", "sprinkler_distance": 8}, (-32, -52)),
-    ({"position": "left", "distance": 500}, (40, 0)),                       # stays in the field
+    ({}, (0, 0)), ({"position": "top-right", "distance": 3}, (40 - 3 - 2, 60 - 3 - 5)),
+    ({"position": "left", "distance": 500}, (40, 0)),       # stays in the field
 ])
-def test_the_sprinkler_goes_where_the_card_says(card, spot):
+def test_the_sprinkler_goes_in_the_middle_of_the_pattern(card, spot):
     moves = play("Walk(Forward, 10) Walk(Right, 4)", **card)
-    at = scripts.sprinkler(moves, PatternCard(**card), (40.0, 60.0))
-    assert at == (spot if spot is None else pytest.approx(spot))
+    assert scripts.sprinkler(moves, (40.0, 60.0)) == pytest.approx(spot)
 
 
-def test_sprinklers_go_down_before_the_pattern_or_where_we_land(make_game, monkeypatch):
-    for kind, spot, first in (("golden", "", 3), ("supreme", "", 1), ("none", "", 0), ("golden", "landing", 0)):
-        game = game_with(make_game, name="snake", sprinkler=spot)
+def test_sprinklers_go_down_with_the_pattern_and_else_where_we_land(make_game, monkeypatch):
+    for kind, name, first in (("golden", "snake", 3), ("supreme", "snake", 1), ("none", "snake", 0),
+                              ("golden", "", 0)):
+        game = game_with(make_game, name=name)
         game.cfg.gather.sprinkler, game.cfg.gather.sprinkler_spacing = kind, 12.0
-        assert len(fixed.follower(game, game.cfg.gather.fields[0]).sprinklers) == first
+        walks = fixed.follower(game, game.cfg.gather.fields[0])
+        assert len(walks.sprinklers if walks else ()) == first
         asked = []
         monkeypatch.setattr(game, "go_to_field", lambda _n, sprinklers: asked.append(sprinklers))
         gather.GatherTask().run(game)
@@ -335,8 +328,7 @@ def test_a_field_can_go_on_until_the_bag_is_full(make_game):
 
 
 def test_out_of_range_settings_are_said(make_game):
-    for card, word in (({"size": 0}, "size"), ({"sprinkler": "roof"}, "sprinkler"),
-                       ({"sprinkler_distance": -1}, "range")):
+    for card, word in (({"length": 900}, "size"), ({"position": "roof"}, "roof"), ({"distance": -9}, "range")):
         cfg = Config()
         cfg.gather.fields = [FieldSlot(walk=PatternCard(name="snake", **card))]
         assert any(word in p for p in cfg.validate()), card
@@ -401,7 +393,7 @@ def test_a_script_that_breaks_later_hands_over_to_the_ai(monkeypatch, own, caplo
 def test_it_walks_to_put_the_sprinkler_down_and_still_finds_home(monkeypatch, field, corner):
     put = []
     score, went, laid = trip(monkeypatch, "squares", field, minutes=0.6, put=put, position=corner,
-                             distance=10, sprinkler=corner, sprinkler_distance=24)
+                             distance=4)
     assert score.left == score.lost == score.astray == 0 and len(put) == 1 and len(laid) >= 2
     at, r = put[0]
     assert math.hypot(*at) > 8                              # not where we landed

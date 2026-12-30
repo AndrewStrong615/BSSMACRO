@@ -17,7 +17,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 import yaml
 
 from . import constants
-from .core.scripts import POSITIONS, SPRINKLER_SPOTS
+from .core.scripts import POSITIONS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
 
@@ -115,12 +115,6 @@ class PatternCard:
     rotation: int = 0               # turned to the right, in steps of 45 degrees
     flip_sides: bool = False        # left for right
     flip_ends: bool = False         # up for down
-    size: float = 1.0               # all of it, that many times as big
-    # Where the sprinkler goes: with the pattern, in its middle (""), where the route
-    # leaves us ("landing", as when the AI gathers), or a part of the field, that many
-    # studs off its side or corner.
-    sprinkler: str = ""
-    sprinkler_distance: float = 24.0
 
 
 @dataclass
@@ -746,11 +740,8 @@ class Config:
             if card.position and card.position not in POSITIONS:
                 problems.append(f"{slot.name.title()}'s pattern can't be at '{card.position}'.")
             if not (0 <= card.length <= 200 and 0 <= card.width <= 200 and 0 <= card.repetitions <= 50
-                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7
-                    and 0.1 <= card.size <= 10 and 0 <= card.sprinkler_distance <= 100):
+                    and -1 <= card.distance <= 100 and 0 <= card.rotation <= 7):
                 problems.append(f"The pattern of {slot.name.title()} has a size or turn that's out of range.")
-            if card.sprinkler not in SPRINKLER_SPOTS:
-                problems.append(f"{slot.name.title()}'s sprinkler can't go to '{card.sprinkler}'.")
             if slot.gather_minutes < 0:
                 problems.append(f"The time in {slot.name.title()} can't be below 0.")
         if not 0 <= self.gather.sprinkler_spacing <= 60:
