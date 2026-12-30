@@ -997,22 +997,30 @@ class App:
         """The installed program: fetch the new setup, then make way for it."""
         from .. import installed, updater
 
-        def tell(text: str) -> None:
-            self.calls.ask.emit(lambda: self.version.setText(text))
+        def tell(pct: int) -> None:
+            self.calls.ask.emit(lambda: self._downloading(pct))
 
         def work() -> None:
             try:
-                path = installed.download(info, lambda pct: tell(f"Downloading {pct}%"))
+                path = installed.download(info, tell)
             except Exception as exc:
                 logging.getLogger(__name__).exception("The download failed")
                 why = updater.in_words(exc)
-                tell(f"v{__version__}")
-                self.calls.ask.emit(lambda: W.tell(self.window, "The update didn't work", why))
+                self.calls.ask.emit(lambda: self._no_download(why))
                 return
             self.calls.ask.emit(lambda: self._hand_over(path))
 
-        tell("Downloading…")
+        self._downloading(0)
         threading.Thread(target=work, daemon=True).start()
+
+    def _downloading(self, pct: int) -> None:
+        self.version.setText(f"Downloading {pct}%")
+        self.toast.put(f"Downloading the update: {pct}%. It installs by itself.", stay=True)
+
+    def _no_download(self, why: str) -> None:
+        self.version.setText(f"v{__version__}")
+        self.toast.away()
+        W.tell(self.window, "The update didn't work", why)
 
     def _hand_over(self, path: Path) -> None:
         from .. import installed, updater
