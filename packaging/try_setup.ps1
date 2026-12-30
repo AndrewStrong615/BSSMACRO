@@ -134,6 +134,12 @@ try {
   Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction Continue
   Select-String 'Opening took' "$data\macro.log" | ForEach-Object Line | Write-Host
 
+  foreach ($i in 1..20) {
+    pwsh -NoProfile -File "$PSScriptRoot\open_searched.ps1" $exe
+    if ($LASTEXITCODE) { throw "Not so: it stays open while another program searches its window (opening $i)" }
+  }
+  Write-Host 'ok    it stays open while another program searches its window'
+
   $preset = "$data\presets\default.yaml"
   (Get-Content $preset) -replace '^  walkspeed: .*', '  walkspeed: 31.5' | Set-Content $preset
   & "$PSScriptRoot\try_update.ps1"
@@ -157,5 +163,6 @@ try {
 } catch {
   Picture 'failed'
   Get-Content "$data\macro.log" -Tail 60 -ErrorAction Ignore | Write-Host
+  Get-Content "$data\crash.log" -Tail 80 -ErrorAction Ignore | Write-Host     # if it ended by itself
   throw
 }

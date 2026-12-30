@@ -390,7 +390,7 @@ async function look() {
     const res = await ask();
     failed = false;
     if (res.status === 404) return message('Nothing here yet', 'The macro on this link hasn’t sent anything. Check that it’s open on the PC, and that “Watch from anywhere” is on.', 'If you made a new link, this old one no longer works.'), showState();
-    if (res.status === 403) return message('This page needs the key', 'Open the full address from the macro’s log, with ?key= at the end.'), showState();
+    if (res.status === 403) return message('This page needs the key', 'Open it from the macro’s window, or with the whole address that’s there for your phone.'), showState();
     if (!res.ok) throw new Error(res.status);
     doc = LOCAL ? await res.json() : await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
     if (doc.picture && doc.picture > shotAt) {
@@ -438,5 +438,5 @@ if (DEMO || ROOM || LOCAL) {
   new ResizeObserver(() => doc && draw()).observe($('page'));
 } else {
   $('state').remove();
-  message('Watch your macro from anywhere', 'In Honeywise Macro on your PC, go to Live view and switch on “Watch from anywhere”. It gives you a link of your own. Open that here, on your phone or on any computer.', h('a', {class: 'button', href: '#demo'}, 'See an example'));
+  message('Watch your macro from anywhere', 'In Honeywise Macro on your PC, go to Settings, Live tracker and switch on “Watch from anywhere”. It gives you a link of your own. Open that here, on your phone or on any computer.', h('a', {class: 'button', href: '#demo'}, 'See an example'));
 }
