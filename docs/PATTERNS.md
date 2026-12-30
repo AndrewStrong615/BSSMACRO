@@ -27,7 +27,7 @@ They work as on Revolution Macro's field card. Every field has its own.
 | Rotation | Turns the pattern, 45° at a time |
 | Flip | Left for right, front for back, or both |
 
-An empty box means the pattern's own number. The picture shows how it lies in the field. **The sprinkler
+An empty box means the pattern's own number. The picture at the top shows how it lies in the field. **The sprinkler
 goes in the middle of the pattern**, so Position moves it too. Which sprinkler you have, and how far apart
 several stand, is set once under Your hive.
 
@@ -37,8 +37,8 @@ The three dots next to the pattern:
 * **Reset to default** puts the pattern back as it came.
 * **Add a pattern**, **Open the pattern folder** and **How to write a pattern** are for scripts.
 
-At the end of its slider, **Leave after** says **No limit**. Then only a full bag, or a bag that stops
-filling, ends the trip.
+Leave **Leave after** empty for no time limit. Then only a full bag, or a bag that stops filling, ends the
+trip.
 
 Revolution Macro also has these, and they're left out because the macro has no use for them: lining up
 with a wall and drift compensation (it sees where it is and corrects itself), and tilt, zoom and shift lock

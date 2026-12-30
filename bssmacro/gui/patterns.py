@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPen, QPolygonF
-from PySide6.QtWidgets import QFileDialog, QGridLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QGridLayout, QSizePolicy, QWidget
 
 from .. import constants, experimental
 from ..config import Config, FieldSlot, PatternCard
@@ -26,16 +26,16 @@ FINDS = ("Length", "Width", "Rounds", "Distance", "Rotation", "Position", "Flip"
          "More for this pattern", "Copy", "Paste", "Reset to default", "Add a pattern",
          "Open the pattern folder", "How to write a pattern")
 FLIPS = [("", "None"), ("sides", "Left and right"), ("ends", "Front and back"), ("both", "Both")]
-BOX = 126                   # how wide each of them is: two and the picture fit a small screen
 
 
 class Plan(QWidget):
     """A field from above, with the way a pattern goes in it."""
 
-    def __init__(self, wide: int = 124, high: int = 190):
+    def __init__(self, wide: int = 150, high: int = 190):
         super().__init__()
         self.setFixedSize(wide, high)
         self.field, self.spots, self.sprinklers, self.problem = "", [], [], ""
+        self.setToolTip("How the pattern lies in the field. The small dot is where it begins, and blue is your sprinkler")
 
     def put(self, slot: FieldSlot, speed: float,
             sprinklers: list[tuple[float, float]] = ()) -> scripts.Moves | None:
@@ -88,6 +88,44 @@ class Plan(QWidget):
             p.drawEllipse(QPointF(at.x() + x * k, at.y() - z * k), 5, 5)
 
 
+def number(now: float | None, put: Callable[[float | None], None], low: float, high: float, unit: str = "",
+           empty: str | None = None, whole: bool = False) -> W.Entry:
+    """A box for a number, which ``put`` gets if it's a fine one. ``empty`` is what an empty
+    box says, if it may be; ``put`` gets None then."""
+    box = W.Entry("" if now is None else f"{now:g}", 96, unit if now is not None else "", hint=empty or "")
+
+    def typed(text: str) -> None:
+        text = text.strip().replace(",", ".")
+        try:
+            n = float(text) if text else None
+            fine = empty is not None if n is None else low <= n <= high and (not whole or n == int(n))
+        except (ValueError, OverflowError):     # not a number, or no end to it
+            fine = False
+        box.unit = unit if text else ""
+        box.set_bad(not fine)
+        if fine:
+            put(n)
+    box.textEdited.connect(typed)
+    return box
+
+
+def grid(boxes: list[tuple[str, QWidget]], across: int = 3) -> QGridLayout:
+    """Boxes with their names above them, in even columns from edge to edge."""
+    out = QGridLayout()
+    out.setHorizontalSpacing(12)
+    out.setVerticalSpacing(14)
+    for i in range(across):
+        out.setColumnStretch(i, 1)
+        out.setColumnMinimumWidth(i, 96)
+    for i, (name, w) in enumerate(boxes):
+        w.setAccessibleName(name)
+        w.setMinimumWidth(96)
+        w.setMaximumWidth(1000)
+        w.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        out.addLayout(W.column(None, W.label(name, "soft"), 6, w), i // across, i % across)
+    return out
+
+
 class PatternBox(QWidget):
     """What gathers in a field: the AI or a pattern, and how that lies there. Laid out as
     Revolution Macro's field card: a list to pick from, a few boxes, and a menu."""
@@ -95,15 +133,16 @@ class PatternBox(QWidget):
     copied: FieldSlot | None = None     # by Copy, for any other field
 
     def __init__(self, slot: FieldSlot, cfg: Config, ai: QWidget, changed: Callable[[], None],
-                 pasted: Callable[[], None], say: Callable[[str], None]):
-        """``ai`` is shown while the AI gathers. ``pasted``: more than the pattern changed."""
+                 pasted: Callable[[], None], say: Callable[[str], None], plan: Plan):
+        """``ai`` is shown while the AI gathers, ``plan`` while a pattern does. ``pasted``:
+        more than the pattern changed."""
         super().__init__()
-        self.slot, self.cfg, self.ai, self.changed, self.pasted, self.say = \
-            slot, cfg, ai, changed, pasted, say
+        self.slot, self.cfg, self.ai, self.changed, self.pasted, self.say, self.plan = \
+            slot, cfg, ai, changed, pasted, say, plan
         self.tag = W.tag(experimental.TAG, experimental.NOTE)
         self.head, self.inside = W.row(), QWidget()
         self.box = W.column(self.inside)
-        W.column(self, W.row(None, W.label("Pattern", "soft"), None, self.tag), 6, self.head, self.inside)
+        W.column(self, W.row(None, W.label("Pattern", "soft"), self.tag, None), 6, self.head, self.inside)
         self.render_all()
 
     def _pick(self, key: str) -> None:
@@ -127,38 +166,32 @@ class PatternBox(QWidget):
         for w in (self.inside, self.tag):
             w.setVisible(bool(card.name))
         self.ai.setVisible(not card.name)
+        self.plan.hide()
         found = scripts.files()
         names = [("", "AI gathering"), *(
             (k, scripts.title(k) + ("" if path.parent == scripts.BUILTIN_DIR else " (yours)"))
             for k, path in found.items())]
         if card.name and card.name not in found:
             names.append((card.name, card.name))
-        self.pick = W.Select(card.name, names, 230)
+        self.pick = W.Select(card.name, names)
         self.pick.setAccessibleName("Pattern")
+        self.pick.setMaximumWidth(1000)
+        self.pick.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.pick.changed.connect(self._pick)
-        self.more = W.Button("", self._menu, "ghost", "ellipsis", tip="More for this pattern")
-        for item in (self.pick, self.more, None):
+        self.more = W.Button("", self._menu, icon="ellipsis", tip="More for this pattern")
+        for item in (self.pick, self.more):
             W.add(self.head, item)
         if not card.name:
             return
-        self.plan = Plan()
         moves = self._show()
-        W.add(self.box, 14)
+        W.add(self.box, 16)
         if moves is None:
             W.add(self.box, W.label("This pattern doesn't work, so the AI gathers here.", "strong", wrap=True))
             W.add(self.box, 4)
             W.add(self.box, W.label(self.plan.problem, "muted", wrap=True))
             return
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(10)
-        for i, (name, w) in enumerate(self._boxes(moves)):
-            w.setAccessibleName(name)
-            grid.addLayout(W.column(None, W.label(name, "small"), 4, w), i // 2, i % 2)
-        side = W.column(None, self.plan, None)
-        W.add(self.box, W.row(None, W.column(None, grid, None), side, None, gap=16))
-        W.add(self.box, 10)
-        W.add(self.box, W.label("Your sprinkler (blue) goes in the middle of the pattern.", "small", wrap=True))
+        self.plan.show()
+        W.add(self.box, grid(self._boxes(moves)))
 
     def _boxes(self, moves: scripts.Moves) -> list[tuple[str, QWidget]]:
         """What can be set, by name. A size the pattern doesn't ask for isn't there."""
@@ -170,9 +203,9 @@ class PatternBox(QWidget):
                                            ("Rounds", "repetitions", "Repetitions", 1.0, 50)):
             if f"Pattern.{key}" in source:
                 own = float(said.get(key, own))
-                out.append((text, self._number(name, getattr(card, name) or own, own, 0, most)))
+                out.append((text, self._number(name, getattr(card, name) or own, own, 0.05 if key != "Repetitions" else 1, most)))
         own = float(max(0.0, said.get("Distance", 0.0)))
-        off = self._number("distance", moves.distance, own, -1, 100, "studs")
+        off = self._number("distance", moves.distance, own, 0, 100, "studs")
         off.setEnabled(moves.position != "center")      # nothing to stay off there
         off.setToolTip("How far it stays off the edge of the field")
         own_place = said.get("Position", "center")
@@ -180,37 +213,28 @@ class PatternBox(QWidget):
         def put(v: str) -> None:
             self._set("position", "" if v == own_place else v)
             off.setEnabled(v != "center")
-        where = W.Select(moves.position, [(p, _place(p)) for p in scripts.POSITIONS], BOX)
+        where = W.Select(moves.position, [(p, _place(p)) for p in scripts.POSITIONS])
+        where.setToolTip("Your sprinkler goes in the middle of the pattern, so this moves it too")
         where.changed.connect(put)
-        turn = W.Select(str(card.rotation), [(str(n), f"{n * 45}°") for n in range(8)], BOX)
+        place = [("Position", where), ("Distance", off)]
+        if len(set(moves.spots)) == 1:
+            return out + place              # it stands still
+        turn = W.Select(str(card.rotation), [(str(n), f"{n * 45}°") for n in range(8)])
         turn.changed.connect(lambda v: self._set("rotation", int(v)))
         flip = W.Select("both" if card.flip_sides and card.flip_ends else "sides" if card.flip_sides
-                        else "ends" if card.flip_ends else "", FLIPS, BOX)
+                        else "ends" if card.flip_ends else "", FLIPS)
 
         def flipped(v: str) -> None:
             card.flip_ends = v in ("ends", "both")
             self._set("flip_sides", v in ("sides", "both"))
         flip.changed.connect(flipped)
-        return [*out, ("Position", where), ("Distance", off), ("Rotation", turn), ("Flip", flip)]
+        return [*out, ("Rotation", turn), *place, ("Flip", flip)]
 
-    def _number(self, name: str, now: float, own: float, none: float, most: float, unit: str = "") -> W.Entry:
-        """A box for one of the card's numbers. ``none`` is what the card says for the
-        pattern's own, which an empty box means too."""
-        box = W.Entry(f"{now:g}", BOX, unit)
-        kind = type(getattr(PatternCard, name))
-
-        def typed(text: str) -> None:
-            try:
-                n = float(text.replace(",", ".")) if text.strip() else own
-                fine = (0 <= n if none < 0 else 0 < n) and n <= most and (kind is float or n == int(n))
-            except (ValueError, OverflowError):     # not a number, or no end to it
-                fine = False
-            box.set_bad(not fine)
-            if fine:
-                self._set(name, kind(none if n == own else n))
-        box.textEdited.connect(typed)
-        box.setPlaceholderText(f"{own:g}")
-        return box
+    def _number(self, name: str, now: float, own: float, low: float, high: float, unit: str = "") -> W.Entry:
+        """A box for one of the card's numbers. Empty is the pattern's own."""
+        none = getattr(PatternCard, name)
+        return number(now, lambda n: self._set(name, type(none)(none if n in (None, own) else n)),
+                      low, high, unit, f"{own:g}", whole=type(none) is int)
 
     # ---------------------------------------------------------------- menu
     def _menu(self) -> None:

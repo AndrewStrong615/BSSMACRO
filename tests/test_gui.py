@@ -683,14 +683,23 @@ def test_the_pattern_box_fits_a_small_screen(app):
 
 def test_a_field_without_a_time_limit(app):
     page, box = pattern_box(app)
-    mins = next(s for s in page.widget.findChildren(W.Slider) if s.accessibleName() == "Leave after")
+    mins, bag = (next(e for e in page.detail.findChildren(W.Entry) if e.accessibleName() == name)
+                 for name in ("Leave after", "Or with a bag of"))
+
+    def fill_in(entry, text):
+        entry.setText(text)
+        entry.textEdited.emit(text)
     slot = app.cfg.gather.fields[0]
-    mins.changed.emit(mins.high)
-    assert slot.gather_minutes == 0 and mins.fmt(mins.high) == "No limit" and not app.cfg.validate()
+    fill_in(mins, "")
+    assert slot.gather_minutes == 0 and mins.placeholderText() == "No limit" and not app.cfg.validate()
     said = pages_module._field_summary(slot, app.cfg)
     assert "0 min" not in said and "full" in said
-    mins.changed.emit(12)
-    assert slot.gather_minutes == 12
+    fill_in(mins, "12")
+    fill_in(bag, "80")
+    assert (slot.gather_minutes, slot.max_backpack) == (12, 80)
+    for wrong in ("", "5", "80.5", "x"):
+        fill_in(bag, wrong)
+        assert bag.property("bad") and slot.max_backpack == 80
 
 
 def test_adding_a_pattern_and_what_is_wrong_with_it(app, monkeypatch, tmp_path):
