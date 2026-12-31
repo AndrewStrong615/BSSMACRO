@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 import time
 from typing import Iterable
 
@@ -42,32 +43,55 @@ class InputBackend:
         self.held: set[str] = set()
         self.mouse_held = False
         self.moves = 0      # goes up whenever we may have moved or turned
+        # During a pause: what's to be held after it. The pause comes from another thread than
+        # the walking, which may have been about to press or let go of something.
         self._suspended: tuple[set[str], bool] | None = None
+        self._lock = threading.RLock()
 
     # -------------------------------------------------------- keyboard
     def key_down(self, key: str) -> None:
         key = key.lower()
-        if key not in self.held:
-            self._raw_key(key, True)
-            self.held.add(key)
-            self.moves += key in MOVE_KEYS
+        with self._lock:
+            if self._suspended is not None:
+                self._suspended[0].add(key)
+            elif key not in self.held:
+                self._raw_key(key, True)
+                self.held.add(key)
+                self.moves += key in MOVE_KEYS
 
     def key_up(self, key: str) -> None:
         key = key.lower()
-        if key in self.held:
-            self._raw_key(key, False)
-            self.held.discard(key)
+        with self._lock:
+            if self._suspended is not None:
+                self._suspended[0].discard(key)
+            elif key in self.held:
+                self._raw_key(key, False)
+                self.held.discard(key)
 
     def press(self, key: str, hold: float | None = None) -> None:
-        self.key_down(key)
-        time.sleep(hold if hold is not None else self.key_delay)
-        self.key_up(key)
+        self._stroke(key, hold if hold is not None else self.key_delay)
         time.sleep(self.key_delay)
 
     def tap(self, key: str, times: int = 1) -> None:
         """Down and up ``times`` times with no pause, as Natro's Send does."""
         for _ in range(times):
-            self.key_down(key)
+            self._stroke(key)
+
+    def _stroke(self, key: str, hold: float = 0.0) -> None:
+        """Down and up. One that comes just as a pause begins still goes through: it
+        holds nothing down, and nobody would press it again."""
+        with self._lock:
+            paused = self._suspended is not None
+            if paused:
+                self._raw_key(key.lower(), True)
+                self.moves += key.lower() in MOVE_KEYS
+            else:
+                self.key_down(key)
+        if hold:
+            time.sleep(hold)
+        if paused:
+            self._raw_key(key.lower(), False)
+        else:
             self.key_up(key)
 
     def keys_down(self, keys: Iterable[str]) -> None:
@@ -79,29 +103,37 @@ class InputBackend:
             self.key_up(k)
 
     def release_all(self) -> None:
-        self._suspended = None
-        for key in list(self.held):
-            self.key_up(key)
-        if self.mouse_held:
-            self.mouse_up()
+        with self._lock:
+            if self._suspended is not None:
+                self._suspended = (set(), False)
+            for key in list(self.held):
+                self._raw_key(key, False)
+            self.held.clear()
+            if self.mouse_held:
+                self._raw_mouse(False)
+                self.mouse_held = False
 
     def suspend(self) -> None:
         """Let go of everything for a pause, remembering what was held."""
-        held, mouse = set(self.held), self.mouse_held
-        self.release_all()
-        self.moves += 1     # the player may walk about during a pause
-        self._suspended = (held, mouse)
+        with self._lock:
+            if self._suspended is not None:
+                return
+            held, mouse = set(self.held), self.mouse_held
+            self.release_all()
+            self.moves += 1     # the player may walk about during a pause
+            self._suspended = (held, mouse)
 
     def restore(self) -> None:
         """After a pause, press again what :meth:`suspend` let go of, so a
         walk that was interrupted carries on moving."""
-        if self._suspended is None:
-            return
-        held, mouse = self._suspended
-        self._suspended = None
-        self.keys_down(sorted(held))
-        if mouse:
-            self.mouse_down()
+        with self._lock:
+            if self._suspended is None:
+                return
+            held, mouse = self._suspended
+            self._suspended = None
+            self.keys_down(sorted(held))
+            if mouse:
+                self.mouse_down()
 
     # ----------------------------------------------------------- mouse
     def move_mouse(self, x: int, y: int) -> None:
@@ -116,14 +148,18 @@ class InputBackend:
         self._raw_mouse(False)
 
     def mouse_down(self) -> None:
-        if not self.mouse_held:
-            self._raw_mouse(True)
-            self.mouse_held = True
+        self._hold_mouse(True)
 
     def mouse_up(self) -> None:
-        if self.mouse_held:
-            self._raw_mouse(False)
-            self.mouse_held = False
+        self._hold_mouse(False)
+
+    def _hold_mouse(self, down: bool) -> None:
+        with self._lock:
+            if self._suspended is not None:
+                self._suspended = (self._suspended[0], down)
+            elif self.mouse_held != down:
+                self._raw_mouse(down)
+                self.mouse_held = down
 
     def scroll(self, clicks: int) -> None:
         self._raw_scroll(clicks)

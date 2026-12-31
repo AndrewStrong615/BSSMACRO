@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import dataclasses
 import os
-import re
 import time
 
 import pytest
@@ -16,7 +15,7 @@ os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn'
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
 from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QGuiApplication  # noqa: E402
+from PySide6.QtGui import QFontMetrics, QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
@@ -28,6 +27,7 @@ from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, Pat
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
+from bssmacro.gui import theme as T  # noqa: E402
 from bssmacro.gui import widgets as W  # noqa: E402
 from bssmacro.state import State  # noqa: E402
 from bssmacro.stats import Stats  # noqa: E402
@@ -86,9 +86,15 @@ class FakeEngine:
         self.running = False
 
 
+@pytest.fixture(scope="module", autouse=True)
+def qt():
+    """For every test here, also one that doesn't ask for ``app``: without it Qt crashes on
+    loading a font, and takes along the whole worker that happened to start with that test."""
+    yield QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
 @pytest.fixture
-def app(tmp_path, monkeypatch):
-    qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def app(qt, tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
     monkeypatch.setattr(gui, "Engine", FakeEngine)
     Config().save(tmp_path / "p.yaml")          # not the first time it's opened
@@ -368,6 +374,20 @@ def test_no_page_is_wider_than_a_small_screen(app):
     app.pages["planters"]._add_track(0)
     look("planters")
     assert not wide
+
+
+def test_what_a_page_says_about_itself_fits_a_small_screen(app):
+    app.window.setMinimumSize(1093, 574)
+    app.window.resize(1093, 574)
+    cut = []
+    for hub in ("jobs", "gather", "settings", "help"):
+        app.show(hub)
+        QTest.qWait(5)
+        cut += [d.note for d in app.window.findChildren(W.Door) if d.isVisible() and not d.small
+                and QFontMetrics(T.font(14)).horizontalAdvance(d.note) > d.width() - 14 - (56 if d.art else 42) - 53]
+    assert not cut
+    assert "localhost" not in forms.help_for(config.RelaySettings, "port")      # that's the live tracker's
+    assert forms.option("blue flower") == "Blue Flower" and forms.option("keep_old") == "Keep old"
 
 
 def test_every_setting_is_shown_or_hidden_on_purpose():
@@ -878,6 +898,11 @@ def test_presets_switch_copy_rename_and_delete(app, monkeypatch):
     page.rename(app.preset)
     assert app.preset == folder / "Main.yaml" == gui.presets.current(folder)
     assert app.save() and not (folder / "p.yaml").exists()
+    with monkeypatch.context() as m:        # another program has it open
+        m.setattr(W, "ask_name", lambda *a: "Other")
+        m.setattr(type(app.preset), "rename", lambda *a: (_ for _ in ()).throw(PermissionError("in use")))
+        page.rename(app.preset)
+    assert app.preset == folder / "Main.yaml" and names(app) == ["Main", "Rose run", "Rose run 2"]
     monkeypatch.setattr(W, "ask", lambda *a, **k: True)
     page.delete(folder / "Rose run 2.yaml")
     assert names(app) == ["Main", "Rose run"] and not app.window.grab().isNull()

@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable
 
+from . import watch
 from .discord_gateway import Gateway
 from .webhook import API, bot_headers, encode
 
@@ -251,7 +252,7 @@ class DiscordBot:
         elif cmd == "field":
             reply(self._set_field(arg))
         elif cmd == "logs":
-            lines = "\n".join(self.logs.lines) or "No log lines yet."
+            lines = "\n".join(map(watch.clean, self.logs.lines)) or "No log lines yet."
             reply(f"```\n{lines[-1800:]}\n```")
         else:
             reply(f"Unknown command `{cmd}`. Try `/help`.")

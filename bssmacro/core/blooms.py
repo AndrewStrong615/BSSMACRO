@@ -245,8 +245,6 @@ def _plain(hsv: np.ndarray):
     """(hue, where it is) of each strong hue, then of white."""
     strong = (hsv[..., 1] > 165) & (hsv[..., 2] > 45)
     seen = np.bincount(hsv[..., 0][strong], minlength=180).astype(float)
-    if not seen.any():
-        seen[0] = 0.0
     near = np.ones(7)
     for _ in range(6):
         smooth = np.convolve(np.concatenate([seen[-3:], seen, seen[:3]]), near, "valid")

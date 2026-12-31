@@ -676,16 +676,6 @@ def game_loading(frame: np.ndarray) -> bool:
     return plain_block(frame[:300], LOADING_BLUE, 100, 4, "top")
 
 
-# ------------------------------------------------------- frame changing
-def frame_difference(a: np.ndarray, b: np.ndarray) -> float:
-    """Mean absolute difference (0..1) between two equally sized frames."""
-    if a.shape != b.shape:
-        return 1.0
-    small_a = a[::8, ::8].astype(np.int16)
-    small_b = b[::8, ::8].astype(np.int16)
-    return float(np.abs(small_a - small_b).mean()) / 255.0
-
-
 # ------------------------------------------------------------- templates
 @lru_cache(maxsize=64)
 def _load_template(name: str):
@@ -940,18 +930,6 @@ def field_colour_check(sig, colour: str) -> bool | None:
         if blue >= 2.0 and red < 0.5:
             return False
     return None
-
-
-def different_flowers(base, now) -> bool:
-    """Whether ``now`` (a recent median signature) isn't the field ``base``
-    was taken on: a colour that was plain there is (nearly) gone, or one that
-    was missing is now plain. White is left out: sunlight and tokens move it."""
-    for c in (0, 1):
-        if base[c] >= 1.0 and now[c] < min(0.3, base[c] * 0.25):
-            return True
-        if base[c] < 0.3 and now[c] > max(1.5, base[c] * 5):
-            return True
-    return False
 
 
 def red_share(frame: np.ndarray, look) -> float | None:

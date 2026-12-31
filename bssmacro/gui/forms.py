@@ -294,7 +294,7 @@ HELP = {
     "coin_detours": "Found by their color.",
     "color_priorities": "Raises the tokens top players of your color go for.",
     "convert_balloon": "Waits at the hive until the balloon is empty.",
-    "dodge_crab": "Didn't save us in the two trips it was tried.",
+    "dodge_crab": "Didn't help in the two trips it was tried.",
     "enabled": "",
     "explore": "Share of trips that try a style that isn't the best yet, 0 to 1.",
     "extras": "",
@@ -329,6 +329,7 @@ HELP = {
     "reports_channel_id": "Its ID, if you want them apart. The bot posts there.",
     "pings": "",
     "port": "The page is at http://localhost: and this number.",
+    "RelaySettings.port": "Where the other accounts reach the hosting one.",
     "precise": "All three for a stack of Precision, up to ten, then only for a Precise Mark.",
     "priority": "Higher goes first.",
     "private_server_link": "Empty joins a public server.",
@@ -520,6 +521,8 @@ def option(value: str) -> str:
     """How a choice reads: "keep_old" as "Keep old"."""
     if value in ("mss", "pil"):
         return value.upper()
+    if value in constants.FIELDS:
+        return nice(value)
     return value.replace("_", " ").capitalize() if value.islower() else value or "Default"
 
 
@@ -538,7 +541,7 @@ def descriptions(cls: type) -> dict[str, str]:
 
 
 def help_for(cls: type, name: str) -> str:
-    return HELP.get(name, descriptions(cls).get(name, ""))
+    return HELP.get(f"{cls.__name__}.{name}") or HELP.get(name, descriptions(cls).get(name, ""))
 
 
 def _for(table: dict[str, list[str]], cls: type, name: str) -> list[str] | None:

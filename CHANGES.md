@@ -15,3 +15,10 @@ These four are tested offline, but not tried in Roblox yet. They do nothing unti
 **Better**
 - **A simpler window.** The search finds every setting, also with a typo. Text and buttons are bigger, Extra jobs are in groups, and the new Help page has the setup check, problem reports, updates and the log.
 - Updates go on over a new connection when the download crawls or breaks off, and the window shows how far it is.
+
+**Fixed**
+- **Private server links of the new kind** (`roblox.com/share?code=…`) work. Before, the macro joined a public server without a word. A link it can't use is now said when you press Start.
+- After a disconnect in a field it rejoins at once, instead of first trying to walk for up to 22 seconds.
+- No more keys that stay down, or get stuck, when you pause or resume in the middle of a walk.
+- Switching the live tracker off, or changing its port, really does so. Other websites in your browser can't press its Stop button any more.
+- "Waiting for Roblox" comes to Discord once, instead of every 5 seconds.

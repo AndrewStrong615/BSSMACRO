@@ -150,7 +150,12 @@ class PresetsPage(Page):
         to = self._name("Rename it", presets.title(path), "Rename", path)
         if to is None or to == path:
             return
-        path.rename(to)
+        try:
+            path.rename(to)
+        except OSError as exc:          # open in another program, or gone meanwhile
+            log.warning("Couldn't rename %s: %s", path, exc)
+            self.app.toast.put(f"Couldn't rename {presets.title(path)}")
+            return
         if path == self.app.preset:
             self.app.keep_preset(to)
         self._changed(f"Renamed to {presets.title(to)}")

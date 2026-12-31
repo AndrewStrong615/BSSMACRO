@@ -4,9 +4,6 @@ from __future__ import annotations
 
 PLACE_ID = 1537690962  # Bee Swarm Simulator
 
-# Base walk speed in studs per second before haste, gear and buffs.
-BASE_WALKSPEED = 16.0
-
 # Every field the macro knows about. ``size`` is the size in
 # flowers (1 flower = 4 studs), across and up as the camera sees it when we get
 # there. ``color`` is the dominant pollen color.
@@ -96,9 +93,6 @@ def mob_cooldown(mob: str, faster_percent: float = 0.0) -> float:
     """Seconds until a mob is back, with that much off its respawn time."""
     return MOB_COOLDOWNS[mob] * (1.0 - min(90.0, max(0.0, faster_percent)) / 100.0)
 
-
-# Fields where a Vicious Bee may spawn at night.
-VICIOUS_FIELDS = ["pepper", "mountain top", "rose", "cactus", "spider", "clover"]
 
 FIELD_BOOSTERS: dict[str, int] = {
     "blue field booster":  45 * 60,
