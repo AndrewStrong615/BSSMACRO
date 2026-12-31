@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.6
+
+**Fixed**
+- **It moves on when a part of a quest is done.** Of a new quest the macro sometimes saw only the first part in the pinned box, when something bright began right behind the bars, like a neighbour's hive. When that part was done it stayed in the field, for example in Strawberry while the quest wanted Pumpkin. Now it sees every part, and never takes one it can't see for done right after getting a quest.
+
 ## 0.5.5
 
 **New**
