@@ -49,6 +49,7 @@ from .pages import (
     LivePage,
     TeamPage,
     LogPage,
+    MaterialPage,
     MorePage,
     Page,
     QuestsPage,
@@ -110,6 +111,8 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
     },
     "jobs": {
         "Collecting": {
+            "material": Spec("Farm a material", "shopping-basket", "Pick one to go for first", ("material",),
+                             "farming resource ingredient blueberries strawberries craft", art="blueberry"),
             "stops": Spec("Dispensers", "shopping-basket", "Wealth Clock, Glue, Treats and more",
                           ("collect",), "stops collect", art="clock_s"),
             "planters": Spec("Planters", "sprout", "Grown for the nectars you want", (), "nectar",
@@ -683,7 +686,7 @@ class App:
         if key not in self.pages:
             own = {"home": HomePage, "gather": GatherPage, "planters": _planters_page,
                    "log": LogPage, "setup": SetupPage, "presets": PresetsPage}
-            kinds = {"hive": HivePage, "jobs": HubPage, "settings": MorePage, "help": HelpPage,
+            kinds = {"hive": HivePage, "material": MaterialPage, "jobs": HubPage, "settings": MorePage, "help": HelpPage,
                      "quests": QuestsPage, "dashboard": LivePage,
                      "team": TeamPage, "tadsync": TeamPage, "robobear": TeamPage}
             page = (own[key](self) if key in own

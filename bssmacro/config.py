@@ -17,7 +17,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import yaml
 
-from . import constants
+from . import constants, materials
 from .core.scripts import POSITIONS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
@@ -146,6 +146,16 @@ class GatherSettings:
     field_guard_seconds: float = 6.0
     disable_gathering: bool = False
     fast_pine_return: bool = False
+
+
+@dataclass
+class MaterialSettings:
+    """One material to farm before anything else (materials.py)."""
+
+    first: str = "none"             # a name from materials.MATERIALS, or none
+    field: str = "auto"             # the field to farm it in: one that drops it, or auto
+    stops: bool = True              # also visit the free dispensers that give it
+    fights: bool = False            # also fight the bugs and bosses that drop it
 
 
 @dataclass
@@ -618,6 +628,7 @@ class CaptureSettings:
 @dataclass
 class Config:
     gather: GatherSettings = field(default_factory=GatherSettings)
+    material: MaterialSettings = field(default_factory=MaterialSettings)
     ai: AIGatherSettings = field(default_factory=AIGatherSettings)
     training: TrainingSettings = field(default_factory=TrainingSettings)
     convert: ConvertSettings = field(default_factory=ConvertSettings)
@@ -692,6 +703,11 @@ class Config:
                   ("Mondo Chick", "mountain top", c.mondo != "off" or self.mondo_hop.enabled),
                   *((f"the {boss}", field, c.field_boosters.get(boss)) for boss, field in
                     (("mountain top booster", "mountain top"),))]
+        material = materials.farmed(self)
+        if material:
+            fields = [self.material.field] if self.material.field in material.fields else material.fields
+            lowest = min(fields, key=lambda f: constants.FIELDS[f]["zone"])
+            wanted.append((f"Farming {self.material.first}", lowest, True))
         return [f"{what} needs {constants.FIELDS[field]['zone']} bees"
                 for what, field, on in wanted
                 if on and not constants.is_open(field, self.character.hive_bees)]
@@ -757,6 +773,11 @@ class Config:
                 problems.append(f"The pattern of {slot.name.title()} has a size or turn that's out of range.")
             if slot.gather_minutes < 0:
                 problems.append(f"The time in {slot.name.title()} can't be below 0.")
+        if self.material.first not in (materials.NONE, *materials.MATERIALS):
+            problems.append(f"The macro can't farm '{self.material.first}'. It knows: "
+                            + ", ".join(materials.MATERIALS) + ".")
+        if self.material.field != materials.AUTO and self.material.field not in constants.FIELDS:
+            problems.append(f"Unknown field '{self.material.field}'.")
         if not 0 <= self.gather.sprinkler_spacing <= 60:
             problems.append("Sprinklers stand 0 to 60 studs apart.")
         if self.gather.sprinkler not in constants.SPRINKLER_COUNTS:

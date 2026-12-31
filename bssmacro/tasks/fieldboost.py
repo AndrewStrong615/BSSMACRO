@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .. import constants
+from .. import constants, materials
 from ..core import buffbar, pictures
 from ..core.buffs import TILE, TILE_TOP
 from ..team import MAIN
@@ -206,7 +206,7 @@ class FieldBoost:
     def _ours_next(self) -> bool:
         """Whether we gather in our field next: elsewhere its boost is wasted."""
         g, field = self.game, self.field()
-        others = {g.field_override, g.quest_field} - {None, field}
+        others = {g.field_override, g.quest_field, *materials.where(g.cfg)} - {None, field}
         return not others and (len(g.cfg.gather.fields) == 1 or not g.cfg.gather.rotate_fields)
 
     def _step(self, due: str | None, frame: np.ndarray) -> None:

@@ -509,6 +509,36 @@ def test_going_through_the_first_steps_again_keeps_the_rest(app):
     assert cfg.convert.max_backpack == 60   # the hive's color is the same, so this is too
 
 
+def test_a_material_is_picked_and_said_wherever_fields_are(app):
+    cfg = app.cfg
+    cfg.gather.fields = [FieldSlot(name="sunflower")]
+    cfg.character.hive_bees, cfg.ai.hive_color = 30, "blue"
+    app.show("material")
+    page = app.pages["material"]
+    assert page.line.isHidden() and "your own fields" in page.where.text()
+    page.tiles["blueberries"].click()
+    page.tiles["strawberries"].click()              # one at a time
+    assert cfg.material.first == "strawberries" and not page.tiles["blueberries"].value()
+    assert [v for v, _ in page.field.options] == ["auto", "pepper", "rose", "strawberry", "mushroom", "cactus"]
+    assert page.field.options[1][1] == "Pepper (35 bees)"
+    page.field._pick("rose")
+    assert cfg.material.field == "rose" and "Rose" in page.where.text()
+    page.tiles["blueberries"].click()
+    assert cfg.material.field == "auto" and "Pine Tree" in page.where.text()
+    assert "Blueberry Dispenser" in page.more.text() and "Beetle" not in page.more.text()
+    app.show("home")
+    app.pages["home"].refresh()
+    assert app.pages["home"].hero.where.text() == "Pine Tree"
+    app.show("gather")
+    app.pages["gather"].refresh()
+    assert not app.pages["gather"].farm.isHidden() and "Pine Tree" in app.pages["gather"].farm_text.text()
+    page.tiles["blueberries"].click()               # again: back to our own
+    app.pages["gather"].refresh()
+    assert cfg.material.first == "none" and app.pages["gather"].farm.isHidden()
+    app.pages["home"].refresh()
+    assert app.pages["home"].hero.where.text() == "Sunflower"
+
+
 def test_changes_save_themselves(app):
     app.show("hive")
     box = app.pages["hive"].form.rows["walkspeed"].findChild(W.Entry)

@@ -23,7 +23,7 @@ import urllib.request
 from functools import cache
 from pathlib import Path
 
-from . import __version__
+from . import __version__, materials
 from .config import DATA_DIR
 from .words import doing, nice
 
@@ -52,7 +52,8 @@ def snapshot(engine, recorder, history, lines=()) -> dict:
     out |= {
         "state": "paused" if paused else "running" if running else "stopped",
         "doing": line, "where": where,
-        "round": [nice(slot.name) for slot in engine.cfg.gather.fields],
+        "round": [nice(name) for name in materials.where(engine.cfg)
+                  or [slot.name for slot in engine.cfg.gather.fields]],
         "log": [clean(text) for text in list(lines)[-LOG_LINES:]],
         "honey": recorder.track.have,
         "bag": stats.backpack, "bag_limit": engine.cfg.convert.max_backpack,

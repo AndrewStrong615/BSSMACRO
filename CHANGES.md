@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.4
+
+**New**
+- **Farm a material.** Under Extra jobs you pick one of 15 materials, like blueberries, strawberries, sunflower seeds or glue. The macro then gathers in a field that drops it, picks up those tokens before most others, and collects from the free dispensers that have it. If you like, it also fights the bugs and bosses that drop it. It never spends your items. Tested offline, but not tried in Roblox yet, so stay near for its first run.
+
 ## 0.5.3
 
 **New**
