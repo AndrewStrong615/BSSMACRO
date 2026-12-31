@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .. import constants
+from .. import constants, materials
 from ..core import blooms, layout, vision
 from ..core.buffs import read_precision
 from ..core.fieldmap import CELL, FieldMap
@@ -248,7 +248,7 @@ def fades_in(s, now: float) -> float:
     return left if left > 0 else s.last + FADED - now
 
 
-NOT_LINKED = ("honey", "treat", "token link")       # what a Token Link leaves lying (wiki, Dec 2026)
+NOT_LINKED = ("honey", "treat", "token link", "item", *materials.FACES)       # what a Token Link leaves lying (wiki, Dec 2026)
 ABILITIES = frozenset(("blue boost", "red boost", "focus", "haste", "bomb", "token link", "inspire",
                        "baby love", "melody", "bear morph", "inflate balloons", "target practice",
                        "generic"))
@@ -553,7 +553,7 @@ class Roamer:
         self.tours = Tours()
         self.targets: list = []                     # rings we're walking to
         self.barred = -math.inf                     # when we last read the buff bar's stacks
-        self.prio = priorities_for(self.ai)
+        self.prio = priorities_for(self.ai) | materials.priorities(game.cfg, field)
         self.buffs = Buffs(constants.FIELDS.get(field, {}).get("color"))
         self.passed: set[int] = set()               # tokens passed over as they add little
         self.lately: deque = deque()                # (when, x, z) of our way of late

@@ -36,7 +36,8 @@ log = logging.getLogger(__name__)
 # Bees and items can stretch them by up to 45%. "generic" is several kinds: frogs and balloons 4, pulses 12.
 LASTS = {"blue boost": 4.0, "red boost": 4.0, "focus": 4.0, "haste": 4.0, "bomb": 4.0, "token link": 4.0,
          "inflate balloons": 4.0, "flame": 4.0, "generic": 8.0, "baby love": 8.0, "melody": 8.0, "inspire": 8.0,
-         "target practice": 8.0, "precise mark": 8.0, "honey": 10.0, "treat": 10.0}
+         "target practice": 8.0, "precise mark": 8.0, "honey": 10.0, "treat": 10.0,
+         "item": 10.0, "blueberry": 10.0, "strawberry": 10.0, "pineapple": 10.0}
 LASTS_ELSE = 8.0                # any other kind
 
 
@@ -50,6 +51,8 @@ class Token:
 
 
 class TokenDetector:
+    items = False       # whether to name the fruit too, for a material we farm (materials.py)
+
     def detect(self, frame: np.ndarray) -> list[Token]:
         raise NotImplementedError
 
@@ -243,20 +246,44 @@ class OnnxTokenDetector(TokenDetector):
             name = name.lower()
             tokens.append(Token(x + bw // 2, y + bh // 2, max(bw, bh) // 2,
                                 "generic" if name == "other" else name, scores[i]))
-        return look_again(frame, tokens)
+        return look_again(frame, tokens, self.items)
 
 
 # Colours (HSV) that tell some of the tokens the model has no name for.
 YELLOW = (24, 130, 90), (34, 255, 255)          # the coin of Inflate Balloons
 DEEP_BLUE = (111, 185, 40), (124, 255, 255)     # ... and the balloon on it
 FROG_GREEN = (48, 50, 150), (66, 175, 255)      # a frog's back, seen from above
+RIM = (84, 80, 110), (100, 190, 255)            # the rim that every item's coin has, and no ability's
+BLUEBERRY = (98, 130, 25), (114, 255, 150)
+STRAWBERRY = (0, 150, 70), (5, 255, 255)
+DARK_RED = (173, 150, 70), (180, 255, 255)      # ... and the other end of red
+PINEAPPLE = (21, 110, 110), (32, 255, 255)
+ORANGE = (9, 130, 110), (19, 255, 255)          # tickets and dice have this as well as yellow
 
 
-def look_again(frame: np.ndarray, tokens: list[Token]) -> list[Token]:
+def _item(hsv: np.ndarray) -> str:
+    """The fruit on a token, "item" for another item or a coin seen on its edge, or "".
+    Of 52 in andrew's pictures (all fields, Dec 2026) it named 11 of 13 blueberries, 3 of 4
+    strawberries and all 4 pineapples; 8 "items" were none, like a snail's shell."""
+    rim, blue, red, dark, yellow, orange = (float((cv2.inRange(hsv, *c)[_COIN] > 0).mean()) for c in (
+        RIM, BLUEBERRY, STRAWBERRY, DARK_RED, PINEAPPLE, ORANGE))
+    if rim < 0.1:
+        return ""
+    if blue > 0.14:
+        return "blueberry"
+    if red + dark > 0.15:
+        return "strawberry"
+    if yellow > 0.15 and orange < 0.15 and blue < 0.1:
+        return "pineapple"
+    return "item" if rim >= 0.15 else ""
+
+
+def look_again(frame: np.ndarray, tokens: list[Token], items: bool = False) -> list[Token]:
     """Name the Inflate Balloons tokens among the generic ones, and leave out
     the frogs. Of ten generic ones on a blue hive (live, Dec 25) one was the
     first and three were the second. Of 334 on a white hive none was either:
-    at most 0.15 yellow, 0.03 deep blue and 0.56 frog green."""
+    at most 0.15 yellow, 0.03 deep blue and 0.56 frog green. With ``items`` the
+    fruit and other items among them get a name too."""
     out = []
     for t in tokens:
         cut = frame[max(0, t.y - t.radius):t.y + t.radius, max(0, t.x - t.radius):t.x + t.radius]
@@ -269,6 +296,8 @@ def look_again(frame: np.ndarray, tokens: list[Token]) -> list[Token]:
             if yellow > 0.25 and blue > 0.07:
                 # Sure, so that it keeps its name while it spins and shows its edge.
                 t = Token(t.x, t.y, t.radius, "inflate balloons", 1.0)
+            elif items and (name := _item(hsv)):
+                t = Token(t.x, t.y, t.radius, name, max(t.confidence, 0.9) if name == "item" else 1.0)
         out.append(t)
     return out
 

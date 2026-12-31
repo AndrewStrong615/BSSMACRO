@@ -14,7 +14,7 @@ import math
 from collections import deque
 from typing import TYPE_CHECKING
 
-from .. import constants
+from .. import constants, materials
 from ..core import scripts
 from ..core.fieldmap import CELL
 from ..core.lua import ScriptError
@@ -183,13 +183,17 @@ class Follower:
 
 def follower(game: "Game", slot: "FieldSlot") -> Follower | None:
     """What walks this field's pattern, or None for the AI: when it has none, when it
-    doesn't work, and while a quest wants something from this field, which only the AI
-    can go for."""
+    doesn't work, and while a quest or the material we farm wants something from this
+    field, which only the AI can go for."""
     key = slot.walk.name
     if not key:
         return None
     if game.quest_field == slot.name or game.quest_tokens:
         log.info("The AI gathers in %s for a quest, not the pattern %s.", slot.name, key)
+        return None
+    if materials.farms_in(game.cfg, slot.name):
+        log.info("The AI gathers in %s for the %s, not the pattern %s.", slot.name,
+                 game.cfg.material.first, key)
         return None
     try:
         return Follower(scripts.load(key), slot, game.cfg.character.walkspeed, game.sprinkler_spots())

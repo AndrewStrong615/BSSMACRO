@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from .. import beesmas, constants, menus
+from .. import beesmas, constants, materials, menus
 from ..core import vision
 from .quests import QuestLogTask
 from .stops import TimedRouteTask, press_e, take, wait_for_prompt
@@ -21,7 +21,8 @@ class DispenserTask(TimedRouteTask):
     cooldowns = constants.DISPENSER_COOLDOWNS
 
     def wanted(self, game: "Game") -> bool:
-        return game.cfg.collect.dispensers.get(self.item, False)
+        return game.cfg.collect.dispensers.get(self.item, False) \
+            or materials.wants_stop(game.cfg, self.item)
 
     def use(self, game: "Game") -> bool:
         used = take(game, self.item)

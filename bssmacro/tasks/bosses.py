@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .. import constants
+from .. import constants, materials
 from ..core import mobs, pictures, vision
 from .base import Task
 from .gather import correct_drift
@@ -130,7 +130,8 @@ class BossTask(Task):
 
     def enabled(self, game: "Game") -> bool:
         field = self.route.removeprefix("hive_to_")
-        return game.cfg.collect.bosses.get(self.boss, False) and reachable(game, self.route) \
+        wanted = game.cfg.collect.bosses.get(self.boss, False) or materials.wants_fight(game.cfg, self.boss)
+        return wanted and reachable(game, self.route) \
             and constants.is_open(field, game.cfg.character.hive_bees)
 
     def cooldown(self, game: "Game") -> float:

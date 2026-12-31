@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPen
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from .. import experimental, planting
+from .. import experimental, materials, planting
 from ..config import NECTAR_PRESETS, PlanterCycle, PlanterTrack, nectar_goals
 from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..state import State
@@ -349,7 +349,7 @@ class PlantersPage(Page):
                 + ". It has to be running." if out else "No planters are out, and none are "
                 "placed until you press the button again.")
             return
-        here = planting.gathered(self.cfg, self.app.cfg.gather)
+        here = planting.gathered(self.cfg, self.app.cfg.gather, materials.where(self.app.cfg))
         wrong = planting.problems(self.cfg, here)
         if wrong:
             self.line.put([], span)

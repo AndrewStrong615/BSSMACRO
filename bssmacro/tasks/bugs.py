@@ -14,7 +14,7 @@ import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, NamedTuple
 
-from .. import constants
+from .. import constants, materials
 from ..core import pictures
 from ..team import SEARCHER
 from .base import Task
@@ -128,11 +128,15 @@ class BugRunTask(Task):
 
     @staticmethod
     def _only_for_quests(game: "Game", mob: str) -> bool:
-        return not game.cfg.collect.bug_runs.get(mob)
+        return not BugRunTask._on(game, mob)
+
+    @staticmethod
+    def _on(game: "Game", mob: str) -> bool:
+        return game.cfg.collect.bug_runs.get(mob, False) or materials.wants_fight(game.cfg, mob)
 
     def _wanted(self, game: "Game") -> list[str]:
-        return [mob for mob, on in game.cfg.collect.bug_runs.items()
-                if (on or f"mob:{mob}" in game.quest_timers) and self._spots(game, [mob])]
+        return [mob for mob in game.cfg.collect.bug_runs
+                if (self._on(game, mob) or f"mob:{mob}" in game.quest_timers) and self._spots(game, [mob])]
 
     def _due(self, game: "Game") -> list[str]:
         """Those whose fields we've all been to come due together; but if a quest has

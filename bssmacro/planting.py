@@ -147,13 +147,14 @@ def best_planter(cfg: PlanterSettings, field_name: str, unusable: Collection[str
     return None
 
 
-def gathered(cfg: PlanterSettings, gather: GatherSettings) -> tuple[str, ...]:
+def gathered(cfg: PlanterSettings, gather: GatherSettings, farmed: tuple[str, ...] = ()) -> tuple[str, ...]:
     """The fields we gather in whose nectar is grown there and nowhere else, so
-    that the bees sip more of it from the planter."""
+    that the bees sip more of it from the planter. ``farmed``: where we go for a
+    material (materials.where), if we do."""
     if not cfg.where_gathering or cfg.mode != "auto" or gather.disable_gathering:
         return ()
-    slots = gather.fields if gather.rotate_fields else gather.fields[:1]
-    return tuple(dict.fromkeys(s.name for s in slots if s.name in FIELD_NECTAR))
+    fields = farmed or [s.name for s in (gather.fields if gather.rotate_fields else gather.fields[:1])]
+    return tuple(dict.fromkeys(f for f in fields if f in FIELD_NECTAR))
 
 
 def next_field(cfg: PlanterSettings, nectar: str, last: str | None, busy: Collection[str],

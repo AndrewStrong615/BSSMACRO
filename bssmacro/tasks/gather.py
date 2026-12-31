@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from .. import constants
+from .. import constants, materials
 from ..config import AI_STYLES, FieldSlot, PatternCard
 from ..core import honey, layout, priority, vision
 from ..core.tokens import CircleTokenDetector, create_detector, pick_target, priorities_for
@@ -21,6 +21,7 @@ from ..training.tuner import StyleTuner
 from .base import Task
 from .fixed import follower
 from .quests import GATHERED, QuestWatch, use_gumdrops
+from .stops import reachable
 from .system import convert_due, use_due_items
 
 if TYPE_CHECKING:
@@ -274,6 +275,10 @@ class GatherTask(Task):
         if wanted and game.routes.has(f"hive_to_{wanted}"):
             same = [s for s in fields if s.name == wanted]
             return same[0] if same else _like(fields[0], wanted)
+        farm = self._farm(game)
+        if farm:
+            same = [s for s in fields if s.name == farm]
+            return same[0] if same else _like(fields[0], farm)
         if game.boosted_field and game.control.now() < game.boost_until \
                 and game.routes.has(f"hive_to_{game.boosted_field}"):
             same = [s for s in fields if s.name == game.boosted_field]
@@ -285,6 +290,23 @@ class GatherTask(Task):
         if game.cfg.gather.rotate_fields:
             self.index = (self.index + 1) % len(fields)
         return slot
+
+    def _farm(self, game: "Game") -> str | None:
+        """Where to go for the material we farm first. Before boosts and quests, or they
+        would leave it no time, but in the field they ask for if that drops it too."""
+        def can_go(field: str) -> bool:
+            return reachable(game, f"hive_to_{field}")
+
+        where = materials.where(game.cfg, can_go)
+        if not where:
+            return None
+        boosted = game.boosted_field if game.control.now() < game.boost_until else None
+        for field in boosted, game.quest_field:
+            if field in materials.open_fields(game.cfg) and can_go(field):
+                return field
+        field = where[self.index % len(where)]
+        self.index += 1
+        return field
 
     def run(self, game: "Game") -> None:
         # Live (Dec 24) gathering stood still for want of a look up to 214 s in a
@@ -309,7 +331,9 @@ class GatherTask(Task):
             game.control.sleep(5)
             return
         how = f"pattern {self.pattern.name}" if self.pattern else f"AI {_style(game, slot)}"
+        farming = materials.farms_in(game.cfg, slot.name)
         game.status(f"Gathering in {slot.name} ({how})"
+                    + (f" for {game.cfg.material.first}" if farming else "")
                     + (f", waiting for {game.quest_waits}" if game.quest_waits else ""))
         if slot.turn_camera:
             game.mover.turn(slot.turn_camera)
@@ -492,6 +516,7 @@ class GatherTask(Task):
         """
         ai = game.cfg.ai
         detector = create_detector(ai.model_path, ai.hive_color, ai.coin_detours)
+        detector.items = materials.farms_in(game.cfg, slot.name)
         size = constants.field_extent(slot.name)
         bounds = (size[0] / 2 - 2, size[1] / 2 - 2)
         self.coverage = Coverage(bounds) if _style(game, slot) == "smart" or self.pattern else None
@@ -533,6 +558,7 @@ class GatherTask(Task):
         last = {"look": now(), "center": now()}
         grabs: list[float] = []
         hunting = not isinstance(detector, CircleTokenDetector) or ai.circle_detours
+        prios = priorities_for(ai) | materials.priorities(game.cfg, trip.slot.name)
 
         def scan(turn: int = 0):
             if not hunting:
@@ -547,7 +573,7 @@ class GatherTask(Task):
             v = vision.view()
             overview = v is not vision.VIEWS["tilted"]
             return pick_target(onfield, (frame.shape[1], frame.shape[0]),
-                               priorities_for(ai),
+                               prios,
                                (v["studs_per_pixel"] if overview else ai.studs_per_pixel)
                                * layout.HIGH / frame.shape[0],
                                game.mover.offset,
