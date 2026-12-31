@@ -86,9 +86,15 @@ class FakeEngine:
         self.running = False
 
 
+@pytest.fixture(scope="module", autouse=True)
+def qt():
+    """For every test here, also one that doesn't ask for ``app``: without it Qt crashes on
+    loading a font, and takes along the whole worker that happened to start with that test."""
+    yield QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
 @pytest.fixture
-def app(tmp_path, monkeypatch):
-    qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def app(qt, tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
     monkeypatch.setattr(gui, "Engine", FakeEngine)
     Config().save(tmp_path / "p.yaml")          # not the first time it's opened
