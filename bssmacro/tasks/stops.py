@@ -33,11 +33,14 @@ def wait_for_prompt(game: "Game", seconds: float = PROMPT_SECONDS) -> bool:
     return True
 
 
-def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
+def arrive(game: "Game", route: str, what: str, tries: int = 2, always_open: bool = False) -> str:
     """Go to a stop, with a second try if its E isn't there.
 
     "ready" when E can be pressed. "cooldown", "full" (ten passes) or "none"
     (no pass left) when we're there but it can't. "missed" when we aren't.
+    ``always_open``: someone who has no cooldown, so a red box means we aren't where we should be. Live, Dec 31: 4 of 7 visits to
+    Polar Bear ended at one. It was taken for his cooldown, without a second try or a
+    picture (so whose it was isn't known), and we gathered on with his quest done.
     """
     game.told_to_wait = None
     for attempt in range(1, tries + 1):
@@ -52,7 +55,7 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
             note = "full"
         elif not note and (menus.says_wait(text) or menus.prompt_refuses(frame)):
             note = "cooldown"
-        if note:
+        if note and not always_open:
             if note == "cooldown":
                 game.told_to_wait = menus.time_left(text)
             log.info("At the %s, but nothing to do there: %s%s.", what, note,
@@ -61,8 +64,9 @@ def arrive(game: "Game", route: str, what: str, tries: int = 2) -> str:
             return note
         log.info("No E to press at the %s (try %d of %d). The game says: '%s'",
                  what, attempt, tries, text)
-        game._save_debug_frame(game.grab(), "missed_stop")
-        game.note_the_way("missed_stop")
+        name = "missed_giver" if always_open else "missed_stop"
+        game._save_debug_frame(game.grab(), name)
+        game.note_the_way(name)
     game.stats.add("missed stops")
     return "missed"
 

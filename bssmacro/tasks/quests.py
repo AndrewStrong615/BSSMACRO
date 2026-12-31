@@ -1089,7 +1089,7 @@ class QuestTask(Task):
         self.visited = True
         if self.no_next is not None:
             log.warning("%s gave no next quest the last time; asking again.", who.title())
-        found = arrive(game, self.route, who)
+        found = arrive(game, self.route, who, always_open=True)
         game.state.mark(self.key)
         if found == "missed":
             self._not_talked(game)

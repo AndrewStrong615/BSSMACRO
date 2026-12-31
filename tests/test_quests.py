@@ -887,7 +887,7 @@ def test_gumdrops_every_five_seconds_for_goo(make_game, clock, slot, name, used)
 def visits(monkeypatch):
     """Which givers were visited; each has something to say."""
     seen = []
-    monkeypatch.setattr(quests, "arrive", lambda game, route, who: seen.append(who) or "ready")
+    monkeypatch.setattr(quests, "arrive", lambda game, route, who, **_: seen.append(who) or "ready")
     monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
     monkeypatch.setattr(quests, "press_e", lambda *_: None)
     monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
@@ -947,7 +947,7 @@ def test_a_missed_walk_to_polar_bear_is_walked_again_at_once(make_game, clock, m
               log_config("polar_bear", "bucko_bee", read_minutes=1e6))
     game = routes(log.game, "quest_polar_bear", "quest_bucko_bee", "hive_to_pine tree")
     polar, told, found = quests.QuestTask("polar_bear"), [], ["missed", "missed", "ready"]
-    monkeypatch.setattr(quests, "arrive", lambda *_: found.pop(0))
+    monkeypatch.setattr(quests, "arrive", lambda *_, **__: found.pop(0))
     monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
     monkeypatch.setattr(quests, "press_e", lambda *_: None)
     monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
