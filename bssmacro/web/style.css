@@ -110,7 +110,7 @@ th{color:var(--muted)}td:first-child,th:first-child{text-align:left;padding-left
 @media(prefers-reduced-motion:no-preference){.running i{animation:beat 2s infinite}@keyframes beat{50%{opacity:.45}}}
 #state[hidden]{display:none}
 #enter{display:grid;gap:8px;justify-items:start;margin:8px 0 6px}#enter label{font-weight:600}#enter div{display:flex;gap:10px}
-#enter input{font:600 24px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;width:min(9.6em,58vw);min-height:54px;padding:0 14px;color:var(--ink);background:var(--raised);border:1px solid var(--edge);border-radius:10px}
+#enter input{font:600 24px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;width:min(9.6em,52vw);min-height:54px;padding:0 14px;color:var(--ink);background:var(--raised);border:1px solid var(--edge);border-radius:10px}
 #enter input::placeholder{color:var(--muted);opacity:.55}
 #enter button{min-height:54px;padding:0 24px}.main{background:var(--honey);color:var(--on);border-color:transparent}
 #wrong{color:var(--bad)}#wrong:empty{display:none}

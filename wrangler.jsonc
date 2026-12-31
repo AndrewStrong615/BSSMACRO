@@ -6,7 +6,7 @@
   "name": "honeywise",
   "main": "site/src/index.js",
   "compatibility_date": "2026-12-01",
-  "build": { "command": "node site/watch.mjs" }, // puts the tracker's page at docs/watch
+  "build": { "command": "node site/watch.mjs", "watch_dir": "bssmacro/web" }, // puts the tracker's page at docs/watch
   "assets": { "directory": "./docs", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
