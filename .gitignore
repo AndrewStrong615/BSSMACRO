@@ -24,7 +24,8 @@ data/rounds/
 # The player's own hive pad name, cut locally (a username): never committed
 data/templates/own_pad.png
 
-# The small website (site/)
+# The small website (site/), and its page beside the download page
+docs/watch/
 node_modules/
 .wrangler/
 

@@ -5,6 +5,7 @@ The top part goes on the releases page as it is (`packaging/notes.py`), so write
 ## 0.5.4
 
 **New**
+- **The live tracker on any device**, also when you're not at home. Under Settings > Live tracker, press **Turn it on**: scan the QR code with your phone, or type the passcode in at honeywise.andrew-strong.workers.dev/watch. Whoever has the passcode can look, but not change anything, and **New passcode** throws everyone out. It's off until you turn it on.
 - **Farm a material.** Under Extra jobs you pick one of 15 materials, like blueberries, strawberries, sunflower seeds or glue. The macro then gathers in a field that drops it, picks up those tokens before most others, and collects from the free dispensers that have it. If you like, it also fights the bugs and bosses that drop it. It never spends your items. Tested offline, but not tried in Roblox yet, so stay near for its first run.
 
 ## 0.5.3

@@ -231,7 +231,7 @@ details p{padding-bottom:24px;max-width:66ch;color:#4b3c29}
 footer{background:var(--deep);color:#c4dccb;padding-block:44px;font-size:15px}
 footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px 64px}
 
-@media(max-width:1000px){nav a:not(.get){display:none}.how ol{grid-template-columns:repeat(2,minmax(0,1fr))}.plan,.ask .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){nav a:not(.get,.keep){display:none}.how ol{grid-template-columns:repeat(2,minmax(0,1fr))}.plan,.ask .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px),(max-aspect-ratio:1/1){
   .stage{--cx:50vw;--s:min(56vw,30svh);--cy:calc(515px + var(--s)*.5774)}.comb [style*="r:-"]{display:none}.comb div:last-child{display:block}
   .say{top:96px;translate:none;width:auto;right:var(--gut)}h1{font-size:clamp(40px,min(12.4vw,7.4svh),92px)}.say .lead{margin:16px 0 20px}.say small{margin-top:12px;font-size:15px}
@@ -262,7 +262,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 </head>
 <body>
 <nav aria-label="Main"><b><img src="icon.png" width="32" height="32" alt="">Honeywise</b>
-  <a href="#does">What it does</a><a href="#hives">Your hive</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a>
+  <a href="#does">What it does</a><a href="#hives">Your hive</a><a href="#planters">Planters</a><a href="#setup">Set it up</a><a href="#questions">Questions</a><a class="keep" href="/watch">Watch</a>
   <a class="get" href="https://github.com/AndrewStrong615/HONEYWISE/releases/latest/download/Honeywise-Macro-Setup.exe">Download</a></nav>
 
 <header class="trip" id="trip"><div class="stage" id="stage">
@@ -366,7 +366,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
 </div></section>
 
 <section class="away"><div class="bg sky" aria-hidden="true"><i class="sun"></i><i class="cloud" style="left:66%;top:3%;--k:0.9;--t:75s"></i><i class="cloud" style="left:28%;top:6%;--k:0.6;--t:60s"></i><i class="cloud" style="left:86%;top:24%;--k:1.1;--t:65s"></i><i class="cloud" style="left:-7%;top:17%;--k:1;--t:85s"></i><i class="land" style="--h:46%"></i></div><div class="in">
-  <div class="head"><h2>You can leave it alone</h2><p class="lead">If Roblox drops you, it joins again and claims a hive. The Live view page shows what it’s doing, and you can open it to your phone on the same Wi-Fi. Connect Discord, and it reports every hour and tells you when something goes wrong.</p></div>
+  <div class="head"><h2>You can leave it alone</h2><p class="lead">If Roblox drops you, it joins again and claims a hive. The live tracker shows what it’s doing, and it opens on any device: scan a QR code or type in a passcode, also when you’re not at home. Connect Discord, and it reports every hour and tells you when something goes wrong.</p></div>
   <div class="set">
     <div class="web"><div><i></i><i></i><i></i><span>localhost:8765</span></div><img src="live.webp" width="1500" height="1447" loading="lazy" alt="The Live view page with sample numbers: gathering in Pine Tree, the backpack at 73%, and a bar of honey for each hour."></div>
     <div class="chat" role="img" aria-label="A Discord chat. The macro says it is back in the game, then sends its hourly report.">
@@ -395,6 +395,7 @@ footer .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16
     <details><summary>Can I get banned for it?</summary><p>It only looks at your screen and presses keys. It never reads or changes the game itself, which is what the game's developer has said gets people banned. Nobody can promise you more than that, so it's your call.</p></details>
     <details><summary>Can I use my PC while it runs?</summary><p>Not really. Roblox has to stay in front, and the macro uses your mouse and keyboard.</p></details>
     <details><summary>It gets stuck or walks past things</summary><p>First check your walk speed under Your hive: it's the number that matters most, and it changes with your bees. Then open Help (Settings in older versions) and choose <b>Check my setup</b>. Still wrong? <b>Report a problem</b> on the same page saves a file with the log and your settings, without your name or your Discord, that you can add to <a href="https://github.com/AndrewStrong615/HONEYWISE/issues">an issue on GitHub</a>.</p></details>
+    <details><summary>How do I watch it on my phone?</summary><p>In the macro, open Settings, Live tracker and choose <b>Turn it on</b> under “On any device”. Scan the QR code, or open <a href="/watch">this page</a> on any device and type in the passcode. It can only look, and you can make a new passcode at any time. If you don’t see that button, update the macro first.</p></details>
     <details><summary>How do I update it?</summary><p>It tells you when there's a new version. Say yes, and it installs it and opens again. Your settings stay.</p></details>
     <details><summary>Does it work on a Mac?</summary><p>There's no app for Mac. The source code runs there, but it's hardly been tried.</p></details>
     <details><summary>How do I remove it?</summary><p>Uninstall Honeywise Macro under Installed apps in Windows. To erase your settings too, delete the Honeywise Macro folder in %LOCALAPPDATA%.</p></details>

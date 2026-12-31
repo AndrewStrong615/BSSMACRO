@@ -108,3 +108,9 @@ th{color:var(--muted)}td:first-child,th:first-child{text-align:left;padding-left
 @media(max-width:640px){.hero{height:min(118vw,520px)}.over{padding:90px 18px 18px}.pack{flex-basis:100%}.round ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.round li{height:112px}.round span{display:grid;gap:0;padding-inline:11px}.keys .pic{width:36px;height:36px;border-radius:9px}.keys>div{gap:8px;flex-direction:column;align-items:flex-start}.tokens{grid-template-columns:repeat(3,minmax(0,1fr))}.buffs li{grid-template-columns:minmax(0,132px) minmax(0,1fr) 62px;gap:9px}
   .card:not(.hero):not(.keys){padding:18px 16px}.keys>div{padding:2px 16px}#state{order:3;width:100%;margin:2px 0 0}#tools{margin-left:auto}}
 @media(prefers-reduced-motion:no-preference){.running i{animation:beat 2s infinite}@keyframes beat{50%{opacity:.45}}}
+#state[hidden]{display:none}
+#enter{display:grid;gap:8px;justify-items:start;margin:8px 0 6px}#enter label{font-weight:600}#enter div{display:flex;gap:10px}
+#enter input{font:600 24px/1 ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;width:min(9.6em,52vw);min-height:54px;padding:0 14px;color:var(--ink);background:var(--raised);border:1px solid var(--edge);border-radius:10px}
+#enter input::placeholder{color:var(--muted);opacity:.55}
+#enter button{min-height:54px;padding:0 24px}.main{background:var(--honey);color:var(--on);border-color:transparent}
+#wrong{color:var(--bad)}#wrong:empty{display:none}

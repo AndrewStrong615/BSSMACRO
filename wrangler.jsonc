@@ -1,8 +1,13 @@
 {
-  // The public download page (docs/index.html) on Cloudflare: each merge to `main` puts it online.
-  // Not the tracker: that one has its own settings, in site/.
+  // Our website on Cloudflare: the public download page (docs/index.html), and at /watch the live
+  // tracker for any device (docs/WATCH.md). Each merge to `main` puts both online.
+  // A tracker website of your own has its own settings, in site/.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "honeywise",
+  "main": "site/src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./docs" }
+  "build": { "command": "node site/watch.mjs", "watch_dir": "bssmacro/web" }, // puts the tracker's page at docs/watch
+  "assets": { "directory": "./docs", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }
