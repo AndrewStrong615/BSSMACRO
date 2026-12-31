@@ -16,6 +16,7 @@ from .core.input import create_input
 from .core.routes import RouteBook
 from .core.screen import Screen
 from .game import Game
+from .album import Album
 from .history import History, Recorder
 from .history import shared as shared_history
 from .scheduler import Scheduler
@@ -98,7 +99,7 @@ class Engine:
         inp = create_input(cfg.character.key_delay, dry_run=self.dry_run)
         screen = Screen(cfg.capture.window_title, cfg.capture.backend)
         return Game(cfg=cfg, inp=inp, screen=screen, control=control,
-                    state=State(), routes=RouteBook(),
+                    state=State(), routes=RouteBook(), album=Album(),
                     webhook=Webhook.for_settings(cfg.discord))
 
     # ----------------------------------------------------------- control

@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from .. import __version__, opening, presets, report
 from ..config import APP, Config
 from ..hotkeys import start_hotkeys
-from . import help as helping
+from . import help as helping, scenery
 from . import theme as T
 from . import widgets as W
 from .finding import Index, Thing, everything
@@ -548,6 +548,7 @@ class App:
         self.calls = Calls()
 
         T.apply(self.cfg.capture.theme)
+        scenery.own = self.cfg.capture.own_pictures
         self.window = Window(self)
         self.window.setWindowTitle("Honeywise Macro")
         self.window.setWindowIcon(T.window_icon())
@@ -777,6 +778,8 @@ class App:
         self.stack.setCurrentWidget(page.widget)
         if fade:
             old.raise_()
+        if key != self.current:
+            scenery.look_again()
         self.current = key
         asking, hub = key == "setup", PARENT.get(key)
         for w in (self.side, self.head):
@@ -959,6 +962,11 @@ class App:
         if changed:
             self.mark_dirty()
 
+    def own_pictures(self, on: bool) -> None:
+        """Show the player's own pictures of the fields, and take them; or the built-in ones."""
+        self.cfg.capture.own_pictures = scenery.own = on
+        self.mark_dirty()
+
     def compact(self, on: bool) -> None:
         """While running, shrink to a small bar in the bottom left corner, so it stays
         visible without covering what the macro reads or clicks."""
@@ -977,6 +985,7 @@ class App:
             self.window.show()
             self.window.setAttribute(quiet, False)
             self.minibar.hide()
+            scenery.look_again()            # the macro may have taken some meanwhile
             self._tick()
 
     def closing(self) -> bool:

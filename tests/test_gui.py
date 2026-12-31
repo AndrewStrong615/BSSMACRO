@@ -17,14 +17,14 @@ os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn'
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
 from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QFontMetrics, QGuiApplication, QImage  # noqa: E402
+from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QImage, QPixmap  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
 import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
-from bssmacro import config, experimental, planting, relay  # noqa: E402
+from bssmacro import album, config, experimental, planting, relay  # noqa: E402
 from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.core import scripts  # noqa: E402
@@ -105,6 +105,8 @@ def qt():
 def app(qt, tmp_path, monkeypatch):
     monkeypatch.setattr(gui, "start_hotkeys", lambda *a, **k: None)
     monkeypatch.setattr(gui, "Engine", FakeEngine)
+    monkeypatch.setattr(album, "FOLDER", tmp_path / "shots")
+    scenery.look_again()
     Config().save(tmp_path / "p.yaml")          # not the first time it's opened
     app = gui.App(tmp_path / "p.yaml")
     app.window.show()
@@ -152,7 +154,46 @@ def test_every_field_and_job_has_its_picture_from_the_game(app):
     art += [f"nectar_{n}" for n in planters_page.NECTAR_FIELDS]
     assert all(scenery.has(a) for a in art) and "" not in art
     # A field and an item can share a name: the field shows its field.
-    assert not scenery._filled("coconut", 96, 54, 0.4).hasAlphaChannel()
+    assert not scenery._filled(scenery.shot("coconut"), 96, 54, 0.4).hasAlphaChannel()
+
+
+def test_a_field_shows_the_players_own_pictures_by_turns(app, tmp_path):
+    app.show("gather")
+    field = app.cfg.gather.fields[0].name
+    built_in = scenery.GAME / f"{scenery.file(field)}.jpg"
+    photo = app.pages["gather"].widget.findChild(W.Picture)
+    photo.turns.next()
+    assert scenery.shots(scenery.file(field)) == [built_in] and photo.turns.turn == 0
+
+    (tmp_path / "shots").mkdir()
+    mine = [tmp_path / "shots" / f"{scenery.file(field)}_0{n}00_{n}.jpg" for n in (5, 7, 6)]
+    for colour, path in zip(("#ff0000", "#00ff00", "#0000ff"), mine):
+        pix = QPixmap(1280, 720)
+        pix.fill(QColor(colour))
+        pix.save(str(path))
+    app.compact(True)                       # it played, and the window comes back
+    app.compact(False)
+    newest = [mine[1], mine[2], mine[0]]
+    assert scenery.shots(scenery.file(field)) == newest
+    seen = []
+    for turn in range(4):
+        assert soon(lambda: photo.turns.fade.at == 1)
+        seen.append(photo.grab().toImage().pixelColor(photo.width() // 2, 100).name())
+        photo.turns.next()
+    assert [c[1:].index("f") // 2 for c in seen] == [1, 2, 0, 1]      # green, blue, red, green
+    # The small ones too, and another field keeps the built-in one.
+    assert scenery.shot(scenery.file(field) + "_s") in mine
+    other = next(f for f in FIELDS if f != field)
+    assert scenery.shot(scenery.file(other) + "_s").parent == scenery.GAME
+    # One is replaced by a better one while the window shows them.
+    newest[0].unlink()
+    assert scenery.shots(scenery.file(field)) == newest[1:]
+
+    app.show("settings")
+    app.pages["settings"].own.click()
+    assert not app.cfg.capture.own_pictures and scenery.shots(scenery.file(field)) == [built_in]
+    app.pages["settings"].own.click()
+    assert scenery.shots(scenery.file(field)) == newest[1:]
 
 
 def test_what_was_never_tried_in_roblox_says_so(app):

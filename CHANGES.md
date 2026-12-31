@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.5
+
+**New**
+- **Field pictures from your own game.** The window shows your own character and bees in each field: while it gathers, the macro keeps the best pictures and shows them by turns. Only good ones, 6 of a field and 25 MB in all at most. They stay on your PC. Until it has gathered in a field you see the pictures it comes with, and under Settings you can switch it off.
+
 ## 0.5.4
 
 **New**

@@ -375,6 +375,7 @@ UNITS = {
 
 # Settings that aren't in the generic forms: they live elsewhere in the window ...
 HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSettings.fields",
+          "CaptureSettings.own_pictures",
           "AIGatherSettings.hive_color", "MaterialSettings.first", "MaterialSettings.field",
           # ... or nothing in the macro reads them.
           "GatherSettings.fast_pine_return", "AIGatherSettings.max_fps",

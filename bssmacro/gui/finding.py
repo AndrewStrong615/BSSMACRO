@@ -161,7 +161,8 @@ def by_hand() -> list[Thing]:
           for m in materials.MATERIALS),
         *_hand("hive", "Color", options=("Blue hive", "Red hive", "White hive", "Mixed hive")),
         *_hand("settings", ("Colors", "theme dark light mode look appearance"),
-               ("Keep this window above the game", "always on top pin")),
+               ("Keep this window above the game", "always on top pin"),
+               ("Field pictures from your own game", "photos shots footage screenshots storage")),
         *_hand("help", ("Check my setup", "test scale resolution broken not working stuck"),
                ("Updates", "check for updates version new"), ("Report a problem", "bug error help "
                "make a report crash zip"), ("First steps", "setup tutorial guide start over "

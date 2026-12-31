@@ -622,6 +622,7 @@ class CaptureSettings:
     backpack_offset: tuple[int, int] = (62, 6)   # meter pixel: right of center, down
     always_on_top: bool = True      # keep the macro window above Roblox
     theme: str = "dark"             # the window's colours: dark or light
+    own_pictures: bool = True       # keep a few of the fields while gathering, for the window
     debug_screenshots: bool = False
 
 
