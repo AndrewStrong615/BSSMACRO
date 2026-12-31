@@ -570,7 +570,7 @@ class Roamer:
         self.heading = (0, 0)                       # right/left, up/down: -1, 0 or 1
         self.turned = float("-inf")                 # when it last changed
         now = self.now()
-        self.last_step = self.last_seen = self.begun = now
+        self.last_step = self.begun = now
         self.last_look = float("-inf")
         self.mosaic = GroundMosaic()                # the field's pattern, to tell where we are
         self.middles: deque = deque(maxlen=25)      # where stump's middle was seen
@@ -2609,7 +2609,7 @@ class Roamer:
 
     def run(self) -> None:
         """Walk until the trip ends (LeaveField, or a stop)."""
-        from .gather import NO_HONEY_REASON, OFF_FIELD_REASON, LeaveField
+        from .gather import DISCONNECTED_REASON, NO_HONEY_REASON, OFF_FIELD_REASON, LeaveField
         # The haste reader takes a picture of its own twice a second, and the
         # keys wait for it. The last look's will do.
         speed = self.mover.speed
@@ -2627,7 +2627,7 @@ class Roamer:
                 self.step()
         except LeaveField as leave:
             if self.trip.walks_home \
-                    and leave.reason not in (OFF_FIELD_REASON, NO_HONEY_REASON, "disconnect"):
+                    and leave.reason not in (OFF_FIELD_REASON, NO_HONEY_REASON, DISCONNECTED_REASON):
                 self._go_home()
                 self._walk_out()
             x, z = self._run_on()

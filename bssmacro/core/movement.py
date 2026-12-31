@@ -16,12 +16,12 @@ import math
 from .control import Control
 from .input import InputBackend
 
+log = logging.getLogger(__name__)
+
 SQRT2 = math.sqrt(2.0)
 LONG_GAP = 0.3          # s without a look at our speed that's worth a line in the log
 LAST_STRETCH = 0.15     # s: the end of a walk is one sleep, with no look at the screen
 
-
-log = logging.getLogger(__name__)
 
 class Mover:
     def __init__(self, inp: InputBackend, control: Control, walkspeed: float, speed=None):
@@ -297,12 +297,6 @@ class Mover:
         for _ in range(abs(steps)):
             self.inp.press(key)
             self.control.sleep(0.05)
-
-    def zoom_out(self, seconds: float = 1.5) -> None:
-        self.hold(["o"], seconds)
-
-    def zoom_in(self, seconds: float = 1.5) -> None:
-        self.hold(["i"], seconds)
 
     def look_down(self, presses: int = 4) -> None:
         """Tilt the camera to look down on the player from above.

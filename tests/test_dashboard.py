@@ -77,6 +77,26 @@ def test_buttons_drive_the_engine(dash):
     assert dash.calls == ["pause"]
 
 
+def test_another_website_cant_press_the_buttons_or_read_along(dash):
+    def status(path, method="GET", **headers):
+        req = urllib.request.Request(f"http://127.0.0.1:{dash.port}{path}", method=method, headers=headers,
+                                     data=b"" if method == "POST" else None)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as err:
+            return err.code
+
+    here = f"localhost:{dash.port}"
+    assert status("/api/stop", "POST", Host=here, Origin="https://evil.example") == 403
+    assert status("/api/pause", "POST", Host=here, Origin="null") == 403
+    assert status("/api/local", Host=f"evil.example:{dash.port}") == 403    # a name that leads here
+    assert dash.calls == []
+    assert status("/api/local", Host=here) == 200
+    assert status("/api/pause", "POST", Host=here, Origin=f"http://{here}") == 200
+    assert dash.calls == ["pause"]
+
+
 def test_lan_mode_needs_the_key(make_game):
     d = Dashboard(port=free_port(), lan=True)
     assert d.start()
@@ -94,3 +114,21 @@ def test_lan_mode_needs_the_key(make_game):
 
 def test_off_when_disabled():
     assert Dashboard.for_settings(SimpleNamespace(enabled=False)) is None
+
+
+def test_it_goes_when_its_switched_off_or_moves(monkeypatch):
+    monkeypatch.setattr(Dashboard, "_shared", None)
+    on = SimpleNamespace(enabled=True, port=free_port(), lan=False)
+    dash = Dashboard.for_settings(on)
+    assert get(dash, "/")[0] == 200 and Dashboard.for_settings(on) is dash
+    assert Dashboard.for_settings(SimpleNamespace(enabled=False)) is None
+    with pytest.raises(OSError):
+        get(dash, "/")
+    dash = Dashboard.for_settings(on)
+    monkeypatch.setattr(Dashboard, "start", lambda self: False)     # another program has the new port
+    assert Dashboard.for_settings(SimpleNamespace(enabled=True, port=1, lan=False)) is None
+    monkeypatch.undo()
+    monkeypatch.setattr(Dashboard, "_shared", None)
+    again = Dashboard.for_settings(on)      # and back: not the closed one
+    assert again is not dash and get(again, "/")[0] == 200
+    again.close()

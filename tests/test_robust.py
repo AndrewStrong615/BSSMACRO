@@ -67,6 +67,22 @@ class Fine(Task):
         game.control.sleep(1.0)
 
 
+def test_waiting_for_roblox_is_said_once(make_game, monkeypatch):
+    game, said, looks = make_game(), [], []
+
+    def focus():
+        looks.append(1)
+        if len(looks) > 5:
+            raise StopRequested
+        return False
+    game.focus_roblox = focus
+    game.notify = lambda title, *a, **k: said.append(title)
+    engine = Engine(Config(), game_factory=lambda *_: game)
+    engine.game = game
+    engine._run()
+    assert len(looks) == 6 and said.count("Waiting for Roblox") == 1
+
+
 # ------------------------------------------------------------- a task that breaks
 def test_a_task_that_keeps_failing_is_left_out_for_a_while(make_game, clock):
     game, said = make_game(), []

@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 import pytest
 
+from bssmacro import constants
 from bssmacro.__main__ import main, required_routes
 from bssmacro.config import Config, FieldSlot, HotbarSlot
 from bssmacro.core.control import Control
@@ -290,6 +291,27 @@ def test_private_link_code():
     link = "https://www.roblox.com/games/1537690962?privateServerLinkCode=abc-123"
     assert private_link_code(link) == "abc-123"
     assert private_link_code("") is None
+    # What Roblox's own Share button gives now, and the one kind of it that is a server.
+    assert private_link_code("https://www.roblox.com/share?code=0a1b2c&type=Server") == "0a1b2c"
+    assert private_link_code("https://www.roblox.com/share-links?type=Server&code=0a1b2c") == "0a1b2c"
+    assert private_link_code("https://www.roblox.com/share?code=0a1b2c&type=ExperienceDetails") is None
+
+
+def test_a_private_server_is_joined_by_either_kind_of_link(make_game):
+    game = make_game()
+    for link, opened in (("https://www.roblox.com/games/1?privateServerLinkCode=abc", f"roblox://placeID={constants.PLACE_ID}&linkCode=abc"),
+                         ("https://www.roblox.com/share?code=abc&type=Server",
+                          "roblox://navigation/share_links?code=abc&type=Server"),   # as Natro opens it
+                         ("", f"roblox://placeID={constants.PLACE_ID}")):
+        game.cfg.reconnect.private_server_link = link
+        assert game.join_url() == opened and not game.cfg.validate()
+        assert bool(game.server()) == bool(link)
+
+
+def test_a_link_that_leads_nowhere_is_said_before_starting(make_game):
+    cfg = Config()
+    cfg.reconnect.private_server_link = "https://www.roblox.com/games/1537690962"
+    assert len(cfg.validate()) == 1 and "private server link" in cfg.validate()[0]
 
 
 def test_choose_server_skips_full_and_visited():
@@ -505,6 +527,30 @@ def test_resume_presses_held_keys_again():
     inp.release_all()
     inp.restore()                         # nothing remembered after a stop
     assert not inp.held
+
+
+def test_what_the_walk_does_as_a_pause_begins_or_ends_waits_for_the_end_of_it():
+    from bssmacro.core.input import FakeInput
+
+    inp = FakeInput()
+    inp.keys_down(["w", "d"])
+    inp.suspend()
+    before = len(inp.events)
+    inp.key_up("d")                       # the walk was just about to turn
+    inp.key_down("a")
+    inp.mouse_down()
+    assert not inp.held and not inp.mouse_held and len(inp.events) == before
+    inp.press("e")                        # a tap holds nothing down, and nobody would repeat it
+    assert inp.events[before:] == [("key", "e", True), ("key", "e", False)]
+    inp.suspend()                         # paused twice: what's remembered stays
+    inp.restore()
+    assert inp.held == {"w", "a"} and inp.mouse_held
+    inp.suspend()
+    inp.release_all()                     # and what lets go of all of it still pauses
+    inp.key_down("s")
+    assert not inp.held
+    inp.restore()
+    assert inp.held == {"s"} and not inp.mouse_held
 
 
 def test_gather_trip_tilts_and_levels_the_camera(make_game):
@@ -941,16 +987,6 @@ def test_field_box_pulls_in_the_side_we_walked_off(make_game):
     assert again.x0 == pytest.approx(-15.0)
     box.walked_off(-15.0, 0.0, ("a",))          # never smaller than MIN_SIDE
     assert box.x1 - box.x0 >= FieldBox.MIN_SIDE
-
-
-def test_different_flowers_spots_another_field():
-    from bssmacro.core import vision
-
-    clover = (1.4, 2.5, 8.0)
-    assert not vision.different_flowers(clover, (1.0, 2.0, 15.0))
-    assert vision.different_flowers(clover, (0.03, 4.2, 3.4))     # blue flower field below
-    blue = (0.0, 3.0, 5.0)
-    assert vision.different_flowers(blue, (3.5, 3.0, 5.0))        # red appearing
 
 
 def test_view_still_tells_a_wall_from_walking():

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,12 +42,11 @@ class Dashboard:
 
     @classmethod
     def for_settings(cls, settings) -> "Dashboard | None":
-        if not getattr(settings, "enabled", False):
-            return None
-        dash = cls._shared
-        if dash is None or dash.port != settings.port or dash.lan != settings.lan:
-            if dash is not None:
-                dash.close()
+        on, dash = getattr(settings, "enabled", False), cls._shared
+        if dash is not None and not (on and dash.port == settings.port and dash.lan == settings.lan):
+            dash.close()
+            dash = cls._shared = None
+        if on and dash is None:
             dash = cls(settings.port, settings.lan)
             if not dash.start():
                 return None
@@ -68,8 +68,11 @@ class Dashboard:
             def do_POST(self):
                 dash.handle(self, "POST")
 
+        class Server(ThreadingHTTPServer):
+            allow_reuse_address = sys.platform != "win32"       # as in relay.py
+
         try:
-            self.server = ThreadingHTTPServer((host, self.port), Handler)
+            self.server = Server((host, self.port), Handler)
         except OSError as exc:
             log.warning("Live view couldn't start on port %s: %s", self.port, exc)
             return False
@@ -96,6 +99,8 @@ class Dashboard:
         path = url.path
         if method == "GET" and not path.startswith("/api/"):
             return self._file(req, path)        # the page itself holds nothing of yours
+        if not self.key and not self._from_here(req):
+            return self._send(req, 403, b"Only this page itself may ask that.", "text/plain")
         if self.key and parse_qs(url.query).get("key", [""])[0] != self.key:
             return self._send(req, 403, b"Open the address the macro's window shows.", "text/plain")
         if method == "GET" and path == "/api/local":
@@ -114,6 +119,16 @@ class Dashboard:
                     threading.Thread(target=eng.stop, daemon=True).start()
             return self._send(req, 200, b"{}", "application/json")
         self._send(req, 404, b"Not found", "text/plain")
+
+    @staticmethod
+    def _from_here(req) -> bool:
+        """Without a key: not from another website that's open in this PC's browser. It could
+        press Stop, or read along under a name of its own that leads to this PC."""
+        origin = req.headers.get("Origin")
+        asked = [urlparse(f"//{req.headers.get('Host', '')}").hostname]
+        if origin is not None:
+            asked.append(urlparse(origin).hostname)
+        return all(host in ("localhost", "127.0.0.1") for host in asked)
 
     @staticmethod
     def _send(req, code: int, body: bytes, ctype: str) -> None:

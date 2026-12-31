@@ -122,7 +122,7 @@ class GatherTrip:
             raise LeaveField("time limit")
         frame = g.grab() if frame is None else frame
         if g.cfg.reconnect.enabled and vision.is_disconnected(frame):
-            raise LeaveField("disconnected")
+            raise LeaveField(DISCONNECTED_REASON)
         if self.recorder is not None:
             self.recorder.offer(frame, self.slot.name, now)
         g.field_boost.in_field(self.slot.name, frame)
@@ -347,7 +347,7 @@ class GatherTask(Task):
             game.inp.mouse_up()
             game.inp.release_all()
             try:
-                if trip.walks_home and reason not in ("stopped", "disconnected", NO_HONEY_REASON):
+                if trip.walks_home and reason not in ("stopped", DISCONNECTED_REASON, NO_HONEY_REASON):
                     _back_to_start(game, slot, trip.place_known, trip.saturator)
                 vision.set_view("tilted")
                 if overview:
@@ -382,7 +382,7 @@ class GatherTask(Task):
                      "%d marks; %d stacks now", dict(trip.rings), precise.sets,
                      precise.thrown, precise.marks, precise.have(game.control.now()))
         game.stats.add("gather trips")
-        if reason == "disconnected":
+        if reason == DISCONNECTED_REASON:
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
         if reason == NO_HONEY_REASON:       # Natro resets instead of walking home
@@ -480,9 +480,6 @@ class GatherTask(Task):
 
     def _safe(self, points):
         return self.box.clamp_all(points) if self.box is not None else list(points)
-
-    def _centre(self) -> tuple[float, float]:
-        return self.box.centre if self.box is not None else (0.0, 0.0)
 
     # ----------------------------------------------------------------- ai
     def _ai_gather(self, game: "Game", slot: FieldSlot, trip: GatherTrip) -> None:
@@ -694,6 +691,7 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
 
 
 OFF_FIELD_REASON = "walked off the field"
+DISCONNECTED_REASON = "disconnected"
 NO_HONEY_REASON = "no honey coming in"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
@@ -822,46 +820,17 @@ class FieldGuard:
         self.counter = None
         self.off_looks = 0
         self.trips = 0
-        self.base_looks: list[tuple[float, float, float]] = []
-        self.base: tuple[float, float, float] | None = None
-        self.recent: list[tuple[float, float, float]] = []
-        self.wrong_looks = 0
         self.patch = None
         self.still_looks = 0
         self.blocked = 0
         self.ahead = 0
 
-    BASE_LOOKS = 8     # looks right after arrival that say what our field looks like
-
     def rearm(self) -> None:
         self.last_gain = self.last_on = self.game.control.now()
         self.counter = None
         self.off_looks = 0
-        self.recent.clear()
-        self.wrong_looks = 0
         self.patch = None
         self.still_looks = 0
-
-    @staticmethod
-    def _median(looks):
-        return tuple(sorted(v[i] for v in looks)[len(looks) // 2] for i in range(3))
-
-    def wrong_field(self, frame) -> bool:
-        """Track the flower mix; True once it has stopped matching ours."""
-        sig = vision.flower_signature(frame)
-        if self.base is None:
-            self.base_looks.append(sig)
-            if len(self.base_looks) >= self.BASE_LOOKS:
-                self.base = self._median(self.base_looks)
-            return False
-        self.recent = (self.recent + [sig])[-5:]
-        if len(self.recent) < 5:
-            return False
-        if vision.different_flowers(self.base, self._median(self.recent)):
-            self.wrong_looks += 1
-        else:
-            self.wrong_looks = 0
-        return self.wrong_looks >= 2
 
     def looks_on_field(self) -> bool:
         """One look: our flowers round the player, no grass or path."""
@@ -891,13 +860,11 @@ class FieldGuard:
         else:
             self.still_looks = 0
         self.patch = patch if moving_keys else None
-        wrong = False   # the flower mix varies too much across mixed fields to stop on (17 fields, Dec 21)
         if vision.off_field_score(frame) >= vision.OFF_FIELD_SCORE:
             self.off_looks += 1
         else:
             self.off_looks = 0
-            if not wrong:
-                self.last_on = now
+            self.last_on = now
         counter = vision.pollen_counter(frame)
         from ..game import FIELD_CHECK_MIN_TEXT
         unreadable = (counter == 1).sum() < FIELD_CHECK_MIN_TEXT

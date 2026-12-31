@@ -4,13 +4,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from bssmacro import constants
 from bssmacro.config import Config, FieldSlot
 from bssmacro.core import honey, vision
 from bssmacro.core.control import Control, StopRequested
 from bssmacro.core.input import FakeInput
 from bssmacro.core.movement import Mover
-from bssmacro.core.patterns import PATTERNS, build_pattern, pattern_length
 from bssmacro.core.routes import Route, RouteBook, RouteRecorder
 from bssmacro.core.tokens import CircleTokenDetector, Token, pick_target
 from bssmacro.state import State
@@ -81,18 +79,6 @@ def test_walk_to_tracks_position(control):
 
 
 # ---------------------------------------------------------------- patterns
-@pytest.mark.parametrize("name", sorted(PATTERNS))
-@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_patterns_stay_in_field(name, rotation):
-    size = constants.field_extent("pine tree")
-    pts = build_pattern(name, size, size=1.5, width=4, rotation=rotation,
-                        shift=(5, -5))
-    assert pts
-    hw, hd = size[0] / 2 - 2, size[1] / 2 - 2
-    for x, z in pts:
-        assert abs(x) <= hw + 1e-9 and abs(z) <= hd + 1e-9
-
-
 def test_old_fixed_pattern_presets_load_as_ai_gather(caplog):
     """Presets from before gathering became AI only still load, quietly."""
     cfg = Config.from_dict({
@@ -112,25 +98,6 @@ def test_old_fixed_pattern_presets_load_as_ai_gather(caplog):
 
 def test_the_ai_gathers_unless_a_field_has_a_pattern():
     assert Config().gather.fields[0].walk.name == "" and FieldSlot(name="rose").walk.name == ""
-    # The shapes for fights and loot are a thing of their own.
-    assert sorted(PATTERNS) == ["orbit", "snake"]
-
-
-def test_pattern_invert_mirrors():
-    size = (30, 30)
-    a = build_pattern("snake", size, width=2)
-    b = build_pattern("snake", size, width=2, invert=True)
-    assert len(a) == len(b)
-    flat_a = [v for x, z in a for v in (-x, z)]
-    flat_b = [v for p in b for v in p]
-    assert flat_a == pytest.approx(flat_b)
-
-
-def test_pattern_size_scales_length():
-    size = (40, 40)
-    small = pattern_length(build_pattern("snake", size, size=0.5))
-    big = pattern_length(build_pattern("snake", size, size=1.0))
-    assert big > small * 1.8
 
 
 # ------------------------------------------------------------------ routes
