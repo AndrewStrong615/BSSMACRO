@@ -173,9 +173,10 @@ class LogReader:
                 ask.so_far = f"{round(bar.part * self._bugs[*title, i])}/{self._bugs[*title, i]}"
         return True
 
-    def recount(self, game: "Game", quests: list[Quest]) -> None:
-        """How far the pinned quests are right now, where the box shows it."""
-        self._look_at_pins(game, quests)
+    def recount(self, game: "Game", quests: list[Quest]) -> bool:
+        """How far the pinned quests are right now, where the box shows it. Whether it
+        shows the first of them."""
+        return self._look_at_pins(game, quests)
 
     def _look_at_pins(self, game: "Game", quests: list[Quest]) -> bool:
         def once(pins: list[pinned.Pin], frame: np.ndarray) -> bool:
@@ -715,6 +716,7 @@ class QuestWatch:
     GLANCES = 5.0                               # s between two while it's pinned
     HIDDEN = 2                                  # glances that fail until we stand still for it
     MISSES = 3                                  # looks that find nothing until we give up
+    IDLE = 30.0                                 # s between two looks at quests that want nothing here
     DRY, DRIPS = 120.0, 0.02                    # few tokens come: less than this of the quest in so long
 
     def __init__(self, game: "Game", field: str):
@@ -723,8 +725,10 @@ class QuestWatch:
         self.wait, self.misses, self.hidden = self.FIRST, 0, 0
         self.helps = bool(self._quests())
         self.parts: list[tuple[float, str, float]] = []     # when we looked, for what, how far it was
+        self.idle = self.IDLE
         self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
-            if self.helps and game.quest_log else float("inf")
+            if self.helps and game.quest_log else self.seen + self.idle if self._elsewhere() \
+            else float("inf")
 
     def _in_the_box(self) -> bool:
         """Whether a glance at the pinned box will do. Live, Dec 26: after a reading we
@@ -736,6 +740,12 @@ class QuestWatch:
     def _quests(self) -> list[Quest]:
         """Those that this field adds to, whose come first first."""
         return [q for q in in_order(self.game, self.game.quests) if self._asks(q)]
+
+    def _elsewhere(self) -> list[Quest]:
+        """Pinned ones that still want something, but nothing this field has."""
+        reader = self.game.quest_log
+        return [q for q in in_order(self.game, self.game.quests)
+                if reader and not q.extra and not q.finished and reader.knows(q)]
 
     def _asks(self, quest: Quest) -> list[questdata.Objective]:
         from .bugs import SPOTS
@@ -784,13 +794,37 @@ class QuestWatch:
     def due(self) -> bool:
         return self.game.control.now() >= self.next
 
+    def _look_elsewhere(self, walking: bool) -> bool | None:
+        """As :meth:`look`, for quests that want nothing here: their last bug can fall to
+        our bees, or a part be done without our noticing. andrew, Dec 31: "there's like a
+        Polar Bear quest complete and it just continues to gather in pine". Only at the
+        pinned box: the log isn't worth standing still for here."""
+        g, quests = self.game, self._elsewhere()
+        now = g.control.now()
+        self.next = now + self.idle if quests else float("inf")
+        if not quests:
+            return False
+        if walking:
+            if g.quest_log.glance(g, quests):
+                self.hidden, self.idle = 0, self.IDLE
+                return False
+            self.hidden += 1
+            if self.hidden <= self.HIDDEN:
+                self.next = now + 1.0
+                return False
+            self.hidden = 0
+            return None
+        self.idle = self.IDLE if g.quest_log.recount(g, quests) else min(self.MOST, 2 * self.idle)
+        self.next = g.control.now() + self.idle
+        plan(g)
+        return any(quest.finished for quest in quests) or g.quest_field not in (None, self.field)
+
     def look(self, walking: bool = False) -> bool | None:
         """Look in the log, standing still. True if there's nothing left to do here.
         ``walking``: only at the pinned box, and None if that won't do."""
         g, quests = self.game, self._quests()
         if not quests:
-            self.next = float("inf")
-            return False
+            return self._look_elsewhere(walking)
         asks = self._asks(quests[0])
         before, then = [ask.part for ask in asks], self.seen
         if walking:
@@ -1012,12 +1046,15 @@ class QuestTask(Task):
         return game.state.ready(self.key, wait)
 
     def interrupts(self, game: "Game") -> bool:
-        """Out of a field of our own, not out of one that a quest wants, unless we were
-        just there and it went wrong: a trip for another quest can take half an hour, and
-        andrew saw it miss Polar Bear and gather on in pine tree (Dec 31)."""
+        """Out of a field of our own. Out of one that a quest wants only with a finished one
+        to hand in, or if we were just there and it went wrong: a trip for another quest can
+        take half an hour, and andrew saw it gather on in pine tree with Polar Bear's quest
+        complete, and after missing him (Dec 31)."""
+        quests = [q for q in (game.quests or {}).values() if q.giver == self.giver]
         went_wrong = 0 < self.failed <= len(MISSED) \
             or self.no_next is not None and self.no_next < len(NO_NEXT)
-        return game.quests is not None and (game.quest_field is None or went_wrong)
+        return game.quests is not None and (
+            game.quest_field is None or went_wrong or any(q.finished for q in quests))
 
     def _has_next(self, game: "Game") -> bool:
         """Whether the pinned box shows the quest we came for, or can't be asked."""

@@ -955,7 +955,7 @@ def test_a_missed_walk_to_polar_bear_is_walked_again_at_once(make_game, clock, m
     plan = Scheduler(game, [quests.QuestLogTask(), polar, quests.QuestTask("bucko_bee")])
     plan.step()
     assert game.quest_field == "pine tree"          # for Bucko Bee
-    assert not plan.gather_interrupted()            # a first visit waits for that trip's end
+    assert plan.gather_interrupted()                # it's complete: hand it in first
     for _ in range(2):
         clock.t += 1
         assert plan.step() is polar
@@ -1200,6 +1200,30 @@ class Pinned(Log):
         if image.shape[1] != pinned.ACROSS.stop - pinned.ACROSS.start:
             return super().read(image)
         return "\n".join([self.pins[0][0], *(words for words, _ in self.pins[0][1])])
+
+
+def test_a_quest_done_while_we_gather_for_none_is_noticed(make_game, clock):
+    """andrew, Dec 31: Polar Bear's quest was complete, and it went on gathering in pine tree."""
+    title, ladybug = "Polar Bear: Ladybug Poppers", ("Defeat 5 Ladybugs. 3/5", 0.6)
+    w = Pinned(make_game, [(title, [("Collect 1 Pollen from the Blue Flower Field. 0/1", 0.2), ladybug])],
+               [(title, ["red"] * 2)], log_config("polar_bear"))
+    game, reader = routes(w.game, "quest_polar_bear"), quests.QuestLogTask()
+    reader.run(game)
+    w.pins = [(title, [ladybug])]
+    reader.run(game)
+    quest = game.quests["polar_bear"]
+    assert [ask.what for ask in quest.objectives if not ask.done] == ["ladybug"]
+    watch = quests.QuestWatch(game, "pine tree")
+    assert not watch.helps and not watch.due()
+    clock.t += watch.IDLE
+    assert watch.due() and watch.look(walking=True) is False and not watch.due()
+    w.pins = [(title, [("Complete! Talk to Polar Bear.", 1.0)])]
+    clock.t += watch.IDLE
+    for _ in range(watch.HIDDEN):
+        assert watch.look(walking=True) is False
+        clock.t += 1
+    assert watch.look(walking=True) is None and watch.look() is True
+    assert game.quests["polar_bear"].finished and w.opened == 0
 
 
 TOUR = ["Collect 1 Pollen from the Blue Flower Field. 0/1", "Collect 1 Pollen from the Bamboo Field. 0/1",
