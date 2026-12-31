@@ -9,6 +9,8 @@ The top part goes on the releases page as it is (`packaging/notes.py`), so write
 
 **Fixed**
 - **Quest bugs are no longer given up on after one try.** If the macro didn't see the spider of a Polar Bear quest, or the cannon missed its field, it took it for beaten and stayed away for half an hour. Now it looks twice, and tries again after 5 minutes until it's beaten. The same goes for ladybugs, rhino beetles, mantises, scorpions and the werewolf, and for every giver's quests.
+- **A missed walk to a quest giver is tried again right away.** When it missed Polar Bear, or any other giver, it went back to gathering for minutes, or for half an hour if another quest wanted that field. Now it resets and walks again at once, then every few minutes, also out of another quest's field. If a finished quest is still in your log after the visit, it goes back to hand it in. It tells you if it can't get there.
+- **No more jumping in the middle of a field.** Where something had just stopped it, the macro took the spot for the field's edge and jumped. It still jumps at the real edge, when it has to get back up.
 - The macro says so when a quest needs a bug that you've left out or can't get to yet.
 
 ## 0.5.4

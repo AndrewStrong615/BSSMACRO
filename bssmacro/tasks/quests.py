@@ -39,6 +39,7 @@ TALLEST = 350               # rows of the longest quest: a title and six bars
 CLICK_MOST = 150            # rows the log moves per click of the wheel, at most (Natro; 100 live)
 NOTHING_NEW = 30 * 60       # s until we ask a giver again who had no new quest
 MISSED_AGAIN, MISSED_OFTEN = 3 * 60, 10 * 60     # s until we try one again we couldn't talk to
+MISSED = (0, MISSED_AGAIN, MISSED_AGAIN)        # ... after the first visits in a row, then "often"
 NO_NEXT = (0, MISSED_AGAIN, MISSED_AGAIN)       # s until we go back for the quest after one handed in
 TALKS, TALKS_MOST = 2, 4    # with a giver on a visit: as Natro does, and until the next quest is ours
 FEED_MOST = 100             # at a time; Natro always feeds a hundred
@@ -1005,11 +1006,18 @@ class QuestTask(Task):
                 and game.state.ready(self.key, NO_NEXT[self.no_next])
         if self.visited:
             wait = max(wait, NOTHING_NEW)
+            if (extra or quest) and not self.failed \
+                    and game.state.last(QuestLogTask.KEY) > game.state.last(self.key):
+                wait = MISSED_OFTEN     # it's still there, all done: handing it in didn't work
         return game.state.ready(self.key, wait)
 
     def interrupts(self, game: "Game") -> bool:
-        """Out of a field of our own, not out of one that a quest wants."""
-        return game.quests is not None and game.quest_field is None
+        """Out of a field of our own, not out of one that a quest wants, unless we were
+        just there and it went wrong: a trip for another quest can take half an hour, and
+        andrew saw it miss Polar Bear and gather on in pine tree (Dec 31)."""
+        went_wrong = 0 < self.failed <= len(MISSED) \
+            or self.no_next is not None and self.no_next < len(NO_NEXT)
+        return game.quests is not None and (game.quest_field is None or went_wrong)
 
     def _has_next(self, game: "Game") -> bool:
         """Whether the pinned box shows the quest we came for, or can't be asked."""
@@ -1031,11 +1039,12 @@ class QuestTask(Task):
         game._save_debug_frame(chat, f"no_next_quest_{nth}")
 
     def _not_talked(self, game: "Game") -> None:
-        """Try again soon, not only when a giver without a new quest is asked again."""
+        """Try again: at once the first time, then soon, not only when a giver without a
+        new quest is asked again."""
         self.failed += 1
         if game.quests is not None:
             wait = max(NOTHING_NEW, questdata.NEXT_QUEST.get(self.giver, 0))
-            again = MISSED_AGAIN if self.failed <= 3 else MISSED_OFTEN
+            again = MISSED[self.failed - 1] if self.failed <= len(MISSED) else MISSED_OFTEN
             game.state.mark(self.key, game.state.clock() - wait + again)
 
     def run(self, game: "Game") -> None:
@@ -1047,6 +1056,10 @@ class QuestTask(Task):
         game.state.mark(self.key)
         if found == "missed":
             self._not_talked(game)
+            if self.failed == 2:
+                game.notify(f"Can't get to {who.title()}", "The walk there missed several times. It "
+                            "keeps trying. Check that the walk speed in the settings is the one "
+                            "you have in the game.", "warn")
             return
         talks, chat = 0, None
         # Twice, as Natro does: to hand in a finished quest, and for the next one. Live, Dec 29,
