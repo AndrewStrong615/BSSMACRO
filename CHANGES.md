@@ -2,6 +2,18 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.5
+
+**New**
+- **Field pictures from your own game.** The window shows your own character and bees in each field: while it gathers, the macro keeps the best pictures and shows them by turns. Only good ones, 6 of a field and 25 MB in all at most. They stay on your PC. Until it has gathered in a field you see the pictures it comes with, and under Settings you can switch it off.
+
+**Fixed**
+- **Quest bugs are no longer given up on after one try.** If the macro didn't see the spider of a Polar Bear quest, or the cannon missed its field, it took it for beaten and stayed away for half an hour. Now it looks twice, and tries again after 5 minutes until it's beaten. The same goes for ladybugs, rhino beetles, mantises, scorpions and the werewolf, and for every giver's quests.
+- **A missed walk to a quest giver is tried again right away.** At Polar Bear the macro often ended at a red box, took that for a cooldown and left with his quest complete. After a miss it went back to gathering for minutes, or for half an hour if another quest wanted that field. Now it resets and walks again at once, then every few minutes, also out of another quest's field. If a finished quest is still in your log after the visit, it goes back to hand it in. It tells you if it can't get there.
+- **A complete quest is handed in right away.** The macro could go on gathering for up to half an hour, because another quest wanted the same field, or because it hadn't noticed that the last part was done. Now it checks the pinned quests in every field and leaves to hand a complete one in.
+- **No more jumping in the middle of a field.** Where something had just stopped it, the macro took the spot for the field's edge and jumped. It still jumps at the real edge, when it has to get back up.
+- The macro says so when a quest needs a bug that you've left out or can't get to yet.
+
 ## 0.5.4
 
 **New**

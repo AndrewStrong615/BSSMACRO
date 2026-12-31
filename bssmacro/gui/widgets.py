@@ -1004,16 +1004,50 @@ class Comb(QWidget):
                 p.drawPolygon(T.hexagon(cx, cy, (r - 1.2) * (0.5 + 0.5 * much)))
 
 
+class Turns(QTimer):
+    """Shows a field's pictures one after another in ``owner``, each fading into the next."""
+
+    EVERY = 8000            # ms
+
+    def __init__(self, owner: QWidget, field: str = ""):
+        super().__init__(owner, interval=self.EVERY)
+        self.owner, self.field, self.turn = owner, field, 0
+        self.fade = Glide(owner, 1, ms=900)
+        self.timeout.connect(self.next)
+        self.start()
+
+    def put(self, field: str) -> None:
+        self.field, self.turn = field, 0
+        self.fade.jump(1)
+        self.start()
+
+    def next(self) -> None:
+        if self.owner.isVisible() and len(scenery.shots(scenery.file(self.field))) > 1:
+            self.turn += 1
+            self.fade.jump(0)
+            self.fade.to(1)
+
+    def paint(self, p: QPainter, draw: Callable, box: QRectF, solid: bool = True) -> None:
+        """``draw`` is scenery's. ``solid``: one covers the other, so that one stays whole."""
+        new = self.fade.at
+        if new < 1:
+            p.setOpacity(1 if solid else 1 - new)
+            draw(p, self.field, box, turn=self.turn - 1)
+        p.setOpacity(new)
+        draw(p, self.field, box, turn=self.turn)
+        p.setOpacity(1)
+
+
 class Picture(QWidget):
     """A shot of a field, as wide as there's room for."""
 
     def __init__(self, field: str = "", high: int = 180):
         super().__init__()
-        self.field = field
+        self.turns = Turns(self, field)
         self.setFixedHeight(high)
 
     def paintEvent(self, _event) -> None:
-        scenery.draw_field(_painter(self), self.field, QRectF(self.rect()))
+        self.turns.paint(_painter(self), scenery.draw_field, QRectF(self.rect()))
 
 
 class QR(QWidget):

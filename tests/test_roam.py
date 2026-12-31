@@ -3,6 +3,7 @@
 import math
 import re
 from collections import deque
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -149,6 +150,23 @@ def test_blocked_squares_open_again_later():
     assert not m.is_safe(4, 0) and m.is_safe(-4, 0)
     m.observe(field_frame(), (0, 0), m.BLOCK_SECONDS + 1)
     assert m.is_safe(4, 0)
+
+
+def test_only_the_fields_own_edge_is_jumped_at():
+    """andrew, Dec 31: "sometimes when it's macroing, it like jumps", in the middle of
+    pine tree, beside what had stopped us there a moment before."""
+    m = seen(field_frame(hole=(4, 0, 5)))
+    m.block(0, -14, ("d",))
+    jumps = []
+    roamer = SimpleNamespace(map=m, climbs=0, CLIMBS=Roamer.CLIMBS, heading=(-1, 0),
+                             mover=SimpleNamespace(jump=lambda: jumps.append(1)))
+    for spot in ((4, -14), (4, 0), (10, 0)):        # by a wall just met, and what stands there
+        assert not m.is_safe(*spot) and not m.by_edge(*spot), spot
+        assert not Roamer._climb(roamer, *spot)
+    assert not jumps
+    for spot in ((24, 0), (30, 0)):                 # right by its side, and below it
+        assert m.by_edge(*spot) and Roamer._climb(roamer, *spot), spot
+    assert len(jumps) == 2
 
 
 def test_grass_at_our_feet_sends_us_to_the_flowers_beside_us():

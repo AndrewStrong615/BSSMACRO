@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from . import constants
+from .album import Album
 from .config import DATA_DIR, Config, private_link_code, shared_link
 from .core import honey, layout, messages, priority, vision
 from .core.blocked import BlockWatch
@@ -137,6 +138,7 @@ class Game:
     reset_wait: float | None = None
     reset_tries: int = 10      # resets until we see our hive, as Natro
     debug_dir: Path = DATA_DIR / "debug"   # frames saved for diagnosis
+    album: Album | None = None      # the player's own pictures of the fields; only for a real game
     told_to_wait: int | None = None     # seconds a stop still needs, if it said so
     only_look: set[str] = field(default_factory=set)    # stops to open, picture and close again
     check_arrival: bool = False            # test rounds: look whether we landed in the field
