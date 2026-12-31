@@ -151,6 +151,8 @@ class GatherTrip:
             if vision.counter_changed(self._last_counter, counter, unknown=True):  # digits move
                 self._last_change = now
             self._last_counter = counter
+            if g.album is not None and g.cfg.capture.own_pictures and self._honey_at == now:
+                g.album.offer(frame, self.slot.name, now)       # honey comes in: we are in the field
             self._log_honey(frame, pct, now)
             full_at = min(self.slot.max_backpack, g.cfg.convert.max_backpack)
             self._full = self._full + 1 if pct >= full_at else 0
@@ -383,6 +385,8 @@ class GatherTask(Task):
             except Exception:  # stopped mid-way: the next reset re-frames the view
                 log.debug("Leaving the field stopped early", exc_info=True)
             trip.end = game.control.now()
+            if game.album is not None:
+                game.album.keep()
             game.stats.add_field_time(slot.name, trip.elapsed())
         log.info("Leaving %s: %s", slot.name, reason)
         if trip.elapsed() >= LONG_ENOUGH:

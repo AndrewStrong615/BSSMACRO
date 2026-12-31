@@ -330,7 +330,11 @@ class MorePage(HubPage):
         self.look.setAccessibleName("Colors")
         self.top = W.Toggle(app.cfg.capture.always_on_top, "Keep this window above the game")
         self.top.changed.connect(app.apply_topmost)
-        self._card(("Colors", "", self.look), ("Keep this window above the game", "", self.top))
+        self.own = W.Toggle(app.cfg.capture.own_pictures, "Field pictures from your own game")
+        self.own.changed.connect(app.own_pictures)
+        self._card(("Colors", "", self.look), ("Keep this window above the game", "", self.top),
+                   ("Field pictures from your own game", "The macro keeps the best 6 of each field "
+                    "it gathers in, 25 MB at most. They stay on this PC.", self.own))
 
     def refresh(self) -> None:
         super().refresh()
@@ -894,7 +898,7 @@ class Hero(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.field, self.tint = "", W.Glide(self, 0, ms=500)
+        self.field, self.tint, self.turns = "", W.Glide(self, 0, ms=500), W.Turns(self)
         self.setFixedHeight(238)
         self.dot = W.Dot()
         self.state = W.label("", "strong")
@@ -915,7 +919,7 @@ class Hero(QWidget):
     def put(self, field: str) -> None:
         if field != self.field:
             self.field = field
-            self.update()
+            self.turns.put(field)
 
     def paintEvent(self, _event) -> None:
         c, p = T.C, W._painter(self)
@@ -928,7 +932,8 @@ class Hero(QWidget):
         p.save()
         p.setClipPath(path)
         w = min(self.width() * 0.62, 760)
-        scenery.draw_ground(p, self.field, QRectF(self.width() - w, 0, w, self.height()))
+        self.turns.paint(p, scenery.draw_ground, QRectF(self.width() - w, 0, w, self.height()),
+                         solid=False)
         p.restore()
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(QColor(c.line), 1))

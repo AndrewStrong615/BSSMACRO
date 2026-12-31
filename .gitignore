@@ -14,6 +14,7 @@ data/history.json
 data/history.tmp
 data/watch.json
 data/training/
+data/shots/
 data/models/
 data/dataset/
 data/pro_footage/*/*.mp4
