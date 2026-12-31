@@ -1828,8 +1828,10 @@ class Roamer:
     def _climb(self, x: float, z: float) -> bool:
         """Jump if what stops us is the side of the field itself. Some fields
         stand 3 studs above the ground round them, too high to walk up, and
-        going round a "wall" there kept us beside spider to the end."""
-        if self.map.is_safe(x, z):
+        going round a "wall" there kept us beside spider to the end.
+        Not in the middle of it: what had just stopped us there passed for an edge, and
+        in pine tree we jumped twice a trip for nothing (andrew, Dec 31; 413 in the logs)."""
+        if not self.map.by_edge(x, z):
             self.climbs = 0
             return False
         sx, sz = self.map.nearest_safe(x, z)

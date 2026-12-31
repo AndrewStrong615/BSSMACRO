@@ -887,7 +887,7 @@ def test_gumdrops_every_five_seconds_for_goo(make_game, clock, slot, name, used)
 def visits(monkeypatch):
     """Which givers were visited; each has something to say."""
     seen = []
-    monkeypatch.setattr(quests, "arrive", lambda game, route, who: seen.append(who) or "ready")
+    monkeypatch.setattr(quests, "arrive", lambda game, route, who, **_: seen.append(who) or "ready")
     monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
     monkeypatch.setattr(quests, "press_e", lambda *_: None)
     monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
@@ -938,6 +938,51 @@ def test_a_giver_who_said_nothing_is_tried_again_soon(make_game, clock, visits, 
     bucko.run(game)
     clock.t += quests.MISSED_AGAIN + 1
     assert not bucko.due(game)
+
+
+def test_a_missed_walk_to_polar_bear_is_walked_again_at_once(make_game, clock, monkeypatch):
+    """andrew, Dec 31: it missed the way there, and went on gathering in pine tree."""
+    log = Log(make_game, [("Polar Bear: Trail Mix", ["done", "done"]),
+                          ("Bucko Bee: Pollen", ["begun"])],
+              log_config("polar_bear", "bucko_bee", read_minutes=1e6))
+    game = routes(log.game, "quest_polar_bear", "quest_bucko_bee", "hive_to_pine tree")
+    polar, told, found = quests.QuestTask("polar_bear"), [], ["missed", "missed", "ready"]
+    monkeypatch.setattr(quests, "arrive", lambda *_, **__: found.pop(0))
+    monkeypatch.setattr(quests, "wait_for_prompt", lambda game: True)
+    monkeypatch.setattr(quests, "press_e", lambda *_: None)
+    monkeypatch.setattr(quests.menus, "talk", lambda game: 1)
+    monkeypatch.setattr(game, "notify", lambda title, *_: told.append(title))
+    plan = Scheduler(game, [quests.QuestLogTask(), polar, quests.QuestTask("bucko_bee")])
+    plan.step()
+    assert game.quest_field == "pine tree"          # for Bucko Bee
+    assert plan.gather_interrupted()                # it's complete: hand it in first
+    for _ in range(2):
+        clock.t += 1
+        assert plan.step() is polar
+    assert told == ["Can't get to Polar Bear"]
+    clock.t += 1
+    assert plan.next_task() is None                 # two walks of two tries missed: gather a little
+    clock.t += quests.MISSED_AGAIN
+    assert plan.gather_interrupted() and plan.step() is polar and polar.failed == 0
+
+
+@pytest.mark.parametrize("giver,title", [("polar_bear", "Polar Bear: Trail Mix"),
+                                         ("black_bear", "Black Bear: Just Red")])
+def test_a_quest_that_is_still_there_after_the_visit_is_handed_in_again(make_game, clock, visits,
+                                                                        giver, title):
+    """He talked, but the log still has it all done: no reason to wait half an hour or more."""
+    log = Log(make_game, [(title, ["done", "done"][:len(questdata.from_name(
+        *questdata.read_title(title)))])], log_config(giver, read_minutes=1e6))
+    game = routes(log.game, f"quest_{giver}")
+    reader, bear = quests.QuestLogTask(), quests.QuestTask(giver)
+    reader.run(game)
+    for _ in range(5):
+        bear.run(game)
+        clock.t += 1
+        reader.run(game)
+        assert game.quests[giver].finished
+        clock.t += quests.MISSED_OFTEN
+        assert bear.due(game)
 
 
 DONE_PIN = [("Bucko Bee: Petals", [("Complete! Talk to Gifted Bucko Bee.", 1.0)])]
@@ -1155,6 +1200,30 @@ class Pinned(Log):
         if image.shape[1] != pinned.ACROSS.stop - pinned.ACROSS.start:
             return super().read(image)
         return "\n".join([self.pins[0][0], *(words for words, _ in self.pins[0][1])])
+
+
+def test_a_quest_done_while_we_gather_for_none_is_noticed(make_game, clock):
+    """andrew, Dec 31: Polar Bear's quest was complete, and it went on gathering in pine tree."""
+    title, ladybug = "Polar Bear: Ladybug Poppers", ("Defeat 5 Ladybugs. 3/5", 0.6)
+    w = Pinned(make_game, [(title, [("Collect 1 Pollen from the Blue Flower Field. 0/1", 0.2), ladybug])],
+               [(title, ["red"] * 2)], log_config("polar_bear"))
+    game, reader = routes(w.game, "quest_polar_bear"), quests.QuestLogTask()
+    reader.run(game)
+    w.pins = [(title, [ladybug])]
+    reader.run(game)
+    quest = game.quests["polar_bear"]
+    assert [ask.what for ask in quest.objectives if not ask.done] == ["ladybug"]
+    watch = quests.QuestWatch(game, "pine tree")
+    assert not watch.helps and not watch.due()
+    clock.t += watch.IDLE
+    assert watch.due() and watch.look(walking=True) is False and not watch.due()
+    w.pins = [(title, [("Complete! Talk to Polar Bear.", 1.0)])]
+    clock.t += watch.IDLE
+    for _ in range(watch.HIDDEN):
+        assert watch.look(walking=True) is False
+        clock.t += 1
+    assert watch.look(walking=True) is None and watch.look() is True
+    assert game.quests["polar_bear"].finished and w.opened == 0
 
 
 TOUR = ["Collect 1 Pollen from the Blue Flower Field. 0/1", "Collect 1 Pollen from the Bamboo Field. 0/1",

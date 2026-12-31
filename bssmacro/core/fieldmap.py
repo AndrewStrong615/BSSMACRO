@@ -756,6 +756,14 @@ class FieldMap:
     def is_safe(self, x: float, z: float) -> bool:
         return bool(self.safe[self.cell(x, z)])
 
+    def by_edge(self, x: float, z: float) -> bool:
+        """Whether (x, z) is outside our field or right by its edge. What stands in it,
+        and what stopped us there a moment ago, is no edge."""
+        out = _joined(np.pad(~(self.field & self._bounds()), 1, constant_values=True), (0, 0))
+        row, col = (i + 1 for i in self.cell(x, z))
+        rows, cols = (slice(max(0, i - self.margin), i + self.margin + 1) for i in (row, col))
+        return bool(out[rows, cols].any())
+
     def nearest_flower(self, x: float, z: float) -> tuple[float, float]:
         """The nearest spot of our field, right up to its edge."""
         rows, cols = np.nonzero(self.field)

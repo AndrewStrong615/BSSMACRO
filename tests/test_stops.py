@@ -64,6 +64,20 @@ def test_a_missed_stop_is_said_and_presses_nothing(make_game):
     assert "e" not in game.inp.pressed_keys()
 
 
+def test_a_quest_giver_has_no_cooldown(make_game, monkeypatch, caplog):
+    """Live, Dec 31: a red box at the end of the walk to Polar Bear passed for his cooldown."""
+    game, trips = with_route(make_game(), "x"), []
+    monkeypatch.setattr(game, "travel", lambda *_, **__: trips.append(1) or True)
+    monkeypatch.setattr(stops, "wait_for_prompt", lambda *_: len(trips) > 1)
+    monkeypatch.setattr(stops.menus, "prompt_refuses", lambda *_: True)
+    monkeypatch.setattr(stops.menus, "read_prompt", lambda *_: "Beesmas Feast (59:59)")
+    caplog.set_level("INFO")
+    assert stops.arrive(game, "x", "polar bear", always_open=True) == "ready" and len(trips) == 2
+    assert "Beesmas Feast" in caplog.text           # so that the log tells where we were
+    trips.clear()
+    assert stops.arrive(game, "x", "x") == "cooldown" and len(trips) == 1
+
+
 def test_a_cooldown_told_only_in_words(make_game):
     game = with_route(Stop(make_game, ready=False).game, "x")
     game.read_text = lambda image, **k: "Wealth Clock\n(Cooldown: 12:31)"
