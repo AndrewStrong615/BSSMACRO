@@ -34,7 +34,8 @@ planters and the Planter of Plenty come from the Bee Swarm Simulator Wiki. The g
 project's licence, and are shown only to say what a setting or a number is about.
 
 The Live view page draws its QR code with **qrcode-generator**
-(`bssmacro/web/qrcode.js`, MIT License, Copyright (c) 2009 Kazuhiko Arase). "QR Code" is
+(`bssmacro/web/qrcode.js`, MIT License, Copyright (c) 2009 Kazuhiko Arase), and the
+window with **segno** (BSD License, Copyright (c) 2016 - 2025 Lars Heuer). "QR Code" is
 a registered trademark of DENSO WAVE INCORPORATED.
 
 The rest of Honeywise Macro (engine, vision, AI gather, tasks, GUI) is original

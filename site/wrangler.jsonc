@@ -1,5 +1,5 @@
 {
-  // The small website behind "Watch from anywhere", and where helper accounts can meet. How to put it online: docs/WATCH.md
+  // A tracker website of your own instead of ours, where helper accounts can meet too. How to put it online: docs/WATCH.md
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "honeywise-tracker", // "honeywise" is the download page
   "main": "src/index.js",

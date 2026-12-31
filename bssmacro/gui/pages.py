@@ -570,31 +570,50 @@ def open_tracker(app) -> None:
 
 
 class LivePage(SettingsPage):
-    """The live tracker: buttons that open it, over its settings."""
+    """The live tracker: ways to open it, here and on other devices, over its settings."""
 
     def __init__(self, app, *args):
         super().__init__(app, *args)
-        card = W.frame()
+        here = W.frame()
         self.open = W.Button("Open", lambda: open_tracker(app), "primary", "monitor-play")
-        self.phone, self.phone_copy = self._link_row(lambda: self._page.address(phone=True))
-        self.away, self.away_copy = self._link_row(lambda: self._sender.keys.link(self._sender.site))
-        self.new = W.Button("Make a new link", self._renew, "ghost")
+        self.phone = W.label("", "soft", wrap=True)
+        self.phone_copy = self._copy(lambda: self._page.address(phone=True))
         phone = W.row(None, self.phone, self.phone_copy, gap=8)
-        away = W.row(None, self.away, self.new, self.away_copy, gap=8)
-        for links in (phone, away):
-            links.setStretch(0, 1)
-        W.column(card, W.row(None, W.label("On this PC", "h2"), None, self.open), 2,
-                 W.label(TRACKER, "soft", wrap=True), 8, phone, 8, away,
-                 margins=(18, 16, 18, 16))
-        self.scroll.box.insertWidget(0, card)
-        self.scroll.box.insertSpacing(1, 12)
+        phone.setStretch(0, 1)
+        W.column(here, W.row(None, W.label("On this PC", "h2"), None, self.open), 2,
+                 W.label(TRACKER, "soft", wrap=True), 8, phone, margins=(18, 16, 18, 16))
 
-    def _link_row(self, link) -> tuple:
+        away = W.frame()
+        self.use = W.Button("Turn it on", self._use, "primary", "smartphone")
+        self.off = W.label("On your phone or any computer, also when you're not at home. You get "
+                           "a QR code to scan and a passcode to type in.", "soft", wrap=True)
+        self.qr, self.how = W.QR(), W.label(
+            "Scan the code with your phone's camera. Or open this address on any device and type in "
+            "the passcode:", "soft", wrap=True)
+        self.where = W.label("", "strong")
+        self.code, self.state = W.label("", "display"), W.label("", "small", wrap=True)
+        self.code.setAccessibleName("Passcode")
+        for text in (self.where, self.code):
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.away_copy = self._copy(lambda: self._sender.keys.link(self._sender.site))
+        self.new = W.Button("New passcode", self._renew, "ghost")
+        self.on = QWidget()
+        side = W.column(None, self.how, 4, self.where, 4, self.code, 6, self.state, 12,
+                        W.row(None, self.away_copy, self.new, None, gap=8), None)
+        line = W.row(self.on, self.qr, gap=20, margins=(0, 10, 0, 0))
+        line.addLayout(side, 1)
+        W.column(away, W.row(None, W.label("On any device", "h2"), None, self.use), 2, self.off,
+                 self.on, margins=(18, 16, 18, 16))
+        for n, card in enumerate((here, away)):
+            self.scroll.box.insertWidget(2 * n, card)
+            self.scroll.box.insertSpacing(2 * n + 1, 12)
+
+    def _copy(self, link) -> W.Button:
         def copy() -> None:
             QGuiApplication.clipboard().setText(link())
             self.app.toast.put("Link copied")
 
-        return W.label("", "soft", wrap=True), W.Button("Copy the link", copy, icon="copy")
+        return W.Button("Copy the link", copy, icon="copy")
 
     @property
     def _page(self):
@@ -612,23 +631,31 @@ class LivePage(SettingsPage):
             self.phone.setText(f"On your phone, on the same Wi-Fi: {page.address(phone=True)}")
         for w in (self.phone, self.phone_copy):
             w.setVisible(phone)
-        if sender and sender.problem:
-            self.away.setText(f"From anywhere: couldn't send the last numbers ({sender.problem}). "
-                              "It keeps trying.")
-        elif sender:
-            self.away.setText("From anywhere: whoever has the link can look, but not change "
-                              "anything." if sender.sent else "From anywhere: connecting…")
-        for w in (self.away, self.away_copy, self.new):
-            w.setVisible(bool(sender))
+        self.on.setVisible(bool(sender))
+        for w in (self.off, self.use):
+            w.setVisible(not sender)
+        if not sender:
+            return
+        self.qr.put(sender.keys.link(sender.site))
+        self.code.setText(sender.keys.shown)
+        self.where.setText(sender.site.partition("://")[2])
+        self.state.setText(
+            f"Not connected: {sender.problem}. It keeps trying." if sender.problem
+            else "Connecting…" if not sender.sent
+            else ("Somebody is looking now. " if sender.watched else "")
+            + "Whoever has the passcode can look, but not change anything.")
+
+    def _use(self) -> None:
+        self.form.rows["remote"].findChild(W.Toggle).click()
+        if self.app.save():
+            self.refresh()
 
     def _renew(self) -> None:
-        box = W.Dialog(self.app.window, "Make a new link?",
-                       "The one you have now stops getting news, also on your phone.",
-                       "Make a new link", "Keep this one")
+        box = W.Dialog(self.app.window, "Make a new passcode?",
+                       "Whoever looks with the one you have now is out at once, also your own phone.",
+                       "New passcode", "Keep this one")
         if box.exec() == W.QDialog.DialogCode.Accepted:
-            self._sender.keys.renew()
-            self._sender.wake()
-            self.app.toast.put("Copy your new link")
+            self._sender.renew()
 
 
 class HelperRow(QWidget):
@@ -863,6 +890,8 @@ class HomePage(Page):
                                              "your browser", "soft"), gap=2),
               None, W.Button("Open", lambda: open_tracker(app), icon="monitor-play", small=True,
                              tip="Open the live tracker in your browser"),
+              W.Button("On your phone", lambda: app.show("dashboard"), "ghost", "smartphone", small=True,
+                       tip="Open the live tracker on your phone or any other device"),
               gap=12, margins=(16, 12, 12, 14))
         box.addWidget(self.tracker)
 

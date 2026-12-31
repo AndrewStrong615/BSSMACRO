@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.4
+
+**New**
+- **The live tracker on any device**, also when you're not at home. Under Settings > Live tracker, press **Turn it on**: scan the QR code with your phone, or type the passcode in at honeywise.andrew-strong.workers.dev/watch. Whoever has the passcode can look, but not change anything, and **New passcode** throws everyone out. It's off until you turn it on.
+
 ## 0.5.3
 
 **New**
