@@ -763,6 +763,53 @@ def test_bugs_that_live_where_we_gather_come_after_that(make_game, clock):
     assert "bamboo" in [s.field for s in bugs._spots(game, ["rhino beetle"])]
 
 
+FIGHTS = [(giver, name) for giver, known in questdata.QUESTS.items()
+          for name, asked in known.items() if "kill" in asked]
+
+
+@pytest.mark.parametrize("giver,name", FIGHTS, ids=[f"{g} {n}" for g, n in FIGHTS])
+def test_every_quest_goes_for_all_its_bugs(make_game, giver, name):
+    """From the words in the log to the run: all its bugs once the pollen is done, and
+    those that take long to come back also before."""
+    asks = questdata.from_name(giver, name)
+    log = Log(make_game, [(f"{giver.replace('_', ' ').title()}: {name.title()}",
+                           ["red"] * len(asks))], log_config(giver))
+    game = routes(log.game, *(f"hive_to_{f}" for f in questdata.constants.FIELDS))
+    game.cfg.character.hive_bees = 35
+    reader, task = quests.QuestLogTask(), BugRunTask()
+    bugs = {mob for ask in asks if ask.do == "kill" for mob in quests._bugs(ask.what)}
+    reader.run(game)
+    assert {mob for mob in bugs if questdata.constants.MOB_COOLDOWNS[mob] > 600} <= set(task._due(game))
+    log.entries = [(log.entries[0][0], ["red" if ask.do == "kill" else "done" for ask in asks])]
+    game.state.mark(quests.GATHERED)
+    reader.run(game)
+    assert set(task._due(game)) == bugs
+    plan = Scheduler(game, [reader, task, GatherTask()])
+    assert plan.next_task() is task and task.interrupts(game)
+
+
+@pytest.mark.parametrize("words,mob", [
+    ("Defeat 1 Spider. 0/1", "spider"), ("Defeat 2 Spiders. 0/2", "spider"),
+    ("Defeat 4 Ladybugs. 0/4", "ladybug"), ("Defeat 4 Rhino Beetles. 0/4", "rhino beetle"),
+    ("Defeat 2 Mantises. 0/2", "mantis"), ("Defeat 1 Mantis. 0/1", "mantis"),
+    ("Defeat 2 Scorpions. 0/2", "scorpion"), ("Defeat 1 Werewolf. 0/1", "werewolf"),
+    ("Defeat 2 Werewolves. 0/2", "werewolf")])
+def test_each_bug_is_known_by_its_words(words, mob):
+    said = questdata.from_words(words)
+    assert (said.do, said.what) == ("kill", mob)
+
+
+def test_says_when_a_quests_bug_cant_be_fought(make_game):
+    log = Log(make_game, [("Polar Bear: Spider Pot-Pie", ["done", "red"])],
+              log_config("polar_bear"))
+    game = routes(log.game, "hive_to_spider")
+    quests.QuestLogTask().run(game)
+    assert not game.quest_waits
+    game.cfg.collect.bug_skip = ["spider in spider"]
+    quests.plan(game)
+    assert game.quest_waits == "a way to fight the spider for Polar Bear's Spider Pot-Pie"
+
+
 def test_a_bug_run_ends_once_the_quest_has_enough(make_game, monkeypatch):
     title = "Bucko Bee: Skirmish"
     log = Log(make_game, [(title, ["done", "red"])], log_config("bucko_bee"))

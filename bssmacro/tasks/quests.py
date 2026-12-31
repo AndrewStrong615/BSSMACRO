@@ -43,7 +43,6 @@ NO_NEXT = (0, MISSED_AGAIN, MISSED_AGAIN)       # s until we go back for the que
 TALKS, TALKS_MOST = 2, 4    # with a giver on a visit: as Natro does, and until the next quest is ours
 FEED_MOST = 100             # at a time; Natro always feeds a hundred
 ALL_BUGS = ("ladybug", "rhino beetle")      # for "Defeat ... Mobs" (Natro)
-SOON_BACK = 600             # s: bugs that are back this soon can wait for the pollen
 GUMDROP, GUMDROP_EVERY = "quest gumdrop", 5     # its timer, and s between two
 GATHERED = "quest gather"   # the timer of the last trip to a field that added to a quest
 
@@ -585,11 +584,15 @@ class LogReader:
 
 
 # ---------------------------------------------------------- what to do for them
+def _bugs(what: str) -> tuple[str, ...]:
+    return ALL_BUGS if what == "all" else (what,)
+
+
 def timers_wanted(game: "Game", quests: list[Quest]) -> set[str]:
     """The timers (see State) of the stops and bugs these quests need. Bugs that live
     where we'll gather for them, and are soon back, come after that: the bees beat them
     meanwhile, so there are fewer left to go for."""
-    from .bugs import SPOTS
+    from .bugs import SOON_BACK, SPOTS
     want = set()
     going = {ask.what for quest in quests for ask in quest.left("collect")
              if ask.what in constants.FIELDS and _can_go(game, ask.what)}
@@ -597,7 +600,7 @@ def timers_wanted(game: "Game", quests: list[Quest]) -> set[str]:
            if constants.MOB_COOLDOWNS[mob] <= SOON_BACK}
     for quest in quests:
         for ask in quest.left("kill"):
-            want |= {f"mob:{mob}" for mob in (ALL_BUGS if ask.what == "all" else [ask.what])
+            want |= {f"mob:{mob}" for mob in _bugs(ask.what)
                      if mob not in met}
         want |= {f"booster:{ask.what} field booster" for ask in quest.left("boost")}
         if quest.left("ants") and game.cfg.quests.use_ant_passes:
@@ -610,8 +613,13 @@ def timers_wanted(game: "Game", quests: list[Quest]) -> set[str]:
 def held_up(game: "Game") -> str:
     """What the first quest that nothing we do now adds to waits for: "fruit for the
     bees for Bucko Bee's Picnic". Its giver has no other until then."""
+    from .bugs import can_fight
     for quest in in_order(game, game.quests):
+        # A field to fight it in may be left out, or shut for so few bees.
+        shut = [ask.what for ask in quest.left("kill")
+                if not any(can_fight(game, mob) for mob in _bugs(ask.what))]
         needs = [switched_off(game.cfg, quest)] \
+            + [f"a way to fight the {what if what != 'all' else 'bugs'}" for what in shut] \
             + ["an ant pass"] * bool(game.no_ant_pass and game.cfg.quests.use_ant_passes
                                      and quest.left("ants")) \
             + [f"{ask.what} to be fed, which didn't work" for ask in quest.left("feed")
@@ -619,7 +627,8 @@ def held_up(game: "Game") -> str:
             + ["something the macro can't do"] * bool(quest.left("unknown"))
         needs = [need for need in needs if need]
         if needs and not quest.extra and not any(
-                quest.left(do) for do in ("collect", "petals", "kill", "boost")):
+                quest.left(do) for do in ("collect", "petals", "boost")) \
+                and len(shut) == len(quest.left("kill")):
             return f"{' and '.join(needs)} for {quest.giver.replace('_', ' ').title()}'s " \
                    f"{quest.name.title()}"
     return ""

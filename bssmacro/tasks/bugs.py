@@ -71,6 +71,7 @@ SPOTS = (
           ("s", 16), ("wa", 6)],
          arrive=[("s", 4.5), ("d", 6.75)], square="sdwa", rounds=17, turn=-4, hive=60),
 )
+SOON_BACK = 600             # s: a bug that is back this soon isn't worth waiting or looking twice for
 # How Natro gets from the spider's loot to where it starts, without looting.
 SPIDER_UNLOOTED = [("s", 4.5), ("a", 4.5)]
 
@@ -86,6 +87,17 @@ def swinging(game: "Game"):
         game.inp.mouse_up()
 
 
+def can_fight(game: "Game", mob: str) -> bool:
+    """Whether there's a field where we may fight it, back or not."""
+    return any(mob in s.mobs and may_go(game, s, mob) for s in SPOTS)
+
+
+def may_go(game: "Game", spot: Spot, mob: str) -> bool:
+    return game.cfg.character.hive_bees >= spot.bees \
+        and f"{mob} in {spot.field}" not in game.cfg.collect.bug_skip \
+        and reachable(game, f"hive_to_{spot.field}")
+
+
 class BugRunTask(Task):
     """All the bugs that are due, one field after the other."""
 
@@ -96,19 +108,19 @@ class BugRunTask(Task):
     TRIES = 2
     JUST_THERE = 0.75       # of a bug's time to come back, after gathering in its field:
                             # our bees beat it then
-    MISSED_AGAIN = 300      # s until we try a field again that we didn't get to or died in
+    MISSED_AGAIN = 300      # s until we try a field again that we didn't get to or died in,
+                            # or where a quest's bug wasn't, or didn't die
 
     def __init__(self) -> None:
         self.went_for: list[str] = []
         self.look_twice = True      # go again if no bar shows, as Natro
+        self.quick = False          # only the number of bugs counts: no rest, no loot
+        self.empty: set[tuple[str, str]] = set()    # (bug, field) where it wasn't the last time
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
-        skip = game.cfg.collect.bug_skip
-        return [s for s in SPOTS if game.cfg.character.hive_bees >= s.bees
-                and any(mob in s.mobs and f"{mob} in {s.field}" not in skip
-                        and not self._beaten(game, s, mob)
-                        and self._back(game, s, mob) for mob in mobs)
-                and reachable(game, f"hive_to_{s.field}")]
+        return [s for s in SPOTS if any(
+            mob in s.mobs and may_go(game, s, mob) and not self._beaten(game, s, mob)
+            and self._back(game, s, mob) for mob in mobs)]
 
     @staticmethod
     def _back(game: "Game", spot: Spot, mob: str) -> bool:
@@ -161,6 +173,7 @@ class BugRunTask(Task):
         mobs = self.went_for = self._due(game)
         spots = self._spots(game, mobs)
         before = None           # the spot we're standing in
+        again: dict[str, float] = {}    # s until a bug is worth another try, if one went wrong
         for i, spot in enumerate(spots):
             if not set(mobs) & set(spot.mobs):
                 continue
@@ -170,23 +183,30 @@ class BugRunTask(Task):
             here = [mob for mob in mobs if mob in spot.mobs]
             # For a quest the next field is worth more than the 40 s of a second
             # look, the 10 s of rest at the hive and the 10 to 15 s of picking up.
-            self.look_twice = not all(self._only_for_quests(game, mob) for mob in here)
+            # But for a bug that takes long to come back a second look is cheap: the
+            # first may have been from where a missed cannon left us.
+            self.quick = all(self._only_for_quests(game, mob) for mob in here)
+            self.look_twice = not self.quick or any(
+                constants.MOB_COOLDOWNS[mob] > SOON_BACK and (mob, spot.field) not in self.empty
+                for mob in here)
             came = self.visit(game, spot, " and ".join(here), before)
             log.info("%s in %s: %s.", " and ".join(here).capitalize(), spot.field, came)
             before = None
-            if came in ("missed", "died"):
-                if came == "missed":
-                    game.stats.add("missed stops")
-                for mob in here:
-                    game.state.mark(f"mob:{mob} in {spot.field}", game.state.clock()
-                                    - self._away(game, mob) + self.MISSED_AGAIN)
-            else:
+            if came == "missed":
+                game.stats.add("missed stops")
+            for mob in here:
+                wait = self._wait(game, mob, came)
+                game.state.mark(f"mob:{mob} in {spot.field}", self._since(game, mob, wait))
+                if wait is not None:
+                    again[mob] = min(wait, again.get(mob, wait))
+                if came == "dead":
+                    game.stats.add(f"killed {mob}")
+                (self.empty.add if came == "absent" else self.empty.discard)((mob, spot.field))
+            if came == "absent" and self.quick:
+                game._save_debug_frame(game.grab(), f"no_{here[0]}")
+            if came not in ("missed", "died"):
                 before = spot
-                for mob in here:
-                    game.state.mark(f"mob:{mob} in {spot.field}")
-                    if came == "dead":
-                        game.stats.add(f"killed {mob}")
-                if not self.look_twice and not (i + 1 < len(spots) and spots[i + 1].walk_on):
+                if self.quick and not (i + 1 < len(spots) and spots[i + 1].walk_on):
                     before = None       # nobody walks on from here
                 elif game.cfg.collect.collect_loot:
                     game.status(f"Looting {spot.field}")
@@ -194,13 +214,28 @@ class BugRunTask(Task):
                         game.walk_steps(self._to_loot(spot) + spot.loot)
             for mob in here:
                 if not any(mob in later.mobs for later in spots[i + 1:]):
-                    game.state.mark(f"mob:{mob}")
+                    game.state.mark(f"mob:{mob}", self._since(game, mob, again.get(mob)))
             if came == "dead" and spot is not spots[-1]:
                 mobs = self._still_wanted(game, mobs)
                 if not mobs:
                     log.info("That's all the bugs we need.")
                     break
         game.reset_character()
+
+    def _wait(self, game: "Game", mob: str, came: str) -> float | None:
+        """How long until we try a field again, or None for as long as a bug takes to come
+        back. andrew, Dec 31: the spider of a Polar Bear quest was there, but not fought
+        for up to an hour. One empty look, or a cannon that missed, counted as beaten."""
+        if came in ("missed", "died"):
+            return self.MISSED_AGAIN
+        if came != "dead" and f"mob:{mob}" in game.quest_timers:
+            return min(self.MISSED_AGAIN, self._away(game, mob))
+        return None
+
+    def _since(self, game: "Game", mob: str, wait: float | None) -> float:
+        """What to note as the time we beat it, for it to be due after ``wait``."""
+        now = game.state.clock()
+        return now if wait is None else now - self._away(game, mob) + wait
 
     def _still_wanted(self, game: "Game", mobs: list[str]) -> list[str]:
         """Without those that a quest had enough of."""
@@ -218,7 +253,7 @@ class BugRunTask(Task):
             steps = self._walk_on(game, spot, before) if attempt == 0 else []
             if not steps:
                 rest = min(spot.rest, max(0, spot.hive - game.cfg.character.hive_bees))
-                if attempt == 0 and not self.look_twice:
+                if attempt == 0 and self.quick:
                     rest = 0
                 if not game.go_to_field(spot.field, rest=rest):
                     return "missed"

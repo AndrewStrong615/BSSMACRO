@@ -173,7 +173,7 @@ def test_no_loot_where_a_quests_bug_was_not(meadow):
     w, task = meadow(), bugs.BugRunTask()
     w.game.quest_timers, w.absent = {"mob:werewolf"}, {"pumpkin"}
     task.run(w.game)
-    assert not any("Looting" in text for text in w.said) and w.places == ["pumpkin"]
+    assert not any("Looting" in text for text in w.said) and set(w.places) == {"pumpkin"}
 
 
 def test_each_field_as_soon_as_its_bug_is_back_if_nothing_else_is_left(meadow, clock):
@@ -205,6 +205,44 @@ def test_not_over_and_over_to_where_it_cannot_go(meadow, clock):
     assert not task.due(w.game)
     clock.t += 301
     assert task.due(w.game)
+
+
+@pytest.mark.parametrize("mob", MOBS)
+@pytest.mark.parametrize("went", ["absent", "missed", "too long", "dead"])
+def test_a_quests_bug_we_didnt_beat_is_tried_again_soon(meadow, clock, mob, went):
+    """andrew, Dec 31: "the spider was spawned ... and it didn't kill the spider". One empty
+    look or a missed cannon counted as beaten: half an hour, an hour for the werewolf."""
+    w, task = meadow(lives=1e9 if went == "too long" else 4.0), bugs.BugRunTask()
+    game, fields = w.game, {s.field for s in bugs.SPOTS if mob in s.mobs}
+    game.quests, game.quest_timers, game.quest_field = {}, {f"mob:{mob}"}, "sunflower"
+    if went == "absent":
+        w.absent = fields
+    there = game.go_to_field
+    if went == "missed":
+        game.go_to_field = lambda *a, **k: False
+    task.run(game)
+    clock.t += bugs.BugRunTask.MISSED_AGAIN - 60        # it took a while to get back home
+    assert not task.due(game)
+    clock.t += 61
+    assert task.due(game) == (went != "dead")
+    if went != "dead":              # and then it's there, and beaten for good
+        w.absent, w.lives, w.places, game.go_to_field = set(), 4.0, [], there
+        task.run(game)
+        assert set(w.places) == fields and not task.due(game)
+        clock.t += bugs.BugRunTask.MISSED_AGAIN + 1
+        assert not task.due(game)
+
+
+def test_only_the_field_where_the_quests_bug_was_not_is_tried_again(meadow, clock):
+    w, task = meadow(), bugs.BugRunTask()
+    game, w.absent = w.game, {"pineapple"}
+    game.quests, game.quest_timers, game.quest_field = {}, {"mob:mantis"}, "sunflower"
+    task.run(game)
+    assert w.places == ["pineapple", "pineapple", "pine tree"]
+    clock.t += 301
+    w.places.clear()
+    task.run(game)
+    assert w.places == ["pineapple"]            # and only one look, since it wasn't there before
 
 
 def test_a_quests_bugs_only_for_their_number(meadow):

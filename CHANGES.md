@@ -7,6 +7,10 @@ The top part goes on the releases page as it is (`packaging/notes.py`), so write
 **New**
 - **Field pictures from your own game.** The window shows your own character and bees in each field: while it gathers, the macro keeps the best pictures and shows them by turns. Only good ones, 6 of a field and 25 MB in all at most. They stay on your PC. Until it has gathered in a field you see the pictures it comes with, and under Settings you can switch it off.
 
+**Fixed**
+- **Quest bugs are no longer given up on after one try.** If the macro didn't see the spider of a Polar Bear quest, or the cannon missed its field, it took it for beaten and stayed away for half an hour. Now it looks twice, and tries again after 5 minutes until it's beaten. The same goes for ladybugs, rhino beetles, mantises, scorpions and the werewolf, and for every giver's quests.
+- The macro says so when a quest needs a bug that you've left out or can't get to yet.
+
 ## 0.5.4
 
 **New**
