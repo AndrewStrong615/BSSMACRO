@@ -12,7 +12,7 @@ import logging
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from .. import constants, menus, planting
+from .. import constants, materials, menus, planting
 from ..core import messages, nectar
 from ..menus import prompt_shows
 from ..planterdata import FIELD_PLANTERS
@@ -102,7 +102,7 @@ class PlanterTask(Task):
 
     @staticmethod
     def _here(game: Game) -> tuple[str, ...]:
-        return planting.gathered(game.cfg.planters, game.cfg.gather)
+        return planting.gathered(game.cfg.planters, game.cfg.gather, materials.where(game.cfg))
 
     def _ready(self, game: Game, garden: planting.Garden) -> list[int]:
         now, home = game.state.clock(), game.cfg.planters.bring_home

@@ -6,7 +6,7 @@ An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
 in Python. It covers the core of what macros like Revolution do: AI gathering
 (it picks every step, goes for the tokens top boosters take, and stays off
 walls and inside the field; or a fixed pattern, if you pick one), converting honey, dispensers,
-field boosters, bug runs, bosses, planters, quests, Vic Hop, reconnecting and
+field boosters, bug runs, bosses, planters, quests, farming one material, Vic Hop, reconnecting and
 Discord reports. See [docs/RESEARCH.md](docs/RESEARCH.md) for the full
 feature comparison.
 

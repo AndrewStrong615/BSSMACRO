@@ -75,7 +75,7 @@ loaded_dice jelly_beans red_extract blue_extract glitter glue oil enzymes tropic
 cloud_vial night_bell ant_pass treat atomic_treat sunflower_seed strawberry pineapple blueberry
 bitterberry""".split()
 USED = set("""ticket coconut stinger field_dice jelly_beans glue treat strawberry blueberry pineapple ant_pass
-gumdrops glitter""".split())
+gumdrops glitter sunflower_seed oil enzymes red_extract blue_extract bitterberry""".split())
 # The planters in the bag, and how far down each is. The bag writes how many there are over the right
 # side, so that side is the left one turned over.
 PLANTERS = {"paper": 498, "plastic": 678, "red_clay": 768, "blue_clay": 858, "tacky": 948, "pesticide": 1038}

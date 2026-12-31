@@ -13,7 +13,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .. import constants
+from .. import constants, materials
 from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..words import nice
 from . import forms, patterns
@@ -154,6 +154,11 @@ def by_hand() -> list[Thing]:
                **pattern),
         *(Thing(nice(f), "gather", f, also="field gather", instead="Add a field",
                 hint=f"{nice(f)} isn't on your list. Add it with this button.") for f in fields),
+        *_hand("material", "What to farm first"),
+        *_hand("material", ("Where to farm it", "field auto"), instead="What to farm first",
+               hint="Pick a material first."),
+        *(Thing(nice(m), "material", nice(m), also="farm material item gather collect")
+          for m in materials.MATERIALS),
         *_hand("hive", "Color", options=("Blue hive", "Red hive", "White hive", "Mixed hive")),
         *_hand("settings", ("Colors", "theme dark light mode look appearance"),
                ("Keep this window above the game", "always on top pin")),

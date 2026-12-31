@@ -71,6 +71,8 @@ MANY: dict[str, list[str]] = {
 }
 
 LABELS = {
+    "MaterialSettings.stops": "Visit the free dispensers for it",
+    "MaterialSettings.fights": "Fight what drops it",
     "RelaySettings.mode": "How to connect",
     "RelaySettings.name": "This account's name",
     "RelaySettings.code": "Code",
@@ -229,6 +231,10 @@ LABELS = {
 }
 # Where the comment in config.py says too little, or is written for programmers.
 HELP = {
+    "MaterialSettings.stops": "Blueberries, strawberries, treats, coconuts and royal jelly have one. "
+                              "The extracts use the one for their berries.",
+    "MaterialSettings.fights": "The Spider, King Beetle and Tunnel Bear, whenever they're back. It takes "
+                               "time away from the field.",
     "mode": "One account hosts, the others join it. With accounts on different networks, meet at "
             "a website of your own.",
     "code": "The same on all your accounts. Keep it to yourself: whoever has it can join.",
@@ -369,7 +375,7 @@ UNITS = {
 
 # Settings that aren't in the generic forms: they live elsewhere in the window ...
 HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSettings.fields",
-          "AIGatherSettings.hive_color",
+          "AIGatherSettings.hive_color", "MaterialSettings.first", "MaterialSettings.field",
           # ... or nothing in the macro reads them.
           "GatherSettings.fast_pine_return", "AIGatherSettings.max_fps",
           "AIGatherSettings.eco_mode", "AIGatherSettings.show_overlay",
@@ -388,6 +394,7 @@ FOLDED = {ADVANCED, TEAM, "Fields for each color", "Token order", "Hop style", "
 # The settings of a class in groups: (title, a line under it, names), and the page
 # that has them (see app.PAGES) where a class is spread over more than one.
 GROUPS: dict[str, list[tuple]] = {
+    "MaterialSettings": [("", "", ["stops", "fights"])],
     "GatherSettings": [
         ("", "", ["rotate_fields"], "gather"),
         ("Your sprinkler", "", ["sprinkler", "sprinkler_slot", "sprinkler_spacing"], "hive"),
