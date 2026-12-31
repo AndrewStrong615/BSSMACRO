@@ -118,6 +118,10 @@ ICONS: dict[str, str] = {
         "<path d='M8 21h8'/>"
         "<rect x='2' y='3' width='20' height='14' rx='2'/>"
     ),
+    "smartphone": (
+        "<rect x='5' y='2' width='14' height='20' rx='2'/>"
+        "<path d='M12 18h.01'/>"
+    ),
     "user-round": (
         "<circle cx='12' cy='8' r='5'/>"
         "<path d='M20 21a8 8 0 0 0-16 0'/>"

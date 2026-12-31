@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .. import constants, menus, questdata
+from .. import constants, materials, menus, questdata
 from ..core import pinned, priority, questlog
 from ..questdata import GIVERS, OTHERS, Objective, Quest, switched_off
 from .base import Task
@@ -634,18 +634,21 @@ def field_wanted(game: "Game", quests: list[Quest]) -> str | None:
     """Where the first quest that needs pollen wants it: a field if it names one,
     since that pollen has a colour too, or a field of its colour, best one that
     another quest names. Petals come after
-    all of that: blooms are few, so a quest for them would hold up the others."""
+    all of that: blooms are few, so a quest for them would hold up the others.
+    While we farm a material, only a field that drops it: some quests come back
+    without end, and it would never get its turn."""
     bees = game.cfg.character.hive_bees
     named = [ask.what for quest in quests for ask in quest.left("collect")]
     own = [s.name for s in game.cfg.gather.fields]
+    farm = materials.where(game.cfg, lambda field: _can_go(game, field)) and materials.open_fields(game.cfg)
     for quest, do in [(q, "collect") for q in quests] + [(q, "petals") for q in quests]:
         asked = [ask.what for ask in quest.left(do)]
         fields = [what for what in asked if what in constants.FIELDS]
         for colour in (what for what in asked if what in questdata.COLOURS):
-            fields += [f for f in named + own if constants.FIELDS.get(f, {}).get("color") == colour]
+            fields += [f for f in [*named, *own, *farm] if constants.FIELDS.get(f, {}).get("color") == colour]
             fields.append(questdata.colour_field(colour, bees))
         for name in fields:
-            if _can_go(game, name):
+            if _can_go(game, name) and (not farm or name in farm):
                 return name
     return None
 
@@ -821,7 +824,8 @@ class QuestWatch:
         plan(g)
         if g.quest_field not in (None, self.field):
             return True
-        own = any(slot.name == self.field for slot in g.cfg.gather.fields)
+        own = any(slot.name == self.field for slot in g.cfg.gather.fields) \
+            or materials.farms_in(g.cfg, self.field)
         if g.quest_field is None and (
                 not own or any(q.finished for q in in_order(g, g.quests) if q.giver != OTHERS)):
             return True

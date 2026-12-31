@@ -71,6 +71,8 @@ MANY: dict[str, list[str]] = {
 }
 
 LABELS = {
+    "MaterialSettings.stops": "Visit the free dispensers for it",
+    "MaterialSettings.fights": "Fight what drops it",
     "RelaySettings.mode": "How to connect",
     "RelaySettings.name": "This account's name",
     "RelaySettings.code": "Code",
@@ -194,7 +196,7 @@ LABELS = {
     "record_every": "One every",
     "record_frames": "Save pictures while gathering",
     "record_scale": "Size of the pictures",
-    "remote": "Watch from anywhere",
+    "remote": "Watch from any device",
     "reports_channel_id": "Channel for reports",
     "remote_picture": "Show the game's picture too",
     "reset_turn_offset": "Extra turns after a reset",
@@ -202,7 +204,7 @@ LABELS = {
     "rotate_fields": "Next field after every trip",
     "scheduled_restart_hours": "Rejoin every",
     "send_screenshots": "Send pictures along",
-    "site": "Your own website for it",
+    "site": "Your own tracker website",
     "snail_minutes": "Leave the Stump Snail after",
     "sprinkler_slot": "Sprinkler's hotbar slot",
     "sprinkler_spacing": "Sprinkler spacing",
@@ -229,6 +231,10 @@ LABELS = {
 }
 # Where the comment in config.py says too little, or is written for programmers.
 HELP = {
+    "MaterialSettings.stops": "Blueberries, strawberries, treats, coconuts and royal jelly have one. "
+                              "The extracts use the one for their berries.",
+    "MaterialSettings.fights": "The Spider, King Beetle and Tunnel Bear, whenever they're back. It takes "
+                               "time away from the field.",
     "mode": "One account hosts, the others join it. With accounts on different networks, meet at "
             "a website of your own.",
     "code": "The same on all your accounts. Keep it to yourself: whoever has it can join.",
@@ -329,17 +335,18 @@ HELP = {
     "reports_channel_id": "Its ID, if you want them apart. The bot posts there.",
     "pings": "",
     "port": "The page is at http://localhost: and this number.",
+    "RelaySettings.site": "Its address. The steps are on our GitHub page.",
     "RelaySettings.port": "Where the other accounts reach the hosting one.",
     "precise": "All three for a stack of Precision, up to ten, then only for a Precise Mark.",
     "priority": "Higher goes first.",
     "private_server_link": "Empty joins a public server.",
     "record_scale": "1 is full size, 0.5 half.",
-    "remote": "Sends the macro's numbers to a web page only your link opens.",
+    "remote": "Sends what the page shows to our website, for whoever has your passcode.",
     "remote_picture": "Everything in the game's window, chat too. Only sent while somebody looks.",
     "reset_turn_offset": "In steps of 45 degrees. 4 if paths run backwards.",
     "rotate_fields": "Off stays with the first field.",
     "scheduled_restart_hours": "0 never does.",
-    "site": "Its address.",
+    "site": "Empty uses ours. The steps are on our GitHub page.",
     "snail_minutes": "It keeps its damage for the next visit. 0 stays until it's dead.",
     "sprinkler_spacing": "Between two of them, if yours is one of which you place several.",
     "studs_per_pixel": "Measured by the calibrate command of the source code.",
@@ -368,7 +375,7 @@ UNITS = {
 
 # Settings that aren't in the generic forms: they live elsewhere in the window ...
 HIDDEN = {"CaptureSettings.always_on_top", "CaptureSettings.theme", "GatherSettings.fields",
-          "AIGatherSettings.hive_color",
+          "AIGatherSettings.hive_color", "MaterialSettings.first", "MaterialSettings.field",
           # ... or nothing in the macro reads them.
           "GatherSettings.fast_pine_return", "AIGatherSettings.max_fps",
           "AIGatherSettings.eco_mode", "AIGatherSettings.show_overlay",
@@ -382,11 +389,12 @@ HINTS = {"webhook_url": "https://discord.com/api/webhooks/…", "model_path": "B
 ADVANCED = "More options"
 # Groups that start folded away: few people need them, and a page is easier without.
 TEAM = "More than one account"
-FOLDED = {ADVANCED, TEAM, "Fields for each color", "From anywhere", "Token order", "Hop style", "Control it from Discord",
+FOLDED = {ADVANCED, TEAM, "Fields for each color", "Token order", "Hop style", "Control it from Discord",
           "Pictures for the token model"}
 # The settings of a class in groups: (title, a line under it, names), and the page
 # that has them (see app.PAGES) where a class is spread over more than one.
 GROUPS: dict[str, list[tuple]] = {
+    "MaterialSettings": [("", "", ["stops", "fights"])],
     "GatherSettings": [
         ("", "", ["rotate_fields"], "gather"),
         ("Your sprinkler", "", ["sprinkler", "sprinkler_slot", "sprinkler_spacing"], "hive"),
@@ -485,10 +493,8 @@ GROUPS: dict[str, list[tuple]] = {
          ["bot_token", "bot_channel_id", "reports_channel_id", "problems_channel_id",
           "bot_allowed_users"])],
     "DashboardSettings": [
-        ("", "", ["enabled", "lan"]),
-        ("From anywhere", "Needs a website of your own. The steps are on our GitHub page",
-         ["site", "remote", "remote_picture"]),
-        (ADVANCED, "", ["port"])],
+        ("", "", ["enabled", "lan", "remote", "remote_picture"]),
+        (ADVANCED, "", ["port", "site"])],
     "HotkeySettings": [("", "Click one to change it, then restart Honeywise Macro.",
                         ["start", "pause", "stop"]),
                        (TEAM, "Send a helper account to its next field",

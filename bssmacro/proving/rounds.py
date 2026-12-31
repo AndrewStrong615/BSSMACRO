@@ -66,6 +66,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
         slot.gather_minutes = minutes
         slot.return_method = "walk"         # the walk home is part of the test
     cfg.gather.rotate_fields, cfg.gather.disable_gathering = True, False
+    cfg.material.first = "none"
     c = cfg.collect
     for group in (c.dispensers, c.bug_runs, c.bosses, c.field_boosters, c.extras, c.memory_match, c.beesmas):
         for name in group:

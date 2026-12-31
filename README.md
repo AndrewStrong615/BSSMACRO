@@ -6,7 +6,7 @@ An original macro for **Bee Swarm Simulator** on Roblox, written from scratch
 in Python. It covers the core of what macros like Revolution do: AI gathering
 (it picks every step, goes for the tokens top boosters take, and stays off
 walls and inside the field; or a fixed pattern, if you pick one), converting honey, dispensers,
-field boosters, bug runs, bosses, planters, quests, Vic Hop, reconnecting and
+field boosters, bug runs, bosses, planters, quests, farming one material, Vic Hop, reconnecting and
 Discord reports. See [docs/RESEARCH.md](docs/RESEARCH.md) for the full
 feature comparison.
 
@@ -201,7 +201,9 @@ went, how long each buff was on, what got done and what went wrong.
   http://localhost:8765 while the macro is open. It has Pause and Stop buttons.
 * *On your phone, on the same Wi-Fi:* switch on **Let phones on your Wi-Fi watch**
   under Settings > Live tracker, and open the address it shows there.
-* *From anywhere:* for that you need a free website of your own:
+* *On any device, also away from home:* press **Turn it on** under Settings > Live tracker >
+  On any device. Scan the QR code, or open https://honeywise.andrew-strong.workers.dev/watch and
+  type in the passcode. It can only look. What's sent and who sees it:
   [docs/WATCH.md](docs/WATCH.md).
 
 **Helper accounts:** more than one Roblox account can work together, each with a macro of its own.

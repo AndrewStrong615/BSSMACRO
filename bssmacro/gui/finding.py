@@ -13,7 +13,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .. import constants
+from .. import constants, materials
 from ..planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
 from ..words import nice
 from . import forms, patterns
@@ -69,7 +69,7 @@ ALSO = {
     "send_screenshots": "images pictures",
     "bot_token": "remote control commands",
     "lan": "mobile phone tablet wifi",
-    "remote": "mobile phone internet away",
+    "remote": "mobile phone internet away anywhere remotely qr code passcode",
     "port": "localhost 8765",
     "start": "key shortcut keybind f1",
     "pause": "key shortcut keybind f2",
@@ -137,7 +137,8 @@ def by_hand() -> list[Thing]:
     track = {**manual, "hint": "Pick Manual, then add a planter or click one, to see this."}
     return [
         *_hand("home", ("Where it gathers", "fields round order"), "What else it does",
-               ("Open the live tracker in your browser", "hourly report")),
+               ("Open the live tracker in your browser", "hourly report"),
+               ("Open the live tracker on your phone or any other device", "qr code passcode away remotely")),
         *_hand("home", ("What happened", "log activity"), instead="Where it gathers",
                hint="This shows once the macro has done something."),
         *_hand("gather", "Add a field"),
@@ -153,6 +154,11 @@ def by_hand() -> list[Thing]:
                **pattern),
         *(Thing(nice(f), "gather", f, also="field gather", instead="Add a field",
                 hint=f"{nice(f)} isn't on your list. Add it with this button.") for f in fields),
+        *_hand("material", "What to farm first"),
+        *_hand("material", ("Where to farm it", "field auto"), instead="What to farm first",
+               hint="Pick a material first."),
+        *(Thing(nice(m), "material", nice(m), also="farm material item gather collect")
+          for m in materials.MATERIALS),
         *_hand("hive", "Color", options=("Blue hive", "Red hive", "White hive", "Mixed hive")),
         *_hand("settings", ("Colors", "theme dark light mode look appearance"),
                ("Keep this window above the game", "always on top pin")),
@@ -166,8 +172,10 @@ def by_hand() -> list[Thing]:
         Thing("Rename, copy, export or delete a preset", "presets", "More for",
               also="more duplicate share file clipboard"),
         *_hand("dashboard", ("Open", "live tracker browser")),
-        *_hand("dashboard", ("Copy the link", "phone address"), ("Make a new link", "renew"),
-               instead="Open", hint="Switch on one of the ways to watch below first."),
+        *_hand("dashboard", ("Turn it on", "any device phone away qr code passcode"), instead="New passcode",
+               hint="It's on already: this is where its passcode is."),
+        *_hand("dashboard", ("Copy the link", "phone address"), ("New passcode", "renew link qr"),
+               instead="Turn it on", hint="Turn on “On any device” first."),
         *_hand("team", "New code", ("Copy the address and code", "host join"),
                ("Now", "helper field send"), ("Next", "helper field send"),
                ("Reset its character", "helper"), instead="This account's name",

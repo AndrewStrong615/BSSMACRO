@@ -1016,6 +1016,39 @@ class Picture(QWidget):
         scenery.draw_field(_painter(self), self.field, QRectF(self.rect()))
 
 
+class QR(QWidget):
+    """A code for a phone's camera, always dark on white, as cameras want it."""
+
+    EDGE = 4                    # modules of white around it, as the standard asks for
+
+    def __init__(self, size: int = 188):
+        super().__init__()
+        self.text, self.dots = "", []
+        self.setFixedSize(size, size)
+        self.setAccessibleName("QR code of the link")
+
+    def put(self, text: str) -> None:
+        if text != self.text:
+            import segno
+
+            self.text = text
+            self.dots = [bytes(line) for line in segno.make_qr(text, error="m").matrix]
+            self.update()
+
+    def paintEvent(self, _event) -> None:
+        p = _painter(self)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#fff"))
+        p.drawRoundedRect(QRectF(self.rect()), 10, 10)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        one = self.width() / (len(self.dots) + 2 * self.EDGE)
+        at = [round((i + self.EDGE) * one) for i in range(len(self.dots) + 1)]
+        for y, line_ in enumerate(self.dots):
+            for x, dark in enumerate(line_):
+                if dark:
+                    p.fillRect(at[x], at[y], at[x + 1] - at[x], at[y + 1] - at[y], QColor("#000"))
+
+
 class Swatch(QWidget):
     """A small rounded picture of a field."""
 

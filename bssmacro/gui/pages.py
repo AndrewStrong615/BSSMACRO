@@ -4,14 +4,15 @@ settings pages."""
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplication, QPainterPath, QPen
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
-from .. import __version__, constants, experimental
-from ..config import Config, FieldSlot
+from .. import __version__, constants, experimental, materials
+from ..config import Config, FieldSlot, PatternCard
 from ..questdata import GIVERS, OTHERS, Quest, switched_off
 from ..relay import new_code, own_ip
 from ..team import MAIN
@@ -145,6 +146,119 @@ class HivePage(SettingsPage):
         note = experimental.HIVES.get(self.app.cfg.ai.hive_color, "")
         self.new.setText(note)
         self.new.setVisible(bool(note))
+
+
+# --------------------------------------------------------- farming a material
+class MaterialPage(SettingsPage):
+    """The one material to go for before anything else, and where that takes us."""
+
+    def __init__(self, app, *args):
+        super().__init__(app, *args)
+        self.cfg, box = app.cfg.material, self.scroll.box
+        at = box.indexOf(self.form.widget)
+        self.tiles = {}
+        for name, m in materials.MATERIALS.items():
+            tile = W.Tile(nice(name), name == self.cfg.first, art=m.art, note=" ")
+            tile.changed.connect(lambda on, name=name: self._pick(name if on else materials.NONE))
+            self.tiles[name] = tile
+        self.card = W.frame()
+        self.where, self.more = W.label("", "strong", wrap=True), W.label("", "small", wrap=True)
+        W.column(self.card, self.where, self.more, gap=4, margins=(16, 14, 16, 14))
+        self.line = W.frame()
+        self.field = W.Select(self.cfg.field, [], 250)
+        self.field.setAccessibleName("Where to farm it")
+        self.field.changed.connect(self._go_to)
+        line = W.row(self.line, gap=24, margins=(16, 12, 16, 12))
+        line.addLayout(W.column(None, W.label("Where to farm it", "strong"), W.label(
+            "Auto takes the fields on your own list that drop it, or else the best one for your hive.",
+            "small", wrap=True), gap=1), 1)
+        line.addWidget(self.field)
+        for i, part in enumerate((
+                W.label("What to farm first", "h2"),
+                W.label("Pick one. Click it again to go back to your own fields.", "muted", wrap=True),
+                10, W.TileGrid(self.tiles.values(), 250), 14, self.card, 10, self.line, 10)):
+            if isinstance(part, int):
+                box.insertSpacing(at + i, part)
+            else:
+                box.insertWidget(at + i, part)
+        self._told: tuple | None = None
+        self.refresh()
+
+    def _pick(self, name: str) -> None:
+        self.cfg.first, self.cfg.field = name, materials.AUTO
+        for key, tile in self.tiles.items():
+            tile.set_value(key == name)
+        self.app.mark_dirty()
+        self.refresh()
+
+    def _go_to(self, field: str) -> None:
+        self.cfg.field = field
+        self.app.mark_dirty()
+        self.refresh()
+
+    def refresh(self) -> None:
+        cfg = self.app.cfg
+        bees = cfg.character.hive_bees
+        now = (*vars(self.cfg).values(), bees, cfg.ai.hive_color, cfg.gather.rotate_fields,
+               tuple(f.name for f in cfg.gather.fields))
+        if now == self._told:
+            return
+        self._told = now
+        for name, tile in self.tiles.items():
+            m = materials.MATERIALS[name]
+            tile.note = "Seldom drops" if m.rare else and_so_on([nice(f) for f in m.fields])
+            tile.setAccessibleDescription(tile.note)
+            tile.update()
+        m = materials.farmed(cfg)
+        self.line.setVisible(m is not None)
+        if m is None:
+            self.where.setText("Nothing picked, so it gathers in your own fields.")
+            self.more.setText("Once you pick one, it goes to a field that drops it, picks up those tokens "
+                              "before most others, and collects from the free dispensers that have it.")
+            return
+        auto = materials.where(replace(cfg, material=replace(self.cfg, field=materials.AUTO)))
+        self.field.options = [(materials.AUTO, f"Auto ({and_so_on([nice(f) for f in auto])})" if auto else "Auto")]
+        self.field.options += [(f, nice(f) + ("" if constants.is_open(f, bees) else
+                                              f" ({constants.FIELDS[f]['zone']} bees)")) for f in m.fields]
+        self.field.set_value(self.cfg.field if self.cfg.field in m.fields else materials.AUTO)
+        self.where.setText(farming(cfg))
+        self.more.setText(" ".join(filter(None, (
+            "It comes before field boosts and quests: those only get their turn in a field that drops it too."
+            if materials.where(cfg) else "",
+            "Fields seldom drop it, so this takes a while." if m.rare else "", also_for(cfg), m.note))))
+
+
+def and_so_on(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{names[0]} and {len(names) - 1} more"
+
+
+def also_for(cfg: Config) -> str:
+    """The stops and fights that the material we farm adds."""
+    m = materials.farmed(cfg)
+    names = [f"the {nice(s)}" for s in m.stops if cfg.material.stops]
+    names += [f"the {nice(mob)}" for mob in m.bugs + m.bosses if cfg.material.fights]
+    return f"It also goes to {_all(names)} whenever {'they are' if len(names) > 1 else 'it is'} ready." \
+        if names else ""
+
+
+def _all(names: list[str]) -> str:
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def farming(cfg: Config) -> str:
+    """What farming a material does to where it gathers, in a sentence."""
+    fields, name = [nice(f) for f in materials.where(cfg)], nice(cfg.material.first)
+    if not fields:
+        return (f"{name} can't be farmed yet: no field that drops it is open to {cfg.character.hive_bees} "
+                "bees. It gathers in your own fields.")
+    return f"{name} first: it gathers in {_all(fields)}."
+
+
+def round_of(cfg: Config) -> list[FieldSlot]:
+    """The fields it goes to: your own, or those for the material it farms."""
+    own = {f.name: f for f in cfg.gather.fields}
+    return [own.get(name) or replace(cfg.gather.fields[0], name=name, walk=PatternCard())
+            for name in materials.where(cfg) if own] or cfg.gather.fields
 
 
 # -------------------------------------------------- pages that lead to others
@@ -570,31 +684,50 @@ def open_tracker(app) -> None:
 
 
 class LivePage(SettingsPage):
-    """The live tracker: buttons that open it, over its settings."""
+    """The live tracker: ways to open it, here and on other devices, over its settings."""
 
     def __init__(self, app, *args):
         super().__init__(app, *args)
-        card = W.frame()
+        here = W.frame()
         self.open = W.Button("Open", lambda: open_tracker(app), "primary", "monitor-play")
-        self.phone, self.phone_copy = self._link_row(lambda: self._page.address(phone=True))
-        self.away, self.away_copy = self._link_row(lambda: self._sender.keys.link(self._sender.site))
-        self.new = W.Button("Make a new link", self._renew, "ghost")
+        self.phone = W.label("", "soft", wrap=True)
+        self.phone_copy = self._copy(lambda: self._page.address(phone=True))
         phone = W.row(None, self.phone, self.phone_copy, gap=8)
-        away = W.row(None, self.away, self.new, self.away_copy, gap=8)
-        for links in (phone, away):
-            links.setStretch(0, 1)
-        W.column(card, W.row(None, W.label("On this PC", "h2"), None, self.open), 2,
-                 W.label(TRACKER, "soft", wrap=True), 8, phone, 8, away,
-                 margins=(18, 16, 18, 16))
-        self.scroll.box.insertWidget(0, card)
-        self.scroll.box.insertSpacing(1, 12)
+        phone.setStretch(0, 1)
+        W.column(here, W.row(None, W.label("On this PC", "h2"), None, self.open), 2,
+                 W.label(TRACKER, "soft", wrap=True), 8, phone, margins=(18, 16, 18, 16))
 
-    def _link_row(self, link) -> tuple:
+        away = W.frame()
+        self.use = W.Button("Turn it on", self._use, "primary", "smartphone")
+        self.off = W.label("On your phone or any computer, also when you're not at home. You get "
+                           "a QR code to scan and a passcode to type in.", "soft", wrap=True)
+        self.qr, self.how = W.QR(), W.label(
+            "Scan the code with your phone's camera. Or open this address on any device and type in "
+            "the passcode:", "soft", wrap=True)
+        self.where = W.label("", "strong")
+        self.code, self.state = W.label("", "display"), W.label("", "small", wrap=True)
+        self.code.setAccessibleName("Passcode")
+        for text in (self.where, self.code):
+            text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.away_copy = self._copy(lambda: self._sender.keys.link(self._sender.site))
+        self.new = W.Button("New passcode", self._renew, "ghost")
+        self.on = QWidget()
+        side = W.column(None, self.how, 4, self.where, 4, self.code, 6, self.state, 12,
+                        W.row(None, self.away_copy, self.new, None, gap=8), None)
+        line = W.row(self.on, self.qr, gap=20, margins=(0, 10, 0, 0))
+        line.addLayout(side, 1)
+        W.column(away, W.row(None, W.label("On any device", "h2"), None, self.use), 2, self.off,
+                 self.on, margins=(18, 16, 18, 16))
+        for n, card in enumerate((here, away)):
+            self.scroll.box.insertWidget(2 * n, card)
+            self.scroll.box.insertSpacing(2 * n + 1, 12)
+
+    def _copy(self, link) -> W.Button:
         def copy() -> None:
             QGuiApplication.clipboard().setText(link())
             self.app.toast.put("Link copied")
 
-        return W.label("", "soft", wrap=True), W.Button("Copy the link", copy, icon="copy")
+        return W.Button("Copy the link", copy, icon="copy")
 
     @property
     def _page(self):
@@ -612,23 +745,31 @@ class LivePage(SettingsPage):
             self.phone.setText(f"On your phone, on the same Wi-Fi: {page.address(phone=True)}")
         for w in (self.phone, self.phone_copy):
             w.setVisible(phone)
-        if sender and sender.problem:
-            self.away.setText(f"From anywhere: couldn't send the last numbers ({sender.problem}). "
-                              "It keeps trying.")
-        elif sender:
-            self.away.setText("From anywhere: whoever has the link can look, but not change "
-                              "anything." if sender.sent else "From anywhere: connecting…")
-        for w in (self.away, self.away_copy, self.new):
-            w.setVisible(bool(sender))
+        self.on.setVisible(bool(sender))
+        for w in (self.off, self.use):
+            w.setVisible(not sender)
+        if not sender:
+            return
+        self.qr.put(sender.keys.link(sender.site))
+        self.code.setText(sender.keys.shown)
+        self.where.setText(sender.site.partition("://")[2])
+        self.state.setText(
+            f"Not connected: {sender.problem}. It keeps trying." if sender.problem
+            else "Connecting…" if not sender.sent
+            else ("Somebody is looking now. " if sender.watched else "")
+            + "Whoever has the passcode can look, but not change anything.")
+
+    def _use(self) -> None:
+        self.form.rows["remote"].findChild(W.Toggle).click()
+        if self.app.save():
+            self.refresh()
 
     def _renew(self) -> None:
-        box = W.Dialog(self.app.window, "Make a new link?",
-                       "The one you have now stops getting news, also on your phone.",
-                       "Make a new link", "Keep this one")
+        box = W.Dialog(self.app.window, "Make a new passcode?",
+                       "Whoever looks with the one you have now is out at once, also your own phone.",
+                       "New passcode", "Keep this one")
         if box.exec() == W.QDialog.DialogCode.Accepted:
-            self._sender.keys.renew()
-            self._sender.wake()
-            self.app.toast.put("Copy your new link")
+            self._sender.renew()
 
 
 class HelperRow(QWidget):
@@ -863,6 +1004,8 @@ class HomePage(Page):
                                              "your browser", "soft"), gap=2),
               None, W.Button("Open", lambda: open_tracker(app), icon="monitor-play", small=True,
                              tip="Open the live tracker in your browser"),
+              W.Button("On your phone", lambda: app.show("dashboard"), "ghost", "smartphone", small=True,
+                       tip="Open the live tracker on your phone or any other device"),
               gap=12, margins=(16, 12, 12, 14))
         box.addWidget(self.tracker)
 
@@ -884,7 +1027,7 @@ class HomePage(Page):
         running = bool(eng and eng.running)
         paused = running and eng.control.paused
         stats = game.stats if game is not None and running else None
-        fields = app.cfg.gather.fields
+        fields = round_of(app.cfg)
         task = (stats.current_task if stats else "") or ""
         runtime = _hm(stats.runtime()) if stats else ""
 
@@ -940,14 +1083,17 @@ class HomePage(Page):
         self.activity.put(app.log_lines[-60:])
 
     def _draw_round(self, fields: list[FieldSlot], cur) -> None:
-        sig = ([(f.name, _field_summary(f, self.app.cfg)) for f in fields],
-               id(cur) if cur else None)
+        cfg = self.app.cfg
+        farmed = cfg.material.first if fields is not cfg.gather.fields else ""
+        sig = [(f.name, _field_summary(f, cfg)) for f in fields], cur.name if cur else None, farmed
         if sig == self._round_sig:
             return
         self._round_sig = sig
         W.clear(self.round)
         if not fields:
             self.round.addWidget(W.label("No fields yet.", "muted"))
+        if farmed:
+            self.round.addWidget(W.label(f"{nice(farmed)} first, so it goes here:", "muted", wrap=True))
         for i, f in enumerate(fields):
             self.round.addWidget(FieldRow(f.name, _field_summary(f, self.app.cfg), f is cur,
                                           i == 0, i == len(fields) - 1))
@@ -1109,6 +1255,12 @@ class GatherPage(Page):
         self.more = False           # the picked field's rarely used options, open or not
         box = self.scrolling(WIDE)
 
+        self.farm, self.farm_text = W.frame(), W.label("", "strong", wrap=True)
+        line = W.row(self.farm, gap=16, margins=(16, 12, 12, 12))
+        line.addWidget(self.farm_text, 1)
+        line.addWidget(W.Button("Change", lambda: app.show("material"), small=True,
+                                tip="Change what it farms first"))
+        box.addWidget(self.farm)
         main = W.row(None, gap=14)
         side = QWidget()
         side.setFixedWidth(264)
@@ -1129,6 +1281,7 @@ class GatherPage(Page):
         box.addSpacing(12)
         self.ways = Doors(app, "gather", box, 280)
         self.rows: list[RoundRow] = []
+        self._say_farm()
         self.render_all()
 
     # the round ------------------------------------------------------
@@ -1196,8 +1349,16 @@ class GatherPage(Page):
 
     def refresh(self) -> None:
         self.ways.refresh()
+        self._say_farm()
         if self.most != self.app.cfg.convert.max_backpack:      # changed under Going home
             self.render_all()
+
+    def _say_farm(self) -> None:
+        cfg = self.app.cfg
+        on = materials.farmed(cfg) is not None
+        self.farm.setVisible(on)
+        if on:
+            self.farm_text.setText(farming(cfg))
 
     # selected field -------------------------------------------------
     def render_detail(self) -> None:
@@ -1371,6 +1532,7 @@ def switched_on(cfg: Config) -> dict[str, str]:
     def few(names: list[str], most: int = 3) -> str:
         return ", ".join(names[:most]) + (f" and {len(names) - most} more"
                                           if len(names) > most else "")
+    out["material"] = nice(cfg.material.first) if materials.farmed(cfg) else ""
     out["stops"] = few(some(c.dispensers) + some(c.extras)
                        + ["Ant Challenge"] * c.ant_challenge)
     out["bugs"] = few(some(c.bug_runs) + some(c.bosses) + ["Mondo Chick"] * (c.mondo != "off"))

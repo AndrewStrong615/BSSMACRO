@@ -8,6 +8,8 @@ import dataclasses
 import os
 import time
 
+import cv2
+import numpy as np
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -15,7 +17,7 @@ os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)     # OpenCV's on Linux isn'
 QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 
 from PySide6.QtCore import QEvent, QPoint, Qt  # noqa: E402
-from PySide6.QtGui import QFontMetrics, QGuiApplication  # noqa: E402
+from PySide6.QtGui import QFontMetrics, QGuiApplication, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 import bssmacro.gui.app as gui  # noqa: E402
@@ -40,7 +42,13 @@ class FakeSender:
     """The page from anywhere, without the internet."""
 
     site, sent, problem = "https://example.com", 1.0, ""
-    keys = type("Keys", (), {"link": lambda self, site: site + "/#room"})()
+    watched = False
+
+    def __init__(self):
+        self.keys = type("Keys", (), {"shown": "K7QM-4X2P", "link": lambda self, site: site + "/#K7QM4X2P"})()
+
+    def renew(self):
+        self.keys.shown = "ABCD-EFGH"
 
 
 class FakePage:
@@ -509,6 +517,36 @@ def test_going_through_the_first_steps_again_keeps_the_rest(app):
     assert cfg.convert.max_backpack == 60   # the hive's color is the same, so this is too
 
 
+def test_a_material_is_picked_and_said_wherever_fields_are(app):
+    cfg = app.cfg
+    cfg.gather.fields = [FieldSlot(name="sunflower")]
+    cfg.character.hive_bees, cfg.ai.hive_color = 30, "blue"
+    app.show("material")
+    page = app.pages["material"]
+    assert page.line.isHidden() and "your own fields" in page.where.text()
+    page.tiles["blueberries"].click()
+    page.tiles["strawberries"].click()              # one at a time
+    assert cfg.material.first == "strawberries" and not page.tiles["blueberries"].value()
+    assert [v for v, _ in page.field.options] == ["auto", "pepper", "rose", "strawberry", "mushroom", "cactus"]
+    assert page.field.options[1][1] == "Pepper (35 bees)"
+    page.field._pick("rose")
+    assert cfg.material.field == "rose" and "Rose" in page.where.text()
+    page.tiles["blueberries"].click()
+    assert cfg.material.field == "auto" and "Pine Tree" in page.where.text()
+    assert "Blueberry Dispenser" in page.more.text() and "Beetle" not in page.more.text()
+    app.show("home")
+    app.pages["home"].refresh()
+    assert app.pages["home"].hero.where.text() == "Pine Tree"
+    app.show("gather")
+    app.pages["gather"].refresh()
+    assert not app.pages["gather"].farm.isHidden() and "Pine Tree" in app.pages["gather"].farm_text.text()
+    page.tiles["blueberries"].click()               # again: back to our own
+    app.pages["gather"].refresh()
+    assert cfg.material.first == "none" and app.pages["gather"].farm.isHidden()
+    app.pages["home"].refresh()
+    assert app.pages["home"].hero.where.text() == "Sunflower"
+
+
 def test_changes_save_themselves(app):
     app.show("hive")
     box = app.pages["hive"].form.rows["walkspeed"].findChild(W.Entry)
@@ -847,18 +885,29 @@ def test_the_live_tracker_opens_from_home_and_shows_its_links(app, monkeypatch):
 
     app.show("dashboard")
     page = app.pages["dashboard"]
-    assert page.phone.isHidden() and page.away.isHidden()
+    assert page.phone.isHidden() and page.on.isHidden() and not page.use.isHidden()
     page.open.click()
     assert len(opened) == 2
     page.form.rows["lan"].findChild(W.Toggle).click()
-    page.form.rows["remote"].findChild(W.Toggle).click()
-    assert app.save()
-    page.refresh()
+    page.use.click()            # saves it, and shows the passcode at once
+    assert app.cfg.dashboard.remote and page.use.isHidden() and not page.on.isHidden()
     assert "http://192.168.1.5:8765/?key=k" in page.phone.text()
     page.phone_copy.click()
     assert QGuiApplication.clipboard().text() == "http://192.168.1.5:8765/?key=k"
     page.away_copy.click()
-    assert QGuiApplication.clipboard().text() == "https://example.com/#room"
+    assert QGuiApplication.clipboard().text() == "https://example.com/#K7QM4X2P"
+    assert page.code.text() == "K7QM-4X2P" and page.where.text() == "example.com"
+    shot = page.qr.grab().toImage().convertToFormat(QImage.Format.Format_Grayscale8)
+    grey = np.frombuffer(shot.constBits(), np.uint8).reshape(shot.height(), -1)[:, :shot.width()]
+    # A phone's camera reads the same link.
+    assert cv2.QRCodeDetector().detectAndDecode(grey)[0] == "https://example.com/#K7QM4X2P"
+    monkeypatch.setattr(W.Dialog, "exec", lambda self: W.QDialog.DialogCode.Accepted)
+    page.new.click()
+    page.refresh()
+    assert page.code.text() == "ABCD-EFGH"
+    app.engine.sender.problem = "no connection to the website"
+    page.refresh()
+    assert "no connection" in page.state.text()
 
 
 # ----------------------------------------------------------------- presets

@@ -1,14 +1,16 @@
 /* The page that shows what the macro does. The same files serve two places:
-   http://localhost:8765 on the PC itself, and the website in site/, where what follows
-   the # in the address says whose macro to show. It only ever reads. */
+   http://localhost:8765 on the PC itself, and the website in site/ for any other device,
+   where a passcode says whose macro to show: typed in, or behind the # in the address. */
 'use strict';
 const $ = (id) => document.getElementById(id);
 const DEMO = typeof demo === 'function' && (window.DEMO || location.hash === '#demo');
-const ROOM = /^#[0-9a-f]{32}$/.test(location.hash) ? location.hash.slice(1) : '';
-const LOCAL = !DEMO && !ROOM && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+const plain = (text) => text.toUpperCase().replace(/[^0-9A-Z]/g, '');
+const CODE = !DEMO && plain(location.hash).length === 8 ? plain(location.hash) : '';
+const LOCAL = !DEMO && !CODE && !location.pathname.startsWith('/watch') && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 const KEY = new URLSearchParams(location.search).get('key');
-const API = LOCAL ? '/api/local' : `/api/${ROOM}`;
 const EVERY = 5000, AWAY = 100;         // ms between looks; s without news before we say so
+const PATIENCE = 6000;                  // ms the macro gets to answer before we show what it left behind
+const PING = 20000;                     // ms between signs that we still look (site/src/index.js)
 const KINDS = [['g', 'Gathering'], ['h', 'Making honey'], ['o', 'Everything else'], ['p', 'Paused']];
 const NECTAR = {comforting: '#6DB9EA', motivating: '#B295FF', satisfying: '#F4A9C6', refreshing: '#6FD18F', invigorating: '#F47A68'};
 let doc = null, skew = 0, picked = null, shot = '', shotAt = 0, failed = false, table = false;
@@ -85,8 +87,9 @@ function stateNow() {
   const ran = doc.session ? span(now() - doc.session.started) : '';
   return doc.state === 'paused' ? ['paused', 'Paused'] : ['running', `Running for ${ran}`];
 }
+const waiting = () => Boolean(line) && now() - doc.at > AWAY && Date.now() - opened < PATIENCE;
 function showState() {
-  const [cls, text] = failed ? ['away', 'No connection. Trying again'] : doc ? stateNow() : ['', 'Waiting for the macro'];
+  const [cls, text] = failed ? ['away', 'No connection. Trying again'] : doc && !waiting() ? stateNow() : ['', 'Waiting for the macro'];
   $('state').className = cls;
   if ($('state').lastElementChild.textContent !== text) $('state').lastElementChild.textContent = text;
 }
@@ -364,7 +367,7 @@ function logCard() {
 /* ------------------------------------------------------------------ the whole page */
 function draw() {
   showState();
-  if (!doc) return;
+  if (!doc || waiting()) return;
   const all = lastHours(), real = doc.hours.map((x) => x.t);
   if (!real.includes(picked)) picked = real[real.length - 1] ?? null;
   const show = [DEMO && part('sample', 0, () => ({cls: 'card note', kids: ['Sample numbers, to show what the page looks like.']})),
@@ -378,7 +381,7 @@ function message(title, ...text) {
   $('page').replaceChildren(h('section', {class: 'card empty'}, h('h2', {}, title), text.map((t) => (typeof t === 'string' ? h('p', {}, t) : t))));
 }
 async function ask(path = '') {
-  const res = await fetch(API + path + (KEY ? `?key=${encodeURIComponent(KEY)}` : ''), {cache: 'no-store', signal: AbortSignal.timeout(15000)});
+  const res = await fetch('/api/local' + path + (KEY ? `?key=${encodeURIComponent(KEY)}` : ''), {cache: 'no-store', signal: AbortSignal.timeout(15000)});
   const date = Date.parse(res.headers.get('date'));
   if (date && Math.abs(Date.now() - date) > 5000) skew = (Date.now() - date) / 1000; else skew = 0;
   return res;
@@ -389,22 +392,74 @@ async function look() {
   try {
     const res = await ask();
     failed = false;
-    if (res.status === 404) return message('Nothing here yet', 'The macro on this link hasn’t sent anything. Check that it’s open on the PC, and that “Watch from anywhere” is on.', 'If you made a new link, this old one no longer works.'), showState();
     if (res.status === 403) return message('This page needs the key', 'Open it from the macro’s window, or with the whole address that’s there for your phone.'), showState();
     if (!res.ok) throw new Error(res.status);
-    doc = LOCAL ? await res.json() : await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    doc = await res.json();
     if (doc.picture && doc.picture > shotAt) {
       const pic = await ask('/picture');
-      if (pic.status === 200) {
-        if (shot) URL.revokeObjectURL(shot);
-        shot = URL.createObjectURL(await pic.blob());
-        shotAt = doc.picture;
-      }
+      if (pic.status === 200) { put(await pic.blob()); shotAt = doc.picture; }
     }
   } catch (e) { failed = true; }
   draw();
 }
+function put(blob) {
+  if (shot) URL.revokeObjectURL(shot);
+  shot = URL.createObjectURL(blob);
+}
 async function act(what) { await fetch(`/api/${what}${KEY ? `?key=${encodeURIComponent(KEY)}` : ''}`, {method: 'POST'}); look(); }
+
+/* From any other device: a line to the website, on which the macro's numbers come in. */
+let line = null, opened = 0, tries = 0;
+function listen() {
+  if (document.hidden || line) return;
+  const ws = line = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/live/${CODE}`);
+  let heard = opened = Date.now();
+  ws.binaryType = 'arraybuffer';
+  const over = (code) => {
+    if (line !== ws) return;
+    line = null;
+    clearInterval(beat);
+    ws.close();
+    if (code === 4404) return enter(`No macro uses the passcode ${pretty(CODE)}. Check it, and that “Watch from any device” is still on.`);
+    if (code === 1000 && document.hidden) return;
+    failed = true;
+    if (doc) draw(); else message('No connection', code === 4429 ? 'Too many people are looking at this macro. It tries again by itself.' : 'It tries again by itself.');
+    showState();
+    setTimeout(listen, Math.min(60000, 2000 * 2 ** tries++));
+  };
+  const beat = setInterval(() => {
+    if (document.hidden) over(1000);                      // nobody looks: the macro may rest
+    else if (Date.now() - heard > 2.5 * PING) over(0);
+    else if (ws.readyState === 1) ws.send('ping');
+  }, PING);
+  ws.onclose = (e) => over(e.code);
+  ws.onmessage = async ({data}) => {
+    heard = Date.now();
+    if (data === 'pong') return;
+    failed = false; tries = 0;
+    if (typeof data === 'string') { skew = Date.now() / 1000 - JSON.parse(data).now; if (Math.abs(skew) < 5) skew = 0; return showState(); }
+    if (new Uint8Array(data)[0] === 0xff) put(new Blob([data], {type: 'image/jpeg'}));
+    else doc = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+    if (line === ws) draw();
+  };
+  setTimeout(() => line === ws && draw(), PATIENCE + 100);
+}
+const pretty = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
+function enter(wrong = '') {              // type in the passcode
+  $('state').hidden = true;
+  const said = h('p', {id: 'wrong', role: 'alert'}, wrong);
+  const box = h('input', {id: 'code', name: 'code', placeholder: 'K7QM-4X2P', 'aria-describedby': 'wrong', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', maxlength: 20});
+  const go = (e) => {
+    e.preventDefault();
+    const code = plain(box.value);
+    if (code.length !== 8) { said.textContent = 'A passcode has 8 letters and numbers.'; return box.focus(); }
+    if (code === CODE) location.reload(); else location.hash = code;
+  };
+  message('Watch your macro', h('form', {id: 'enter', onsubmit: go}, h('label', {for: 'code'}, 'Passcode'), h('div', {}, box, h('button', {class: 'main'}, 'Watch')), said),
+    'You find the passcode in Honeywise Macro on your PC, under Settings, Live tracker. Switch on “Watch from any device” there first. Or point your phone’s camera at the QR code beside it.',
+    h('a', {class: 'button', href: '#demo'}, 'See an example'));
+  box.focus();
+}
 
 function phone() {
   const sheet = $('sheet');
@@ -417,26 +472,25 @@ function phone() {
     let d = '';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
     const copy = h('button', {onclick: async () => { try { await navigator.clipboard.writeText(location.href); copy.textContent = 'Copied'; } catch { copy.textContent = 'Copy it from the address bar'; } }}, 'Copy the link');
-    sheet.replaceChildren(h('div', {class: 'head'}, h('h2', {}, 'Open on your phone'), h('button', {onclick: () => sheet.close()}, 'Close')),
-      h('p', {}, 'Point the phone’s camera at this code.'),
+    sheet.replaceChildren(h('div', {class: 'head'}, h('h2', {}, 'Open on another device'), h('button', {onclick: () => sheet.close()}, 'Close')),
+      h('p', {}, 'Point its camera at this code.'),
       h('div', {id: 'qr'}, h('svg', {viewBox: `0 0 ${n} ${n}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code of this page’s link'}, h('path', {d, fill: '#000'}))),
-      h('p', {style: {'margin-bottom': '14px'}}, 'Anyone with this link can look at your macro, so only give it to people you trust. They can’t change anything.'), copy);
+      h('p', {}, `Or go to ${location.host}${location.pathname.replace(/\/$/, '')} and type in the passcode `, h('b', {}, pretty(CODE)), '.'),
+      h('p', {style: {margin: '8px 0 14px'}}, 'Anyone with the passcode can look at your macro, so only give it to people you trust. They can’t change anything.'), copy);
     sheet.showModal();
   };
   if (typeof qrcode === 'function') open(); else document.head.append(h('script', {src: 'qrcode.js', onload: open}));
 }
 
 if (LOCAL) $('tools').append(h('button', {onclick: () => act('pause')}, 'Pause or go on'), h('button', {onclick: () => act('stop')}, 'Stop'));
-else if (ROOM) $('tools').append(h('button', {onclick: phone}, 'Open on your phone'));
+else if (CODE) $('tools').append(h('button', {onclick: phone, title: 'Open on another device'}, 'Share'));
 $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('sheet').close(); });
 addEventListener('hashchange', () => location.reload());
-addEventListener('visibilitychange', look);
-if (DEMO || ROOM || LOCAL) {
-  look();
-  setInterval(look, EVERY);
+const watching = DEMO || LOCAL ? look : listen;
+addEventListener('visibilitychange', watching);
+if (DEMO || CODE || LOCAL) {
+  watching();
+  if (!CODE) setInterval(look, EVERY);
   setInterval(showState, 1000);
   new ResizeObserver(() => doc && draw()).observe($('page'));
-} else {
-  $('state').remove();
-  message('Watch your macro from anywhere', 'In Honeywise Macro on your PC, go to Settings, Live tracker and switch on “Watch from anywhere”. It gives you a link of your own. Open that here, on your phone or on any computer.', h('a', {class: 'button', href: '#demo'}, 'See an example'));
-}
+} else enter();

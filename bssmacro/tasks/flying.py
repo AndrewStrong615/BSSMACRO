@@ -21,6 +21,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
+from .. import materials
 from .choose import Tours, beside, walk
 
 Point = tuple[float, float]
@@ -88,7 +89,7 @@ class Air:
     PROOF = 4           # ... and one worth going for, if its token isn't plainly an ability's, which is what
                         # throws lobs. Films from before there were any (Dec 22-23) gave 8.7 false ones a
                         # minute with three looks and 3.9 with four, nearly all of these kinds:
-    VAGUE = frozenset(("generic", "honey", "treat"))
+    VAGUE = frozenset(("generic", "honey", "treat", "item", *materials.FACES))
     FAR = 3.0           # studs it must have come in them: a token's place is half a stud off
     OFF = 1.8           # studs each may be off that line
     STILL = 1.4         # studs within which two looks show the same thing lying there

@@ -123,10 +123,17 @@ def discord() -> str:
     return f"websocket-client {websocket.__version__}"
 
 
+def qr_code() -> str:
+    import segno
+
+    return f"{len(segno.make_qr('https://example.com/#K7QM4X2P').matrix)} wide"
+
+
 PARTS: list[tuple[str, Callable[[], str]]] = [
     ("Settings", settings), ("Paths", paths), ("Pictures", pictures),
     ("Token finder", token_finder), ("Screen", screen), ("Hotkeys", hotkeys),
     ("Reading text", reading), ("Window", window), ("Discord", discord),
+    ("QR code", qr_code),
 ]
 
 
