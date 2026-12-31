@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from . import constants
-from .config import DATA_DIR, Config
+from .config import DATA_DIR, Config, private_link_code, shared_link
 from .core import honey, layout, messages, priority, vision
 from .core.blocked import BlockWatch
 from .core.buffs import BAR_ROWS, SpeedReader
@@ -1274,6 +1274,8 @@ class Game:
         if instance_id:
             return (f"roblox://experiences/start?placeId={constants.PLACE_ID}"
                     f"&gameInstanceId={instance_id}")
+        if code and shared_link(r.private_server_link):
+            return f"roblox://navigation/share_links?code={code}&type=Server"
         if code:
             return f"roblox://placeID={constants.PLACE_ID}&linkCode={code}"
         return f"roblox://placeID={constants.PLACE_ID}"
@@ -1688,11 +1690,6 @@ class RobloxLog:
             self._read = f.tell()
         if joined := self.JOINED.findall(text):
             self._found = joined[-1].decode()
-
-
-def private_link_code(link: str) -> str | None:
-    m = re.search(r"privateServerLinkCode=([\w-]+)", link or "")
-    return m.group(1) if m else None
 
 
 # For Roblox to open when hopping. Live (Dec 25) the game had loaded 13 to 23 s after

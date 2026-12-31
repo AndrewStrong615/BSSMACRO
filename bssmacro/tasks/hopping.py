@@ -91,7 +91,7 @@ class Hopper:
 
     def go_home(self, game: "Game", has_hive: bool) -> None:
         """Back to the private server; without one, stay if we have a hive here."""
-        if game.cfg.reconnect.private_server_link:
+        if game.private_code():
             game.rejoin()
             return
         for _ in range(HOME_TRIES):

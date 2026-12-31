@@ -230,9 +230,12 @@ class Engine:
         last_report = time.time()
         game.notify("Macro started", game.stats.summary(), "good", kind="report")
         try:
+            told = False
             while not game.focus_roblox():
-                game.notify("Waiting for Roblox", "Open Bee Swarm Simulator and click "
-                            "on its window.", "warn")
+                if not told:
+                    game.notify("Waiting for Roblox", "Open Bee Swarm Simulator and click "
+                                "on its window.", "warn")
+                told = True
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)

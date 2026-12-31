@@ -145,7 +145,6 @@ bssmacro/
     screen.py      finds the Roblox window and captures it
     vision.py      backpack %, disconnect, night, template matching
     movement.py    walks in studs using your walk speed, camera control
-    patterns.py    walking shapes for fights and loot (not gathering)
     routes.py      route format, playback and recorder
     lua.py         closed-in reader for pattern scripts
     scripts.py     fixed gathering patterns: what a script can say

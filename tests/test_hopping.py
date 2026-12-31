@@ -107,6 +107,9 @@ def test_goes_back_to_the_private_server(world):
     w.game.cfg.reconnect.private_server_link = "https://x?privateServerLinkCode=abc"
     bugs.MondoHopTask().run(w.game)
     assert len(w.home) == 1
+    w.game.cfg.reconnect.private_server_link = "https://x"      # leads nowhere: as without one
+    bugs.MondoHopTask().run(w.game)
+    assert len(w.home) == 1
 
 
 def test_goes_on_where_he_is_not_there_or_no_hive_is_free(world):

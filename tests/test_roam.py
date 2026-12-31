@@ -393,6 +393,25 @@ def test_only_blooms_a_quest_counts_are_gone_for(make_game):
     assert r._petal_wanted() is None
 
 
+@pytest.mark.parametrize("reason, goes", [("disconnected", False), ("backpack 100%", True)])
+def test_a_disconnect_ends_the_trip_without_the_way_to_the_start(make_game, monkeypatch, reason, goes):
+    # Nobody walks any more under Roblox's box, and it cost up to 22 s before we rejoined.
+    game, went = make_game(), []
+    trip = GatherTrip(game, FieldSlot("rose", return_method="walk"))
+    idle = type("Idle", (), {"close": lambda self: None})()
+    r = Roamer(game, trip, "rose", None, looker=idle, eyes=idle)
+    trip.walks_home = True
+
+    def step():
+        raise LeaveField(reason)
+    monkeypatch.setattr(r, "step", step)
+    monkeypatch.setattr(r, "_go_home", lambda: went.append("start"))
+    monkeypatch.setattr(r, "_walk_out", lambda: None)
+    with pytest.raises(LeaveField):
+        r.run()
+    assert bool(went) == goes
+
+
 def test_few_flowers_where_we_know_our_place_is_not_the_hive():
     # Used up round us, by night, on blue flower (simulator, Dec 22).
     _lost([(t / 5, 0.5 if t < 50 else 0.1, CLOVER, True, True) for t in range(100)])

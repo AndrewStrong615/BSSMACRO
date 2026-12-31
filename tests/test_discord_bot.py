@@ -63,6 +63,13 @@ def make_bot():
     return bot, api
 
 
+def test_the_log_keeps_the_way_into_a_private_server_to_itself():
+    bot, api = make_bot()
+    bot.logs.lines.append("Launching roblox://placeID=1&linkCode=secret")
+    bot.handle(msg(1, "!logs"))
+    assert "Launching" in api.sent[-1][0] and "secret" not in api.sent[-1][0]
+
+
 def test_first_poll_skips_history_then_answers_new_commands():
     bot, api = make_bot()
     api.inbox = [msg(1, "!stop")]

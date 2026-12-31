@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -524,6 +525,18 @@ class RoboBearSettings:
     reset_to_field: bool = True     # a helper leaves its field by a reset, which loses its bag
 
 
+def shared_link(link: str) -> str | None:
+    """The code in a private server's link as Roblox writes it now: /share?code=...&type=Server."""
+    m = re.search(r"/share(?:-links)?/?\?(?=\S*\btype=Server\b)\S*?\bcode=([\w-]+)", link or "", re.I)
+    return m[1] if m else None
+
+
+def private_link_code(link: str) -> str | None:
+    """The code in a private server's link, the old kind or the new."""
+    m = re.search(r"privateServerLinkCode=([\w-]+)", link or "", re.I)
+    return m[1] if m else shared_link(link)
+
+
 @dataclass
 class ReconnectSettings:
     enabled: bool = True
@@ -750,6 +763,10 @@ class Config:
             problems.append(f"Unknown sprinkler '{self.gather.sprinkler}'.")
         if not 1 <= self.reconnect.hive_slot <= 6:
             problems.append("Hive slot must be 1 to 6.")
+        link = self.reconnect.private_server_link.strip()
+        if link and not private_link_code(link):
+            problems.append("The private server link has no code in it that Roblox would take. Copy it again "
+                            "from the server's Configure page, or leave it empty for a public server.")
         if self.character.walkspeed <= 0:
             problems.append("Walk speed must be above 0.")
         if self.collect.mondo not in ("off", "buff", "kill"):

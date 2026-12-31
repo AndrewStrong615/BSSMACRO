@@ -116,7 +116,7 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                              art="planter_blue_clay"),
             "memory": Spec("Memory Match", "copy", "Play the boards. Costs honey", ("collect",),
                            art="memory_s"),
-            "machines": Spec("Machines", "refresh-cw", "Blender, Wind Shrine, stickers. Use items", ("collect",), art="super_smoothie"),
+            "machines": Spec("Machines", "refresh-cw", "Blender, shrine, stickers. Use items", ("collect",), art="super_smoothie"),
             "beesmas": Spec("Beesmas", "gift", "The event's stops, while it's on", ("collect",),
                             art="snowflake"),
         },
@@ -127,11 +127,11 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
                          ("collect",), "mobs kill", art="beetle_s"),
             "vichop": Spec("Vicious Bee", "swords", "Join other servers to find and fight it",
                            ("vichop",), "vic hop", art="stinger"),
-            "mondohop": Spec("Mondo Hop", "swords", "Join other servers to fight Mondo Chick",
+            "mondohop": Spec("Mondo Hop", "swords", "Join servers to fight Mondo Chick",
                              ("mondo_hop",), "server", art="mountain_top_s"),
         },
         "Boosts and items": {
-            "boosters": Spec("Field boosters", "zap", "Use one, then gather in the boosted field",
+            "boosters": Spec("Field boosters", "zap", "Use one, and gather where it boosts",
                              ("collect",), art="field_dice"),
             "fieldboost": Spec("Auto Field Boost", "sparkles", "Keep one boosted. Uses dice and glitter", ("field_boost",), "afb", art="glitter"),
             "hotbar": Spec("Hotbar items", "keyboard", "Use items on a timer", ("hotbar",),
@@ -140,11 +140,9 @@ UNDER: dict[str, dict[str, dict[str, Spec]]] = {
         "Other servers and accounts": {
             "serverhop": Spec("Server Hop", "refresh-cw", "Join other servers until it's night",
                               ("server_hop",), "change server", art="cannon_s"),
-            "team": Spec("Helper accounts", "layers", "Connect your other accounts, to work "
-                         "together", ("relay",), "relay multi account alts host join code",
+            "team": Spec("Helper accounts", "layers", "Let your accounts work together", ("relay",), "relay multi account alts host join code",
                          art="hive_s"),
-            "tadsync": Spec("Tad Sync", "sparkles", "Helpers gather in the main account's boosted "
-                            "field", ("tad_sync",), "tadsync alts helper glitter extend",
+            "tadsync": Spec("Tad Sync", "sparkles", "Helpers gather in your boosted field", ("tad_sync",), "tadsync alts helper glitter extend",
                             art="token_haste"),
             "robobear": Spec("Robo Bear helpers", "layout-grid", "Helpers gather for Robo Bear's "
                              "quests", ("robo_bear",), "rbc alts challenge", art="token_focus"),
