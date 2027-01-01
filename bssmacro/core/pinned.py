@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-ROWS = slice(100, 900)                  # where to look for them
+ROWS = slice(100, 1400)                 # where to look for them
+ALONE, NEXT = 900, 60                   # from this row on only one that close under another
 ACROSS = slice(10, 252)                 # inside the round ends
 FACE, CLOSE = 28, 238                   # a title's words are between these two
 LEAST, MOST = 16, 36                    # rows of a bar
@@ -133,6 +134,10 @@ def find(frame: np.ndarray) -> list[Pin]:
                 pin.more = pin.more or bool(alike > PERHAPS
                                             or step[t] > SURE and t - bottom in GAP)
         out.append(pin)
+    # With a quest of every giver they reach further down than one ever did by itself.
+    for nth, pin in enumerate(out):
+        if pin.top > ALONE and (not nth or pin.top > (out[nth - 1].bars or [pin])[-1].bottom + NEXT):
+            return out[:nth]
     return out
 
 

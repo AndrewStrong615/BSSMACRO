@@ -18,7 +18,7 @@ from . import constants
 GIVERS = ["polar_bear", "black_bear", "bucko_bee", "riley_bee", "brown_bear", "honey_bee"]
 
 HOUR = 3600
-# These two only have a new quest an hour after the last one (nm_BlackQuest, nm_BrownQuest).
+# These two only have a new quest an hour after we got the last one (nm_BlackQuest, nm_BrownQuest).
 NEXT_QUEST: dict[str, int] = {"black_bear": HOUR, "brown_bear": HOUR}
 
 QUESTS: dict[str, dict[str, str]] = {
@@ -98,14 +98,17 @@ QUESTS: dict[str, dict[str, str]] = {
         "mushrooms": "collect mushroom",
         "picnic": "collect mushroom, collect strawberry, feed strawberry, ants",
         "pollen": "collect red",
-        "rampage": "kill all, kill ladybug, ants",
+        # Natro has "Defeat ... Mobs" for the first, a newer list (bssmeta.org, Dec 31) Rage Tokens.
+        # Where it's pinned its own words say.
+        "rampage": "collect any, kill ladybug, ants",
         "roses": "collect rose",
         "scavenge": "collect red, collect any, collect strawberry",
         "skirmish": "collect mushroom, kill ladybug",
         "strawberries": "collect strawberry",
         "tango": "collect red, collect any, kill scorpion",
         "tour": "collect mushroom, collect strawberry, collect rose, kill ladybug, kill scorpion",
-        "petals": "petals strawberry, petals clover, petals spider",
+        # As with Bucko Bee's: "Catch 340 Red Bloom Petals" is of any field (andrew's log, Dec 25).
+        "petals": "petals red, petals clover, petals spider",
     },
     "honey_bee": {"honey hunt": "collect any"},
 }
@@ -219,7 +222,7 @@ def read_title(text: str, others: bool = False) -> tuple[str, str] | None:
     text = " ".join((text or "").split())
     if not text:
         return None
-    if SequenceMatcher(None, "honey hunt", _plain(text)[-10:]).ratio() > 0.8:
+    if _honey_hunt(text):
         return "honey_bee", "honey hunt"
     story = get_close_matches(_plain(text), STORY_QUESTS, n=1, cutoff=0.87)
     if story:
@@ -234,6 +237,8 @@ def read_title(text: str, others: bool = False) -> tuple[str, str] | None:
         name = " ".join(re.sub(r"[^a-z0-9\- ]", " ", text.lower()).split())
         return (OTHERS, name) if others and len(name) > 3 else None
     giver, rest = known[near[0]], _plain(" ".join(words[2:]))
+    if giver == "brown_bear":       # so that a letter read wrong doesn't make it another quest
+        return giver, "-".join(_short_field(part) or part for part in _parts(rest))
     names = QUESTS.get(giver, {})
     quest = get_close_matches(rest, names, n=1, cutoff=0.7)
     return giver, quest[0] if quest else rest
@@ -242,15 +247,32 @@ def read_title(text: str, others: bool = False) -> tuple[str, str] | None:
 # Quests that count tokens. Live, Dec 26: Booster is "Collect 740 Blue Boost Tokens",
 # Medley's first part "Collect 515 Blue Ability Tokens". Bombard is a guess by its name;
 # where the quest is pinned its own words say.
-TOKENS = {"booster": "boost", "abilities": "ability", "medley": "ability", "bombard": "bomb"}
+TOKENS = {"booster": "boost", "abilities": "ability", "medley": "ability", "bombard": "bomb",
+          "rampage": "rage", "honey hunt": "honey"}
 COLOUR_OF = {"bucko_bee": "blue", "riley_bee": "red"}
 # What a bar may ask us to collect: its words, and our name for the token.
-TOKEN_WORDS = r"\b(red boost|blue boost|ability|bomb|focus|haste|melody|inspire|baby love|token link)"
+TOKEN_WORDS = r"\b(red boost|blue boost|ability|bomb|focus|haste|melody|inspire|baby love|token link" \
+              r"|rage|honey)"
+
+
+def _honey_hunt(text: str) -> bool:
+    return SequenceMatcher(None, "honey hunt", _plain(text)[-10:]).ratio() > 0.8
 
 
 def of_an_event(text: str) -> bool:
-    """"Polar Bear's Beesmas Feast", where the usual ones are "Polar Bear: Trail Mix"."""
-    return bool(re.match(r"\W*\w+\s+(bear|bee)\W?s\b", (text or "").lower()))
+    """"Polar Bear's Beesmas Feast", where the usual ones are "Polar Bear: Trail Mix". Only
+    the Honey Bee's usual one may be called that way too: "Honey Bee's Honey Hunt" (the wiki)."""
+    return bool(re.match(r"\W*\w+\s+(bear|bee)\W?s\b", (text or "").lower())) and not _honey_hunt(text)
+
+
+def _parts(name: str) -> list[str]:
+    """"blue-mount-bluf", the Brown Bear's short names."""
+    return [part for part in re.split(r"[\s\-]+", name) if part]
+
+
+def _short_field(part: str) -> str | None:
+    """The short name that this one is, with a letter wrong; "solo" goes before a single one."""
+    return next(iter(get_close_matches(part, [*SHORT_FIELDS, "solo"], n=1, cutoff=0.6)), None)
 
 
 def from_name(giver: str, name: str) -> list[Objective] | None:
@@ -268,13 +290,12 @@ def from_name(giver: str, name: str) -> list[Objective] | None:
     if giver != "brown_bear":
         return None
     out = []
-    for part in re.split(r"[\s\-]+", name):
-        if part == "solo" or not part:
-            continue
-        near = get_close_matches(part, SHORT_FIELDS, n=1, cutoff=0.7)
-        if not near:
+    for part in _parts(name):
+        near = _short_field(part)
+        if near is None:
             return None
-        out.append(Objective("collect", SHORT_FIELDS[near[0]]))
+        if near != "solo":
+            out.append(Objective("collect", SHORT_FIELDS[near]))
     return out or None
 
 
@@ -299,12 +320,14 @@ def from_words(text: str) -> Objective:
             if what else Objective("unknown")
     if re.search(r"\b(defeat|kill)", t):
         mob = next((mob for word, mob in MOB_WORDS.items() if word in t), None)
+        if not mob and re.search(r"\b(mobs?|monsters?|bugs?|enemies)\b", t):
+            mob = "all"
         return Objective("kill", mob) if mob else Objective("unknown")
     token = re.search(TOKEN_WORDS + r" tokens?\b", t)
     if token:
         return Objective("collect", "any", tokens=token[1])
-    if fruit and re.search(r"\btokens?\b", t):         # Picnic's, which its bees drop
-        return Objective("collect", {"blueberry": "blue", "strawberry": "red"}[fruit])
+    if fruit and re.search(r"\btokens?\b", t):         # Picnic's; where Natro goes for them
+        return Objective("collect", {"blueberry": "blue", "strawberry": "strawberry"}[fruit])
     goo = bool(re.search(r"\bgoo\b", t))
     if "pollen" in t or goo:
         # "Collect 162,500,000 Goo from Blue Flowers" is any blue ones, not that field.
@@ -315,6 +338,12 @@ def from_words(text: str) -> Objective:
             if name in t:
                 return Objective("collect", name, goo=goo)
         colour = re.search(r"\b(red|blue|white)\b", t)
+        where = re.search(r"\bfrom (?:the )?([a-z ]+)", t)
+        if where and (not colour or re.search(r"\b(field|patch|forest)\b", t)):
+            # A field whose name was read wrong isn't any field.
+            name = re.sub(r" (field|patch|forest)\b.*", "", where[1].strip())
+            near = get_close_matches(name, constants.FIELDS, n=1, cutoff=0.75)
+            return Objective("collect", near[0], goo=goo) if near else Objective("unknown")
         return Objective("collect", colour[1] if colour else "any", goo=goo)
     return Objective("unknown")
 

@@ -1856,7 +1856,9 @@ class Roamer:
         # Live, Dec 26: a quest for 740 blue boost tokens, and 4 of 5 were passed over
         # because we had all the stacks they give.
         wanted = getattr(self.game, "quest_tokens", ())
-        if kind in wanted or "ability" in wanted and kind in ABILITIES:
+        # The token finder has no name of its own for rage: it's one of the "generic" ones.
+        if kind in wanted or "ability" in wanted and kind in ABILITIES \
+                or "rage" in wanted and kind == "generic":
             return max(prio, FOR_QUEST)
         return min(prio, Buffs.LITTLE) if self.buffs.enough(kind, self.now()) else prio
 
