@@ -5,7 +5,7 @@ name: package
 on:
   pull_request:
     branches: [main, test]
-    paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py, bssmacro/core/ocr.py,
+    paths: [packaging/**, requirements.txt, bssmacro/installed.py, bssmacro/selfcheck.py, bssmacro/core/ocr.py, bssmacro/core/bugtimer.py,
             bssmacro/core/pinned.py, bssmacro/core/screen.py, bssmacro/core/layout.py, bssmacro/core/tokens.py,
             bssmacro/checkup.py, bssmacro/report.py, bssmacro/gui/help.py, bssmacro/menus.py, tests/test_windows_reading.py,
             CHANGES.md, bssmacro/config.py, bssmacro/__init__.py, bssmacro/gui/app.py, .github/workflows/package.yml]
