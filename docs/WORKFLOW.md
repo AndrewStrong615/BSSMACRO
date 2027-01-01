@@ -52,8 +52,9 @@ one that nobody is on, and fix one cause per pull request, so the next round sho
 
 `tests/live/cases.yaml` lists the live failures. After a round:
 
-1. Push the round's folder to `rounds/<name>/` on the `claude/live-frames` branch (black out the chat
-   in the pictures first: the repository is public).
+1. Push the round's folder to `rounds/<name>/` on the `claude/live-frames` branch. The repository is
+   public, so first paint out the chat and every player's name: on the hives' signs, on the floor in
+   front of them and in the trade button. Push only the pictures a test will play.
 2. `python -m bssmacro cases --add data/rounds/<name>` puts its failures on the list as `open`.
 3. Write a test that fails the same way and mark it `@pytest.mark.live_case("<id>")`.
    `tests/live/film.py` plays the saved pictures through the real gatherer. While a case is open its
