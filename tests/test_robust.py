@@ -426,3 +426,49 @@ def test_what_was_never_tried_in_roblox_exists_and_is_said():
     assert {"Auto Field Boost", "Vic Hop", "Blender", "Beesmas stops", "Glue Dispenser",
             "Coconut Crab", "Riley Bee"} <= set(said)
     assert not {"Wealth Clock", "Bucko Bee", "King Beetle"} & set(said)
+
+
+# ------------------------------------------------ what only the player can put right
+def test_misses_in_a_row_are_said_once(make_game, caplog):
+    """A wrong walk speed shows as nothing but misses: for hives 1 and 2 the walk along the
+    row fits almost any speed."""
+    game = make_game()
+    game.missed("field")
+    game.missed("field")
+    game.reached("field")
+    game.missed("field")
+    game.missed("field")
+    assert not game.troubles
+    for _ in range(3):
+        game.missed("field")
+    game.missed("cannon")                   # ten tries went before it
+    assert list(game.troubles) == ["Keeps missing the field", "Can't reach the cannon"]
+    assert "walk speed 28" in game.troubles["Keeps missing the field"][1]
+    assert sum("Keeps missing" in m for m in caplog.messages) == 1
+
+
+@pytest.mark.parametrize("text, wrong", [
+    ("character: {walkspeed: }", ["character.walkspeed"]),
+    ("character: {walkspeed: '31.5', hive_bees: x}", ["character.hive_bees"]),
+    ("character: \ngather: {fields: }", []),
+    ("gather: {fields: [{name: rose}, null], rotate_fields: maybe}", ["gather.fields 2", "gather.rotate_fields"]),
+    ("gather: 5\nhotbar: none\ncapture: {backpack_offset: [1]}", ["gather", "hotbar", "capture.backpack_offset"]),
+    ("collect: {bosses: {king beetle: soon}}\nold_thing: 3", ["collect.bosses.king beetle"]),
+])
+def test_a_setting_that_cant_be_right_goes_back_to_normal(tmp_path, text, wrong):
+    """Live they'd stop the macro at Start with a TypeError, or cost every other setting."""
+    path, found = tmp_path / "p.yaml", []
+    path.write_text(text)
+    cfg = Config.load(path, found)
+    assert found == wrong and not cfg.validate()
+    cfg.save(path)
+    again: list = []
+    assert Config.load(path, again).to_dict() == cfg.to_dict() and not again
+
+
+def test_a_game_it_cant_read_is_said_in_the_window_too(make_game, control):
+    """It only went to Discord, which a new player hasn't set up."""
+    game = make_game(frame_fn=lambda: np.zeros((720, 1280, 3), np.uint8))
+    engine = Engine(Config(), game_factory=lambda cfg, control: game)
+    engine._see_the_bars(game)
+    assert "Join Bee Swarm Simulator" in game.troubles["Can't read the game"][1]

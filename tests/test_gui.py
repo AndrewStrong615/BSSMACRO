@@ -1214,20 +1214,156 @@ def test_start_without_the_game_open_says_so(app, monkeypatch):
     assert app.engine is None or not app.engine.running
 
 
-def test_a_better_walk_speed_is_asked_about_once(app, monkeypatch):
-    asked, answer = [], [False]
-    monkeypatch.setattr(W, "ask", lambda *a: asked.append(a[1]) or answer[0])
+def test_a_doubtful_walk_speed_is_asked_about_once(app, monkeypatch):
+    """Typed in, not one click on our guess: for somebody who never looked it up, what would
+    fit is wrong as often as right."""
+    asked, answer = [], [""]
+    monkeypatch.setattr(W, "ask_name", lambda *a, **k: asked.append(k["text"]) or answer[0])
     app.start()
-    app.engine.game.better_walkspeed = 33.35
     app.show("hive")
     app._stopped(app.engine)
+    assert not asked                        # nothing was wrong
+    app.engine.game.walkspeed_doubt = "33.35 would fit if a gifted Hasty Bee came or went."
     app._stopped(app.engine)
-    assert asked == ["Is your walk speed 33.35?"] and app.cfg.character.walkspeed == 28.0
+    app._stopped(app.engine)
+    assert len(asked) == 1 and "set to 28," in asked[0] and "33.35 would fit" in asked[0]
+    assert app.cfg.character.walkspeed == 28.0
     app.told.clear()
-    answer[0] = True
+    answer[0] = "33,35"
     app._stopped(app.engine)
     assert app.cfg.character.walkspeed == 33.35 and app.current == "hive"
     assert app.commit() and Config.load(app.preset).character.walkspeed == 33.35
+
+
+def test_the_walk_speed_box_takes_only_a_walk_speed(app, monkeypatch):
+    def typed(box):
+        for text, fine in (("fast", False), ("3", False), ("nan", False), ("31,5", True)):
+            box.entry.setText(text)
+            box.accept()
+            assert (box.result() == QtWidgets.QDialog.DialogCode.Accepted) is fine
+            assert box.wrong.isHidden() or "like 28" in box.wrong.text()
+        return box.result()
+
+    monkeypatch.setattr(W.NameDialog, "exec", typed)
+    app.start()
+    app.engine.game.walkspeed_doubt = ""
+    app._stopped(app.engine)
+    assert app.cfg.character.walkspeed == 31.5
+
+
+def test_what_went_wrong_is_shown_while_it_plays_and_after(app, monkeypatch):
+    """Without Discord it only stood in the log, so a new player saw a macro that walks into
+    walls and nothing about why."""
+    shown = []
+    monkeypatch.setattr(gui.helping.Checks, "exec", lambda box: shown.append(
+        [w.text() for w in box.findChildren(QtWidgets.QLabel)]))
+    app.start()
+    game = app.engine.game
+    game.stats.current_task = "Resetting to hive"
+    app._tick()
+    assert app.minibar.task.text() == "Resetting to hive"
+    for title in ("Can't read the game", "Can't reach the cannon", "Keeps missing the field",
+                  "Keeps missing your hive", "Found no free hive"):
+        game.troubles = {title: (time.time(), "Do this.")}
+        app._tick()
+        assert app.minibar.task.text() == title     # in full: it fits
+    at = game.troubles[title][0]
+    assert gui._trouble(game.troubles, at + 59) == title
+    assert {gui._trouble(game.troubles, at + s) for s in range(60, 80)} == {title, ""}
+    app._stopped(app.engine)
+    app._stopped(app.engine)
+    assert len(shown) == 1 and {"Found no free hive", "Do this."} <= set(shown[0])
+
+
+def new_player(tmp_path):
+    new = gui.App(tmp_path / "new.yaml")
+    new.window.show()
+    return new, new.pages["setup"]
+
+
+def test_the_start_key_on_the_last_question_keeps_the_answers(app, tmp_path):
+    """The last step says to press F1 in the game. That started with a walk speed of 28, 35
+    bees and Pine Tree whatever was answered, and the questions never came back."""
+    new, page = new_player(tmp_path)
+    try:
+        page._pick_hive("red")
+        page.bees.setText("22")
+        new.start()                         # too early: say so, and change nothing
+        assert not new.engine.running and page.wrong.text() and not new.preset.exists()
+        page._next()
+        page.speed.setText("31,5")
+        page.glides.set_value("walk")
+        page._next()
+        page._next()
+        new.start()
+        assert new.engine.running and new.current == "home"
+        cfg = Config.load(new.preset)
+        assert (cfg.character.walkspeed, cfg.character.hive_bees, cfg.ai.hive_color) == (31.5, 22, "red")
+        assert cfg.character.move_method == "walk" and [f.name for f in cfg.gather.fields] == ["rose"]
+    finally:
+        new.close()
+
+
+def test_skipping_the_rest_keeps_what_was_answered(app, tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(W, "ask", lambda *a: asked.append(a[1]) or len(asked) > 1)
+    new, page = new_player(tmp_path)
+    try:
+        page.bees.setText("9")
+        page._skip()                        # the walk speed matters too much to go by unnoticed
+        assert asked == ["Skip your walk speed?"] and page.at == 1 and new.current == "setup"
+        page.speed.setText("31.5")
+        page._skip()
+        cfg = Config.load(new.preset)
+        assert cfg.character.walkspeed == 31.5 and cfg.character.hive_bees == 9
+        # Pine Tree opens at 15 bees, so Start would have refused.
+        assert [f.name for f in cfg.gather.fields] == ["bamboo"] and not cfg.validate()
+    finally:
+        new.close()
+
+
+def test_the_last_question_says_when_windows_is_zoomed_in(app, monkeypatch):
+    def said():
+        app.show("setup")
+        app.pages["setup"].go(3)
+        return [w.text() for w in app.pages["setup"].widget.findChildren(QtWidgets.QLabel)]
+
+    assert not [t for t in said() if "shows everything" in t]
+    monkeypatch.setattr(pages_module, "display_scale", lambda w: 150)
+    assert "Windows shows everything at 150%" in said()
+
+
+def test_the_setup_check_goes_by_the_answers_so_far(app, tmp_path, monkeypatch):
+    checked = []
+    monkeypatch.setattr(gui.helping, "check_setup", lambda app, cfg: checked.append(cfg))
+    new, page = new_player(tmp_path)
+    try:
+        page._next()
+        page.speed.setText("31")
+        page._next()
+        page._next()
+        page._check()
+        assert checked[0].character.walkspeed == 31 and new.cfg.character.walkspeed == 28
+        assert not new.preset.exists()
+    finally:
+        new.close()
+
+
+def test_settings_that_cant_be_right_dont_cost_the_others(tmp_path, monkeypatch, app):
+    told = []
+    monkeypatch.setattr(W, "tell", lambda *a: told.append(a[2]))
+    path = tmp_path / "q.yaml"
+    path.write_text("character: {walkspeed: , hive_bees: 41}\ngather: {fields: [{name: rose}, 5]}")
+    new = gui.App(path)
+    try:
+        assert soon(lambda: told) and "Walk speed" in told[0] and "Fields" in told[0]
+        assert new.current == "home" and new.cfg.character.hive_bees == 41
+        assert (tmp_path / "q.yaml.damaged").exists()
+    finally:
+        new.close()
+    wrong = []
+    Config.load(path, wrong)
+    assert not wrong                        # said once
 
 
 def test_the_window_fits_a_small_screen(app, monkeypatch):

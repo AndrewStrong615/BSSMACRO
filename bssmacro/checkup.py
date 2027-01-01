@@ -24,10 +24,12 @@ log = logging.getLogger(__name__)
 # The game's bars and lists overlap in a smaller window. A maximized one on a laptop
 # of 1366 by 768 has 1366 by about 690.
 LEAST = 1280, 650
+WHOLE = 0.99                            # of the window has to be on the screen
 SLOW_LOOK = 0.5                         # s for the token finder to look at a picture
 DISPLAY_SETTINGS = "ms-settings:display"
 BARS_HELP = ("In Windows, switch HDR off. In Roblox, set the text size to the smallest, and make "
              "sure Bee Swarm Simulator is in English and nothing covers the top of its window.")
+NOT_IN_IT = "Join Bee Swarm Simulator first, and wait until you can walk around. Already in it? "
 
 
 @dataclass
@@ -55,7 +57,17 @@ def window(screen: "Screen") -> list[Check]:
               "" if r.width >= LEAST[0] and r.height >= LEAST[1] else
               f"It has to be {LEAST[0]} by {LEAST[1]} or larger. Maximize it, or press F11 in the "
               "game for the full screen."),
+        *([Check("Window place", False, "Part of the game's window is off the screen.",
+                 "The macro can't see that part. Maximize the window.")] if screen.on_screen() < WHOLE else []),
     ]
+
+
+def settings(cfg: Config) -> Check:
+    """What the macro goes by, to read over, or what's wrong with it."""
+    problems = cfg.validate()
+    me = cfg.character
+    return Check("Your settings", not problems, f"Walk speed {me.walkspeed:g}, {me.hive_bees} bees, "
+                 f"{cfg.ai.hive_color} hive.", " ".join(problems))
 
 
 def bars(frame: "np.ndarray", offset: tuple[int, int] = (62, 6)) -> Check:
@@ -65,7 +77,8 @@ def bars(frame: "np.ndarray", offset: tuple[int, int] = (62, 6)) -> Check:
     total = honey.honey_total(frame)
     bag = vision.backpack_percent(frame, offset)
     if total is None and bag is None:
-        return Check("The game's bars", False, "It can't read your honey or your backpack.", BARS_HELP)
+        return Check("The game's bars", False, "It can't read your honey or your backpack.",
+                     NOT_IN_IT + BARS_HELP)
     if bag is None:
         return Check("The game's bars", False, "It can't read how full your backpack is.", BARS_HELP)
     # Something can hang over the number for a moment, and the macro does without it.
@@ -126,7 +139,8 @@ def look_over(cfg: Config, screen: "Screen | None" = None, wait: float = 0.7) ->
         except Exception as exc:  # noqa: BLE001 - say so, and go on
             log.warning("Couldn't take a picture of the game: %s", exc)
             checks.append(Check("The game's bars", False, "It couldn't take a picture of the game.", BARS_HELP))
-    for name, part in (("Finding tokens", tokens), ("Reading words", reading)):
+    for name, part in (("Your settings", lambda: settings(cfg)), ("Finding tokens", tokens),
+                       ("Reading words", reading)):
         try:
             checks.append(part())
         except Exception as exc:  # noqa: BLE001
@@ -137,8 +151,20 @@ def look_over(cfg: Config, screen: "Screen | None" = None, wait: float = 0.7) ->
     return checks
 
 
-def before_start(cfg: Config) -> list[Check]:
-    """What is wrong that can be told at once, when Start is pressed."""
+def before_start(cfg: Config, screen: "Screen | None" = None, wait: float = 0.5) -> list[Check]:
+    """What is wrong that can be told at once, when Start is pressed. The game comes to the
+    front, as it does for playing."""
     from .core.screen import Screen
 
-    return [c for c in window(Screen(cfg.capture.window_title, cfg.capture.backend)) if not c.ok]
+    screen = screen or Screen(cfg.capture.window_title, cfg.capture.backend)
+    checks = window(screen)
+    if checks[0].ok and (screen.minimized or all(c.ok for c in checks)) and screen.activate():
+        time.sleep(wait)
+        checks = window(screen)         # one that was minimized has its size only now
+        if all(c.ok for c in checks):
+            for left in (2, 1, 0):      # something can hang over them for a moment
+                checks = [bars(screen.grab(), cfg.capture.backpack_offset)]
+                if checks[0].ok or not left:
+                    break
+                time.sleep(wait)
+    return [c for c in checks if not c.ok]

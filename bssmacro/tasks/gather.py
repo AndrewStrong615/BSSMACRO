@@ -58,6 +58,7 @@ class GatherTrip:
         self._honey_at = self.start         # when honey was last seen coming in
         self.at_blooms = -math.inf          # when a petal quest last knew its place in the field
         self._no_honey = 0                  # looks in a row without
+        self.honey_came = False             # seen at all: then we were in the field
         self._full = 0                      # readings in a row that say the bag is full
         self.backpack = 0
         self.first_pct: int | None = None   # first backpack reading (for the trip log)
@@ -170,7 +171,7 @@ class GatherTrip:
             if convert_due(g, pct, minutes) and not stay:
                 raise LeaveField(f"convert rule ({pct}%, {minutes:.0f} min)")
             if now - self._last_change >= g.cfg.gather.stuck_timeout and pct < 95:
-                raise LeaveField("backpack stopped changing (lost?)")
+                raise LeaveField(LOST_REASON)
         if g.interrupt_check():
             # Live, Dec 28: three times to the next bugs for a quest by way of a walk home
             # and the balloon took 55 to 80 s each with an empty bag, a reset 13.
@@ -221,7 +222,7 @@ class GatherTrip:
         """
         g = self.game
         if vision.honey_coming_in(frame, few_bees=g.cfg.character.hive_bees < 25):
-            g.honey_text_seen = True
+            g.honey_text_seen = self.honey_came = True
             self._honey_at, self._no_honey = now, 0
             return
         if self.backpack >= FULL_BAG and self._for_tokens():
@@ -410,6 +411,10 @@ class GatherTask(Task):
                      "%d marks; %d stacks now", dict(trip.rings), precise.sets,
                      precise.thrown, precise.marks, precise.have(game.control.now()))
         game.stats.add("gather trips")
+        if trip.honey_came:
+            game.reached("field")
+        elif reason in (NO_HONEY_REASON, LOST_REASON):
+            game.missed("field")
         if reason == DISCONNECTED_REASON:
             self._log_trip(game, slot, trip, reason, 0.0)
             return  # the reconnect task picks this up next
@@ -724,6 +729,7 @@ def _back_to_start(game: "Game", slot: FieldSlot, known: bool = False,
 OFF_FIELD_REASON = "walked off the field"
 DISCONNECTED_REASON = "disconnected"
 NO_HONEY_REASON = "no honey coming in"
+LOST_REASON = "backpack stopped changing (lost?)"
 QUEST_REASON = "the quests are done here"
 QUEST_RESET_REASON = QUEST_REASON + ", with little in the bag"
 DUE_RESET_REASON = "another task is due, with little in the bag"
