@@ -17,7 +17,7 @@ from functools import cache
 from pathlib import Path
 
 from .config import DATA_DIR
-from .core import buffbar, honey, nectar
+from .core import buffbar, honey, nectar, vision
 from .words import doing, kind
 
 log = logging.getLogger(__name__)
@@ -195,8 +195,12 @@ class Recorder:
             self.look(at, frame, hour, minute)
 
     def look(self, at: float, frame, hour: dict, minute: int) -> None:
-        """Read the honey and the buffs off a picture."""
+        """Read the honey, the backpack and the buffs off a picture."""
         self.looked = at
+        game = self.engine.game
+        bag = vision.backpack_percent(frame, game.cfg.capture.backpack_offset)
+        if bag is not None:         # covered for a moment: the last one still tells more
+            game.stats.backpack = bag
         earned = self.track.look(honey.honey_total(frame))
         self.buffs, self.nectar = buffbar.read(frame), nectar.read_nectars(frame)
         with self.history.lock:
