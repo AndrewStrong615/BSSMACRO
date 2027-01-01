@@ -1226,6 +1226,30 @@ def test_a_quest_done_while_we_gather_for_none_is_noticed(make_game, clock):
     assert game.quests["polar_bear"].finished and w.opened == 0
 
 
+def test_a_part_of_a_new_quest_that_wasnt_seen_isnt_done(make_game, monkeypatch):
+    """andrew, Dec 31: Strawberry was finished, and it didn't go on to Pumpkin."""
+    done, title = [("Complete! Talk to Polar Bear.", 1.0)], "Polar Bear: Thick Smoothie"
+    asks = [(f"Collect 1 Pollen from the {field} Field. 0/1", 0) for field in ("Strawberry", "Pumpkin")]
+    w = Pinned(make_game, [("Polar Bear: Prickly Pears", done)], [], log_config("polar_bear"))
+    game, reader = routes(w.game, "hive_to_strawberry", "hive_to_pumpkin"), quests.QuestLogTask()
+    reader.run(game)
+    game.control.sleep(5)
+    game.state.mark("quest:polar_bear")
+    w.pins = [(title, asks[:1])]            # the second one is there, but can't be told
+    reader.run(game)
+    quest = game.quests["polar_bear"]
+    assert game.quest_field == "strawberry" and [ask.done for ask in quest.objectives] == [False, False]
+    trip = GatherTrip(game, FieldSlot(name="strawberry"))
+    trip.first_pct = trip.backpack = 50
+    began = game.control.now()
+    w.pins = [(title, asks[1:])]            # as many bars as before, and just as empty
+    with pytest.raises(LeaveField):
+        while game.control.now() - began < 60:
+            wait_till_due(game, trip)
+            trip.look_at_quests()
+    assert game.quest_field == "pumpkin" and game.control.now() - began < 30 and w.opened == 0
+
+
 TOUR = ["Collect 1 Pollen from the Blue Flower Field. 0/1", "Collect 1 Pollen from the Bamboo Field. 0/1",
         "Collect 1 Pollen from the Pine Tree Forest. 0/1", "Defeat 5 Rhino Beetles. 0/5",
         "Defeat 3 Mantises. 0/3"]
@@ -1318,6 +1342,28 @@ def test_the_box_over_a_bright_field():
     frame[160:310, :270] = cv2.imread(str(DATA / "pinned_quest_petals.png"))[..., ::-1]
     (pin,) = pinned.find(frame)
     assert [(bar.lines, bar.part) for bar in pin.bars] == [(1, 0), (2, 0), (2, 0)] and not pin.more
+
+
+def test_the_box_with_an_edge_behind_it():
+    """Live, Dec 31: in front of the hive a neighbour's green one began right behind the bars."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:260, :270] = cv2.imread(str(DATA / "pinned_quest_edge.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, round(bar.part, 1)) for bar in pin.bars] == [(1, 0.7), (1, 0.5)] and not pin.more
+
+
+@pytest.mark.parametrize("lines", [(1, 1), (2, 2), (2, 1), (1, 2)])
+def test_no_bar_goes_missing_wherever_the_edge_is(lines):
+    for edge in range(180, 280):
+        frame = np.zeros((720, 1280, 3), np.uint8)
+        frame[:], frame[edge:] = (185, 165, 93), (73, 230, 101)
+        y = 180
+        for i, (paint, through) in enumerate([pinned.PALE] + [pinned.RED] * len(lines)):
+            rows = 20 if not i or lines[i - 1] == 1 else 33
+            frame[y:y + rows, 6:256] = np.array(paint) + through * frame[y:y + rows, 6:256]
+            y += rows + 3
+        for pin in pinned.find(frame):
+            assert pin.more or len(pin.bars) == len(lines), edge
 
 
 def test_the_box_over_white():

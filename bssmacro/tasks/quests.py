@@ -93,6 +93,8 @@ class LogReader:
         # were ever pinned, and what was wrong with the box at the last look.
         self._partly: dict[tuple[str, str], list[int]] = {}
         self._pinned: set[str] = set()
+        # Whom we just talked to, and the quest of theirs that wasn't done yet, if any.
+        self.talked: dict[str, str] = {}
         self.doubt, self._looked = "", False
         self._wont_pin = 0
         # When the log may be opened again for a pinned quest, and how long after that.
@@ -161,6 +163,10 @@ class LogReader:
         if title not in self._bars:
             return None
         counts, nth, order = self._bars[title]
+        # As many bars as before may be others: live, Dec 31, only the first of a new quest's
+        # two had been seen, and when that part was done the other one passed for it.
+        if any(i not in order for i, ask in enumerate(quests[0].objectives) if not ask.done):
+            return False
         pins = pinned.find(game.grab())
         if [len(pin.bars) for pin in pins] != counts or pins[nth].more:
             return False
@@ -250,7 +256,9 @@ class LogReader:
             order = [left.pop(0) if i is None else i for i in order]
         if len(order) == len(asks):
             self._whole.add(title)
-        if title not in self._whole and any(
+        # Of a quest we just got nothing is done: a part that isn't there wasn't seen.
+        new = self.talked.get(quest.giver, quest.name) != quest.name
+        if not new and title not in self._whole and any(
                 not ask.done for i, ask in enumerate(asks) if i not in order) \
                 and self._partly.get(title) != order:
             self._partly[title] = order
@@ -260,7 +268,7 @@ class LogReader:
         if None in counts.values():
             return False
         for i, ask in enumerate(asks):
-            ask.done = i not in order
+            ask.done = i not in order and not new
             ask.count = counts.get(i)
         for i, text, part in zip(order, words, parts):
             asks[i].part = min(part, NEARLY)
@@ -921,9 +929,12 @@ class QuestLogTask(Task):
         for giver in givers:
             if game.state.last(f"quest:{giver}") > last_read:
                 self.reader.forget(giver)
+                if giver in before:
+                    self.reader.talked[giver] = "" if before[giver].finished else before[giver].name
         found = self._quick(game, givers)
         if found is None:
             found, self.all_read = self.reader.read(game, followed(game)), game.control.now()
+        self.reader.talked.clear()
         if found is None and game.quests and self.unread < KEEP:
             # Something may be in the way (live, Dec 26: a window we hadn't closed). It
             # still asks the same, but how many to feed we must have just read.
