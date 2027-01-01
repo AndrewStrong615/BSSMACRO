@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import QDialog, QPlainTextEdit, QWidget
 
 from .. import checkup, report
+from ..config import WALKSPEEDS, Config
 from ..installed import plain_dlls
 from ..updater import DISCORD, REPO
 from . import theme as T
@@ -66,11 +67,14 @@ class Checks(W.Dialog):
 
 def may_start(app: "App") -> bool:
     """Whether to start, after saying what will keep the macro from reading the game."""
+    app.look_through(True)
     try:
         wrong = [c for c in checkup.before_start(app.cfg) if c.says not in app.told]
     except Exception:  # noqa: BLE001 - better to try than to be kept by this
         log.exception("Couldn't check the game's window")
         return True
+    finally:
+        app.look_through(False)
     if not wrong:
         return True
     app.come_forward()
@@ -85,17 +89,56 @@ def may_start(app: "App") -> bool:
     return True
 
 
-def check_setup(app: "App") -> None:
-    """Look everything over, without holding up the window, and say what was found."""
+def after_stop(app: "App", game) -> None:
+    """Say what went wrong that only the player can put right, each thing once: while it
+    plays there's only the small bar, and its log is a page away."""
+    ask_walkspeed(app, game)
+    new = [checkup.Check(title, False, text) for title, (_, text) in getattr(game, "troubles", {}).items()
+           if (title, text) not in app.told]
+    if new:
+        app.told |= {(c.name, c.says) for c in new}
+        Checks(app.window, "It ran into trouble", "", new).exec()
+
+
+def ask_walkspeed(app: "App", game) -> None:
+    """Have the walk speed looked up if the walks didn't fit it."""
+    doubt, now = getattr(game, "walkspeed_doubt", None), app.cfg.character.walkspeed
+    if doubt is None or ("walk speed", now) in app.told:
+        return
+    app.told.add(("walk speed", now))           # asked once
+    low, high = WALKSPEEDS
+
+    def fine(text: str) -> None:
+        try:
+            if low <= W.to_number(text) <= high:
+                return
+        except ValueError:
+            pass
+        raise ValueError("Fill in a number, like 28 or 31.5.")
+
+    said = W.ask_name(
+        app.window, "Check your walk speed", f"{now:g}", "Save", fine, what="Walk speed", no="Leave it",
+        text=f"It's set to {now:g}, but the walks came out as if it were another. If it's wrong, the macro "
+             "misses fields and your hive. The game's settings show it, at the bottom, while you have no haste. "
+             + doubt)
+    if said and W.to_number(said) != now:
+        app.put_walkspeed(W.to_number(said))
+
+
+def check_setup(app: "App", cfg: "Config | None" = None) -> None:
+    """Look everything over, without holding up the window, and say what was found. ``cfg``:
+    settings that aren't kept yet."""
     if app.engine is not None and app.engine.running:
         app.toast.put("Stop the macro first, then check.")
         return
     if not app.commit():
         return
     app.toast.put("Looking at the game…", stay=True)
+    app.look_through(True)
 
     def shown(checks: list[checkup.Check]) -> None:
         app.toast.away()
+        app.look_through(False)
         app.checks = checks
         app.come_forward()
         bad = sum(not c.ok for c in checks)
@@ -105,7 +148,7 @@ def check_setup(app: "App") -> None:
 
     def work() -> None:
         try:
-            checks = checkup.look_over(app.cfg)
+            checks = checkup.look_over(cfg or app.cfg)
         except Exception:  # noqa: BLE001
             log.exception("The check didn't work")
             checks = [checkup.Check("The check", False, "It didn't work.", "Save a problem report.")]

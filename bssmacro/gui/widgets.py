@@ -4,6 +4,7 @@ move smoothly. Each one with a value has ``value()``, ``set_value()`` and a
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Sequence
 
 from PySide6.QtCore import (
@@ -761,7 +762,7 @@ class Entry(QLineEdit):
         step = {Qt.Key.Key_Up: 1, Qt.Key.Key_Down: -1}.get(event.key())
         if step and self.unit is not None:
             try:
-                new = float(self.text()) + step
+                new = to_number(self.text()) + step
             except ValueError:
                 return super().keyPressEvent(event)
             self.setText(f"{new:g}")
@@ -1364,18 +1365,20 @@ def ask(parent: QWidget, title: str, text: str, yes: str, no: str = "Cancel",
 
 
 class NameDialog(Dialog):
-    """Asks for a name until ``check`` takes it (it raises ValueError with what's wrong)."""
+    """Asks for a name, or something else to type in, until ``check`` takes it (it raises
+    ValueError with what's wrong)."""
 
     def __init__(self, parent: QWidget, title: str, name: str, yes: str,
-                 check: Callable[[str], object]):
-        super().__init__(parent, title, yes=yes, no="Cancel")
+                 check: Callable[[str], object], text: str = "", no: str = "Cancel", what: str = "Name"):
+        super().__init__(parent, title, text, yes, no)
         self.check = check
         self.entry, self.wrong = Entry(name, 412), label("", "small", wrap=True)
-        self.entry.setAccessibleName("Name")
+        self.entry.setAccessibleName(what)
         self.entry.selectAll()
         self.entry.returnPressed.connect(self.accept)
-        self.inside.insertWidget(1, self.entry)
-        self.inside.insertWidget(2, self.wrong)
+        at = 2 if text else 1
+        self.inside.insertWidget(at, self.entry)
+        self.inside.insertWidget(at + 1, self.wrong)
         self.wrong.hide()
         self.entry.setFocus()
 
@@ -1391,14 +1394,22 @@ class NameDialog(Dialog):
 
 
 def ask_name(parent: QWidget, title: str, name: str, yes: str,
-             check: Callable[[str], object]) -> str:
+             check: Callable[[str], object], **more) -> str:
     """"" when there's none after all."""
-    box = NameDialog(parent, title, name, yes, check)
+    box = NameDialog(parent, title, name, yes, check, **more)
     return " ".join(box.entry.text().split()) if box.exec() == QDialog.DialogCode.Accepted else ""
 
 
 def tell(parent: QWidget, title: str, text: str) -> None:
     Dialog(parent, title, text).exec()
+
+
+def to_number(text: str) -> float:
+    """What was typed as a number, also as 28,5. ValueError if it isn't one."""
+    n = float(text.strip().replace(",", "."))
+    if not math.isfinite(n):
+        raise ValueError(text)
+    return n
 
 
 def whole_numbers(entry: Entry, low: int = 0, high: int = 9999) -> Entry:

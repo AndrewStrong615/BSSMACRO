@@ -14,6 +14,8 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import re
+import shutil
 import sys
 import threading
 import time
@@ -36,7 +38,8 @@ from PySide6.QtWidgets import (
 from .. import __version__, opening, presets, report
 from ..config import APP, Config
 from ..hotkeys import start_hotkeys
-from . import help as helping, scenery
+from . import forms, scenery
+from . import help as helping
 from . import theme as T
 from . import widgets as W
 from .finding import Index, Thing, everything
@@ -198,6 +201,15 @@ class QueueHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         self.q.put(LogLine(time.strftime("%H:%M:%S", time.localtime(record.created)),
                            record.levelno, self.format(record)))
+
+
+def _trouble(troubles: dict[str, tuple[float, str]], now: float) -> str:
+    """What the small bar says instead of what it does: the last trouble, for a minute and
+    then now and again, as few look at it just then."""
+    if not troubles:
+        return ""
+    title, (since, _) = max(troubles.items(), key=lambda t: t[1][0])
+    return title if now - since < 60 or now % 20 < 5 else ""
 
 
 class Calls(QObject):
@@ -532,7 +544,8 @@ class App:
         """``later``: ``make_ready`` is called once the window shows."""
         self.preset = Path(preset)
         self.cfg = self._load()
-        self.told: set[str | float] = set()         # what they were asked about, and left as it is
+        self.told: set = set()                      # what they were asked about, and left as it is
+        self.looking = False                        # our window isn't in pictures of the game now
         self.checks: list = []                      # what was found when it was last looked over
         self.engine = None                          # an Engine, once it's loaded
         self.log_q: queue.Queue = queue.Queue()
@@ -609,7 +622,16 @@ class App:
         """The settings. A damaged file is put aside, or the window would never open again."""
         self.damaged = ""
         try:
-            return Config.load(self.preset)
+            wrong: list[str] = []
+            cfg = Config.load(self.preset, wrong)
+            if wrong:
+                shutil.copyfile(self.preset, self.preset.with_name(self.preset.name + ".damaged"))
+                cfg.save(self.preset)
+                names = list(dict.fromkeys(forms.label_for(re.split(r"[. ]", w.split(".", 1)[-1])[0])
+                                           for w in wrong))
+                self.damaged = ("These weren't right in the file, so they're back to normal: "
+                                f"{', '.join(names)}. Everything else is as it was.")
+            return cfg
         except Exception as exc:            # edited by hand, or cut short
             aside = self.preset.with_name(self.preset.name + ".damaged")
             logging.getLogger(__name__).error("Can't read %s: %s", self.preset, exc)
@@ -820,7 +842,7 @@ class App:
         runtime = f" for {_hm(game.stats.runtime())}" if running and game else ""
         # Lying over the game (live, Dec 28) it was taken for the field: he was "blocked" on
         # all sides. Only while it plays, or nobody could take a picture of the window.
-        T.leave_out_of_pictures(self.window, running)
+        T.leave_out_of_pictures(self.window, running or self.looking)
         self.light.put("warn" if paused else "good" if running else "muted",
                        running and not paused)
         self.state.setText(f"Paused{runtime and ', running' + runtime}" if paused
@@ -836,10 +858,11 @@ class App:
         game = getattr(eng, "game", None) if eng else None
         stats = game.stats if game is not None else None
         paused = bool(eng and eng.running and eng.control.paused)
-        bar.dot.put("warn" if paused else "good")
+        trouble = "" if paused else _trouble(getattr(game, "troubles", {}), time.time())
+        bar.dot.put("warn" if paused or trouble else "good")
         bar.time.setText(_hm(stats.runtime()) if stats else "")
         doing, where = _doing((stats.current_task if stats else "") or "")
-        text = ("Paused" if paused else where if doing == "Now" else f"{doing} {where}")
+        text = ("Paused" if paused else trouble if trouble else where if doing == "Now" else f"{doing} {where}")
         bar.task.setText(bar.task.fontMetrics().elidedText(
             text, Qt.TextElideMode.ElideRight, bar.task.width()))
         pct = getattr(stats, "backpack", None) if stats else None
@@ -899,10 +922,13 @@ class App:
         return True
 
     def start(self) -> None:
+        going = self.engine is not None and self.engine.running
+        if self.current == "setup" and not going and not self.pages["setup"].finish():
+            self.come_forward()             # the key works in the game too, where this isn't seen
+            return
         if not self.commit():
             return
         self._saved()
-        going = self.engine is not None and self.engine.running
         if not going and sys.platform == "win32" and not helping.may_start(self):
             return
         if not going:
@@ -933,19 +959,16 @@ class App:
         if which is not self.engine:        # it plays again already: stay the small bar
             return
         self.compact(False)
-        better = getattr(getattr(self.engine, "game", None), "better_walkspeed", None)
-        now = self.cfg.character.walkspeed
-        if not better or better == now or better in self.told:
-            return
-        self.told.add(better)               # asked once
-        if not W.ask(self.window, f"Is your walk speed {better:g}?",
-                     f"It's set to {now:g}, but the walks came out as if it were {better:g}. It changes "
-                     "with your bees: a gifted Hasty Bee makes you 15% faster. If it's wrong, the macro "
-                     "misses fields and your hive. The game's settings show it, at the bottom, "
-                     "while you have no haste.", f"Use {better:g}", f"Keep {now:g}"):
-            return
+        helping.after_stop(self, getattr(self.engine, "game", None))
+
+    def look_through(self, on: bool) -> None:
+        """Have our window left out of pictures of the game: on a small screen it lies over it."""
+        self.looking = on
+        T.leave_out_of_pictures(self.window, on)
+
+    def put_walkspeed(self, speed: float) -> None:
         if self.commit():
-            self.cfg.character.walkspeed = better
+            self.cfg.character.walkspeed = speed
             self._saved()
             here = self.current
             for page in list(self.pages):   # they still show the old one

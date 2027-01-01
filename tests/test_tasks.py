@@ -1526,6 +1526,28 @@ def test_thirty_seconds_without_honey_end_the_trip(make_game, monkeypatch, seen,
         assert left is None
 
 
+def test_trips_that_never_see_honey_count_as_misses(make_game, monkeypatch):
+    """The field's own times were the only sign of it: three minutes in the wrong place, a
+    reset, and again. A trip that had honey and then lost it did reach the field."""
+    from bssmacro.tasks.gather import LOST_REASON, NO_HONEY_REASON, LeaveField
+
+    game = make_game(Config())
+    monkeypatch.setattr(game, "go_to_field", lambda *a, **k: True)
+    ends = iter([(LOST_REASON, False), (NO_HONEY_REASON, False), (NO_HONEY_REASON, True),
+                 (LOST_REASON, False), ("time limit", False), (NO_HONEY_REASON, False), (NO_HONEY_REASON, False)])
+
+    def gather(self, game, slot, trip):
+        reason, trip.honey_came = next(ends)
+        raise LeaveField(reason)
+
+    monkeypatch.setattr(GatherTask, "_ai_gather", gather)
+    for _ in range(6):
+        assert not game.troubles
+        GatherTask().run(game)
+    GatherTask().run(game)
+    assert list(game.troubles)[0] == "Keeps missing the field"
+
+
 def test_a_petal_quest_does_without_honey(make_game, monkeypatch):
     """It takes no tokens, so the honey says nothing as long as we know our place."""
     from bssmacro.core import vision

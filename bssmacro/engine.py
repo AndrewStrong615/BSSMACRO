@@ -224,7 +224,7 @@ class Engine:
                 return
             if left:                        # still loading, or something hangs over it
                 game.control.sleep(1.0)
-        game.notify("Can't read the game", f"{found.says} {found.fix}", "warn")
+        game.trouble("Can't read the game", f"{found.says} {found.fix}")
 
     def _run(self) -> None:
         game = self.game
@@ -241,6 +241,7 @@ class Engine:
                     game.notify("Waiting for Roblox", "Open Bee Swarm Simulator and click "
                                 "on its window.", "warn")
                 told = True
+                game.stats.current_task = "Waiting for Roblox"
                 self._emit("Waiting for Roblox window")
                 game.control.sleep(5.0)
             game.control.sleep(0.5)

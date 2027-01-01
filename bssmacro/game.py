@@ -75,6 +75,14 @@ FIND_TRIES = 3                # walks along the row to see which hive is ours
 HIVE_DOUBT = 0.3
 # What a gifted Hasty Bee, Hasty Guard or both make of the walk speed.
 HASTY_BOOSTS = 1.15, 1.1, 1.265
+# What can be missed: how often in a row until we say so, and how. A cannon that's missed
+# was tried ten times already.
+MISSES = {
+    "cannon": (1, "Can't reach the cannon", " Or set Travel by to Walk, under Fields > Getting around."),
+    "field": (3, "Keeps missing the field", " Without a parachute, set Travel by to Walk, under Fields > "
+                                            "Getting around."),
+    "hive": (3, "Keeps missing your hive", ""),
+}
 HIVE_WALL_TILES = 10.0       # from a hive's pad into the hive wall, with some to spare
 # From the spawn pad to each hive's pad, facing the hives: keys and tiles (Natro's slotMove).
 SPAWN_TO_HIVE = (
@@ -196,7 +204,11 @@ class Game:
         self._instance: str | None = None       # the public server we joined by its id
         self._public = False                    # we asked for any public one
         self._roblox_log = RobloxLog()
-        self.better_walkspeed: float | None = None  # fits the walks better than the setting; see _doubt_walkspeed
+        self.walkspeed_doubt: str | None = None     # why the setting may be wrong; see _doubt_walkspeed
+        # What the player should know and can do something about, by its name: when it
+        # was first seen, and what to do. The window shows it.
+        self.troubles: dict[str, tuple[float, str]] = {}
+        self._missed: dict[str, int] = {}           # misses in a row; see missed
         self.honey_text_seen = False    # the "(+N/sec)" by the honey has shown on this screen
 
     # ------------------------------------------------------------ status
@@ -216,6 +228,25 @@ class Game:
                 log.debug("No picture for “%s”: %s", title, exc)
             image = image if image is not None and image.size else None
         self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
+
+    def trouble(self, title: str, text: str) -> None:
+        """Something's wrong that only the player can put right. Said once in a run, in the log,
+        on Discord and in the window: without Discord nobody would hear of it otherwise."""
+        if title not in self.troubles:
+            self.troubles[title] = time.time(), text
+            log.warning("%s. %s", title, text)
+            self.notify(title, text, "warn")
+
+    def missed(self, what: str) -> None:
+        """We didn't get to ``what`` (a key of MISSES). In a row it's seldom bad luck."""
+        self._missed[what] = self._missed.get(what, 0) + 1
+        most, title, more = MISSES[what]
+        if self._missed[what] >= most:
+            self.trouble(title, f"Is your walk speed {self.cfg.character.walkspeed:g}? The game's settings show "
+                         f"it while you have no haste, and it's set under Your hive.{more} Shift Lock has to be off.")
+
+    def reached(self, what: str) -> None:
+        self._missed.pop(what, None)
 
     def read_text(self, image: np.ndarray, timeout: float = 20.0, scale: int = 3) -> str:
         """Windows OCR of part of a frame ("" where it isn't available)."""
@@ -604,6 +635,7 @@ class Game:
             log.warning("%s; leaving %s for now. If this keeps happening, set the way "
                         "of travelling to walk.", exc, route_name)
             self.stats.add("cannon misses")
+            self.missed("cannon")
             return False
         return True
 
@@ -1013,6 +1045,7 @@ class Game:
                 self._hive_looks = []
                 self.at_hive = True
                 self.current_field = None
+                self.reached("hive")
                 return
             log.warning("Couldn't walk back to the hive from %s; resetting "
                         "(the pollen in the bag is lost).", field)
@@ -1022,6 +1055,7 @@ class Game:
             self._save_debug_frame(sheet_of(self._trail.looks), f"missed_hive_from_{field}_way")
             self._hive_looks = []
             self.stats.add("lost walks home")
+            self.missed("hive")
         elif self.current_field:
             log.info("Going home from %s by reset (the pollen in the bag is lost).",
                      self.current_field)
@@ -1563,8 +1597,8 @@ class Game:
         off, better = min(fits, default=(1.0, speed))
         better = float(f"{better:.4g}")
         fine = off <= HIVE_DOUBT / 2
-        if fine:
-            self.better_walkspeed = better      # the window asks about it afterwards
+        # The window asks about it afterwards.
+        self.walkspeed_doubt = f"{better:g} would fit if a gifted Hasty Bee came or went." if fine else ""
         log.warning("Our hive's prompt doesn't come up where any hive is. Check Walk speed "
                     "under Your hive (now %g): it changes with your bees, like a gifted "
                     "Hasty Bee's 15%%.%s", speed,
@@ -1669,6 +1703,8 @@ class Game:
                     break
         self._save_debug_frame(self.grab(), "no_free_hive")
         log.warning("Found no free hive to claim, and none of ours; looking again later.")
+        self.trouble("Found no free hive", "It can't make honey without one. Claim one yourself, or join "
+                     "another server, and press Start again.")
         self.reset_character()
         return False
 

@@ -727,7 +727,7 @@ class Form:
                 return tuple(int(round(float(v))) if t is int else float(v)
                              for t, v in zip(types, parts))
         elif tp in (int, float):
-            text, unit, conv = f"{value:g}" if tp is float else str(value), unit_for(name), tp
+            text, unit, conv = f"{value:g}" if tp is float else str(value), unit_for(name), W.to_number if tp is float else tp
             width = 96 + 8 * len(unit)
         else:
             text, conv = str(value), str
