@@ -26,7 +26,7 @@ def test_it_says_whats_new_and_pings_nobody():
     body = notes.notes("1.2.3", "## 1.2.3\n\n**Fixed**\n- It waves at @everyone.\n")
     said = announce.message(release(body.replace("\n", "\r\n")))
     embed = said["embeds"][0]
-    assert embed["title"] == "Honeywise Macro 1.2.3 is out" and embed["url"] == PAGE
+    assert embed["title"] == "🍯 Honeywise Macro 1.2.3 is out" and embed["url"] == PAGE
     assert embed["description"].startswith("**Fixed**\n- It waves at @everyone.\n\nOpen the macro")
     assert "protected your PC" not in embed["description"]
     assert said["allowed_mentions"] == {"parse": []}

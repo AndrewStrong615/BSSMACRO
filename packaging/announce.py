@@ -27,7 +27,8 @@ def message(release: dict) -> dict:
         news = news[:LONGEST].rpartition("\n")[0].rstrip() + f"\n\n[Read the rest]({page})"
     get = f"Open the macro and it offers you this update. New here? [Download it]({DOWNLOAD})."
     return {"username": "Honeywise Macro", "allowed_mentions": {"parse": []}, "embeds": [{
-        "title": f"{release['name'] or release['tag_name']} is out"[:256], "url": page, "color": 0xF5B82E,
+        "title": f"🍯 {release['name'] or release['tag_name']} is out"[:256], "url": page, "color": 0xF5B82E,
+        "thumbnail": {"url": f"{DOWNLOAD}/icon.png"},
         "description": f"{news}\n\n{get}"}]}
 
 
