@@ -7,6 +7,8 @@ The top part goes on the releases page as it is (`packaging/notes.py`), so write
 **Fixed**
 - **The window shrinks to the small bar again when you press Start.** With **Watch from any device** switched on under Settings > Live tracker, the big window stayed open over the game while the macro played (since 0.5.4). The tracker's page now also shows it at once when you start, pause or stop.
 - Pressing Stop and Start right after each other no longer brings the big window back while it plays.
+- **It moves on when a part of a quest is done.** Of a new quest the macro sometimes saw only the first part in the pinned box, when something bright began right behind the bars, like a neighbour's hive. When that part was done it stayed in the field, for example in Strawberry while the quest wanted Pumpkin. Now it sees every part, and never takes one it can't see for done right after getting a quest. And if a quest's pollen bar doesn't move while it gathers, it reads the quest again.
+- **Less waiting between a quest's bugs.** With one of them back, or a quest to hand in, the macro no longer waits long for the balloon first. And when your bees beat one on the way, to a planter for example, it doesn't go looking for it right after.
 
 ## 0.5.5
 

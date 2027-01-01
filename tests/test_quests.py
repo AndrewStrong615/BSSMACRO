@@ -1226,6 +1226,47 @@ def test_a_quest_done_while_we_gather_for_none_is_noticed(make_game, clock):
     assert game.quests["polar_bear"].finished and w.opened == 0
 
 
+def test_a_part_of_a_new_quest_that_wasnt_seen_isnt_done(make_game, monkeypatch):
+    """andrew, Dec 31: Strawberry was finished, and it didn't go on to Pumpkin."""
+    done, title = [("Complete! Talk to Polar Bear.", 1.0)], "Polar Bear: Thick Smoothie"
+    asks = [(f"Collect 1 Pollen from the {field} Field. 0/1", 0) for field in ("Strawberry", "Pumpkin")]
+    w = Pinned(make_game, [("Polar Bear: Prickly Pears", done)], [], log_config("polar_bear"))
+    game, reader = routes(w.game, "hive_to_strawberry", "hive_to_pumpkin"), quests.QuestLogTask()
+    reader.run(game)
+    game.control.sleep(5)
+    game.state.mark("quest:polar_bear")
+    w.pins = [(title, asks[:1])]            # the second one is there, but can't be told
+    reader.run(game)
+    quest = game.quests["polar_bear"]
+    assert game.quest_field == "strawberry" and [ask.done for ask in quest.objectives] == [False, False]
+    trip = GatherTrip(game, FieldSlot(name="strawberry"))
+    trip.first_pct = trip.backpack = 50
+    began = game.control.now()
+    w.pins = [(title, asks[1:])]            # as many bars as before, and just as empty
+    with pytest.raises(LeaveField):
+        while game.control.now() - began < 60:
+            wait_till_due(game, trip)
+            trip.look_at_quests()
+    assert game.quest_field == "pumpkin" and game.control.now() - began < 30 and w.opened == 0
+
+
+def test_a_bar_that_stands_still_is_read_again(make_game):
+    """andrew, Dec 31: begun with Mushroom and a spider to do, but only Mushroom's bar was seen;
+    once that was done the spider's passed for it."""
+    title = "Polar Bear: Spider Pot-Pie"
+    mushroom = "Collect 1 Pollen from the Mushroom Field. 0/1"
+    w = Pinned(make_game, [(title, [(mushroom, 0)])], [], log_config("polar_bear"))
+    game, _, trip = trip_to(w, "mushroom")
+    began = game.control.now()
+    w.pins = [(title, [("Defeat 3 Spiders. 0/3", 0)])]
+    with pytest.raises(LeaveField):
+        while game.control.now() - began < 60:
+            wait_till_due(game, trip)
+            trip.look_at_quests()
+    assert game.control.now() - began < 35 and w.opened == 0
+    assert [ask.done for ask in game.quests["polar_bear"].objectives] == [True, False]
+
+
 TOUR = ["Collect 1 Pollen from the Blue Flower Field. 0/1", "Collect 1 Pollen from the Bamboo Field. 0/1",
         "Collect 1 Pollen from the Pine Tree Forest. 0/1", "Defeat 5 Rhino Beetles. 0/5",
         "Defeat 3 Mantises. 0/3"]
@@ -1318,6 +1359,28 @@ def test_the_box_over_a_bright_field():
     frame[160:310, :270] = cv2.imread(str(DATA / "pinned_quest_petals.png"))[..., ::-1]
     (pin,) = pinned.find(frame)
     assert [(bar.lines, bar.part) for bar in pin.bars] == [(1, 0), (2, 0), (2, 0)] and not pin.more
+
+
+def test_the_box_with_an_edge_behind_it():
+    """Live, Dec 31: in front of the hive a neighbour's green one began right behind the bars."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:260, :270] = cv2.imread(str(DATA / "pinned_quest_edge.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, round(bar.part, 1)) for bar in pin.bars] == [(1, 0.7), (1, 0.5)] and not pin.more
+
+
+@pytest.mark.parametrize("lines", [(1, 1), (2, 2), (2, 1), (1, 2)])
+def test_no_bar_goes_missing_wherever_the_edge_is(lines):
+    for edge in range(180, 280):
+        frame = np.zeros((720, 1280, 3), np.uint8)
+        frame[:], frame[edge:] = (185, 165, 93), (73, 230, 101)
+        y = 180
+        for i, (paint, through) in enumerate([pinned.PALE] + [pinned.RED] * len(lines)):
+            rows = 20 if not i or lines[i - 1] == 1 else 33
+            frame[y:y + rows, 6:256] = np.array(paint) + through * frame[y:y + rows, 6:256]
+            y += rows + 3
+        for pin in pinned.find(frame):
+            assert pin.more or len(pin.bars) == len(lines), edge
 
 
 def test_the_box_over_white():
@@ -1765,3 +1828,38 @@ def test_says_once_who_a_done_quest_goes_to(make_game, monkeypatch):
     task.run(log.game)
     task.run(log.game)
     assert len(said) == 1 and "Mother Bear" in said[0][1]
+
+
+def test_a_bug_our_bees_beat_on_the_way_isnt_gone_for_at_once(make_game, clock):
+    """Live, Dec 31: a planter's spider counted, and minutes later we went for one in vain."""
+    title, pollen = "Polar Bear: Spider Pot-Pie", "Collect 1 Pollen from the Mushroom Field. 0/1"
+    w = Pinned(make_game, [(title, [(pollen, 0), ("Defeat 3 Spiders. 1/3", 0.33)])], [], log_config("polar_bear"))
+    game, reader = routes(w.game, "hive_to_spider", "hive_to_mushroom"), quests.QuestLogTask()
+    reader.run(game)
+    assert game.state.last("mob:spider") == 0 and BugRunTask()._due(game) == ["spider"]
+    first = game.state.clock()
+    clock.t += 600
+    w.pins[0][1][1] = ("Defeat 3 Spiders. 2/3", 0.67)
+    reader.run(game)
+    assert abs(game.state.last("mob:spider") - first) < 30 and not BugRunTask()._due(game)
+    # One that we beat ourselves counts from then.
+    beaten = game.state.clock()
+    game.state.mark("mob:spider", beaten)
+    w.pins[0][1][1] = ("Defeat 3 Spiders. 3/3", 0.99)
+    clock.t += 60
+    reader.run(game)
+    assert game.state.last("mob:spider") == beaten
+
+
+def test_the_balloon_is_cut_short_for_a_quests_bug(make_game):
+    game = make_game(log_config("polar_bear"))
+    routes(game, "hive_to_spider")
+    spider = questdata.Objective("kill", "spider")
+    game.quests = {"polar_bear": questdata.Quest("polar_bear", "spider pot-pie", [spider])}
+    quests.plan(game)
+    assert quests.waits_for_us(game)
+    for timer in "mob:spider", "mob:spider in spider":
+        game.state.mark(timer)
+    assert not quests.waits_for_us(game)
+    spider.done = True
+    assert quests.waits_for_us(game)            # to hand it in
