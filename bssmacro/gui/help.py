@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QDialog, QPlainTextEdit, QWidget
 
 from .. import checkup, report
 from ..installed import plain_dlls
-from ..updater import REPO
+from ..updater import DISCORD, REPO
 from . import theme as T
 from . import widgets as W
 
@@ -24,6 +24,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 ISSUES = f"https://github.com/{REPO}/issues/new"
+
+
+def join_discord() -> None:
+    QDesktopServices.openUrl(QUrl(DISCORD))
 
 
 class Mark(QWidget):
