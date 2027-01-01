@@ -633,7 +633,8 @@ class App:
         self.switch = QWidget()
         W.column(self.switch, W.label("Preset", "small"), self.switcher, gap=4)
         self.show_presets()
-        W.column(side, Brand(), 12, self.search, 14, self.nav, None, self.switch, 8,
+        discord = W.Button("Join our Discord", helping.join_discord, "ghost", "message-circle")
+        W.column(side, Brand(), 12, self.search, 14, self.nav, None, discord, 8, self.switch, 8,
                  W.row(None, self.version, None, self.saved, margins=(6, 6, 6, 4)),
                  margins=(12, 14, 12, 0))
         return side

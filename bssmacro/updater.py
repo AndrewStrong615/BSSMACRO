@@ -33,6 +33,8 @@ from .config import DATA_DIR, ROOT
 log = logging.getLogger(__name__)
 
 REPO = "AndrewStrong615/HONEYWISE"
+# Our own address for the Discord invite (docs/_redirects), so that a new invite also works in old copies.
+DISCORD = "https://honeywise.andrew-strong.workers.dev/discord"
 BRANCH = "main"
 INSTALL_FILE = DATA_DIR / "installed.json"
 

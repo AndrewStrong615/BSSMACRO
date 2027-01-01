@@ -351,6 +351,8 @@ class HelpPage(HubPage):
              W.Button("Check", lambda: helping.check_setup(app), "primary")),
             ("Report a problem", "Saves a file that you can send to somebody who can help.",
              W.Button("Make a report", lambda: helping.save_report(app))),
+            ("Our Discord", "News about the macro, your ideas, and other people who use it.",
+             W.Button("Join", helping.join_discord, tip="Join our Discord")),
             ("Updates", f"You have version {__version__}.",
              W.Button("Check for updates", app.check_updates)),
             ("First steps", "The questions from the first time you opened it.",

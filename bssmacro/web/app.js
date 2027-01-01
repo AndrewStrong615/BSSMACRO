@@ -47,7 +47,7 @@ function span(s) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 const clock = (t) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
-const hourName = (t) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric'});
+const hourName = (t) => new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric'}).replace(/\s/, '\u00a0');
 function dayName(t) {
   const day = (x) => new Date(x * 1000).setHours(0, 0, 0, 0);
   const days = Math.round((day(now()) - day(t)) / 864e5);

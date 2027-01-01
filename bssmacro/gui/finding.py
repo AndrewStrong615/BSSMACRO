@@ -165,7 +165,8 @@ def by_hand() -> list[Thing]:
                ("Field pictures from your own game", "photos shots footage screenshots storage")),
         *_hand("help", ("Check my setup", "test scale resolution broken not working stuck"),
                ("Updates", "check for updates version new"), ("Report a problem", "bug error help "
-               "make a report crash zip"), ("First steps", "setup tutorial guide start over "
+               "make a report crash zip"), ("Our Discord", "join community server chat news ideas"),
+               ("First steps", "setup tutorial guide start over "
                "questions go through them")),
         *_hand("log", ("Show only lines with…", "filter search"), ("Copy", "clipboard log")),
         *_hand("quests", ("Your quests now", "progress current")),

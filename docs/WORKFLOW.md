@@ -140,6 +140,11 @@ People who installed Honeywise Macro with the setup get **releases**, not every 
    the website, and every installed copy asks "Do you want to update?" each time it opens, until
    it's updated. (`packaging/try_update.ps1` tries that for real, from an older version to this one.)
 
+Publishing also posts the version in our Discord's #updates (the `announce` workflow, with
+`packaging/announce.py`). It needs the repository secret `DISCORD_UPDATES_WEBHOOK`: the address of a
+webhook for that channel. The invite is in `docs/_redirects`, behind `/discord` on our website, and
+the app and the page both use that: a new invite only has to be changed there.
+
 `packaging/` has the recipe, `docs/index.html` is the website (GitHub Pages, from `main`, `/docs`).
 Its planter planner works with the macro's own numbers: after changing planters, run
 `python packaging/page_data.py` (tests/test_page.py says when). The pictures of the game in it, the
