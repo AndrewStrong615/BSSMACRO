@@ -20,7 +20,7 @@ from ..training.triplog import TripLog, TripRecord
 from ..training.tuner import StyleTuner
 from .base import Task
 from .fixed import follower
-from .quests import GATHERED, QuestWatch, use_gumdrops
+from .quests import GATHERED, QuestWatch, use_gumdrops, waits_for_us
 from .stops import reachable
 from .system import convert_due, use_due_items
 
@@ -452,7 +452,8 @@ class GatherTask(Task):
             # With a quest to go on with, minutes under the balloon are only worth it now
             # and then, and not many: what's in it stays there. Live, Dec 28: ten of them,
             # with 13% of a quest left to do, and five more with one waiting to be handed in.
-            on_quest = trip.quests.helps or game.quest_field is not None
+            # Or with a bug of a quest back: on Dec 31 one waited 3.5 min for the balloon.
+            on_quest = trip.quests.helps or game.quest_field is not None or waits_for_us(game)
             game.convert(balloon=not on_quest
                          or game.control.now() - game.last_balloon >= BALLOON_EVERY,
                          longest=BALLOON_QUEST if on_quest else None)
