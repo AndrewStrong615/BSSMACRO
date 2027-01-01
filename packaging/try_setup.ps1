@@ -92,20 +92,29 @@ try {
   Stop-Process $first -Force
   $first.WaitForExit()
 
-  $p = Start-Process $exe -PassThru
+  # A fast machine shows it for a third of a second (0.64 s for all of opening, Jan 2027), which
+  # is over by the second look: then open it again.
   $seen = $false
   $honey = 0
-  foreach ($i in 1..400) {
-    $p.Refresh()
-    if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') {
-      $seen = $true
-      Picture 'opening'
-      $p.Refresh()          # still the picture, not the window after it
-      if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $honey = HoneyIn 'opening' }
-      # The window is there a moment before Windows has drawn it: then look again.
-      if ($honey -gt 500) { break }
-    } elseif ($p.MainWindowTitle) { break }
-    Start-Sleep -Milliseconds 10
+  foreach ($opening in 1..5) {
+    $p = Start-Process $exe -PassThru
+    foreach ($i in 1..400) {
+      $p.Refresh()
+      if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') {
+        $seen = $true
+        Picture 'opening'
+        $p.Refresh()          # still the picture, not the window after it
+        if ($p.MainWindowTitle -eq 'Honeywise Macro is opening') { $honey = HoneyIn 'opening' }
+        # The window is there a moment before Windows has drawn it: then look again.
+        if ($honey -gt 500) { break }
+      } elseif ($p.MainWindowTitle) { break }
+      Start-Sleep -Milliseconds 10
+    }
+    if ($honey -gt 500 -or $opening -eq 5) { break }
+    Write-Host "opening ${opening}: $honey honey pixels"
+    Opened | Out-Null
+    Stop-Process $p -Force
+    $p.WaitForExit()
   }
   Must 'a picture shows while it loads' $seen
   Write-Host "$honey honey pixels"
