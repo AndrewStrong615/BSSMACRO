@@ -20,6 +20,8 @@ FACE, CLOSE = 28, 238                   # a title's words are between these two
 LEAST, MOST = 16, 36                    # rows of a bar
 TWO_LINES = 26                          # with more rows than this it has two lines
 APART = 6                               # rows at most from one to the next
+HIGH = (20, 33)                         # with one line and with two, on andrew's screen
+GAP = range(2, 5)                       # and usually
 TITLE = 22                              # rows from the top of the title to the first bar
 EDGE = 3                                # rows of a bar above its words
 # The paint of each, less what's behind it, and how much of that shines through.
@@ -54,8 +56,27 @@ def _like(there: np.ndarray, behind: np.ndarray, paint: tuple[int, int, int],
     return (np.abs(there - np.float32(paint) - through * behind) <= OFF).all(axis=-1)
 
 
-def _bar(there: np.ndarray, behind: np.ndarray) -> np.ndarray:
-    return (_like(there, behind, *RED) | _like(there, behind, *GREEN)).mean(axis=-1)
+def _bar(there: np.ndarray, *behind: np.ndarray) -> float:
+    """How much of this row looks like a bar's, over any of these."""
+    return np.any([_like(there, one, *paint) for one in behind for paint in (RED, GREEN)],
+                  axis=0).mean(axis=-1)
+
+
+def _bottom(rows: np.ndarray, step: np.ndarray, top: int) -> int | None:
+    """Where the bar that begins at this row ends, or None if it isn't one.
+
+    What's behind it can change anywhere: in front of the hive, a neighbour's green one
+    begins behind the bars. Live, Dec 31: that edge passed for the first bar's bottom, or
+    hid where the second begins, so of a new quest only the first part was seen. So both
+    ends may match what's above it or what's below, and of several edges the bottom is the
+    one with the next bar after it, or else the one that makes it as high as a bar is.
+    """
+    count, above = len(rows), rows[top - 1]
+    ends = [t for t in range(top + LEAST, min(top + MOST + 1, count - GAP.stop))
+            if step[t] > SURE and _bar(rows[t - 3], above, rows[t]) > SURE
+            and _bar(rows[top + 2], above, rows[t]) > SURE]
+    return next((t for t in ends if any(step[t + gap] > SURE for gap in GAP)),
+                min(ends, key=lambda t: min(abs(t - top - high) for high in HIGH), default=None))
 
 
 def find(frame: np.ndarray) -> list[Pin]:
@@ -81,26 +102,29 @@ def find(frame: np.ndarray) -> list[Pin]:
     y = 0
     for gap in np.flatnonzero((title > SURE) & (ends > SURE)):
         top = next((int(t) for t in range(gap + 1, min(gap + APART, count - 3))
-                    if step[t] > SURE and _bar(rows[t + 2], rows[t - 1]) > SURE), None)
+                    if step[t] > SURE and (_bar(rows[t + 2], rows[t - 1]) > SURE
+                                           or _bottom(rows, step, t))), None)
         if gap < y or top is None:
             continue
         pin = Pin(top - TITLE + ROWS.start, top - 6 + ROWS.start)
         while top is not None:
-            bottom = next((t for t in range(top + LEAST, min(top + MOST + 1, count))
-                           if step[t] > SURE and _bar(rows[t - 3], rows[t]) > SURE), None)
+            bottom = _bottom(rows, step, top)
             if bottom is None:
                 pin.more = True
                 break
-            green = _like(rows[top + 1:top + 1 + EDGE], rows[top - 1], *GREEN)
+            green = _like(rows[top + 1:top + 1 + EDGE], rows[top - 1], *GREEN) \
+                | _like(rows[top + 1:top + 1 + EDGE], rows[bottom], *GREEN)
             pin.bars.append(Bar(top + ROWS.start, bottom + ROWS.start,
                                 float(np.median(green, axis=0).mean())))
             y, top = bottom, None
             for t in range(bottom + 1, min(bottom + APART, count - 3)):
                 alike = _bar(rows[t + 2], rows[t - 1]) if step[t] > PERHAPS else 0
-                if step[t] > SURE and alike > SURE:
+                if step[t] > SURE and (alike > SURE or _bottom(rows, step, t)):
                     top, pin.more = t, False
                     break
-                pin.more = pin.more or bool(alike > PERHAPS)
+                # A clear edge right where the next one would begin may be one too.
+                pin.more = pin.more or bool(alike > PERHAPS
+                                            or step[t] > SURE and t - bottom in GAP)
         out.append(pin)
     return out
 

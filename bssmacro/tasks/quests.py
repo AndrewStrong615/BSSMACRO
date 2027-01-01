@@ -93,6 +93,10 @@ class LogReader:
         # were ever pinned, and what was wrong with the box at the last look.
         self._partly: dict[tuple[str, str], list[int]] = {}
         self._pinned: set[str] = set()
+        # Whom we just talked to, and the quest of theirs that wasn't done yet, if any.
+        self.talked: dict[str, str] = {}
+        # When we last saw how many bugs they had, and how many: by (giver, quest, bug).
+        self.tally: tuple[float, dict[tuple[str, str, str], int]] = (0.0, {})
         self.doubt, self._looked = "", False
         self._wont_pin = 0
         # When the log may be opened again for a pinned quest, and how long after that.
@@ -161,6 +165,10 @@ class LogReader:
         if title not in self._bars:
             return None
         counts, nth, order = self._bars[title]
+        # As many bars as before may be others: live, Dec 31, only the first of a new quest's
+        # two had been seen, and when that part was done the other one passed for it.
+        if any(i not in order for i, ask in enumerate(quests[0].objectives) if not ask.done):
+            return False
         pins = pinned.find(game.grab())
         if [len(pin.bars) for pin in pins] != counts or pins[nth].more:
             return False
@@ -250,7 +258,9 @@ class LogReader:
             order = [left.pop(0) if i is None else i for i in order]
         if len(order) == len(asks):
             self._whole.add(title)
-        if title not in self._whole and any(
+        # Of a quest we just got nothing is done: a part that isn't there wasn't seen.
+        new = self.talked.get(quest.giver, quest.name) != quest.name
+        if not new and title not in self._whole and any(
                 not ask.done for i, ask in enumerate(asks) if i not in order) \
                 and self._partly.get(title) != order:
             self._partly[title] = order
@@ -260,7 +270,7 @@ class LogReader:
         if None in counts.values():
             return False
         for i, ask in enumerate(asks):
-            ask.done = i not in order
+            ask.done = i not in order and not new
             ask.count = counts.get(i)
         for i, text, part in zip(order, words, parts):
             asks[i].part = min(part, NEARLY)
@@ -694,6 +704,32 @@ def plan(game: "Game") -> None:
     game.quest_waits = waits
 
 
+def waits_for_us(game: "Game") -> bool:
+    """Whether a finished quest or a quest's bug waits for us to get away from the hive."""
+    from .bugs import BugRunTask
+    return any(quest.finished and quest.giver != OTHERS for quest in in_order(game, game.quests)) \
+        or any(f"mob:{mob}" in game.quest_timers for mob in BugRunTask()._due(game))
+
+
+def beaten_on_the_way(game: "Game") -> None:
+    """Bugs a quest counted since the last look though no bug run beat them: our bees did, in
+    our field or on the way to a planter. Live, Dec 31: twice we went for one that had only
+    just died. It counts from that last look, as it can't be back sooner. Only bugs with one
+    field: of the others we don't know which one it was."""
+    from .bugs import SPOTS
+    if game.quest_log is None:
+        return
+    since, had = game.quest_log.tally
+    has = {(quest.giver, quest.name, ask.what): int(ask.so_far.split("/")[0])
+           for quest in in_order(game, game.quests) for ask in quest.left("kill") if ask.so_far}
+    game.quest_log.tally = game.state.clock(), had | has
+    for key, count in has.items():
+        mob, fields = key[2], [spot.field for spot in SPOTS if key[2] in spot.mobs]
+        if count > had.get(key, count) and len(fields) == 1 and game.state.last(f"mob:{mob}") < since:
+            for timer in f"mob:{mob}", f"mob:{mob} in {fields[0]}":
+                game.state.mark(timer, since)
+
+
 def bugs_left(game: "Game") -> None:
     """Between two fields of a bug run: see in the log which bugs we still need."""
     have = [quest for quest in in_order(game, game.quests) if quest.left("kill")]
@@ -716,6 +752,7 @@ class QuestWatch:
     GLANCES = 5.0                               # s between two while it's pinned
     HIDDEN = 2                                  # glances that fail until we stand still for it
     MISSES = 3                                  # looks that find nothing until we give up
+    STILL = 20.0                                # s that a pollen bar may stand still until we read it
     IDLE = 30.0                                 # s between two looks at quests that want nothing here
     DRY, DRIPS = 120.0, 0.02                    # few tokens come: less than this of the quest in so long
 
@@ -726,6 +763,7 @@ class QuestWatch:
         self.helps = bool(self._quests())
         self.parts: list[tuple[float, str, float]] = []     # when we looked, for what, how far it was
         self.idle = self.IDLE
+        self.still, self.moved = self.STILL, (self.seen, -1.0)      # and when it last moved, to what
         self.next = self.seen + (self.GLANCES if self._in_the_box() else self.wait) \
             if self.helps and game.quest_log else self.seen + self.idle if self._elsewhere() \
             else float("inf")
@@ -794,6 +832,19 @@ class QuestWatch:
     def due(self) -> bool:
         return self.game.control.now() >= self.next
 
+    def _stuck(self, ask: questdata.Objective) -> bool:
+        """Whether a bar for pollen stands still while we gather: then it may well be another
+        part's, and only its words tell. andrew, Dec 31: "the macro still doesnt see the
+        quests when it finishes"; the box had shown one bar of two, and then the other."""
+        now, (at, part) = self.game.control.now(), self.moved
+        if ask.do != "collect" or ask.tokens or abs(ask.part - part) > 0.002:
+            self.still, self.moved = self.STILL, (now, ask.part)
+            return False
+        if now - at < self.still:
+            return False
+        self.still, self.moved = min(self.MOST, 2 * self.still), (now, part)
+        return True
+
     def _look_elsewhere(self, walking: bool) -> bool | None:
         """As :meth:`look`, for quests that want nothing here: their last bug can fall to
         our bees, or a part be done without our noticing. andrew, Dec 31: "there's like a
@@ -806,6 +857,7 @@ class QuestWatch:
             return False
         if walking:
             if g.quest_log.glance(g, quests):
+                beaten_on_the_way(g)
                 self.hidden, self.idle = 0, self.IDLE
                 return False
             self.hidden += 1
@@ -816,6 +868,7 @@ class QuestWatch:
             return None
         self.idle = self.IDLE if g.quest_log.recount(g, quests) else min(self.MOST, 2 * self.idle)
         self.next = g.control.now() + self.idle
+        beaten_on_the_way(g)
         plan(g)
         return any(quest.finished for quest in quests) or g.quest_field not in (None, self.field)
 
@@ -840,7 +893,7 @@ class QuestWatch:
             log.debug("%s: %s.", quests[0].name.capitalize(),
                       ", ".join(f"{ask.what} {ask.part:.0%} {ask.so_far}".rstrip() for ask in asks))
             self.next = self.seen + self.GLANCES
-            return False
+            return None if self._stuck(asks[0]) else False
         swinging = g.cfg.gather.use_dipper
         if swinging:
             g.inp.mouse_up()
@@ -921,9 +974,12 @@ class QuestLogTask(Task):
         for giver in givers:
             if game.state.last(f"quest:{giver}") > last_read:
                 self.reader.forget(giver)
+                if giver in before:
+                    self.reader.talked[giver] = "" if before[giver].finished else before[giver].name
         found = self._quick(game, givers)
         if found is None:
             found, self.all_read = self.reader.read(game, followed(game)), game.control.now()
+        self.reader.talked.clear()
         if found is None and game.quests and self.unread < KEEP:
             # Something may be in the way (live, Dec 26: a window we hadn't closed). It
             # still asks the same, but how many to feed we must have just read.
@@ -963,6 +1019,7 @@ class QuestLogTask(Task):
                     and game.state.last(f"quest:{giver}") > last_read:
                 game.stats.add("quests finished")
                 self._count(game, giver)
+        beaten_on_the_way(game)
         plan(game)
 
     def _quick(self, game: "Game", givers: list[str]) -> dict[str, Quest] | None:

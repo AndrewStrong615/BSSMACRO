@@ -925,9 +925,12 @@ class App:
 
     def _on_engine_status(self, text: str) -> None:
         if text == "Stopped":
-            self.calls.ask.emit(self._stopped)
+            which = self.engine
+            self.calls.ask.emit(lambda: self._stopped(which))
 
-    def _stopped(self) -> None:
+    def _stopped(self, which: Engine | None) -> None:
+        if which is not self.engine:        # it plays again already: stay the small bar
+            return
         self.compact(False)
         better = getattr(getattr(self.engine, "game", None), "better_walkspeed", None)
         now = self.cfg.character.walkspeed
