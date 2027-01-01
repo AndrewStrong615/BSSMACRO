@@ -456,8 +456,7 @@ function enter(wrong = '') {              // type in the passcode
     if (code === CODE) location.reload(); else location.hash = code;
   };
   message('Watch your macro', h('form', {id: 'enter', onsubmit: go}, h('label', {for: 'code'}, 'Passcode'), h('div', {}, box, h('button', {class: 'main'}, 'Watch')), said),
-    'You find the passcode in Honeywise Macro on your PC, under Settings, Live tracker. Switch on “Watch from any device” there first. Or point your phone’s camera at the QR code beside it.',
-    h('a', {class: 'button', href: '#demo'}, 'See an example'));
+    'You find the passcode in Honeywise Macro on your PC, under Settings, Live tracker. Switch on “Watch from any device” there first. Or point your phone’s camera at the QR code beside it.');
   box.focus();
 }
 
