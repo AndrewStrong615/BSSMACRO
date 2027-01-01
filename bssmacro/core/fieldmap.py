@@ -113,6 +113,7 @@ class FieldMap:
         self.view = None                    # the last look's ground, as it was on screen
         self._safe: np.ndarray | None = None
         self._field: np.ndarray | None = None
+        self._middles: tuple = -1, None     # ``lies`` of the look with that number: it takes 4 ms
 
     # ------------------------------------------------------------ squares
     @staticmethod
@@ -763,6 +764,17 @@ class FieldMap:
         row, col = (i + 1 for i in self.cell(x, z))
         rows, cols = (slice(max(0, i - self.margin), i + self.margin + 1) for i in (row, col))
         return bool(out[rows, cols].any())
+
+    def unseen(self, x: float, z: float) -> bool:
+        """Whether (x, z) is well inside our field by the field's edges and size, but no
+        look has shown the ground there. Tokens show beside the hotbar, where the ground
+        isn't read, and passed for tokens off the field."""
+        if self.votes[self.cell(x, z)] != 0.0:
+            return False
+        if self._middles[0] != self.looks:
+            self._middles = self.looks, self.lies()
+        return all(at is not None and abs(p - at) <= side / 2 - self.margin * CELL
+                   for p, at, side in zip((x, z), self._middles[1], self.size))
 
     def nearest_flower(self, x: float, z: float) -> tuple[float, float]:
         """The nearest spot of our field, right up to its edge."""

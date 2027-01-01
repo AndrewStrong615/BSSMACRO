@@ -284,6 +284,9 @@ class TokenMemory:
                         # 1 of 3, after three in 1 of 7. Half of all we went for was long gone
     WORTH_A_LOOK = frozenset(("token link", "target practice"))     # except in these: they come first (andrew),
                         # and one that's there after all brings more than the walk costs
+    PLAIN = 0.75        # confidence from which one look is enough to go for a link, which is gone after 4 s:
+                        # of 23 such finds in 1024 pictures (Dec 21-22) 16 were links, 5 other tokens and 2
+                        # bees; below it 2 in 3 were bees and signs
     DUD_SECONDS = 45.0  # walked over it and it's still there: not a token
     GONE = 2            # looks in a row without the one we picked up, and we have it: what shows there
                         # later has just fallen there. It passed for the old one, and then for a dud, and
@@ -362,6 +365,12 @@ class TokenMemory:
         if not isinstance(s, Spot) or s.kind in self.WORTH_A_LOOK:      # what flies counts its own looks
             return 1.0
         return self.SURE ** s.misses
+
+    def enough(self, s: Spot) -> bool:
+        """Have we seen it often enough to go for it? A third of what the finder
+        reports isn't in the same spot a look later, however sure it was: a bee
+        flying by (stump film, Dec 21). Turning for those cost us real tokens."""
+        return s.hits >= 2 or s.kind == "token link" and s.conf >= self.PLAIN
 
     def touched(self, x: float, z: float, now: float,
                 was: tuple[float, float] | None = None) -> list[Spot]:
@@ -1720,7 +1729,7 @@ class Roamer:
             tx, ty = vision.flat_point(t.x, t.y, (h, w))
             x, z = px + (tx - ax) * per_px, pz + (ay - ty) * per_px / v["vscale"]
             sx, sz = self.map.nearest_safe(x, z)
-            if math.hypot(sx - x, sz - z) > 3.5:
+            if math.hypot(sx - x, sz - z) > 3.5 and not self.map.unseen(x, z):
                 self.trip.skipped["off the field"] += 1
                 continue
             placed.append((x, z, t))
@@ -1738,7 +1747,7 @@ class Roamer:
                                          or all(math.dist((s.x, s.z), p[1:]) > self.memory.SAME for p in f.seen)]
         self.memory.look(placed, self.now(), in_view, taken)
         for s in self.memory.spots:
-            if not s.counted and s.hits >= 2:
+            if not s.counted and self.memory.enough(s):
                 if self.memory.count(s):
                     self.trip.seen[s.kind] += 1
                 if s.kind == "inflate balloons":
@@ -1882,8 +1891,12 @@ class Roamer:
         if prio < self.prio.get(s.kind, 0) and s.entry is not None and id(s.entry) not in self.passed:
             self.passed.add(id(s.entry))
             self.trip.skipped[f"{s.kind} adds little"] += 1
-        return self.tours.worth(prio) * conf / (1 + s.tries) \
-            * self._shade(s.x, s.z) * self.memory.sure(s)
+        # A link takes what lies all over the field, so it's worth as much away from the
+        # balloons. Counted like the rest, a bloom by three of them came before it, and by
+        # the time we'd had that the link was gone (three in ten of those missed, simulator).
+        shade = 1 + self.UNDER * self.by_balloons * self.MANY if s.kind in self.memory.WORTH_A_LOOK \
+            else self._shade(s.x, s.z)
+        return self.tours.worth(prio) * conf / (1 + s.tries) * shade * self.memory.sure(s)
 
     def put_sprinkler(self) -> None:
         """Put one down here. A saturator from before is gone from its place then, so
@@ -1981,13 +1994,11 @@ class Roamer:
             # Every token counts (andrew, Dec 21), so min_priority doesn't
             # apply here: cheap ones just come last.
             d = math.hypot(s.x - here[0], s.z - here[1])
-            # A third of what the finder reports isn't in the same spot a look
-            # later, however sure it was: a bee flying by (stump film, Dec 21).
-            # Turning for those cost us real tokens.
-            if d > reach or s.tries >= 3 or s.hits < 2 or self._is_dim(s.x, s.z):
+            if d > reach or s.tries >= 3 or not self.memory.enough(s) or self._is_dim(s.x, s.z):
                 continue
             # By the edge we get no nearer than this: we went to and fro before it.
-            if math.dist(self.map.nearest_safe(s.x, s.z), (s.x, s.z)) > self.memory.TOUCH:
+            if math.dist(self.map.nearest_safe(s.x, s.z), (s.x, s.z)) > self.memory.TOUCH \
+                    and not self.map.unseen(s.x, s.z):
                 continue
             left = fades_in(s, now) + self.FADE_SLACK
             if walk(here, (s.x, s.z)) - self.memory.TOUCH > speed * left:
