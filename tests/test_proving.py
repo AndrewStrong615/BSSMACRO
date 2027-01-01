@@ -479,3 +479,17 @@ def test_stops_ends_with_an_error_only_when_one_went_wrong(monkeypatch, came, co
 
     monkeypatch.setattr(rounds, "play_stops", lambda *a, **k: {"wealth clock": "used", "robo pass": came})
     assert main(["stops", "wealth clock", "robo pass"]) == code
+
+
+def test_a_broken_download_of_a_recording_is_tried_again(monkeypatch):
+    went = [subprocess.CalledProcessError(128, "git"), b"the log"]
+
+    def git(*args):
+        came = went.pop(0)
+        if isinstance(came, Exception):
+            raise came
+        return came
+
+    monkeypatch.setattr(cases, "_git", git)
+    monkeypatch.setattr(cases.time, "sleep", lambda s: None)
+    assert cases.text("runs/cmpA.log") == "the log"
