@@ -175,8 +175,10 @@ HIVE_DROPS = {"blue": BLUE_DROPS, "red": RED_DROPS, "mixed": MIXED_DROPS}
 
 # What the finder takes those for, by weight (the same films).
 FLASHES = {"generic": 54, "honey": 31, "treat": 5, "target practice": 4, "bomb": 4, "focus": 4, "red boost": 3,
-           "haste": 2, "melody": 2}
-BLUE_FLASHES = {"generic": 30, "honey": 25, "blue boost": 8, "bomb": 6, "treat": 2, "focus": 2, "inspire": 1}
+           "haste": 2, "melody": 2,
+           "token link": 0.5}           # bees from the side, signs: 13 in 1024 pictures (Dec 21-22)
+BLUE_FLASHES = {"generic": 30, "honey": 25, "blue boost": 8, "bomb": 6, "treat": 2, "focus": 2, "inspire": 1,
+                "token link": 0.5}
 
 
 @dataclass
@@ -574,7 +576,7 @@ class PretendField(TokenDetector):
                 d.seen = True
                 d.reach = d.reach or math.hypot(dx, dz) <= reach
                 out.append(Token(int(sx), int(sy), 8, "generic" if d.kind == "other" else d.kind,
-                                 rng.uniform(0.5, 0.95)))
+                                 self._sureness(d.kind)))
         for x, z, kind, until in self.flashes:
             sx, sy = self._on_screen((x - self.x) / scale + 0.5 * W, ANCHOR[1] * H - (z - self.z) / scale)
             if until > self.t and 0.03 * W < sx < 0.97 * W and 0.12 * H < sy < 0.9 * H \
@@ -599,6 +601,12 @@ class PretendField(TokenDetector):
         if not self.roaming:            # the roaming walk looks while it walks (PretendLooker)
             self.sleep(world.look_seconds)
         return out
+
+    def _sureness(self, kind: str) -> float:
+        """The finder's confidence in a real token. Links are the plainest: on film 3 in 4 get 0.75
+        and more, so they do in the worlds made after the films."""
+        sure = self.rng.uniform(0.5, 0.95)
+        return 0.5 + 0.49 * math.sqrt((sure - 0.5) / 0.45) if kind == "token link" and self.world.flashes else sure
 
     # ---------------------------------------------------------- scoring
     def finish(self) -> Score:

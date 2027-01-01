@@ -1669,3 +1669,52 @@ def test_a_token_out_of_reach_past_the_edge_is_left():
     inside = _lying(r, "honey", edge - 32.0, 0.0)
     r._plan()
     assert r.goal is inside and not past.tries
+
+
+def test_one_plain_look_is_enough_for_a_link():
+    # It lies there for 4 seconds, and the second look came half a second after the first on
+    # average; now and then not at all (simulator, Jan 1).
+    r = _planner()
+    link, honey = _lying(r, "token link", 16.0, 0.0), _lying(r, "honey", -16.0, 0.0)
+    link.hits, link.conf = 1, 0.6                   # most of what looks a bit like one is a bee
+    r._plan()
+    assert r.goal is honey
+    link.conf = 0.8
+    r._plan()
+    assert r.goal is link
+    link.kind = "focus"                             # of other kinds too many are gone a look later
+    r._plan()
+    assert r.goal is honey
+
+
+def test_a_link_comes_before_a_bloom_among_the_balloons():
+    r = _planner(field="pine tree")
+    r.balloons = [(-16.0, 0.0, 10.0)] * 3
+    boost, link = _lying(r, "blue boost", -14.0, 0.0), _lying(r, "token link", 24.0, 0.0)
+    assert r._shade(boost.x, boost.z) > 2 * r._shade(link.x, link.z)
+    r._plan()
+    assert r.goal is link
+    r.memory.spots.remove(link)
+    honey = _lying(r, "honey", 12.0, 0.0)
+    r._plan()
+    assert r.goal is boost and honey in r.memory.spots      # the rest still go by the balloons
+
+
+def test_a_token_where_the_map_is_still_blank_is_gone_for(monkeypatch):
+    # Beside the hotbar tokens show, but the ground isn't read: by its edges that's still our field.
+    r = _planner(field="pine tree")
+    x = next(x for x in range(0, 120) if math.dist(r.map.nearest_safe(float(x), 0.0), (x, 0.0)) > 3.0) + 6.0
+    r.map.votes[:, r.map.cell(x - 6.0, 0.0)[1]:] = 0.0
+    link = _lying(r, "token link", x, 0.0)
+    r._flowers = lambda here: []
+    r._plan()
+    assert r.goal is not link                       # we can't say how far the field goes
+    monkeypatch.setattr(r.map, "lies", lambda: (x - 40.0, 0.0))
+    r.map.looks += 1
+    r._plan()
+    assert r.goal is link
+    assert all(r.map.is_safe(*p) for p in r.path)   # and no step where we haven't seen flowers
+    r.map.votes[r.map.cell(x, 0.0)] = -1.0          # seen, and it's none of the field
+    r.goal, r.path = None, []
+    r._plan()
+    assert r.goal is not link
