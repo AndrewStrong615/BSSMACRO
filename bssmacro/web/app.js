@@ -445,10 +445,20 @@ function listen() {
   setTimeout(() => line === ws && draw(), PATIENCE + 100);
 }
 const pretty = (code) => `${code.slice(0, 4)}-${code.slice(4)}`;
+function dashed(box, e) {                 // puts in the - by itself, and leaves the cursor where it was
+  const typed = box.value.split('#').pop().replace(/[^0-9a-z]/gi, '').slice(0, 8);      // also of a whole link
+  const before = box.value.slice(0, box.selectionStart).split('#').pop().replace(/[^0-9a-z]/gi, '').length;
+  const from = (e.inputType || '').startsWith('delete') ? 5 : 4;    // or it could never be rubbed out
+  const text = typed.length >= from ? pretty(typed) : typed;
+  if (text === box.value) return;
+  box.value = text;
+  const at = Math.min(text.length, before + (before >= from ? 1 : 0));
+  box.setSelectionRange(at, at);
+}
 function enter(wrong = '') {              // type in the passcode
   $('state').hidden = true;
   const said = h('p', {id: 'wrong', role: 'alert'}, wrong);
-  const box = h('input', {id: 'code', name: 'code', placeholder: 'K7QM-4X2P', 'aria-describedby': 'wrong', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', maxlength: 20});
+  const box = h('input', {id: 'code', name: 'code', placeholder: 'K7QM-4X2P', 'aria-describedby': 'wrong', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', oninput: (e) => dashed(box, e)});
   const go = (e) => {
     e.preventDefault();
     const code = plain(box.value);
@@ -456,8 +466,7 @@ function enter(wrong = '') {              // type in the passcode
     if (code === CODE) location.reload(); else location.hash = code;
   };
   message('Watch your macro', h('form', {id: 'enter', onsubmit: go}, h('label', {for: 'code'}, 'Passcode'), h('div', {}, box, h('button', {class: 'main'}, 'Watch')), said),
-    'You find the passcode in Honeywise Macro on your PC, under Settings, Live tracker. Switch on “Watch from any device” there first. Or point your phone’s camera at the QR code beside it.',
-    h('a', {class: 'button', href: '#demo'}, 'See an example'));
+    'You find the passcode in Honeywise Macro on your PC, under Settings, Live tracker. Switch on “Watch from any device” there first. Or point your phone’s camera at the QR code beside it.');
   box.focus();
 }
 

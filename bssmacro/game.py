@@ -293,7 +293,8 @@ class Game:
     def backpack(self) -> int | None:
         """Backpack fill 0-100, or None if the pollen meter can't be read."""
         pct = vision.backpack_percent(self.grab(), self.cfg.capture.backpack_offset)
-        self.stats.backpack = pct
+        if pct is not None:
+            self.stats.backpack = pct
         return pct
 
     def disconnected(self) -> bool:
@@ -1109,7 +1110,8 @@ class Game:
             frame = self.grab()
             self.field_boost.at_hive(frame)
             pct = vision.backpack_percent(frame, self.cfg.capture.backpack_offset)
-            self.stats.backpack = pct
+            if pct is not None:
+                self.stats.backpack = pct
             now_counter = vision.pollen_counter(frame)
             moving = vision.counter_changed(counter, now_counter)
             counter = now_counter

@@ -2,6 +2,14 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.7
+
+**Fixed**
+- **The live tracker and the window show how full your backpack is while you gather.** They only looked at it at the hive, so during a trip the percentage was missing or stood still. Now it's read every few seconds, and when something covers the bar for a moment the last number stays. The bar's color gives steps of 5%, so a nearly empty backpack shows 0%.
+
+**Changed**
+- The tracker's page puts the - into the passcode by itself while you type, and no longer offers an example.
+
 ## 0.5.6
 
 **Fixed**
