@@ -643,6 +643,45 @@ def test_running_shrinks_to_a_bar_that_leaves_the_keyboard_alone(app):
     assert app.btn_start.isVisible()
 
 
+def test_it_shrinks_with_the_live_tracker_on(app, make_game, tmp_path, monkeypatch):
+    """andrew, Dec 31: the tracker's sender lacked what Start calls on it. The macro played,
+    but the window stayed. So the real engine and sender here."""
+    from bssmacro.engine import Engine
+    from bssmacro.watch import Keys, Sender
+
+    def engine(cfg):
+        def factory(cfg, control):
+            game = make_game(cfg)
+            game.control = game.mover.control = control
+            game.focus_roblox = lambda: False       # waits for Roblox
+            return game
+        eng = Engine(cfg, game_factory=factory)
+        eng.sender = Sender("https://example.com", None, keys=Keys(tmp_path / "watch.json"))
+        return eng
+
+    monkeypatch.setattr(gui, "Engine", engine)
+    app.engine = None
+    app.start()
+    try:
+        assert app.engine.running and app.minibar.isVisible() and not app.window.isVisible()
+        app.pause()
+        assert app.minibar.task.text() == "Paused"
+    finally:
+        app.stop()
+    assert app.window.isVisible() and not app.minibar.isVisible()
+
+
+def test_stop_and_start_at_once_stays_small(app):
+    app.start()
+    old = app.engine
+    app._on_engine_status("Stopped")        # said while Start was already pressed again
+    app.stop()
+    app.start()
+    assert app.engine is not old
+    QTest.qWait(20)
+    assert app.minibar.isVisible() and not app.window.isVisible()
+
+
 def test_themes(app):
     for name in ("light", "dark"):
         app._other_theme()
@@ -1181,12 +1220,12 @@ def test_a_better_walk_speed_is_asked_about_once(app, monkeypatch):
     app.start()
     app.engine.game.better_walkspeed = 33.35
     app.show("hive")
-    app._stopped()
-    app._stopped()
+    app._stopped(app.engine)
+    app._stopped(app.engine)
     assert asked == ["Is your walk speed 33.35?"] and app.cfg.character.walkspeed == 28.0
     app.told.clear()
     answer[0] = True
-    app._stopped()
+    app._stopped(app.engine)
     assert app.cfg.character.walkspeed == 33.35 and app.current == "hive"
     assert app.commit() and Config.load(app.preset).character.walkspeed == 33.35
 

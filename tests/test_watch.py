@@ -143,6 +143,14 @@ def test_it_sends_what_the_page_shows_and_rests(site, view, keys, start):
     assert not site.pictures() and not sender.problem
 
 
+def test_start_pause_and_stop_are_sent_at_once(site, view, keys, start):
+    sender = start(watch.Sender("https://example.com", view, keys=keys))
+    soon(lambda: sender.sent)
+    view.engine.control.paused = True
+    sender.wake()
+    soon(lambda: [doc["state"] for doc in site.numbers()] == ["running", "paused"])
+
+
 def test_the_picture_goes_only_while_somebody_looks_and_only_once(site, view, keys, start, monkeypatch):
     monkeypatch.setattr(watch, "WATCHED", 0.02)
     view.engine.game.newest = 5.0, np.zeros((1529, 2560, 3), np.uint8)
