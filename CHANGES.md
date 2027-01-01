@@ -2,6 +2,12 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.6
+
+**Fixed**
+- **The window shrinks to the small bar again when you press Start.** With **Watch from any device** switched on under Settings > Live tracker, the big window stayed open over the game while the macro played (since 0.5.4). The tracker's page now also shows it at once when you start, pause or stop.
+- Pressing Stop and Start right after each other no longer brings the big window back while it plays.
+
 ## 0.5.5
 
 **New**

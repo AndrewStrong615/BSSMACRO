@@ -174,7 +174,7 @@ class Sender:
         self.watched = False
         self._pictured = 0.0            # when the last picture sent was taken
         self._wake = threading.Event()
-        self._closed = self._forget = False
+        self._closed = self._forget = self._news = False
 
     @classmethod
     def for_settings(cls, settings, view) -> Sender | None:
@@ -190,6 +190,10 @@ class Sender:
             cls._shared = cls(site, view, settings.remote_picture)
             threading.Thread(target=cls._shared.run, name="watch", daemon=True).start()
         return cls._shared
+
+    def wake(self) -> None:
+        """The macro started, paused or stopped: say so now, not at the next turn."""
+        self._news = True
 
     def close(self, forget: bool = False) -> None:
         """Stop sending; with ``forget`` the website also throws away what it has."""
@@ -245,7 +249,8 @@ class Sender:
                         self._new_code()
                     return
                 now = time.monotonic()
-                if now >= due:
+                if self._news or now >= due:
+                    self._news = False
                     line.settimeout(20)
                     self.send(line)
                     self.problem, self.sent = "", time.time()
