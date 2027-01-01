@@ -9,6 +9,7 @@ import pytest
 
 import bssmacro.history as history
 from bssmacro.history import History, HoneyTrack, Recorder
+from tests.conftest import blank_frame, draw_backpack
 
 START = time.mktime((2026, 12, 26, 14, 0, 0, 0, 0, -1))
 
@@ -68,6 +69,24 @@ def test_an_hour_knows_where_the_time_and_the_honey_went(run):
     assert sum(hour["honey"]) == run.rec.earned == 50_000
     assert hour["did"][:6] == "ogghh " or hour["did"][1:3] == "gg"
     assert hour["bag"][3] == 80
+
+
+def test_the_backpack_is_followed_in_the_field(run):
+    """Until Dec 31 only the hive's own looks counted: nothing on the tracker during a trip."""
+    def see(frame):
+        run.clock.t += history.LOOK_EVERY
+        run.game.newest = run.clock.t, frame
+        run.rec.tick(1.0)
+        return run.game.stats.backpack
+
+    run.game.stats.current_task = "Gathering in pine tree (AI smart)"
+    assert run.game.stats.backpack is None
+    assert see(draw_backpack(blank_frame(), 40)) == 40
+    assert see(blank_frame(value=120)) == 40            # something covers it for a moment
+    run.game.screen.grab = lambda *a, **k: blank_frame(value=120)
+    assert run.game.backpack() is None and run.game.stats.backpack == 40
+    assert see(draw_backpack(blank_frame(), 60)) == 60
+    assert 40 in run.past.dump()[-1]["bag"]
 
 
 def test_buffs_are_kept_as_a_level_a_minute(run):
