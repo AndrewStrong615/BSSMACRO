@@ -28,6 +28,7 @@ EDGE = 3                                # rows of a bar above its words
 PALE, RED, GREEN = ((152, 152, 153), 0.4), ((140, 66, 53), 0.4), ((119, 199, 82), 0.12)
 OFF, STEP = 26, 6                       # as far off as the paint may be; a change from row to row
 SURE, PERHAPS = 0.65, 0.4               # parts of a row
+HALF = 0.5                              # of a title's last row, if a whole bar is right under it
 WHITE = 242                             # from here the pale title can't be told from it
 
 
@@ -100,10 +101,16 @@ def find(frame: np.ndarray) -> list[Pin]:
                 | (rows[1:].min(axis=-1) >= WHITE)).mean(axis=-1)
     out: list[Pin] = []
     y = 0
-    for gap in np.flatnonzero((title > SURE) & (ends > SURE)):
+    for gap in np.flatnonzero((title > HALF) & (ends > SURE)):
+        # Live, Dec 31: with a name in big letters, or the sky's edge, behind the title only
+        # 55% of its last row looked pale, and the log was opened 20 times. Then a whole bar
+        # has to follow, just where one would.
+        clear = title[gap] > SURE
         top = next((int(t) for t in range(gap + 1, min(gap + APART, count - 3))
-                    if step[t] > SURE and (_bar(rows[t + 2], rows[t - 1]) > SURE
-                                           or _bottom(rows, step, t))), None)
+                    if step[t] > SURE
+                    and (_bar(rows[t + 2], rows[t - 1]) > SURE or _bottom(rows, step, t) if clear
+                         else t - gap in GAP and _bar(rows[t + 2], rows[t - 1]) > SURE
+                         and _bottom(rows, step, t))), None)
         if gap < y or top is None:
             continue
         pin = Pin(top - TITLE + ROWS.start, top - 6 + ROWS.start)

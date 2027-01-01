@@ -1,18 +1,22 @@
 """Bug runs and Mondo Chick: whom to fight where, and when it's over."""
 
 import time
+from pathlib import Path
 
+import cv2
+import numpy as np
 import pytest
 
 from bssmacro import constants
 from bssmacro.config import BUG_FIELDS, Config
-from bssmacro.core import mobs, pictures
+from bssmacro.core import bugtimer, mobs, pictures
 from bssmacro.proving import rounds
 from bssmacro.scheduler import Scheduler
 from bssmacro.tasks import bosses, bugs
 
 from .window import H, W, Window
 
+DATA = Path(__file__).parent / "data"
 MOBS = ("spider", "ladybug", "rhino beetle", "mantis", "werewolf", "scorpion")
 
 
@@ -231,6 +235,80 @@ def test_a_quests_bug_we_didnt_beat_is_tried_again_soon(meadow, clock, mob, went
         assert set(w.places) == fields and not task.due(game)
         clock.t += bugs.BugRunTask.MISSED_AGAIN + 1
         assert not task.due(game)
+
+
+def sign(name):
+    """A game window with the sign of a bug that isn't back, from andrew's pictures of Dec 31."""
+    frame = np.full((1529, 2560, 3), (20, 90, 20), np.uint8)
+    look = cv2.imread(str(DATA / f"bug_sign_{name}.png"))[..., ::-1]
+    frame[490:490 + look.shape[0], 1160:1160 + look.shape[1]] = look
+    return frame
+
+
+@pytest.mark.parametrize("name", ["spider", "ladybug"])
+def test_the_sign_where_a_bug_comes_back_is_all_thats_read(name):
+    sheet = bugtimer.blocks(sign(name))
+    assert sheet.shape[0] < 60 and sheet.shape[1] < 160
+    rows = (sheet[..., 0] < 120).any(axis=1)            # two lines, and nothing else
+    assert (np.diff(rows.astype(int)) == 1).sum() == 2
+    assert bugtimer.blocks(np.full((1529, 2560, 3), (20, 90, 20), np.uint8)) is None
+
+
+@pytest.mark.parametrize("text,mob,left", [
+    ("Spider:\n1:42", "spider", 102), ("Spider: 1:42", "spider", 102), ("Spicler:\n1.42", "spider", 102),
+    ("Ladybug:\n25s", "ladybug", 25), ("Rhino Beetle:\n4:05", "rhino beetle", 245),
+    ("Ladybug:\n25s\nRhino Beetle:\n4:05", "rhino beetle", 245),
+    ("Ladybug:\n25s", "spider", None), ("Pesticide Planter (8.0%)\n0 / 250", "spider", None),
+    ("Spider:", "spider", None), ("", "spider", None)])
+def test_what_the_sign_says(text, mob, left):
+    assert bugtimer.seconds(text, mob) == left
+
+
+def test_back_when_the_sign_says(meadow, clock, monkeypatch):
+    """andrew's picture, Dec 31: in the Spider cave it said 1:42, and we came back after 5 min."""
+    w, task = meadow(), bugs.BugRunTask()
+    game, w.absent = w.game, {"spider"}
+    game.quests, game.quest_timers, game.quest_field = {}, {"mob:spider"}, "sunflower"
+    monkeypatch.setattr(bugtimer, "blocks", lambda frame: frame)
+    game.read_text = lambda *a, **k: "Spider:\n1:42"
+    task.run(game)
+    assert w.places == ["spider"] and not task.due(game)        # no second look: it isn't there
+    clock.t += 85
+    assert not task.due(game)
+    clock.t += 17
+    assert task.due(game)
+
+
+def test_waits_there_for_a_bug_thats_almost_back(meadow, monkeypatch):
+    """... and over the ladybugs in Strawberry 25 s."""
+    w, task = meadow(), bugs.BugRunTask()
+    game, w.absent = w.game, {"strawberry"}
+    game.cfg.collect.bug_skip = ["ladybug in mushroom", "ladybug in clover"]
+    game.quests, game.quest_timers, game.quest_field = {}, {"mob:ladybug"}, "sunflower"
+    monkeypatch.setattr(bugtimer, "blocks", lambda frame: frame)
+
+    def read(*_a, **_k):
+        w.arrived, w.absent = game.control.now() + 25, set()    # then it's there
+        return "Ladybug:\n25s"
+    game.read_text, paint = read, w.paint
+    w.paint = lambda frame: None if w.arrived and game.control.now() < w.arrived else paint(frame)
+    task.run(game)
+    assert w.trips == ["hive_to_strawberry"] and game.stats.counters["killed ladybug"] == 1
+    assert not task.signs and not task.due(game)
+
+
+def test_a_bug_that_stays_away_is_looked_for_less_and_less(meadow, clock):
+    """andrew's log, Dec 31: six times to the werewolf in half an hour, for nothing."""
+    w, task = meadow(), bugs.BugRunTask()
+    game, w.absent = w.game, {"pumpkin"}
+    game.quests, game.quest_timers, game.quest_field = {}, {"mob:werewolf"}, "pine tree"
+    came, begin = [], clock.t
+    while clock.t - begin < 3600:
+        if task.due(game):
+            came.append((clock.t - begin) / 60)
+            task.run(game)
+        clock.t += 10
+    assert [round(b - a) for a, b in zip(came, came[1:])] == [5, 10, 20, 20]
 
 
 def test_only_the_field_where_the_quests_bug_was_not_is_tried_again(meadow, clock):

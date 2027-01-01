@@ -9,7 +9,7 @@ from PIL import Image
 
 from bssmacro import menus, questdata
 from bssmacro.config import Config
-from bssmacro.core import ocr, pinned
+from bssmacro.core import bugtimer, ocr, pinned
 from bssmacro.tasks.quests import LogReader
 
 pytestmark = pytest.mark.skipif(not ocr.available(), reason="needs Windows")
@@ -95,6 +95,14 @@ def digit(which: int) -> np.ndarray:
     left, right = ((218, 226), (226, 241), (241, 256), (256, 271))[which]
     share = np.clip((look[184:212, left:right].min(axis=-1) - 27) / 220, 0, 1)[..., None]
     return (share * 255 + (1 - share) * np.array(menus.NUMBER)).astype(np.uint8)
+
+
+@pytest.mark.parametrize("mob,left", [("spider", 102), ("ladybug", 25)])
+def test_when_a_bug_is_back_is_read(mob, left):
+    look = np.array(Image.open(DATA / f"bug_sign_{mob}.png").convert("RGB"))
+    frame = np.full((1529, 2560, 3), (20, 90, 20), np.uint8)
+    frame[490:490 + look.shape[0], 1160:1160 + look.shape[1]] = look
+    assert bugtimer.seconds(Game.read_text(bugtimer.blocks(frame)), mob) == left
 
 
 @pytest.mark.parametrize("digits,number", [((), 1), ((0, 2), 10), ((1, 2), 70), ((3,), 9), ((0,), 1),

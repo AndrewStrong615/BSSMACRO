@@ -79,11 +79,27 @@ QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
                "riley": "quest_riley_bee", "honey": "quest_honey_bee"}
 
 
-# The only place where we differ from Natro, and how many of the path's last steps
+# One of two places where we differ from Natro, and how many of the path's last steps
 # we leave out. The whole path missed the honey dispenser 5 times of 5 on Dec 24. The
 # one try filmed had its prompt up after the walk left, and Natro's two steps back
 # then walked off its pad. andrew agreed to leave those out.
 LEFT_OUT = {"dispenser_honey dispenser": 2}
+# The other: with hive 3 Natro ends a walk home without "d 35". Live (Dec 31), 4 of 31 such
+# walks ended left of the hive and missed it, 0 of 71 to other hives. andrew agreed to end
+# it like those.
+HIVE_3 = {"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}]}
+
+
+def same_for_hive_3(steps: list) -> list:
+    """A walk home whose end is the same for every hive."""
+    out = []
+    for step in steps:
+        if HIVE_3.items() <= step.items():
+            out += step["else"]
+        else:
+            out.append({k: same_for_hive_3(v) if k in ("then", "else") else v
+                        for k, v in step.items()})
+    return out
 
 
 class PortError(Exception):
@@ -498,6 +514,9 @@ def main(src_dir: str, out_dir: str) -> int:
             if left_out := LEFT_OUT.get(rname):
                 steps = steps[:-left_out]
                 header += f"# Natro's last {left_out} steps are left out: see LEFT_OUT there.\n"
+            if "_to_hive" in rname and (same := same_for_hive_3(steps)) != steps:
+                steps = same
+                header += "# Hive 3 ends like the others, not as in Natro: see HIVE_3 there.\n"
             start = "field" if prefix == "wf" else "hive"
             doc = {"name": rname, "units": "tiles", "start": start, "steps": steps}
             target = out / (rname.replace(" ", "_") + ".yaml")

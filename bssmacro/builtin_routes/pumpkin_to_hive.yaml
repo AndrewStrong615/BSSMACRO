@@ -1,6 +1,7 @@
 # Ported from Natro Macro's path "wf-pumpkin.ahk"
 # https://github.com/NatroTeam/NatroMacro (GPL-3.0) by the Natro Team and
 # path contributors. Converted by tools/port_natro_paths.py; edit freely.
+# Hive 3 ends like the others, not as in Natro: see HIVE_3 there.
 name: pumpkin_to_hive
 units: tiles
 start: field
@@ -31,14 +32,9 @@ steps:
   tiles: 3
 - go: [w]
   tiles: 85.5
-- if: hive_slot == 3
-  then:
-  - go: [s]
-    tiles: 2.7
-  else:
-  - go: [s]
-    tiles: 1.5
-  - go: [d]
-    tiles: 35
-  - go: [s]
-    tiles: 2.7
+- go: [s]
+  tiles: 1.5
+- go: [d]
+  tiles: 35
+- go: [s]
+  tiles: 2.7

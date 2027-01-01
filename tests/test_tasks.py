@@ -1347,6 +1347,24 @@ def test_the_walk_home_is_natros(make_game, monkeypatch):
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
 
 
+def test_stands_still_for_our_prompt_before_looking_along_the_hives(make_game, monkeypatch):
+    """Live (Dec 31, 9:05 PM) the walk home ended on our pad, but the prompt wasn't up yet, and
+    the search walked away from it: the bag was lost."""
+    from bssmacro.core import vision
+
+    game = make_game()
+    begin = game.control.now()
+
+    def frame():
+        f = blank_frame(w=2560, h=1529, value=60)
+        if game.control.now() - begin >= 0.3 and not game.inp.held:
+            vision.draw_hive_prompt(f, claim=False, make=True)
+        return f
+    game.screen.rect = type(game.screen.rect)(0, 0, 2560, 1529)
+    game.screen.frame_fn = frame
+    assert game.find_own_hive() is True and not game.inp.pressed_keys()
+
+
 def test_only_the_prompt_box_is_looked_at_with_a_key_held(make_game, monkeypatch):
     """Whole windows took too long on a busy PC: we ran past our hive (live)."""
     from bssmacro.core import vision

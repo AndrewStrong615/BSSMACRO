@@ -341,6 +341,7 @@ class Route:
                     raise RouteError(f"Route {self.name} needs the cannon, "
                                      "which needs the game screen")
                 hook()
+                self._loaded = True
             elif "prompt" in step:
                 self._seek_prompt(dict(step["prompt"]), mover, walkspeed, names)
             elif "go" in step:
@@ -356,7 +357,12 @@ class Route:
                 else:
                     control.sleep(secs)
             elif "down" in step:
-                inp.keys_down(_as_list(step["down"]))
+                keys = _as_list(step["down"])
+                inp.keys_down(keys)
+                if "e" in keys and getattr(self, "_loaded", False):
+                    self._loaded = False
+                    if fired := getattr(self, "_hooks", {}).get("fired"):
+                        fired()
             elif "up" in step:
                 inp.keys_up(_as_list(step["up"]))
             elif "sleep" in step:

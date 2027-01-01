@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, NamedTuple
 
 from .. import constants, materials
-from ..core import pictures
+from ..core import bugtimer, pictures
 from ..team import SEARCHER
 from .base import Task
 from .bosses import Fight, interrupted, sweep
@@ -108,6 +108,7 @@ class BugRunTask(Task):
     TRIES = 2
     JUST_THERE = 0.75       # of a bug's time to come back, after gathering in its field:
                             # our bees beat it then
+    WAIT_HERE = 45.0        # s: with no longer to go we wait for it; coming again takes 60
     MISSED_AGAIN = 300      # s until we try a field again that we didn't get to or died in,
                             # or where a quest's bug wasn't, or didn't die
 
@@ -115,7 +116,10 @@ class BugRunTask(Task):
         self.went_for: list[str] = []
         self.look_twice = True      # go again if no bar shows, as Natro
         self.quick = False          # only the number of bugs counts: no rest, no loot
-        self.empty: set[tuple[str, str]] = set()    # (bug, field) where it wasn't the last time
+        # By (bug, field): how many times in a row it wasn't there, and by the game's own
+        # sign there, how long until it's back.
+        self.empty: dict[tuple[str, str], int] = {}
+        self.signs: dict[tuple[str, str], float] = {}
 
     def _spots(self, game: "Game", mobs: list[str]) -> list[Spot]:
         return [s for s in SPOTS if any(
@@ -195,13 +199,17 @@ class BugRunTask(Task):
             if came == "missed":
                 game.stats.add("missed stops")
             for mob in here:
-                wait = self._wait(game, mob, came)
+                at = mob, spot.field
+                if came == "absent":
+                    self.empty[at] = self.empty.get(at, 0) + 1
+                else:
+                    self.empty.pop(at, None)
+                wait = self._wait(game, mob, came, self.signs.pop(at, None), self.empty.get(at, 0))
                 game.state.mark(f"mob:{mob} in {spot.field}", self._since(game, mob, wait))
                 if wait is not None:
                     again[mob] = min(wait, again.get(mob, wait))
                 if came == "dead":
                     game.stats.add(f"killed {mob}")
-                (self.empty.add if came == "absent" else self.empty.discard)((mob, spot.field))
             if came == "absent" and self.quick:
                 game._save_debug_frame(game.grab(), f"no_{here[0]}")
             if came not in ("missed", "died"):
@@ -222,14 +230,23 @@ class BugRunTask(Task):
                     break
         game.reset_character()
 
-    def _wait(self, game: "Game", mob: str, came: str) -> float | None:
+    def _wait(self, game: "Game", mob: str, came: str, sign: float | None = None,
+              empty: int = 1) -> float | None:
         """How long until we try a field again, or None for as long as a bug takes to come
         back. andrew, Dec 31: the spider of a Polar Bear quest was there, but not fought
-        for up to an hour. One empty look, or a cannon that missed, counted as beaten."""
+        for up to an hour. One empty look, or a cannon that missed, counted as beaten.
+
+        Where it comes back the game says when (``sign``). The werewolf has no such sign
+        that we saw; that evening we went there six times, 5 min apart, so each empty
+        visit in a row doubles that, up to a third of the time it takes to come back."""
         if came in ("missed", "died"):
             return self.MISSED_AGAIN
+        if came == "absent" and sign is not None:
+            return min(sign, self._away(game, mob))
         if came != "dead" and f"mob:{mob}" in game.quest_timers:
-            return min(self.MISSED_AGAIN, self._away(game, mob))
+            away = self._away(game, mob)
+            longer = self.MISSED_AGAIN * 2 ** min(5, max(0, empty - 1))
+            return min(longer, max(self.MISSED_AGAIN, away / 3), away)
         return None
 
     def _since(self, game: "Game", mob: str, wait: float | None) -> float:
@@ -262,12 +279,35 @@ class BugRunTask(Task):
             game.status(f"Searching for {what} in {spot.field}")
             fight = Fight(game, gone=None if spot.square else spot.gone, planters=True)
             came = fight.find(self.SEARCH_SECONDS)
+            if came is None and (sign := self._read_signs(game, spot)) is not None:
+                if sign > self.WAIT_HERE:
+                    return "absent"
+                log.info("Waiting for it here.")
+                came = fight.find(sign + self.SEARCH_SECONDS)
+                for mob in spot.mobs:       # one that should be here by now has no sign
+                    if (left := self.signs.pop((mob, spot.field), 0.0)) > sign:
+                        self.signs[mob, spot.field] = left - sign
             if came == "found":
                 game.status(f"Fighting {what} in {spot.field}")
                 came = self.fight(game, spot, fight)
             if came in ("dead", "too long") or came != "died" and not self.look_twice:
                 return came or "absent"
         return came or "absent"
+
+    def _read_signs(self, game: "Game", spot: Spot) -> float | None:
+        """How long until the first of the bugs we came for is back, if the game says so.
+
+        andrew's pictures, Dec 31: in the Spider cave it said 1:42, over the ladybugs in
+        Strawberry 25 s, and we left and came back 5 min later."""
+        words = bugtimer.blocks(game.grab())
+        text = game.read_text(words) if words is not None else ""
+        for mob in spot.mobs:
+            left = bugtimer.seconds(text, mob)
+            if mob in self.went_for and left is not None and left <= constants.MOB_COOLDOWNS[mob]:
+                log.info("The sign there says the %s is back in %.0f s.", mob, left)
+                self.signs[mob, spot.field] = left
+        return min((self.signs[mob, spot.field] for mob in spot.mobs
+                    if (mob, spot.field) in self.signs), default=None)
 
     @staticmethod
     def _walk_on(game: "Game", spot: Spot, before: Spot | None) -> list:

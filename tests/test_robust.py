@@ -269,6 +269,48 @@ def test_failed_rejoins_ping_once(make_game):
     assert [p for p in pings if p] == ["disconnect", "failed rejoin"]
 
 
+@pytest.mark.parametrize("how", ["closed", "disconnected"])
+def test_rejoins_at_once_when_roblox_is_gone_on_the_way(make_game, clock, monkeypatch, how):
+    """andrew's log, Dec 30, 9:15 AM: Roblox closed on the way to the Wealth Clock, and for 14
+    min it went on resetting and looking for the cannon before it joined again."""
+    game, rejoined = make_game(builtin_routes=True), []
+    there = {"roblox": True}
+    if how == "closed":
+        game.screen.locate = game.screen.is_foreground = lambda: there["roblox"]
+    else:
+        game.disconnected = lambda: not there["roblox"]
+
+    class Clock(Fine):
+        name, priority = "wealth clock", 30
+
+        def due(self, game):
+            return not self.ran
+
+        def run(self, game):
+            there["roblox"] = False
+            game.travel("dispenser_wealth clock")
+            self.ran += 1
+
+    def rejoin():
+        rejoined.append(clock.t)
+        there["roblox"] = True
+        raise StopRequested
+    game.rejoin, game.ensure_hive = rejoin, lambda: True
+    engine = Engine(Config(), game_factory=lambda *_: game)
+    engine.game, begin = game, clock.t
+    monkeypatch.setattr("bssmacro.engine.Scheduler", lambda g: Scheduler(g, [ReconnectTask(), Clock()]))
+    engine._run()
+    assert len(rejoined) == 1 and rejoined[0] - begin < 45
+    assert not any("Something went wrong" in str(c) for c in game.stats.counters)
+
+
+def test_without_rejoining_nothing_breaks_off(make_game):
+    game = make_game()
+    game.screen.locate = game.screen.is_foreground = lambda: False
+    game.reset_character()
+    assert not game.gone
+
+
 # ------------------------------------------------------- a hive with few bees
 def test_a_field_that_isnt_open_is_said_before_start():
     cfg = Config()
