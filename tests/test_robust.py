@@ -269,6 +269,48 @@ def test_failed_rejoins_ping_once(make_game):
     assert [p for p in pings if p] == ["disconnect", "failed rejoin"]
 
 
+@pytest.mark.parametrize("how", ["closed", "disconnected"])
+def test_rejoins_at_once_when_roblox_is_gone_on_the_way(make_game, clock, monkeypatch, how):
+    """andrew's log, Dec 30, 9:15 AM: Roblox closed on the way to the Wealth Clock, and for 14
+    min it went on resetting and looking for the cannon before it joined again."""
+    game, rejoined = make_game(builtin_routes=True), []
+    there = {"roblox": True}
+    if how == "closed":
+        game.screen.locate = game.screen.is_foreground = lambda: there["roblox"]
+    else:
+        game.disconnected = lambda: not there["roblox"]
+
+    class Clock(Fine):
+        name, priority = "wealth clock", 30
+
+        def due(self, game):
+            return not self.ran
+
+        def run(self, game):
+            there["roblox"] = False
+            game.travel("dispenser_wealth clock")
+            self.ran += 1
+
+    def rejoin():
+        rejoined.append(clock.t)
+        there["roblox"] = True
+        raise StopRequested
+    game.rejoin, game.ensure_hive = rejoin, lambda: True
+    engine = Engine(Config(), game_factory=lambda *_: game)
+    engine.game, begin = game, clock.t
+    monkeypatch.setattr("bssmacro.engine.Scheduler", lambda g: Scheduler(g, [ReconnectTask(), Clock()]))
+    engine._run()
+    assert len(rejoined) == 1 and rejoined[0] - begin < 45
+    assert not any("Something went wrong" in str(c) for c in game.stats.counters)
+
+
+def test_without_rejoining_nothing_breaks_off(make_game):
+    game = make_game()
+    game.screen.locate = game.screen.is_foreground = lambda: False
+    game.reset_character()
+    assert not game.gone
+
+
 # ------------------------------------------------------- a hive with few bees
 def test_a_field_that_isnt_open_is_said_before_start():
     cfg = Config()
@@ -384,3 +426,49 @@ def test_what_was_never_tried_in_roblox_exists_and_is_said():
     assert {"Auto Field Boost", "Vic Hop", "Blender", "Beesmas stops", "Glue Dispenser",
             "Coconut Crab", "Riley Bee"} <= set(said)
     assert not {"Wealth Clock", "Bucko Bee", "King Beetle"} & set(said)
+
+
+# ------------------------------------------------ what only the player can put right
+def test_misses_in_a_row_are_said_once(make_game, caplog):
+    """A wrong walk speed shows as nothing but misses: for hives 1 and 2 the walk along the
+    row fits almost any speed."""
+    game = make_game()
+    game.missed("field")
+    game.missed("field")
+    game.reached("field")
+    game.missed("field")
+    game.missed("field")
+    assert not game.troubles
+    for _ in range(3):
+        game.missed("field")
+    game.missed("cannon")                   # ten tries went before it
+    assert list(game.troubles) == ["Keeps missing the field", "Can't reach the cannon"]
+    assert "walk speed 28" in game.troubles["Keeps missing the field"][1]
+    assert sum("Keeps missing" in m for m in caplog.messages) == 1
+
+
+@pytest.mark.parametrize("text, wrong", [
+    ("character: {walkspeed: }", ["character.walkspeed"]),
+    ("character: {walkspeed: '31.5', hive_bees: x}", ["character.hive_bees"]),
+    ("character: \ngather: {fields: }", []),
+    ("gather: {fields: [{name: rose}, null], rotate_fields: maybe}", ["gather.fields 2", "gather.rotate_fields"]),
+    ("gather: 5\nhotbar: none\ncapture: {backpack_offset: [1]}", ["gather", "hotbar", "capture.backpack_offset"]),
+    ("collect: {bosses: {king beetle: soon}}\nold_thing: 3", ["collect.bosses.king beetle"]),
+])
+def test_a_setting_that_cant_be_right_goes_back_to_normal(tmp_path, text, wrong):
+    """Live they'd stop the macro at Start with a TypeError, or cost every other setting."""
+    path, found = tmp_path / "p.yaml", []
+    path.write_text(text)
+    cfg = Config.load(path, found)
+    assert found == wrong and not cfg.validate()
+    cfg.save(path)
+    again: list = []
+    assert Config.load(path, again).to_dict() == cfg.to_dict() and not again
+
+
+def test_a_game_it_cant_read_is_said_in_the_window_too(make_game, control):
+    """It only went to Discord, which a new player hasn't set up."""
+    game = make_game(frame_fn=lambda: np.zeros((720, 1280, 3), np.uint8))
+    engine = Engine(Config(), game_factory=lambda cfg, control: game)
+    engine._see_the_bars(game)
+    assert "Join Bee Swarm Simulator" in game.troubles["Can't read the game"][1]

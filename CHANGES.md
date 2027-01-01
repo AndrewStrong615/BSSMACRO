@@ -2,6 +2,25 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.9
+
+These fixes were tested offline, with a pretend game and our simulator, **not in Roblox yet**. Stay near for the first run, and report what goes wrong.
+
+**Fixed**
+- **It rejoins right away when Roblox closes.** In the middle of a trip it went on resetting and looking for the cannon for minutes first.
+- **Walks home to hive 3 shouldn't miss it any more.** They ended a little off, and a missed walk home could cost your bag.
+- **It comes back for a quest's bug when the game says it's there.** It reads the time on the bug's sign, and waits there if it's nearly back. After looking for the werewolf for nothing, it waits longer each time before it looks again.
+- **The pinned quest is found more often,** also with big letters or the edge of the sky behind its title.
+- **Quests of Brown Bear, Black Bear, Riley Bee and Honey Bee** no longer get stuck on a part the macro misread, and it notices when the second quest in a field is done. It asks the two bears for their next quest as soon as the hour between them is up.
+
+**Better**
+- **An easier first start.** Pressing F1 or skipping during the first questions no longer throws your answers away. It asks whether you have a parachute, picks a field that your bees can get into, and has a button to check your setup.
+- **It tells you what's wrong.** When it can't read the game, finds no free hive or keeps missing fields, the small bar says so, and the window does after you stop. When walks don't fit your walk speed, it asks you to look it up instead of guessing one.
+- **A damaged settings file no longer stops it.** Only the settings that are wrong go back to normal, and the window says which.
+- **More Token Links with a blue hive.** In our simulator it took 83% of the links it saw in five blue fields, up from 73%. Tokens and honey stayed about the same there.
+
+**Not fixed yet:** cannon flights that come down short, for example to Bucko Bee or Polar Bear. The log now notes more about them, so a problem report helps.
+
 ## 0.5.8
 
 **New**

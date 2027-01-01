@@ -386,13 +386,13 @@ def test_petals_dont_hold_up_the_other_quests(make_game):
     log = Log(make_game, [("Riley Bee: Petals", ["red"] * 3),
                           ("Brown Bear: Red-Stump", ["done", "red"])],
               log_config("riley_bee", "brown_bear"))
-    game = routes(log.game, "hive_to_strawberry", "hive_to_stump")
+    game = routes(log.game, "hive_to_clover", "hive_to_stump")
     task = quests.QuestLogTask()
     task.run(game)
     assert game.quest_field == "stump"
     log.entries[1] = ("Brown Bear: Red-Stump", ["done", "done"])
     task.run(game)
-    assert game.quest_field == "strawberry"
+    assert game.quest_field == "clover"
 
 
 def test_an_unknown_quest_is_done_by_its_words(make_game):
@@ -1169,6 +1169,29 @@ def test_a_pinned_quest_with_something_blue_behind_it():
     frame[160:300, :270] = cv2.imread(str(DATA / "pinned_quest_picnic.png"))[..., ::-1]
     (pin,) = pinned.find(frame)
     assert [(bar.lines, round(bar.part, 2)) for bar in pin.bars] == [(2, 0), (1, 0.93), (1, 0.84)]
+
+
+def test_a_pinned_quest_with_the_skys_edge_behind_its_title():
+    """Live, Dec 31: "it isn't pinned", 20 times in a day, and the log was opened each time."""
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:260, :270] = cv2.imread(str(DATA / "pinned_quest_sky.png"))[..., ::-1]
+    (pin,) = pinned.find(frame)
+    assert [(bar.lines, round(bar.part, 2)) for bar in pin.bars] == [(1, 0)] and not pin.more
+
+
+@pytest.mark.parametrize("till", range(30, 46))
+def test_big_letters_behind_the_pinned_title(till):
+    """The name on a neighbour's hive, in yellow on teal, behind Polar Bear's quest that day:
+    where its letters end at the title's last row, the title wasn't found."""
+    back = np.full((100, 270, 3), (40, 150, 150), np.uint8)
+    for x in range(0, 270, 54):
+        back[:till + 1, x:x + 23] = 255, 255, 60
+    frame = np.zeros((720, 1280, 3), np.uint8)
+    frame[160:260, :270] = back
+    for y, (paint, through) in ((179, pinned.PALE), (201, pinned.RED)):
+        behind = frame[y:y + 19, 6:256].astype(float)
+        frame[y:y + 19, 6:256] = np.clip(np.array(paint) + through * behind, 0, 255)
+    assert len(pinned.find(frame)) == 1
 
 
 class Pinned(Log):

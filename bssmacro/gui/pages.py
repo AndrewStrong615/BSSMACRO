@@ -12,7 +12,8 @@ from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QGuiApplicatio
 from PySide6.QtWidgets import QPlainTextEdit, QSizePolicy, QWidget
 
 from .. import __version__, constants, experimental, materials
-from ..config import Config, FieldSlot, PatternCard
+from ..checkup import DISPLAY_SETTINGS
+from ..config import WALKSPEEDS, Config, FieldSlot, PatternCard
 from ..questdata import GIVERS, OTHERS, Quest, switched_off
 from ..relay import new_code, own_ip
 from ..team import MAIN
@@ -376,6 +377,7 @@ class SetupPage(Page):
         self.sprinkler = W.Select(cfg.gather.sprinkler, [
             (o, option(o)) for o in constants.SPRINKLER_COUNTS])
         self.slot = W.whole_numbers(W.Entry(str(cfg.gather.sprinkler_slot), 100), 1, 7)
+        self.glides = W.Segmented(cfg.character.move_method, [("cannon", "Yes"), ("walk", "No")])
         self.fields = [f.name for f in cfg.gather.fields]
         self.suggested = cfg.ai.hive_color      # the color those fields are for
         self.scrolling(760)
@@ -383,7 +385,7 @@ class SetupPage(Page):
         self.scroll.widget().layout().setContentsMargins(40, 54, 40, 24)
         foot = QWidget()
         self.back = W.Button("Back", lambda: self.go(self.at - 1), "ghost", "chevron-left")
-        self.skip = W.Button("Skip this", self.leave, "ghost")
+        self.skip = W.Button("Skip the rest", self._skip, "ghost")
         self.next = W.Button("Next", self._next, "primary")
         self.wrong = W.label("", "bad")
         self.box.addWidget(W.line())
@@ -394,7 +396,7 @@ class SetupPage(Page):
     # --------------------------------------------------------------
     def go(self, step: int) -> None:
         self.at = step
-        for w in (self.bees, self.speed, self.sprinkler, self.slot):
+        for w in (self.bees, self.speed, self.sprinkler, self.slot, self.glides):
             w.hide()
             w.setParent(None)               # clearing the step would delete it
         W.clear(self.inside)
@@ -456,21 +458,14 @@ class SetupPage(Page):
         self._ask(("Walk speed", "The game's own settings show it, near the bottom. Read it while you have no haste, "
                     "decimals too. 28 is a common one.", self.speed),
                   ("Sprinkler", "The best one you have.", self.sprinkler),
-                  ("Its hotbar slot", "The number to press for it, 1 to 7.", self.slot))
+                  ("Its hotbar slot", "The number to press for it, 1 to 7.", self.slot),
+                  ("Do you have a parachute or a glider?", "With one it flies to far fields with the red cannon. "
+                   "Without, it walks there.", self.glides))
 
     def _where(self) -> None:
         self._say("Where should it gather?", "Pick one or more. It takes one field per trip, in "
                   "the order you pick them.")
-        bees = int(self.bees.text() or 0)
-        if self.colour != self.suggested:       # start from the fields of the color just picked
-            self.suggested = self.colour
-            trial = copy.deepcopy(self.app.cfg)
-            trial.character.hive_bees = bees
-            trial.gather.fields[:] = [FieldSlot(name=n) for n in self.fields]
-            trial.use_hive(self.colour)
-            self.fields = [f.name for f in trial.gather.fields]
-        open_now = [n for n, f in constants.FIELDS.items() if f["zone"] <= bees]
-        self.fields = [n for n in self.fields if n in open_now]
+        open_now = self._suggest()
         # Those of your own color first, then the ones that take the most bees. For a mixed
         # hive blue ones make the most honey (Earlygame guide 101, for hives still mixed).
         own = "blue" if self.colour == "mixed" else self.colour
@@ -482,6 +477,24 @@ class SetupPage(Page):
         self.tiles = tiles
         self._number()
         self.inside.addWidget(W.TileGrid(tiles, 130, 10))
+
+    def _suggest(self) -> list[str]:
+        """Put fields in that suit the answers so far. The fields these bees can get into."""
+        bees = self._number_of_bees()
+        open_now = [n for n in constants.FIELDS if constants.is_open(n, bees)]
+        had, self.fields = self.fields, [n for n in self.fields if n in open_now]
+        # Start from the fields of the color just picked, or when the bees leave none of them.
+        if self.colour != self.suggested or had and not self.fields:
+            self.suggested = self.colour
+            trial = copy.deepcopy(self.app.cfg)
+            trial.character.hive_bees = bees
+            trial.gather.fields[:] = [FieldSlot(name=n) for n in self.fields]
+            trial.use_hive(self.colour)
+            self.fields = [f.name for f in trial.gather.fields]
+        return open_now
+
+    def _number_of_bees(self) -> int:
+        return int(self.bees.text()) if self.bees.hasAcceptableInput() else self.app.cfg.character.hive_bees
 
     def _pick_field(self, tile: FieldTile) -> None:
         if tile.name in self.fields:
@@ -502,31 +515,55 @@ class SetupPage(Page):
         hk = self.app.cfg.hotkeys
         self._say("You're ready", "Everything else is optional. Add dispensers, quests or "
                   "planters under Extra jobs whenever you like.")
+        percent = display_scale(self.widget)
+        if percent != 100:
+            note = W.frame()
+            line = W.row(note, helping.Mark(False), gap=14, margins=(20, 14, 20, 14))
+            line.addLayout(W.column(None, W.label(f"Windows shows everything at {percent}%", "strong"), W.label(
+                "The macro can only read the game at 100%. Set Scale to 100%, then open Roblox again.",
+                "small", wrap=True), gap=1), 1)
+            line.addWidget(W.Button("Open setting", lambda: QDesktopServices.openUrl(QUrl(DISPLAY_SETTINGS)),
+                                    small=True))
+            self.inside.addWidget(note)
+            self.inside.addSpacing(10)
         card = W.frame()
         box = W.column(card, gap=16, margins=(20, 18, 20, 18))
         for i, (name, about) in enumerate((
                 ("Open Bee Swarm Simulator", "Maximize its window. Windows' display scale has to be "
                  "100%, and Shift Lock off."),
-                (f"Press {hk.start.upper()} in the game, or Start here",
-                 "This window makes way for a small bar at the bottom of the screen."),
+                (f"Press {hk.start.upper()} in the game, or Start on the next page",
+                 "This window makes way for a small bar at the bottom of the screen. Some laptops want Fn "
+                 f"held down for {hk.start.upper()}."),
                 (f"{hk.pause.upper()} pauses and {hk.stop.upper()} stops",
                  "Leave the mouse and keyboard alone while it plays."))):
             box.addLayout(W.row(None, Number(i + 1), W.column(
                 None, W.label(name, "strong"), W.label(about, "small", wrap=True), gap=1),
                 gap=14))
         self.inside.addWidget(card)
+        self.inside.addSpacing(10)
+        self.inside.addLayout(W.row(None, W.Button("Check my setup", self._check), W.label(
+            "Can the macro read the game on this PC? Have the game open.", "small", wrap=True), gap=14))
+
+    def _check(self) -> None:
+        trial = copy.deepcopy(self.app.cfg)     # nothing is kept until it's done
+        self._keep(trial)
+        helping.check_setup(self.app, trial)
 
     # --------------------------------------------------------------
+    def _walkspeed(self) -> float | None:
+        try:
+            n = W.to_number(self.speed.text())
+        except ValueError:
+            return None
+        return n if WALKSPEEDS[0] <= n <= WALKSPEEDS[1] else None
+
     def _next(self) -> None:
         wrong = ""
         if self.at == 0 and not self.bees.hasAcceptableInput():
             wrong = "Fill in how many bees you have, 1 to 50."
         elif self.at == 1:
-            try:
-                if not 10 <= float(self.speed.text()) <= 100:
-                    raise ValueError
-            except ValueError:
-                wrong = "Fill in your walk speed, like 28."
+            if self._walkspeed() is None:
+                wrong = "Fill in your walk speed, like 28 or 31.5."
             if not self.slot.hasAcceptableInput():
                 wrong = wrong or "The hotbar slot is 1 to 7."
         elif self.at == 2 and not self.fields:
@@ -536,22 +573,45 @@ class SetupPage(Page):
         elif self.at < self.STEPS - 1:
             self.go(self.at + 1)
         else:
-            self._keep()
-            self.leave()
+            self.finish()
 
-    def _keep(self) -> None:
-        cfg = self.app.cfg
-        cfg.character.hive_bees = int(self.bees.text())     # first: it says which fields are open
+    def finish(self) -> bool:
+        """Keep the answers and go to Home. Not before the last step: False then."""
+        if self.at < self.STEPS - 1:
+            self.wrong.setText("Finish these questions first.")
+            return False
+        self._keep(self.app.cfg)
+        self.app.end_setup()
+        return True
+
+    def _skip(self) -> None:
+        if self.app.fresh and self.at < 2 and not W.ask(
+                self.app.window, "Skip your walk speed?", f"It's {self.speed.text() or 28} now. If that isn't "
+                "yours, the macro walks past fields and never finds your hive.", "Skip it", "Fill it in"):
+            if self.at == 0:
+                self._next()
+            return
+        self._suggest()
+        self._keep(self.app.cfg)
+        self.app.end_setup()
+
+    def _keep(self, cfg: Config) -> None:
+        """Put the answers in the settings, as far as they can be right."""
+        cfg.character.hive_bees = self._number_of_bees()    # first: it says which fields are open
         if self.colour != cfg.ai.hive_color or self.app.fresh:
             cfg.use_hive(self.colour)
-        cfg.character.walkspeed = float(self.speed.text())
+        cfg.character.walkspeed = self._walkspeed() or cfg.character.walkspeed
+        cfg.character.move_method = self.glides.value()
         cfg.gather.sprinkler = self.sprinkler.value()
-        cfg.gather.sprinkler_slot = int(self.slot.text())
+        if self.slot.hasAcceptableInput():
+            cfg.gather.sprinkler_slot = int(self.slot.text())
         had = {f.name: f for f in cfg.gather.fields}
         cfg.gather.fields[:] = [had.get(n) or FieldSlot(name=n) for n in self.fields]
 
-    def leave(self) -> None:
-        self.app.end_setup()
+
+def display_scale(w: QWidget) -> int:
+    """Windows' display scale in percent, where this is shown."""
+    return round(w.window().devicePixelRatioF() * 100)
 
 
 class Progress(QWidget):

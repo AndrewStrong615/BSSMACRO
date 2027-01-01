@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import math
 import os
 import re
 import sys
@@ -96,6 +97,7 @@ OTHER_BAG_LIMIT = 80
 HOME_FIELDS = {"blue": ("pine tree", "bamboo", "blue flower"),
                "red": ("pepper", "rose", "strawberry", "mushroom")}
 HOME_MINUTES = 10.0
+WALKSPEEDS = 10, 100         # studs/s, far beyond what anybody has
 
 
 def nectar_goals(hive: str) -> list["NectarGoal"]:
@@ -689,12 +691,23 @@ class Config:
         os.replace(part, path)
 
     @classmethod
-    def load(cls, path: str | Path) -> "Config":
+    def load(cls, path: str | Path, wrong: list[str] | None = None) -> "Config":
+        """The settings in a file. One that can't be what the file says keeps its default,
+        and its name goes on ``wrong``."""
         path = Path(path)
         if not path.exists():
             log.info("No preset at %s, using defaults", path)
             return cls()
-        return cls.from_dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if not isinstance(data, dict):
+            raise ValueError("there are no settings in it")
+        bad: list[str] = []
+        cfg = cls.from_dict(_without_wrong(cls, data, "", bad))
+        if bad:
+            log.warning("Not right in %s, so back to normal: %s", path.name, ", ".join(bad))
+        if wrong is not None:
+            wrong += bad
+        return cfg
 
     def out_of_reach(self) -> list[str]:
         """What's switched on but needs more bees than the hive has. It's left out."""
@@ -789,8 +802,14 @@ class Config:
         if link and not private_link_code(link):
             problems.append("The private server link has no code in it that Roblox would take. Copy it again "
                             "from the server's Configure page, or leave it empty for a public server.")
-        if self.character.walkspeed <= 0:
-            problems.append("Walk speed must be above 0.")
+        low, high = WALKSPEEDS
+        if not low <= self.character.walkspeed <= high:
+            problems.append(f"Your walk speed can't be {self.character.walkspeed:g}. Look it up in the game's "
+                            "settings while you have no haste, and fill it in under Your hive.")
+        if not 1 <= self.character.hive_bees <= 50:
+            problems.append(f"You can't have {self.character.hive_bees} bees. Fill in 1 to 50 under Your hive.")
+        if self.gather.sprinkler != "none" and not 1 <= self.gather.sprinkler_slot <= 7:
+            problems.append("The sprinkler's hotbar slot is 1 to 7.")
         if self.collect.mondo not in ("off", "buff", "kill"):
             problems.append(f"collect.mondo must be off, buff or kill, not '{self.collect.mondo}'")
         if self.server_hop.enabled and (self.vichop.enabled or self.mondo_hop.enabled):
@@ -877,6 +896,53 @@ def _to_plain(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: _to_plain(v) for k, v in value.items()}
     return value
+
+
+def _without_wrong(tp: Any, value: Any, where: str, bad: list[str]) -> Any:
+    """``value`` without the parts that can't be what ``tp`` says, which go on ``bad``: one
+    setting edited by hand or cut short mustn't cost the others, or stop a run later."""
+    origin, args = get_origin(tp), get_args(tp)
+    if dataclasses.is_dataclass(tp):
+        hints, out = get_type_hints(tp), {}
+        for key, v in value.items():
+            at = f"{where}.{key}".strip(".")
+            if key not in hints:            # an old name, which _build knows, or nothing
+                out[key] = v
+            elif _can_be(hints[key], v):
+                out[key] = _without_wrong(hints[key], v, at, bad)
+            elif v is not None or not _takes_none(hints[key]):
+                bad.append(at)
+        return out
+    if origin is list:
+        bad += [f"{where} {i}" for i, v in enumerate(value, 1) if not _can_be(args[0], v)]
+        return [_without_wrong(args[0], v, where, bad) for v in value if _can_be(args[0], v)]
+    if origin is dict:
+        bad += [f"{where}.{k}" for k, v in value.items() if not _can_be(args[1], v)]
+        return {k: _without_wrong(args[1], v, where, bad) for k, v in value.items() if _can_be(args[1], v)}
+    if tp in (int, float):
+        return tp(float(value))
+    return value
+
+
+def _takes_none(tp: Any) -> bool:
+    """Whether nothing at all after its name is fine: then it's all defaults, or empty."""
+    return dataclasses.is_dataclass(tp) or get_origin(tp) in (list, dict)
+
+
+def _can_be(tp: Any, value: Any) -> bool:
+    origin = get_origin(tp)
+    if dataclasses.is_dataclass(tp) or origin is dict:
+        return isinstance(value, dict)
+    if origin in (list, tuple):
+        return isinstance(value, (list, tuple)) and (origin is list or len(value) == len(get_args(tp)))
+    if tp is bool:
+        return isinstance(value, bool)
+    if tp in (int, float):
+        try:
+            return not isinstance(value, bool) and math.isfinite(float(value))
+        except (TypeError, ValueError, OverflowError):
+            return False
+    return value is not None or tp is not str
 
 
 def _build(cls: type, data: dict[str, Any], where: str):

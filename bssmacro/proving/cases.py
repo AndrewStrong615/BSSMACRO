@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -98,6 +99,17 @@ def _git(*args: str) -> bytes:
                           timeout=120).stdout
 
 
+def _show(name: str) -> bytes:
+    """A file of the pictures' branch. Git downloads each one when it's first asked
+    for, so one broken connection in a thousand pictures mustn't fail a replay."""
+    for wait in (1, 5):
+        try:
+            return _git("show", f"{FRAMES_BRANCH}:{name}")
+        except subprocess.SubprocessError:
+            time.sleep(wait)
+    return _git("show", f"{FRAMES_BRANCH}:{name}")
+
+
 def frame_names(folder: str) -> list[str]:
     """The pictures in a folder of the claude/live-frames branch, in order
     (empty when that branch isn't here: ``git fetch origin claude/live-frames``)."""
@@ -110,13 +122,13 @@ def frame_names(folder: str) -> list[str]:
 
 def frame(name: str) -> np.ndarray:
     """One picture from that branch, as the macro sees it (RGB)."""
-    raw = np.frombuffer(_git("show", f"{FRAMES_BRANCH}:{name}"), np.uint8)
+    raw = np.frombuffer(_show(name), np.uint8)
     return cv2.imdecode(raw, cv2.IMREAD_COLOR)[:, :, ::-1].copy()
 
 
 def text(name: str) -> str:
     """A log from that branch."""
-    return _git("show", f"{FRAMES_BRANCH}:{name}").decode("utf-8", "replace")
+    return _show(name).decode("utf-8", "replace")
 
 
 # ------------------------------------------------------------- the tests

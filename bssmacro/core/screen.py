@@ -198,6 +198,7 @@ class Screen:
         self._grabber: _Grabber | None = None
         self._grabber_lock = threading.Lock()
         self._hwnd = None
+        self.minimized = False
         self.rect = Rect(0, 0, 1920, 1080)
         if sys.platform == "win32":
             _real_pixels()
@@ -208,7 +209,8 @@ class Screen:
             res = _find_window_win32(self.title)
             if res:
                 rect, self._hwnd = res
-                if rect.width and rect.height:      # it has no size while it's minimized
+                self.minimized = not (rect.width and rect.height)     # it has no size then
+                if not self.minimized:
                     self.rect = rect
                     layout.set_window(rect.height)
                 return True
@@ -240,6 +242,20 @@ class Screen:
     def scale(self) -> int:
         """Windows' display scale in percent, on the screen Roblox is on."""
         return _scale_win32(self._hwnd) if sys.platform == "win32" else 100
+
+    def on_screen(self) -> float:
+        """The share of the game's window that is on a monitor. The rest can't be seen."""
+        try:
+            monitors = self._call(lambda sct: [dict(m) for m in sct.monitors[1:]])
+        except Exception as exc:  # noqa: BLE001 - depends on the display
+            log.debug("Can't tell where the monitors are: %s", exc)
+            return 1.0
+        r, seen = self.rect, 0
+        for m in monitors:
+            wide = min(r.left + r.width, m["left"] + m["width"]) - max(r.left, m["left"])
+            high = min(r.top + r.height, m["top"] + m["height"]) - max(r.top, m["top"])
+            seen += max(0, wide) * max(0, high)
+        return min(1.0, seen / max(1, r.width * r.height)) if monitors else 1.0
 
     def _monitor_rect(self) -> Rect:
         try:

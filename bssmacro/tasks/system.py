@@ -37,9 +37,9 @@ class ReconnectTask(Task):
         if self._restart_due(game):
             return True
         now = game.control.now()
-        if now - self._last_check < game.cfg.reconnect.check_seconds:
+        if not game.gone and now - self._last_check < game.cfg.reconnect.check_seconds:
             return False
-        self._last_check = now
+        self._last_check, game.gone = now, False
         located = game.screen.locate()
         return (not located) or game.disconnected()
 

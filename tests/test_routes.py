@@ -4,6 +4,7 @@ times the tile math says, and the Natro converter reads AHK correctly."""
 import importlib.util
 import logging
 import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -164,7 +165,7 @@ def test_faster_walkspeed_shortens_routes(control, clock):
     assert durations[0] > durations[1] * 1.6
 
 
-def test_hive_slot_switch_in_return_route(control, clock):
+def test_the_walk_home_is_the_same_for_hive_3(control, clock):
     route = BOOK.get("pine tree_to_hive")
     lens = {}
     for slot in (3, 5):
@@ -172,8 +173,8 @@ def test_hive_slot_switch_in_return_route(control, clock):
         t0 = clock.t
         route.play(mover, 28, hive_slot=slot)
         lens[slot] = clock.t - t0
-    # Slot 3 stops at the hive; others walk 35 more tiles to the ramp side.
-    assert lens[5] - lens[3] == pytest.approx((1.5 + 35) * 4 / 28, abs=0.15)
+    # Natro's stops at hive 3 without the 35 tiles to the ramp side; andrew chose those too.
+    assert lens[5] == pytest.approx(lens[3], abs=0.01)
 
 
 # -------------------------------------------------------------- safe eval
@@ -310,6 +311,17 @@ def test_converter_switch_loop_and_conditions():
     assert steps[4] == {"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}],
                         "else": [{"go": ["d"], "tiles": 35}]}
     assert steps[5]["if"] == "(hive_bees > 25)"
+
+
+def test_hive_3_ends_like_the_others():
+    """Live, Dec 31: 4 of 31 walks home to hive 3 missed it, 0 of 71 to the others."""
+    end = [{"go": ["s"], "tiles": 1.5}, {"go": ["d"], "tiles": 35}, {"go": ["s"], "tiles": 2.7}]
+    steps = [{"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}], "else": end}]
+    assert port.same_for_hive_3(steps) == end
+    nested = [{"if": "hive_bees < 25", "then": steps, "else": []}]
+    assert port.same_for_hive_3(nested) == [{"if": "hive_bees < 25", "then": end, "else": []}]
+    home = sorted(BUILTIN_ROUTE_DIR.glob("*_to_hive*.yaml"))
+    assert home and not [p.name for p in home if "hive_slot == 3" in p.read_text()]
 
 
 def test_converter_and_player_know_night_memory_matchs_jumps(control, clock):
@@ -774,6 +786,28 @@ def test_every_look_with_a_prompt_in_it_is_kept(make_game):
     at = [t for t, _ in game._hive_looks]
     assert at[0] < 0.1 and at[-1] > 14
     assert sum(1.3 <= t < 1.8 for t in at) > 20 and len(at) < 250
+
+
+def test_how_soon_the_cannon_fires_is_noted(make_game):
+    """Live (Dec 29 to 31) flights came down short several times in a row, then hit as often:
+    the log has to tell whether the cannon fired later then."""
+    from bssmacro.core.trail import Launch
+    begin = time.perf_counter()
+
+    def since():
+        return time.perf_counter() - begin
+    launch = Launch(lambda: since() < 0.3, lambda: np.full((4, 4, 3), 90 if since() > 0.3 else 10, np.uint8),
+                    time.perf_counter)
+    launch.SECONDS = 0.6
+    launch.start().thread.join(5)
+    assert 0.3 <= launch.gone < 0.5 and "went away 0.3" in str(launch).replace("0.4", "0.3")
+    assert str(launch).split("; ")[1].endswith(": 80")
+
+    fired, game = [], make_game(builtin_routes=True)
+    game.go_to_cannon, game._watch_launch = lambda: None, lambda: fired.append(set(game.inp.held))
+    for name in ("quest_bucko_bee", "hive_to_spider", "hive_to_clover"):
+        game.travel(name)
+    assert len(fired) == 3 and all("e" in held for held in fired)
 
 
 def test_a_miss_leaves_pictures_of_the_way_there(make_game):

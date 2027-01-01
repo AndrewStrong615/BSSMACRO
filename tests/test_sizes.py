@@ -102,10 +102,10 @@ def test_a_minimized_window_keeps_its_size(monkeypatch):
 
 
 # ----------------------------------------------------------- Check my setup
-def fake(size=(1920, 1009), scale=100, open_=True, frame=None):
+def fake(size=(1920, 1009), scale=100, open_=True, frame=None, on_screen=1.0):
     return types.SimpleNamespace(
         rect=screen.Rect(0, 0, *size), locate=lambda: open_, scale=lambda: scale,
-        activate=lambda: True,
+        activate=lambda: True, on_screen=lambda: on_screen, minimized=False,
         grab=lambda: frame if frame is not None else np.zeros((size[1], size[0], 3), np.uint8))
 
 
@@ -118,6 +118,7 @@ def test_says_what_is_wrong_with_the_window():
     assert wrong(checkup.window(fake(scale=125))) == ["Display scale"]
     assert wrong(checkup.window(fake(size=(1024, 700)))) == ["Window size"]
     assert wrong(checkup.window(fake(open_=False))) == ["Bee Swarm Simulator"]
+    assert wrong(checkup.window(fake(on_screen=0.9))) == ["Window place"]
     for check in checkup.window(fake((800, 600), 150)):
         assert check.ok or check.fix
 
@@ -136,3 +137,43 @@ def test_a_check_that_breaks_is_said_too(monkeypatch):
 
     monkeypatch.setattr(checkup, "tokens", broken)
     assert "Finding tokens" in wrong(checkup.look_over(Config(), fake(open_=False), wait=0))
+
+
+def test_start_looks_whether_the_bars_can_be_read():
+    """Roblox's own menu or another game is a window of the right size too."""
+    good = in_window((1920, 1009), screens.load(DATA / "update_bars_day.png"))
+    assert checkup.before_start(Config(), fake(frame=good), wait=0) == []
+    found = checkup.before_start(Config(), fake(), wait=0)
+    assert wrong(found) == ["The game's bars"] and "Join Bee Swarm Simulator" in found[0].fix
+
+
+def test_a_minimized_game_is_opened_before_its_size_is_judged():
+    """It has no size then, and a tiny one went by unnoticed."""
+    game = fake()
+    game.minimized = True
+
+    def activate():
+        game.minimized, game.rect = False, screen.Rect(0, 0, 800, 600)
+        return True
+
+    game.activate = activate
+    assert wrong(checkup.before_start(Config(), game, wait=0)) == ["Window size"]
+
+
+def test_how_much_of_the_window_is_on_a_monitor(monkeypatch):
+    monitors = [None, {"left": 0, "top": 0, "width": 1920, "height": 1080},
+                {"left": 1920, "top": 0, "width": 1920, "height": 1080}]
+    s = screen.Screen()
+    monkeypatch.setattr(s, "_call", lambda fn: fn(types.SimpleNamespace(monitors=monitors)))
+    for rect, share in (((0, 23, 1920, 1009), 1), ((960, 0, 1920, 1080), 1), ((0, 540, 1920, 1080), 0.5),
+                        ((-100, 0, 1000, 700), 0.9)):
+        s.rect = screen.Rect(*rect)
+        assert s.on_screen() == pytest.approx(share)
+
+
+def test_the_settings_are_looked_over_too():
+    cfg = Config()
+    assert checkup.settings(cfg).ok and "Walk speed 28," in checkup.settings(cfg).says
+    for speed in (285.0, 2.8, float("nan")):        # a decimal point that went missing
+        cfg.character.walkspeed = speed
+        assert "walk speed can't be" in checkup.settings(cfg).fix

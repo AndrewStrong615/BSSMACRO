@@ -42,11 +42,12 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
 
 1. **Game settings.** Run Roblox maximized or full screen (at least 1280x650), with
    Windows' display scale at 100%, HDR off, the game in English, Roblox's text size at its
-   smallest and Shift Lock off. Start says so when one that it can see isn't right.
+   smallest and Shift Lock off. Start says so when one that it can see isn't right, or
+   when it can't read the game at all.
 2. **The first questions.** The first time it opens, the window asks for your
    hive's color, how many bees you have, your walk speed **without** haste or
    other buffs (28 is a common value; every route is timed from it, so it
-   matters), your sprinkler and the fields to gather in. To change these later:
+   matters), your sprinkler, whether you have a parachute, and the fields to gather in. To change these later:
    **Your hive** and **Fields**. Everything else is optional: more to do is under
    **Extra jobs**, and the rest under **Settings**. The search at the top left finds all
    of it. Changes save themselves.
@@ -63,7 +64,9 @@ commands below, `python -m bssmacro ...`, are for this version. Its settings are
    runs, the window shrinks to a small bar in the bottom left corner, so you can
    see it without it covering what the macro reads. Both stay above
    the game, unless you switch that off in Settings.
-6. **When it goes wrong**, look for the same problem under
+6. **When it goes wrong** in a way that only you can put right, like a walk speed that
+   doesn't fit, the small bar says so, and the window says what to do once it stops. For
+   anything else, look for the same problem under
    [Issues](https://github.com/AndrewStrong615/HONEYWISE/issues), or tell us there. Help > Report a problem saves one zip on your desktop: the end of
    the log, the settings and what this PC is like, without names, links, Discord or pictures. Nothing
    is sent. What's taken out is in `bssmacro/report.py`.
