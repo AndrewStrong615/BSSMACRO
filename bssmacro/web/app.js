@@ -28,6 +28,7 @@ function h(tag, props = {}, ...kids) {
   el.append(...kids.flat(9).filter((x) => x != null && x !== false));
   return el;
 }
+const wide = () => $('wide').clientWidth;   // of what's in a band
 const now = () => Date.now() / 1000 - skew;
 const nice = (s) => s.replace(/(^|[\s-])(\w)/g, (m) => m.toUpperCase());
 const first = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -78,6 +79,35 @@ function part(name, shows, draw) {
   }
   return box.el;
 }
+/* The page is a stack of bands, each with its own scenery, like the download page. They stay
+   while the parts in them come and go, so nothing in the scenery starts over. */
+const bands = new Map();
+const fill = (el, kids) => { if (kids.length !== el.childElementCount || kids.some((kid, i) => el.children[i] !== kid)) el.replaceChildren(...kids); };
+function band(name, kids) {
+  const shown = kids.filter(Boolean);
+  if (!shown.length) return null;
+  if (!bands.has(name)) bands.set(name, h('div', {class: `band ${name}`}, SCENERY[name]?.(), h('div', {class: 'in'})));
+  fill(bands.get(name).lastElementChild, shown);
+  return bands.get(name);
+}
+const back = (...kids) => h('div', {class: 'bg', 'aria-hidden': 'true'}, kids);
+const coin = (name, x, y, w, t) => h('div', {class: 'coin', style: {left: `${x}%`, top: `${y}%`, '--w': `clamp(34px,${w / 14.4}vw,${w * 1.3}px)`, '--t': `${t}s`}}, h('b', {}, [0, 1].map(() => h('img', {src: `game/token_${name}.png`, alt: ''}))));
+const cloud = (x, y, k, t) => h('i', {class: 'cloud', style: {left: `${x}%`, top: `${y}%`, '--k': k, '--t': `${t}s`}});
+const drip = () => {                    // the honey's lower edge: drops of these widths and lengths
+  let d = 'M0 0V22';
+  for (const [x, w, y] of [[70, 46, 78], [205, 30, 119], [330, 58, 90], [505, 34, 126], [660, 50, 74], [800, 26, 108], [935, 60, 98], [1105, 34, 122], [1245, 48, 78], [1375, 30, 110]]) {
+    const r = w / 2;
+    d += `H${x - r - 16}Q${x - r} 22 ${x - r} 40V${y - r}A${r} ${r} 0 0 0 ${x + r} ${y - r}V40Q${x + r} 22 ${x + r + 16} 22`;
+  }
+  return h('svg', {class: 'drip', viewBox: '0 0 1440 131', preserveAspectRatio: 'xMidYMin slice', 'aria-hidden': 'true'}, h('path', {d: `${d}H1440V0Z`}));
+};
+const SCENERY = {
+  top: () => [back(h('i', {class: 'wax'}), h('i', {class: 'lit'}), h('i', {class: 'lit'}), Array.from({length: 14}, (_, i) => h('i', {class: 'speck', style: {left: `${i * 37 % 100}%`, top: `${i * 61 % 97}%`, '--t': `${9 + i * 5 % 11}s`, '--z': .5 + i * 7 % 10 / 10}}))),
+    h('div', {class: 'coins', 'aria-hidden': 'true'}, coin('honey', 41.5, 17, 66, 9), coin('focus', 94, 76, 84, 13), coin('token_link', 44, 88, 58, 11), coin('melody', 1.2, 84, 44, 10))],
+  sky: () => [back(cloud(62, 9, .8, 70), cloud(86, 30, 1, 55), cloud(-5, 42, .7, 80), h('i', {class: 'land'})), drip()],
+  leaf: () => back(h('i', {class: 'bloom'}), h('i', {class: 'dusk'})),
+  reports: () => back(h('i', {class: 'wax'})),
+};
 
 /* ------------------------------------------------------------------- live status */
 function stateNow() {
@@ -85,22 +115,23 @@ function stateNow() {
   if (quiet > AWAY) return ['away', `Last heard from ${dayName(doc.at).toLowerCase()} at ${clock(doc.at)}`];
   if (doc.state === 'stopped') return ['stopped', 'Stopped'];
   const ran = doc.session ? span(now() - doc.session.started) : '';
-  return doc.state === 'paused' ? ['paused', 'Paused'] : ['running', `Running for ${ran}`];
+  return doc.state === 'paused' ? ['paused', 'Paused'] : ['running', ran ? `Running for ${ran}` : 'Running'];
 }
 const waiting = () => Boolean(line) && now() - doc.at > AWAY && Date.now() - opened < PATIENCE;
 function showState() {
   const [cls, text] = failed ? ['away', 'No connection. Trying again'] : doc && !waiting() ? stateNow() : ['', 'Waiting for the macro'];
   $('state').className = cls;
   if ($('state').lastElementChild.textContent !== text) $('state').lastElementChild.textContent = text;
+  if ($('pause')) $('pause').textContent = doc?.state === 'paused' ? 'Go on' : 'Pause';
 }
 
-function comb(share) {                  // the backpack as honeycomb, like in the macro's window
+function bagComb(share) {               // the backpack as honeycomb, like in the macro's window
   const n = 48, on = Math.round(share * n), cells = [];
   for (let i = 0; i < n; i++) {
     const col = Math.floor(i / 2), low = i % 2;
     cells.push(h('use', {href: '#cell', x: col * 16 + low * 8, y: low * 14, class: i < on ? 'on' : null}));
   }
-  return h('svg', {class: 'comb', viewBox: '0 0 392 33', 'aria-hidden': 'true'},
+  return h('svg', {class: 'bagcomb', viewBox: '0 0 392 33', 'aria-hidden': 'true'},
     h('defs', {}, h('symbol', {id: 'cell', overflow: 'visible'}, h('polygon', {points: '7.5,0 15,4.3 15,13 7.5,17.3 0,13 0,4.3'}))), cells);
 }
 /* Pictures of the game itself (game/, cut by tools/game_pictures.py). */
@@ -126,19 +157,37 @@ function scene() {                      // which place to show while there's no 
   if (/dispenser|clock|booster|memory|shrine/.test(going)) return 'dispenser';
   return FIELDS.includes((doc.round || [])[0]) ? file(doc.round[0]) : 'hive';
 }
-function hero() {
+function cell(name, props = {}, ...kids) {   // a block of honeycomb with a picture set into it
+  return h('div', {...props, class: `cell ${props.class || ''}`.trim()}, h('u'), name && pic(name, /_s$|^token_/.test(name) ? 'pic' : 'shot'), kids);
+}
+const AROUND = [[1, 0], [-1, 0], [0, 1], [1, -1], [0, -1], [-1, 1]];
+function comb(middle) {                 // that picture, with others around it
+  const others = [...(doc?.round || []).filter((f) => FIELDS.includes(f)).map(file), 'pine_tree', 'hive', 'stump', 'cannon', 'spider', 'sunflower', 'pepper'];
+  const around = [...new Set(others)].filter((name) => name !== middle).slice(0, 6);
+  return h('div', {class: 'comb', 'aria-hidden': 'true'}, [middle, ...around].map((name, i) => {
+    const [q, r] = i ? AROUND[i - 1] : [0, 0];
+    return cell(name, {class: `${i ? '' : 'mid '}${name}`, style: {'--q': q, '--r': r, '--i': i}});
+  }));
+}
+function say() {                        // what it does, as the headline
+  const [cls] = stateNow(), live = cls === 'running' || cls === 'paused';
+  const [small, big, more] = live ? [cls === 'paused' ? 'Paused' : doc.doing, doc.where || doc.doing] : cls === 'away' ? ['', 'Out of touch', 'The PC is off, asleep or offline.'] : ['', 'Not running', 'Press Start on the PC.'];
+  return part('say', [small, big, more], () => ({cls: 'say', kids: [small && h('p', {class: 'lead'}, small), h('h2', {class: big.length > 16 ? 'long' : null}, big), more && h('p', {class: 'lead'}, more),
+    DEMO && h('p', {class: 'sample'}, 'Sample numbers, to show what the page looks like')]}));
+}
+function gameNow() {                      // the game now, or a picture of where it is
   const [cls] = stateNow(), live = cls === 'running' || cls === 'paused';
   const fresh = shot && live, place = live || cls === 'stopped' ? scene() : 'hive';
-  return part('live', [cls, doc.doing, doc.where, doc.bag, doc.bag_limit, place, fresh && shot], () => ({cls: `card hero ${cls}${fresh ? ' fresh' : ''}`, kids: [
-    fresh ? h('button', {class: 'look', onclick: enlarge, 'aria-label': 'Show the picture larger'}, h('img', {class: 'shot', src: shot, alt: 'What the game looks like now'}))
-      : pic(place, 'shot', place),
-    fresh && h('span', {class: 'live'}, h('i'), `Live, ${clock(doc.picture)}`),
-    h('div', {class: 'over'},
-      h('div', {},
-        h('b', {}, cls === 'paused' ? 'Paused' : live ? doc.doing : cls === 'away' ? 'Out of touch' : 'Not running'),
-        h('span', {class: 'big'}, live ? doc.where : cls === 'away' ? 'The PC is off, asleep or offline' : 'Press Start on the PC')),
-      live && doc.bag != null && h('div', {class: 'pack'}, h('p', {class: 'bag'}, h('b', {}, `Backpack ${doc.bag}%`), doc.bag_limit ? h('span', {}, `goes home at ${doc.bag_limit}%`) : null), comb(doc.bag / 100))),
-  ]}));
+  return part('screen', [cls, fresh ? shot : place, fresh && doc.picture, doc.round], () => ({cls: `screen ${cls}`, kids: fresh
+    ? h('button', {class: 'look', id: 'look', onclick: enlarge, 'aria-label': 'Show the picture larger'}, h('img', {class: 'shot', src: shot, alt: 'What the game looks like now'}),
+      h('span', {class: 'live'}, h('b', {}, h('i'), 'Live'), clock(doc.picture)))
+    : comb(place)}));
+}
+function bag() {
+  const [cls] = stateNow();
+  if (doc.bag == null || cls === 'away' || cls === 'stopped') return null;
+  return part('bag', [doc.bag, doc.bag_limit], () => ({cls: 'bag', kids: [
+    h('p', {}, h('b', {}, 'Backpack'), h('b', {class: 'big'}, `${doc.bag}%`), doc.bag_limit ? h('span', {}, `goes home at ${doc.bag_limit}%`) : null), bagComb(doc.bag / 100)]}));
 }
 function enlarge() {
   const sheet = $('sheet');
@@ -154,10 +203,10 @@ function keys() {
   const items = [
     ['Honey an hour', short(rate), rate == null ? 'after five minutes' : 'on average since Start', 'token_haste'],
     ['Honey this run', short(s.honey), `started ${clock(s.started)}`, 'token_honey'],
-    ['Honey you have', short(doc.honey), doc.honey == null ? 'not read yet' : doc.honey.toLocaleString(), 'hive_s'],
-    ['Time in fields', span(s.secs.g || 0), ran ? `${Math.round((s.secs.g || 0) / ran * 100)}% of ${span(ran)}` : '', FIELDS.includes((doc.round || [])[0]) ? `${file(doc.round[0])}_s` : 'sunflower_s'],
+    ['Honey you have', short(doc.honey), doc.honey == null ? 'not read yet' : doc.honey.toLocaleString(), 'hive'],
+    ['Time in fields', span(s.secs.g || 0), ran ? `${Math.round((s.secs.g || 0) / ran * 100)}% of ${span(ran)}` : '', FIELDS.includes((doc.round || [])[0]) ? file(doc.round[0]) : 'sunflower'],
   ];
-  return part('keys', items, () => ({cls: 'card keys', kids: items.map(([name, value, sub, face]) => h('div', {}, pic(face), h('div', {}, h('p', {}, name), h('b', {class: 'big'}, value), h('small', {}, sub))))}));
+  return part('keys', items, () => ({cls: 'keys', kids: items.map(([name, value, sub, face]) => h('div', {}, cell(face), h('div', {}, h('p', {}, name), h('b', {class: 'big'}, value), h('small', {}, sub))))}));
 }
 
 /* ------------------------------------------------------------------ hour by hour */
@@ -171,9 +220,9 @@ function lastHours() {                  // every hour up to now, also those with
   return list;
 }
 function hoursChart(list) {
-  const W = Math.max(280, $('page').clientWidth - (innerWidth <= 640 ? 34 : 46));
+  const W = Math.max(280, wide());
   const shown = list.slice(-Math.min(list.length, W < 520 ? 12 : W < 800 ? 24 : 36));
-  const H = 172, foot = 26, head = 22, slot = W / shown.length, bar = Math.min(24, slot - 4);
+  const H = W < 520 ? 200 : 260, foot = 30, head = 26, slot = W / shown.length, bar = Math.min(44, slot * .66);
   const most = Math.max(...shown.map((x) => sum(x.honey)), 1);
   const every = Math.ceil(shown.length * 52 / W);
   return h('svg', {class: 'plot', height: H, viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': 'Honey made in each hour'},
@@ -189,8 +238,8 @@ function hoursChart(list) {
         }},
         h('title', {}, name),
         h('rect', {class: 'hit', x: slot * i, y: 0, width: slot, height: H, rx: 8}),
-        tall > 0 && h('path', {class: 'bar', d: rounded(mid - bar / 2, H - foot - Math.max(tall, 2), bar, Math.max(tall, 2))}),
-        on && h('text', {x: Math.min(W - 24, Math.max(24, mid)), y: H - foot - tall - 7, 'text-anchor': 'middle', style: {'paint-order': 'stroke', stroke: 'var(--card)', 'stroke-width': '5px'}}, short(made)),
+        tall > 0 && h('path', {class: 'bar', d: rounded(mid - bar / 2, H - foot - Math.max(tall, 2), bar, Math.max(tall, 2), 7)}),
+        on && h('text', {x: Math.min(W - 24, Math.max(24, mid)), y: 15, 'text-anchor': 'middle', style: {'paint-order': 'stroke', stroke: 'var(--paper)', 'stroke-width': '5px'}}, short(made)),
         (shown.length - 1 - i) % every === 0 && h('text', {x: mid, y: H - 7, 'text-anchor': i === 0 && slot < 40 ? 'start' : i === shown.length - 1 && slot < 40 ? 'end' : 'middle', dx: i === shown.length - 1 && slot < 40 ? slot / 2 : i === 0 && slot < 40 ? -slot / 2 : 0}, hourName(x.t)));
     }));
 }
@@ -300,8 +349,8 @@ let chartWidth = 0;
 function report(all) {
   const at = all.findIndex((x) => x.t === picked), x = all[at], before = all[at - 1];
   const made = sum(x.honey), last = before && !before.none ? sum(before.honey) : 0, running = x.t + 3600 > now() && !x.none;
-  const real = doc.hours.map((v) => v.t), page = $('page').clientWidth;
-  chartWidth = page > 860 ? (page - 46 - 40) * 30 / 47 : page - (innerWidth <= 640 ? 34 : 46);
+  const real = doc.hours.map((v) => v.t), page = wide(), edge = innerWidth <= 640 ? 36 : 72;      // the card's own (style.css)
+  chartWidth = innerWidth > 900 ? (page - edge - 56) * 30 / 47 : page - edge;
   return part('report', [x, last, running, page, table, real.length, real[0]], () => {
     const {done, wrong, tokens} = sorted(x.counts), change = last && !running ? Math.round((made / last - 1) * 100) : 0;
     const fields = Object.entries(x.fields).filter((f) => f[1] >= 30).sort((a, b) => b[1] - a[1]).map(([n, s]) => [n, span(s)]);
@@ -327,38 +376,48 @@ function report(all) {
   });
 }
 function hours(all) {
-  return part('hours', [all.map((x) => [x.t, sum(x.honey)]), picked, $('page').clientWidth], () => ({cls: 'card', kids: [
-    h('div', {class: 'head'}, h('h2', {}, 'Hourly reports'), h('small', {}, 'Pick an hour to see its report')), h('div', {class: 'plotbox'}, hoursChart(all))]}));
+  return part('hours', [all.map((x) => [x.t, sum(x.honey)]), picked, wide()], () => ({cls: '', kids: [
+    h('div', {class: 'head'}, h('h2', {}, 'Hourly reports'), h('p', {class: 'muted'}, 'Pick an hour to see its report')), h('div', {class: 'plotbox'}, hoursChart(all))]}));
 }
 
 /* --------------------------------------------------------------- planters and more */
+function buffsNow() {
+  const on = Object.entries(doc.buffs || {});
+  if (!on.length || stateNow()[0] === 'away' || doc.state === 'stopped') return null;
+  return part('buffs', on, () => ({cls: '', kids: [h('h3', {}, 'Buffs now'),
+    h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, facePic(name), first(name), MOST[name] !== 1 && (name === 'bubble bloat' || name === 'balloon blessing' || n > 1) ? h('b', {}, `x${n}`) : null)))]}));
+}
 function rest() {
-  const live = stateNow()[0] !== 'away' && doc.state !== 'stopped', out = [];
+  const out = [];
   const soon = (doc.planters || []).map((p) => ({...p, left: Math.max(0, Math.round((p.ready - now()) / 60))}));
-  const nectar = Object.entries(doc.nectar || {}).sort((a, b) => b[1] - a[1]), on = Object.entries(doc.buffs || {});
-  if (soon.length) out.push(part('planters', soon.map((p) => [p.planter, p.field, p.left]), () => ({cls: 'card grow out', kids: [h('h3', {}, 'Planters out'),
-    h('ul', {class: 'rows'}, soon.map((p) => h('li', {}, h('span', {class: 'pot'}, fieldPic(p.field), PLANTERS.includes(file(p.planter)) && pic(`planter_${file(p.planter)}`, 'on')),
-      h('div', {}, h('span', {}, p.field), h('b', {}, p.left ? span(p.left * 60) : 'Ready')), h('small', {}, `${p.planter} planter`),
-      h('div', {class: 'meter', style: {'--c': NECTAR[p.nectar]}}, h('i', {style: {width: `${Math.min(100, Math.max(0, (now() - p.placed) / (p.ready - p.placed) * 100))}%`}})))))]})));
-  if (nectar.length) out.push(part('nectar', nectar, () => ({cls: 'card grow', kids: [h('h3', {}, 'Nectar'),
-    h('ul', {class: 'rows'}, nectar.map(([name, pct]) => h('li', {}, h('div', {}, h('span', {}, NECTAR[name] && h('i', {class: 'sym', style: {'--c': NECTAR[name], '--n': `url(game/nectar_${name}.png)`}}), first(name)), h('b', {}, `${Math.round(pct)}%`)), h('div', {class: 'meter', style: {'--c': NECTAR[name]}}, h('i', {style: {width: `${pct}%`}})))))]})));
-  if (live && on.length) out.push(part('buffs', on, () => ({cls: 'card', kids: [h('h3', {}, 'Buffs now'),
-    h('ul', {class: 'chips'}, on.map(([name, n]) => h('li', {}, facePic(name), first(name) + (MOST[name] === 1 ? '' : name === 'bubble bloat' || name === 'balloon blessing' || n > 1 ? ` x${n}` : ''))))]})));
-  const box = parts.get('now') || parts.set('now', {el: h('div', {class: 'now', id: 'now'})}).get('now');
-  if (out.length !== box.el.childElementCount || out.some((el, i) => box.el.children[i] !== el)) box.el.replaceChildren(...out);
-  box.el.style.setProperty('grid-template-columns', innerWidth > 860 && out.length ? `repeat(${Math.min(3, out.length)},minmax(0,1fr))` : '');
+  const nectar = Object.entries(doc.nectar || {}).sort((a, b) => b[1] - a[1]);
+  if (soon.length) out.push(part('planters', soon.map((p) => [p.planter, p.field, p.left]), () => ({cls: '', kids: [h('h2', {}, 'Planters out'),
+    h('ul', {class: 'lanes'}, soon.map((p) => h('li', {style: {'--p': FIELDS.includes(p.field) ? `url(game/${file(p.field)}.jpg)` : 'none', '--c': NECTAR[p.nectar]}},
+      PLANTERS.includes(file(p.planter)) ? pic(`planter_${file(p.planter)}`) : h('i', {class: 'pic'}),
+      h('div', {}, h('b', {}, p.field), h('span', {}, `${p.planter} planter`)), h('b', {class: 'big'}, p.left ? span(p.left * 60) : 'Ready'),
+      h('i', {class: 'meter'}, h('i', {style: {width: `${Math.min(100, Math.max(0, (now() - p.placed) / (p.ready - p.placed) * 100))}%`}})))))]})));
+  if (nectar.length) out.push(part('nectar', nectar, () => ({cls: '', kids: [h('h2', {}, 'Nectar'),
+    h('ul', {class: 'goals'}, nectar.map(([name, pct]) => h('li', {style: {'--c': NECTAR[name]}}, h('span', {}, NECTAR[name] && h('i', {class: 'sym', style: {'--n': `url(game/nectar_${name}.png)`}}), first(name)), h('b', {}, `${Math.round(pct)}%`), h('i', {class: 'meter'}, h('i', {style: {width: `${pct}%`}})))))]})));
+  const box = parts.get('now') || parts.set('now', {el: h('div', {id: 'now'})}).get('now');
+  box.el.className = out.length > 1 ? 'two' : '';
+  fill(box.el, out);
   return out.length ? box.el : null;
 }
 function round() {                      // the fields it goes round, as places
   if ((doc.round || []).length < 2) return null;
   const live = stateNow()[0] === 'running' || stateNow()[0] === 'paused';
-  return part('round', [doc.round, doc.where, live], () => ({cls: 'round', kids: [h('h2', {}, 'Fields on the round'),
-    h('ul', {}, doc.round.map((f) => { const here = live && doc.doing === 'Gathering in' && doc.where === f;
-      return h('li', {class: here ? 'here' : null}, FIELDS.includes(f) && pic(file(f), 'shot'), h('span', {}, h('b', {}, f), here && 'Here now')); }))]}));
+  const n = doc.round.length, W = wide(), small = W < 700;
+  const one = n <= (small ? 3 : 6), per = one ? n : small ? (n === 4 ? 2 : 3) : 6;      // in a row, each second row half a cell in
+  const w = Math.min(small ? 190 : 270, W / (one ? per : per + .5)), rows = Math.ceil(n / per);
+  return part('round', [doc.round, doc.where, live, w], () => ({cls: '', kids: [h('h2', {}, 'Fields on the round'),
+    h('ul', {class: 'wall', style: {height: `${Math.ceil(w * ((rows - 1) * .866 + 1.155) + 14)}px`, '--w': `${w}px`}}, doc.round.map((f, i) => {
+      const here = live && doc.doing === 'Gathering in' && doc.where === f, row = Math.floor(i / per);
+      return h('li', {style: {left: `${w * (i % per + row % 2 / 2)}px`, top: `${w * .866 * row}px`}}, cell(FIELDS.includes(f) ? file(f) : null, {class: here ? 'here' : ''}, h('span', {}, h('b', {}, f), here && h('small', {}, 'Here now'))));
+    }))]}));
 }
 function logCard() {
   if (!(doc.log || []).length) return null;
-  const box = parts.get('log') || parts.set('log', {el: h('details', {class: 'card', id: 'log'}, h('summary', {}, 'The last lines of the log'), h('pre'))}).get('log');
+  const box = parts.get('log') || parts.set('log', {el: h('details', {id: 'log'}, h('summary', {}, 'The last lines of the log'), h('pre'))}).get('log');
   const text = [...doc.log].reverse().join('\n'), pre = box.el.lastElementChild;
   if (pre.textContent !== text) pre.textContent = text;
   return box.el;
@@ -370,15 +429,19 @@ function draw() {
   if (!doc || waiting()) return;
   const all = lastHours(), real = doc.hours.map((x) => x.t);
   if (!real.includes(picked)) picked = real[real.length - 1] ?? null;
-  const show = [DEMO && part('sample', 0, () => ({cls: 'card note', kids: ['Sample numbers, to show what the page looks like.']})),
-    hero(), keys(), round(), ...(picked ? [hours(all), report(all)] : [part('none', 0, () => ({cls: 'card empty', kids: [h('h2', {}, 'No reports yet'), h('p', {}, 'They fill in by themselves once the macro runs.')]}))]), rest(), logCard()].filter(Boolean);
-  const page = $('page');
-  if (show.length !== page.childElementCount || show.some((el, i) => page.children[i] !== el)) page.replaceChildren(...show);
+  fill($('page'), [
+    band('top', [say(), gameNow(), bag()]),
+    band('sky', [keys(), buffsNow()]),
+    band('leaf', [round(), rest()]),
+    band('reports', picked ? [hours(all), report(all)] : [part('none', 0, () => ({cls: 'card empty', kids: [h('h2', {}, 'No reports yet'), h('p', {}, 'They fill in by themselves once the macro runs.')]}))]),
+    band('foot', [logCard()]),
+  ].filter(Boolean));
 }
 function message(title, ...text) {
   doc = null;
   parts.clear();
-  $('page').replaceChildren(h('section', {class: 'card empty'}, h('h2', {}, title), text.map((t) => (typeof t === 'string' ? h('p', {}, t) : t))));
+  bands.clear();
+  $('page').replaceChildren(band('top', [h('section', {class: 'say all'}, h('h2', {}, title), text.map((t) => (typeof t === 'string' ? h('p', {class: 'lead'}, t) : t))), h('section', {class: 'screen'}, comb('hive'))]));
 }
 async function ask(path = '') {
   const res = await fetch('/api/local' + path + (KEY ? `?key=${encodeURIComponent(KEY)}` : ''), {cache: 'no-store', signal: AbortSignal.timeout(15000)});
@@ -491,8 +554,8 @@ function phone() {
   if (typeof qrcode === 'function') open(); else document.head.append(h('script', {src: 'qrcode.js', onload: open}));
 }
 
-if (LOCAL) $('tools').append(h('button', {onclick: () => act('pause')}, 'Pause or go on'), h('button', {onclick: () => act('stop')}, 'Stop'));
-else if (CODE) $('tools').append(h('button', {onclick: phone, title: 'Open on another device'}, 'Share'));
+if (LOCAL) $('tools').append(h('button', {id: 'pause', class: 'main', onclick: () => act('pause')}, 'Pause'), h('button', {onclick: () => act('stop')}, 'Stop'));
+else if (CODE) $('tools').append(h('button', {class: 'main', onclick: phone, title: 'Open on another device'}, 'Share'));
 $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('sheet').close(); });
 addEventListener('hashchange', () => location.reload());
 const watching = DEMO || LOCAL ? look : listen;
