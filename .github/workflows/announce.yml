@@ -1,0 +1,24 @@
+name: announce
+# Tells our Discord's #updates about a version when its release is published (by hand, see
+# docs/WORKFLOW.md part 6). Run it yourself under Actions to try it, or to post one again.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Which version, like v0.5.6. Empty is the newest.
+permissions:
+  contents: read
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/${TAG:+tags/}${TAG:-latest}" > "$RUNNER_TEMP/release.json"
+      - env: {DISCORD_UPDATES_WEBHOOK: "${{ secrets.DISCORD_UPDATES_WEBHOOK }}"}
+        run: python3 packaging/announce.py "$RUNNER_TEMP/release.json"

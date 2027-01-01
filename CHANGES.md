@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.8
+
+**New**
+- **We have a Discord.** Press **Join our Discord** at the bottom left of the window, or under Help. New versions are announced there, and it's the place for your ideas and questions.
+
 ## 0.5.7
 
 **Fixed**

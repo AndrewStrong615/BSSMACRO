@@ -14,6 +14,7 @@ from bssmacro import planting
 from bssmacro.config import NECTAR_PRESETS, NectarGoal, PlanterSettings
 from bssmacro.constants import FIELDS
 from bssmacro.planterdata import FIELD_PLANTERS, NECTAR_FIELDS, PLANTERS
+from bssmacro.updater import DISCORD
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
 import page_data  # noqa: E402
@@ -64,3 +65,10 @@ console.log(JSON.stringify({json.dumps(cases)}.map(([h, g, f, o]) => forecast(h,
         assert [(b["lane"], b["start"], b["planter"], b["field"]) for b in got["bars"]] == bars
         for nectar, line in course.items():
             assert got["course"][nectar] == pytest.approx(line, abs=0.5)
+
+
+def test_the_discord_link_goes_to_our_invite():
+    rules = [line.split() for line in (page_data.PAGE.parent / "_redirects").read_text().splitlines()
+             if not line.startswith("#")]
+    assert [r[0] for r in rules] == ["/discord"] and rules[0][1].startswith("https://discord.gg/")
+    assert DISCORD.endswith("/discord") and 'href="/discord"' in page_data.PAGE.read_text(encoding="utf-8")
