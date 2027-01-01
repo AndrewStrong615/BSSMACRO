@@ -139,6 +139,8 @@ class Game:
     unfed: set[str] = field(default_factory=set)    # fruit that we couldn't feed when last tried
     no_ant_pass: bool = False           # the Ant Challenge said so when last asked
     quest_pace: dict[str, str] = field(default_factory=dict)    # finished since we started, by giver
+    # When a giver is worth another visit, by state.clock: the last one went wrong.
+    quest_later: dict[str, float] = field(default_factory=dict)
     wall_clock: object = time.time   # real time, for hourly events like Mondo
     mover: Mover = None  # type: ignore[assignment]
     reset_wait: float | None = None

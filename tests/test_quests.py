@@ -386,13 +386,13 @@ def test_petals_dont_hold_up_the_other_quests(make_game):
     log = Log(make_game, [("Riley Bee: Petals", ["red"] * 3),
                           ("Brown Bear: Red-Stump", ["done", "red"])],
               log_config("riley_bee", "brown_bear"))
-    game = routes(log.game, "hive_to_strawberry", "hive_to_stump")
+    game = routes(log.game, "hive_to_clover", "hive_to_stump")
     task = quests.QuestLogTask()
     task.run(game)
     assert game.quest_field == "stump"
     log.entries[1] = ("Brown Bear: Red-Stump", ["done", "done"])
     task.run(game)
-    assert game.quest_field == "strawberry"
+    assert game.quest_field == "clover"
 
 
 def test_an_unknown_quest_is_done_by_its_words(make_game):
