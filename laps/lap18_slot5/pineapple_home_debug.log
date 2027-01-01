@@ -1,0 +1,15 @@
+06:57:48 INFO    Travelling: pineapple_to_hive
+06:57:51 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+06:57:53 INFO    Speed changed during a 3.8 s leg (x1.14 to x1.25); held 3.3 s.
+06:58:10 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+06:58:11 INFO    Speed changed during a 4.1 s leg (x1.25 to x1.14); held 3.4 s.
+06:58:11 DEBUG   Speed buffs: haste 0, walking x1.00
+06:58:15 INFO    Speed changed during a 4.2 s leg (x1.14 to x1.00); held 4.4 s.
+06:58:31 DEBUG   Not seen in 275 looks over 15.3 s, at most 1.00 s apart.
+06:58:31 INFO    Prompts on the way, none of them ours: 1.5 s, 1.6 s, 1.7 s, 1.9 s, 4.7 s, 6.9 s, 7.5 s.
+06:58:31 WARNING Couldn't walk back to the hive from pineapple; resetting (the pollen in the bag is lost).
+06:58:32 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_pineapple.png for diagnosis.
+06:58:36 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_pineapple_looks.png for diagnosis.
+06:58:36 INFO    Resetting to hive
+06:58:49 INFO    Facing the hive (hive score 0.38 before turning, 0.04 after)
+06:58:51 INFO    Converting honey

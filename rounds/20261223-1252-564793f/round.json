@@ -1,0 +1,373 @@
+{
+  "commit": "564793fe510c5d1e2aed9e79d73536af90c1eee8",
+  "changed": false,
+  "started": "2026-12-23 12:52",
+  "fields": [
+    "cactus",
+    "pine tree",
+    "rose",
+    "spider",
+    "strawberry",
+    "dandelion",
+    "sunflower",
+    "clover",
+    "pineapple",
+    "pepper",
+    "mountain top",
+    "pumpkin",
+    "coconut",
+    "bamboo",
+    "blue flower",
+    "mushroom",
+    "stump"
+  ],
+  "laps": 1,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "5 of 17 fields pass.",
+  "results": {
+    "cactus": {
+      "visits": 1,
+      "tokens_a_minute": 34.83870967741935,
+      "share_taken": 19.03765690376569,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "pine tree": {
+      "visits": 1,
+      "tokens_a_minute": 40.33613445378151,
+      "share_taken": 18.83116883116883,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "rose": {
+      "visits": 1,
+      "tokens_a_minute": 56.875,
+      "share_taken": 27.586206896551722,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "spider": {
+      "visits": 1,
+      "tokens_a_minute": 42.12765957446808,
+      "share_taken": 14.838709677419354,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "strawberry": {
+      "visits": 1,
+      "tokens_a_minute": 31.627906976744185,
+      "share_taken": 17.096774193548388,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "dandelion": {
+      "visits": 1,
+      "tokens_a_minute": 45.729729729729726,
+      "share_taken": 24.336283185840706,
+      "arrive": false,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "sunflower": {
+      "visits": 1,
+      "tokens_a_minute": 42.391304347826086,
+      "share_taken": 15.772357723577235,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "clover": {
+      "visits": 1,
+      "tokens_a_minute": 43.53658536585366,
+      "share_taken": 19.95967741935484,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "pineapple": {
+      "visits": 1,
+      "tokens_a_minute": 38.88,
+      "share_taken": 15.521628498727736,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "pepper": {
+      "visits": 1,
+      "tokens_a_minute": 36.41025641025641,
+      "share_taken": 11.737089201877934,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "mountain top": {
+      "visits": 1,
+      "tokens_a_minute": 43.63636363636363,
+      "share_taken": 14.673913043478262,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": false
+    },
+    "pumpkin": {
+      "visits": 1,
+      "tokens_a_minute": 33.4054054054054,
+      "share_taken": 23.157894736842106,
+      "arrive": true,
+      "stay": false,
+      "tokens": true,
+      "moving": false,
+      "home": true
+    },
+    "coconut": {
+      "visits": 1,
+      "tokens_a_minute": 0.0,
+      "share_taken": 0.0,
+      "arrive": true,
+      "stay": false,
+      "tokens": false,
+      "moving": false,
+      "home": false
+    },
+    "bamboo": {
+      "visits": 1,
+      "tokens_a_minute": null,
+      "share_taken": null,
+      "arrive": false,
+      "stay": null,
+      "tokens": null,
+      "moving": null,
+      "home": null
+    },
+    "blue flower": {
+      "visits": 1,
+      "tokens_a_minute": 25.989304812834224,
+      "share_taken": 24.567474048442907,
+      "arrive": true,
+      "stay": true,
+      "tokens": false,
+      "moving": true,
+      "home": false
+    },
+    "mushroom": {
+      "visits": 1,
+      "tokens_a_minute": 43.225806451612904,
+      "share_taken": 33.74233128834356,
+      "arrive": false,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "stump": {
+      "visits": 1,
+      "tokens_a_minute": 31.93548387096774,
+      "share_taken": 49.397590361445786,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    }
+  },
+  "problems": [
+    {
+      "field": "coconut",
+      "check": "stay",
+      "cause": "stepped off the edge",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:59:24"
+      ]
+    },
+    {
+      "field": "pumpkin",
+      "check": "stay",
+      "cause": "stepped off the edge",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:50:51"
+      ]
+    },
+    {
+      "field": "bamboo",
+      "check": "arrive",
+      "cause": "missed the field",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:05:53"
+      ]
+    },
+    {
+      "field": "dandelion",
+      "check": "arrive",
+      "cause": "missed the field",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:16:24"
+      ]
+    },
+    {
+      "field": "mushroom",
+      "check": "arrive",
+      "cause": "missed the field",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:15:34"
+      ]
+    },
+    {
+      "field": "blue flower",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:14:21"
+      ]
+    },
+    {
+      "field": "coconut",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:04:38"
+      ]
+    },
+    {
+      "field": "mountain top",
+      "check": "home",
+      "cause": "walk home missed the hive",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:49:29"
+      ]
+    },
+    {
+      "field": "cactus",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "12:57:00"
+      ]
+    },
+    {
+      "field": "coconut",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:01:18"
+      ]
+    },
+    {
+      "field": "pepper",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:40:35"
+      ]
+    },
+    {
+      "field": "pine tree",
+      "check": "moving",
+      "cause": "kept bumping into something",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:00:44"
+      ]
+    },
+    {
+      "field": "pumpkin",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:53:48"
+      ]
+    },
+    {
+      "field": "rose",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:05:59"
+      ]
+    },
+    {
+      "field": "strawberry",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "13:14:20"
+      ]
+    },
+    {
+      "field": "blue flower",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:10:51"
+      ]
+    },
+    {
+      "field": "coconut",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 1,
+      "at": [
+        "14:01:18"
+      ]
+    }
+  ]
+}

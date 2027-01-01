@@ -1,0 +1,15 @@
+04:25:06 INFO    Travelling: clover_to_hive
+04:25:11 DEBUG   Speed buffs: haste 0, walking x1.00
+04:25:11 DEBUG   Speed buffs: haste 1, walking x1.10
+04:25:12 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.10); held 3.9 s.
+04:25:21 DEBUG   Speed buffs: haste 0, walking x1.00
+04:25:22 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.00); held 4.2 s.
+04:25:42 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+04:25:42 INFO    Resetting to hive
+04:25:54 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+04:25:56 INFO    Converting honey
+04:25:59 INFO    Honey: 255,988,485,574, 7,541,316 more than 1.8 minutes ago (4.3 million a minute)
+04:25:59 DEBUG   Running <GatherTask gather>
+04:25:59 INFO    Resetting to hive
+04:26:11 INFO    Facing the hive (hive score 0.23 before turning, 0.09 after)
+04:26:13 INFO    Travelling: hive_to_mountain top (cannon)

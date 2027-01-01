@@ -1,0 +1,400 @@
+04:15:29 DEBUG   Roam at (-23.5, 3.3) heading (1, 1), tracked, 215 ms old, pace 1.00
+04:15:29 INFO    Landed (24, ?) from the usual spot.
+04:15:30 DEBUG   Roam at (-22.2, 4.7) heading (-1, -1), tracked, 192 ms old, pace 1.00
+04:15:30 DEBUG   Roam at (-25.6, 1.3) heading (-1, -1), tracked, 207 ms old, pace 1.00
+04:15:30 INFO    End of trip at (-25.6, 1.3), 2.7 studs from the start of the way home (the usual spot), place known
+04:15:30 INFO    Going to the start of the way home from (-2.6, 0.5).
+04:15:32 INFO    Leaving rose: time limit
+04:15:32 INFO    Trip check rose: tokens taken {'honey': 2}; seen {'honey': 11, 'generic': 7, 'treat': 6, 'bomb': 1, 'red boost': 2, 'haste': 1, 'baby love': 1}; skipped {'off the field': 32}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 18.7 s a minute and by the last ring 0.0 s, going nowhere in particular 15%; separate tokens 29, taken 2
+04:15:32 INFO    Precise rings: walked over {'orange': 2}; since the start 0 of 10 sets in full, 0 marks; 0 stacks now
+04:15:35 INFO    Travelling: rose_to_hive
+04:15:36 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:15:36 INFO    Speed changed during a 1.4 s leg (x1.10 to x1.25); held 1.3 s.
+04:15:38 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:15:38 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:15:38 INFO    Speed changed during a 2.4 s leg (x1.25 to x1.37); held 1.9 s.
+04:15:59 INFO    Converting honey
+04:16:01 INFO    Honey: 255,890,295,249, 31,286,117 more than 1.3 minutes ago (25.0 million a minute)
+04:16:01 DEBUG   Running <GatherTask gather>
+04:16:01 INFO    Resetting to hive
+04:16:13 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:16:15 INFO    Travelling: hive_to_pineapple (cannon)
+04:16:15 DEBUG   Speed buffs: haste 0, walking x1.00
+04:16:24 INFO    At the cannon (try 1).
+04:16:37 INFO    Gathering in pineapple (AI smart)
+04:16:39 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 124 ms old, pace 1.00
+04:16:40 DEBUG   Roam at (-0.0, -0.0) heading (-1, 1), tracked, 233 ms old, pace 1.00
+04:16:40 DEBUG   Roam at (-8.5, 8.5) heading (1, -1), tracked, 141 ms old, pace 1.02
+04:16:40 DEBUG   Roam at (-6.4, 4.1) heading (1, 0), tracked, 169 ms old, pace 1.02
+04:16:40 DEBUG   Roam at (3.9, 3.3) heading (0, 1), tracked, 114 ms old, pace 1.02
+04:16:41 DEBUG   Roam at (5.5, 10.9) heading (-1, -1), tracked, 133 ms old, pace 1.02
+04:16:41 DEBUG   Roam at (0.8, 7.7) heading (0, -1), tracked, 123 ms old, pace 1.02
+04:16:41 DEBUG   Roam at (-0.4, -0.1) heading (-1, 0), tracked, 135 ms old, pace 1.06
+04:16:41 DEBUG   Roam at (-5.0, -4.9) heading (0, 1), tracked, 120 ms old, pace 1.05
+04:16:42 DEBUG   Roam at (-7.7, 2.5) heading (-1, 1), tracked, 138 ms old, pace 1.03
+04:16:42 DEBUG   Roam at (-10.9, 11.7) heading (-1, 0), tracked, 126 ms old, pace 1.04
+04:16:42 DEBUG   Roam at (-18.1, 14.4) heading (1, -1), tracked, 134 ms old, pace 1.02
+04:16:43 DEBUG   Roam at (-12.4, 7.0) heading (1, -1), tracked, 208 ms old, pace 1.03
+04:16:43 DEBUG   Roam at (0.5, -5.9) heading (-1, 1), tracked, 160 ms old, pace 1.02
+04:16:44 DEBUG   Roam at (-4.8, -1.7) heading (-1, 1), tracked, 194 ms old, pace 1.01
+04:16:44 DEBUG   Roam at (-19.1, 9.3) heading (1, 1), tracked, 159 ms old, pace 1.01
+04:16:45 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:16:45 DEBUG   Roam at (-13.1, 15.5) heading (0, -1), tracked, 124 ms old, pace 1.06
+04:16:45 INFO    Landed (-28, ?) from the usual spot.
+04:16:45 DEBUG   Roam at (-10.6, 9.8) heading (1, 0), tracked, 176 ms old, pace 1.07
+04:16:45 DEBUG   Roam at (-0.9, 0.5) heading (1, 0), tracked, 145 ms old, pace 1.08
+04:16:46 DEBUG   Roam at (10.9, 3.1) heading (1, 0), keys only, 126 ms old, pace 1.08
+04:16:46 DEBUG   Roam at (21.0, 3.1) heading (1, 0), keys only, 162 ms old, pace 1.08
+04:16:46 DEBUG   Roam at (26.3, 3.1) heading (1, 0), keys only, 179 ms old, pace 1.08
+04:16:47 DEBUG   Roam at (26.3, 3.1) heading (1, 0), keys only, 124 ms old, pace 1.08
+04:16:47 DEBUG   Roam at (26.3, 3.1) heading (1, 0), keys only, 113 ms old, pace 1.08
+04:16:47 DEBUG   Roam at (26.8, 2.7) heading (1, 0), tracked, 119 ms old, pace 1.08
+04:16:47 INFO    End of trip at (26.8, 2.7), 3.4 studs from the start of the way home (the usual spot), place known
+04:16:47 INFO    Going to the start of the way home from (-3.2, 1.3).
+04:16:49 INFO    Leaving pineapple: time limit
+04:16:49 INFO    Trip check pineapple: tokens taken {'honey': 2, 'bomb': 1}; seen {'generic': 11, 'honey': 9, 'bomb': 2, 'treat': 1, 'baby love': 1, 'token link': 2}; skipped {'off the field': 6}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 11.7 s a minute and by the last ring 0.0 s, going nowhere in particular 5%; separate tokens 24, taken 1
+04:16:49 INFO    Precise rings: walked over {}; since the start 0 of 10 sets in full, 0 marks; 0 stacks now
+04:16:51 INFO    Travelling: pineapple_to_hive
+04:17:14 DEBUG   Speed buffs: haste 0, walking x1.00
+04:17:14 INFO    Speed changed during a 4.1 s leg (x1.14 to x1.00); held 3.6 s.
+04:17:25 INFO    Converting honey
+04:17:29 INFO    Honey: 255,901,160,556, 10,865,307 more than 1.5 minutes ago (7.5 million a minute)
+04:17:29 DEBUG   Running <GatherTask gather>
+04:17:29 INFO    Resetting to hive
+04:17:41 INFO    Facing the hive (hive score 0.26 before turning, 0.04 after)
+04:17:44 INFO    Travelling: hive_to_stump (cannon)
+04:17:53 INFO    At the cannon (try 1).
+04:18:10 INFO    Gathering in stump (AI smart)
+04:18:12 INFO    No look at the screen for 0.7 s; standing still.
+04:18:12 INFO    The screen can be read again after 0.8 s.
+04:18:13 DEBUG   Speed buffs: haste 1, walking x1.10
+04:18:13 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 586 ms old, pace 1.00
+04:18:13 INFO    No look at the screen for 0.7 s; standing still.
+04:18:16 INFO    The screen can be read again after 3.8 s.
+04:18:16 DEBUG   Roam at (-0.0, 0.0) heading (0, 0), tracked, 2796 ms old, pace 1.00
+04:18:17 DEBUG   Roam at (0.0, -0.0) heading (-1, -1), tracked, 180 ms old, pace 1.00
+04:18:17 INFO    The stump snail is at (37, 27); keeping away.
+04:18:17 DEBUG   Roam at (0.0, -0.0) heading (1, 0), tracked, 270 ms old, pace 1.00
+04:18:18 INFO    Landed (16, ?) from the usual spot.
+04:18:18 DEBUG   Roam at (11.9, -2.8) heading (-1, 0), keys only, 246 ms old, pace 1.00
+04:18:18 DEBUG   Roam at (1.7, -0.2) heading (-1, 0), tracked, 134 ms old, pace 1.00
+04:18:18 DEBUG   Roam at (-10.0, -0.1) heading (-1, 0), tracked, 111 ms old, pace 1.04
+04:18:19 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:18:19 DEBUG   Roam at (-15.9, -0.1) heading (-1, 0), tracked, 120 ms old, pace 1.04
+04:18:19 DEBUG   Roam at (-15.9, -0.1) heading (-1, 0), tracked, 127 ms old, pace 1.04
+04:18:19 INFO    End of trip at (-15.9, -0.1), 0.1 studs from the start of the way home (the usual spot), place known
+04:18:19 INFO    Going to the start of the way home from (0.1, -0.1).
+04:18:20 INFO    Leaving stump: time limit
+04:18:20 INFO    Trip check stump: tokens taken {'haste': 1}; seen {'haste': 1, 'honey': 3}; skipped {'off the field': 1}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 41.5 s a minute and by the last ring 0.0 s, going nowhere in particular 2%; separate tokens 4, taken 1
+04:18:20 INFO    Precise rings: walked over {}; since the start 0 of 11 sets in full, 0 marks; 0 stacks now
+04:18:22 INFO    Travelling: stump_to_hive
+04:18:22 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:18:24 DEBUG   Speed buffs: haste 2, walking x1.20
+04:18:24 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:18:26 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+04:18:26 INFO    Speed changed during a 4.9 s leg (x1.37 to x1.48); held 3.6 s.
+04:18:46 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:18:52 INFO    Converting honey
+04:18:55 INFO    Honey: 255,907,249,771, 6,089,215 more than 1.4 minutes ago (4.2 million a minute)
+04:18:55 DEBUG   Running <GatherTask gather>
+04:18:55 INFO    Resetting to hive
+04:19:08 INFO    Facing the hive (hive score 0.27 before turning, 0.01 after)
+04:19:10 INFO    Travelling: hive_to_mushroom
+04:19:10 DEBUG   Speed buffs: haste 0, walking x1.00
+04:19:31 INFO    Gathering in mushroom (AI smart)
+04:19:32 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 157 ms old, pace 1.00
+04:19:33 DEBUG   Roam at (-0.0, -0.0) heading (1, 0), tracked, 351 ms old, pace 1.00
+04:19:33 DEBUG   Roam at (13.9, -5.0) heading (1, 0), tracked, 262 ms old, pace 1.03
+04:19:34 DEBUG   Roam at (28.4, -5.0) heading (0, -1), tracked, 184 ms old, pace 1.03
+04:19:34 DEBUG   Speed buffs: haste 1, walking x1.10
+04:19:34 DEBUG   Roam at (33.3, -14.6) heading (0, -1), tracked, 157 ms old, pace 1.03
+04:19:34 DEBUG   Roam at (33.3, -26.0) heading (1, 0), tracked, 123 ms old, pace 1.03
+04:19:35 DEBUG   Roam at (41.3, -28.3) heading (1, 0), tracked, 115 ms old, pace 1.03
+04:19:35 DEBUG   Roam at (51.6, -28.3) heading (-1, 1), tracked, 124 ms old, pace 1.02
+04:19:35 DEBUG   Roam at (54.7, -25.4) heading (-1, 1), tracked, 121 ms old, pace 1.02
+04:19:35 DEBUG   A throw of rings: orange 41 studs off, seen 0.0 to 0.4 s, on it at 1.3, orange 26 studs off, seen 0.9 to 1.7 s, on it at 2.0, purple 43 studs off, seen 0.9 to 2.0 s, on it at 2.7; 0 stacks
+04:19:35 DEBUG   Roam at (54.7, -25.4) heading (-1, 1), tracked, 133 ms old, pace 1.02
+04:19:36 INFO    No look at the screen for 0.8 s; standing still.
+04:19:36 INFO    The screen can be read again after 1.0 s.
+04:19:37 DEBUG   Roam at (54.7, -25.4) heading (-1, 0), tracked, 739 ms old, pace 1.02
+04:19:37 INFO    No look at the screen for 0.8 s; standing still.
+04:19:37 INFO    The screen can be read again after 1.0 s.
+04:19:38 DEBUG   Roam at (41.9, -24.8) heading (-1, 0), tracked, 150 ms old, pace 1.02
+04:19:38 DEBUG   Roam at (41.9, -24.7) heading (-1, 1), tracked, 144 ms old, pace 1.02
+04:19:38 INFO    Landed (-1, ?) from the usual spot.
+04:19:38 DEBUG   Roam at (35.1, -17.9) heading (0, 1), tracked, 106 ms old, pace 1.07
+04:19:39 DEBUG   Roam at (34.3, -9.1) heading (-1, 1), tracked, 152 ms old, pace 1.06
+04:19:39 DEBUG   Roam at (29.1, 0.3) heading (-1, 0), tracked, edge in 5, 119 ms old, pace 1.06
+04:19:39 DEBUG   Roam at (17.3, 1.1) heading (-1, 0), tracked, 139 ms old, pace 1.05
+04:19:39 DEBUG   Roam at (5.6, 1.0) heading (-1, 0), tracked, 138 ms old, pace 1.04
+04:19:40 DEBUG   Roam at (5.0, 1.0) heading (-1, 0), keys only, 148 ms old, pace 1.04
+04:19:40 DEBUG   Roam at (3.1, 1.0) heading (-1, 0), tracked, 121 ms old, pace 1.04
+04:19:40 INFO    End of trip at (3.1, 1.0), 3.2 studs from the start of the way home (the usual spot), place known
+04:19:40 INFO    Going to the start of the way home from (3.1, -0.6).
+04:19:41 INFO    Leaving mushroom: time limit
+04:19:41 INFO    Trip check mushroom: tokens taken {'honey': 2}; seen {'honey': 13, 'generic': 9, 'bomb': 1, 'focus': 2, 'baby love': 1, 'inspire': 1, 'red boost': 1, 'target practice': 1}; skipped {'off the field': 26}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 15.6 s a minute and by the last ring 6.2 s, going nowhere in particular 0%; separate tokens 29, taken 2
+04:19:41 INFO    Precise rings: walked over {'orange': 2, 'purple': 1}; since the start 1 of 12 sets in full, 0 marks; 1 stacks now
+04:19:44 INFO    Travelling: mushroom_to_hive
+04:19:44 DEBUG   Speed buffs: haste 2, walking x1.20
+04:19:51 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+04:19:51 DEBUG   Speed buffs: haste 3, walking x1.30
+04:19:51 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+04:19:56 INFO    Speed changed during a 8.6 s leg (x1.20 to x1.48); held 6.1 s.
+04:20:04 INFO    Converting honey
+04:20:07 INFO    Honey: 255,926,067,646, 18,817,875 more than 1.2 minutes ago (15.6 million a minute)
+04:20:08 DEBUG   Running <GatherTask gather>
+04:20:08 INFO    Resetting to hive
+04:20:20 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:20:22 INFO    Travelling: hive_to_sunflower
+04:20:22 DEBUG   Speed buffs: haste 0, walking x1.00
+04:20:42 INFO    Gathering in sunflower (AI smart)
+04:20:44 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 392 ms old, pace 1.00
+04:20:44 DEBUG   Roam at (-0.0, 0.0) heading (-1, 1), tracked, 130 ms old, pace 1.00
+04:20:45 DEBUG   Roam at (-5.1, 5.1) heading (-1, 0), tracked, 213 ms old, pace 1.00
+04:20:45 DEBUG   Roam at (-15.9, 9.3) heading (-1, 0), tracked, 122 ms old, pace 1.00
+04:20:45 DEBUG   Roam at (-25.5, 9.2) heading (-1, 0), tracked, 126 ms old, pace 1.01
+04:20:46 DEBUG   Roam at (-34.2, 9.2) heading (-1, 0), tracked, 113 ms old, pace 0.99
+04:20:46 DEBUG   Roam at (-43.7, 9.2) heading (1, -1), tracked, 129 ms old, pace 1.00
+04:20:46 DEBUG   Roam at (-47.4, 7.3) heading (1, -1), tracked, 174 ms old, pace 1.00
+04:20:47 INFO    No look at the screen for 0.7 s; standing still.
+04:20:47 INFO    The screen can be read again after 0.9 s.
+04:20:49 DEBUG   Roam at (-38.3, -1.8) heading (1, -1), tracked, 735 ms old, pace 1.01
+04:20:49 INFO    No look at the screen for 1.8 s; standing still.
+04:20:50 INFO    The screen can be read again after 2.6 s.
+04:20:50 DEBUG   Roam at (-25.0, -15.0) heading (1, -1), tracked, 430 ms old, pace 1.01
+04:20:50 DEBUG   Roam at (-25.1, -15.0) heading (1, 1), tracked, 139 ms old, pace 1.01
+04:20:50 DEBUG   Roam at (-19.5, -9.5) heading (1, 1), tracked, 138 ms old, pace 1.01
+04:20:51 DEBUG   Roam at (-12.8, -2.8) heading (0, 1), tracked, 152 ms old, pace 1.01
+04:20:51 INFO    Landed (-5, 1) from the usual spot.
+04:20:51 DEBUG   Roam at (-12.3, 7.0) heading (1, 0), tracked, 184 ms old, pace 1.00
+04:20:51 DEBUG   Roam at (-6.1, 12.0) heading (0, -1), tracked, 122 ms old, pace 1.00
+04:20:52 DEBUG   Roam at (-1.8, 7.3) heading (0, -1), tracked, 124 ms old, pace 1.00
+04:20:52 DEBUG   Roam at (-1.8, -3.2) heading (1, 1), tracked, 149 ms old, pace 1.01
+04:20:52 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:20:52 DEBUG   Roam at (5.4, 2.7) heading (1, -1), tracked, 153 ms old, pace 1.01
+04:20:53 DEBUG   Roam at (8.6, 1.0) heading (1, -1), tracked, 154 ms old, pace 1.01
+04:20:53 INFO    End of trip at (8.6, 1.0), 2.0 studs from the start of the way home (the usual spot), place known
+04:20:53 INFO    Going to the start of the way home from (0.6, 2.0).
+04:20:54 INFO    Leaving sunflower: time limit
+04:20:54 INFO    Trip check sunflower: tokens taken {'inspire': 1, 'honey': 1, 'generic': 1}; seen {'generic': 17, 'honey': 3, 'inspire': 1, 'bomb': 2, 'focus': 2, 'haste': 1, 'target practice': 1}; skipped {'off the field': 16}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 19.8 s a minute and by the last ring 0.0 s, going nowhere in particular 3%; separate tokens 27, taken 3
+04:20:54 INFO    Precise rings: walked over {}; since the start 1 of 13 sets in full, 0 marks; 0 stacks now
+04:20:56 INFO    Travelling: sunflower_to_hive
+04:21:14 INFO    Converting honey
+04:21:16 INFO    Honey: 255,930,483,496, 4,415,850 more than 1.1 minutes ago (3.8 million a minute)
+04:21:16 DEBUG   Running <GatherTask gather>
+04:21:16 INFO    Resetting to hive
+04:21:29 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:21:30 INFO    Travelling: hive_to_pepper
+04:21:31 DEBUG   Speed buffs: haste 0, walking x1.00
+04:22:07 INFO    Gathering in pepper (AI smart)
+04:22:10 INFO    No look at the screen for 1.1 s; standing still.
+04:22:11 INFO    The screen can be read again after 2.4 s.
+04:22:11 DEBUG   Speed buffs: haste 1, walking x1.10
+04:22:11 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 1065 ms old, pace 1.00
+04:22:11 DEBUG   Roam at (0.0, 0.0) heading (-1, -1), tracked, 146 ms old, pace 1.00
+04:22:12 DEBUG   Roam at (-7.7, -7.3) heading (-1, -1), tracked, 133 ms old, pace 1.04
+04:22:12 DEBUG   Roam at (-15.4, -14.9) heading (-1, -1), tracked, 145 ms old, pace 1.04
+04:22:12 DEBUG   Roam at (-23.6, -23.2) heading (1, 1), tracked, 147 ms old, pace 1.04
+04:22:12 DEBUG   A throw of rings: orange 40 studs off, seen 0.0 to 0.0 s, on it at 2.1; 0 stacks
+04:22:13 DEBUG   Roam at (-20.0, -19.5) heading (1, 1), tracked, 167 ms old, pace 1.04
+04:22:13 DEBUG   Roam at (-11.0, -10.5) heading (1, 0), tracked, 144 ms old, pace 1.05
+04:22:13 DEBUG   Roam at (-1.8, -6.1) heading (1, 0), tracked, 164 ms old, pace 1.03
+04:22:14 DEBUG   Roam at (10.2, -6.1) heading (-1, 0), tracked, 141 ms old, pace 1.01
+04:22:14 DEBUG   Roam at (2.6, -6.0) heading (-1, -1), tracked, 241 ms old, pace 0.99
+04:22:15 DEBUG   Roam at (-12.9, -8.7) heading (-1, -1), tracked, 414 ms old, pace 1.02
+04:22:15 INFO    Landed (-4, 0) from the usual spot.
+04:22:15 DEBUG   Speed buffs: haste 2, walking x1.20
+04:22:15 DEBUG   Roam at (-30.3, -26.2) heading (1, 0), tracked, 416 ms old, pace 1.02
+04:22:16 DEBUG   Roam at (-15.6, -28.4) heading (1, 1), tracked, 146 ms old, pace 1.02
+04:22:16 DEBUG   Roam at (-6.7, -20.9) heading (1, 1), tracked, 122 ms old, pace 1.02
+04:22:16 DEBUG   Roam at (1.8, -12.4) heading (-1, 0), tracked, 149 ms old, pace 1.02
+04:22:17 DEBUG   Roam at (-2.2, -6.1) heading (1, 1), tracked, 210 ms old, pace 1.02
+04:22:17 DEBUG   Roam at (0.1, -1.1) heading (1, 1), tracked, 157 ms old, pace 1.01
+04:22:17 DEBUG   Roam at (0.1, -1.0) heading (1, 0), tracked, 142 ms old, pace 1.01
+04:22:18 DEBUG   Roam at (2.8, -0.0) heading (1, 0), tracked, 174 ms old, pace 1.01
+04:22:18 INFO    End of trip at (2.8, -0.0), 1.2 studs from the start of the way home (the usual spot), place known
+04:22:18 INFO    Going to the start of the way home from (-1.2, -0.0).
+04:22:19 INFO    Leaving pepper: time limit
+04:22:19 INFO    Trip check pepper: tokens taken {'generic': 1, 'honey': 1}; seen {'generic': 21, 'honey': 20, 'red boost': 1, 'baby love': 1, 'focus': 1, 'bomb': 1}; skipped {'off the field': 4}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 18.1 s a minute and by the last ring 0.0 s, going nowhere in particular 3%; separate tokens 45, taken 2
+04:22:19 INFO    Precise rings: walked over {'orange': 1}; since the start 1 of 14 sets in full, 0 marks; 0 stacks now
+04:22:24 INFO    Travelling: pepper_to_hive
+04:22:34 DEBUG   Speed buffs: haste 0, walking x1.00
+04:22:38 INFO    Speed changed during a 6.0 s leg (x1.20 to x1.00); held 5.7 s.
+04:22:54 INFO    Converting honey
+04:22:56 INFO    Honey: 255,936,277,275, 5,793,779 more than 1.7 minutes ago (3.5 million a minute)
+04:22:56 DEBUG   Running <GatherTask gather>
+04:22:56 INFO    Resetting to hive
+04:23:08 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:23:09 INFO    Travelling: hive_to_spider (cannon)
+04:23:18 INFO    At the cannon (try 1).
+04:23:28 INFO    Gathering in spider (AI smart)
+04:23:30 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 129 ms old, pace 1.00
+04:23:30 DEBUG   Roam at (0.0, -0.0) heading (-1, -1), tracked, 128 ms old, pace 1.00
+04:23:31 INFO    No look at the screen for 1.1 s; standing still.
+04:23:31 INFO    The screen can be read again after 1.2 s.
+04:23:32 DEBUG   Roam at (-5.4, -5.4) heading (-1, -1), tracked, 601 ms old, pace 1.00
+04:23:32 DEBUG   Roam at (-15.4, -14.3) heading (-1, 0), keys only, 170 ms old, pace 1.00
+04:23:33 DEBUG   Speed buffs: haste 1, walking x1.10
+04:23:33 DEBUG   Roam at (-23.5, -14.3) heading (1, 1), keys only, 1341 ms old, pace 1.00
+04:23:34 DEBUG   Roam at (-8.5, 4.4) heading (-1, -1), tracked, 151 ms old, pace 1.00
+04:23:34 DEBUG   Roam at (-12.3, 0.6) heading (-1, -1), tracked, 200 ms old, pace 1.00
+04:23:35 DEBUG   Roam at (-11.9, -9.7) heading (0, 1), tracked, 314 ms old, pace 1.02
+04:23:35 DEBUG   Roam at (-15.6, 0.5) heading (1, -1), tracked, 145 ms old, pace 1.02
+04:23:35 DEBUG   Roam at (-9.8, -2.4) heading (1, -1), tracked, 164 ms old, pace 1.02
+04:23:35 DEBUG   Roam at (-1.3, -11.0) heading (1, -1), tracked, 213 ms old, pace 1.01
+04:23:36 INFO    Landed (17, ?) from the usual spot.
+04:23:36 DEBUG   Roam at (8.7, -20.9) heading (1, -1), tracked, 265 ms old, pace 1.01
+04:23:37 DEBUG   Roam at (16.9, -22.4) heading (-1, 1), tracked, 481 ms old, pace 1.01
+04:23:37 DEBUG   A throw of rings: orange 26 studs off, seen 0.0 to 1.1 s, on it at 1.4, orange 33 studs off, seen 0.5 to 1.1 s, on it at 1.6; 0 stacks
+04:23:37 DEBUG   Roam at (-0.6, -17.3) heading (-1, 1), tracked, 283 ms old, pace 1.01
+04:23:38 DEBUG   Roam at (-16.0, -2.0) heading (0, 1), tracked, 177 ms old, pace 1.03
+04:23:38 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:23:38 DEBUG   Roam at (-17.1, 0.7) heading (0, 1), tracked, 171 ms old, pace 1.03
+04:23:38 INFO    End of trip at (-17.1, 0.7), 1.3 studs from the start of the way home (the usual spot), place known
+04:23:38 INFO    Going to the start of the way home from (-1.1, -0.6).
+04:23:39 INFO    Leaving spider: time limit
+04:23:39 INFO    Trip check spider: tokens taken {'target practice': 1}; seen {'honey': 2, 'bomb': 1, 'generic': 7, 'target practice': 4}; skipped {'off the field': 26}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 9.4 s a minute and by the last ring 0.0 s, going nowhere in particular 16%; separate tokens 14, taken 1
+04:23:39 INFO    Precise rings: walked over {'orange': 3}; since the start 1 of 17 sets in full, 0 marks; 0 stacks now
+04:23:41 INFO    Travelling: spider_to_hive
+04:23:50 DEBUG   Speed buffs: haste 1, walking x1.10
+04:23:51 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:23:53 INFO    Speed changed during a 7.7 s leg (x1.25 to x1.14); held 6.4 s.
+04:24:08 INFO    Converting honey
+04:24:13 INFO    Honey: 255,980,944,258, 44,666,983 more than 1.3 minutes ago (34.4 million a minute)
+04:24:14 DEBUG   Running <GatherTask gather>
+04:24:14 INFO    Resetting to hive
+04:24:26 INFO    Facing the hive (hive score 0.26 before turning, 0.00 after)
+04:24:27 INFO    Travelling: hive_to_clover (cannon)
+04:24:27 DEBUG   Speed buffs: haste 0, walking x1.00
+04:24:36 INFO    At the cannon (try 1).
+04:24:51 INFO    Gathering in clover (AI smart)
+04:24:53 INFO    No look at the screen for 1.1 s; standing still.
+04:24:55 INFO    The screen can be read again after 2.6 s.
+04:24:55 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 1128 ms old, pace 1.00
+04:24:55 DEBUG   Roam at (0.0, -0.0) heading (1, 1), tracked, 155 ms old, pace 1.00
+04:24:56 DEBUG   Roam at (5.7, 5.7) heading (0, 1), tracked, 102 ms old, pace 1.00
+04:24:56 DEBUG   Roam at (6.2, 11.7) heading (0, -1), tracked, 145 ms old, pace 1.04
+04:24:56 DEBUG   Roam at (3.5, 11.8) heading (1, 0), tracked, 166 ms old, pace 1.04
+04:24:57 DEBUG   Roam at (9.3, 7.0) heading (0, 1), tracked, 136 ms old, pace 1.04
+04:24:57 DEBUG   Roam at (12.4, 13.3) heading (-1, -1), tracked, 112 ms old, pace 1.04
+04:24:58 DEBUG   Roam at (10.5, 17.0) heading (-1, 0), tracked, 125 ms old, pace 1.04
+04:24:58 INFO    No look at the screen for 0.7 s; standing still.
+04:24:58 INFO    The screen can be read again after 1.0 s.
+04:24:59 DEBUG   Roam at (-18.4, 13.1) heading (-1, 0), tracked, 232 ms old, pace 1.04
+04:24:59 INFO    No look at the screen for 1.3 s; standing still.
+04:24:59 INFO    Landed (2, ?) from the usual spot.
+04:25:00 INFO    The screen can be read again after 1.6 s.
+04:25:00 DEBUG   Roam at (-20.1, 13.2) heading (-1, 0), tracked, 219 ms old, pace 1.04
+04:25:00 DEBUG   Roam at (-20.1, 13.2) heading (1, -1), tracked, 117 ms old, pace 1.04
+04:25:00 DEBUG   Roam at (-15.1, 8.1) heading (1, -1), tracked, 130 ms old, pace 1.07
+04:25:01 DEBUG   Roam at (-5.7, -1.3) heading (1, 1), tracked, 172 ms old, pace 1.04
+04:25:02 DEBUG   Speed buffs: haste 1, walking x1.10
+04:25:02 DEBUG   Roam at (-2.6, -0.2) heading (1, 1), tracked, 211 ms old, pace 1.04
+04:25:02 INFO    End of trip at (-2.6, -0.2), 1.6 studs from the start of the way home (the usual spot), place known
+04:25:02 INFO    Going to the start of the way home from (-1.6, -0.2).
+04:25:03 INFO    Leaving clover: time limit
+04:25:03 INFO    Trip check clover: tokens taken {'honey': 2, 'generic': 2}; seen {'honey': 7, 'generic': 7, 'bomb': 1, 'inspire': 3, 'focus': 2, 'treat': 1}; skipped {'off the field': 32}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 26.4 s a minute and by the last ring 0.0 s, going nowhere in particular 3%; separate tokens 20, taken 3
+04:25:03 INFO    Precise rings: walked over {}; since the start 1 of 17 sets in full, 0 marks; 0 stacks now
+04:25:06 INFO    Travelling: clover_to_hive
+04:25:11 DEBUG   Speed buffs: haste 0, walking x1.00
+04:25:11 DEBUG   Speed buffs: haste 1, walking x1.10
+04:25:12 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.10); held 3.9 s.
+04:25:21 DEBUG   Speed buffs: haste 0, walking x1.00
+04:25:22 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.00); held 4.2 s.
+04:25:42 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+04:25:42 INFO    Resetting to hive
+04:25:54 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+04:25:56 INFO    Converting honey
+04:25:59 INFO    Honey: 255,988,485,574, 7,541,316 more than 1.8 minutes ago (4.3 million a minute)
+04:25:59 DEBUG   Running <GatherTask gather>
+04:25:59 INFO    Resetting to hive
+04:26:11 INFO    Facing the hive (hive score 0.23 before turning, 0.09 after)
+04:26:13 INFO    Travelling: hive_to_mountain top (cannon)
+04:26:13 DEBUG   Speed buffs: haste 2, walking x1.20
+04:26:20 INFO    At the cannon (try 1).
+04:26:32 INFO    Gathering in mountain top (AI smart)
+04:26:34 DEBUG   Speed buffs: haste 1, walking x1.10
+04:26:34 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 125 ms old, pace 1.00
+04:26:35 DEBUG   Roam at (-0.0, -0.0) heading (-1, -1), tracked, 324 ms old, pace 1.00
+04:26:35 DEBUG   Roam at (-11.4, -11.4) heading (1, 0), tracked, 134 ms old, pace 1.03
+04:26:35 DEBUG   Roam at (-8.2, -12.1) heading (1, 0), tracked, 124 ms old, pace 1.03
+04:26:36 INFO    No look at the screen for 0.8 s; standing still.
+04:26:37 INFO    The screen can be read again after 1.6 s.
+04:26:37 DEBUG   Roam at (15.5, -12.2) heading (-1, 1), tracked, 974 ms old, pace 1.03
+04:26:38 DEBUG   Roam at (10.0, -5.2) heading (-1, 0), tracked, 264 ms old, pace 1.03
+04:26:38 INFO    No look at the screen for 0.7 s; standing still.
+04:26:38 INFO    The screen can be read again after 0.8 s.
+04:26:38 DEBUG   Roam at (-8.9, -8.6) heading (-1, 1), tracked, 147 ms old, pace 1.03
+04:26:39 DEBUG   Roam at (-11.7, -6.8) heading (0, 1), tracked, 126 ms old, pace 1.03
+04:26:39 DEBUG   Roam at (-11.7, 2.4) heading (1, 0), tracked, edge in 1, 122 ms old, pace 1.03
+04:26:39 DEBUG   Roam at (-4.1, 5.9) heading (0, -1), tracked, 128 ms old, pace 1.03
+04:26:39 DEBUG   Roam at (-2.2, -0.6) heading (-1, 0), tracked, 197 ms old, pace 1.02
+04:26:40 DEBUG   Roam at (-10.0, 0.0) heading (1, 1), tracked, 136 ms old, pace 1.02
+04:26:40 DEBUG   Speed buffs: haste 0, walking x1.00
+04:26:40 INFO    Landed (-5, ?) from the usual spot.
+04:26:40 DEBUG   Roam at (-3.2, 9.1) heading (1, -1), tracked, 113 ms old, pace 1.02
+04:26:40 DEBUG   Roam at (1.9, 5.1) heading (0, -1), tracked, 124 ms old, pace 1.02
+04:26:41 DEBUG   Roam at (2.5, 0.1) heading (0, -1), tracked, 139 ms old, pace 1.02
+04:26:41 DEBUG   Roam at (2.5, 0.1) heading (0, -1), tracked, 123 ms old, pace 1.02
+04:26:41 INFO    End of trip at (2.5, 0.1), 0.7 studs from the start of the way home (the usual spot), place known
+04:26:41 INFO    Going to the start of the way home from (-0.5, 0.4).
+04:26:42 INFO    Leaving mountain top: time limit
+04:26:42 INFO    Trip check mountain top: tokens taken {'haste': 1, 'generic': 3}; seen {'generic': 9, 'haste': 1, 'honey': 1}; skipped {'off the field': 2}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 18.4 s a minute and by the last ring 0.0 s, going nowhere in particular 15%; separate tokens 11, taken 4
+04:26:42 INFO    Precise rings: walked over {}; since the start 1 of 17 sets in full, 0 marks; 0 stacks now
+04:26:44 INFO    Travelling: mountain top_to_hive
+04:26:44 DEBUG   Speed buffs: haste 1, walking x1.10
+04:26:53 DEBUG   Speed buffs: haste 2, walking x1.20
+04:26:55 INFO    Speed changed during a 4.3 s leg (x1.10 to x1.20); held 3.7 s.
+04:27:13 DEBUG   Speed buffs: haste 0, walking x1.00
+04:27:16 INFO    Speed changed during a 4.2 s leg (x1.20 to x1.00); held 4.1 s.
+04:27:23 INFO    Converting honey
+04:27:25 INFO    Honey: 255,992,038,649, 3,553,075 more than 1.4 minutes ago (2.5 million a minute)
+04:27:25 DEBUG   Running <GatherTask gather>
+04:27:25 INFO    Resetting to hive
+04:27:37 INFO    Facing the hive (hive score 0.26 before turning, 0.05 after)
+04:27:40 INFO    Travelling: hive_to_pumpkin (cannon)
+04:27:49 INFO    At the cannon (try 1).
+04:28:03 INFO    Gathering in pumpkin (AI smart)
+04:28:05 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 268 ms old, pace 1.00
+04:28:06 INFO    No look at the screen for 0.7 s; standing still.
+04:28:06 INFO    The screen can be read again after 0.8 s.
+04:28:06 DEBUG   Roam at (-0.0, 0.0) heading (0, -1), tracked, 369 ms old, pace 1.00
+04:28:06 INFO    No look at the screen for 0.7 s; standing still.
+04:28:06 INFO    The screen can be read again after 0.8 s.
+04:28:07 DEBUG   Roam at (0.0, -10.5) heading (1, 0), tracked, 144 ms old, pace 1.00
+04:28:07 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:28:07 DEBUG   Roam at (4.1, -10.5) heading (1, -1), tracked, 138 ms old, pace 1.00
+04:28:08 INFO    No look at the screen for 0.8 s; standing still.
+04:28:08 INFO    The screen can be read again after 1.5 s.
+04:28:09 DEBUG   Roam at (19.6, -25.9) heading (0, 1), tracked, 901 ms old, pace 1.00
+04:28:09 INFO    No look at the screen for 0.7 s; standing still.
+04:28:10 INFO    The screen can be read again after 1.3 s.
+04:28:10 DEBUG   Roam at (20.6, -8.8) heading (0, -1), tracked, 656 ms old, pace 1.00
+04:28:10 INFO    No look at the screen for 0.7 s; standing still.
+04:28:10 INFO    The screen can be read again after 0.8 s.
+04:28:11 DEBUG   Roam at (20.6, -11.0) heading (-1, -1), tracked, 130 ms old, pace 1.00
+04:28:11 DEBUG   Roam at (18.6, -15.8) heading (-1, 0), tracked, 145 ms old, pace 1.00
+04:28:11 INFO    Landed (-5, 15) from the usual spot.
+04:28:11 DEBUG   Roam at (4.2, -15.8) heading (0, -1), tracked, 140 ms old, pace 1.04
+04:28:12 DEBUG   Roam at (2.8, -19.2) heading (0, -1), tracked, 140 ms old, pace 1.04
+04:28:12 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+04:28:12 DEBUG   Roam at (2.8, -19.2) heading (0, 1), tracked, 146 ms old, pace 1.04
+04:28:12 DEBUG   Roam at (2.8, -14.5) heading (0, 1), tracked, 148 ms old, pace 1.04
+04:28:12 INFO    End of trip at (2.8, -14.5), 1.3 studs from the start of the way home (the usual spot), place known
+04:28:12 INFO    Going to the start of the way home from (-1.2, 0.5).
+04:28:14 INFO    Leaving pumpkin: time limit
+04:28:14 INFO    Trip check pumpkin: tokens taken {}; seen {'honey': 4, 'generic': 10, 'target practice': 1, 'treat': 1}; skipped {'off the field': 23}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 38.1 s a minute and by the last ring 0.0 s, going nowhere in particular 5%; separate tokens 16, taken 0
+04:28:14 INFO    Precise rings: walked over {}; since the start 1 of 17 sets in full, 0 marks; 0 stacks now
+04:28:16 INFO    Travelling: pumpkin_to_hive
+04:28:18 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:28:18 INFO    Speed changed during a 1.1 s leg (x1.37 to x1.14); held 0.9 s.
+04:28:36 DEBUG   Speed buffs: haste 0, walking x1.00
+04:28:40 INFO    Speed changed during a 10.3 s leg (x1.14 to x1.00); held 9.5 s.
+04:28:54 INFO    Converting honey
+04:28:57 INFO    Honey: 256,031,763,183, 39,724,534 more than 1.5 minutes ago (25.9 million a minute)
+04:28:57 DEBUG   Running <GatherTask gather>
+04:28:57 INFO    Resetting to hive
+04:29:09 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:29:12 INFO    Travelling: hive_to_blue flower (cannon)
+04:29:21 INFO    At the cannon (try 1).
+04:29:41 WARNING Didn't reach blue flower (sprinkler refused, so not in a field); resetting.

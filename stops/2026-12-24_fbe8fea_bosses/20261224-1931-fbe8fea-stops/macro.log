@@ -1,0 +1,36 @@
+19:31:57 INFO    Stops on fbe8fea: king beetle
+19:31:58 INFO    Resetting to hive
+19:32:11 INFO    Facing the hive (hive score 0.42 before turning, 0.04 after)
+19:32:13 INFO    Already have a hive; finding which one along the row.
+19:32:13 INFO    Finding our hive
+19:32:13 INFO    Resetting to hive
+19:32:25 INFO    Facing the hive (hive score 0.41 before turning, 0.08 after)
+19:32:27 DEBUG   Speed buffs: haste 1, walking x1.10
+19:32:35 DEBUG   Speed buffs: haste 2, walking x1.20
+19:32:36 INFO    Our prompt showed 13.7 tiles from the ramp end.
+19:32:36 INFO    Found our own hive at hive 2.
+19:32:36 INFO    Resetting to hive
+19:32:48 INFO    Facing the hive (hive score 0.41 before turning, 0.04 after)
+19:32:50 DEBUG   Running <KingBeetleTask king beetle>
+19:32:50 INFO    Resetting to hive
+19:33:03 INFO    Facing the hive (hive score 0.41 before turning, 0.08 after)
+19:33:20 INFO    Travelling: hive_to_blue flower (cannon)
+19:33:20 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:33:24 INFO    At the cannon (try 1).
+19:33:30 DEBUG   Speed buffs: haste 1, walking x1.10
+19:33:38 INFO    Searching for the King Beetle
+19:33:43 INFO    Fighting the King Beetle
+19:33:45 INFO    King beetle: dead (try 1 of 2).
+19:33:45 INFO    Looting king beetle
+19:33:45 DEBUG   Speed buffs: haste 0, walking x1.00
+19:33:46 DEBUG   Speed buffs: haste 1, walking x1.10
+19:33:46 INFO    Speed changed during a 1.3 s leg (x1.10 to x1.10); held 1.3 s.
+19:33:53 DEBUG   Speed buffs: haste 2, walking x1.20
+19:33:54 INFO    Speed changed during a 1.6 s leg (x1.10 to x1.20); held 1.4 s.
+19:34:01 DEBUG   Speed buffs: haste 3, walking x1.30
+19:34:02 INFO    Speed changed during a 1.6 s leg (x1.20 to x1.30); held 1.3 s.
+19:34:09 DEBUG   Speed buffs: haste 4, walking x1.40
+19:34:09 INFO    Resetting to hive
+19:34:22 INFO    Facing the hive (hive score 0.47 before turning, 0.13 after)
+19:34:24 INFO    Stop king beetle: used
+19:34:24 INFO    Stopped by user

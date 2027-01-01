@@ -1,0 +1,10 @@
+04:33:37 INFO    Looking for a free hive
+04:33:41 INFO    Resetting to hive
+04:33:53 INFO    Facing the hive (hive score 0.51 before turning, 0.04 after)
+04:34:08 INFO    Claimed hive 5. Set reconnect.hive_slot to 5 in your preset to keep it.
+04:34:08 INFO    Resetting to hive
+04:34:21 INFO    Facing the hive (hive score 0.36 before turning, 0.05 after)
+04:34:22 DEBUG   Running <GatherTask gather>
+04:34:22 INFO    Resetting to hive
+04:34:35 INFO    Facing the hive (hive score 0.35 before turning, 0.10 after)
+04:34:36 INFO    Travelling: hive_to_dandelion

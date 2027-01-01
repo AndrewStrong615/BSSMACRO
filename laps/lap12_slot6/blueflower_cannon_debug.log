@@ -1,0 +1,53 @@
+04:29:12 INFO    Travelling: hive_to_blue flower (cannon)
+04:29:21 INFO    At the cannon (try 1).
+04:29:41 WARNING Didn't reach blue flower (sprinkler refused, so not in a field); resetting.
+04:29:42 INFO    Resetting to hive
+04:29:55 INFO    Facing the hive (hive score 0.26 before turning, 0.09 after)
+04:30:02 INFO    Stopped by user
+
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+dandelion              pass            -            -         FAIL         FAIL                 5
+coconut                pass         FAIL            -         FAIL         FAIL                50
+bamboo                 pass            -            -         FAIL         pass                38
+cactus                 pass            -            -         FAIL         pass                19
+pine tree              pass            -            -         FAIL         pass                19
+strawberry             pass            -            -         FAIL         pass                30
+rose                   pass            -            -         FAIL         pass                 7
+pineapple              pass            -            -         FAIL         pass                 4
+stump                  pass            -            -         FAIL         pass                25
+mushroom               pass            -            -         FAIL         pass                 7
+sunflower              pass            -            -         FAIL         pass                11
+pepper                 pass            -            -         FAIL         pass                 4
+spider                 pass            -            -         FAIL         pass                 7
+clover                 pass            -            -         FAIL         FAIL                15
+mountain top           pass            -            -         FAIL         pass                36
+pumpkin                pass            -            -         FAIL         pass                 0
+blue flower            FAIL            -            -            -            -                  
+
+0 of 17 fields pass.
+
+Fix in this order, one at a time:
+  1. coconut: stepped off the edge (1 of 1 visits, at 04:07:44)
+  2. blue flower: missed the field (1 of 1 visits, at 04:29:41)
+  3. clover: walk home missed the hive (1 of 1 visits, at 04:25:42)
+  4. coconut: walk home missed the hive (1 of 1 visits, at 04:08:22)
+  5. dandelion: walk home missed the hive (1 of 1 visits, at 04:06:38)
+  6. bamboo: stood still (1 of 1 visits, at 04:09:20)
+  7. cactus: stood still (1 of 1 visits, at 04:10:46)
+  8. clover: stood still (1 of 1 visits, at 04:25:03)
+  9. coconut: stood still (1 of 1 visits, at 04:07:48)
+ 10. dandelion: stood still (1 of 1 visits, at 04:06:09)
+ 11. mountain top: stood still (1 of 1 visits, at 04:26:42)
+ 12. mushroom: stood still (1 of 1 visits, at 04:19:41)
+ 13. pepper: stood still (1 of 1 visits, at 04:22:19)
+ 14. pine tree: stood still (1 of 1 visits, at 04:12:17)
+ 15. pineapple: stood still (1 of 1 visits, at 04:16:49)
+ 16. pumpkin: stood still (1 of 1 visits, at 04:28:14)
+ 17. rose: stood still (1 of 1 visits, at 04:15:32)
+ 18. spider: stood still (1 of 1 visits, at 04:23:39)
+ 19. strawberry: stood still (1 of 1 visits, at 04:14:15)
+ 20. stump: stood still (1 of 1 visits, at 04:18:20)
+ 21. sunflower: stood still (1 of 1 visits, at 04:20:54)
+
+Untested: dandelion (stays in), bamboo (stays in), cactus (stays in), pine tree (stays in), strawberry (stays in), rose (stays in), pineapple (stays in), stump (stays in), mushroom (stays in), sunflower (stays in), pepper (stays in), spider (stays in), clover (stays in), mountain top (stays in), pumpkin (stays in), blue flower (stays in), blue flower (never stuck), blue flower (gets home)
+exit 1

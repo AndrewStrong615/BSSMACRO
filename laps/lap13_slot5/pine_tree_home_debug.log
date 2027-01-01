@@ -1,0 +1,15 @@
+04:41:24 INFO    Travelling: pine tree_to_hive
+04:41:26 DEBUG   A look at the screen took 1.6 s on the way.
+04:41:27 DEBUG   A look at the screen took 1.1 s on the way.
+04:41:34 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:41:37 DEBUG   A look at the screen took 0.9 s on the way.
+04:41:44 DEBUG   Speed buffs: haste 0, walking x1.00
+04:41:46 DEBUG   A look at the screen took 0.5 s on the way.
+04:41:48 DEBUG   A look at the screen took 0.6 s on the way.
+04:41:54 INFO    Speed changed during a 13.0 s leg (x1.14 to x1.00); held 12.6 s.
+04:41:56 DEBUG   A look at the screen took 0.5 s on the way.
+04:41:57 DEBUG   A look at the screen took 1.1 s on the way.
+04:42:14 WARNING Couldn't walk back to the hive from pine tree; resetting (the pollen in the bag is lost).
+04:42:14 INFO    Resetting to hive
+04:42:26 INFO    Facing the hive (hive score 0.34 before turning, 0.03 after)
+04:42:28 INFO    Converting honey

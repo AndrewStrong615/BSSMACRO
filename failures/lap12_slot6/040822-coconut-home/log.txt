@@ -1,0 +1,119 @@
+04:04:24 INFO    Round on b312720: dandelion, coconut, bamboo, cactus, pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+04:04:24 INFO    Live view: http://localhost:8765/
+04:04:25 INFO    Resetting to hive
+04:04:38 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+04:04:40 INFO    Already have a hive; finding which one along the row.
+04:04:40 INFO    Finding our hive
+04:04:40 INFO    Resetting to hive
+04:04:52 INFO    Facing the hive (hive score 0.26 before turning, 0.05 after)
+04:04:54 DEBUG   Speed buffs: haste 6, walking x1.60
+04:04:54 DEBUG   Speed buffs: haste 7, walking x1.70
+04:04:54 INFO    Speed changed during a 1.2 s leg (x1.60 to x1.70); held 0.8 s.
+04:05:11 INFO    Found our own hive at hive 6.
+04:05:11 INFO    Resetting to hive
+04:05:23 INFO    Facing the hive (hive score 0.27 before turning, 0.09 after)
+04:05:25 DEBUG   Running <GatherTask gather>
+04:05:25 INFO    Resetting to hive
+04:05:37 INFO    Facing the hive (hive score 0.27 before turning, 0.09 after)
+04:05:38 INFO    Travelling: hive_to_dandelion
+04:05:38 DEBUG   Speed buffs: haste 0, walking x1.00
+04:05:39 DEBUG   Speed buffs: haste 1, walking x1.10
+04:05:44 INFO    Speed changed during a 6.1 s leg (x1.00 to x1.10); held 5.6 s.
+04:05:58 INFO    Gathering in dandelion (AI smart)
+04:06:02 INFO    Token finder runs on DmlExecutionProvider
+04:06:02 INFO    Training: 3000 screenshots saved already (max_frames); not saving more.
+04:06:03 DEBUG   Speed buffs: haste 2, walking x1.20
+04:06:03 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 146 ms old, pace 1.00
+04:06:03 DEBUG   Roam at (0.0, -0.0) heading (0, -1), tracked, 131 ms old, pace 1.00
+04:06:03 DEBUG   Roam at (0.0, -8.3) heading (-1, -1), tracked, 129 ms old, pace 1.00
+04:06:04 INFO    No look at the screen for 0.9 s; standing still.
+04:06:04 INFO    The screen can be read again after 0.9 s.
+04:06:04 DEBUG   Roam at (-10.7, -21.6) heading (0, 1), tracked, 595 ms old, pace 0.99
+04:06:05 DEBUG   Roam at (-7.7, -3.3) heading (0, -1), tracked, 189 ms old, pace 0.99
+04:06:05 DEBUG   Roam at (-6.7, -21.0) heading (-1, 1), tracked, edge in 5, 195 ms old, pace 1.00
+04:06:05 DEBUG   Roam at (-14.7, -15.6) heading (-1, 1), tracked, 146 ms old, pace 1.02
+04:06:06 DEBUG   Roam at (-13.6, -7.7) heading (-1, 1), tracked, 197 ms old, pace 1.01
+04:06:06 DEBUG   Roam at (-23.9, 2.5) heading (0, 1), tracked, 131 ms old, pace 1.02
+04:06:06 DEBUG   Roam at (-25.2, 12.5) heading (0, -1), tracked, 124 ms old, pace 1.02
+04:06:06 INFO    Landed (-0, ?) from the usual spot.
+04:06:07 DEBUG   Roam at (-22.5, 10.9) heading (1, 0), tracked, 150 ms old, pace 1.02
+04:06:07 DEBUG   A throw of rings: orange 32 studs off, seen 0.0 to 0.0 s, on it at 2.0; 0 stacks
+04:06:07 DEBUG   Roam at (-16.8, 3.1) heading (0, 1), tracked, 124 ms old, pace 1.01
+04:06:07 DEBUG   Roam at (-12.0, 10.3) heading (1, 0), tracked, 150 ms old, pace 1.01
+04:06:08 DEBUG   Speed buffs: haste 3, walking x1.30
+04:06:08 DEBUG   Roam at (-7.0, 18.1) heading (1, 0), tracked, 129 ms old, pace 1.01
+04:06:08 DEBUG   Roam at (-1.6, 14.6) heading (1, 0), tracked, 143 ms old, pace 1.01
+04:06:08 INFO    End of trip at (-1.6, 14.6), 2.0 studs from the start of the way home (the usual spot), place known
+04:06:08 INFO    Going to the start of the way home from (-0.6, -1.9).
+04:06:09 INFO    Leaving dandelion: time limit
+04:06:09 INFO    Trip check dandelion: tokens taken {'bomb': 1}; seen {'honey': 9, 'generic': 9, 'treat': 1, 'bomb': 1, 'red boost': 1}; skipped {'off the field': 34}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 7.0 s a minute and by the last ring 0.0 s, going nowhere in particular 3%; separate tokens 21, taken 1
+04:06:09 INFO    Precise rings: walked over {'orange': 1}; since the start 0 of 1 sets in full, 0 marks; 0 stacks now
+04:06:11 INFO    Travelling: dandelion_to_hive
+04:06:22 DEBUG   Speed buffs: haste 0, walking x1.00
+04:06:22 INFO    Speed changed during a 4.2 s leg (x1.30 to x1.00); held 3.3 s.
+04:06:22 DEBUG   Speed buffs: haste 4, walking x1.40
+04:06:38 WARNING Couldn't walk back to the hive from dandelion; resetting (the pollen in the bag is lost).
+04:06:38 INFO    Resetting to hive
+04:06:50 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+04:06:51 INFO    Converting honey
+04:06:53 INFO    Honey: 255,809,916,917
+04:06:54 DEBUG   Running <GatherTask gather>
+04:06:54 INFO    Resetting to hive
+04:07:06 INFO    Facing the hive (hive score 0.20 before turning, 0.09 after)
+04:07:08 INFO    Travelling: hive_to_coconut
+04:07:08 DEBUG   Speed buffs: haste 2, walking x1.20
+04:07:24 DEBUG   Speed buffs: haste 0, walking x1.00
+04:07:25 INFO    Speed changed during a 2.2 s leg (x1.20 to x1.00); held 2.0 s.
+04:07:33 INFO    Gathering in coconut (AI smart)
+04:07:35 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 163 ms old, pace 1.00
+04:07:35 DEBUG   Roam at (0.0, 0.0) heading (1, -1), tracked, 159 ms old, pace 1.00
+04:07:35 INFO    The Coconut Crab is at (-3, 35).
+04:07:36 DEBUG   Roam at (8.1, -8.1) heading (1, 1), tracked, 173 ms old, pace 1.00
+04:07:36 DEBUG   Roam at (15.2, -3.7) heading (0, 1), keys only, 129 ms old, pace 1.00
+04:07:36 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+04:07:36 DEBUG   Roam at (13.8, 0.1) heading (-1, 0), keys only, 155 ms old, pace 1.00
+04:07:36 DEBUG   Roam at (4.5, -1.7) heading (0, -1), keys only, 124 ms old, pace 1.00
+04:07:37 DEBUG   Roam at (11.6, -6.0) heading (0, 1), tracked, 291 ms old, pace 1.00
+04:07:37 DEBUG   Roam at (8.3, -7.0) heading (0, 1), keys only, 124 ms old, pace 1.00
+04:07:37 DEBUG   Speed in doubt: read haste 1 (x1.10), keeping x1.48 for 8.0 s
+04:07:37 DEBUG   Roam at (4.7, -2.0) heading (-1, 0), keys only, 158 ms old, pace 1.00
+04:07:38 DEBUG   Roam at (3.9, -14.5) heading (-1, 1), tracked, 151 ms old, pace 1.00
+04:07:38 DEBUG   Roam at (-5.0, -10.6) heading (0, 1), tracked, 160 ms old, pace 1.00
+04:07:38 DEBUG   Speed buffs: haste 0, walking x1.00
+04:07:38 DEBUG   Roam at (-5.8, -0.4) heading (0, -1), tracked, 160 ms old, pace 1.00
+04:07:39 DEBUG   Roam at (-7.8, -7.9) heading (-1, 1), tracked, 233 ms old, pace 1.00
+04:07:39 DEBUG   Roam at (-18.6, 0.9) heading (-1, 1), tracked, 132 ms old, pace 1.03
+04:07:40 DEBUG   Roam at (-25.2, 7.5) heading (0, 1), tracked, 152 ms old, pace 1.04
+04:07:40 DEBUG   Roam at (-28.3, 16.3) heading (0, 1), tracked, 174 ms old, pace 1.02
+04:07:40 DEBUG   Roam at (-28.3, 23.6) heading (-1, 0), tracked, 161 ms old, pace 0.98
+04:07:41 DEBUG   Roam at (-35.6, 26.7) heading (-1, 0), tracked, 126 ms old, pace 0.99
+04:07:41 DEBUG   Roam at (-46.8, 26.6) heading (1, -1), tracked, 168 ms old, pace 1.01
+04:07:41 DEBUG   Roam at (-42.6, 20.9) heading (1, -1), tracked, 210 ms old, pace 1.05
+04:07:41 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:07:41 DEBUG   Roam at (-35.0, 13.4) heading (1, -1), tracked, 169 ms old, pace 1.08
+04:07:42 DEBUG   Roam at (-26.0, 4.4) heading (1, 0), tracked, 230 ms old, pace 1.07
+04:07:42 DEBUG   Roam at (-9.7, 5.4) heading (1, -1), keys only, 205 ms old, pace 1.07
+04:07:42 DEBUG   Speed buffs: haste 0, walking x1.00
+04:07:43 DEBUG   Roam at (-5.0, 4.6) heading (-1, 1), tracked, 248 ms old, pace 1.07
+04:07:43 DEBUG   Roam at (-9.5, 9.2) heading (1, -1), keys only, 167 ms old, pace 1.07
+04:07:43 DEBUG   Roam at (-7.6, 7.3) heading (1, -1), keys only, zoomed 1.07, 240 ms old, pace 1.07
+04:07:43 DEBUG   A throw of rings: orange 19 studs off, seen 0.0 to 0.0 s, on it at 0.7, orange 28 studs off, seen 0.6 to 4.7 s, missed, purple 50 studs off, seen 0.6 to 2.5 s, missed; 0 stacks
+04:07:44 DEBUG   Roam at (9.9, -12.3) heading (-1, 1), tracked, zoomed 1.07, 219 ms old, pace 1.07
+04:07:44 DEBUG   Roam at (0.8, -3.1) heading (1, 0), keys only, zoomed 1.07, 199 ms old, pace 1.07
+04:07:44 DEBUG   A throw of rings: orange 26 studs off, seen 0.0 to 0.0 s, missed, purple 38 studs off, seen 0.0 to 0.9 s, missed by its beam; 0 stacks
+04:07:44 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, zoomed 1.07, 182 ms old, pace 1.07
+04:07:44 INFO    Off the field at (-2, 1); walking back in.
+04:07:45 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, zoomed 1.07, 274 ms old, pace 1.07
+04:07:45 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, zoomed 2.84, 210 ms old, pace 1.07
+04:07:45 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, zoomed 2.48, 229 ms old, pace 1.07
+04:07:45 DEBUG   Can't see our place at (1, -3); keeping off it.
+04:07:46 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, 323 ms old, pace 1.07
+04:07:46 DEBUG   Roam at (-2.0, 0.8) heading (1, 0), keys only, zoomed 2.84, 171 ms old, pace 1.07
+04:07:46 INFO    End of trip at (-0.2, -1.0), 1.7 studs from the start of the way home (the saturator), place guessed
+04:07:47 DEBUG   Drift: lined up (first seen at (-0.001, -0.004))
+04:07:47 INFO    Lined up on the saturator before heading home.
+04:07:48 INFO    Leaving coconut: time limit
+04:07:48 INFO    Trip check coconut: tokens taken {'bomb': 2, 'honey': 5}; seen {'honey': 9, 'bomb': 2, 'generic': 1}; skipped {'off the field': 20}; off-field stops 1, wall stops 0, edge turnarounds 0, standing still 16.2 s a minute and by the last ring 0.0 s, going nowhere in particular 7%; separate tokens 10, taken 5
+04:07:48 INFO    Precise rings: walked over {'orange': 2}; since the start 0 of 3 sets in full, 0 marks; 0 stacks now
+04:07:50 INFO    Travelling: coconut_to_hive
+04:08:22 WARNING Couldn't walk back to the hive from coconut; resetting (the pollen in the bag is lost).

@@ -1,0 +1,68 @@
+09:28:21 INFO    Stops on f654e25: vic hop
+09:28:24 INFO    Resetting to hive
+09:28:40 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+09:28:44 INFO    Already have a hive; finding which one along the row.
+09:28:44 INFO    Finding our hive
+09:28:45 INFO    Still at our hive since the last reset.
+09:28:45 DEBUG   Speed buffs: haste 10, walking x2.00
+09:28:52 INFO    Resetting to hive
+09:29:08 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+09:29:10 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+09:29:18 INFO    Our prompt showed 12.5 tiles from the ramp end.
+09:29:18 INFO    Found our own hive at hive 2.
+09:29:18 INFO    Resetting to hive
+09:29:36 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+09:29:43 DEBUG   Running <VicHopTask vic hop>
+09:29:43 INFO    Server 0: it's day.
+09:29:43 INFO    Joining another server
+09:29:49 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:31:19 WARNING Roblox did not open
+09:31:19 INFO    Joining another server
+09:31:23 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:32:22 INFO    In the game after 63 s.
+09:32:25 INFO    Server 2: it's day.
+09:32:25 INFO    Joining another server
+09:32:30 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:34:00 WARNING Roblox did not open
+09:34:00 INFO    Joining another server
+09:34:04 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:34:24 INFO    In the game after 24 s.
+09:34:27 INFO    Server 4: it's day.
+09:34:27 INFO    Joining another server
+09:34:32 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:34:47 INFO    In the game after 20 s.
+09:34:50 INFO    Server 5: it's day.
+09:34:50 INFO    Joining another server
+09:34:53 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:35:13 INFO    In the game after 24 s.
+09:35:16 INFO    Server 6: it's day.
+09:35:16 INFO    Joining another server
+09:35:21 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:35:41 INFO    In the game after 25 s.
+09:35:44 INFO    Server 7: it's day.
+09:35:44 INFO    Joining another server
+09:35:48 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:36:01 INFO    That server didn't let us in.
+09:36:01 INFO    Joining another server
+09:36:06 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:37:32 WARNING The game hadn't loaded after 90 s.
+09:37:32 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-0928-f654e25-stops\not_loaded.png for diagnosis.
+09:37:32 INFO    Joining another server
+09:37:38 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:37:59 INFO    In the game after 27 s.
+09:38:02 INFO    Server 10: it's day.
+09:38:02 INFO    Vic Hop finished
+09:38:02 INFO    Vic Hop: 6 servers joined, 0 by night, 0 Vicious Bees defeated.
+09:38:02 INFO    Joining another server
+09:38:06 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+09:38:20 INFO    In the game after 18 s.
+09:38:22 INFO    Resetting to hive
+09:38:34 INFO    Facing the hive (hive score 0.45 before turning, 0.00 after)
+09:38:37 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-0928-f654e25-stops\hive_check.png for diagnosis.
+09:38:37 INFO    Looking for a free hive
+09:38:37 DEBUG   Speed buffs: haste 0, walking x1.00
+09:38:43 INFO    Claimed hive 2. Set reconnect.hive_slot to 2 in your preset to keep it.
+09:38:43 INFO    Resetting to hive
+09:38:54 INFO    Facing the hive (hive score 0.28 before turning, 0.03 after)
+09:38:56 INFO    Stop vic hop: used
+09:38:58 INFO    Stopped by user

@@ -1,0 +1,1736 @@
+22:21:01 INFO    Live view: http://localhost:8765/
+22:21:02 INFO    Resetting to hive
+22:21:15 INFO    Facing the hive (hive score 0.28 before turning, 0.05 after)
+22:21:16 INFO    Already have a hive.
+22:21:16 INFO    Resetting to hive
+22:21:28 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+22:21:29 INFO    Resetting to hive
+22:21:41 INFO    Facing the hive (hive score 0.28 before turning, 0.04 after)
+22:21:41 INFO    Travelling: hive_to_clover (cannon)
+22:21:49 INFO    At the cannon (try 1).
+22:22:03 INFO    Gathering in clover (AI smart)
+22:22:06 INFO    Token finder runs on DmlExecutionProvider
+22:22:07 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked
+22:22:07 DEBUG   Roam at (3.2, 0.0) heading (1, 0), tracked
+22:22:07 DEBUG   Roam at (10.9, 0.1) heading (1, 1), tracked
+22:22:08 DEBUG   Roam at (19.5, 12.7) heading (0, 1), tracked
+22:22:08 DEBUG   Roam at (19.5, 21.4) heading (-1, -1), tracked
+22:22:09 DEBUG   Roam at (4.2, 5.9) heading (1, -1), tracked
+22:22:09 DEBUG   Roam at (22.8, -5.4) heading (1, 1), tracked
+22:22:10 DEBUG   Roam at (36.7, 8.8) heading (-1, 1), tracked
+22:22:10 DEBUG   Roam at (21.5, 11.9) heading (-1, -1), tracked
+22:22:11 DEBUG   Roam at (12.2, 9.2) heading (0, 1), tracked
+22:22:12 DEBUG   Roam at (16.0, 18.2) heading (1, -1), tracked
+22:22:12 DEBUG   Roam at (43.4, -2.6) heading (1, 1), tracked
+22:22:12 DEBUG   Roam at (52.0, 5.9) heading (-1, 1), tracked
+22:22:13 DEBUG   Roam at (41.6, 17.2) heading (-1, 1), tracked
+22:22:13 DEBUG   Roam at (33.9, 32.9) heading (0, 1), tracked
+22:22:14 DEBUG   Roam at (34.0, 64.3) heading (1, -1), tracked
+22:22:14 DEBUG   Roam at (49.4, 49.2) heading (-1, -1), tracked
+22:22:15 DEBUG   Roam at (33.1, 32.1) heading (0, -1), tracked, edge in 9
+22:22:15 DEBUG   Roam at (37.5, 20.2) heading (1, 0), tracked, edge in 9
+22:22:16 DEBUG   Roam at (70.3, 20.2) heading (-1, -1), tracked
+22:22:16 DEBUG   Roam at (63.9, 6.5) heading (1, -1), tracked
+22:22:17 DEBUG   Roam at (75.8, -5.3) heading (-1, 1), tracked
+22:22:17 DEBUG   Roam at (65.7, 4.7) heading (-1, 1), tracked
+22:22:18 DEBUG   Roam at (48.9, 21.0) heading (-1, 0), tracked
+22:22:18 DEBUG   Roam at (39.4, 16.2) heading (1, -1), tracked
+22:22:19 DEBUG   Roam at (45.4, 10.1) heading (-1, 1), tracked
+22:22:19 DEBUG   Roam at (33.7, 22.4) heading (1, -1), tracked
+22:22:20 DEBUG   Roam at (47.9, 10.9) heading (1, 0), tracked
+22:22:20 DEBUG   Roam at (62.0, 5.4) heading (0, -1), tracked
+22:22:21 DEBUG   Roam at (53.5, -11.0) heading (-1, 1), tracked
+22:22:21 DEBUG   Roam at (49.5, 6.1) heading (1, 1), tracked
+22:22:22 DEBUG   Roam at (59.2, 15.7) heading (-1, -1), tracked
+22:22:22 DEBUG   Roam at (45.9, 2.4) heading (-1, -1), tracked
+22:22:23 DEBUG   Roam at (29.1, -14.2) heading (1, 1), tracked
+22:22:23 DEBUG   Roam at (43.7, 0.1) heading (1, 1), tracked
+22:22:24 DEBUG   Roam at (49.2, 5.9) heading (-1, -1), tracked
+22:22:24 DEBUG   Roam at (39.7, -12.4) heading (0, -1), tracked
+22:22:25 DEBUG   Roam at (49.8, -37.1) heading (1, -1), tracked
+22:22:25 DEBUG   Roam at (63.5, -39.8) heading (1, 1), tracked
+22:22:26 DEBUG   Roam at (79.2, -23.8) heading (-1, 1), tracked
+22:22:26 DEBUG   Roam at (63.3, -18.8) heading (-1, -1), tracked
+22:22:27 DEBUG   Roam at (54.6, -27.6) heading (1, 1), tracked
+22:22:27 DEBUG   Roam at (69.7, -12.5) heading (1, 1), tracked
+22:22:28 DEBUG   Roam at (85.1, 2.8) heading (-1, -1), keys only
+22:22:28 DEBUG   Roam at (78.7, -3.6) heading (-1, -1), keys only
+22:22:29 DEBUG   Roam at (55.2, -27.1) heading (-1, -1), keys only
+22:22:30 DEBUG   Roam at (51.2, -31.1) heading (1, 1), keys only, edge in 1
+22:22:30 DEBUG   Roam at (59.4, -22.9) heading (1, 1), keys only
+22:22:30 DEBUG   Roam at (65.1, -17.2) heading (1, 1), keys only
+22:22:31 DEBUG   Roam at (63.7, -10.8) heading (-1, 0), keys only, edge in 13
+22:22:31 DEBUG   Roam at (65.1, -18.5) heading (1, -1), keys only
+22:22:32 DEBUG   Roam at (61.3, -3.7) heading (0, 1), keys only
+22:22:32 DEBUG   Roam at (67.3, -0.7) heading (1, -1), keys only, edge in 9
+22:22:33 DEBUG   Roam at (67.5, -12.9) heading (-1, -1), keys only
+22:22:33 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:22:33 DEBUG   Roam at (70.0, -10.3) heading (1, 1), tracked, edge in 13
+22:22:34 DEBUG   Roam at (69.9, -10.4) heading (-1, -1), keys only, edge in 9
+22:22:34 DEBUG   Roam at (64.2, -13.0) heading (-1, 0), tracked
+22:22:35 DEBUG   Roam at (61.6, -15.6) heading (-1, -1), keys only
+22:22:35 DEBUG   Roam at (48.9, -28.3) heading (-1, -1), keys only, edge in 13
+22:22:35 DEBUG   Roam at (38.4, -29.7) heading (-1, 1), keys only, edge in 1
+22:22:36 DEBUG   Roam at (27.5, -32.7) heading (-1, -1), keys only, edge in 3
+22:22:36 DEBUG   Roam at (20.7, -33.5) heading (0, 1), keys only
+22:22:37 DEBUG   Roam at (20.7, -17.9) heading (0, 1), keys only
+22:22:37 DEBUG   Roam at (20.7, -7.8) heading (0, -1), keys only
+22:22:38 DEBUG   Roam at (20.7, -25.6) heading (0, -1), keys only
+22:22:38 DEBUG   Roam at (20.7, -18.9) heading (0, 1), keys only
+22:22:39 DEBUG   Roam at (12.4, -19.6) heading (-1, -1), keys only
+22:22:39 DEBUG   Roam at (6.7, -25.3) heading (1, 1), keys only, edge in 7
+22:22:39 DEBUG   Roam at (12.1, -27.5) heading (0, -1), keys only, edge in 9
+22:22:40 DEBUG   Roam at (18.6, -27.0) heading (1, 1), keys only, edge in 5
+22:22:40 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:22:40 DEBUG   Roam at (9.1, -23.9) heading (-1, 0), tracked
+22:22:40 DEBUG   Roam at (-1.1, -23.6) heading (-1, 1), tracked
+22:22:40 INFO    Off the field at (-1, -24); walking back in.
+22:22:41 DEBUG   Roam at (-4.2, -12.4) heading (-1, 1), tracked
+22:22:41 DEBUG   Roam at (-4.1, -5.8) heading (-1, 0), tracked
+22:22:42 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:42 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:42 INFO    Blocked at (-4, -6) walking a; going round.
+22:22:43 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:43 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:43 INFO    Blocked at (-4, -6) walking a; going round.
+22:22:44 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:44 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:44 INFO    Blocked at (-4, -6) walking a; going round.
+22:22:45 DEBUG   Roam at (-4.1, -5.9) heading (-1, 0), tracked
+22:22:45 DEBUG   Roam at (-4.1, -5.9) heading (-1, 1), tracked
+22:22:45 DEBUG   Roam at (-4.0, 1.2) heading (-1, 0), tracked
+22:22:46 DEBUG   Roam at (-4.1, 1.1) heading (-1, -1), tracked
+22:22:46 DEBUG   Roam at (-4.1, -5.9) heading (-1, 1), tracked
+22:22:47 DEBUG   Roam at (-3.8, 1.3) heading (-1, 0), tracked
+22:22:47 DEBUG   Roam at (-4.2, -0.3) heading (-1, -1), tracked
+22:22:48 DEBUG   Roam at (-4.0, -6.0) heading (-1, 0), tracked
+22:22:48 DEBUG   Roam at (-4.0, -1.3) heading (-1, 1), tracked
+22:22:49 DEBUG   Roam at (-4.0, 2.9) heading (-1, -1), tracked
+22:22:49 DEBUG   Roam at (-4.0, -1.8) heading (-1, 0), tracked
+22:22:50 DEBUG   Roam at (-4.2, 1.0) heading (-1, 0), tracked
+22:22:50 INFO    Blocked at (-4, 1) walking a; going round.
+22:22:50 DEBUG   Roam at (-4.0, 0.9) heading (-1, 0), tracked
+22:22:51 DEBUG   Roam at (-4.1, 0.9) heading (-1, 0), tracked
+22:22:51 INFO    Blocked at (-4, 1) walking a; going round.
+22:22:51 DEBUG   Roam at (-4.1, 0.9) heading (-1, 0), tracked
+22:22:51 DEBUG   Roam at (-3.7, 4.7) heading (-1, -1), tracked
+22:22:52 DEBUG   Roam at (-4.1, -1.4) heading (-1, -1), tracked
+22:22:52 DEBUG   Roam at (-4.1, -13.6) heading (-1, -1), tracked
+22:22:53 DEBUG   Roam at (-4.1, -21.2) heading (-1, 1), tracked
+22:22:53 DEBUG   Roam at (-4.1, -14.3) heading (-1, 0), tracked
+22:22:54 DEBUG   Roam at (-4.0, -14.3) heading (-1, 0), tracked
+22:22:54 DEBUG   Roam at (-4.1, -14.3) heading (-1, 0), tracked
+22:22:54 INFO    Blocked at (-4, -14) walking a; going round.
+22:22:55 DEBUG   Roam at (-4.1, -14.3) heading (-1, 0), tracked
+22:22:55 DEBUG   Roam at (-4.1, -14.2) heading (-1, 0), tracked
+22:22:55 INFO    Blocked at (-4, -14) walking a; going round.
+22:22:56 DEBUG   Roam at (-4.1, -14.2) heading (-1, 0), tracked
+22:22:56 DEBUG   Roam at (-4.1, -14.3) heading (-1, -1), tracked
+22:22:56 DEBUG   Roam at (-4.0, -19.3) heading (-1, 0), tracked
+22:22:57 DEBUG   Roam at (-3.5, -6.8) heading (0, 1), tracked
+22:22:57 DEBUG   Roam at (-3.6, 14.2) heading (-1, 0), tracked
+22:22:58 DEBUG   Roam at (-3.5, 4.2) heading (0, -1), tracked
+22:22:58 DEBUG   Roam at (-3.5, -11.9) heading (-1, 1), tracked
+22:22:59 DEBUG   Roam at (-4.1, -10.4) heading (-1, 0), tracked
+22:22:59 DEBUG   Roam at (-3.9, -10.3) heading (-1, 1), tracked
+22:23:00 DEBUG   Roam at (-4.1, 4.7) heading (-1, 0), tracked
+22:23:00 DEBUG   Roam at (-4.1, -0.8) heading (-1, -1), tracked
+22:23:00 DEBUG   Roam at (-4.2, -6.7) heading (-1, 0), tracked
+22:23:01 DEBUG   Roam at (-4.2, -9.5) heading (-1, -1), tracked
+22:23:01 DEBUG   Roam at (-4.0, -17.5) heading (-1, 1), tracked
+22:23:02 DEBUG   Roam at (-4.1, -9.9) heading (-1, 0), tracked
+22:23:02 DEBUG   Roam at (-4.1, -10.0) heading (-1, -1), tracked
+22:23:02 DEBUG   Roam at (-4.0, -20.8) heading (-1, 1), tracked
+22:23:03 DEBUG   Roam at (-4.0, -12.5) heading (-1, 0), tracked
+22:23:03 DEBUG   Roam at (-3.8, -9.7) heading (-1, -1), tracked
+22:23:04 DEBUG   Roam at (-4.2, -11.5) heading (-1, 1), tracked
+22:23:04 DEBUG   Roam at (-4.1, -5.5) heading (-1, 0), tracked
+22:23:04 DEBUG   Roam at (-4.1, -5.5) heading (-1, -1), tracked
+22:23:05 DEBUG   Roam at (-4.1, -17.9) heading (-1, -1), tracked
+22:23:05 DEBUG   Roam at (-4.0, -33.8) heading (-1, 1), tracked
+22:23:06 DEBUG   Roam at (-3.9, -30.1) heading (-1, 0), tracked
+22:23:06 INFO    Off the field at (-4, -30); walking back in.
+22:23:06 DEBUG   Roam at (-3.9, -30.1) heading (-1, 0), tracked
+22:23:07 DEBUG   Roam at (-4.1, -30.0) heading (-1, 1), tracked
+22:23:07 DEBUG   Roam at (-3.8, -10.6) heading (-1, -1), tracked
+22:23:08 DEBUG   Roam at (-4.1, -16.2) heading (-1, 1), tracked
+22:23:08 DEBUG   Roam at (-4.1, -4.6) heading (-1, -1), tracked
+22:23:08 DEBUG   Roam at (-4.1, -11.7) heading (-1, -1), tracked
+22:23:09 DEBUG   Roam at (-4.1, -17.3) heading (-1, 0), tracked
+22:23:10 DEBUG   Roam at (-4.1, -17.3) heading (-1, -1), tracked
+22:23:10 DEBUG   Roam at (-4.2, -31.5) heading (-1, 0), tracked
+22:23:10 DEBUG   Roam at (-4.0, -31.4) heading (-1, 1), tracked
+22:23:10 INFO    Off the field at (-4, -31); walking back in.
+22:23:11 DEBUG   Roam at (-3.7, -21.7) heading (0, 1), tracked
+22:23:11 DEBUG   Roam at (-4.1, -11.0) heading (-1, 0), tracked
+22:23:11 DEBUG   Roam at (-4.0, -11.1) heading (-1, -1), tracked
+22:23:12 DEBUG   Roam at (-4.1, -10.2) heading (-1, 1), tracked
+22:23:13 DEBUG   Roam at (-4.1, 0.4) heading (-1, 1), tracked
+22:23:13 DEBUG   Roam at (-3.9, 7.1) heading (-1, 0), tracked
+22:23:13 DEBUG   Roam at (-4.2, 4.1) heading (-1, -1), tracked
+22:23:14 DEBUG   Roam at (-4.1, -1.8) heading (-1, 0), tracked
+22:23:14 DEBUG   Roam at (-4.1, -5.3) heading (-1, -1), tracked
+22:23:15 DEBUG   Roam at (-4.1, -14.6) heading (-1, -1), tracked
+22:23:15 DEBUG   Roam at (-3.8, -19.4) heading (-1, 0), tracked
+22:23:16 DEBUG   Roam at (-4.1, -14.9) heading (-1, 1), tracked
+22:23:16 DEBUG   Roam at (-4.0, -7.3) heading (-1, -1), tracked
+22:23:16 DEBUG   Roam at (-4.1, -11.0) heading (-1, 0), tracked
+22:23:17 DEBUG   Roam at (-4.2, -14.3) heading (-1, 0), tracked
+22:23:17 DEBUG   Roam at (-4.0, -14.4) heading (-1, -1), tracked
+22:23:18 DEBUG   Roam at (-3.8, -18.8) heading (-1, 0), tracked
+22:23:18 DEBUG   Roam at (-4.0, -12.7) heading (-1, 1), tracked
+22:23:19 DEBUG   Roam at (-4.0, -7.3) heading (-1, 0), tracked
+22:23:19 DEBUG   Roam at (-4.2, -10.0) heading (-1, -1), tracked
+22:23:20 DEBUG   Roam at (-4.1, -19.4) heading (-1, 0), tracked
+22:23:21 DEBUG   Roam at (-1.6, -17.0) heading (1, 1), tracked, edge in 3
+22:23:21 DEBUG   Roam at (2.2, -4.9) heading (-1, 0), tracked
+22:23:22 DEBUG   Roam at (-4.1, -8.1) heading (-1, 0), tracked
+22:23:22 DEBUG   Roam at (-4.1, -8.1) heading (-1, -1), tracked
+22:23:22 DEBUG   Roam at (-3.6, -13.5) heading (-1, -1), tracked
+22:23:23 DEBUG   Roam at (-4.1, -17.0) heading (-1, 0), tracked
+22:23:23 DEBUG   Roam at (-4.1, -17.0) heading (-1, 0), tracked
+22:23:23 INFO    Blocked at (-4, -17) walking a; going round.
+22:23:24 DEBUG   Roam at (-4.1, -17.0) heading (-1, 0), tracked
+22:23:24 DEBUG   Roam at (-4.1, -16.9) heading (-1, 1), tracked
+22:23:24 DEBUG   Roam at (-4.0, -10.1) heading (-1, 0), tracked
+22:23:25 DEBUG   Roam at (-4.0, -10.1) heading (-1, 1), tracked
+22:23:25 DEBUG   Roam at (-3.1, 1.3) heading (0, -1), tracked
+22:23:25 DEBUG   Roam at (-3.3, -19.7) heading (-1, 0), tracked
+22:23:26 DEBUG   Roam at (-4.1, -21.5) heading (-1, 0), tracked
+22:23:26 INFO    Blocked at (-4, -22) walking a; going round.
+22:23:26 DEBUG   Roam at (-4.1, -14.6) heading (-1, 1), tracked
+22:23:27 DEBUG   Roam at (-4.1, -7.8) heading (-1, 0), tracked
+22:23:28 DEBUG   Roam at (-4.0, -9.0) heading (0, -1), tracked
+22:23:28 DEBUG   Roam at (-12.0, -8.4) heading (-1, 1), keys only
+22:23:28 DEBUG   Roam at (-14.6, -9.2) heading (-1, -1), tracked
+22:23:29 DEBUG   Roam at (-21.7, -16.3) heading (-1, -1), keys only
+22:23:29 DEBUG   Roam at (-29.4, -24.0) heading (-1, -1), keys only
+22:23:30 DEBUG   Roam at (-25.6, -30.3) heading (1, 0), keys only, edge in 1
+22:23:30 DEBUG   Roam at (-12.6, -22.2) heading (0, 1), keys only, edge in 3
+22:23:30 DEBUG   Roam at (-15.1, -10.5) heading (-1, 1), keys only, edge in 3
+22:23:31 DEBUG   Roam at (10.5, -0.3) heading (-1, 1), tracked, edge in 9
+22:23:31 DEBUG   Roam at (-4.1, 11.8) heading (-1, 0), tracked
+22:23:32 DEBUG   Roam at (-3.6, 4.7) heading (-1, -1), tracked
+22:23:32 DEBUG   Roam at (-4.2, -3.9) heading (-1, 0), tracked
+22:23:33 DEBUG   Roam at (-4.0, -3.7) heading (1, 1), tracked, edge in 7
+22:23:33 DEBUG   Roam at (-2.8, 8.1) heading (-1, 0), tracked
+22:23:33 DEBUG   Roam at (-4.1, 6.6) heading (-1, -1), tracked
+22:23:34 DEBUG   Roam at (-4.1, 1.3) heading (-1, 0), tracked
+22:23:34 DEBUG   Roam at (-3.6, -6.5) heading (0, -1), tracked
+22:23:35 DEBUG   Roam at (-3.5, -34.8) heading (-1, 0), tracked
+22:23:35 DEBUG   Roam at (-4.1, -36.2) heading (-1, 1), tracked
+22:23:35 INFO    Off the field at (-4, -36); walking back in.
+22:23:36 DEBUG   Roam at (-3.7, -19.7) heading (-1, 1), tracked
+22:23:36 DEBUG   Roam at (-4.2, -9.4) heading (-1, -1), tracked
+22:23:36 DEBUG   Roam at (-4.2, -13.6) heading (-1, 1), tracked
+22:23:37 DEBUG   Roam at (-4.2, -6.3) heading (-1, -1), tracked
+22:23:37 DEBUG   Roam at (-4.3, -11.0) heading (-1, -1), tracked
+22:23:37 DEBUG   Roam at (-4.0, -24.6) heading (-1, -1), tracked
+22:23:38 DEBUG   Roam at (-4.0, -24.4) heading (-1, 1), tracked
+22:23:38 DEBUG   Roam at (-4.1, -16.3) heading (-1, 0), tracked
+22:23:39 DEBUG   Roam at (-4.1, -20.1) heading (-1, -1), tracked
+22:23:39 DEBUG   Roam at (-3.6, -27.9) heading (0, 1), tracked
+22:23:40 DEBUG   Roam at (-4.1, -14.3) heading (-1, 0), tracked
+22:23:40 DEBUG   Roam at (-4.1, -14.5) heading (-1, 0), tracked
+22:23:40 DEBUG   Roam at (-4.1, -14.4) heading (-1, 1), tracked
+22:23:40 DEBUG   Roam at (-4.0, -7.9) heading (-1, 1), tracked
+22:23:41 DEBUG   Roam at (-4.2, -0.5) heading (-1, 0), tracked
+22:23:42 DEBUG   Roam at (-4.1, -0.5) heading (1, -1), tracked, edge in 5
+22:23:42 DEBUG   Roam at (8.0, -15.5) heading (-1, 0), tracked
+22:23:42 DEBUG   Roam at (-4.1, -11.7) heading (-1, 0), tracked
+22:23:43 DEBUG   Roam at (-4.2, -14.5) heading (-1, -1), tracked
+22:23:43 DEBUG   Roam at (-4.2, -20.9) heading (-1, 0), tracked
+22:23:44 DEBUG   Roam at (-4.1, -20.9) heading (-1, 0), tracked
+22:23:44 DEBUG   Roam at (-4.1, -20.9) heading (-1, 0), tracked
+22:23:44 INFO    Blocked at (-4, -21) walking a; going round.
+22:23:44 DEBUG   Roam at (-4.1, -21.0) heading (-1, -1), tracked
+22:23:45 DEBUG   Roam at (-3.6, -27.7) heading (0, 1), tracked
+22:23:45 DEBUG   Roam at (-3.6, -7.6) heading (-1, 0), tracked
+22:23:46 DEBUG   Roam at (-1.5, -21.5) heading (0, -1), tracked
+22:23:46 DEBUG   Roam at (-4.2, -35.2) heading (-1, 0), tracked
+22:23:47 DEBUG   Roam at (-4.1, -35.3) heading (-1, 0), tracked
+22:23:47 INFO    Off the field at (-4, -35); walking back in.
+22:23:47 DEBUG   Roam at (-4.1, -35.3) heading (-1, 0), tracked
+22:23:47 INFO    Blocked at (-4, -35) walking a; going round.
+22:23:48 DEBUG   Roam at (-4.1, -35.3) heading (-1, 0), tracked
+22:23:48 DEBUG   Roam at (-4.3, -32.9) heading (-1, 1), tracked
+22:23:49 DEBUG   Roam at (-3.5, -12.3) heading (0, 1), tracked
+22:23:49 DEBUG   Roam at (-12.3, -9.1) heading (-1, -1), keys only
+22:23:50 DEBUG   Roam at (-4.0, -9.1) heading (0, 1), tracked
+22:23:50 DEBUG   Roam at (-4.1, 4.0) heading (-1, 0), tracked
+22:23:51 DEBUG   Roam at (-4.1, 4.0) heading (-1, -1), tracked
+22:23:51 DEBUG   Roam at (-4.1, -0.8) heading (-1, 1), tracked
+22:23:51 DEBUG   Roam at (-4.0, 7.7) heading (-1, 0), tracked
+22:23:52 DEBUG   Roam at (-4.1, 0.7) heading (-1, -1), tracked
+22:23:53 DEBUG   Roam at (-4.1, -10.6) heading (-1, 1), tracked
+22:23:53 DEBUG   Roam at (-4.2, 5.0) heading (-1, 0), tracked
+22:23:53 DEBUG   Roam at (-4.1, 5.0) heading (-1, 0), tracked
+22:23:53 INFO    Blocked at (-4, 5) walking a; going round.
+22:23:54 DEBUG   Roam at (-4.1, 5.0) heading (-1, 0), tracked
+22:23:54 DEBUG   Roam at (-3.0, 11.9) heading (1, -1), tracked, edge in 5
+22:23:55 DEBUG   Roam at (-3.6, 3.2) heading (-1, 0), tracked
+22:23:55 DEBUG   Roam at (-4.2, 1.2) heading (-1, -1), tracked
+22:23:55 DEBUG   Roam at (-4.1, -9.6) heading (-1, -1), tracked
+22:23:56 DEBUG   Roam at (-4.2, -22.8) heading (-1, 0), tracked
+22:23:56 DEBUG   Roam at (-4.1, -18.5) heading (-1, 1), tracked
+22:23:56 DEBUG   Roam at (-4.1, -10.6) heading (-1, 1), tracked
+22:23:57 DEBUG   Roam at (-4.2, -2.1) heading (-1, 0), tracked
+22:23:58 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:23:58 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:23:58 INFO    Blocked at (-4, -2) walking a; going round.
+22:23:58 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:23:59 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:23:59 INFO    Blocked at (-4, -2) walking a; going round.
+22:24:00 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:24:00 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:24:00 INFO    Blocked at (-4, -2) walking a; going round.
+22:24:00 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:24:01 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:24:01 INFO    Blocked at (-4, -2) walking a; going round.
+22:24:01 DEBUG   Roam at (-4.1, -2.2) heading (-1, 0), tracked
+22:24:01 INFO    Stuck at (-4, -2); jumping free.
+22:24:02 DEBUG   Roam at (-25.8, -2.2) heading (-1, 0), keys only
+22:24:02 DEBUG   Roam at (-37.3, 4.7) heading (-1, 1), keys only
+22:24:03 DEBUG   Roam at (-50.8, 18.1) heading (1, -1), keys only
+22:24:03 DEBUG   Roam at (-46.1, 7.2) heading (-1, -1), keys only
+22:24:03 DEBUG   Roam at (-56.6, -3.3) heading (-1, -1), keys only
+22:24:04 DEBUG   Roam at (-74.5, 1.1) heading (-1, 1), keys only
+22:24:04 DEBUG   Roam at (-75.1, 1.7) heading (1, -1), keys only
+22:24:04 DEBUG   Roam at (-70.4, -3.0) heading (-1, 1), keys only
+22:24:05 DEBUG   Roam at (-71.7, -1.6) heading (1, -1), keys only
+22:24:05 DEBUG   Roam at (-72.5, -0.9) heading (-1, 1), keys only
+22:24:06 DEBUG   Roam at (-63.8, 5.8) heading (1, 0), keys only
+22:24:06 DEBUG   Roam at (-56.6, 9.4) heading (-1, 1), keys only
+22:24:07 DEBUG   Roam at (-54.5, 24.7) heading (1, 1), keys only
+22:24:07 DEBUG   Roam at (-45.7, 33.5) heading (-1, -1), keys only
+22:24:07 DEBUG   Roam at (-46.0, 18.8) heading (1, -1), keys only
+22:24:08 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:24:08 DEBUG   Roam at (-35.4, 8.2) heading (-1, 1), tracked
+22:24:08 DEBUG   Roam at (-48.4, 8.7) heading (-1, -1), tracked
+22:24:09 DEBUG   Roam at (-57.4, -8.3) heading (0, -1), tracked
+22:24:09 DEBUG   Roam at (-52.8, -13.6) heading (1, 1), tracked
+22:24:09 DEBUG   Roam at (-46.1, -6.9) heading (-1, -1), tracked
+22:24:10 DEBUG   Roam at (-56.7, -17.7) heading (0, -1), tracked
+22:24:10 DEBUG   Roam at (-52.2, -25.0) heading (1, 1), tracked
+22:24:11 DEBUG   Roam at (-48.8, -15.5) heading (-1, 1), tracked, edge in 7
+22:24:11 DEBUG   Roam at (-52.9, -9.2) heading (1, 0), tracked
+22:24:11 DEBUG   Roam at (-46.2, -9.2) heading (1, 0), tracked
+22:24:12 DEBUG   Roam at (-38.2, -9.1) heading (1, 1), tracked
+22:24:12 DEBUG   Roam at (-31.6, 2.5) heading (0, 1), tracked
+22:24:13 DEBUG   Roam at (-34.1, 11.7) heading (-1, 0), tracked
+22:24:13 DEBUG   Roam at (-56.8, 10.0) heading (1, -1), tracked
+22:24:14 DEBUG   Roam at (-49.7, 2.8) heading (-1, -1), tracked
+22:24:14 DEBUG   Roam at (-54.7, -3.4) heading (-1, -1), tracked
+22:24:14 DEBUG   Roam at (-64.9, -2.4) heading (-1, 1), tracked
+22:24:15 DEBUG   Roam at (-65.1, -1.9) heading (1, 0), tracked
+22:24:15 DEBUG   Roam at (-58.4, -2.0) heading (1, 0), tracked
+22:24:15 DEBUG   Roam at (-45.4, -0.0) heading (1, 1), tracked
+22:24:16 DEBUG   Roam at (-32.9, 12.7) heading (-1, 1), tracked
+22:24:16 DEBUG   Roam at (-44.9, 10.1) heading (-1, -1), tracked
+22:24:17 DEBUG   Roam at (-50.1, 13.8) heading (1, -1), tracked
+22:24:17 DEBUG   Roam at (-36.0, 1.7) heading (0, -1), tracked
+22:24:18 DEBUG   Roam at (-36.1, -9.3) heading (-1, 1), tracked
+22:24:18 DEBUG   Roam at (-46.9, 1.8) heading (0, 1), tracked
+22:24:18 DEBUG   Roam at (-52.8, 14.1) heading (-1, 0), tracked
+22:24:19 DEBUG   Roam at (-60.2, 9.5) heading (0, -1), tracked
+22:24:20 DEBUG   Roam at (-53.6, -6.7) heading (1, -1), tracked
+22:24:20 DEBUG   Roam at (-37.1, -23.3) heading (-1, 1), tracked
+22:24:20 DEBUG   Roam at (-48.3, -13.7) heading (-1, 0), tracked
+22:24:21 DEBUG   Roam at (-63.9, -18.8) heading (-1, -1), tracked
+22:24:21 DEBUG   Roam at (-70.9, -25.9) heading (-1, -1), tracked
+22:24:22 DEBUG   Roam at (-82.6, -31.8) heading (-1, 1), tracked
+22:24:22 DEBUG   Roam at (-95.7, -26.3) heading (-1, 0), keys only
+22:24:22 DEBUG   Roam at (-100.0, -24.2) heading (1, 1), keys only
+22:24:22 DEBUG   Roam at (-95.1, -19.3) heading (1, 1), keys only
+22:24:23 DEBUG   Roam at (-88.4, -12.3) heading (1, 0), tracked
+22:24:24 DEBUG   Roam at (-71.5, -21.4) heading (1, -1), tracked
+22:24:24 DEBUG   Roam at (-60.2, -32.7) heading (1, 1), tracked
+22:24:24 DEBUG   Roam at (-55.1, -28.0) heading (1, 1), tracked
+22:24:24 DEBUG   Roam at (-43.0, -15.5) heading (0, 1), tracked
+22:24:25 DEBUG   Roam at (-45.1, -2.8) heading (-1, -1), tracked
+22:24:25 DEBUG   Roam at (-52.6, -23.3) heading (0, -1), tracked
+22:24:26 DEBUG   Roam at (-52.4, -31.9) heading (1, 1), tracked
+22:24:26 DEBUG   Roam at (-44.7, -24.3) heading (1, 1), tracked
+22:24:26 DEBUG   Roam at (-39.7, -19.5) heading (1, 1), tracked
+22:24:27 DEBUG   Roam at (-28.7, -6.7) heading (0, 1), tracked
+22:24:27 DEBUG   Roam at (-28.8, 13.3) heading (-1, 0), tracked
+22:24:28 DEBUG   Roam at (-38.2, 10.0) heading (1, -1), tracked
+22:24:28 DEBUG   Roam at (-35.5, 7.3) heading (-1, 1), tracked
+22:24:28 DEBUG   Roam at (-43.8, 15.1) heading (-1, -1), tracked
+22:24:29 DEBUG   Roam at (-50.7, 8.4) heading (-1, -1), tracked
+22:24:29 DEBUG   Roam at (-62.5, -3.3) heading (-1, -1), tracked
+22:24:30 DEBUG   Roam at (-70.5, -26.4) heading (0, -1), tracked
+22:24:30 DEBUG   Roam at (-70.6, -25.6) heading (0, 1), tracked
+22:24:31 DEBUG   Roam at (-70.6, -23.1) heading (0, -1), tracked
+22:24:31 DEBUG   Roam at (-70.6, -32.3) heading (-1, -1), tracked, edge in 7
+22:24:31 DEBUG   Roam at (-79.3, -41.1) heading (-1, 1), tracked
+22:24:31 DEBUG   Roam at (-85.9, -34.7) heading (-1, 1), tracked
+22:24:32 DEBUG   Roam at (-91.6, -29.0) heading (-1, 1), tracked
+22:24:32 DEBUG   Roam at (-104.9, -15.6) heading (1, -1), tracked
+22:24:33 DEBUG   Roam at (-93.0, -21.3) heading (0, 1), tracked
+22:24:33 DEBUG   Roam at (-95.9, -5.5) heading (-1, -1), keys only
+22:24:34 DEBUG   Roam at (-97.7, -7.2) heading (1, 0), tracked
+22:24:34 DEBUG   Roam at (-80.4, -12.9) heading (1, -1), tracked
+22:24:34 DEBUG   Roam at (-74.2, -26.8) heading (-1, -1), tracked
+22:24:35 DEBUG   Roam at (-88.5, -26.9) heading (-1, 1), tracked
+22:24:36 DEBUG   Roam at (-88.9, -12.3) heading (1, 1), tracked
+22:24:36 DEBUG   Roam at (-70.7, 5.8) heading (-1, -1), tracked
+22:24:36 DEBUG   Roam at (-82.9, -9.8) heading (0, -1), tracked
+22:24:37 DEBUG   Roam at (-77.7, -25.9) heading (1, -1), tracked
+22:24:37 DEBUG   Roam at (-69.8, -34.8) heading (-1, -1), tracked
+22:24:38 DEBUG   Roam at (-82.8, -43.2) heading (-1, 1), tracked
+22:24:38 DEBUG   Roam at (-93.0, -27.2) heading (1, 1), tracked
+22:24:39 DEBUG   Roam at (-83.9, -18.4) heading (1, -1), tracked
+22:24:39 DEBUG   Roam at (-67.4, -34.7) heading (1, -1), tracked
+22:24:39 DEBUG   Roam at (-56.9, -45.3) heading (-1, 1), tracked
+22:24:40 DEBUG   Roam at (-63.4, -38.7) heading (-1, 1), tracked
+22:24:40 DEBUG   Roam at (-74.1, -28.1) heading (-1, 1), tracked
+22:24:40 DEBUG   Roam at (-91.3, -20.5) heading (-1, 0), tracked
+22:24:41 DEBUG   Roam at (-93.3, -29.1) heading (1, -1), tracked
+22:24:41 DEBUG   Roam at (-77.7, -44.7) heading (0, 1), tracked
+22:24:42 DEBUG   Roam at (-77.1, -33.9) heading (0, 1), tracked
+22:24:42 DEBUG   Roam at (-77.0, -19.0) heading (-1, 1), tracked
+22:24:42 DEBUG   Roam at (-87.9, -16.1) heading (0, -1), tracked
+22:24:43 DEBUG   Roam at (-84.9, -33.8) heading (1, -1), tracked
+22:24:43 DEBUG   Roam at (-80.1, -51.4) heading (-1, -1), tracked
+22:24:44 DEBUG   Roam at (-91.5, -56.9) heading (0, 1), tracked
+22:24:44 DEBUG   Roam at (-87.4, -38.8) heading (1, 1), tracked
+22:24:45 DEBUG   Roam at (-69.8, -32.7) heading (1, 0), tracked
+22:24:45 DEBUG   Roam at (-61.0, -38.6) heading (-1, -1), tracked
+22:24:46 DEBUG   Roam at (-78.9, -46.1) heading (-1, 0), tracked
+22:24:46 DEBUG   Roam at (-91.6, -46.1) heading (1, 1), tracked
+22:24:46 DEBUG   Roam at (-86.0, -39.5) heading (1, 1), tracked
+22:24:46 DEBUG   Roam at (-75.4, -24.5) heading (0, 1), tracked
+22:24:47 DEBUG   Roam at (-75.4, -15.4) heading (-1, -1), tracked
+22:24:47 DEBUG   Roam at (-84.3, -27.3) heading (0, -1), tracked
+22:24:47 DEBUG   Roam at (-83.0, -38.4) heading (1, 0), tracked
+22:24:48 DEBUG   Roam at (-70.0, -38.4) heading (-1, 1), tracked
+22:24:48 DEBUG   Roam at (-81.8, -26.0) heading (-1, 0), tracked
+22:24:49 DEBUG   Roam at (-100.5, -35.9) heading (-1, -1), keys only
+22:24:49 DEBUG   Roam at (-111.0, -40.7) heading (-1, 1), keys only
+22:24:49 DEBUG   Roam at (-120.1, -31.6) heading (-1, 1), keys only
+22:24:50 DEBUG   Roam at (-126.1, -10.8) heading (0, 1), keys only, edge in 11
+22:24:50 DEBUG   Roam at (-126.1, -15.6) heading (0, -1), keys only
+22:24:51 DEBUG   Roam at (-126.1, -11.8) heading (0, 1), keys only, edge in 9
+22:24:51 DEBUG   Roam at (-116.8, -2.6) heading (1, 0), keys only
+22:24:52 DEBUG   Roam at (-108.6, 5.6) heading (0, 1), keys only
+22:24:52 DEBUG   Roam at (-108.6, 2.5) heading (0, -1), keys only
+22:24:52 DEBUG   Roam at (-110.9, 15.3) heading (0, 1), keys only
+22:24:53 DEBUG   Roam at (-110.9, 3.0) heading (0, -1), keys only
+22:24:53 DEBUG   Roam at (-110.9, 2.8) heading (0, 1), keys only
+22:24:54 DEBUG   Roam at (-120.5, 13.9) heading (-1, 0), keys only
+22:24:54 DEBUG   Roam at (-132.7, 10.6) heading (1, -1), keys only
+22:24:54 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:24:54 DEBUG   Roam at (-122.0, 5.2) heading (1, 1), tracked
+22:24:55 DEBUG   Roam at (-111.1, 4.4) heading (1, -1), keys only
+22:24:55 DEBUG   Roam at (-105.3, -1.5) heading (1, -1), keys only
+22:24:55 DEBUG   Roam at (-101.3, -17.7) heading (1, -1), keys only
+22:24:56 DEBUG   Roam at (-95.4, -8.4) heading (0, 1), keys only
+22:24:56 DEBUG   Roam at (-98.7, 7.2) heading (-1, -1), keys only
+22:24:57 DEBUG   Roam at (-96.1, -8.7) heading (1, -1), keys only
+22:24:57 DEBUG   Roam at (-95.9, -14.5) heading (-1, -1), keys only
+22:24:57 DEBUG   Roam at (-87.4, -19.5) heading (1, 0), keys only
+22:24:58 DEBUG   Roam at (-66.4, -19.5) heading (1, 0), keys only
+22:24:58 DEBUG   Roam at (-73.2, -19.5) heading (-1, 0), keys only
+22:24:59 DEBUG   Roam at (-76.4, -19.5) heading (1, 0), keys only
+22:24:59 DEBUG   Roam at (-73.3, -19.5) heading (-1, 0), keys only
+22:25:00 DEBUG   Roam at (-75.2, -19.5) heading (1, 0), keys only
+22:25:00 DEBUG   Roam at (-75.9, -19.5) heading (-1, 0), keys only
+22:25:01 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:25:01 DEBUG   Roam at (-90.6, -14.0) heading (-1, 1), tracked
+22:25:01 DEBUG   Roam at (-101.3, -3.3) heading (-1, 1), keys only
+22:25:01 DEBUG   Roam at (-118.8, 1.1) heading (-1, 0), keys only
+22:25:02 DEBUG   Roam at (-139.3, 7.0) heading (-1, 1), keys only
+22:25:02 DEBUG   Roam at (-141.6, 9.3) heading (1, -1), keys only
+22:25:02 DEBUG   Roam at (-134.1, 8.9) heading (0, 1), keys only
+22:25:03 DEBUG   Roam at (-128.1, 9.9) heading (1, -1), keys only
+22:25:03 DEBUG   Roam at (-120.5, 2.3) heading (1, -1), keys only
+22:25:03 DEBUG   Roam at (-109.5, -8.7) heading (1, -1), keys only
+22:25:04 DEBUG   Roam at (-103.7, -14.4) heading (1, -1), keys only
+22:25:04 DEBUG   Roam at (-96.1, -35.1) heading (0, -1), keys only
+22:25:05 DEBUG   Roam at (-96.1, -37.9) heading (0, 1), keys only
+22:25:05 DEBUG   Roam at (-86.0, -28.4) heading (1, 1), keys only
+22:25:05 DEBUG   Roam at (-77.7, -26.1) heading (1, -1), keys only
+22:25:06 DEBUG   Roam at (-70.5, -33.3) heading (1, -1), keys only
+22:25:06 DEBUG   Roam at (-71.1, -37.4) heading (1, 1), tracked
+22:25:06 DEBUG   Roam at (-62.8, -29.6) heading (1, 1), tracked
+22:25:06 DEBUG   Roam at (-54.8, -21.6) heading (1, 1), tracked
+22:25:07 DEBUG   Roam at (-49.4, -16.2) heading (1, 1), tracked
+22:25:07 DEBUG   Roam at (-39.3, -4.6) heading (0, 1), tracked
+22:25:07 DEBUG   Roam at (-41.8, 3.3) heading (-1, 0), tracked
+22:25:09 DEBUG   Drift: saturator out of sight (first seen: None)
+22:25:09 INFO    Not walking back to the start unseen from (-45, 0).
+22:25:10 INFO    Leaving clover: time limit
+22:25:10 INFO    Trip check clover: tokens taken {'inspire': 1, 'honey': 13, 'focus': 5, 'red boost': 1, 'generic': 2, 'haste': 1, 'bomb': 1, 'treat': 2, 'target practice': 1}; seen {'honey': 85, 'generic': 112, 'treat': 20, 'inspire': 2, 'target practice': 15, 'precise mark': 10, 'bomb': 9, 'focus': 19, 'haste': 8, 'token link': 2, 'red boost': 15, 'blue boost': 1, 'melody': 2, 'bear morph': 1, 'baby love': 2}; skipped {'off the field': 299}; off-field stops 5, wall stops 16, edge turnarounds 0, standing still 6.1 s a minute
+22:25:13 INFO    Travelling: clover_to_hive
+22:26:15 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+22:26:15 INFO    Resetting to hive
+22:26:27 INFO    Facing the hive (hive score 0.28 before turning, 0.05 after)
+22:26:27 INFO    Converting honey
+22:26:29 INFO    Waiting for balloon
+22:26:49 INFO    Trip: clover ai:smart made 10.3% of a bag of honey per minute (11.6%/min in the field)
+22:26:50 INFO    Resetting to hive
+22:27:02 INFO    Facing the hive (hive score 0.28 before turning, 0.05 after)
+22:27:02 INFO    Travelling: hive_to_stump (cannon)
+22:27:09 INFO    At the cannon (try 1).
+22:27:24 INFO    Gathering in stump (AI smart)
+22:27:26 INFO    Token finder runs on DmlExecutionProvider
+22:27:27 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked
+22:27:27 DEBUG   Roam at (-0.0, -0.0) heading (-1, -1), tracked
+22:27:27 DEBUG   Roam at (-7.0, -7.0) heading (-1, -1), tracked
+22:27:28 DEBUG   Roam at (-18.3, -18.3) heading (-1, -1), tracked
+22:27:28 DEBUG   Roam at (-23.6, -23.7) heading (1, -1), tracked
+22:27:28 DEBUG   Roam at (-13.7, -33.1) heading (1, 0), tracked
+22:27:29 DEBUG   Roam at (2.9, -33.2) heading (1, 0), tracked
+22:27:29 DEBUG   Roam at (19.0, -33.2) heading (1, 0), tracked
+22:27:30 DEBUG   Roam at (26.2, -33.2) heading (1, 0), tracked
+22:27:30 DEBUG   Roam at (37.6, -29.7) heading (0, 1), tracked
+22:27:31 DEBUG   Roam at (37.4, -13.7) heading (-1, 1), tracked
+22:27:31 DEBUG   Roam at (29.2, -5.4) heading (-1, 1), tracked
+22:27:32 DEBUG   Roam at (17.1, -2.2) heading (-1, -1), tracked
+22:27:32 DEBUG   Roam at (17.2, -2.1) heading (1, 1), keys only
+22:27:32 DEBUG   Roam at (17.6, -1.7) heading (1, -1), tracked
+22:27:33 DEBUG   Roam at (22.7, -5.5) heading (1, -1), tracked
+22:27:33 DEBUG   Roam at (35.2, -18.0) heading (1, -1), tracked
+22:27:33 DEBUG   Roam at (42.4, -30.7) heading (0, -1), tracked
+22:27:34 DEBUG   Roam at (42.4, -39.1) heading (0, -1), tracked
+22:27:34 DEBUG   Roam at (42.4, -53.7) heading (-1, -1), tracked
+22:27:34 DEBUG   Roam at (32.8, -57.3) heading (0, 1), tracked
+22:27:35 DEBUG   Roam at (40.7, -47.1) heading (1, 0), tracked
+22:27:35 DEBUG   Roam at (55.5, -44.3) heading (1, 1), tracked
+22:27:36 DEBUG   Roam at (64.0, -29.1) heading (0, 1), tracked
+22:27:36 DEBUG   Roam at (64.0, -26.1) heading (0, -1), keys only
+22:27:37 DEBUG   Roam at (57.8, -33.4) heading (-1, -1), tracked
+22:27:37 DEBUG   Roam at (42.6, -36.5) heading (-1, 1), tracked
+22:27:38 DEBUG   Roam at (31.4, -27.0) heading (1, 1), tracked
+22:27:38 DEBUG   Roam at (43.3, -11.1) heading (0, 1), tracked, edge in 7
+22:27:39 DEBUG   Roam at (37.6, 4.5) heading (-1, 1), tracked
+22:27:39 DEBUG   Roam at (25.9, 15.9) heading (-1, -1), tracked
+22:27:39 DEBUG   Roam at (17.0, 7.2) heading (-1, -1), tracked
+22:27:40 DEBUG   Roam at (7.7, -2.1) heading (-1, -1), tracked
+22:27:40 DEBUG   Roam at (-2.0, -7.0) heading (0, 1), tracked
+22:27:40 DEBUG   Roam at (7.9, 1.8) heading (1, 0), tracked
+22:27:41 DEBUG   Roam at (24.8, -5.9) heading (1, -1), tracked
+22:27:41 DEBUG   Roam at (31.6, -12.7) heading (-1, 1), tracked
+22:27:42 DEBUG   Roam at (18.9, -0.0) heading (-1, 1), tracked
+22:27:42 DEBUG   Roam at (20.1, 7.4) heading (1, 0), tracked
+22:27:43 DEBUG   Roam at (31.7, 0.3) heading (0, -1), tracked
+22:27:43 DEBUG   Roam at (31.8, -21.0) heading (0, -1), tracked
+22:27:44 DEBUG   Roam at (31.8, -18.4) heading (0, 1), tracked
+22:27:44 DEBUG   Roam at (31.8, -7.8) heading (0, 1), tracked
+22:27:44 DEBUG   Roam at (31.8, 5.9) heading (0, -1), tracked
+22:27:45 DEBUG   Roam at (31.9, -11.4) heading (0, -1), tracked
+22:27:45 DEBUG   Roam at (31.9, -10.3) heading (0, 1), keys only
+22:27:45 DEBUG   Roam at (32.0, -9.1) heading (1, -1), tracked
+22:27:46 DEBUG   Roam at (41.9, -19.0) heading (1, -1), keys only
+22:27:46 DEBUG   Roam at (38.5, -23.8) heading (-1, 0), keys only
+22:27:47 DEBUG   Roam at (36.7, -21.1) heading (-1, 1), keys only
+22:27:47 DEBUG   Roam at (33.7, -19.4) heading (-1, 1), tracked
+22:27:47 DEBUG   Roam at (20.1, -5.9) heading (-1, 1), tracked
+22:27:48 DEBUG   Roam at (24.3, 3.7) heading (1, 0), tracked
+22:27:48 DEBUG   Roam at (33.9, 3.7) heading (-1, -1), tracked
+22:27:48 DEBUG   Roam at (20.1, -6.6) heading (-1, 0), tracked
+22:27:49 DEBUG   Roam at (15.4, -0.8) heading (1, 1), tracked
+22:27:49 DEBUG   Roam at (24.4, 8.3) heading (1, -1), tracked
+22:27:50 DEBUG   Roam at (37.3, -3.7) heading (1, -1), tracked
+22:27:50 DEBUG   Roam at (37.6, -18.0) heading (-1, -1), keys only
+22:27:50 DEBUG   Roam at (44.0, -11.6) heading (1, 1), keys only
+22:27:51 DEBUG   Roam at (53.9, -11.8) heading (-1, -1), tracked
+22:27:51 DEBUG   Roam at (42.8, -16.2) heading (-1, 1), keys only
+22:27:52 DEBUG   Roam at (31.6, 0.6) heading (0, 1), tracked
+22:27:52 DEBUG   Roam at (34.6, 14.5) heading (1, -1), tracked
+22:27:52 DEBUG   Roam at (45.6, 3.5) heading (1, -1), tracked
+22:27:53 DEBUG   Roam at (59.7, -10.5) heading (1, -1), keys only
+22:27:53 DEBUG   Roam at (45.8, -14.6) heading (-1, 0), keys only
+22:27:54 DEBUG   Roam at (26.8, -20.5) heading (-1, 0), tracked
+22:27:54 DEBUG   Roam at (21.3, -11.8) heading (1, 1), tracked
+22:27:55 DEBUG   Roam at (23.8, -9.2) heading (-1, -1), tracked
+22:27:55 DEBUG   Roam at (24.2, -19.6) heading (1, 0), tracked
+22:27:56 DEBUG   Roam at (45.6, -19.6) heading (-1, 1), tracked
+22:27:56 DEBUG   Roam at (27.3, -5.1) heading (-1, 0), tracked
+22:27:56 DEBUG   Roam at (12.9, -15.5) heading (0, -1), tracked
+22:27:57 DEBUG   Roam at (12.9, -27.8) heading (1, -1), tracked
+22:27:57 DEBUG   Roam at (27.9, -43.0) heading (1, 1), tracked
+22:27:58 DEBUG   Roam at (40.9, -39.6) heading (0, -1), tracked
+22:27:58 DEBUG   Roam at (37.5, -29.9) heading (0, 1), keys only
+22:27:59 DEBUG   Roam at (38.1, -12.9) heading (0, 1), tracked
+22:27:59 DEBUG   Roam at (28.4, 12.3) heading (-1, 1), tracked, edge in 11
+22:28:00 DEBUG   Roam at (15.5, 15.1) heading (0, -1), tracked
+22:28:00 DEBUG   Roam at (24.5, -9.5) heading (1, -1), tracked
+22:28:01 DEBUG   Roam at (41.5, -26.5) heading (1, -1), tracked
+22:28:01 DEBUG   Roam at (46.8, -31.7) heading (-1, 1), keys only
+22:28:01 DEBUG   Roam at (43.4, -30.1) heading (-1, 1), tracked
+22:28:01 DEBUG   Roam at (33.5, -20.1) heading (-1, 1), tracked
+22:28:02 DEBUG   Roam at (20.0, -0.6) heading (1, 1), tracked
+22:28:02 DEBUG   Roam at (39.3, 5.9) heading (1, -1), tracked
+22:28:03 DEBUG   Roam at (32.3, -13.9) heading (-1, -1), keys only
+22:28:03 DEBUG   Roam at (34.3, -28.5) heading (1, 0), tracked
+22:28:04 DEBUG   Roam at (47.5, -28.4) heading (-1, 1), tracked
+22:28:04 DEBUG   Roam at (34.7, -15.4) heading (-1, 0), tracked
+22:28:04 DEBUG   Roam at (32.2, -23.7) heading (1, -1), keys only
+22:28:05 DEBUG   Roam at (28.8, -28.3) heading (-1, 1), tracked
+22:28:05 DEBUG   Roam at (17.0, -6.6) heading (1, 1), tracked
+22:28:06 DEBUG   Roam at (31.8, 7.9) heading (1, -1), tracked
+22:28:06 DEBUG   Roam at (40.1, 2.3) heading (1, -1), tracked
+22:28:06 DEBUG   Roam at (53.4, -19.3) heading (0, -1), tracked
+22:28:07 DEBUG   Roam at (50.2, -47.9) heading (-1, -1), tracked
+22:28:07 DEBUG   Roam at (53.5, -44.7) heading (1, 1), keys only
+22:28:08 DEBUG   Roam at (43.2, -55.0) heading (-1, -1), tracked
+22:28:08 DEBUG   Roam at (42.5, -55.7) heading (1, 1), keys only
+22:28:08 DEBUG   Roam at (45.4, -37.1) heading (-1, 1), keys only
+22:28:09 DEBUG   Roam at (44.3, -27.0) heading (1, 1), keys only
+22:28:09 DEBUG   Roam at (38.4, -18.2) heading (-1, 1), tracked
+22:28:10 DEBUG   Roam at (45.7, -7.7) heading (1, 0), keys only
+22:28:10 DEBUG   Roam at (46.8, -0.4) heading (-1, -1), tracked
+22:28:10 DEBUG   Roam at (42.0, -8.9) heading (1, -1), tracked
+22:28:11 DEBUG   Roam at (62.6, -13.4) heading (0, 1), keys only
+22:28:11 DEBUG   Roam at (66.2, -2.7) heading (0, -1), tracked
+22:28:12 DEBUG   Roam at (54.9, -8.1) heading (-1, 1), keys only
+22:28:12 DEBUG   Roam at (46.0, -20.4) heading (0, -1), tracked
+22:28:13 DEBUG   Roam at (46.0, -49.9) heading (-1, -1), tracked
+22:28:13 DEBUG   Roam at (27.0, -65.4) heading (0, 1), tracked
+22:28:14 DEBUG   Roam at (31.1, -59.6) heading (-1, 1), keys only
+22:28:14 DEBUG   Roam at (29.7, -45.3) heading (1, 1), tracked
+22:28:14 DEBUG   Roam at (41.7, -43.1) heading (0, -1), keys only
+22:28:15 DEBUG   Roam at (46.2, -37.5) heading (0, 1), tracked
+22:28:15 DEBUG   Roam at (41.6, -32.9) heading (-1, -1), keys only
+22:28:15 DEBUG   Roam at (39.9, -52.5) heading (1, -1), keys only
+22:28:16 DEBUG   Roam at (46.7, -46.9) heading (-1, 1), tracked
+22:28:16 DEBUG   Roam at (58.5, -38.2) heading (1, 0), keys only
+22:28:17 DEBUG   Roam at (70.7, -37.4) heading (-1, 0), tracked
+22:28:17 DEBUG   Roam at (54.0, -37.4) heading (-1, 1), tracked
+22:28:18 DEBUG   Roam at (39.6, -11.6) heading (0, 1), tracked
+22:28:18 DEBUG   Roam at (49.6, -3.1) heading (1, -1), keys only
+22:28:18 DEBUG   Roam at (55.7, 1.6) heading (-1, -1), tracked
+22:28:19 DEBUG   Roam at (50.3, -7.5) heading (-1, -1), tracked
+22:28:19 DEBUG   Roam at (51.8, -18.8) heading (1, 0), keys only
+22:28:19 DEBUG   Roam at (52.1, -25.2) heading (-1, -1), tracked
+22:28:20 DEBUG   Roam at (52.7, -24.6) heading (1, 1), keys only
+22:28:20 DEBUG   Roam at (59.2, -27.3) heading (0, -1), tracked
+22:28:20 DEBUG   Roam at (59.2, -21.8) heading (0, 1), keys only
+22:28:21 DEBUG   Roam at (59.2, -39.4) heading (0, -1), tracked
+22:28:22 DEBUG   Roam at (59.2, -31.9) heading (0, 1), keys only
+22:28:22 DEBUG   Roam at (49.8, -11.9) heading (-1, 1), keys only
+22:28:22 DEBUG   Roam at (42.6, -17.8) heading (1, -1), tracked
+22:28:23 DEBUG   Roam at (55.9, -30.6) heading (0, 1), tracked
+22:28:23 DEBUG   Roam at (49.6, -7.8) heading (-1, 1), tracked
+22:28:23 DEBUG   Roam at (37.5, 4.3) heading (-1, -1), tracked
+22:28:24 DEBUG   Roam at (18.3, -6.2) heading (-1, 1), tracked
+22:28:24 DEBUG   Roam at (28.8, 1.5) heading (1, 0), keys only
+22:28:25 DEBUG   Roam at (24.1, 0.7) heading (-1, -1), tracked
+22:28:25 DEBUG   Roam at (9.6, -26.0) heading (0, -1), tracked
+22:28:25 DEBUG   Roam at (11.8, -28.1) heading (1, 1), keys only
+22:28:26 DEBUG   Roam at (23.2, -29.1) heading (-1, -1), tracked
+22:28:26 DEBUG   Roam at (25.4, -27.0) heading (1, 1), keys only
+22:28:27 DEBUG   Roam at (17.0, -26.7) heading (-1, 0), tracked
+22:28:27 DEBUG   Roam at (8.2, -22.7) heading (1, 1), keys only
+22:28:27 DEBUG   Roam at (1.0, -20.1) heading (1, 1), tracked
+22:28:28 DEBUG   Roam at (16.5, -4.7) heading (1, 1), tracked
+22:28:28 DEBUG   Roam at (29.1, 7.8) heading (1, -1), tracked
+22:28:28 DEBUG   Roam at (47.9, -7.6) heading (1, -1), tracked
+22:28:29 DEBUG   Roam at (46.6, -6.3) heading (-1, 1), keys only
+22:28:29 DEBUG   Roam at (38.3, -8.4) heading (0, -1), keys only
+22:28:29 DEBUG   Roam at (50.1, -20.5) heading (0, -1), tracked
+22:28:30 DEBUG   Roam at (50.1, -25.0) heading (0, 1), tracked
+22:28:30 DEBUG   Roam at (50.1, -13.0) heading (-1, -1), tracked
+22:28:30 DEBUG   Roam at (43.9, -18.4) heading (-1, -1), tracked
+22:28:31 DEBUG   Roam at (29.8, -25.9) heading (-1, 0), tracked
+22:28:31 DEBUG   Roam at (15.5, -25.9) heading (1, 0), tracked
+22:28:32 DEBUG   Roam at (25.6, -19.0) heading (0, 1), tracked
+22:28:33 DEBUG   Roam at (24.0, -6.3) heading (-1, -1), tracked
+22:28:33 DEBUG   Roam at (16.3, -20.2) heading (0, -1), tracked
+22:28:34 DEBUG   Roam at (20.9, -26.4) heading (1, 1), tracked
+22:28:34 DEBUG   Roam at (23.6, -17.8) heading (-1, 0), tracked
+22:28:35 DEBUG   Roam at (6.6, -21.7) heading (0, -1), tracked
+22:28:35 DEBUG   Roam at (3.1, -31.4) heading (-1, 1), tracked
+22:28:35 DEBUG   Roam at (-8.9, -23.7) heading (-1, 0), tracked
+22:28:36 DEBUG   Roam at (-17.3, -23.7) heading (1, 1), tracked
+22:28:36 DEBUG   Roam at (-4.7, -14.4) heading (1, 0), tracked
+22:28:37 DEBUG   Roam at (14.8, -14.5) heading (1, 0), tracked
+22:28:37 DEBUG   Roam at (34.5, -14.5) heading (1, 0), tracked
+22:28:38 DEBUG   Roam at (53.8, -14.5) heading (0, -1), tracked
+22:28:38 DEBUG   Roam at (53.8, -15.0) heading (0, 1), keys only
+22:28:39 DEBUG   Roam at (51.8, -14.1) heading (0, -1), tracked
+22:28:39 DEBUG   Roam at (46.6, -30.9) heading (-1, -1), tracked
+22:28:40 DEBUG   Roam at (36.6, -40.6) heading (-1, 1), tracked
+22:28:40 DEBUG   Roam at (45.6, -37.6) heading (1, 0), keys only
+22:28:41 DEBUG   Roam at (45.5, -35.2) heading (-1, 1), tracked
+22:28:41 DEBUG   Roam at (36.8, -25.1) heading (-1, 1), tracked
+22:28:41 DEBUG   Roam at (28.6, -16.9) heading (-1, 1), tracked
+22:28:42 DEBUG   Roam at (12.8, -10.4) heading (-1, 0), tracked
+22:28:42 DEBUG   Roam at (4.0, -11.8) heading (-1, -1), tracked
+22:28:42 DEBUG   Roam at (-6.5, -22.9) heading (1, 0), tracked
+22:28:43 DEBUG   Roam at (2.1, -12.3) heading (0, 1), tracked
+22:28:43 DEBUG   Roam at (2.2, -2.3) heading (-1, -1), tracked
+22:28:44 DEBUG   Roam at (-8.7, -13.3) heading (0, -1), tracked
+22:28:44 DEBUG   Roam at (-8.8, -24.6) heading (-1, 1), tracked
+22:28:44 DEBUG   Roam at (-17.8, -9.9) heading (0, 1), tracked
+22:28:45 DEBUG   Roam at (-17.7, 6.5) heading (1, -1), tracked
+22:28:45 DEBUG   Roam at (-5.5, -4.3) heading (1, -1), tracked
+22:28:46 DEBUG   Roam at (8.8, -18.5) heading (1, 0), tracked
+22:28:46 DEBUG   Roam at (28.5, -18.5) heading (1, 0), keys only
+22:28:47 DEBUG   Roam at (20.1, -18.5) heading (-1, 0), keys only
+22:28:47 DEBUG   Roam at (21.7, -18.6) heading (1, 0), tracked
+22:28:48 DEBUG   Roam at (28.5, -18.7) heading (1, -1), tracked
+22:28:48 DEBUG   Roam at (31.6, -23.2) heading (-1, 1), tracked
+22:28:49 DEBUG   Roam at (15.7, -14.7) heading (-1, -1), tracked
+22:28:49 DEBUG   Roam at (4.0, -19.6) heading (0, 1), tracked
+22:28:50 DEBUG   Roam at (4.0, -18.3) heading (0, -1), keys only
+22:28:50 DEBUG   Roam at (-1.9, -14.0) heading (-1, 1), tracked
+22:28:51 DEBUG   Roam at (-2.0, -13.9) heading (1, -1), keys only
+22:28:51 DEBUG   Roam at (-9.8, -15.1) heading (-1, 0), tracked
+22:28:52 DEBUG   Roam at (-9.4, -15.1) heading (1, 0), keys only
+22:28:52 DEBUG   Roam at (-10.4, -15.1) heading (1, 0), tracked
+22:28:52 DEBUG   Roam at (10.1, -15.1) heading (1, 0), keys only
+22:28:53 DEBUG   Roam at (31.5, -15.1) heading (1, 0), tracked
+22:28:53 DEBUG   Roam at (25.1, -15.1) heading (-1, 0), keys only
+22:28:54 DEBUG   Roam at (36.6, -15.1) heading (1, 0), tracked
+22:28:55 DEBUG   Roam at (25.6, -15.1) heading (-1, 0), keys only
+22:28:55 DEBUG   Roam at (28.8, -15.1) heading (1, 0), tracked
+22:28:55 DEBUG   Roam at (37.8, -8.6) heading (-1, 1), tracked
+22:28:56 DEBUG   Roam at (26.3, -2.2) heading (-1, -1), tracked
+22:28:56 DEBUG   Roam at (8.8, -14.3) heading (-1, 0), tracked
+22:28:57 DEBUG   Roam at (-9.7, -14.5) heading (-1, -1), tracked
+22:28:57 DEBUG   Roam at (-18.4, -29.1) heading (1, -1), tracked
+22:28:58 DEBUG   Roam at (-9.0, -45.2) heading (0, -1), tracked
+22:28:58 DEBUG   Roam at (-15.4, -47.0) heading (-1, 1), keys only
+22:28:59 DEBUG   Roam at (-9.1, -41.9) heading (1, 0), keys only
+22:28:59 DEBUG   Roam at (-1.1, -33.1) heading (-1, 1), keys only
+22:29:00 DEBUG   Roam at (-10.2, -32.9) heading (1, -1), tracked
+22:29:00 DEBUG   Roam at (0.9, -32.8) heading (1, 1), tracked
+22:29:00 DEBUG   Roam at (17.3, -39.7) heading (1, -1), keys only
+22:29:01 DEBUG   Roam at (27.4, -31.9) heading (0, 1), tracked
+22:29:01 DEBUG   Roam at (37.2, -29.6) heading (1, -1), keys only
+22:29:02 DEBUG   Roam at (44.8, -28.7) heading (-1, 1), tracked
+22:29:02 DEBUG   Roam at (35.5, -20.0) heading (-1, 0), tracked
+22:29:03 DEBUG   Roam at (19.7, -20.0) heading (-1, 0), tracked
+22:29:03 DEBUG   Roam at (-0.1, -20.0) heading (1, 1), tracked
+22:29:03 DEBUG   Roam at (12.7, -8.2) heading (1, 0), tracked
+22:29:04 DEBUG   Roam at (26.4, -16.1) heading (0, 1), tracked
+22:29:04 DEBUG   Roam at (23.6, -2.4) heading (-1, 1), tracked
+22:29:05 DEBUG   Roam at (15.1, 11.8) heading (1, 0), tracked
+22:29:05 DEBUG   Roam at (38.9, 5.5) heading (1, -1), tracked
+22:29:06 DEBUG   Roam at (52.9, -8.6) heading (-1, 1), tracked
+22:29:06 DEBUG   Roam at (41.3, 1.3) heading (-1, 0), tracked
+22:29:06 DEBUG   Roam at (27.2, 1.4) heading (1, -1), tracked
+22:29:07 DEBUG   Roam at (37.4, -17.1) heading (0, -1), tracked
+22:29:07 DEBUG   Roam at (41.4, -25.2) heading (1, 1), keys only
+22:29:08 DEBUG   Roam at (39.6, -17.3) heading (-1, 0), keys only
+22:29:08 DEBUG   Roam at (32.6, -27.3) heading (1, -1), tracked
+22:29:08 DEBUG   Roam at (37.8, -18.3) heading (0, 1), keys only
+22:29:09 DEBUG   Roam at (43.4, -16.5) heading (0, -1), tracked
+22:29:10 DEBUG   Roam at (35.9, -24.1) heading (-1, 1), keys only
+22:29:10 DEBUG   Roam at (24.3, -12.4) heading (-1, 1), keys only
+22:29:10 DEBUG   Roam at (21.3, -16.8) heading (-1, 1), tracked
+22:29:10 DEBUG   Roam at (7.1, -2.7) heading (-1, 1), tracked
+22:29:11 DEBUG   Roam at (-6.0, 10.5) heading (1, -1), tracked
+22:29:11 DEBUG   Roam at (-0.8, 5.3) heading (1, -1), tracked
+22:29:12 DEBUG   Roam at (15.5, -11.0) heading (1, -1), tracked
+22:29:12 DEBUG   Roam at (33.2, -28.2) heading (-1, 1), tracked
+22:29:12 DEBUG   Roam at (36.7, -11.1) heading (1, 1), tracked
+22:29:13 DEBUG   Roam at (45.1, -2.7) heading (-1, -1), tracked
+22:29:13 DEBUG   Roam at (36.3, -10.8) heading (-1, -1), tracked
+22:29:13 DEBUG   Roam at (29.5, -16.8) heading (1, -1), tracked
+22:29:14 DEBUG   Roam at (40.1, -28.7) heading (0, -1), tracked
+22:29:14 DEBUG   Roam at (40.1, -27.9) heading (0, 1), keys only
+22:29:15 DEBUG   Roam at (40.1, -31.4) heading (0, -1), tracked
+22:29:15 DEBUG   Roam at (40.0, -32.4) heading (0, 1), tracked
+22:29:16 DEBUG   Roam at (39.9, -22.7) heading (-1, 1), tracked
+22:29:16 DEBUG   Roam at (31.8, -14.5) heading (-1, 1), tracked
+22:29:16 DEBUG   Roam at (19.1, -8.5) heading (-1, 0), tracked
+22:29:17 DEBUG   Roam at (17.4, -8.5) heading (1, 0), keys only
+22:29:17 DEBUG   Roam at (12.4, -8.5) heading (-1, 0), tracked
+22:29:18 DEBUG   Roam at (0.3, -3.6) heading (0, 1), tracked
+22:29:18 DEBUG   Roam at (0.3, 5.5) heading (1, 1), tracked
+22:29:18 DEBUG   Roam at (14.4, 13.4) heading (1, 0), tracked
+22:29:19 DEBUG   Roam at (15.9, 13.4) heading (-1, 0), keys only
+22:29:19 DEBUG   Roam at (21.7, 13.3) heading (1, 0), tracked
+22:29:20 DEBUG   Roam at (21.2, 13.3) heading (-1, 0), tracked
+22:29:20 DEBUG   Roam at (12.7, 13.3) heading (-1, -1), tracked
+22:29:20 DEBUG   Roam at (3.5, 4.7) heading (-1, -1), tracked
+22:29:21 DEBUG   Roam at (-2.5, -1.3) heading (-1, -1), tracked
+22:29:21 DEBUG   Roam at (-7.2, -10.8) heading (1, 0), tracked
+22:29:22 DEBUG   Roam at (10.1, -10.8) heading (0, 1), tracked
+22:29:22 DEBUG   Roam at (11.4, -3.5) heading (0, 1), tracked
+22:29:22 DEBUG   Roam at (3.4, 6.4) heading (-1, 0), tracked
+22:29:23 DEBUG   Roam at (-6.6, 3.7) heading (1, -1), keys only
+22:29:23 DEBUG   Roam at (-6.8, -1.4) heading (0, 1), tracked
+22:29:23 DEBUG   Roam at (-6.5, 9.6) heading (1, -1), tracked
+22:29:24 DEBUG   Roam at (7.7, 4.6) heading (1, 0), tracked
+22:29:24 DEBUG   Roam at (12.4, 4.2) heading (0, -1), tracked
+22:29:25 DEBUG   Roam at (11.9, -10.0) heading (-1, 1), tracked
+22:29:25 DEBUG   Roam at (3.1, 1.0) heading (0, 1), tracked
+22:29:25 DEBUG   Roam at (9.8, 11.6) heading (1, 0), tracked
+22:29:26 DEBUG   Roam at (9.3, 6.6) heading (-1, -1), keys only
+22:29:26 DEBUG   Roam at (12.7, -4.5) heading (1, -1), tracked
+22:29:27 DEBUG   Roam at (22.0, -17.5) heading (-1, 0), tracked
+22:29:27 DEBUG   Roam at (3.8, -13.2) heading (-1, 1), tracked
+22:29:28 DEBUG   Roam at (-4.6, -4.8) heading (1, -1), tracked
+22:29:28 DEBUG   Roam at (1.2, -10.6) heading (1, -1), tracked
+22:29:28 DEBUG   Roam at (10.6, -20.0) heading (-1, -1), tracked
+22:29:29 DEBUG   Roam at (4.9, -27.5) heading (-1, -1), tracked
+22:29:29 DEBUG   Roam at (-8.7, -37.8) heading (-1, 0), tracked
+22:29:29 DEBUG   Roam at (-9.8, -31.4) heading (1, 1), keys only
+22:29:30 DEBUG   Roam at (-11.2, -27.8) heading (-1, -1), tracked
+22:29:30 DEBUG   Roam at (-18.5, -36.5) heading (1, 0), tracked
+22:29:31 DEBUG   Roam at (-8.4, -28.7) heading (0, 1), tracked
+22:29:31 DEBUG   Roam at (-2.9, -20.9) heading (1, -1), tracked
+22:29:31 DEBUG   Roam at (3.7, -27.4) heading (1, -1), tracked
+22:29:32 DEBUG   Roam at (16.4, -40.1) heading (1, -1), tracked
+22:29:32 DEBUG   Roam at (22.9, -46.6) heading (1, -1), tracked
+22:29:33 DEBUG   Roam at (35.6, -59.3) heading (1, -1), tracked
+22:29:33 DEBUG   Roam at (37.1, -67.0) heading (-1, 0), tracked
+22:29:33 DEBUG   Roam at (24.7, -60.5) heading (1, 1), tracked
+22:29:34 DEBUG   Roam at (35.8, -53.0) heading (1, -1), tracked
+22:29:34 DEBUG   Roam at (50.4, -56.2) heading (1, 1), tracked
+22:29:35 DEBUG   Roam at (56.7, -41.6) heading (-1, 1), tracked
+22:29:35 DEBUG   Roam at (47.6, -43.4) heading (1, -1), keys only
+22:29:36 DEBUG   Roam at (50.9, -46.1) heading (-1, 1), tracked
+22:29:36 DEBUG   Roam at (40.8, -36.0) heading (-1, 1), tracked
+22:29:37 DEBUG   Roam at (34.3, -22.7) heading (0, 1), tracked
+22:29:37 DEBUG   Roam at (42.7, -19.6) heading (1, -1), tracked
+22:29:38 DEBUG   Roam at (50.7, -35.6) heading (0, -1), tracked
+22:29:38 DEBUG   Roam at (43.7, -53.1) heading (-1, -1), tracked
+22:29:38 DEBUG   Roam at (35.8, -61.0) heading (1, 1), tracked
+22:29:39 DEBUG   Roam at (41.8, -55.1) heading (1, 1), tracked
+22:29:39 DEBUG   Roam at (52.0, -45.0) heading (-1, -1), tracked
+22:29:39 DEBUG   Roam at (46.1, -50.8) heading (-1, -1), tracked
+22:29:40 DEBUG   Roam at (33.3, -63.2) heading (1, 1), tracked
+22:29:40 DEBUG   Roam at (41.4, -48.3) heading (0, 1), tracked
+22:29:40 DEBUG   Roam at (41.4, -36.8) heading (0, 1), tracked
+22:29:41 DEBUG   Roam at (43.3, -16.0) heading (1, 1), tracked
+22:29:41 DEBUG   Roam at (39.9, -19.4) heading (-1, -1), keys only
+22:29:42 DEBUG   Roam at (42.8, -16.5) heading (-1, 1), tracked
+22:29:42 DEBUG   Roam at (28.9, -2.5) heading (-1, 1), keys only
+22:29:42 DEBUG   Roam at (21.9, 2.9) heading (1, -1), tracked
+22:29:43 DEBUG   Roam at (29.7, -5.0) heading (-1, 1), tracked
+22:29:43 DEBUG   Roam at (25.9, -1.1) heading (-1, 1), tracked
+22:29:43 DEBUG   Roam at (17.8, 11.0) heading (-1, 0), tracked
+22:29:44 DEBUG   Roam at (7.8, 6.5) heading (1, -1), tracked
+22:29:44 DEBUG   Roam at (23.2, 0.1) heading (1, 1), tracked
+22:29:45 DEBUG   Roam at (29.3, 11.8) heading (-1, 0), tracked
+22:29:45 DEBUG   Roam at (15.5, 4.1) heading (0, -1), tracked
+22:29:46 DEBUG   Roam at (15.5, -6.7) heading (-1, 1), tracked
+22:29:46 DEBUG   Roam at (2.2, 4.5) heading (-1, -1), tracked
+22:29:46 DEBUG   Roam at (-7.4, -2.9) heading (-1, -1), tracked
+22:29:47 DEBUG   Roam at (-14.5, -9.9) heading (-1, -1), tracked
+22:29:47 DEBUG   Roam at (-18.7, -14.2) heading (1, 1), keys only
+22:29:47 DEBUG   Roam at (-21.9, -17.4) heading (1, 1), tracked
+22:29:48 DEBUG   Roam at (-8.6, -4.1) heading (1, 1), tracked
+22:29:48 DEBUG   Roam at (-3.2, 1.3) heading (-1, -1), tracked
+22:29:49 DEBUG   Roam at (-11.9, -11.0) heading (1, 0), tracked
+22:29:49 DEBUG   Roam at (-2.5, -10.9) heading (1, 1), tracked
+22:29:49 DEBUG   Roam at (11.2, -0.8) heading (1, 0), tracked
+22:29:50 DEBUG   Roam at (32.3, -0.8) heading (1, 0), tracked
+22:29:50 DEBUG   Roam at (35.6, -0.9) heading (-1, 0), tracked
+22:29:50 DEBUG   Roam at (29.3, -0.8) heading (1, 1), tracked
+22:29:51 DEBUG   Roam at (35.6, 6.8) heading (-1, 1), tracked
+22:29:51 DEBUG   Roam at (24.5, 19.9) heading (-1, -1), tracked
+22:29:52 DEBUG   Roam at (15.3, -0.8) heading (0, -1), tracked
+22:29:52 DEBUG   Roam at (16.1, -20.5) heading (1, -1), tracked
+22:29:53 DEBUG   Roam at (13.8, -18.1) heading (-1, 1), keys only
+22:29:53 DEBUG   Roam at (13.9, -18.2) heading (-1, 1), tracked
+22:29:53 DEBUG   Roam at (0.7, -5.0) heading (-1, 1), tracked
+22:29:54 DEBUG   Roam at (-6.4, 1.8) heading (1, -1), tracked
+22:29:54 DEBUG   Roam at (6.0, -10.4) heading (1, -1), tracked
+22:29:54 DEBUG   Roam at (12.7, -17.0) heading (-1, 1), keys only
+22:29:55 DEBUG   Roam at (9.5, -10.1) heading (0, 1), tracked
+22:29:55 DEBUG   Roam at (3.2, -0.9) heading (-1, -1), tracked
+22:29:56 DEBUG   Roam at (-7.0, -11.5) heading (1, -1), tracked
+22:29:56 DEBUG   Roam at (5.1, -20.5) heading (1, 0), keys only
+22:29:57 DEBUG   Roam at (19.0, -34.1) heading (-1, -1), tracked
+22:29:57 DEBUG   Roam at (3.9, -49.2) heading (-1, -1), keys only
+22:29:57 DEBUG   Roam at (2.1, -51.0) heading (1, 1), keys only
+22:29:58 DEBUG   Roam at (-0.4, -48.9) heading (-1, 0), tracked
+22:29:58 DEBUG   Roam at (-21.6, -49.1) heading (-1, -1), tracked, edge in 11
+22:29:59 DEBUG   Roam at (-17.4, -44.9) heading (1, 1), keys only
+22:29:59 DEBUG   Roam at (-17.9, -45.4) heading (-1, -1), tracked
+22:29:59 DEBUG   Roam at (-21.9, -54.4) heading (1, 0), tracked
+22:30:00 DEBUG   Roam at (-13.8, -54.4) heading (1, 0), tracked
+22:30:00 DEBUG   Roam at (3.8, -51.5) heading (1, 1), tracked
+22:30:00 DEBUG   Roam at (14.1, -41.3) heading (1, 1), tracked
+22:30:01 DEBUG   Roam at (20.4, -35.0) heading (-1, 1), tracked
+22:30:01 DEBUG   Roam at (13.1, -27.1) heading (1, 1), tracked
+22:30:01 DEBUG   Roam at (18.9, -10.8) heading (0, 1), tracked
+22:30:02 DEBUG   Roam at (33.1, -2.5) heading (1, 0), tracked
+22:30:03 DEBUG   Roam at (48.5, -7.7) heading (1, -1), tracked
+22:30:03 DEBUG   Roam at (54.0, -13.6) heading (-1, -1), tracked
+22:30:03 DEBUG   Roam at (41.8, -21.8) heading (-1, 0), tracked
+22:30:04 DEBUG   Roam at (32.7, -21.6) heading (1, 1), tracked
+22:30:04 DEBUG   Roam at (49.2, -13.1) heading (1, 0), tracked
+22:30:05 DEBUG   Roam at (55.5, -18.6) heading (-1, -1), tracked
+22:30:05 DEBUG   Roam at (47.1, -26.8) heading (-1, 1), tracked
+22:30:05 DEBUG   Roam at (40.0, -19.7) heading (-1, 1), tracked
+22:30:05 DEBUG   Roam at (32.9, -12.6) heading (-1, 1), tracked
+22:30:06 DEBUG   Roam at (26.2, -5.9) heading (-1, 1), tracked
+22:30:06 DEBUG   Roam at (11.4, 0.9) heading (-1, 0), tracked
+22:30:06 DEBUG   Roam at (0.5, -1.4) heading (1, -1), tracked
+22:30:07 DEBUG   Roam at (12.1, -2.8) heading (1, 1), tracked
+22:30:07 DEBUG   Roam at (19.2, 4.1) heading (1, -1), tracked
+22:30:08 DEBUG   Roam at (28.8, -7.6) heading (0, -1), tracked
+22:30:08 DEBUG   Roam at (28.8, -23.3) heading (0, -1), tracked
+22:30:08 DEBUG   Roam at (29.0, -33.7) heading (1, 1), tracked
+22:30:09 DEBUG   Roam at (41.4, -21.4) heading (1, 1), tracked
+22:30:09 DEBUG   Roam at (46.9, -15.8) heading (-1, -1), tracked
+22:30:09 DEBUG   Roam at (38.6, -23.9) heading (-1, -1), tracked
+22:30:10 DEBUG   Roam at (33.2, -28.8) heading (-1, 1), tracked
+22:30:10 DEBUG   Roam at (23.3, -17.8) heading (1, 1), tracked
+22:30:10 DEBUG   Roam at (29.2, -11.9) heading (1, 1), tracked
+22:30:11 DEBUG   Roam at (38.4, -6.8) heading (0, -1), tracked
+22:30:11 DEBUG   Roam at (31.9, -21.5) heading (-1, -1), tracked
+22:30:12 DEBUG   Roam at (20.1, -29.2) heading (0, 1), tracked
+22:30:12 DEBUG   Roam at (15.5, -14.5) heading (-1, 0), tracked
+22:30:13 DEBUG   Roam at (-3.3, -19.2) heading (-1, -1), tracked
+22:30:13 DEBUG   Roam at (-16.7, -27.4) heading (-1, 1), tracked
+22:30:13 DEBUG   Roam at (-27.8, -16.4) heading (-1, 1), keys only
+22:30:14 DEBUG   Roam at (-24.7, -19.4) heading (1, -1), keys only
+22:30:14 DEBUG   Roam at (-31.2, -13.0) heading (-1, 1), tracked, edge in 9
+22:30:15 DEBUG   Roam at (-32.7, -11.5) heading (1, -1), keys only
+22:30:15 DEBUG   Roam at (-27.8, -12.8) heading (0, 1), tracked
+22:30:16 DEBUG   Roam at (-23.5, -1.8) heading (1, -1), tracked
+22:30:16 DEBUG   Roam at (-14.2, -8.8) heading (1, 1), tracked
+22:30:17 DEBUG   Roam at (-12.8, 0.9) heading (-1, 0), tracked
+22:30:17 DEBUG   Roam at (-18.1, -5.5) heading (1, -1), tracked
+22:30:18 DEBUG   Roam at (-15.1, -4.6) heading (0, 1), keys only
+22:30:18 DEBUG   Roam at (-5.2, -6.5) heading (1, -1), tracked
+22:30:19 DEBUG   Roam at (9.4, -11.3) heading (1, 1), tracked
+22:30:19 DEBUG   Roam at (14.4, 2.1) heading (-1, 1), tracked
+22:30:20 DEBUG   Roam at (1.7, 5.5) heading (-1, -1), tracked
+22:30:20 DEBUG   Roam at (-8.8, -9.5) heading (0, -1), tracked
+22:30:21 DEBUG   Roam at (-2.1, -24.7) heading (1, -1), tracked
+22:30:21 DEBUG   Roam at (2.8, -29.6) heading (-1, 1), tracked
+22:30:22 DEBUG   Roam at (-10.5, -16.4) heading (1, -1), tracked
+22:30:22 DEBUG   Roam at (6.7, -26.9) heading (1, 0), tracked
+22:30:23 DEBUG   Roam at (26.1, -21.6) heading (1, 1), tracked
+22:30:23 DEBUG   Roam at (38.4, -16.6) heading (1, -1), tracked
+22:30:24 DEBUG   Roam at (36.5, -30.7) heading (-1, -1), tracked
+22:30:24 DEBUG   Roam at (29.1, -32.9) heading (0, 1), tracked
+22:30:25 DEBUG   Roam at (36.0, -18.1) heading (1, 1), tracked
+22:30:25 DEBUG   Roam at (42.2, -12.0) heading (-1, -1), tracked
+22:30:25 DEBUG   Roam at (32.9, -21.3) heading (-1, -1), tracked
+22:30:26 DEBUG   Roam at (21.0, -24.2) heading (-1, 1), tracked
+22:30:26 DEBUG   Roam at (14.6, -17.8) heading (-1, 1), tracked
+22:30:26 DEBUG   Roam at (5.5, -8.7) heading (-1, 1), tracked
+22:30:27 DEBUG   Drift: target isn't getting closer ((0.03, 0.054) -> 0.028, -0.106); not the saturator, stopping
+22:30:27 INFO    Not walking back to the start unseen from (1, -21).
+22:30:29 INFO    Leaving stump: time limit
+22:30:29 INFO    Trip check stump: tokens taken {'honey': 4, 'target practice': 6, 'focus': 5, 'generic': 5, 'treat': 1, 'bomb': 1, 'red boost': 1, 'baby love': 1, 'precise mark': 4, 'token link': 1}; seen {'blue boost': 7, 'generic': 44, 'honey': 22, 'melody': 9, 'baby love': 6, 'target practice': 15, 'focus': 21, 'token link': 8, 'precise mark': 14, 'treat': 2, 'haste': 10, 'bomb': 8, 'red boost': 6, 'bear morph': 1}; skipped {'off the field': 303}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.4 s a minute
+22:30:29 INFO    Travelling: stump_to_hive
+22:31:10 INFO    Converting honey
+22:31:18 INFO    Waiting for balloon
+22:31:38 INFO    Trip: stump ai:smart made 8.3% of a bag of honey per minute (9.5%/min in the field)
+22:31:38 INFO    Resetting to hive
+22:31:50 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+22:31:50 INFO    Travelling: hive_to_clover (cannon)
+22:31:56 INFO    At the cannon (try 1).
+22:32:11 INFO    Gathering in clover (AI smart)
+22:32:13 INFO    Token finder runs on DmlExecutionProvider
+22:32:13 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked
+22:32:14 DEBUG   Roam at (0.1, -0.1) heading (1, -1), tracked
+22:32:14 DEBUG   Roam at (10.4, -10.0) heading (1, 1), tracked
+22:32:14 DEBUG   Roam at (20.9, 2.0) heading (0, 1), tracked
+22:32:15 DEBUG   Roam at (17.2, 9.6) heading (-1, -1), tracked
+22:32:15 DEBUG   Roam at (12.7, -2.4) heading (1, -1), tracked
+22:32:16 DEBUG   Roam at (23.8, -9.0) heading (0, 1), tracked
+22:32:16 DEBUG   Roam at (18.6, 9.0) heading (-1, 1), tracked
+22:32:17 DEBUG   Roam at (14.2, 13.3) heading (1, -1), tracked
+22:32:17 DEBUG   Roam at (21.9, 2.3) heading (-1, 0), tracked
+22:32:18 DEBUG   Roam at (7.7, 4.5) heading (0, 1), tracked
+22:32:18 DEBUG   Roam at (12.2, 11.2) heading (1, -1), tracked
+22:32:19 DEBUG   Roam at (9.0, 4.4) heading (-1, 0), tracked
+22:32:19 DEBUG   Roam at (0.0, 6.0) heading (0, 1), tracked
+22:32:19 DEBUG   Roam at (0.4, 22.3) heading (1, 0), tracked
+22:32:20 DEBUG   Roam at (14.4, 21.6) heading (-1, -1), tracked
+22:32:20 DEBUG   Roam at (-1.4, 13.9) heading (-1, 0), tracked
+22:32:21 DEBUG   Roam at (-13.4, 6.4) heading (0, -1), tracked
+22:32:21 DEBUG   Roam at (-3.8, 6.4) heading (1, 1), tracked
+22:32:22 DEBUG   Roam at (3.3, 13.6) heading (-1, -1), tracked
+22:32:22 DEBUG   Roam at (-5.4, -2.5) heading (0, -1), tracked
+22:32:23 DEBUG   Roam at (1.2, -19.4) heading (1, -1), tracked
+22:32:23 DEBUG   Roam at (11.1, -29.1) heading (-1, 1), tracked
+22:32:23 DEBUG   Roam at (3.1, -21.2) heading (-1, 1), tracked
+22:32:24 DEBUG   Roam at (0.7, -18.7) heading (1, -1), tracked
+22:32:24 DEBUG   Roam at (10.1, -21.4) heading (0, 1), tracked
+22:32:25 DEBUG   Roam at (10.1, -2.5) heading (0, 1), tracked
+22:32:25 DEBUG   Roam at (10.1, 3.6) heading (0, -1), tracked
+22:32:26 DEBUG   Roam at (14.1, -9.7) heading (1, 0), tracked
+22:32:26 DEBUG   Roam at (30.2, -3.5) heading (1, 1), tracked
+22:32:27 DEBUG   Roam at (29.2, -4.0) heading (-1, -1), tracked
+22:32:27 DEBUG   Roam at (21.1, 1.7) heading (0, 1), tracked
+22:32:28 DEBUG   Roam at (26.8, 6.8) heading (1, -1), tracked
+22:32:29 DEBUG   Roam at (33.4, -7.7) heading (-1, -1), tracked, edge in 9
+22:32:29 DEBUG   Roam at (9.4, -31.6) heading (0, 1), tracked
+22:32:30 DEBUG   Roam at (9.1, -9.9) heading (1, -1), tracked
+22:32:30 DEBUG   Roam at (23.8, -18.8) heading (1, 1), tracked
+22:32:31 DEBUG   Roam at (30.0, -6.6) heading (-1, 0), tracked
+22:32:31 DEBUG   Roam at (13.1, -6.6) heading (1, -1), tracked
+22:32:31 DEBUG   Roam at (27.0, -14.1) heading (1, 1), tracked
+22:32:32 DEBUG   Roam at (43.6, -4.9) heading (1, 0), tracked
+22:32:32 DEBUG   Roam at (58.3, -9.4) heading (-1, -1), tracked
+22:32:33 DEBUG   Roam at (47.8, -19.8) heading (-1, 1), tracked
+22:32:33 DEBUG   Roam at (32.2, -5.2) heading (-1, 1), tracked
+22:32:34 DEBUG   Roam at (32.9, -5.9) heading (1, -1), keys only
+22:32:34 DEBUG   Roam at (32.0, -4.9) heading (-1, 1), tracked
+22:32:34 DEBUG   Roam at (19.7, 7.3) heading (1, -1), tracked
+22:32:35 DEBUG   Roam at (34.0, -6.9) heading (1, -1), tracked
+22:32:35 DEBUG   Roam at (34.3, -7.2) heading (-1, 1), tracked
+22:32:36 DEBUG   Roam at (11.0, -0.0) heading (-1, 0), tracked
+22:32:36 DEBUG   Roam at (2.0, -3.4) heading (1, -1), tracked
+22:32:36 DEBUG   Roam at (12.1, -13.8) heading (-1, -1), tracked
+22:32:37 DEBUG   Roam at (-2.3, -19.9) heading (-1, 1), tracked
+22:32:37 DEBUG   Roam at (-11.5, -22.0) heading (0, -1), tracked
+22:32:37 DEBUG   Roam at (-11.5, -31.8) heading (1, 1), tracked
+22:32:38 DEBUG   Roam at (-1.2, -22.4) heading (1, 1), tracked
+22:32:38 DEBUG   Roam at (13.2, -7.9) heading (1, 1), tracked
+22:32:39 DEBUG   Roam at (25.1, 4.0) heading (-1, -1), tracked
+22:32:39 DEBUG   Roam at (11.2, -10.0) heading (-1, -1), tracked
+22:32:39 DEBUG   Roam at (-5.1, -25.8) heading (-1, 0), tracked
+22:32:40 DEBUG   Roam at (-20.0, -14.9) heading (0, 1), tracked
+22:32:40 DEBUG   Roam at (-15.0, -6.8) heading (1, -1), tracked
+22:32:41 DEBUG   Roam at (-4.5, -25.0) heading (-1, -1), tracked
+22:32:41 DEBUG   Roam at (-19.1, -30.8) heading (0, 1), tracked
+22:32:42 DEBUG   Roam at (-14.3, -11.2) heading (1, 0), tracked
+22:32:42 DEBUG   Roam at (9.9, -8.3) heading (1, 1), tracked
+22:32:43 DEBUG   Roam at (21.0, 2.7) heading (-1, -1), tracked
+22:32:43 DEBUG   Roam at (-0.3, -11.4) heading (-1, 0), tracked
+22:32:44 DEBUG   Roam at (-16.9, -6.4) heading (1, 1), tracked
+22:32:44 DEBUG   Roam at (-5.2, 5.6) heading (1, 1), tracked
+22:32:44 DEBUG   Roam at (4.8, 15.6) heading (1, 1), tracked
+22:32:45 DEBUG   Roam at (5.8, 16.6) heading (-1, -1), keys only
+22:32:45 DEBUG   Roam at (5.5, 16.4) heading (1, 1), tracked
+22:32:45 DEBUG   Roam at (16.4, 29.1) heading (-1, 1), tracked
+22:32:46 DEBUG   Roam at (4.6, 35.5) heading (0, -1), tracked
+22:32:46 DEBUG   Roam at (7.5, 20.1) heading (1, 0), tracked
+22:32:47 DEBUG   Roam at (29.8, 26.4) heading (1, 1), tracked
+22:32:47 DEBUG   Roam at (44.6, 42.2) heading (-1, 1), tracked
+22:32:48 DEBUG   Roam at (35.6, 51.6) heading (-1, 1), tracked
+22:32:48 DEBUG   Roam at (24.5, 62.3) heading (-1, -1), tracked
+22:32:48 DEBUG   Roam at (11.1, 49.8) heading (1, -1), tracked
+22:32:49 DEBUG   Roam at (21.0, 36.4) heading (0, -1), tracked
+22:32:49 DEBUG   Roam at (14.3, 12.8) heading (-1, -1), tracked
+22:32:49 DEBUG   Roam at (3.3, 1.7) heading (1, 1), tracked
+22:32:50 DEBUG   Roam at (9.4, 7.8) heading (1, 1), tracked
+22:32:50 DEBUG   Roam at (27.6, 16.9) heading (1, -1), tracked
+22:32:51 DEBUG   Roam at (27.1, 17.4) heading (-1, 1), keys only
+22:32:51 DEBUG   Roam at (21.2, 23.3) heading (-1, 1), tracked
+22:32:52 DEBUG   Roam at (7.1, 37.4) heading (-1, 1), tracked
+22:32:52 DEBUG   Roam at (-1.1, 45.6) heading (-1, 1), tracked
+22:32:52 DEBUG   Roam at (-20.7, 65.5) heading (1, -1), tracked
+22:32:53 DEBUG   Roam at (-14.4, 59.9) heading (1, -1), tracked
+22:32:53 DEBUG   Roam at (0.6, 46.2) heading (1, 0), tracked
+22:32:54 DEBUG   Roam at (23.9, 46.2) heading (1, 1), tracked
+22:32:54 DEBUG   Roam at (41.8, 49.5) heading (1, -1), tracked
+22:32:55 DEBUG   Roam at (38.6, 52.7) heading (-1, 1), keys only
+22:32:55 DEBUG   Roam at (41.2, 50.1) heading (1, -1), tracked
+22:32:55 DEBUG   Roam at (52.8, 38.3) heading (-1, 1), tracked
+22:32:56 DEBUG   Roam at (40.2, 49.7) heading (-1, 0), tracked
+22:32:56 DEBUG   Roam at (18.0, 43.8) heading (-1, -1), tracked
+22:32:57 DEBUG   Roam at (7.2, 22.4) heading (0, -1), tracked
+22:32:57 DEBUG   Roam at (13.1, 15.0) heading (1, 1), tracked
+22:32:58 DEBUG   Roam at (21.8, 29.2) heading (-1, 0), tracked
+22:32:58 DEBUG   Roam at (2.1, 28.4) heading (1, -1), tracked
+22:32:59 DEBUG   Roam at (17.8, 14.9) heading (1, 0), tracked
+22:32:59 DEBUG   Roam at (27.8, 20.0) heading (-1, 1), tracked
+22:32:59 DEBUG   Roam at (17.3, 30.6) heading (-1, -1), tracked
+22:33:00 DEBUG   Roam at (4.1, 12.3) heading (0, -1), tracked
+22:33:00 DEBUG   Roam at (9.2, -0.2) heading (1, 1), tracked
+22:33:01 DEBUG   Roam at (20.2, 10.9) heading (-1, 1), tracked
+22:33:01 DEBUG   Roam at (10.7, 20.5) heading (-1, 0), tracked
+22:33:02 DEBUG   Roam at (3.6, 17.0) heading (1, -1), tracked
+22:33:02 DEBUG   Roam at (13.7, 10.8) heading (1, 0), tracked
+22:33:03 DEBUG   Roam at (24.8, 13.1) heading (-1, 1), tracked
+22:33:03 DEBUG   Roam at (16.7, 21.3) heading (1, 1), tracked
+22:33:03 DEBUG   Roam at (21.9, 27.2) heading (1, 1), tracked
+22:33:03 DEBUG   Roam at (30.2, 35.5) heading (1, 1), tracked
+22:33:04 DEBUG   Roam at (41.8, 40.8) heading (1, 0), tracked
+22:33:04 DEBUG   Roam at (52.6, 38.8) heading (1, -1), tracked
+22:33:05 DEBUG   Roam at (60.0, 25.2) heading (0, -1), tracked
+22:33:05 DEBUG   Roam at (59.9, 11.5) heading (-1, 1), tracked
+22:33:06 DEBUG   Roam at (53.4, 22.9) heading (0, 1), tracked
+22:33:06 DEBUG   Roam at (54.8, 30.4) heading (1, -1), tracked
+22:33:06 DEBUG   Roam at (63.0, 17.1) heading (0, -1), tracked
+22:33:07 DEBUG   Roam at (62.9, 7.8) heading (0, 1), tracked
+22:33:07 DEBUG   Roam at (63.0, 22.2) heading (0, -1), tracked
+22:33:08 DEBUG   Roam at (63.0, 12.9) heading (0, -1), tracked
+22:33:08 DEBUG   Roam at (63.0, -4.5) heading (0, -1), tracked
+22:33:09 DEBUG   Roam at (63.0, -3.7) heading (0, 1), keys only
+22:33:09 DEBUG   Roam at (63.0, 0.7) heading (-1, 1), tracked
+22:33:09 DEBUG   Roam at (55.2, 9.0) heading (-1, 1), tracked
+22:33:10 DEBUG   Roam at (49.6, 14.6) heading (-1, 1), tracked
+22:33:10 DEBUG   Roam at (39.9, 24.4) heading (-1, 1), tracked
+22:33:10 DEBUG   Roam at (32.7, 31.5) heading (-1, 1), tracked
+22:33:11 DEBUG   Roam at (22.3, 44.2) heading (0, 1), tracked
+22:33:11 DEBUG   Roam at (22.3, 54.9) heading (-1, -1), tracked
+22:33:12 DEBUG   Roam at (13.3, 46.7) heading (-1, -1), tracked
+22:33:12 DEBUG   Roam at (-0.5, 39.7) heading (-1, 0), tracked
+22:33:13 DEBUG   Roam at (-17.4, 39.7) heading (1, 0), tracked
+22:33:13 DEBUG   Roam at (-3.1, 39.7) heading (1, 0), tracked
+22:33:14 DEBUG   Roam at (10.6, 36.5) heading (1, -1), tracked
+22:33:14 DEBUG   Roam at (13.0, 29.8) heading (-1, 0), tracked
+22:33:14 DEBUG   Roam at (2.6, 29.7) heading (-1, -1), tracked
+22:33:15 DEBUG   Roam at (-3.4, 23.9) heading (-1, -1), tracked
+22:33:15 DEBUG   Roam at (-13.2, 14.1) heading (-1, -1), tracked
+22:33:16 DEBUG   Roam at (-22.4, 4.7) heading (1, -1), tracked
+22:33:16 DEBUG   Roam at (-17.2, -1.2) heading (1, -1), tracked
+22:33:16 DEBUG   Roam at (-6.7, -11.8) heading (1, -1), tracked
+22:33:17 DEBUG   Roam at (3.9, -15.0) heading (1, 1), tracked
+22:33:17 DEBUG   Roam at (9.7, -9.2) heading (1, 1), tracked
+22:33:17 DEBUG   Roam at (20.0, 1.0) heading (1, 1), tracked
+22:33:18 DEBUG   Roam at (25.4, 6.4) heading (1, 1), tracked
+22:33:18 DEBUG   Roam at (38.3, 19.5) heading (1, 1), tracked
+22:33:19 DEBUG   Roam at (46.5, 27.5) heading (-1, -1), tracked
+22:33:19 DEBUG   Roam at (36.9, 18.1) heading (-1, -1), tracked
+22:33:19 DEBUG   Roam at (30.2, 11.4) heading (-1, -1), tracked
+22:33:20 DEBUG   Roam at (20.0, 1.1) heading (-1, -1), tracked
+22:33:20 DEBUG   Roam at (8.6, -7.4) heading (-1, 0), tracked
+22:33:21 DEBUG   Roam at (-4.8, -3.7) heading (-1, 1), tracked
+22:33:21 DEBUG   Roam at (-7.3, -1.3) heading (1, -1), tracked
+22:33:21 DEBUG   Roam at (-0.2, -6.7) heading (1, 0), tracked
+22:33:22 DEBUG   Roam at (14.8, -3.8) heading (1, 1), tracked
+22:33:22 DEBUG   Roam at (23.7, 5.1) heading (-1, -1), tracked
+22:33:23 DEBUG   Roam at (12.3, -3.3) heading (-1, 0), tracked
+22:33:23 DEBUG   Roam at (0.4, -2.3) heading (1, 1), tracked
+22:33:24 DEBUG   Roam at (9.0, 10.7) heading (0, 1), tracked
+22:33:24 DEBUG   Roam at (8.9, 26.7) heading (0, 1), tracked
+22:33:25 DEBUG   Roam at (9.0, 31.5) heading (0, -1), tracked
+22:33:25 DEBUG   Roam at (9.1, 21.8) heading (1, -1), tracked
+22:33:25 DEBUG   Roam at (15.0, 15.9) heading (1, -1), tracked
+22:33:26 DEBUG   Roam at (29.1, 1.8) heading (1, -1), tracked
+22:33:26 DEBUG   Roam at (37.5, -6.5) heading (-1, 1), tracked
+22:33:27 DEBUG   Roam at (26.5, 4.5) heading (-1, 1), tracked
+22:33:27 DEBUG   Roam at (17.2, 13.8) heading (-1, 1), tracked
+22:33:28 DEBUG   Roam at (10.9, 25.1) heading (0, 1), tracked
+22:33:28 DEBUG   Roam at (15.3, 40.5) heading (1, 1), tracked
+22:33:29 DEBUG   Roam at (20.3, 45.5) heading (-1, -1), tracked
+22:33:29 DEBUG   Roam at (11.2, 36.4) heading (-1, -1), tracked
+22:33:29 DEBUG   Roam at (2.2, 27.4) heading (-1, -1), tracked
+22:33:30 DEBUG   Roam at (-6.1, 12.9) heading (0, -1), tracked
+22:33:30 DEBUG   Roam at (-2.0, 4.8) heading (1, 1), tracked
+22:33:31 DEBUG   Roam at (8.0, 14.9) heading (1, 1), tracked
+22:33:31 DEBUG   Roam at (18.4, 23.8) heading (1, 0), tracked
+22:33:32 DEBUG   Roam at (33.4, 21.9) heading (1, -1), tracked
+22:33:32 DEBUG   Roam at (44.6, 18.7) heading (1, 1), tracked
+22:33:33 DEBUG   Roam at (47.8, 28.9) heading (-1, 0), tracked
+22:33:33 DEBUG   Roam at (34.3, 24.7) heading (-1, -1), tracked
+22:33:34 DEBUG   Roam at (20.0, 10.4) heading (-1, -1), tracked
+22:33:34 DEBUG   Roam at (13.1, 3.0) heading (1, 1), tracked
+22:33:34 DEBUG   Roam at (23.4, 12.6) heading (1, 1), tracked
+22:33:35 DEBUG   Roam at (23.2, 12.4) heading (-1, -1), keys only
+22:33:35 DEBUG   Roam at (20.6, 11.2) heading (-1, -1), tracked
+22:33:35 DEBUG   Roam at (11.9, 2.6) heading (-1, -1), tracked
+22:33:36 DEBUG   Roam at (5.5, -3.9) heading (-1, -1), tracked
+22:33:36 DEBUG   Roam at (-4.2, -18.2) heading (1, -1), tracked
+22:33:37 DEBUG   Roam at (10.5, -28.0) heading (1, 0), tracked
+22:33:37 DEBUG   Roam at (29.4, -27.9) heading (1, 0), tracked
+22:33:38 DEBUG   Roam at (28.5, -27.9) heading (-1, 0), keys only
+22:33:38 DEBUG   Roam at (23.4, -24.8) heading (-1, 1), tracked
+22:33:39 DEBUG   Roam at (20.2, -17.0) heading (1, 0), tracked
+22:33:39 DEBUG   Roam at (32.3, -22.2) heading (0, -1), tracked
+22:33:40 DEBUG   Roam at (29.3, -30.2) heading (-1, 1), tracked
+22:33:40 DEBUG   Roam at (19.0, -15.2) heading (0, 1), tracked
+22:33:41 DEBUG   Roam at (23.8, 1.3) heading (1, 1), tracked
+22:33:41 DEBUG   Roam at (32.3, 9.9) heading (-1, 1), tracked
+22:33:41 DEBUG   Roam at (17.8, 25.2) heading (-1, 1), tracked
+22:33:42 DEBUG   Roam at (10.1, 32.8) heading (1, -1), tracked
+22:33:42 DEBUG   Roam at (21.7, 21.3) heading (1, -1), tracked
+22:33:43 DEBUG   Roam at (37.3, 10.7) heading (1, 0), tracked
+22:33:43 DEBUG   Roam at (47.8, 10.6) heading (-1, 1), tracked
+22:33:44 DEBUG   Roam at (39.2, 20.7) heading (-1, 1), tracked
+22:33:44 DEBUG   Roam at (32.4, 27.4) heading (1, -1), tracked
+22:33:45 DEBUG   Roam at (40.7, 13.6) heading (0, -1), tracked
+22:33:45 DEBUG   Roam at (40.8, -1.6) heading (-1, 1), tracked
+22:33:46 DEBUG   Roam at (26.3, 11.3) heading (-1, 1), tracked
+22:33:46 DEBUG   Roam at (18.5, 19.1) heading (1, -1), tracked
+22:33:46 DEBUG   Roam at (30.1, 7.6) heading (1, -1), tracked
+22:33:47 DEBUG   Roam at (36.9, 0.9) heading (-1, 1), tracked
+22:33:47 DEBUG   Roam at (28.3, 9.4) heading (-1, 1), tracked
+22:33:48 DEBUG   Roam at (15.5, 22.2) heading (-1, 1), tracked
+22:33:48 DEBUG   Roam at (4.6, 26.6) heading (-1, -1), tracked
+22:33:49 DEBUG   Roam at (2.9, 13.3) heading (1, -1), tracked
+22:33:49 DEBUG   Roam at (11.4, -0.4) heading (0, -1), tracked
+22:33:50 DEBUG   Roam at (1.9, -17.3) heading (-1, -1), tracked
+22:33:50 DEBUG   Roam at (-2.3, -25.0) heading (1, 0), tracked
+22:33:51 DEBUG   Roam at (12.9, -20.6) heading (1, 1), tracked
+22:33:51 DEBUG   Roam at (26.7, -18.2) heading (1, -1), tracked
+22:33:52 DEBUG   Roam at (39.7, -31.2) heading (-1, 1), tracked
+22:33:52 DEBUG   Roam at (33.7, -25.2) heading (-1, 1), tracked
+22:33:53 DEBUG   Roam at (21.6, -11.8) heading (0, 1), tracked
+22:33:53 DEBUG   Roam at (21.6, 5.2) heading (-1, 1), tracked
+22:33:53 DEBUG   Roam at (9.1, 14.7) heading (-1, 0), tracked
+22:33:54 DEBUG   Roam at (4.9, 21.5) heading (1, 1), tracked, edge in 3
+22:33:54 DEBUG   Roam at (20.0, 30.1) heading (1, 0), tracked, edge in 7
+22:33:55 DEBUG   Roam at (31.3, 20.0) heading (0, -1), tracked
+22:33:55 DEBUG   Roam at (31.3, 8.8) heading (1, 1), tracked
+22:33:56 DEBUG   Roam at (40.1, 15.8) heading (1, 1), tracked
+22:33:56 DEBUG   Roam at (51.7, 27.4) heading (1, 1), tracked
+22:33:57 DEBUG   Roam at (57.1, 38.5) heading (-1, 0), tracked
+22:33:57 DEBUG   Roam at (38.8, 33.3) heading (-1, -1), tracked
+22:33:58 DEBUG   Roam at (27.9, 15.9) heading (0, -1), tracked, edge in 7
+22:33:58 DEBUG   Roam at (28.3, -5.1) heading (1, 0), tracked
+22:33:59 DEBUG   Roam at (42.4, -3.5) heading (-1, 0), tracked
+22:33:59 DEBUG   Roam at (26.1, -0.6) heading (-1, 0), tracked
+22:33:59 DEBUG   Roam at (15.0, -0.1) heading (-1, 0), tracked
+22:34:00 DEBUG   Roam at (2.5, 0.0) heading (-1, 1), tracked
+22:34:00 DEBUG   Roam at (-4.6, 6.9) heading (-1, 1), tracked
+22:34:00 DEBUG   Roam at (-18.7, 21.0) heading (-1, 1), tracked
+22:34:01 DEBUG   Roam at (-26.4, 31.5) heading (1, 0), tracked
+22:34:01 DEBUG   Roam at (-15.8, 25.6) heading (0, -1), tracked
+22:34:02 DEBUG   Roam at (-15.8, 4.4) heading (0, -1), tracked
+22:34:02 DEBUG   Roam at (-15.8, 3.3) heading (0, 1), tracked
+22:34:03 DEBUG   Roam at (-15.8, 15.2) heading (0, 1), tracked
+22:34:03 DEBUG   Roam at (-15.9, 36.4) heading (0, 1), tracked
+22:34:04 DEBUG   Roam at (-15.9, 57.0) heading (0, -1), tracked
+22:34:04 DEBUG   Roam at (-15.9, 38.0) heading (0, -1), tracked
+22:34:05 DEBUG   Roam at (-15.9, 35.1) heading (0, 1), tracked
+22:34:05 DEBUG   Roam at (-15.9, 41.0) heading (1, -1), tracked
+22:34:05 DEBUG   Roam at (-7.7, 34.6) heading (1, -1), tracked
+22:34:06 DEBUG   Roam at (1.2, 25.6) heading (1, -1), tracked
+22:34:06 DEBUG   Roam at (8.7, 18.2) heading (1, -1), tracked
+22:34:06 DEBUG   Roam at (17.7, 9.2) heading (1, -1), tracked
+22:34:07 DEBUG   Roam at (29.4, -2.4) heading (1, -1), tracked
+22:34:07 DEBUG   Roam at (35.2, -13.1) heading (-1, 0), tracked
+22:34:08 DEBUG   Roam at (19.6, -10.3) heading (-1, 1), tracked
+22:34:08 DEBUG   Roam at (20.5, -11.1) heading (1, -1), keys only
+22:34:09 DEBUG   Roam at (18.9, -15.5) heading (0, -1), tracked
+22:34:09 DEBUG   Roam at (15.6, -32.6) heading (-1, -1), tracked
+22:34:09 DEBUG   Roam at (5.3, -41.4) heading (0, 1), tracked
+22:34:10 DEBUG   Roam at (11.0, -32.3) heading (1, 0), tracked
+22:34:10 DEBUG   Roam at (19.7, -32.1) heading (1, 1), tracked
+22:34:11 DEBUG   Roam at (29.6, -22.4) heading (0, 1), tracked
+22:34:11 DEBUG   Roam at (30.0, -7.7) heading (0, 1), tracked
+22:34:12 DEBUG   Roam at (30.0, -8.8) heading (0, -1), keys only
+22:34:12 DEBUG   Roam at (30.0, -13.9) heading (-1, 1), tracked
+22:34:12 DEBUG   Roam at (21.0, -6.2) heading (-1, 1), tracked
+22:34:13 DEBUG   Roam at (15.9, -1.1) heading (-1, 1), tracked
+22:34:13 DEBUG   Roam at (3.7, 11.0) heading (-1, 1), tracked, edge in 5
+22:34:14 DEBUG   Roam at (-1.4, 21.3) heading (1, 1), tracked
+22:34:14 DEBUG   Roam at (-0.8, 21.9) heading (-1, -1), tracked
+22:34:14 DEBUG   Roam at (-7.8, 14.8) heading (-1, -1), tracked
+22:34:15 DEBUG   Roam at (-16.5, 4.0) heading (0, -1), tracked
+22:34:15 DEBUG   Roam at (-14.1, -6.0) heading (1, -1), tracked
+22:34:15 DEBUG   Roam at (-6.6, -13.6) heading (1, -1), tracked
+22:34:16 DEBUG   Roam at (4.6, -22.4) heading (1, 0), tracked
+22:34:16 DEBUG   Roam at (10.8, -19.0) heading (-1, 1), tracked
+22:34:17 DEBUG   Roam at (-5.5, -12.4) heading (-1, 0), tracked
+22:34:17 DEBUG   Roam at (-9.6, -18.7) heading (1, -1), tracked
+22:34:18 DEBUG   Roam at (6.1, -26.4) heading (1, 0), tracked
+22:34:18 DEBUG   Roam at (18.7, -23.4) heading (1, 1), tracked
+22:34:19 DEBUG   Roam at (23.8, -13.2) heading (-1, 0), tracked
+22:34:19 DEBUG   Roam at (24.5, -13.2) heading (1, 0), keys only
+22:34:20 DEBUG   Roam at (30.8, -13.3) heading (1, 0), tracked
+22:34:20 DEBUG   Roam at (47.8, -13.3) heading (1, 0), tracked
+22:34:21 DEBUG   Roam at (65.4, -13.3) heading (1, 0), tracked
+22:34:21 DEBUG   Roam at (69.8, -10.8) heading (-1, 1), keys only
+22:34:22 DEBUG   Roam at (62.8, 0.6) heading (-1, 1), tracked
+22:34:22 DEBUG   Roam at (48.0, 15.3) heading (-1, 1), tracked
+22:34:23 DEBUG   Roam at (36.5, 22.9) heading (0, -1), tracked
+22:34:23 DEBUG   Roam at (39.8, -7.3) heading (1, 1), tracked
+22:34:24 DEBUG   Roam at (53.5, 6.4) heading (-1, 1), tracked
+22:34:24 DEBUG   Roam at (45.4, 15.2) heading (-1, 1), tracked
+22:34:25 DEBUG   Roam at (31.6, 28.8) heading (-1, 1), tracked
+22:34:25 DEBUG   Roam at (15.2, 45.2) heading (1, -1), tracked
+22:34:26 DEBUG   Roam at (26.1, 34.3) heading (1, -1), tracked
+22:34:26 DEBUG   Roam at (34.4, 22.0) heading (-1, 0), tracked
+22:34:26 DEBUG   Roam at (16.0, 19.6) heading (-1, -1), tracked
+22:34:27 DEBUG   Roam at (10.5, 14.1) heading (1, 1), tracked
+22:34:27 DEBUG   Roam at (18.0, 21.6) heading (1, 1), tracked
+22:34:28 DEBUG   Roam at (33.2, 32.4) heading (1, 0), tracked
+22:34:28 DEBUG   Roam at (46.6, 32.1) heading (1, -1), tracked
+22:34:28 DEBUG   Roam at (65.7, 21.8) heading (1, 0), tracked
+22:34:29 DEBUG   Roam at (65.4, 21.8) heading (-1, 0), keys only
+22:34:29 DEBUG   Roam at (45.1, 21.8) heading (-1, 0), keys only
+22:34:30 DEBUG   Roam at (33.2, 18.1) heading (1, -1), keys only, edge in 3
+22:34:31 DEBUG   Roam at (40.0, -0.5) heading (0, -1), keys only
+22:34:31 DEBUG   Roam at (40.0, -20.6) heading (0, -1), keys only
+22:34:32 DEBUG   Roam at (40.0, -18.8) heading (0, 1), keys only
+22:34:32 DEBUG   Roam at (40.0, -12.8) heading (0, -1), keys only, edge in 11
+22:34:32 DEBUG   Roam at (37.3, -24.1) heading (-1, -1), keys only, edge in 9
+22:34:33 DEBUG   Roam at (20.0, -29.0) heading (-1, 0), keys only
+22:34:33 DEBUG   Roam at (11.7, -20.4) heading (0, 1), keys only
+22:34:34 DEBUG   Roam at (11.7, -28.6) heading (0, -1), keys only
+22:34:34 DEBUG   Roam at (20.4, -22.6) heading (0, 1), keys only
+22:34:35 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:34:35 DEBUG   Roam at (12.6, -21.4) heading (-1, -1), tracked
+22:34:35 DEBUG   Roam at (16.5, -26.7) heading (1, 0), keys only
+22:34:36 DEBUG   Roam at (25.1, -17.7) heading (0, 1), keys only
+22:34:36 DEBUG   Roam at (25.1, -21.0) heading (0, -1), keys only
+22:34:37 DEBUG   Roam at (25.1, -22.8) heading (0, 1), keys only, edge in 11
+22:34:37 DEBUG   Roam at (25.1, -15.4) heading (0, 1), tracked
+22:34:37 DEBUG   Roam at (25.1, -15.5) heading (0, 1), tracked
+22:34:38 DEBUG   Roam at (25.1, -15.5) heading (0, 1), tracked
+22:34:38 DEBUG   Roam at (25.1, -15.5) heading (0, 1), tracked
+22:34:38 DEBUG   Roam at (15.6, -24.9) heading (-1, -1), tracked
+22:34:39 DEBUG   Roam at (14.2, -20.9) heading (0, 1), keys only, edge in 13
+22:34:39 DEBUG   Roam at (13.4, -28.8) heading (0, -1), tracked, edge in 7
+22:34:40 DEBUG   Roam at (7.8, -29.2) heading (0, 1), keys only
+22:34:40 DEBUG   Roam at (27.9, -22.0) heading (1, 0), keys only
+22:34:41 DEBUG   Roam at (20.7, -22.0) heading (-1, 0), keys only, edge in 1
+22:34:41 DEBUG   Roam at (12.9, -37.4) heading (0, -1), keys only
+22:34:42 DEBUG   Roam at (11.8, -24.8) heading (0, 1), keys only, edge in 11
+22:34:42 DEBUG   Roam at (11.8, -35.4) heading (0, -1), keys only
+22:34:43 DEBUG   Roam at (11.8, -26.1) heading (0, 1), keys only, edge in 9
+22:34:43 DEBUG   Roam at (11.8, -30.4) heading (0, -1), keys only, edge in 1
+22:34:44 DEBUG   Roam at (11.8, -22.4) heading (0, 1), keys only
+22:34:44 DEBUG   Roam at (12.9, -35.6) heading (0, -1), keys only
+22:34:45 DEBUG   Roam at (4.5, -34.8) heading (-1, 1), keys only
+22:34:45 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:34:45 DEBUG   Roam at (12.9, -27.5) heading (1, 0), tracked, edge in 11
+22:34:45 INFO    No flowers in sight: we died or were moved. Starting over from the hive.
+22:34:47 DEBUG   Drift: saturator out of sight (first seen: None)
+22:34:47 INFO    Not walking back to the start unseen from (20, -27).
+22:34:49 INFO    Leaving clover: walked off the field
+22:34:49 INFO    Trip check clover: tokens taken {'generic': 9, 'baby love': 1, 'red boost': 5, 'blue boost': 1, 'honey': 10, 'focus': 5, 'inspire': 3, 'precise mark': 3, 'target practice': 1, 'melody': 2, 'haste': 1, 'bomb': 1}; seen {'generic': 287, 'honey': 81, 'baby love': 4, 'treat': 17, 'red boost': 11, 'precise mark': 14, 'bomb': 15, 'blue boost': 2, 'haste': 9, 'token link': 9, 'target practice': 19, 'focus': 12, 'inspire': 9, 'bear morph': 3, 'melody': 7}; skipped {'off the field': 177, 'no way there': 6}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 0.7 s a minute
+22:34:49 INFO    Trip: clover ai:smart made 28.5% of a bag of honey per minute (28.5%/min in the field)
+22:34:49 INFO    Resetting to hive
+22:35:01 INFO    Facing the hive (hive score 0.27 before turning, 0.09 after)
+22:35:02 INFO    Resetting to hive
+22:35:14 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+22:35:14 INFO    Travelling: dispenser_wealth clock (cannon)
+22:35:21 INFO    At the cannon (try 1).
+22:35:34 INFO    Collecting wealth clock
+22:35:37 INFO    Resetting to hive
+22:35:49 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+22:35:50 INFO    Resetting to hive
+22:36:02 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+22:36:02 INFO    Travelling: hive_to_stump (cannon)
+22:36:10 INFO    At the cannon (try 1).
+22:36:25 INFO    Gathering in stump (AI smart)
+22:36:27 INFO    Token finder runs on DmlExecutionProvider
+22:36:27 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked
+22:36:27 DEBUG   Roam at (0.0, 0.0) heading (1, -1), tracked
+22:36:28 DEBUG   Roam at (7.4, -7.3) heading (1, -1), tracked
+22:36:28 DEBUG   Roam at (20.2, -20.2) heading (1, 1), tracked
+22:36:29 DEBUG   Roam at (26.9, -10.5) heading (-1, 1), tracked
+22:36:29 DEBUG   Roam at (14.4, -8.6) heading (-1, -1), tracked
+22:36:30 DEBUG   Roam at (0.6, -17.8) heading (-1, 1), tracked
+22:36:30 DEBUG   Roam at (-2.7, -8.7) heading (1, 0), tracked
+22:36:31 DEBUG   Roam at (11.0, -11.1) heading (-1, -1), tracked
+22:36:31 DEBUG   Roam at (-0.1, -18.0) heading (0, 1), tracked
+22:36:32 DEBUG   Roam at (1.9, -2.0) heading (1, 0), tracked
+22:36:32 DEBUG   Roam at (18.6, -2.0) heading (1, 1), tracked
+22:36:32 DEBUG   Roam at (26.8, 5.5) heading (1, 1), tracked
+22:36:33 DEBUG   Roam at (39.0, 14.9) heading (1, -1), tracked, edge in 3
+22:36:33 DEBUG   Roam at (43.9, 1.9) heading (-1, 0), keys only
+22:36:34 DEBUG   Roam at (43.3, -1.8) heading (-1, -1), tracked
+22:36:34 DEBUG   Roam at (26.0, -13.3) heading (-1, 0), tracked
+22:36:35 DEBUG   Roam at (12.7, -9.1) heading (1, 1), tracked
+22:36:35 DEBUG   Roam at (28.6, -2.8) heading (0, -1), tracked
+22:36:36 DEBUG   Roam at (21.1, -8.3) heading (-1, 1), keys only
+22:36:36 DEBUG   Roam at (10.7, -4.6) heading (1, -1), tracked
+22:36:37 DEBUG   Roam at (24.7, -16.8) heading (1, 0), tracked
+22:36:37 DEBUG   Roam at (29.3, -8.7) heading (-1, 1), tracked
+22:36:37 DEBUG   Roam at (18.9, 1.3) heading (-1, -1), tracked
+22:36:38 DEBUG   Roam at (0.2, -14.4) heading (-1, 0), tracked
+22:36:39 DEBUG   Roam at (-7.5, -8.1) heading (1, 1), keys only
+22:36:39 DEBUG   Roam at (-2.5, -2.4) heading (0, -1), tracked
+22:36:40 DEBUG   Roam at (6.7, -17.8) heading (1, 0), tracked
+22:36:40 DEBUG   Roam at (22.3, -23.2) heading (-1, -1), tracked
+22:36:41 DEBUG   Roam at (1.5, -33.8) heading (-1, 0), tracked
+22:36:41 DEBUG   Roam at (-15.9, -33.8) heading (1, 1), tracked
+22:36:41 DEBUG   Roam at (-1.9, -19.0) heading (1, 1), tracked
+22:36:42 DEBUG   Roam at (15.6, -9.4) heading (1, 0), tracked
+22:36:42 DEBUG   Roam at (12.1, -16.0) heading (-1, 0), keys only
+22:36:43 DEBUG   Roam at (10.3, -19.3) heading (1, -1), tracked
+22:36:43 DEBUG   Roam at (9.7, -18.7) heading (-1, 1), keys only
+22:36:44 DEBUG   Roam at (4.1, -13.2) heading (1, -1), tracked
+22:36:44 DEBUG   Roam at (18.0, -27.0) heading (1, 1), tracked
+22:36:45 DEBUG   Roam at (19.7, -11.0) heading (-1, 1), tracked
+22:36:45 DEBUG   Roam at (9.7, -13.3) heading (0, -1), tracked
+22:36:46 DEBUG   Roam at (14.6, -26.0) heading (1, 1), tracked
+22:36:46 DEBUG   Roam at (23.7, -4.2) heading (0, 1), tracked
+22:36:47 DEBUG   Roam at (23.7, -4.5) heading (0, -1), keys only
+22:36:47 DEBUG   Roam at (30.6, -3.2) heading (1, 1), tracked
+22:36:48 DEBUG   Roam at (27.3, -6.5) heading (-1, -1), keys only
+22:36:48 DEBUG   Roam at (21.0, -12.2) heading (-1, 1), tracked
+22:36:48 DEBUG   Roam at (4.7, 1.6) heading (-1, 0), tracked
+22:36:49 DEBUG   Roam at (1.6, -5.7) heading (1, -1), keys only
+22:36:49 DEBUG   Roam at (7.2, -17.6) heading (-1, 1), tracked
+22:36:50 DEBUG   Roam at (-3.1, -2.2) heading (1, 1), tracked
+22:36:50 DEBUG   Roam at (7.5, -0.5) heading (0, -1), tracked
+22:36:51 DEBUG   Roam at (1.4, -12.3) heading (-1, 1), tracked
+22:36:51 DEBUG   Roam at (-4.7, 0.2) heading (1, 1), tracked
+22:36:52 DEBUG   Roam at (14.5, 19.4) heading (1, 1), tracked
+22:36:52 DEBUG   Roam at (30.5, 29.2) heading (0, -1), tracked
+22:36:52 DEBUG   Roam at (30.4, 10.7) heading (0, -1), tracked
+22:36:53 DEBUG   Roam at (30.7, -3.6) heading (1, -1), tracked
+22:36:53 DEBUG   Roam at (41.7, -2.9) heading (1, 1), keys only
+22:36:54 DEBUG   Roam at (56.0, 3.4) heading (-1, -1), tracked
+22:36:54 DEBUG   Roam at (44.8, -7.6) heading (-1, 0), tracked
+22:36:55 DEBUG   Roam at (28.0, -7.8) heading (-1, 0), tracked
+22:36:55 DEBUG   Roam at (23.7, -7.7) heading (1, 0), tracked
+22:36:55 DEBUG   Roam at (32.5, -12.3) heading (-1, -1), tracked
+22:36:56 DEBUG   Roam at (19.4, -23.7) heading (-1, 0), tracked
+22:36:56 DEBUG   Roam at (12.2, -19.3) heading (1, 1), tracked
+22:36:57 DEBUG   Roam at (21.1, -20.1) heading (0, -1), tracked
+22:36:57 DEBUG   Roam at (33.6, -33.1) heading (1, 0), tracked
+22:36:58 DEBUG   Roam at (45.6, -33.1) heading (-1, 1), tracked
+22:36:58 DEBUG   Roam at (35.5, -22.4) heading (-1, 1), tracked
+22:36:59 DEBUG   Roam at (22.3, -9.2) heading (-1, 1), tracked
+22:36:59 DEBUG   Roam at (9.0, -8.0) heading (-1, -1), tracked
+22:37:00 DEBUG   Roam at (4.9, -13.5) heading (1, 1), tracked
+22:37:00 DEBUG   Roam at (17.2, -1.1) heading (1, 1), tracked
+22:37:00 DEBUG   Roam at (27.2, 12.3) heading (-1, 1), tracked
+22:37:01 DEBUG   Roam at (16.5, 19.8) heading (-1, -1), tracked
+22:37:01 DEBUG   Roam at (6.4, 2.2) heading (1, -1), tracked
+22:37:02 DEBUG   Roam at (14.2, -5.7) heading (-1, 1), tracked
+22:37:02 DEBUG   Roam at (6.3, 10.9) heading (1, 1), tracked
+22:37:03 DEBUG   Roam at (19.4, 17.6) heading (0, -1), tracked
+22:37:03 DEBUG   Roam at (13.2, -3.2) heading (-1, -1), tracked
+22:37:04 DEBUG   Roam at (4.1, -12.3) heading (1, 1), tracked
+22:37:04 DEBUG   Roam at (16.6, -2.5) heading (1, 0), tracked
+22:37:05 DEBUG   Roam at (34.0, -3.3) heading (1, -1), tracked
+22:37:05 DEBUG   Roam at (42.6, -11.9) heading (-1, -1), tracked
+22:37:06 DEBUG   Roam at (28.2, -26.2) heading (-1, -1), keys only
+22:37:06 DEBUG   Roam at (20.0, -36.3) heading (1, 1), tracked
+22:37:07 DEBUG   Roam at (33.2, -21.1) heading (0, 1), tracked
+22:37:07 DEBUG   Roam at (33.2, -0.2) heading (0, 1), tracked
+22:37:08 DEBUG   Roam at (33.2, 17.3) heading (0, -1), tracked
+22:37:08 DEBUG   Roam at (33.2, -3.2) heading (1, 1), tracked
+22:37:09 DEBUG   Roam at (41.4, 3.2) heading (-1, -1), tracked
+22:37:09 DEBUG   Roam at (30.2, -8.7) heading (0, -1), tracked
+22:37:09 DEBUG   Roam at (34.2, -17.4) heading (1, 1), tracked
+22:37:10 DEBUG   Roam at (47.0, 1.0) heading (0, 1), tracked
+22:37:10 DEBUG   Roam at (44.0, 13.8) heading (-1, -1), tracked
+22:37:11 DEBUG   Roam at (32.2, 0.0) heading (0, -1), tracked
+22:37:11 DEBUG   Roam at (32.3, -18.6) heading (1, -1), tracked
+22:37:12 DEBUG   Roam at (45.9, -25.5) heading (1, 1), tracked
+22:37:12 DEBUG   Roam at (65.3, -16.8) heading (1, 0), tracked, edge in 9
+22:37:13 DEBUG   Roam at (59.8, -16.8) heading (-1, 0), keys only
+22:37:13 DEBUG   Roam at (64.8, -16.8) heading (1, 0), tracked, edge in 9
+22:37:14 DEBUG   Roam at (68.6, -16.8) heading (-1, 0), keys only
+22:37:14 DEBUG   Roam at (66.1, -16.9) heading (-1, 0), tracked
+22:37:15 DEBUG   Roam at (46.9, -16.9) heading (-1, 0), keys only
+22:37:15 DEBUG   Roam at (30.8, -16.8) heading (-1, 0), tracked
+22:37:16 DEBUG   Roam at (8.5, -16.8) heading (-1, 0), keys only
+22:37:16 DEBUG   Roam at (8.4, -16.8) heading (1, 0), keys only
+22:37:16 DEBUG   Roam at (26.4, -20.4) heading (1, -1), keys only
+22:37:17 DEBUG   Roam at (26.9, -33.1) heading (-1, -1), tracked
+22:37:17 DEBUG   Roam at (16.4, -44.7) heading (1, 1), tracked
+22:37:18 DEBUG   Roam at (30.5, -39.9) heading (1, -1), tracked
+22:37:18 DEBUG   Roam at (39.6, -49.1) heading (1, 1), tracked
+22:37:19 DEBUG   Roam at (53.9, -34.9) heading (0, 1), tracked
+22:37:19 DEBUG   Roam at (53.9, -31.3) heading (0, -1), keys only
+22:37:20 DEBUG   Roam at (53.9, -31.0) heading (0, 1), tracked
+22:37:20 DEBUG   Roam at (53.9, -32.8) heading (0, -1), keys only
+22:37:21 DEBUG   Roam at (56.6, -35.4) heading (0, 1), tracked
+22:37:21 DEBUG   Roam at (56.6, -17.7) heading (0, 1), keys only
+22:37:22 DEBUG   Roam at (53.8, 7.3) heading (-1, 0), tracked
+22:37:22 DEBUG   Roam at (37.4, 7.2) heading (1, -1), tracked
+22:37:23 DEBUG   Roam at (48.2, -5.0) heading (1, -1), tracked
+22:37:23 DEBUG   Roam at (48.3, -5.1) heading (-1, 1), keys only
+22:37:24 DEBUG   Roam at (27.6, 0.2) heading (-1, 0), keys only
+22:37:24 DEBUG   Roam at (23.9, -5.1) heading (-1, -1), tracked
+22:37:25 DEBUG   Roam at (9.6, -14.6) heading (0, 1), tracked
+22:37:25 DEBUG   Roam at (9.6, -12.8) heading (0, -1), keys only
+22:37:26 DEBUG   Roam at (9.6, -11.7) heading (0, 1), tracked
+22:37:26 DEBUG   Roam at (9.6, -12.8) heading (0, -1), keys only
+22:37:27 DEBUG   Roam at (9.6, -9.4) heading (0, 1), tracked
+22:37:27 DEBUG   Roam at (9.6, -6.1) heading (0, -1), keys only
+22:37:28 DEBUG   Roam at (14.2, -6.4) heading (1, 0), tracked
+22:37:28 DEBUG   Roam at (32.2, -7.6) heading (0, -1), tracked
+22:37:28 DEBUG   Roam at (32.3, -23.7) heading (1, -1), tracked
+22:37:29 DEBUG   Roam at (50.4, -36.0) heading (1, 0), tracked
+22:37:29 DEBUG   Roam at (55.5, -36.0) heading (-1, 0), keys only
+22:37:30 DEBUG   Roam at (54.9, -36.0) heading (1, 0), tracked
+22:37:30 DEBUG   Roam at (61.1, -36.0) heading (-1, 0), keys only
+22:37:31 DEBUG   Roam at (54.2, -36.0) heading (1, 0), tracked
+22:37:31 DEBUG   Roam at (57.0, -36.0) heading (-1, 0), keys only
+22:37:32 DEBUG   Roam at (38.3, -28.8) heading (-1, 1), keys only
+22:37:32 DEBUG   Roam at (31.5, -10.9) heading (1, 1), keys only
+22:37:33 DEBUG   Roam at (29.0, -13.4) heading (-1, -1), keys only
+22:37:33 DEBUG   Roam at (42.9, -20.9) heading (1, -1), tracked
+22:37:34 DEBUG   Roam at (46.3, -24.2) heading (-1, 1), keys only
+22:37:34 DEBUG   Roam at (39.2, -16.3) heading (1, -1), tracked
+22:37:35 DEBUG   Roam at (47.8, -24.9) heading (-1, 1), keys only
+22:37:35 DEBUG   Roam at (46.5, -21.3) heading (1, 0), tracked
+22:37:35 DEBUG   Roam at (46.6, -11.8) heading (-1, 1), keys only
+22:37:36 DEBUG   Roam at (46.5, -15.9) heading (0, -1), tracked
+22:37:36 DEBUG   Roam at (46.5, -36.5) heading (0, -1), keys only
+22:37:37 DEBUG   Roam at (46.4, -54.8) heading (-1, -1), tracked
+22:37:37 DEBUG   Roam at (30.5, -70.7) heading (-1, -1), keys only, edge in 11
+22:37:38 DEBUG   Roam at (21.7, -66.8) heading (0, 1), keys only
+22:37:38 DEBUG   Roam at (23.2, -67.1) heading (0, 1), tracked
+22:37:39 DEBUG   Roam at (30.5, -60.9) heading (1, -1), keys only
+22:37:39 DEBUG   Roam at (39.3, -59.3) heading (0, 1), tracked
+22:37:39 DEBUG   Roam at (47.9, -45.2) heading (1, 0), keys only
+22:37:40 DEBUG   Roam at (59.1, -32.4) heading (0, 1), tracked
+22:37:40 DEBUG   Roam at (59.1, -35.3) heading (0, -1), keys only
+22:37:41 DEBUG   Roam at (43.7, -46.0) heading (-1, 0), keys only
+22:37:41 DEBUG   Roam at (39.2, -46.0) heading (1, 0), keys only
+22:37:42 DEBUG   Roam at (41.4, -51.4) heading (-1, 0), keys only
+22:37:42 DEBUG   Roam at (37.5, -51.4) heading (1, 0), keys only
+22:37:43 DEBUG   Roam at (47.0, -51.4) heading (-1, 0), keys only
+22:37:43 DEBUG   Roam at (47.0, -59.5) heading (0, -1), keys only
+22:37:44 DEBUG   Roam at (46.1, -48.7) heading (0, -1), tracked
+22:37:44 DEBUG   Roam at (46.1, -56.1) heading (0, -1), tracked
+22:37:44 DEBUG   Roam at (45.2, -57.9) heading (-1, 0), tracked
+22:37:45 DEBUG   Roam at (44.5, -58.0) heading (-1, 0), tracked
+22:37:45 DEBUG   Roam at (40.5, -54.0) heading (-1, 1), tracked
+22:37:46 DEBUG   Roam at (29.0, -30.9) heading (0, 1), keys only
+22:37:46 DEBUG   Roam at (29.0, -28.9) heading (0, -1), keys only
+22:37:47 DEBUG   Roam at (29.0, -27.2) heading (0, 1), keys only
+22:37:47 DEBUG   Roam at (29.0, -28.1) heading (0, -1), keys only
+22:37:48 DEBUG   Roam at (29.0, -41.1) heading (0, 1), keys only
+22:37:48 DEBUG   Roam at (23.4, -17.6) heading (-1, 0), keys only
+22:37:49 DEBUG   Roam at (22.5, -10.8) heading (1, 0), keys only
+22:37:49 DEBUG   Roam at (21.3, -10.8) heading (-1, 0), keys only
+22:37:50 DEBUG   Roam at (16.8, -10.8) heading (1, 0), keys only, edge in 9
+22:37:50 DEBUG   Roam at (32.4, 2.3) heading (0, 1), keys only, edge in 11
+22:37:51 DEBUG   Roam at (23.3, 8.7) heading (-1, -1), keys only
+22:37:51 INFO    Lost sight of the flowers we know; starting a new picture of the field.
+22:37:51 DEBUG   Roam at (26.0, -4.2) heading (1, 0), tracked
+22:37:52 DEBUG   Roam at (30.0, -4.2) heading (-1, 0), keys only
+22:37:52 DEBUG   Roam at (25.7, 3.4) heading (0, 1), keys only
+22:37:53 DEBUG   Roam at (25.7, 6.9) heading (0, -1), keys only
+22:37:53 INFO    No flowers in sight: we died or were moved. Starting over from the hive.
+22:37:53 DEBUG   Drift: lined up (first seen at (-0.005, -0.003))
+22:37:53 INFO    Lined up on the saturator before heading home.
+22:37:55 INFO    Leaving stump: walked off the field
+22:37:55 INFO    Trip check stump: tokens taken {'generic': 4, 'treat': 1, 'red boost': 1, 'target practice': 1, 'focus': 1, 'precise mark': 1, 'token link': 1, 'honey': 2}; seen {'generic': 26, 'focus': 5, 'honey': 13, 'treat': 8, 'target practice': 5, 'bomb': 2, 'precise mark': 5, 'red boost': 4, 'token link': 3, 'baby love': 1, 'blue boost': 1, 'melody': 1, 'haste': 1}; skipped {'off the field': 92}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 1.6 s a minute
+22:37:55 INFO    Trip: stump ai:smart made 0.0% of a bag of honey per minute (0.0%/min in the field)
+22:37:55 INFO    Resetting to hive
+22:38:07 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+22:38:07 INFO    Resetting to hive
+22:38:19 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+22:38:19 INFO    Travelling: hive_to_clover (cannon)
+22:38:27 INFO    At the cannon (try 1).
+22:38:41 INFO    Gathering in clover (AI smart)
+22:38:43 INFO    Token finder runs on DmlExecutionProvider
+22:38:43 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked
+22:38:44 DEBUG   Roam at (-0.0, 0.0) heading (-1, 1), tracked
+22:38:44 DEBUG   Roam at (-8.9, 16.2) heading (0, 1), tracked
+22:38:44 DEBUG   Roam at (-7.1, 30.5) heading (1, -1), tracked
+22:38:45 DEBUG   Roam at (2.3, 21.1) heading (1, -1), tracked
+22:38:45 DEBUG   Roam at (3.5, 7.0) heading (-1, -1), tracked
+22:38:46 DEBUG   Roam at (-3.1, 0.4) heading (1, 1), tracked
+22:38:46 DEBUG   Roam at (7.1, 10.5) heading (1, 1), tracked
+22:38:46 DEBUG   Roam at (19.6, 23.1) heading (1, -1), tracked
+22:38:47 DEBUG   Roam at (21.0, 10.4) heading (-1, -1), tracked
+22:38:47 DEBUG   Roam at (8.3, 1.8) heading (0, 1), tracked
+22:38:48 DEBUG   Roam at (14.6, 6.0) heading (1, -1), tracked
+22:38:49 DEBUG   Roam at (24.0, 4.0) heading (0, 1), tracked
+22:38:49 DEBUG   Roam at (23.2, 16.2) heading (-1, -1), tracked
+22:38:49 DEBUG   Roam at (9.6, 2.7) heading (-1, -1), tracked
+22:38:50 DEBUG   Roam at (0.6, -6.3) heading (1, 1), tracked
+22:38:50 DEBUG   Roam at (8.2, 6.4) heading (0, 1), tracked
+22:38:51 DEBUG   Roam at (6.3, 18.5) heading (-1, 0), tracked
+22:38:51 DEBUG   Roam at (-6.3, 15.3) heading (-1, -1), tracked
+22:38:52 DEBUG   Roam at (-13.6, 13.2) heading (0, 1), tracked
+22:38:52 DEBUG   Roam at (-11.4, 25.9) heading (1, -1), tracked
+22:38:53 DEBUG   Roam at (-5.9, 15.8) heading (-1, 0), tracked
+22:38:53 DEBUG   Roam at (-17.8, 8.4) heading (0, -1), tracked
+22:38:54 DEBUG   Roam at (-13.1, -6.3) heading (1, 0), tracked
+22:38:54 DEBUG   Roam at (-1.8, -6.3) heading (1, 0), tracked
+22:38:54 DEBUG   Roam at (15.7, -6.3) heading (1, -1), tracked
+22:38:55 DEBUG   Roam at (23.8, -15.4) heading (-1, 0), tracked
+22:38:55 DEBUG   Roam at (2.9, -10.3) heading (-1, 1), tracked
+22:38:56 DEBUG   Roam at (-9.9, -3.7) heading (0, -1), tracked
+22:38:57 DEBUG   Roam at (-5.1, -17.3) heading (1, 1), tracked
+22:38:57 DEBUG   Roam at (12.5, 0.3) heading (-1, -1), tracked
+22:38:57 DEBUG   Roam at (1.8, -10.4) heading (-1, -1), tracked
+22:38:58 DEBUG   Roam at (-16.6, -24.0) heading (-1, 0), tracked
+22:38:58 DEBUG   Roam at (-29.6, -21.4) heading (1, 1), tracked
+22:38:59 DEBUG   Roam at (-15.8, -7.9) heading (1, -1), tracked
+22:38:59 DEBUG   Roam at (-6.0, -24.7) heading (0, -1), tracked
+22:39:00 DEBUG   Roam at (1.9, -45.5) heading (1, -1), tracked
+22:39:00 DEBUG   Roam at (15.9, -52.4) heading (1, 1), tracked
+22:39:00 DEBUG   Roam at (26.6, -41.5) heading (1, 1), tracked
+22:39:01 DEBUG   Roam at (35.0, -33.1) heading (1, 1), tracked
+22:39:01 DEBUG   Roam at (46.4, -14.5) heading (0, 1), tracked
+22:39:02 DEBUG   Roam at (44.5, 5.9) heading (-1, 1), tracked
+22:39:02 DEBUG   Roam at (29.2, 14.6) heading (-1, -1), tracked
+22:39:03 DEBUG   Roam at (28.5, 5.4) heading (1, 0), tracked
+22:39:03 DEBUG   Roam at (41.2, 14.7) heading (0, 1), tracked
+22:39:04 DEBUG   Roam at (36.3, 22.2) heading (-1, -1), tracked
+22:39:04 DEBUG   Roam at (24.6, 10.4) heading (-1, -1), tracked
+22:39:04 DEBUG   Roam at (8.7, -5.5) heading (-1, -1), tracked
+22:39:05 DEBUG   Roam at (-0.4, -14.6) heading (-1, -1), tracked
+22:39:05 DEBUG   Roam at (-4.7, -31.7) heading (1, -1), tracked
+22:39:06 DEBUG   Roam at (6.0, -33.9) heading (0, 1), tracked
+22:39:06 DEBUG   Roam at (0.8, -22.5) heading (-1, -1), tracked
+22:39:07 DEBUG   Roam at (-10.6, -39.6) heading (0, -1), tracked
+22:39:07 DEBUG   Roam at (-8.0, -52.8) heading (1, 1), tracked
+22:39:08 DEBUG   Roam at (5.4, -39.5) heading (1, 1), tracked
+22:39:08 DEBUG   Roam at (14.5, -30.5) heading (-1, -1), tracked
+22:39:08 DEBUG   Roam at (7.6, -43.9) heading (1, -1), tracked
+22:39:09 DEBUG   Roam at (21.4, -45.8) heading (1, 1), tracked
+22:39:09 DEBUG   Roam at (36.1, -31.1) heading (1, 1), tracked
+22:39:10 DEBUG   Roam at (52.5, -14.6) heading (1, 1), tracked
+22:39:10 DEBUG   Roam at (62.5, -3.6) heading (-1, -1), tracked
+22:39:10 DEBUG   Roam at (49.8, -15.5) heading (-1, -1), tracked, edge in 9
+22:39:11 DEBUG   Roam at (33.3, -26.9) heading (0, 1), tracked, edge in 3
+22:39:11 DEBUG   Roam at (33.3, -7.9) heading (-1, 1), tracked, edge in 13
+22:39:11 DEBUG   Roam at (23.6, 1.8) heading (-1, -1), tracked
+22:39:12 DEBUG   Roam at (11.5, -15.9) heading (0, -1), tracked
+22:39:12 DEBUG   Roam at (11.4, -29.3) heading (0, -1), tracked
+22:39:13 DEBUG   Roam at (11.4, -32.7) heading (0, 1), keys only
+22:39:13 DEBUG   Roam at (10.5, -16.8) heading (-1, 1), tracked
+22:39:14 DEBUG   Roam at (2.5, 2.5) heading (1, 1), tracked
+22:39:14 DEBUG   Roam at (15.0, 15.1) heading (1, 1), tracked
+22:39:14 DEBUG   Roam at (30.6, 30.6) heading (1, 0), tracked
+22:39:15 DEBUG   Roam at (52.1, 25.6) heading (1, -1), tracked
+22:39:15 DEBUG   Roam at (51.8, 25.9) heading (-1, 1), keys only
+22:39:16 DEBUG   Roam at (41.9, 34.3) heading (0, 1), tracked
+22:39:16 DEBUG   Roam at (38.2, 51.7) heading (-1, 0), tracked
+22:39:17 DEBUG   Roam at (17.9, 48.7) heading (0, -1), tracked
+22:39:17 DEBUG   Roam at (17.9, 35.7) heading (1, 1), tracked
+22:39:17 DEBUG   Roam at (35.1, 51.7) heading (-1, -1), tracked
+22:39:18 DEBUG   Roam at (18.8, 35.5) heading (-1, -1), tracked
+22:39:18 DEBUG   Roam at (8.8, 25.6) heading (-1, -1), tracked
+22:39:18 DEBUG   Roam at (-6.8, 10.0) heading (1, 1), tracked
+22:39:19 DEBUG   Roam at (9.2, 21.1) heading (1, 0), tracked
+22:39:19 DEBUG   Roam at (28.1, 17.6) heading (1, -1), tracked
+22:39:20 DEBUG   Roam at (43.2, 2.6) heading (-1, 1), tracked
+22:39:20 DEBUG   Roam at (29.2, 23.3) heading (0, 1), tracked
+22:39:21 DEBUG   Roam at (29.2, 40.9) heading (1, -1), tracked
+22:39:21 DEBUG   Roam at (43.7, 20.0) heading (0, -1), tracked
+22:39:22 DEBUG   Roam at (34.0, -2.5) heading (-1, -1), tracked
+22:39:22 DEBUG   Roam at (25.0, -12.0) heading (1, -1), tracked
+22:39:22 DEBUG   Roam at (40.9, -28.3) heading (1, -1), tracked
+22:39:23 DEBUG   Roam at (51.1, -39.6) heading (-1, 1), tracked
+22:39:23 DEBUG   Roam at (33.0, -24.0) heading (0, -1), tracked
+22:39:24 DEBUG   Roam at (41.0, -42.4) heading (1, 0), tracked
+22:39:24 DEBUG   Roam at (57.9, -36.4) heading (0, 1), tracked
+22:39:24 DEBUG   Roam at (57.9, -23.2) heading (-1, 1), tracked
+22:39:25 DEBUG   Roam at (40.7, -14.5) heading (-1, -1), tracked
+22:39:25 DEBUG   Roam at (26.2, -29.0) heading (1, 1), tracked
+22:39:26 DEBUG   Roam at (34.4, -10.6) heading (0, 1), tracked
+22:39:26 DEBUG   Roam at (34.1, 4.4) heading (-1, 0), tracked
+22:39:26 DEBUG   Roam at (16.1, 5.0) heading (-1, 1), tracked
+22:39:27 DEBUG   Roam at (3.1, 23.8) heading (0, 1), tracked
+22:39:28 DEBUG   Roam at (14.2, 27.1) heading (1, -1), tracked
+22:39:28 DEBUG   Roam at (20.0, 21.3) heading (-1, 1), tracked
+22:39:29 DEBUG   Roam at (4.1, 24.4) heading (-1, -1), tracked
+22:39:29 DEBUG   Roam at (-4.2, 16.0) heading (1, 1), tracked
+22:39:29 DEBUG   Roam at (4.6, 24.8) heading (-1, -1), tracked
+22:39:30 DEBUG   Roam at (-7.9, 18.3) heading (-1, 0), tracked
+22:39:30 DEBUG   Roam at (-19.4, 24.7) heading (0, 1), tracked
+22:39:31 DEBUG   Roam at (-14.8, 30.1) heading (1, -1), tracked
+22:39:31 DEBUG   Roam at (-7.4, 15.5) heading (0, -1), tracked
+22:39:32 DEBUG   Roam at (-14.1, 5.1) heading (-1, 0), tracked
+22:39:32 DEBUG   Roam at (-23.4, 13.4) heading (0, 1), tracked
+22:39:33 DEBUG   Roam at (-23.4, 26.1) heading (1, -1), tracked
+22:39:33 DEBUG   Roam at (-14.5, 18.4) heading (1, -1), tracked
+22:39:33 DEBUG   Roam at (-5.9, 9.8) heading (1, -1), tracked
+22:39:34 DEBUG   Roam at (3.9, 0.0) heading (1, -1), tracked
+22:39:34 DEBUG   Roam at (12.1, -8.2) heading (1, -1), tracked
+22:39:35 DEBUG   Roam at (22.3, -18.4) heading (1, -1), tracked
+22:39:35 DEBUG   Roam at (25.7, -21.8) heading (-1, 1), tracked
+22:39:36 DEBUG   Roam at (18.6, -20.7) heading (0, -1), tracked
+22:39:36 DEBUG   Roam at (22.2, -33.0) heading (1, -1), tracked
+22:39:37 DEBUG   Roam at (34.8, -42.7) heading (1, 0), tracked
+22:39:37 DEBUG   Roam at (51.9, -42.8) heading (1, 0), tracked
+22:39:37 DEBUG   Roam at (63.4, -39.8) heading (0, 1), tracked
+22:39:38 DEBUG   Roam at (63.3, -31.5) heading (-1, -1), tracked
+22:39:38 DEBUG   Roam at (48.5, -41.6) heading (-1, 0), tracked
+22:39:39 DEBUG   Roam at (31.3, -41.6) heading (-1, 0), tracked
+22:39:39 DEBUG   Roam at (32.5, -41.6) heading (1, 0), keys only
+22:39:40 DEBUG   Roam at (29.6, -41.5) heading (-1, 0), tracked
+22:39:40 DEBUG   Roam at (31.6, -41.5) heading (1, 0), keys only
+22:39:41 DEBUG   Roam at (29.2, -41.5) heading (-1, 0), tracked
+22:39:41 DEBUG   Roam at (31.4, -41.5) heading (1, 0), keys only
+22:39:42 DEBUG   Roam at (26.4, -41.5) heading (-1, 0), tracked
+22:39:43 DEBUG   Roam at (18.0, -37.7) heading (1, 1), tracked
+22:39:43 DEBUG   Roam at (26.9, -24.2) heading (0, 1), tracked
+22:39:44 DEBUG   Roam at (28.7, -11.1) heading (1, -1), tracked
+22:39:44 DEBUG   Roam at (33.6, -22.4) heading (-1, -1), tracked
+22:39:45 DEBUG   Roam at (26.6, -29.3) heading (1, 1), tracked
+22:39:45 DEBUG   Roam at (37.1, -17.0) heading (0, 1), tracked
+22:39:45 DEBUG   Roam at (35.6, -6.9) heading (-1, -1), tracked
+22:39:46 DEBUG   Roam at (33.2, -16.6) heading (1, -1), tracked
+22:39:46 DEBUG   Roam at (35.0, -18.4) heading (-1, 1), tracked
+22:39:47 DEBUG   Roam at (26.0, -9.5) heading (-1, 1), tracked
+22:39:47 DEBUG   Roam at (16.6, -0.0) heading (-1, 1), tracked
+22:39:48 DEBUG   Roam at (5.6, 10.9) heading (-1, 1), tracked
+22:39:48 DEBUG   Roam at (2.3, 14.5) heading (1, -1), tracked
+22:39:49 DEBUG   Roam at (7.7, -0.9) heading (0, -1), tracked
+22:39:49 DEBUG   Roam at (2.6, -14.9) heading (-1, -1), tracked
+22:39:49 DEBUG   Roam at (-3.2, -22.4) heading (0, -1), tracked
+22:39:50 DEBUG   Roam at (-1.9, -35.5) heading (1, 0), tracked
+22:39:50 DEBUG   Roam at (10.4, -32.5) heading (1, 1), tracked
+22:39:51 DEBUG   Roam at (15.7, -23.1) heading (-1, 0), tracked
+22:39:51 DEBUG   Roam at (1.4, -29.0) heading (0, -1), tracked
+22:39:52 DEBUG   Roam at (6.7, -40.7) heading (1, 0), tracked
+22:39:52 DEBUG   Roam at (21.4, -43.2) heading (1, -1), tracked
+22:39:52 DEBUG   Roam at (24.2, -51.3) heading (-1, 0), tracked
+22:39:53 DEBUG   Roam at (7.9, -43.3) heading (-1, 1), tracked
+22:39:53 DEBUG   Roam at (3.5, -38.9) heading (1, -1), tracked
+22:39:54 DEBUG   Roam at (13.4, -48.7) heading (1, -1), tracked
+22:39:54 DEBUG   Roam at (24.8, -59.9) heading (1, 1), tracked
+22:39:54 DEBUG   Roam at (32.5, -52.3) heading (1, 1), tracked
+22:39:55 DEBUG   Roam at (41.5, -40.5) heading (0, 1), tracked
+22:39:55 DEBUG   Roam at (34.3, -37.0) heading (-1, -1), tracked
+22:39:56 DEBUG   Roam at (33.4, -38.7) heading (1, 1), tracked
+22:39:56 DEBUG   Roam at (40.6, -40.1) heading (0, -1), tracked
+22:39:57 DEBUG   Roam at (35.2, -45.9) heading (-1, 1), tracked
+22:39:57 DEBUG   Roam at (16.9, -27.6) heading (-1, 1), tracked
+22:39:58 DEBUG   Roam at (5.6, -16.3) heading (1, -1), tracked
+22:39:58 DEBUG   Roam at (12.5, -23.2) heading (1, -1), tracked
+22:39:58 DEBUG   Roam at (21.8, -32.6) heading (1, -1), tracked
+22:39:59 DEBUG   Roam at (27.8, -40.6) heading (-1, 0), tracked
+22:39:59 DEBUG   Roam at (13.3, -40.3) heading (-1, 1), tracked
+22:40:00 DEBUG   Roam at (2.3, -29.2) heading (-1, 1), tracked
+22:40:00 DEBUG   Roam at (-4.7, -22.3) heading (1, -1), tracked
+22:40:01 DEBUG   Roam at (8.8, -35.7) heading (1, -1), tracked
+22:40:01 DEBUG   Roam at (18.6, -45.5) heading (-1, 1), tracked
+22:40:01 DEBUG   Roam at (7.7, -35.7) heading (-1, 1), tracked
+22:40:02 DEBUG   Roam at (-1.3, -25.8) heading (1, -1), tracked
+22:40:02 DEBUG   Roam at (4.8, -31.9) heading (1, -1), tracked
+22:40:03 DEBUG   Roam at (18.3, -45.4) heading (1, -1), tracked
+22:40:03 DEBUG   Roam at (27.1, -54.1) heading (-1, 1), tracked
+22:40:03 DEBUG   Roam at (16.5, -43.5) heading (-1, 1), tracked
+22:40:04 DEBUG   Roam at (9.6, -25.6) heading (0, 1), tracked
+22:40:04 DEBUG   Roam at (12.8, -17.4) heading (1, -1), tracked
+22:40:05 DEBUG   Roam at (13.8, -30.4) heading (-1, -1), tracked
+22:40:05 DEBUG   Roam at (11.3, -33.3) heading (1, 1), tracked
+22:40:06 DEBUG   Roam at (25.2, -21.1) heading (1, 0), tracked
+22:40:06 DEBUG   Roam at (34.2, -25.1) heading (-1, -1), tracked
+22:40:07 DEBUG   Roam at (25.4, -34.1) heading (-1, -1), tracked
+22:40:07 DEBUG   Roam at (14.2, -45.2) heading (-1, -1), tracked
+22:40:07 DEBUG   Roam at (-1.0, -51.2) heading (-1, 0), tracked
+22:40:08 DEBUG   Roam at (-5.7, -44.9) heading (1, 1), tracked
+22:40:08 DEBUG   Roam at (8.1, -35.5) heading (1, 0), tracked
+22:40:09 DEBUG   Roam at (26.3, -40.3) heading (1, -1), tracked
+22:40:09 DEBUG   Roam at (39.2, -46.5) heading (1, 1), tracked
+22:40:10 DEBUG   Roam at (43.0, -36.3) heading (-1, 0), tracked
+22:40:10 DEBUG   Roam at (29.8, -41.6) heading (0, -1), tracked
+22:40:11 DEBUG   Roam at (31.9, -55.4) heading (1, 0), tracked
+22:40:11 DEBUG   Roam at (41.6, -50.6) heading (0, 1), tracked
+22:40:12 DEBUG   Leaving the field stopped early
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-dev\bssmacro\tasks\gather.py", line 185, in run
+    self._ai_gather(game, slot, trip)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "<home>\BSSMACRO-dev\bssmacro\tasks\gather.py", line 314, in _ai_gather
+    rng=random.Random(), counters=self.guard).run()
+                                              ~~~^^
+  File "<home>\BSSMACRO-dev\bssmacro\tasks\roam.py", line 739, in run
+    self.step()
+    ~~~~~~~~~^^
+  File "<home>\BSSMACRO-dev\bssmacro\tasks\roam.py", line 718, in step
+    self.game.control.sleep(self.TICK)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "<home>\BSSMACRO-dev\bssmacro\core\control.py", line 76, in sleep
+    self.check()
+    ~~~~~~~~~~^^
+  File "<home>\BSSMACRO-dev\bssmacro\core\control.py", line 63, in check
+    raise StopRequested
+bssmacro.core.control.StopRequested
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-dev\bssmacro\tasks\gather.py", line 197, in run
+    game.set_camera_pitch()   # back to the reset pitch the routes home expect
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "<home>\BSSMACRO-dev\bssmacro\game.py", line 223, in set_camera_pitch
+    self.control.sleep(0.2)
+    ~~~~~~~~~~~~~~~~~~^^^^^
+  File "<home>\BSSMACRO-dev\bssmacro\core\control.py", line 76, in sleep
+    self.check()
+    ~~~~~~~~~~^^
+  File "<home>\BSSMACRO-dev\bssmacro\core\control.py", line 63, in check
+    raise StopRequested
+bssmacro.core.control.StopRequested
+22:40:12 INFO    Stopped by user
+stopped after 1153 s

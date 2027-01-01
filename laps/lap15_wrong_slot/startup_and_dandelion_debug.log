@@ -1,0 +1,25 @@
+05:39:04 INFO    Round on 1d1db48: dandelion, coconut, bamboo, cactus, pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+05:39:04 INFO    Live view: http://localhost:8765/
+05:39:05 INFO    Resetting to hive
+05:39:21 INFO    Facing the hive (hive score 0.21 before turning, 0.06 after)
+05:39:24 INFO    Already have a hive; finding which one along the row.
+05:39:24 INFO    Finding our hive
+05:39:24 INFO    Resetting to hive
+05:39:36 INFO    Facing the hive (hive score 0.21 before turning, 0.03 after)
+05:39:48 DEBUG   Speed buffs: haste 1, walking x1.10
+05:39:51 INFO    Found our own hive at hive 2 (the setting said 3); using 2.
+05:39:51 INFO    Resetting to hive
+05:40:04 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:40:07 DEBUG   Running <GatherTask gather>
+05:40:07 INFO    Resetting to hive
+05:40:19 INFO    Facing the hive (hive score 0.21 before turning, 0.12 after)
+05:40:21 INFO    Travelling: hive_to_dandelion
+05:40:21 DEBUG   Speed buffs: haste 0, walking x1.00
+05:40:39 WARNING Didn't reach dandelion (pollen counter not moving); resetting.
+05:40:41 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_dandelion.png for diagnosis.
+05:40:41 INFO    Resetting to hive
+05:40:54 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+05:41:01 DEBUG   Running <GatherTask gather>
+05:41:01 INFO    Resetting to hive
+05:41:13 INFO    Facing the hive (hive score 0.22 before turning, 0.12 after)
+05:41:16 INFO    Travelling: hive_to_coconut

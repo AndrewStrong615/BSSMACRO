@@ -1,0 +1,555 @@
+09:41:09 INFO    Resetting to hive
+09:41:26 INFO    Facing the hive (hive score 0.30 before turning, 0.00 after)
+09:41:34 INFO    Already have a hive; finding which one along the row.
+09:41:34 INFO    Finding our hive
+09:41:38 INFO    Still at our hive since the last reset.
+09:41:47 INFO    Our prompt showed 13.6 tiles from the ramp end.
+09:41:47 INFO    Found our own hive at hive 2.
+09:41:47 INFO    Resetting to hive
+09:42:04 INFO    Facing the hive (hive score 0.30 before turning, 0.05 after)
+09:42:07 DEBUG   Running <QuestLogTask read quests>
+09:42:07 INFO    Reading the quest log
+09:42:20 INFO    Polar Bear: prickly pears. Still to do: gather in cactus.
+09:42:20 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+09:42:20 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+09:42:20 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+09:42:20 INFO    Quests need pollen from cactus: gathering there.
+09:42:22 DEBUG   Running <GatherTask gather>
+09:42:22 INFO    Still at our hive since the last reset.
+09:42:22 INFO    Travelling: hive_to_cactus (cannon)
+09:42:25 INFO    At the cannon (try 1).
+09:42:38 INFO    Gathering in cactus (AI smart)
+09:42:40 INFO    Token finder runs on DmlExecutionProvider
+09:42:40 DEBUG   After 2 s in the field: honey 427,134,580,538, bag 0%, 0 stacks
+09:42:50 DEBUG   After 12 s in the field: honey 427,150,827,129, bag 0%, 1 stacks
+09:43:01 DEBUG   After 22 s in the field: honey 427,183,632,804, bag 35%, 1 stacks
+09:43:11 DEBUG   After 32 s in the field: honey 427,342,924,882, bag 0%, 1 stacks
+09:43:15 DEBUG   Speed in doubt: read haste 4 (x1.40), keeping x1.59 for 8.0 s
+09:43:20 INFO    Stopped at the edge at (-23, -21); jumping back up.
+09:43:21 DEBUG   Can't see our place at (-61, 11); keeping off it.
+09:43:23 DEBUG   After 44 s in the field: honey 427,480,389,639, bag 20%, 2 stacks
+09:43:33 DEBUG   After 54 s in the field: honey 427,495,481,750, bag 40%, 2 stacks
+09:43:40 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.70 for 8.0 s
+09:43:43 DEBUG   After 64 s in the field: honey 427,557,563,334, bag 60%, 3 stacks
+09:43:51 INFO    Blocked at (-41, -8) walking a+s; going round.
+09:43:53 DEBUG   After 74 s in the field: honey 427,633,681,143, bag 65%, 6 stacks
+09:44:01 INFO    Blocked at (-33, 16) walking d; going round.
+09:44:03 DEBUG   After 84 s in the field: honey 427,668,722,176, bag 80%, 6 stacks
+09:44:03 INFO    Landed (11, 31) from the usual spot.
+09:44:04 INFO    End of trip at (-10.1, -21.4), 9.6 studs from the start of the way home (the usual spot), place known
+09:44:04 INFO    Going to the start of the way home from (-0.1, 9.6).
+09:44:06 INFO    Leaving cactus: convert rule (80%, 3 min)
+09:44:06 INFO    Trip check cactus: tokens taken {'honey': 33, 'target practice': 3, 'generic': 11, 'red boost': 7, 'focus': 6, 'haste': 2, 'melody': 2, 'bomb': 2}; seen {'honey': 73, 'generic': 136, 'treat': 5, 'bomb': 7, 'target practice': 10, 'focus': 23, 'token link': 3, 'red boost': 15, 'haste': 11, 'melody': 6, 'inspire': 3, 'baby love': 2, 'bear morph': 1}; skipped {'off the field': 695, 'melody adds little': 1}; off-field stops 0, wall stops 2, edge turnarounds 0, standing still 1.5 s a minute and by the last ring 2.0 s, going nowhere in particular 5%; separate tokens 279, taken 50
+09:44:06 INFO    Precise rings: walked over {'orange': 18, 'purple': 7}; since the start 4 of 15 sets in full, 0 marks; 6 stacks now
+09:44:08 INFO    Travelling: cactus_to_hive
+09:44:22 INFO    Speed changed during a 4.2 s leg (x2.28 to x2.28); held 1.9 s.
+09:44:23 DEBUG   Our prompt showed after 0.86 s along the hives, walking x2.28.
+09:44:24 INFO    Converting honey
+09:44:38 INFO    Waiting for balloon
+09:44:49 DEBUG   No more honey after 11 s
+09:44:49 INFO    Honey: 427,766,047,987
+09:44:49 INFO    Trip: cactus ai:smart made 32.5% of a bag of honey per minute (55.4%/min in the field)
+09:44:54 DEBUG   Running <GatherTask gather>
+09:44:54 INFO    Resetting to hive
+09:45:06 INFO    Facing the hive (hive score 0.30 before turning, 0.04 after)
+09:45:07 INFO    Travelling: hive_to_cactus (cannon)
+09:45:11 INFO    At the cannon (try 1).
+09:45:22 INFO    Gathering in cactus (AI smart)
+09:45:24 DEBUG   After 0 s in the field: honey 427,766,100,032, bag 0%, 0 stacks
+09:45:24 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.20 for 8.0 s
+09:45:34 DEBUG   After 10 s in the field: honey 427,772,032,296, bag 0%, 0 stacks
+09:45:44 DEBUG   After 20 s in the field: honey 427,823,470,124, bag 0%, 0 stacks
+09:45:54 DEBUG   After 30 s in the field: honey 427,838,082,383, bag 0%, 0 stacks
+09:46:04 DEBUG   After 40 s in the field: honey 427,937,226,723, bag 60%, 2 stacks
+09:46:16 DEBUG   After 53 s in the field: honey 427,982,559,256, bag 55%, 5 stacks
+09:46:26 DEBUG   After 63 s in the field: honey 428,002,217,887, bag 65%, 5 stacks
+09:46:30 INFO    Landed (9, 34) from the usual spot.
+09:46:32 INFO    End of trip at (-7.3, -25.0), 8.5 studs from the start of the way home (the usual spot), place known
+09:46:32 INFO    Going to the start of the way home from (2.7, 8.0).
+09:46:33 INFO    Leaving cactus: convert rule (80%, 2 min)
+09:46:33 INFO    Trip check cactus: tokens taken {'treat': 6, 'honey': 19, 'generic': 10, 'target practice': 4, 'focus': 12, 'red boost': 2, 'bomb': 2, 'baby love': 1}; seen {'treat': 15, 'honey': 64, 'generic': 131, 'bomb': 4, 'target practice': 8, 'focus': 21, 'haste': 4, 'baby love': 3, 'red boost': 17, 'melody': 3, 'token link': 2, 'blue boost': 3, 'inspire': 2}; skipped {'off the field': 450, 'melody adds little': 2, 'baby love adds little': 1, 'focus adds little': 6}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 1.7 s a minute and by the last ring 1.7 s, going nowhere in particular 7%; separate tokens 253, taken 32
+09:46:33 INFO    Precise rings: walked over {'orange': 12, 'purple': 8}; since the start 7 of 27 sets in full, 2 marks; 5 stacks now
+09:46:35 INFO    Travelling: cactus_to_hive
+09:46:39 INFO    Speed changed during a 3.4 s leg (x2.05 to x2.05); held 1.6 s.
+09:46:51 INFO    Speed changed during a 4.2 s leg (x2.05 to x2.05); held 2.1 s.
+09:46:53 DEBUG   Our prompt showed after 1.39 s along the hives, walking x1.14.
+09:46:53 INFO    Converting honey
+09:47:06 INFO    Waiting for balloon
+09:47:16 DEBUG   No more honey after 10 s
+09:47:16 INFO    Honey: 428,115,330,163, 349,282,176 more than 2.4 minutes ago (142.8 million a minute)
+09:47:16 INFO    Trip: cactus ai:smart made 33.9% of a bag of honey per minute (69.2%/min in the field)
+09:47:17 DEBUG   Running <GatherTask gather>
+09:47:17 INFO    Resetting to hive
+09:47:29 INFO    Facing the hive (hive score 0.30 before turning, 0.05 after)
+09:47:30 INFO    Travelling: hive_to_cactus (cannon)
+09:47:34 INFO    At the cannon (try 1).
+09:47:47 DEBUG   OCR failed: timed out after 6.0 seconds
+09:47:47 INFO    Gathering in cactus (AI smart)
+09:47:48 DEBUG   After 0 s in the field: honey 428,115,336,016, bag 0%, 0 stacks
+09:47:58 DEBUG   After 10 s in the field: honey 428,120,576,094, bag 0%, 0 stacks
+09:48:08 DEBUG   After 20 s in the field: honey 428,133,544,998, bag 0%, 1 stacks
+09:48:19 DEBUG   After 30 s in the field: honey 428,195,012,226, bag 0%, 2 stacks
+09:48:25 DEBUG   The saturator stands at (-15.0, -21.1) on the map
+09:48:28 DEBUG   The saturator stands at (2.1, -0.7) on the map
+09:48:29 DEBUG   After 41 s in the field: honey 428,226,273,143, bag 15%, 2 stacks
+09:48:30 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.37 for 8.0 s
+09:48:39 DEBUG   After 51 s in the field: honey 428,265,829,076, bag 15%, 3 stacks
+09:48:49 DEBUG   After 61 s in the field: honey 428,300,638,579, bag 35%, 9 stacks
+09:48:59 DEBUG   After 71 s in the field: honey 428,329,447,818, bag 50%, 4 stacks
+09:49:01 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.20 for 8.0 s
+09:49:07 INFO    Landed (12, 34) from the usual spot.
+09:49:10 INFO    End of trip at (-11.4, -27.7), 7.5 studs from the start of the way home (the usual spot), place known
+09:49:10 INFO    Going to the start of the way home from (-1.4, 7.3).
+09:49:11 INFO    Leaving cactus: convert rule (85%, 2 min)
+09:49:11 INFO    Trip check cactus: tokens taken {'treat': 1, 'generic': 16, 'bomb': 2, 'honey': 30, 'target practice': 4, 'token link': 1, 'focus': 6, 'inspire': 3, 'melody': 1, 'haste': 1, 'blue boost': 1, 'baby love': 1}; seen {'generic': 180, 'treat': 6, 'haste': 8, 'honey': 77, 'target practice': 11, 'bomb': 6, 'red boost': 5, 'focus': 17, 'token link': 4, 'inspire': 5, 'melody': 3, 'blue boost': 1, 'baby love': 3}; skipped {'off the field': 337, 'melody adds little': 3, 'baby love adds little': 2}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 1.2 s a minute and by the last ring 1.3 s, going nowhere in particular 4%; separate tokens 307, taken 47
+09:49:11 INFO    Precise rings: walked over {'orange': 13, 'purple': 6}; since the start 10 of 36 sets in full, 2 marks; 4 stacks now
+09:49:14 INFO    Travelling: cactus_to_hive
+09:49:16 INFO    Speed changed during a 1.2 s leg (x1.14 to x1.14); held 1.1 s.
+09:49:38 INFO    Speed changed during a 10.8 s leg (x1.14 to x1.00); held 10.3 s.
+09:49:45 DEBUG   Our prompt showed after 1.47 s along the hives, walking x1.00.
+09:49:45 INFO    Converting honey
+09:49:57 INFO    Waiting for balloon
+09:50:09 DEBUG   No more honey after 12 s
+09:50:09 INFO    Honey: 428,473,963,385, 358,633,222 more than 2.9 minutes ago (124.2 million a minute)
+09:50:09 INFO    Trip: cactus ai:smart made 29.6% of a bag of honey per minute (61.4%/min in the field)
+09:50:11 DEBUG   Running <QuestLogTask read quests>
+09:50:11 INFO    Reading the quest log
+09:50:17 INFO    Polar Bear: prickly pears. Still to do: nothing, hand it in.
+09:50:17 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+09:50:17 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+09:50:17 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+09:50:17 INFO    Quests need pollen from blue flower: gathering there.
+09:50:17 DEBUG   Running <QuestTask quest: polar bear>
+09:50:17 INFO    Resetting to hive
+09:50:29 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+09:50:30 INFO    Travelling: quest_polar_bear (cannon)
+09:50:32 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.7 s.
+09:50:34 INFO    At the cannon (try 1).
+09:50:42 INFO    Talking to polar bear
+09:50:46 INFO    Talked to polar bear: 9 clicks.
+09:50:47 INFO    Talking to polar bear
+09:50:50 INFO    Talked to polar bear: 5 clicks.
+09:50:51 INFO    Resetting to hive
+09:51:03 INFO    Facing the hive (hive score 0.29 before turning, 0.09 after)
+09:51:05 DEBUG   Running <QuestLogTask read quests>
+09:51:05 INFO    Reading the quest log
+09:51:13 INFO    Polar Bear: beetle brew. Still to do: gather in pineapple, gather in dandelion, defeat ladybug, defeat rhino beetle.
+09:51:13 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+09:51:13 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+09:51:13 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+09:51:13 INFO    Quests need pollen from pineapple: gathering there.
+09:51:14 DEBUG   Running <BugRunTask bug run>
+09:51:14 INFO    Still at our hive since the last reset.
+09:51:19 INFO    Travelling: hive_to_strawberry (cannon)
+09:51:21 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+09:51:23 INFO    At the cannon (try 1).
+09:51:30 INFO    Searching for ladybug in strawberry
+09:51:30 INFO    Fighting ladybug in strawberry
+09:51:33 INFO    No health bar for 1 s (it was at 0%): taking it for dead.
+09:51:34 INFO    Ladybug in strawberry: dead.
+09:51:34 INFO    Looting strawberry
+09:51:38 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.25); held 1.5 s.
+09:51:40 INFO    Speed changed during a 1.7 s leg (x1.25 to x1.37); held 1.2 s.
+09:51:46 INFO    Searching for ladybug in mushroom
+09:51:50 INFO    Resetting to hive
+09:52:01 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+09:52:08 INFO    Travelling: hive_to_mushroom
+09:52:19 INFO    Searching for ladybug in mushroom
+09:52:23 INFO    Ladybug in mushroom: absent.
+09:52:23 INFO    Looting mushroom
+09:52:30 INFO    Speed changed during a 1.1 s leg (x1.00 to x1.14); held 1.0 s.
+09:52:33 INFO    Resetting to hive
+09:52:45 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+09:52:56 INFO    Travelling: hive_to_clover (cannon)
+09:53:01 INFO    At the cannon (try 1).
+09:53:08 INFO    Searching for ladybug and rhino beetle in clover
+09:53:09 INFO    Fighting ladybug and rhino beetle in clover
+09:53:14 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+09:53:14 INFO    Ladybug and rhino beetle in clover: dead.
+09:53:14 INFO    Looting clover
+09:53:30 INFO    Speed changed during a 2.6 s leg (x1.25 to x1.37); held 2.0 s.
+09:53:31 INFO    Searching for rhino beetle in blue flower
+09:53:32 ERROR   Task failed
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-quests\bssmacro\engine.py", line 166, in _run
+    task = sched.step()
+  File "<home>\BSSMACRO-quests\bssmacro\scheduler.py", line 112, in step
+    task.run(self.game)
+    ~~~~~~~~^^^^^^^^^^^
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bugs.py", line 130, in run
+    came = self.visit(game, spot, " and ".join(here), before)
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bugs.py", line 163, in visit
+    came = fight.find(self.SEARCH_SECONDS)
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bosses.py", line 101, in find
+    came = self.look()
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bosses.py", line 73, in look
+    or not (self.hurt or self.planters and not mobs.is_mobs(frame, b))]
+                                               ~~~~~~~~~~~~^^^^^^^^^^
+  File "<home>\BSSMACRO-quests\bssmacro\core\mobs.py", line 90, in is_mobs
+    match = cv2.matchTemplate(words, pictures.load("bar_hp")[0][..., 0], cv2.TM_CCOEFF_NORMED)
+cv2.error: OpenCV(5.1.0) <opencv> error: (-215:Assertion failed) _img.size().height <= _templ.size().height && _img.size().width <= _templ.size().width in function 'matchTemplate'
+
+09:53:32 INFO    Resetting to hive
+09:53:48 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+09:53:52 DEBUG   Running <QuestLogTask read quests>
+09:53:52 INFO    Reading the quest log
+09:53:58 INFO    Polar Bear: beetle brew. Still to do: gather in pineapple, gather in dandelion, defeat ladybug, defeat rhino beetle.
+09:53:58 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+09:53:58 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+09:53:58 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+09:53:58 DEBUG   Running <BugRunTask bug run>
+09:53:58 INFO    Still at our hive since the last reset.
+09:54:08 INFO    Travelling: hive_to_clover (cannon)
+09:54:10 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+09:54:12 INFO    At the cannon (try 1).
+09:54:20 INFO    Searching for rhino beetle in clover
+09:54:23 INFO    Resetting to hive
+09:54:35 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+09:54:46 INFO    Travelling: hive_to_clover (cannon)
+09:54:50 INFO    At the cannon (try 1).
+09:54:58 INFO    Searching for rhino beetle in clover
+09:55:02 INFO    Rhino beetle in clover: absent.
+09:55:02 INFO    Looting clover
+09:55:20 INFO    Searching for rhino beetle in blue flower
+09:55:24 INFO    Resetting to hive
+09:55:35 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+09:55:42 INFO    Travelling: hive_to_blue flower (cannon)
+09:55:46 INFO    At the cannon (try 1).
+09:55:52 INFO    Searching for rhino beetle in blue flower
+09:55:56 INFO    Rhino beetle in blue flower: absent.
+09:55:56 INFO    Looting blue flower
+09:56:03 INFO    Resetting to hive
+09:56:15 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+09:56:26 INFO    Travelling: hive_to_bamboo (cannon)
+09:56:30 INFO    At the cannon (try 1).
+09:56:37 INFO    Searching for rhino beetle in bamboo
+09:56:37 INFO    Fighting rhino beetle in bamboo
+09:56:41 ERROR   Task failed
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-quests\bssmacro\engine.py", line 166, in _run
+    task = sched.step()
+  File "<home>\BSSMACRO-quests\bssmacro\scheduler.py", line 112, in step
+    task.run(self.game)
+    ~~~~~~~~^^^^^^^^^^^
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bugs.py", line 130, in run
+    came = self.visit(game, spot, " and ".join(here), before)
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bugs.py", line 166, in visit
+    came = self.fight(game, spot, fight)
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bugs.py", line 187, in fight
+    while game.control.now() < end and not (came := fight.look()):
+                                                    ~~~~~~~~~~^^
+  File "<home>\BSSMACRO-quests\bssmacro\tasks\bosses.py", line 73, in look
+    or not (self.hurt or self.planters and not mobs.is_mobs(frame, b))]
+                                               ~~~~~~~~~~~~^^^^^^^^^^
+  File "<home>\BSSMACRO-quests\bssmacro\core\mobs.py", line 90, in is_mobs
+    match = cv2.matchTemplate(words, pictures.load("bar_hp")[0][..., 0], cv2.TM_CCOEFF_NORMED)
+cv2.error: OpenCV(5.1.0) <opencv> error: (-215:Assertion failed) _img.size().height <= _templ.size().height && _img.size().width <= _templ.size().width in function 'matchTemplate'
+
+09:56:41 INFO    Resetting to hive
+09:57:00 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+09:57:07 DEBUG   Running <BugRunTask bug run>
+09:57:07 INFO    Still at our hive since the last reset.
+09:57:17 INFO    Travelling: hive_to_clover (cannon)
+09:57:20 INFO    At the cannon (try 1).
+09:57:28 INFO    Searching for rhino beetle in clover
+09:57:28 INFO    Fighting rhino beetle in clover
+09:57:33 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+09:57:34 INFO    Rhino beetle in clover: dead.
+09:57:34 INFO    Looting clover
+09:57:53 INFO    Searching for rhino beetle in blue flower
+09:57:54 INFO    Fighting rhino beetle in blue flower
+09:57:58 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+09:57:58 INFO    Rhino beetle in blue flower: dead.
+09:57:58 INFO    Looting blue flower
+09:58:05 INFO    Resetting to hive
+09:58:17 INFO    Facing the hive (hive score 0.28 before turning, 0.08 after)
+09:58:28 INFO    Travelling: hive_to_bamboo (cannon)
+09:58:32 INFO    At the cannon (try 1).
+09:58:39 INFO    Searching for rhino beetle in bamboo
+09:58:42 INFO    Resetting to hive
+09:58:54 INFO    Facing the hive (hive score 0.28 before turning, 0.04 after)
+09:59:05 INFO    Travelling: hive_to_bamboo (cannon)
+09:59:10 INFO    At the cannon (try 1).
+09:59:17 INFO    Searching for rhino beetle in bamboo
+09:59:20 INFO    Rhino beetle in bamboo: absent.
+09:59:20 INFO    Looting bamboo
+09:59:30 INFO    Speed changed during a 2.2 s leg (x1.00 to x1.25); held 2.1 s.
+09:59:32 INFO    Resetting to hive
+09:59:44 INFO    Facing the hive (hive score 0.28 before turning, 0.08 after)
+10:00:00 INFO    Travelling: hive_to_pineapple (cannon)
+10:00:04 INFO    At the cannon (try 1).
+10:00:14 INFO    Searching for rhino beetle in pineapple
+10:00:14 INFO    Fighting rhino beetle in pineapple
+10:00:21 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+10:00:21 INFO    Rhino beetle in pineapple: dead.
+10:00:21 INFO    Looting pineapple
+10:00:31 INFO    Speed changed during a 1.6 s leg (x1.10 to x1.20); held 1.4 s.
+10:00:37 INFO    Resetting to hive
+10:00:49 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+10:00:51 DEBUG   Running <QuestLogTask read quests>
+10:00:51 INFO    Reading the quest log
+10:00:57 INFO    Polar Bear: beetle brew. Still to do: gather in dandelion, defeat ladybug, defeat rhino beetle.
+10:00:57 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+10:00:57 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+10:00:57 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+10:00:57 INFO    Quests need pollen from dandelion: gathering there.
+10:00:57 DEBUG   Running <BugRunTask bug run>
+10:00:57 INFO    Still at our hive since the last reset.
+10:01:02 INFO    Travelling: hive_to_strawberry (cannon)
+10:01:07 INFO    At the cannon (try 1).
+10:01:13 INFO    Searching for ladybug in strawberry
+10:01:17 INFO    Resetting to hive
+10:01:28 INFO    Facing the hive (hive score 0.29 before turning, 0.09 after)
+10:01:35 INFO    Travelling: hive_to_strawberry (cannon)
+10:01:39 INFO    At the cannon (try 1).
+10:01:46 INFO    Searching for ladybug in strawberry
+10:01:49 INFO    Ladybug in strawberry: absent.
+10:01:49 INFO    Looting strawberry
+10:02:01 INFO    Speed changed during a 1.4 s leg (x1.00 to x1.14); held 1.3 s.
+10:02:04 INFO    Searching for ladybug in mushroom
+10:02:04 INFO    Fighting ladybug in mushroom
+10:02:08 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+10:02:08 INFO    Ladybug in mushroom: dead.
+10:02:08 INFO    Looting mushroom
+10:02:13 INFO    Speed changed during a 1.1 s leg (x1.14 to x1.25); held 0.9 s.
+10:02:18 INFO    Resetting to hive
+10:02:29 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+10:02:41 INFO    Travelling: hive_to_clover (cannon)
+10:02:45 INFO    At the cannon (try 1).
+10:02:53 INFO    Searching for ladybug in clover
+10:02:53 INFO    Fighting ladybug in clover
+10:02:58 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+10:02:58 INFO    Ladybug in clover: dead.
+10:02:58 INFO    Looting clover
+10:03:07 INFO    Resetting to hive
+10:03:19 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+10:03:22 DEBUG   Running <QuestLogTask read quests>
+10:03:22 INFO    Reading the quest log
+10:03:27 INFO    Polar Bear: beetle brew. Still to do: gather in dandelion.
+10:03:27 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+10:03:27 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+10:03:27 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+10:03:28 DEBUG   Running <GatherTask gather>
+10:03:28 INFO    Still at our hive since the last reset.
+10:03:28 INFO    Travelling: hive_to_dandelion
+10:03:41 INFO    Gathering in dandelion (AI smart)
+10:03:42 DEBUG   After 0 s in the field: honey 428,553,474,287, bag 0%, 0 stacks
+10:03:50 INFO    Blocked at (15, -7) walking s; going round.
+10:03:54 DEBUG   After 12 s in the field: honey 428,555,824,108, bag 0%, 0 stacks
+10:04:04 DEBUG   After 22 s in the field: honey 428,712,014,027, bag 0%, 1 stacks
+10:04:15 DEBUG   After 32 s in the field: honey 428,824,151,051, bag 0%, 2 stacks
+10:04:18 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.59 for 8.0 s
+10:04:25 DEBUG   After 42 s in the field: honey 428,885,698,169, bag 30%, 2 stacks
+10:04:35 DEBUG   After 53 s in the field: honey 428,909,535,084, bag 35%, 4 stacks
+10:04:45 DEBUG   After 63 s in the field: honey 428,921,592,955, bag 35%, 3 stacks
+10:04:47 INFO    Blocked at (-19, -19) walking w; going round.
+10:04:55 DEBUG   After 73 s in the field: honey 428,958,573,640, bag 35%, 4 stacks
+10:05:01 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.30 for 8.0 s
+10:05:05 DEBUG   After 83 s in the field: honey 428,991,276,262, bag 50%, 4 stacks
+10:05:07 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.50 for 8.0 s
+10:05:15 DEBUG   After 93 s in the field: honey 429,070,741,100, bag 85%, 4 stacks
+10:05:15 INFO    Landed (3, -8) from the usual spot.
+10:05:17 INFO    End of trip at (-1.5, 13.1), 1.2 studs from the start of the way home (the usual spot), place known
+10:05:17 INFO    Going to the start of the way home from (-0.5, 1.1).
+10:05:18 INFO    Leaving dandelion: convert rule (85%, 15 min)
+10:05:18 INFO    Trip check dandelion: tokens taken {'generic': 14, 'focus': 8, 'treat': 8, 'honey': 12, 'token link': 1, 'baby love': 4, 'target practice': 5, 'inspire': 3, 'bomb': 3, 'red boost': 1, 'haste': 1, 'bear morph': 1}; seen {'generic': 135, 'focus': 23, 'honey': 47, 'treat': 24, 'red boost': 9, 'haste': 12, 'bomb': 13, 'melody': 3, 'token link': 5, 'target practice': 5, 'inspire': 4, 'baby love': 4, 'bear morph': 2}; skipped {'off the field': 405, 'red boost adds little': 10, 'blue boost adds little': 1, 'baby love adds little': 3}; off-field stops 0, wall stops 2, edge turnarounds 0, standing still 1.1 s a minute and by the last ring 3.2 s, going nowhere in particular 6%; separate tokens 270, taken 45
+10:05:18 INFO    Precise rings: walked over {'orange': 18, 'purple': 10}; since the start 17 of 50 sets in full, 4 marks; 4 stacks now
+10:05:20 INFO    Travelling: dandelion_to_hive
+10:05:28 INFO    Speed changed during a 3.4 s leg (x1.25 to x1.25); held 2.7 s.
+10:05:32 INFO    Speed changed during a 4.2 s leg (x1.25 to x1.14); held 3.7 s.
+10:05:33 DEBUG   Our prompt showed after 1.40 s along the hives, walking x1.14.
+10:05:34 INFO    Converting honey
+10:05:54 INFO    Waiting for balloon
+10:06:09 DEBUG   No more honey after 15 s
+10:06:10 INFO    Honey: 429,317,775,446, 843,812,061 more than 16.0 minutes ago (52.7 million a minute)
+10:06:10 INFO    Trip: dandelion ai:smart made 31.5% of a bag of honey per minute (53.1%/min in the field)
+10:06:13 DEBUG   Running <GatherTask gather>
+10:06:13 INFO    Resetting to hive
+10:06:25 INFO    Facing the hive (hive score 0.30 before turning, 0.04 after)
+10:06:26 INFO    Travelling: hive_to_dandelion
+10:06:42 INFO    Gathering in dandelion (AI smart)
+10:06:43 DEBUG   After 0 s in the field: honey 429,319,386,461, bag 0%, 0 stacks
+10:06:53 DEBUG   Speed in doubt: read haste 2 (x1.20), keeping x1.37 for 8.0 s
+10:06:53 DEBUG   After 10 s in the field: honey 429,366,171,967, bag 0%, 1 stacks
+10:07:03 DEBUG   After 20 s in the field: honey 429,382,920,492, bag 0%, 1 stacks
+10:07:14 DEBUG   After 30 s in the field: honey 429,437,633,635, bag 15%, 1 stacks
+10:07:24 DEBUG   After 41 s in the field: honey 429,545,111,123, bag 50%, 2 stacks
+10:07:34 DEBUG   After 51 s in the field: honey 429,626,711,252, bag 65%, 3 stacks
+10:07:35 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x2.05 for 8.0 s
+10:07:37 DEBUG   Speed in doubt: read haste 10 (x2.00), keeping x2.28 for 8.0 s
+10:07:44 DEBUG   After 61 s in the field: honey 429,719,736,056, bag 75%, 4 stacks
+10:07:46 INFO    Landed (-0, -2) from the usual spot.
+10:07:48 INFO    End of trip at (-2.2, 7.3), 2.9 studs from the start of the way home (the usual spot), place known
+10:07:48 INFO    Going to the start of the way home from (-1.2, -2.7).
+10:07:49 INFO    Leaving dandelion: convert rule (80%, 2 min)
+10:07:49 INFO    Trip check dandelion: tokens taken {'honey': 12, 'focus': 6, 'generic': 17, 'target practice': 5, 'treat': 1, 'melody': 1, 'token link': 1, 'haste': 1, 'baby love': 1, 'inspire': 1, 'red boost': 1}; seen {'honey': 54, 'generic': 75, 'bomb': 5, 'focus': 22, 'treat': 4, 'target practice': 15, 'token link': 2, 'haste': 5, 'melody': 2, 'inspire': 2, 'baby love': 3, 'red boost': 3, 'blue boost': 1, 'bear morph': 1}; skipped {'off the field': 215, 'red boost adds little': 3, 'melody adds little': 1, 'blue boost adds little': 1, 'baby love adds little': 3}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 1.7 s a minute and by the last ring 3.4 s, going nowhere in particular 13%; separate tokens 179, taken 32
+10:07:49 INFO    Precise rings: walked over {'purple': 11, 'orange': 17}; since the start 24 of 62 sets in full, 6 marks; 4 stacks now
+10:07:50 INFO    Travelling: dandelion_to_hive
+10:07:51 INFO    Speed changed during a 1.6 s leg (x2.00 to x2.00); held 0.9 s.
+10:07:59 DEBUG   Our prompt showed after 0.92 s along the hives, walking x2.00.
+10:07:59 INFO    Converting honey
+10:08:22 INFO    Waiting for balloon
+10:08:31 DEBUG   No more honey after 10 s
+10:08:32 INFO    Honey: 429,951,878,399, 634,102,953 more than 2.4 minutes ago (267.4 million a minute)
+10:08:32 INFO    Trip: dandelion ai:smart made 34.6% of a bag of honey per minute (73.2%/min in the field)
+10:08:36 DEBUG   Running <QuestLogTask read quests>
+10:08:36 INFO    Reading the quest log
+10:08:41 INFO    Polar Bear: beetle brew. Still to do: nothing, hand it in.
+10:08:41 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+10:08:41 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+10:08:41 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+10:08:41 INFO    Quests need pollen from blue flower: gathering there.
+10:08:42 DEBUG   Running <QuestTask quest: polar bear>
+10:08:42 INFO    Resetting to hive
+10:08:53 INFO    Facing the hive (hive score 0.30 before turning, 0.04 after)
+10:08:55 INFO    Travelling: quest_polar_bear (cannon)
+10:08:57 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.10); held 1.6 s.
+10:08:59 INFO    At the cannon (try 1).
+10:09:06 INFO    Talking to polar bear
+10:09:11 INFO    Talked to polar bear: 9 clicks.
+10:09:11 INFO    Talking to polar bear
+10:09:15 INFO    Talked to polar bear: 5 clicks.
+10:09:16 INFO    Resetting to hive
+10:09:28 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+10:09:31 DEBUG   Running <QuestLogTask read quests>
+10:09:31 INFO    Reading the quest log
+10:09:40 INFO    Polar Bear: ladybug poppers. Still to do: gather in blue flower, defeat ladybug.
+10:09:40 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+10:09:40 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+10:09:40 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+10:09:42 DEBUG   Running <BugRunTask bug run>
+10:09:42 INFO    Still at our hive since the last reset.
+10:09:47 INFO    Travelling: hive_to_strawberry (cannon)
+10:09:51 INFO    At the cannon (try 1).
+10:09:58 INFO    Searching for ladybug in strawberry
+10:09:58 INFO    Fighting ladybug in strawberry
+10:10:01 INFO    No health bar for 1 s (it was at 0%): taking it for dead.
+10:10:02 INFO    Ladybug in strawberry: dead.
+10:10:02 INFO    Looting strawberry
+10:10:18 INFO    Searching for ladybug in mushroom
+10:10:18 INFO    Fighting ladybug in mushroom
+10:10:21 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+10:10:22 INFO    Ladybug in mushroom: dead.
+10:10:22 INFO    Looting mushroom
+10:10:31 INFO    Resetting to hive
+10:10:43 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+10:10:54 INFO    Travelling: hive_to_clover (cannon)
+10:10:58 INFO    At the cannon (try 1).
+10:11:06 INFO    Searching for ladybug in clover
+10:11:06 INFO    Fighting ladybug in clover
+10:11:11 INFO    No health bar for 2 s (it was at 100%): taking it for dead.
+10:11:12 INFO    Ladybug in clover: dead.
+10:11:12 INFO    Looting clover
+10:11:21 INFO    Resetting to hive
+10:11:33 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+10:11:35 DEBUG   Running <QuestLogTask read quests>
+10:11:35 INFO    Reading the quest log
+10:11:41 INFO    Polar Bear: ladybug poppers. Still to do: gather in blue flower, defeat ladybug.
+10:11:41 INFO    Bucko Bee: tour. Still to do: gather in blue flower, gather in bamboo, gather in pine tree.
+10:11:41 INFO    Riley Bee: petals. Still to do: gather in strawberry, gather in clover, gather in spider.
+10:11:41 INFO    Brown Bear: red-stump-mush. Still to do: gather in stump, gather in mushroom.
+10:11:41 DEBUG   Running <GatherTask gather>
+10:11:41 INFO    Still at our hive since the last reset.
+10:11:41 INFO    Travelling: hive_to_blue flower (cannon)
+10:11:45 INFO    At the cannon (try 1).
+10:11:57 INFO    Gathering in blue flower (AI smart)
+10:11:58 DEBUG   After 0 s in the field: honey 429,962,857,029, bag 0%, 0 stacks
+10:12:08 DEBUG   After 10 s in the field: honey 429,964,100,548, bag 0%, 0 stacks
+10:12:18 DEBUG   After 20 s in the field: honey 429,967,528,155, bag 0%, 0 stacks
+10:12:28 DEBUG   After 30 s in the field: honey 429,982,956,413, bag 0%, 0 stacks
+10:12:31 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.20 for 8.0 s
+10:12:38 DEBUG   After 40 s in the field: honey 430,003,040,328, bag 0%, 0 stacks
+10:12:48 DEBUG   After 51 s in the field: honey 430,011,588,020, bag 0%, 0 stacks
+10:12:51 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.30 for 8.0 s
+10:12:59 DEBUG   After 61 s in the field: honey 430,055,840,140, bag 15%, 1 stacks
+10:13:09 DEBUG   After 71 s in the field: honey 430,106,706,980, bag 35%, 1 stacks
+10:13:19 DEBUG   After 81 s in the field: honey 430,138,511,178, bag 50%, 1 stacks
+10:13:29 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.30 for 8.0 s
+10:13:29 DEBUG   After 91 s in the field: honey 430,164,167,116, bag 45%, 1 stacks
+10:13:31 DEBUG   Speed in doubt: read haste 5 (x1.50), keeping x2.02 for 8.0 s
+10:13:38 DEBUG   Speed in doubt: read haste 1 (x1.25), keeping x1.71 for 8.0 s
+10:13:39 DEBUG   After 101 s in the field: honey 430,251,117,001, bag 40%, 2 stacks
+10:13:44 DEBUG   Speed in doubt: read haste 3 (x1.30), keeping x1.48 for 8.0 s
+10:13:49 DEBUG   After 111 s in the field: honey 430,325,980,870, bag 15%, 2 stacks
+10:13:53 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.40 for 8.0 s
+10:13:59 DEBUG   After 121 s in the field: honey 430,383,264,490, bag 20%, 2 stacks
+10:14:06 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.71 for 8.0 s
+10:14:09 DEBUG   After 131 s in the field: honey 430,413,674,176, bag 15%, 4 stacks
+10:14:10 DEBUG   Speed in doubt: read haste 1 (x1.25), keeping x1.93 for 8.0 s
+10:14:19 INFO    Blocked at (7, 31) walking w; going round.
+10:14:19 DEBUG   After 142 s in the field: honey 430,476,731,086, bag 30%, 5 stacks
+10:14:25 INFO    Blocked at (14, -16) walking a+s; going round.
+10:14:28 INFO    Blocked at (-7, 11) walking s; going round.
+10:14:29 DEBUG   Speed in doubt: read haste 8 (x1.80), keeping x2.05 for 8.0 s
+10:14:30 DEBUG   After 152 s in the field: honey 430,509,699,478, bag 45%, 5 stacks
+10:14:30 DEBUG   Speed in doubt: read haste 0 (x1.00), keeping x1.80 for 8.0 s
+10:14:40 DEBUG   After 162 s in the field: honey 430,581,406,223, bag 55%, 5 stacks
+10:14:50 DEBUG   After 172 s in the field: honey 430,616,128,415, bag 65%, 5 stacks
+10:14:58 INFO    Landed (30, -31) from the usual spot.
+10:14:59 INFO    End of trip at (-30.2, 32.2), 1.8 studs from the start of the way home (the usual spot), place known
+10:14:59 INFO    Going to the start of the way home from (1.8, 0.2).
+10:15:00 INFO    Leaving blue flower: time limit
+10:15:00 INFO    Trip check blue flower: tokens taken {'token link': 7, 'blue boost': 2, 'honey': 75, 'melody': 1, 'generic': 33, 'target practice': 11, 'red boost': 3, 'bomb': 6, 'focus': 8, 'inspire': 3, 'baby love': 2, 'haste': 3, 'treat': 3}; seen {'generic': 183, 'focus': 29, 'blue boost': 6, 'honey': 167, 'bomb': 18, 'token link': 10, 'haste': 10, 'melody': 8, 'treat': 13, 'target practice': 21, 'baby love': 6, 'red boost': 11, 'inspire': 5}; skipped {'off the field': 610, 'red boost adds little': 13, 'melody adds little': 1, 'baby love adds little': 3}; off-field stops 0, wall stops 3, edge turnarounds 0, standing still 1.5 s a minute and by the last ring 1.3 s, going nowhere in particular 10%; separate tokens 452, taken 121
+10:15:00 INFO    Precise rings: walked over {'purple': 15, 'orange': 35}; since the start 29 of 86 sets in full, 8 marks; 6 stacks now
+10:15:03 INFO    Travelling: blue flower_to_hive
+10:15:11 INFO    Speed changed during a 7.8 s leg (x1.48 to x1.00); held 6.2 s.
+10:15:25 DEBUG   Our prompt showed after 1.55 s along the hives, walking x1.00.
+10:15:26 INFO    Converting honey
+10:15:42 INFO    Waiting for balloon
+10:15:57 DEBUG   No more honey after 15 s
+10:15:57 INFO    Honey: 430,816,281,878, 864,403,479 more than 7.4 minutes ago (116.4 million a minute)
+10:15:57 INFO    Trip: blue flower ai:smart made 17.6% of a bag of honey per minute (24.7%/min in the field)
+10:15:59 DEBUG   Running <GatherTask gather>
+10:15:59 INFO    Resetting to hive
+10:16:10 INFO    Facing the hive (hive score 0.28 before turning, 0.00 after)
+10:16:12 INFO    Travelling: hive_to_blue flower (cannon)
+10:16:16 INFO    At the cannon (try 1).
+10:16:27 INFO    Gathering in blue flower (AI smart)
+10:16:29 DEBUG   After 0 s in the field: honey 430,816,282,206, bag 0%, 0 stacks
+10:16:39 DEBUG   After 10 s in the field: honey 430,825,827,471, bag 0%, 0 stacks
+10:16:41 DEBUG   Speed in doubt: read haste 4 (x1.59), keeping x2.08 for 8.0 s
+10:16:49 DEBUG   After 20 s in the field: honey 430,892,390,836, bag 0%, 1 stacks
+10:16:57 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.82 for 8.0 s
+10:16:58 INFO    Blocked at (-32, 32) walking w; going round.
+10:16:58 INFO    Stopped at the edge at (-32, 35); jumping back up.
+10:16:59 DEBUG   After 30 s in the field: honey 430,931,939,116, bag 0%, 2 stacks
+10:17:02 DEBUG   Speed in doubt: read haste 7 (x1.70), keeping x1.93 for 8.0 s
+10:17:09 DEBUG   After 41 s in the field: honey 430,960,390,985, bag 0%, 2 stacks
+10:17:12 INFO    Stopped at the edge at (-9, -9); jumping back up.
+10:17:19 DEBUG   After 51 s in the field: honey 431,015,251,732, bag 30%, 3 stacks
+10:17:29 DEBUG   After 61 s in the field: honey 431,091,994,168, bag 40%, 3 stacks
+10:17:38 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x2.28 for 8.0 s
+10:17:39 DEBUG   After 71 s in the field: honey 431,196,864,769, bag 40%, 4 stacks
+10:17:42 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x2.28 for 8.0 s
+10:17:47 DEBUG   Speed in doubt: read haste 1 (x1.10), keeping x1.25 for 8.0 s
+10:17:50 DEBUG   After 81 s in the field: honey 431,343,212,574, bag 55%, 6 stacks
+10:17:52 DEBUG   The saturator stands at (-15.5, 17.0) on the map
+10:17:58 INFO    Held up with flowers right ahead; jumping.
+10:17:59 DEBUG   Can't see our place at (-23, 25); keeping off it.
+10:17:59 INFO    Blocked at (-7, 49) walking d+w; going round.
+10:18:01 INFO    The camera is 1.83 times too close; zooming out.
+10:18:02 INFO    No flowers in sight: we died or were moved. Starting over from the hive.
+10:18:02 INFO    End of trip at (5.1, 20.3), 20.8 studs from the start of the way home (the saturator), place guessed
+10:18:03 DEBUG   Drift: saturator out of sight (first seen: None)
+10:18:03 INFO    Not walking back to the start unseen from (21, -1).
+10:18:05 INFO    Leaving blue flower: walked off the field
+10:18:05 INFO    Trip check blue flower: tokens taken {'generic': 9, 'bomb': 1, 'honey': 32, 'target practice': 7, 'token link': 3, 'inspire': 2, 'focus': 3, 'melody': 1, 'haste': 1, 'baby love': 1, 'treat': 1, 'blue boost': 1}; seen {'honey': 89, 'generic': 90, 'treat': 14, 'bomb': 9, 'melody': 3, 'baby love': 3, 'haste': 5, 'target practice': 12, 'inspire': 6, 'blue boost': 3, 'focus': 7, 'token link': 3, 'red boost': 8, 'bear morph': 2}; skipped {'off the field': 584, 'red boost adds little': 8, 'baby love adds little': 1}; off-field stops 0, wall stops 2, edge turnarounds 0, standing still 2.1 s a minute and by the last ring 2.3 s, going nowhere in particular 19%; separate tokens 237, taken 45
+10:18:05 INFO    Precise rings: walked over {'orange': 16, 'purple': 10}; since the start 34 of 99 sets in full, 9 marks; 6 stacks now
+10:18:05 INFO    Trip: blue flower ai:smart made 31.3% of a bag of honey per minute (31.3%/min in the field)
+10:18:05 INFO    Resetting to hive
+10:18:17 INFO    Facing the hive (hive score 0.52 before turning, 0.03 after)
+10:18:24 DEBUG   Running <QuestLogTask read quests>
+10:18:24 INFO    Reading the quest log
+10:20:18 WARNING No bars under 'tour' in the quest log.
+10:20:19 INFO    Saved <home>\BSSMACRO-quests\data\debug\quest_log.png for diagnosis.
+10:22:11 WARNING No bars under 'tour' in the quest log.
+10:22:11 INFO    Saved <home>\BSSMACRO-quests\data\debug\quest_log.png for diagnosis.
+10:23:43 WARNING No bars under 'tour' in the quest log.
+10:23:43 INFO    Saved <home>\BSSMACRO-quests\data\debug\quest_log.png for diagnosis.
+10:23:45 INFO    No quest needs a certain field now; back to your own.
+10:23:47 DEBUG   Running <QuestTask quest: polar bear>
+10:23:48 DEBUG   Not seen in 9 looks over 1.1 s, at most 0.12 s apart (copying the screen up to 0.01 s, reading it up to 0.01 s).
+10:23:48 INFO    Resetting to hive
+10:24:00 INFO    Facing the hive (hive score 0.53 before turning, 0.03 after)
+10:24:01 INFO    Travelling: quest_polar_bear (cannon)
+exit 127

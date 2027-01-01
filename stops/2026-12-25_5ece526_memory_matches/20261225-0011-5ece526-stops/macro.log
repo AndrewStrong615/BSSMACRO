@@ -1,0 +1,26 @@
+00:11:49 INFO    Stops on 5ece526: mega memory match
+00:11:51 INFO    Resetting to hive
+00:12:05 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+00:12:08 INFO    Already have a hive; finding which one along the row.
+00:12:08 INFO    Finding our hive
+00:12:08 INFO    Still at our hive since the last reset.
+00:12:17 INFO    Our prompt showed 12.8 tiles from the ramp end.
+00:12:17 INFO    Found our own hive at hive 2.
+00:12:17 INFO    Resetting to hive
+00:12:29 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+00:12:31 DEBUG   Running <MemoryMatchTask mega memory match>
+00:12:31 INFO    Still at our hive since the last reset.
+00:12:31 INFO    Travelling: memory_mega (cannon)
+00:12:35 INFO    At the cannon (try 1).
+00:12:52 INFO    Using the mega memory match
+00:12:58 DEBUG   Memory match turn 1: tile 14 (RoyalJelly) and tile 15 (MagicBean).
+00:13:01 DEBUG   Memory match turn 2: tile 5 (Ticket) and tile 10 (RoyalJelly).
+00:13:05 DEBUG   Memory match turn 3: tile 14 (RoyalJelly) and tile 10 (RoyalJelly), a pair.
+00:13:09 DEBUG   Memory match turn 4: tile 2 (Enzyme) and tile 12 (Strawberry).
+00:13:13 DEBUG   Memory match turn 5: tile 6 (Enzyme) and tile 2 (Enzyme), a pair.
+00:13:17 DEBUG   Memory match turn 6: tile 1 (RoyalJelly) and tile 8 (RoyalJelly), a pair.
+00:13:21 INFO    Played the mega memory match: 3 pairs in 9 tiles seen. Won: Enzyme, RoyalJelly.
+00:13:22 INFO    Resetting to hive
+00:13:33 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+00:13:35 INFO    Stop mega memory match: used
+00:13:35 INFO    Stopped by user

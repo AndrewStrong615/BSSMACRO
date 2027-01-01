@@ -1,0 +1,582 @@
+12:42:17 INFO    Live view: http://localhost:8765/
+12:42:19 INFO    Resetting to hive
+12:42:31 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+12:42:32 INFO    Already have a hive.
+12:42:32 INFO    Resetting to hive
+12:42:44 INFO    Facing the hive (hive score 0.43 before turning, 0.11 after)
+12:42:45 INFO    Resetting to hive
+12:42:57 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+12:42:57 INFO    Travelling: hive_to_sunflower
+12:43:09 INFO    Gathering in sunflower (ai)
+12:43:12 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+12:43:12 INFO    Safe area for sunflower this trip: x -34..2, z -34..34 studs.
+12:43:14 DEBUG   Drift: lined up (first seen at (-0.029, -0.185))
+12:43:14 INFO    Lined up on the saturator before heading home.
+12:43:14 INFO    Leaving sunflower: convert rule (85%, 1 min)
+12:43:14 INFO    Travelling: sunflower_to_hive
+12:43:35 INFO    Converting honey
+12:43:37 INFO    Waiting for balloon
+12:43:57 INFO    Trip: sunflower ai@0.65 made 70.7% of a bag of honey per minute (108.5%/min in the field)
+12:43:57 INFO    Resetting to hive
+12:44:09 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+12:44:09 INFO    Travelling: hive_to_dandelion
+12:44:25 INFO    Gathering in dandelion (ai)
+12:44:35 DEBUG   AI: treat token 4.0 studs away
+12:44:38 DEBUG   Drift: target isn't getting closer ((0.137, 0.314) -> 0.056, -0.072); not the saturator, stopping
+12:44:42 DEBUG   AI: honey token 5.4 studs away
+12:44:44 DEBUG   Drift: target isn't getting closer ((0.152, 0.029) -> -0.040, -0.063); not the saturator, stopping
+12:44:49 DEBUG   AI: treat token 5.2 studs away
+12:44:51 DEBUG   Drift: lined up (first seen at (0.122, -0.153))
+12:44:52 DEBUG   AI: honey token 8.5 studs away
+12:44:53 DEBUG   Drift: lined up (first seen at (0.013, 0.125))
+12:45:18 DEBUG   Drift: target isn't getting closer ((-0.244, -0.138) -> -0.025, -0.110); not the saturator, stopping
+12:45:37 DEBUG   AI: honey token 13.2 studs away
+12:45:40 DEBUG   Drift: lined up (first seen at (-0.462, 0.237))
+12:45:48 DEBUG   AI: honey token 9.9 studs away
+12:45:50 DEBUG   Drift: lined up (first seen at (0.184, -0.149))
+12:46:05 DEBUG   AI: honey token 13.7 studs away
+12:46:07 DEBUG   Drift: saturator out of sight (first seen: None)
+12:46:08 DEBUG   Drift: lined up (first seen at (0.14, 0.263))
+12:46:22 DEBUG   AI: honey token 6.0 studs away
+12:46:23 DEBUG   Drift: lined up (first seen at (0.059, 0.038))
+12:46:42 DEBUG   AI: honey token 13.5 studs away
+12:46:43 DEBUG   Drift: lined up (first seen at (-0.013, 0.129))
+12:46:50 DEBUG   AI: honey token 12.0 studs away
+12:46:52 DEBUG   Drift: lined up (first seen at (0.174, 0.117))
+12:46:58 DEBUG   Drift: lined up (first seen at (-0.1, 0.173))
+12:46:58 INFO    Lined up on the saturator before heading home.
+12:46:58 INFO    Leaving dandelion: time limit
+12:46:58 INFO    Travelling: dandelion_to_hive
+12:47:19 INFO    Converting honey
+12:47:20 INFO    Waiting for balloon
+12:47:40 INFO    Trip: dandelion ai@0.65 made 2.7% of a bag of honey per minute (3.1%/min in the field)
+12:47:40 INFO    Resetting to hive
+12:47:52 INFO    Facing the hive (hive score 0.42 before turning, 0.04 after)
+12:47:52 INFO    Travelling: hive_to_mushroom
+12:48:14 WARNING Didn't reach mushroom (pollen counter not moving); trying again.
+12:48:14 INFO    Resetting to hive
+12:48:26 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+12:48:26 INFO    Resetting to hive
+12:48:38 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+12:48:38 INFO    Travelling: hive_to_mushroom
+12:48:55 INFO    Gathering in mushroom (ai)
+12:49:45 DEBUG   AI: treat token 10.1 studs away
+12:49:46 DEBUG   Drift: target isn't getting closer ((-0.023, -0.06) -> -0.072, 0.058); not the saturator, stopping
+12:49:48 DEBUG   Drift: lined up (first seen at (-0.242, 0.348))
+12:49:56 DEBUG   AI: honey token 2.9 studs away
+12:49:58 DEBUG   Drift: saturator out of sight (first seen: None)
+12:50:19 DEBUG   AI: honey token 13.2 studs away
+12:50:21 DEBUG   Drift: target isn't getting closer ((-0.178, 0.036) -> -0.030, -0.113); not the saturator, stopping
+12:50:22 DEBUG   AI: honey token 8.3 studs away
+12:50:24 DEBUG   Drift: target isn't getting closer ((-0.141, 0.054) -> 0.092, -0.085); not the saturator, stopping
+12:50:50 DEBUG   Drift: target isn't getting closer ((-0.109, -0.197) -> 0.069, 0.209); not the saturator, stopping
+12:51:14 INFO    Off the field (grass round us, 0.8 s, walking a); stepping back.
+12:51:14 INFO    Safe area for mushroom this trip: x -2..42, z -42..42 studs.
+12:51:18 DEBUG   Drift: saturator out of sight (first seen: None)
+12:51:29 DEBUG   Drift: saturator out of sight (first seen: (0.117, 0.042))
+12:51:30 INFO    Leaving mushroom: time limit
+12:51:30 INFO    Travelling: mushroom_to_hive
+12:51:59 INFO    Converting honey
+12:52:06 INFO    Waiting for balloon
+12:52:26 INFO    Trip: mushroom ai@0.65 made 6.3% of a bag of honey per minute (8.6%/min in the field)
+12:52:27 INFO    Resetting to hive
+12:52:38 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+12:52:39 INFO    Travelling: hive_to_blue flower (cannon)
+12:52:47 INFO    At the cannon (try 1).
+12:52:58 WARNING Didn't reach blue flower (pollen counter not moving); walking there instead.
+12:52:58 INFO    Resetting to hive
+12:53:10 INFO    Facing the hive (hive score 0.43 before turning, 0.05 after)
+12:53:10 INFO    Resetting to hive
+12:53:22 INFO    Facing the hive (hive score 0.43 before turning, 0.05 after)
+12:53:22 INFO    Travelling: hive_to_blue flower
+12:53:49 WARNING Didn't reach blue flower (pollen counter not moving).
+12:53:49 INFO    Resetting to hive
+12:54:00 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+12:54:06 INFO    Resetting to hive
+12:54:18 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+12:54:18 INFO    Travelling: hive_to_clover (cannon)
+12:54:25 INFO    At the cannon (try 1).
+12:54:34 INFO    Gathering in clover (ai)
+12:54:41 DEBUG   AI: honey token 8.1 studs away
+12:54:42 DEBUG   Drift: saturator out of sight (first seen: None)
+12:54:44 INFO    Off the field (grass round us, 1.2 s, walking w); stepping back.
+12:54:44 INFO    Safe area for clover this trip: x -46..2, z -46..2 studs.
+12:54:47 DEBUG   Drift: saturator out of sight (first seen: None)
+12:54:49 DEBUG   AI: honey token 11.5 studs away
+12:54:51 DEBUG   Drift: saturator out of sight (first seen: None)
+12:55:19 DEBUG   AI: honey token 10.2 studs away
+12:55:21 DEBUG   Drift: saturator out of sight (first seen: None)
+12:55:22 DEBUG   Drift: saturator out of sight (first seen: None)
+12:55:23 DEBUG   AI: honey token 8.5 studs away
+12:55:25 DEBUG   Drift: saturator out of sight (first seen: None)
+12:56:12 DEBUG   Drift: saturator out of sight (first seen: None)
+12:57:05 DEBUG   Drift: lined up (first seen at (-0.008, -0.001))
+12:57:07 DEBUG   Drift: saturator out of sight (first seen: None)
+12:57:08 INFO    Leaving clover: time limit
+12:57:08 INFO    Travelling: clover_to_hive
+12:58:07 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+12:58:07 INFO    Resetting to hive
+12:58:19 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+12:58:19 INFO    Converting honey
+12:58:20 INFO    Waiting for balloon
+12:58:41 INFO    Trip: clover ai@0.65 made 2.2% of a bag of honey per minute (2.4%/min in the field)
+12:58:41 INFO    Resetting to hive
+12:58:52 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+12:58:53 INFO    Travelling: hive_to_strawberry (cannon)
+12:58:59 INFO    At the cannon (try 1).
+12:59:06 INFO    Gathering in strawberry (ai)
+12:59:16 DEBUG   AI: honey token 10.6 studs away
+12:59:19 DEBUG   Drift: target isn't getting closer ((0.233, 0.12) -> -0.074, 0.016); not the saturator, stopping
+12:59:49 DEBUG   AI: honey token 7.6 studs away
+12:59:52 DEBUG   Drift: lined up (first seen at (0.279, -0.125))
+13:00:08 DEBUG   AI: honey token 9.8 studs away
+13:00:10 DEBUG   Drift: lined up (first seen at (0.115, -0.194))
+13:00:10 DEBUG   Drift: lined up (first seen at (-0.037, 0.034))
+13:00:11 DEBUG   AI: honey token 11.6 studs away
+13:00:13 DEBUG   Drift: lined up (first seen at (0.005, -0.159))
+13:00:38 DEBUG   AI: treat token 12.6 studs away
+13:00:40 DEBUG   Drift: lined up (first seen at (0.138, -0.178))
+13:01:05 DEBUG   Drift: lined up (first seen at (-0.205, -0.006))
+13:01:26 DEBUG   AI: honey token 11.9 studs away
+13:01:27 DEBUG   Drift: target isn't getting closer ((0.145, -0.123) -> -0.159, 0.089); not the saturator, stopping
+13:01:39 DEBUG   Drift: lined up (first seen at (0.334, 0.314))
+13:01:39 INFO    Lined up on the saturator before heading home.
+13:01:39 INFO    Leaving strawberry: time limit
+13:01:39 INFO    Travelling: strawberry_to_hive
+13:02:08 INFO    Converting honey
+13:02:29 INFO    Waiting for balloon
+13:02:50 INFO    Trip: strawberry ai@0.65 made 18.1% of a bag of honey per minute (20.2%/min in the field)
+13:02:50 INFO    Resetting to hive
+13:03:01 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+13:03:02 INFO    Travelling: hive_to_spider (cannon)
+13:03:08 INFO    At the cannon (try 1).
+13:03:15 INFO    Gathering in spider (ai)
+13:03:21 INFO    Blocked walking w (the ground stopped moving); backing off the wall.
+13:03:21 INFO    Safe area for spider this trip: x -46..2, z -46..2 studs.
+13:03:24 DEBUG   AI: honey token 4.6 studs away
+13:03:24 DEBUG   Drift: lined up (first seen at (0.031, 0.009))
+13:03:25 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:03:25 INFO    Safe area for spider is now x -12..2, z -46..2 studs.
+13:03:28 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+13:03:28 INFO    Safe area for spider is now x -12..2, z -46..2 studs.
+13:04:04 DEBUG   AI: treat token 3.0 studs away
+13:04:05 DEBUG   Drift: lined up (first seen at (0.053, -0.127))
+13:04:06 DEBUG   Drift: lined up (first seen at (-0.054, 0.093))
+13:04:07 DEBUG   AI: honey token 8.6 studs away
+13:04:08 DEBUG   Drift: lined up (first seen at (0.168, -0.143))
+13:04:10 DEBUG   AI: honey token 2.2 studs away
+13:04:12 DEBUG   Drift: target isn't getting closer ((-0.15, 0.123) -> 0.072, -0.041); not the saturator, stopping
+13:04:28 DEBUG   AI: treat token 4.1 studs away
+13:04:30 DEBUG   Drift: target isn't getting closer ((0.005, -0.14) -> -0.007, 0.066); not the saturator, stopping
+13:04:58 DEBUG   Drift: lined up (first seen at (0.28, 0.016))
+13:05:05 INFO    Blocked walking s (the ground stopped moving); backing off the wall.
+13:05:05 INFO    Safe area for spider is now x -12..2, z -12..2 studs.
+13:05:22 DEBUG   AI: treat token 3.4 studs away
+13:05:23 DEBUG   Drift: lined up (first seen at (-0.158, -0.017))
+13:05:40 DEBUG   AI: honey token 12.9 studs away
+13:05:42 DEBUG   Drift: target isn't getting closer ((0.174, 0.095) -> -0.100, -0.083); not the saturator, stopping
+13:05:48 DEBUG   Drift: lined up (first seen at (-0.069, -0.119))
+13:05:48 INFO    Lined up on the saturator before heading home.
+13:05:48 INFO    Leaving spider: time limit
+13:05:48 INFO    Travelling: spider_to_hive
+13:06:15 INFO    Converting honey
+13:06:43 INFO    Waiting for balloon
+13:07:04 INFO    Trip: spider ai@0.65 made 16.5% of a bag of honey per minute (18.4%/min in the field)
+13:07:04 INFO    Resetting to hive
+13:07:16 INFO    Facing the hive (hive score 0.45 before turning, 0.05 after)
+13:07:16 INFO    Travelling: hive_to_bamboo (cannon)
+13:07:23 INFO    At the cannon (try 1).
+13:07:32 INFO    Gathering in bamboo (ai)
+13:07:34 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+13:07:34 INFO    Safe area for bamboo this trip: x -38..2, z -38..38 studs.
+13:07:37 DEBUG   AI: honey token 8.7 studs away
+13:07:37 DEBUG   Drift: lined up (first seen at (-0.023, 0.002))
+13:07:38 DEBUG   AI: honey token 3.9 studs away
+13:07:39 DEBUG   Drift: lined up (first seen at (0.041, -0.004))
+13:07:39 DEBUG   AI: honey token 2.9 studs away
+13:07:41 DEBUG   Drift: lined up (first seen at (-0.016, -0.041))
+13:07:41 DEBUG   AI: honey token 6.1 studs away
+13:07:42 DEBUG   Drift: target isn't getting closer ((-0.061, -0.024) -> 0.057, -0.040); not the saturator, stopping
+13:08:32 DEBUG   Drift: lined up (first seen at (0.018, -0.029))
+13:08:42 DEBUG   AI: honey token 10.6 studs away
+13:08:45 DEBUG   Drift: lined up (first seen at (-0.041, -0.308))
+13:09:21 DEBUG   AI: honey token 9.1 studs away
+13:09:21 DEBUG   Drift: lined up (first seen at (0.016, -0.008))
+13:09:21 DEBUG   Drift: lined up (first seen at (0.016, -0.038))
+13:09:31 DEBUG   AI: treat token 10.4 studs away
+13:09:32 DEBUG   Drift: lined up (first seen at (-0.061, -0.17))
+13:10:03 DEBUG   Drift: lined up (first seen at (-0.144, 0.122))
+13:10:03 INFO    Lined up on the saturator before heading home.
+13:10:04 INFO    Leaving bamboo: time limit
+13:10:04 INFO    Travelling: bamboo_to_hive
+13:10:36 INFO    Converting honey
+13:10:40 INFO    Waiting for balloon
+13:11:01 INFO    Trip: bamboo ai@0.65 made 3.8% of a bag of honey per minute (4.3%/min in the field)
+13:11:01 INFO    Resetting to hive
+13:11:13 INFO    Facing the hive (hive score 0.42 before turning, 0.03 after)
+13:11:13 INFO    Travelling: hive_to_pineapple (cannon)
+13:11:20 INFO    At the cannon (try 1).
+13:11:31 INFO    Gathering in pineapple (ai)
+13:11:49 DEBUG   AI: honey token 9.6 studs away
+13:11:50 DEBUG   Drift: lined up (first seen at (-0.011, -0.102))
+13:12:16 DEBUG   AI: honey token 1.6 studs away
+13:12:17 DEBUG   Drift: lined up (first seen at (-0.074, -0.177))
+13:12:18 DEBUG   Drift: lined up (first seen at (0.006, 0.071))
+13:12:27 DEBUG   AI: honey token 9.2 studs away
+13:12:29 DEBUG   Drift: target isn't getting closer ((0.012, -0.264) -> 0.020, 0.218); not the saturator, stopping
+13:12:42 DEBUG   AI: honey token 4.0 studs away
+13:12:43 DEBUG   Drift: target isn't getting closer ((-0.01, 0.045) -> -0.019, -0.073); not the saturator, stopping
+13:12:56 DEBUG   Drift: target isn't getting closer ((0.026, -0.183) -> 0.040, 0.128); not the saturator, stopping
+13:12:57 INFO    Leaving pineapple: convert rule (80%, 2 min)
+13:12:57 INFO    Travelling: pineapple_to_hive
+13:13:27 INFO    Converting honey
+13:13:58 INFO    Waiting for balloon
+13:14:19 INFO    Trip: pineapple ai@0.65 made 24.3% of a bag of honey per minute (28.7%/min in the field)
+13:14:19 INFO    Resetting to hive
+13:14:31 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+13:14:31 INFO    Travelling: hive_to_stump (cannon)
+13:14:37 INFO    At the cannon (try 1).
+13:14:48 INFO    Gathering in stump (ai)
+13:15:06 DEBUG   AI: honey token 10.7 studs away
+13:15:07 DEBUG   Drift: lined up (first seen at (-0.065, 0.079))
+13:15:37 INFO    Off the field (grass round us, 0.8 s, walking w); stepping back.
+13:15:37 INFO    Safe area for stump this trip: x -46..2, z -46..17 studs.
+13:15:42 DEBUG   Drift: target isn't getting closer ((0.262, -0.169) -> -0.014, 0.036); not the saturator, stopping
+13:15:48 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:15:48 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:15:48 DEBUG   AI: honey token 7.4 studs away
+13:15:49 DEBUG   Drift: lined up (first seen at (0.019, 0.012))
+13:15:49 DEBUG   Drift: lined up (first seen at (0.018, 0.022))
+13:15:53 INFO    Off the field (grass round us, 0.9 s, walking a); stepping back.
+13:15:53 INFO    Safe area for stump is now x -12..2, z -46..17 studs.
+13:15:56 DEBUG   Drift: target isn't getting closer ((-0.326, 0.183) -> -0.368, 0.078); not the saturator, stopping
+13:16:02 INFO    Off the field (grass round us, 1.0 s, walking a); stepping back.
+13:16:02 INFO    Safe area for stump is now x -12..2, z -46..17 studs.
+13:16:06 DEBUG   Drift: saturator out of sight (first seen: None)
+13:16:17 INFO    Off the field (grass round us, 0.9 s, walking a); stepping back.
+13:16:17 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:16:25 DEBUG   Drift: saturator out of sight (first seen: None)
+13:16:31 INFO    Off the field (pollen counter still, 2.4 s, walking a); stepping back.
+13:16:31 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:16:37 DEBUG   Drift: saturator out of sight (first seen: None)
+13:16:43 INFO    Off the field (grass round us, 0.9 s, walking d); stepping back.
+13:16:43 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:16:45 DEBUG   Drift: target isn't getting closer ((-0.453, -0.264) -> -0.464, -0.240); not the saturator, stopping
+13:16:52 INFO    Off the field (pollen counter still, 2.3 s, walking a); stepping back.
+13:16:52 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:16:55 DEBUG   Drift: saturator out of sight (first seen: None)
+13:16:58 INFO    Off the field (grass round us, 0.7 s, walking d); stepping back.
+13:16:58 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+13:17:03 DEBUG   Drift: lined up (first seen at (-0.367, -0.342))
+13:17:15 DEBUG   Drift: lined up (first seen at (-0.071, -0.094))
+13:17:21 DEBUG   Drift: lined up (first seen at (0.078, 0.223))
+13:17:21 INFO    Lined up on the saturator before heading home.
+13:17:21 INFO    Leaving stump: time limit
+13:17:21 INFO    Travelling: stump_to_hive
+13:18:03 INFO    Converting honey
+13:18:05 INFO    Waiting for balloon
+13:18:25 INFO    Trip: stump ai@0.65 made 2.4% of a bag of honey per minute (2.8%/min in the field)
+13:18:26 INFO    Resetting to hive
+13:18:37 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+13:18:38 INFO    Travelling: hive_to_cactus (cannon)
+13:18:44 INFO    At the cannon (try 1).
+13:18:53 INFO    Gathering in cactus (ai)
+13:18:55 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+13:18:55 INFO    Safe area for cactus this trip: x -30..2, z -30..30 studs.
+13:18:57 INFO    Off the field (grass round us, 1.0 s, walking a); stepping back.
+13:18:57 INFO    Safe area for cactus this trip: x -12..2, z -30..30 studs.
+13:19:03 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:06 INFO    Off the field (grass round us, 0.8 s, walking a); stepping back.
+13:19:06 INFO    Safe area for cactus this trip: x -12..2, z -30..30 studs.
+13:19:10 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:17 DEBUG   AI: honey token 6.9 studs away
+13:19:19 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:27 DEBUG   AI: honey token 4.8 studs away
+13:19:28 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:45 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:51 DEBUG   AI: honey token 12.5 studs away
+13:19:52 DEBUG   Drift: saturator out of sight (first seen: None)
+13:19:55 INFO    Off the field (grass round us, 0.9 s, walking a); stepping back.
+13:19:55 INFO    Safe area for cactus this trip: x -12..2, z -30..30 studs.
+13:19:58 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:08 INFO    Off the field (grass round us, 0.8 s, walking s); stepping back.
+13:20:08 INFO    Safe area for cactus this trip: x -12..2, z -2..30 studs.
+13:20:11 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:16 INFO    Off the field (pollen counter still, 2.3 s, walking s); stepping back.
+13:20:16 INFO    Safe area for cactus this trip: x -12..2, z -2..30 studs.
+13:20:19 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:22 DEBUG   AI: honey token 12.3 studs away
+13:20:24 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:24 INFO    Off the field (pollen counter still, 2.6 s, walking d+w); stepping back.
+13:20:24 INFO    Safe area for cactus this trip: x -12..2, z -2..12 studs.
+13:20:27 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:37 DEBUG   Drift: saturator out of sight (first seen: None)
+13:20:38 DEBUG   AI: honey token 9.3 studs away
+13:20:41 DEBUG   Drift: saturator out of sight (first seen: (-0.285, 0.335))
+13:21:24 DEBUG   Drift: saturator out of sight (first seen: None)
+13:21:26 DEBUG   Drift: saturator out of sight (first seen: None)
+13:21:26 INFO    Leaving cactus: time limit
+13:21:26 INFO    Travelling: cactus_to_hive
+13:22:30 WARNING Couldn't walk back to the hive from cactus; resetting (the pollen in the bag is lost).
+13:22:30 INFO    Resetting to hive
+13:22:42 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+13:22:42 INFO    Converting honey
+13:22:43 INFO    Waiting for balloon
+13:23:04 INFO    Trip: cactus ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+13:23:04 INFO    Resetting to hive
+13:23:16 INFO    Facing the hive (hive score 0.43 before turning, 0.08 after)
+13:23:16 INFO    Travelling: hive_to_pumpkin (cannon)
+13:23:24 INFO    At the cannon (try 1).
+13:23:34 INFO    Gathering in pumpkin (ai)
+13:24:00 DEBUG   AI: honey token 13.2 studs away
+13:24:02 DEBUG   Drift: target isn't getting closer ((0.07, -0.166) -> -0.055, -0.194); not the saturator, stopping
+13:24:03 DEBUG   AI: honey token 7.4 studs away
+13:24:04 DEBUG   Drift: target isn't getting closer ((0.246, 0.133) -> -0.325, 0.012); not the saturator, stopping
+13:24:11 DEBUG   AI: honey token 4.4 studs away
+13:24:13 DEBUG   Drift: target isn't getting closer ((-0.128, -0.191) -> 0.056, 0.156); not the saturator, stopping
+13:24:22 DEBUG   AI: honey token 8.1 studs away
+13:24:24 DEBUG   Drift: lined up (first seen at (-0.084, -0.214))
+13:24:25 DEBUG   Drift: lined up (first seen at (0.085, -0.107))
+13:24:52 INFO    Off the field (grass round us, 0.8 s, walking a); stepping back.
+13:24:52 INFO    Safe area for pumpkin this trip: x -2..30, z -30..30 studs.
+13:24:55 DEBUG   Drift: saturator out of sight (first seen: None)
+13:25:10 INFO    Off the field (pollen counter still, 2.3 s, walking a+s); stepping back.
+13:25:10 INFO    Safe area for pumpkin this trip: x -2..30, z -2..30 studs.
+13:25:14 DEBUG   Drift: saturator out of sight (first seen: None)
+13:25:30 DEBUG   Drift: lined up (first seen at (0.016, -0.034))
+13:25:34 DEBUG   AI: honey token 5.7 studs away
+13:25:35 DEBUG   Drift: lined up (first seen at (-0.009, -0.03))
+13:25:41 INFO    Off the field (pollen counter still, 2.4 s, walking a); stepping back.
+13:25:41 INFO    Safe area for pumpkin is now x -2..30, z -2..30 studs.
+13:25:43 DEBUG   Drift: lined up (first seen at (0.01, -0.03))
+13:25:57 DEBUG   AI: honey token 13.7 studs away
+13:25:58 DEBUG   Drift: lined up (first seen at (0.03, -0.016))
+13:26:03 INFO    Off the field (pollen counter still, 2.3 s, walking d); stepping back.
+13:26:03 INFO    Safe area for pumpkin is now x -2..12, z -2..30 studs.
+13:26:06 DEBUG   Drift: lined up (first seen at (0.04, -0.033))
+13:26:07 DEBUG   Drift: lined up (first seen at (0.014, -0.033))
+13:26:07 INFO    Lined up on the saturator before heading home.
+13:26:08 INFO    Leaving pumpkin: time limit
+13:26:08 INFO    Travelling: pumpkin_to_hive
+13:27:16 WARNING Couldn't walk back to the hive from pumpkin; resetting (the pollen in the bag is lost).
+13:27:16 INFO    Resetting to hive
+13:27:28 INFO    Facing the hive (hive score 0.33 before turning, 0.08 after)
+13:27:28 INFO    Converting honey
+13:27:30 INFO    Waiting for balloon
+13:27:50 INFO    Trip: pumpkin ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+13:27:51 INFO    Resetting to hive
+13:28:03 INFO    Facing the hive (hive score 0.42 before turning, 0.04 after)
+13:28:03 INFO    Travelling: hive_to_pine tree (cannon)
+13:28:10 INFO    At the cannon (try 1).
+13:28:21 INFO    Gathering in pine tree (ai)
+13:29:09 DEBUG   AI: honey token 9.7 studs away
+13:29:11 DEBUG   Drift: target isn't getting closer ((-0.233, 0.046) -> 0.102, 0.051); not the saturator, stopping
+13:29:13 DEBUG   Drift: saturator out of sight (first seen: None)
+13:29:57 DEBUG   AI: honey token 10.3 studs away
+13:29:58 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:00 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:01 DEBUG   AI: honey token 10.0 studs away
+13:30:03 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:14 DEBUG   AI: honey token 10.7 studs away
+13:30:16 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:17 DEBUG   AI: honey token 10.0 studs away
+13:30:18 DEBUG   Drift: lined up (first seen at (-0.038, -0.293))
+13:30:28 INFO    Off the field (grass round us, 0.9 s, walking a); stepping back.
+13:30:28 INFO    Safe area for pine tree is now x -2..50, z -50..50 studs.
+13:30:33 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:36 INFO    Off the field (grass round us, 0.8 s, walking w); stepping back.
+13:30:36 INFO    Safe area for pine tree is now x -2..50, z -50..2 studs.
+13:30:40 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:54 DEBUG   Drift: saturator out of sight (first seen: None)
+13:30:54 INFO    Leaving pine tree: time limit
+13:30:54 INFO    Travelling: pine tree_to_hive
+13:31:41 INFO    Converting honey
+13:31:50 INFO    Waiting for balloon
+13:32:11 INFO    Trip: pine tree ai@0.65 made 5.8% of a bag of honey per minute (6.5%/min in the field)
+13:32:11 INFO    Resetting to hive
+13:32:23 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+13:32:23 INFO    Travelling: hive_to_rose (cannon)
+13:32:30 INFO    At the cannon (try 1).
+13:32:38 INFO    Gathering in rose (ai)
+13:32:43 DEBUG   AI: honey token 8.5 studs away
+13:32:45 DEBUG   Drift: lined up (first seen at (0.126, 0.085))
+13:33:27 DEBUG   AI: honey token 3.6 studs away
+13:33:29 DEBUG   Drift: target isn't getting closer ((0.174, -0.123) -> -0.089, 0.269); not the saturator, stopping
+13:33:31 DEBUG   Drift: lined up (first seen at (-0.451, 0.346))
+13:33:40 DEBUG   AI: honey token 13.8 studs away
+13:33:42 DEBUG   Drift: target isn't getting closer ((0.088, -0.213) -> -0.298, -0.403); not the saturator, stopping
+13:33:47 DEBUG   AI: honey token 13.3 studs away
+13:33:49 DEBUG   Drift: lined up (first seen at (0.032, -0.133))
+13:33:55 DEBUG   AI: treat token 10.3 studs away
+13:33:56 DEBUG   Drift: target isn't getting closer ((-0.013, 0.128) -> -0.010, 0.123); not the saturator, stopping
+13:34:18 DEBUG   Drift: lined up (first seen at (0.148, -0.204))
+13:34:53 DEBUG   Drift: target isn't getting closer ((0.026, -0.232) -> 0.050, 0.214); not the saturator, stopping
+13:34:54 INFO    Leaving rose: backpack 95%
+13:34:54 INFO    Travelling: rose_to_hive
+13:35:26 INFO    Converting honey
+13:35:43 INFO    Waiting for balloon
+13:36:04 INFO    Trip: rose ai@0.65 made 24.5% of a bag of honey per minute (27.9%/min in the field)
+13:36:04 INFO    Resetting to hive
+13:36:16 INFO    Facing the hive (hive score 0.28 before turning, 0.05 after)
+13:36:16 INFO    Travelling: dispenser_wealth clock (cannon)
+13:36:24 INFO    At the cannon (try 1).
+13:36:36 INFO    Collecting wealth clock
+13:36:40 INFO    Resetting to hive
+13:36:52 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+13:36:52 INFO    Resetting to hive
+13:37:04 INFO    Facing the hive (hive score 0.27 before turning, 0.10 after)
+13:37:04 INFO    Travelling: hive_to_mountain top (cannon)
+13:37:12 INFO    At the cannon (try 1).
+13:37:18 INFO    Gathering in mountain top (ai)
+13:37:21 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+13:37:21 INFO    Safe area for mountain top this trip: x -46..2, z -46..46 studs.
+13:37:36 DEBUG   AI: honey token 6.5 studs away
+13:37:38 DEBUG   Drift: lined up (first seen at (-0.16, -0.079))
+13:37:49 DEBUG   AI: honey token 12.7 studs away
+13:37:51 DEBUG   Drift: lined up (first seen at (0.209, -0.198))
+13:37:51 DEBUG   AI: treat token 10.6 studs away
+13:37:52 DEBUG   Drift: lined up (first seen at (-0.073, 0.08))
+13:37:54 DEBUG   AI: treat token 12.0 studs away
+13:37:56 DEBUG   Drift: target isn't getting closer ((0.25, -0.006) -> -0.045, 0.076); not the saturator, stopping
+13:38:13 DEBUG   Drift: target isn't getting closer ((-0.409, 0.269) -> 0.081, -0.119); not the saturator, stopping
+13:38:38 DEBUG   AI: honey token 8.9 studs away
+13:38:39 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:09 INFO    Off the field (grass round us, 0.8 s, walking d); stepping back.
+13:39:09 INFO    Safe area for mountain top this trip: x -46..2, z -46..46 studs.
+13:39:12 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:17 INFO    Off the field (grass round us, 0.9 s, walking w); stepping back.
+13:39:17 INFO    Safe area for mountain top this trip: x -46..2, z -46..17 studs.
+13:39:20 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:25 INFO    Off the field (grass round us, 0.8 s, walking a); stepping back.
+13:39:25 INFO    Safe area for mountain top this trip: x -12..2, z -46..17 studs.
+13:39:28 DEBUG   Drift: lined up (first seen at (0.018, -0.028))
+13:39:30 DEBUG   AI: treat token 11.3 studs away
+13:39:31 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:33 DEBUG   Drift: lined up (first seen at (-0.084, -0.108))
+13:39:38 INFO    Off the field (pollen counter still, 2.2 s, walking s); stepping back.
+13:39:38 INFO    Safe area for mountain top is now x -12..2, z -2..17 studs.
+13:39:42 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:44 DEBUG   AI: honey token 5.3 studs away
+13:39:46 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:46 DEBUG   AI: treat token 5.8 studs away
+13:39:48 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:52 DEBUG   Drift: saturator out of sight (first seen: None)
+13:39:53 INFO    Leaving mountain top: time limit
+13:39:53 INFO    Travelling: mountain top_to_hive
+13:41:04 WARNING Couldn't walk back to the hive from mountain top; resetting (the pollen in the bag is lost).
+13:41:04 INFO    Resetting to hive
+13:41:16 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+13:41:16 INFO    Converting honey
+13:41:17 INFO    Waiting for balloon
+13:41:38 INFO    Trip: mountain top ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+13:41:38 INFO    Resetting to hive
+13:41:50 INFO    Facing the hive (hive score 0.28 before turning, 0.03 after)
+13:41:50 INFO    Travelling: hive_to_pepper
+13:42:21 INFO    Gathering in pepper (ai)
+13:42:33 DEBUG   AI: honey token 11.4 studs away
+13:42:35 DEBUG   Drift: lined up (first seen at (0.385, -0.001))
+13:42:45 DEBUG   AI: honey token 13.3 studs away
+13:42:47 DEBUG   Drift: target isn't getting closer ((-0.26, 0.23) -> 0.100, 0.061); not the saturator, stopping
+13:42:49 DEBUG   AI: honey token 9.6 studs away
+13:42:52 DEBUG   Drift: target isn't getting closer ((-0.017, 0.302) -> -0.001, -0.067); not the saturator, stopping
+13:43:01 DEBUG   AI: treat token 10.3 studs away
+13:43:03 DEBUG   Drift: lined up (first seen at (0.011, -0.072))
+13:43:34 DEBUG   Drift: lined up (first seen at (-0.126, -0.032))
+13:43:34 DEBUG   AI: treat token 3.9 studs away
+13:43:34 DEBUG   Drift: lined up (first seen at (0.024, -0.013))
+13:43:46 DEBUG   Drift: saturator out of sight (first seen: None)
+13:43:48 INFO    Leaving pepper: convert rule (85%, 2 min)
+13:43:48 INFO    Travelling: pepper_to_hive
+13:44:23 INFO    Converting honey
+13:44:38 INFO    Waiting for balloon
+13:44:58 INFO    Trip: pepper ai@0.65 made 25.5% of a bag of honey per minute (32.7%/min in the field)
+13:44:58 INFO    Resetting to hive
+13:45:10 INFO    Facing the hive (hive score 0.27 before turning, 0.04 after)
+13:45:10 INFO    Travelling: hive_to_coconut
+13:45:31 INFO    Gathering in coconut (ai)
+13:45:36 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:45:36 INFO    Safe area for coconut this trip: x -2..42, z -42..42 studs.
+13:45:37 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:45:37 INFO    Safe area for coconut this trip: x -2..42, z -42..42 studs.
+13:46:13 DEBUG   AI: honey token 13.2 studs away
+13:46:15 DEBUG   Drift: lined up (first seen at (0.263, -0.147))
+13:46:16 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:46:16 INFO    Safe area for coconut is now x -2..42, z -42..42 studs.
+13:46:31 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+13:46:31 INFO    Safe area for coconut is now x -2..12, z -42..42 studs.
+13:46:41 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+13:46:41 INFO    Safe area for coconut this trip: x -2..12, z -42..42 studs.
+13:46:52 DEBUG   Drift: target isn't getting closer ((-0.143, -0.221) -> 0.019, 0.095); not the saturator, stopping
+13:47:19 DEBUG   Drift: lined up (first seen at (-0.41, 0.291))
+13:47:19 INFO    Lined up on the saturator before heading home.
+13:47:20 INFO    Leaving coconut: backpack 100%
+13:47:20 INFO    Travelling: coconut_to_hive
+13:47:44 INFO    Converting honey
+13:48:03 INFO    Waiting for balloon
+13:48:23 INFO    Trip: coconut ai@0.65 made 29.3% of a bag of honey per minute (34.9%/min in the field)
+13:48:23 INFO    Resetting to hive
+13:48:35 INFO    Facing the hive (hive score 0.28 before turning, 0.04 after)
+13:48:36 INFO    Travelling: hive_to_sunflower
+13:48:48 INFO    Gathering in sunflower (ai)
+13:48:53 DEBUG   Drift: saturator out of sight (first seen: None)
+13:48:54 INFO    Leaving sunflower: convert rule (90%, 0 min)
+13:48:54 INFO    Travelling: sunflower_to_hive
+13:49:16 INFO    Converting honey
+13:49:17 INFO    Waiting for balloon
+13:49:38 INFO    Trip: sunflower ai@0.65 made 72.9% of a bag of honey per minute (111.6%/min in the field)
+13:49:38 INFO    Resetting to hive
+13:49:50 INFO    Facing the hive (hive score 0.28 before turning, 0.05 after)
+13:49:50 INFO    Travelling: hive_to_dandelion
+13:50:07 INFO    Gathering in dandelion (ai)
+13:50:33 DEBUG   AI: honey token 5.5 studs away
+13:50:34 DEBUG   Drift: lined up (first seen at (0.108, -0.006))
+13:50:58 DEBUG   AI: treat token 13.7 studs away
+13:51:00 DEBUG   Drift: lined up (first seen at (-0.26, 0.146))
+13:51:01 DEBUG   Drift: lined up (first seen at (0.041, 0.093))
+13:51:03 DEBUG   AI: treat token 8.7 studs away
+13:51:07 DEBUG   Drift: target isn't getting closer ((0.216, 0.332) -> 0.096, 0.149); not the saturator, stopping
+13:51:11 DEBUG   AI: honey token 2.7 studs away
+13:51:14 DEBUG   Drift: target isn't getting closer ((0.21, 0.148) -> -0.103, 0.024); not the saturator, stopping
+13:51:55 DEBUG   Drift: target isn't getting closer ((-0.186, -0.296) -> -0.140, -0.253); not the saturator, stopping
+13:51:56 DEBUG   AI: treat token 6.2 studs away
+13:51:57 DEBUG   Drift: lined up (first seen at (-0.246, -0.228))
+13:51:58 DEBUG   AI: honey token 10.5 studs away
+13:52:00 DEBUG   Drift: target isn't getting closer ((0.147, 0.25) -> 0.229, 0.327); not the saturator, stopping
+13:52:04 DEBUG   AI: honey token 9.3 studs away
+13:52:05 DEBUG   Drift: target isn't getting closer ((0.104, 0.24) -> 0.101, 0.245); not the saturator, stopping
+13:52:12 DEBUG   AI: honey token 7.2 studs away
+13:52:13 DEBUG   Drift: lined up (first seen at (0.158, 0.201))
+13:52:40 DEBUG   Drift: lined up (first seen at (0.117, -0.172))
+13:52:40 INFO    Lined up on the saturator before heading home.
+13:52:40 INFO    Leaving dandelion: time limit
+13:52:40 INFO    Travelling: dandelion_to_hive
+13:53:05 INFO    Converting honey
+13:53:07 INFO    Waiting for balloon
+13:53:28 INFO    Trip: dandelion ai@0.65 made 2.6% of a bag of honey per minute (3.0%/min in the field)
+13:53:28 INFO    Resetting to hive
+13:53:40 INFO    Facing the hive (hive score 0.43 before turning, 0.04 after)
+13:53:40 INFO    Travelling: hive_to_mushroom
+13:53:59 INFO    Gathering in mushroom (ai)
+13:54:05 DEBUG   Drift: lined up (first seen at (-0.133, -0.195))
+13:54:05 INFO    Lined up on the saturator before heading home.
+13:54:05 INFO    Leaving mushroom: backpack 95%
+13:54:05 INFO    Travelling: mushroom_to_hive
+13:54:32 INFO    Converting honey
+13:54:34 INFO    Waiting for balloon
+13:54:54 INFO    Trip: mushroom ai@0.65 made 17.4% of a bag of honey per minute (27.4%/min in the field)
+13:54:54 INFO    Resetting to hive
+13:55:06 INFO    Facing the hive (hive score 0.44 before turning, 0.03 after)
+13:55:06 INFO    Travelling: hive_to_blue flower
+13:55:34 WARNING Didn't reach blue flower (pollen counter not moving); trying again.
+13:55:34 INFO    Resetting to hive
+13:55:45 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+13:55:46 INFO    Resetting to hive
+13:55:58 INFO    Facing the hive (hive score 0.46 before turning, 0.05 after)
+13:55:58 INFO    Travelling: hive_to_blue flower
+13:56:22 INFO    Gathering in blue flower (ai)
+13:56:34 DEBUG   Drift: saturator out of sight (first seen: None)
+13:56:35 INFO    Leaving blue flower: convert rule (80%, 2 min)
+13:56:35 INFO    Travelling: blue flower_to_hive
+13:57:18 INFO    Trip: blue flower ai@0.65 made 87.8% of a bag of honey per minute (87.8%/min in the field)
+13:57:18 INFO    Stopped by user
+stopped after 4501 s

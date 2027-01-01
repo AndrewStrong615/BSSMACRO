@@ -1,0 +1,174 @@
+10:27:38 INFO    Stops on 88505f5: vic hop
+10:27:47 INFO    Resetting to hive
+10:28:07 INFO    Facing the hive (hive score 0.37 before turning, 0.03 after)
+10:28:44 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:28:44 INFO    Looking for a free hive
+10:28:50 INFO    Resetting to hive
+10:29:10 INFO    Facing the hive (hive score 0.37 before turning, 0.03 after)
+10:29:47 INFO    Claimed hive 4. Set reconnect.hive_slot to 4 in your preset to keep it.
+10:29:47 INFO    Resetting to hive
+10:30:12 INFO    Facing the hive (hive score 0.36 before turning, 0.05 after)
+10:30:17 DEBUG   Running <VicHopTask vic hop>
+10:30:18 INFO    Server 0: it's day.
+10:30:18 INFO    Joining another server
+10:30:22 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:30:52 WARNING Roblox did not open
+10:30:52 INFO    Joining another server
+10:31:00 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:31:30 WARNING Roblox did not open
+10:31:30 INFO    Joining another server
+10:31:40 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:32:10 WARNING Roblox did not open
+10:32:10 INFO    Joining another server
+10:32:15 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:32:31 INFO    Roblox is open after 21 s.
+10:32:39 INFO    In the game after 29 s.
+10:32:42 INFO    Server 4: it's night.
+10:32:42 INFO    Resetting to hive
+10:32:53 INFO    Facing the hive (hive score 0.42 before turning, 0.00 after)
+10:32:57 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:32:57 INFO    Looking for a free hive
+10:33:00 INFO    Resetting to hive
+10:33:12 INFO    Facing the hive (hive score 0.42 before turning, 0.00 after)
+10:33:27 INFO    Claimed hive 2. Set reconnect.hive_slot to 2 in your preset to keep it.
+10:33:27 INFO    Resetting to hive
+10:33:39 INFO    Facing the hive (hive score 0.22 before turning, 0.04 after)
+10:33:40 INFO    Still at our hive since the last reset.
+10:33:42 INFO    Travelling: hive_to_mountain top (cannon)
+10:33:42 DEBUG   Speed buffs: haste 1, walking x1.10
+10:33:46 INFO    At the cannon (try 1).
+10:33:51 INFO    Searching for the Vicious Bee in mountain top
+10:34:03 DEBUG   Speed buffs: haste 0, walking x1.00
+10:34:17 INFO    Resetting to hive
+10:34:28 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+10:34:32 INFO    Travelling: hive_to_rose (cannon)
+10:34:36 INFO    At the cannon (try 1).
+10:34:43 INFO    Searching for the Vicious Bee in rose
+10:34:44 INFO    A health bar in rose, but nothing in the chat.
+10:34:44 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\bar_without_chat_rose.png for diagnosis.
+10:34:55 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+10:34:56 DEBUG   Speed buffs: haste 2 + coconut haste, walking x1.61
+10:34:59 DEBUG   Speed buffs: haste 2, walking x1.20
+10:35:03 INFO    Resetting to hive
+10:35:15 INFO    Facing the hive (hive score 0.18 before turning, 0.09 after)
+10:35:19 INFO    Travelling: hive_to_cactus (cannon)
+10:35:19 DEBUG   Speed buffs: haste 0, walking x1.00
+10:35:23 INFO    At the cannon (try 1).
+10:35:29 INFO    Searching for the Vicious Bee in cactus
+10:35:30 INFO    A health bar in cactus, but nothing in the chat.
+10:35:30 INFO    Fighting the Vicious Bee in cactus
+10:35:30 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\bar_without_chat_cactus.png for diagnosis.
+10:35:33 ERROR   Task failed
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-vichop\bssmacro\engine.py", line 166, in _run
+    task = sched.step()
+  File "<home>\BSSMACRO-vichop\bssmacro\scheduler.py", line 112, in step
+    task.run(self.game)
+    ~~~~~~~~^^^^^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 134, in run
+    came = self.hunt(game)
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 202, in hunt
+    came = self.search(game, name, area)
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 238, in search
+    return self.fight(game, name) if self._found else "dead"
+           ~~~~~~~~~~^^^^^^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 256, in fight
+    if fight.look(frame) == "died":
+       ~~~~~~~~~~^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\bosses.py", line 73, in look
+    or not (self.hurt or self.planters and not mobs.is_mobs(frame, b))]
+                                               ~~~~~~~~~~~~^^^^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\core\mobs.py", line 90, in is_mobs
+    match = cv2.matchTemplate(words, pictures.load("bar_hp")[0][..., 0], cv2.TM_CCOEFF_NORMED)
+cv2.error: OpenCV(5.1.0) D:\a\opencv-python\opencv-python\opencv\modules\imgproc\src\templmatch.cpp:1022: error: (-215:Assertion failed) _img.size().height <= _templ.size().height && _img.size().width <= _templ.size().width in function 'matchTemplate'
+
+10:35:34 INFO    Resetting to hive
+10:35:49 INFO    Facing the hive (hive score 0.19 before turning, 0.09 after)
+10:35:54 DEBUG   Running <VicHopTask vic hop>
+10:35:54 INFO    Server 0: it's day.
+10:35:54 INFO    Joining another server
+10:35:59 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:36:15 INFO    Roblox is open after 21 s.
+10:36:55 WARNING The game hadn't loaded after 60 s.
+10:36:55 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\not_loaded.png for diagnosis.
+10:36:55 INFO    Joining another server
+10:37:02 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:37:12 INFO    Roblox is open after 16 s.
+10:37:24 INFO    In the game after 29 s.
+10:37:27 INFO    Server 2: it's day.
+10:37:27 INFO    Joining another server
+10:37:33 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:37:45 INFO    Roblox is open after 19 s.
+10:37:54 INFO    In the game after 28 s.
+10:37:57 INFO    Server 3: it's night.
+10:37:57 INFO    Resetting to hive
+10:38:09 INFO    Facing the hive (hive score 0.43 before turning, 0.00 after)
+10:38:12 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:38:12 INFO    Looking for a free hive
+10:38:15 INFO    Resetting to hive
+10:38:27 INFO    Facing the hive (hive score 0.43 before turning, 0.00 after)
+10:38:39 INFO    Claimed hive 4. Set reconnect.hive_slot to 4 in your preset to keep it.
+10:38:39 INFO    Resetting to hive
+10:38:51 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+10:38:53 INFO    Still at our hive since the last reset.
+10:38:55 INFO    Travelling: hive_to_mountain top (cannon)
+10:39:01 INFO    At the cannon (try 1).
+10:39:06 INFO    Searching for the Vicious Bee in mountain top
+10:39:34 INFO    Resetting to hive
+10:39:46 INFO    Facing the hive (hive score 0.18 before turning, 0.01 after)
+10:39:49 INFO    Travelling: hive_to_rose (cannon)
+10:39:56 INFO    At the cannon (try 1).
+10:40:03 INFO    Searching for the Vicious Bee in rose
+10:40:24 DEBUG   Speed buffs: haste 1, walking x1.10
+10:40:28 INFO    Resetting to hive
+10:40:39 INFO    Facing the hive (hive score 0.18 before turning, 0.04 after)
+10:40:43 INFO    Travelling: hive_to_cactus (cannon)
+10:40:43 DEBUG   Speed buffs: haste 2, walking x1.20
+10:40:45 DEBUG   Speed buffs: haste 0, walking x1.00
+10:40:45 DEBUG   Speed buffs: haste 2, walking x1.20
+10:40:47 INFO    Speed changed during a 3.9 s leg (x1.20 to x1.20); held 3.3 s.
+10:40:48 INFO    At the cannon (try 1).
+10:40:55 INFO    Searching for the Vicious Bee in cactus
+10:40:56 INFO    A health bar in cactus, but nothing in the chat.
+10:40:56 INFO    Fighting the Vicious Bee in cactus
+10:40:56 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\bar_without_chat_cactus.png for diagnosis.
+10:40:58 DEBUG   Speed buffs: haste 0, walking x1.00
+10:41:02 DEBUG   Speed buffs: haste 2, walking x1.20
+10:41:19 DEBUG   Speed buffs: haste 3, walking x1.30
+10:41:29 INFO    Vicious Bee: killed.
+10:41:30 INFO    Joining another server
+10:41:35 INFO    Launching roblox://experiences/start?placeId=1537690962&gameInstanceId=<id>
+10:41:45 INFO    Roblox is open after 15 s.
+10:41:59 DEBUG   mss failed (Region has zero or negative size: {'left': -32000, 'top': -32000, 'width': 0, 'height': 0}), falling back to PIL
+10:41:59 ERROR   Task failed
+Traceback (most recent call last):
+  File "<home>\BSSMACRO-vichop\bssmacro\engine.py", line 166, in _run
+    task = sched.step()
+  File "<home>\BSSMACRO-vichop\bssmacro\scheduler.py", line 112, in step
+    task.run(self.game)
+    ~~~~~~~~^^^^^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 122, in run
+    if not self.hop(game):
+           ~~~~~~~~^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\tasks\vichop.py", line 168, in hop
+    return game.join_server(server, game.cfg.vichop.hop_timeout_seconds)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\game.py", line 1094, in join_server
+    frame = self.grab()
+  File "<home>\BSSMACRO-vichop\bssmacro\game.py", line 159, in grab
+    return self.screen.grab()
+           ~~~~~~~~~~~~~~~~^^
+  File "<home>\BSSMACRO-vichop\bssmacro\proving\rounds.py", line 114, in grab_and_keep
+    self.offer(frame)
+    ~~~~~~~~~~^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\proving\rounds.py", line 309, in offer
+    super().offer(frame)
+    ~~~~~~~~~~~~~^^^^^^^
+  File "<home>\BSSMACRO-vichop\bssmacro\proving\rounds.py", line 126, in offer
+    ok, jpg = cv2.imencode(".jpg", frame[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
+              ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+cv2.error: OpenCV(5.1.0) D:\a\opencv-python\opencv-python\opencv\modules\imgcodecs\src\loadsave.cpp:1649: error: (-215:Assertion failed) !_img.empty() in function 'imencodeWithMetadata'
+
+10:41:59 DEBUG   mss failed (Region has zero or negative size: {'left': -32000, 'top': -32000, 'width': 0, 'height': 0}), falling back to PIL
+10:41:59 INFO    Resetting to hive
+exit 127

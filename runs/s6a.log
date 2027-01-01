@@ -1,0 +1,256 @@
+17:37:25 INFO    Live view: http://localhost:8765/
+17:37:27 INFO    Resetting to hive
+17:37:39 INFO    Facing the hive (hive score 0.29 before turning, 0.05 after)
+17:37:40 INFO    Already have a hive.
+17:37:40 INFO    Resetting to hive
+17:37:52 INFO    Facing the hive (hive score 0.29 before turning, 0.09 after)
+17:37:52 INFO    Resetting to hive
+17:38:04 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+17:38:04 INFO    Travelling: hive_to_clover (cannon)
+17:38:12 INFO    At the cannon (try 1).
+17:38:21 INFO    Gathering in clover (ai)
+17:38:24 DEBUG   Edge ahead walking w; turning back.
+17:38:24 INFO    Safe area for clover this trip: x -46..2, z -46..2 studs.
+17:38:25 INFO    Off the field (grass round us, 0.8 s, walking d); stepping back.
+17:38:25 INFO    Safe area for clover this trip: x -46..2, z -46..2 studs.
+17:38:29 DEBUG   Drift: lined up (first seen at (0.025, -0.026))
+17:38:34 INFO    Off the field (grass round us, 0.7 s, walking s); stepping back.
+17:38:34 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:38:36 DEBUG   Drift: lined up (first seen at (0.02, -0.03))
+17:39:08 DEBUG   Drift: lined up (first seen at (0.015, -0.039))
+17:39:54 DEBUG   Drift: saturator out of sight (first seen: None)
+17:40:14 INFO    Off the field (pollen counter still, 2.3 s, walking d); stepping back.
+17:40:14 INFO    Safe area for clover this trip: x -46..2, z -12..2 studs.
+17:40:16 DEBUG   Drift: lined up (first seen at (0.032, -0.034))
+17:40:23 INFO    Off the field (grass round us, 1.4 s, walking s); stepping back.
+17:40:23 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:40:26 DEBUG   Drift: lined up (first seen at (0.029, -0.031))
+17:40:31 INFO    Off the field (pollen counter still, 3.2 s, walking d); stepping back.
+17:40:31 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:40:33 DEBUG   Drift: lined up (first seen at (0.025, -0.035))
+17:40:39 DEBUG   Drift: lined up (first seen at (0.025, -0.055))
+17:40:39 INFO    Off the field (pollen counter still, 2.4 s, walking s); stepping back.
+17:40:39 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:40:41 DEBUG   Drift: lined up (first seen at (0.023, -0.032))
+17:40:46 INFO    Blocked walking w (the ground stopped moving); backing off the wall.
+17:40:46 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:40:54 INFO    Off the field (grass round us, 1.4 s, walking s); stepping back.
+17:40:54 INFO    Safe area for clover is now x -46..2, z -12..2 studs.
+17:40:59 DEBUG   Drift: saturator out of sight (first seen: None)
+17:41:06 INFO    Off the field (pollen counter still, 3.7 s, walking a); stepping back.
+17:41:06 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+17:41:10 DEBUG   Drift: saturator out of sight (first seen: (0.163, -0.267))
+17:41:14 DEBUG   Edge ahead walking a; turning back.
+17:41:14 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+17:41:18 INFO    Off the field (pollen counter still, 2.8 s, walking s); stepping back.
+17:41:18 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+17:41:21 DEBUG   Drift: saturator out of sight (first seen: None)
+17:41:23 DEBUG   Drift: lined up (first seen at (0.021, -0.032))
+17:41:23 INFO    Lined up on the saturator before heading home.
+17:41:23 INFO    Leaving clover: time limit
+17:41:23 INFO    Travelling: clover_to_hive
+17:42:18 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+17:42:18 INFO    Resetting to hive
+17:42:30 INFO    Facing the hive (hive score 0.29 before turning, 0.02 after)
+17:42:30 INFO    Converting honey
+17:42:32 INFO    Waiting for balloon
+17:42:53 INFO    Trip: clover ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+17:42:53 INFO    Resetting to hive
+17:43:05 INFO    Facing the hive (hive score 0.29 before turning, 0.05 after)
+17:43:06 INFO    Travelling: hive_to_stump (cannon)
+17:43:12 INFO    At the cannon (try 1).
+17:43:23 INFO    Gathering in stump (ai)
+17:43:34 INFO    Blocked walking w (the ground stopped moving); backing off the wall.
+17:43:34 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:43:39 INFO    Blocked walking d (the ground stopped moving); backing off the wall.
+17:43:39 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:44:11 DEBUG   Drift: target isn't getting closer ((-0.022, -0.176) -> 0.113, 0.161); not the saturator, stopping
+17:44:13 INFO    Blocked walking w (the ground stopped moving); backing off the wall.
+17:44:13 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:44:34 INFO    Off the field (grass round us, 2.1 s, walking w); stepping back.
+17:44:34 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:44:38 DEBUG   Drift: target isn't getting closer ((0.029, -0.242) -> -0.000, 0.240); not the saturator, stopping
+17:44:49 DEBUG   Edge ahead walking d; turning back.
+17:44:49 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:44:50 INFO    Off the field (grass round us, 1.0 s, walking w); stepping back.
+17:44:50 INFO    Safe area for stump this trip: x -12..2, z -46..2 studs.
+17:44:52 DEBUG   Drift: target isn't getting closer ((-0.089, -0.189) -> -0.086, -0.197); not the saturator, stopping
+17:44:58 DEBUG   Drift: saturator out of sight (first seen: None)
+17:45:42 DEBUG   Drift: lined up (first seen at (0.031, 0.006))
+17:46:06 INFO    Blocked walking s (the ground stopped moving); backing off the wall.
+17:46:06 INFO    Safe area for stump this trip: x -12..2, z -12..2 studs.
+17:46:28 DEBUG   Drift: target isn't getting closer ((0.273, -0.043) -> 0.027, -0.125); not the saturator, stopping
+17:46:28 INFO    Leaving stump: time limit
+17:46:28 INFO    Travelling: stump_to_hive
+17:47:02 INFO    Converting honey
+17:47:08 INFO    Waiting for balloon
+17:47:28 INFO    Trip: stump ai@0.65 made 6.5% of a bag of honey per minute (7.4%/min in the field)
+17:47:29 INFO    Resetting to hive
+17:47:40 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+17:47:41 INFO    Travelling: hive_to_cactus (cannon)
+17:47:49 INFO    At the cannon (try 1).
+17:47:57 INFO    Gathering in cactus (ai)
+17:47:58 INFO    Off the field (grass round us, 0.5 s, walking w); stepping back.
+17:47:58 INFO    Safe area for cactus this trip: x -30..30, z -30..2 studs.
+17:48:00 DEBUG   Drift: lined up (first seen at (0.001, 0.03))
+17:48:43 DEBUG   Drift: lined up (first seen at (0.018, -0.024))
+17:48:59 DEBUG   Drift: lined up (first seen at (-0.121, -0.138))
+17:48:59 INFO    Lined up on the saturator before heading home.
+17:49:00 INFO    Leaving cactus: backpack 95%
+17:49:00 INFO    Travelling: cactus_to_hive
+17:49:40 INFO    Converting honey
+17:49:41 INFO    Waiting for balloon
+17:50:01 INFO    Trip: cactus ai@0.65 made 9.8% of a bag of honey per minute (12.1%/min in the field)
+17:50:02 INFO    Resetting to hive
+17:50:14 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+17:50:14 INFO    Travelling: hive_to_pine tree (cannon)
+17:50:21 INFO    At the cannon (try 1).
+17:50:32 INFO    Gathering in pine tree (ai)
+17:50:38 DEBUG   Edge ahead walking d; turning back.
+17:50:38 INFO    Safe area for pine tree this trip: x -2..24, z -50..2 studs.
+17:50:39 INFO    Off the field (grass round us, 0.5 s, walking a); stepping back.
+17:50:39 INFO    Safe area for pine tree this trip: x -2..24, z -50..2 studs.
+17:50:43 DEBUG   Drift: saturator out of sight (first seen: None)
+17:50:46 DEBUG   Edge ahead walking a; turning back.
+17:50:46 INFO    Safe area for pine tree this trip: x -2..24, z -50..2 studs.
+17:50:46 DEBUG   Edge ahead walking a; turning back.
+17:50:46 INFO    Safe area for pine tree this trip: x -2..24, z -50..2 studs.
+17:50:47 INFO    Off the field (grass round us, 0.6 s, walking s); stepping back.
+17:50:47 INFO    Safe area for pine tree this trip: x -2..24, z -19..2 studs.
+17:50:51 DEBUG   Drift: saturator out of sight (first seen: None)
+17:50:54 DEBUG   Edge ahead walking s; turning back.
+17:50:54 INFO    Safe area for pine tree this trip: x -2..24, z -12..2 studs.
+17:50:55 DEBUG   Edge ahead walking d+s; turning back.
+17:50:55 INFO    Safe area for pine tree this trip: x -2..12, z -12..2 studs.
+17:50:56 DEBUG   Edge ahead walking s; turning back.
+17:50:56 INFO    Safe area for pine tree this trip: x -2..12, z -12..2 studs.
+17:50:57 INFO    Off the field (grass round us, 0.5 s, walking a+w); stepping back.
+17:50:57 INFO    Safe area for pine tree this trip: x -2..12, z -12..2 studs.
+17:51:00 DEBUG   Drift: saturator out of sight (first seen: None)
+17:51:19 DEBUG   Drift: saturator out of sight (first seen: None)
+17:52:04 DEBUG   Drift: saturator out of sight (first seen: None)
+17:52:49 DEBUG   Drift: saturator out of sight (first seen: (-0.125, 0.262))
+17:53:35 DEBUG   Drift: saturator out of sight (first seen: None)
+17:53:37 DEBUG   Drift: saturator out of sight (first seen: None)
+17:53:37 INFO    Leaving pine tree: time limit
+17:53:37 INFO    Travelling: pine tree_to_hive
+17:54:52 WARNING Couldn't walk back to the hive from pine tree; resetting (the pollen in the bag is lost).
+17:54:52 INFO    Resetting to hive
+17:55:04 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+17:55:04 INFO    Converting honey
+17:55:06 INFO    Waiting for balloon
+17:55:26 INFO    Trip: pine tree ai@0.65 made 12.9% of a bag of honey per minute (14.3%/min in the field)
+17:55:26 INFO    Resetting to hive
+17:55:38 INFO    Facing the hive (hive score 0.28 before turning, 0.10 after)
+17:55:38 INFO    Travelling: hive_to_rose (cannon)
+17:55:46 INFO    At the cannon (try 1).
+17:55:54 INFO    Gathering in rose (ai)
+17:55:56 DEBUG   Edge ahead walking d; turning back.
+17:55:56 INFO    Safe area for rose this trip: x -2..12, z -38..38 studs.
+17:55:59 DEBUG   Edge ahead walking s; turning back.
+17:55:59 INFO    Safe area for rose this trip: x -2..12, z -2..38 studs.
+17:56:30 INFO    Off the field (grass round us, 1.4 s, walking s); stepping back.
+17:56:30 INFO    Safe area for rose this trip: x -2..12, z -2..38 studs.
+17:56:33 DEBUG   Drift: saturator out of sight (first seen: None)
+17:56:41 INFO    Off the field (pollen counter still, 2.4 s, walking a); stepping back.
+17:56:41 INFO    Safe area for rose this trip: x -2..12, z -2..38 studs.
+17:56:44 DEBUG   Drift: saturator out of sight (first seen: None)
+17:56:49 DEBUG   Drift: saturator out of sight (first seen: None)
+17:56:52 INFO    Off the field (pollen counter still, 2.1 s, walking w); stepping back.
+17:56:52 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:56:55 DEBUG   Drift: saturator out of sight (first seen: None)
+17:57:00 DEBUG   Edge ahead walking s; turning back.
+17:57:00 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:57:08 INFO    Off the field (pollen counter still, 3.0 s, walking d); stepping back.
+17:57:08 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:57:10 DEBUG   Drift: target isn't getting closer ((-0.029, -0.091) -> -0.041, 0.076); not the saturator, stopping
+17:57:34 DEBUG   Drift: target isn't getting closer ((0.193, 0.303) -> -0.216, 0.043); not the saturator, stopping
+17:57:53 DEBUG   Edge ahead walking s; turning back.
+17:57:53 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:58:20 DEBUG   Drift: saturator out of sight (first seen: None)
+17:58:37 DEBUG   Edge ahead walking s; turning back.
+17:58:37 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:58:44 DEBUG   Edge ahead walking d; turning back.
+17:58:44 INFO    Safe area for rose this trip: x -2..12, z -2..12 studs.
+17:58:57 DEBUG   Drift: target isn't getting closer ((-0.178, -0.312) -> 0.049, 0.193); not the saturator, stopping
+17:58:57 INFO    Leaving rose: time limit
+17:58:57 INFO    Travelling: rose_to_hive
+17:59:30 INFO    Converting honey
+17:59:32 INFO    Waiting for balloon
+17:59:53 INFO    Trip: rose ai@0.65 made 4.5% of a bag of honey per minute (5.0%/min in the field)
+17:59:53 INFO    Resetting to hive
+18:00:05 INFO    Facing the hive (hive score 0.27 before turning, 0.00 after)
+18:00:06 INFO    Travelling: hive_to_mountain top (cannon)
+18:00:14 INFO    At the cannon (try 1).
+18:00:20 INFO    Gathering in mountain top (ai)
+18:01:07 DEBUG   Drift: target isn't getting closer ((0.149, 0.066) -> -0.076, -0.106); not the saturator, stopping
+18:01:10 INFO    Blocked walking w (the ground stopped moving); backing off the wall.
+18:01:10 INFO    Safe area for mountain top this trip: x -12..2, z -2..12 studs.
+18:01:51 DEBUG   Drift: lined up (first seen at (0.02, -0.033))
+18:02:06 DEBUG   Edge ahead walking s; turning back.
+18:02:06 INFO    Safe area for mountain top is now x -12..2, z -2..12 studs.
+18:02:12 INFO    Off the field (pollen counter still, 2.8 s, walking s); stepping back.
+18:02:12 INFO    Safe area for mountain top this trip: x -12..2, z -2..12 studs.
+18:02:16 DEBUG   Drift: saturator out of sight (first seen: None)
+18:02:21 INFO    Off the field (pollen counter still, 2.1 s, walking s); stepping back.
+18:02:21 INFO    Safe area for mountain top this trip: x -12..2, z -2..12 studs.
+18:02:23 DEBUG   Drift: saturator out of sight (first seen: None)
+18:02:29 INFO    Off the field (pollen counter still, 2.4 s, walking s); stepping back.
+18:02:29 INFO    Safe area for mountain top this trip: x -12..2, z -2..12 studs.
+18:02:32 DEBUG   Drift: saturator out of sight (first seen: None)
+18:02:36 DEBUG   Drift: lined up (first seen at (0.015, -0.03))
+18:02:43 INFO    Off the field (pollen counter still, 2.6 s, walking a); stepping back.
+18:02:43 INFO    Safe area for mountain top is now x -12..2, z -2..12 studs.
+18:02:45 DEBUG   Drift: lined up (first seen at (0.011, -0.033))
+18:02:48 DEBUG   Drift: lined up (first seen at (0.026, -0.034))
+18:02:48 INFO    Lined up on the saturator before heading home.
+18:02:48 INFO    Leaving mountain top: walked off the field
+18:02:48 INFO    Trip: mountain top ai@0.65 made 0.0% of a bag of honey per minute (0.0%/min in the field)
+18:02:48 INFO    Resetting to hive
+18:03:00 INFO    Facing the hive (hive score 0.29 before turning, 0.06 after)
+18:03:01 INFO    Resetting to hive
+18:03:12 INFO    Facing the hive (hive score 0.09 before turning, 0.10 after)
+18:03:13 INFO    Travelling: hive_to_clover (cannon)
+18:03:28 INFO    Didn't reach the cannon (try 1 of 3).
+18:03:28 INFO    Resetting to hive
+18:03:41 INFO    Facing the hive (hive score 0.29 before turning, 0.04 after)
+18:03:49 INFO    At the cannon (try 2).
+18:03:58 INFO    Gathering in clover (ai)
+18:03:59 DEBUG   Edge ahead walking a; turning back.
+18:03:59 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:04:00 INFO    Off the field (grass round us, 0.6 s, walking s); stepping back.
+18:04:00 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:04:05 DEBUG   Drift: saturator out of sight (first seen: None)
+18:04:09 INFO    Off the field (grass round us, 1.3 s, walking a+s); stepping back.
+18:04:09 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:04:13 DEBUG   Drift: saturator out of sight (first seen: None)
+18:04:45 DEBUG   Drift: saturator out of sight (first seen: None)
+18:05:31 DEBUG   Drift: saturator out of sight (first seen: None)
+18:05:46 DEBUG   Edge ahead walking a; turning back.
+18:05:46 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:05:47 DEBUG   Edge ahead walking a; turning back.
+18:05:47 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:05:47 DEBUG   Edge ahead walking a; turning back.
+18:05:47 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:05:48 INFO    Off the field (grass round us, 0.5 s, walking w); stepping back.
+18:05:48 INFO    Safe area for clover this trip: x -12..2, z -12..2 studs.
+18:05:51 DEBUG   Drift: saturator out of sight (first seen: None)
+18:05:57 DEBUG   Drift: saturator out of sight (first seen: None)
+18:05:57 INFO    Leaving clover: backpack 100%
+18:05:57 INFO    Travelling: clover_to_hive
+18:06:53 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+18:06:53 INFO    Resetting to hive
+18:07:05 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+18:07:05 INFO    Converting honey
+18:07:07 INFO    Waiting for balloon
+18:07:27 INFO    Trip: clover ai@0.65 made 22.5% of a bag of honey per minute (28.8%/min in the field)
+18:07:27 INFO    Resetting to hive
+18:07:39 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+18:07:39 INFO    Travelling: hive_to_stump (cannon)
+18:07:47 INFO    At the cannon (try 1).
+18:07:58 INFO    Gathering in stump (ai)
+18:08:10 INFO    Blocked walking a (the ground stopped moving); backing off the wall.
+18:08:10 INFO    Safe area for stump this trip: x -12..2, z -46..17 studs.
+18:08:44 DEBUG   Drift: target isn't getting closer ((-0.078, 0.115) -> -0.076, 0.106); not the saturator, stopping
+18:09:06 INFO    Stopped by user
+stopped after 1901 s

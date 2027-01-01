@@ -1,0 +1,121 @@
+17:46:39 INFO    The walk hung with keys down; they were let go after 0.5 s.
+17:46:40 INFO    Stopped by user
+17:47:25 INFO    Resetting to hive
+17:47:36 INFO    Facing the hive (hive score 0.22 before turning, 0.09 after)
+17:47:37 INFO    Already have a hive; finding which one along the row.
+17:47:37 INFO    Finding our hive
+17:47:37 INFO    Still at our hive since the last reset.
+17:47:52 INFO    Our prompt showed 30.8 tiles from the ramp end.
+17:47:52 INFO    Found our own hive at hive 4.
+17:47:52 INFO    Resetting to hive
+17:48:03 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+17:48:04 INFO    Still at our hive since the last reset.
+17:48:04 INFO    Looking for the candy planter
+17:48:14 INFO    Travelling: planter_pineapple (cannon)
+17:48:21 INFO    At the cannon (try 1).
+17:48:32 INFO    Placing the candy planter in pineapple
+17:48:35 INFO    Placed the candy planter in pineapple for 2.7 h.
+17:48:36 INFO    Resetting to hive
+17:48:47 INFO    Facing the hive (hive score 0.15 before turning, 0.05 after)
+17:48:48 INFO    Looking for the tacky planter
+17:48:49 INFO    Travelling: planter_dandelion
+17:49:09 INFO    Placing the tacky planter in dandelion
+17:49:12 INFO    Placed the tacky planter in dandelion for 5.3 h.
+17:49:12 INFO    Resetting to hive
+17:49:24 INFO    Facing the hive (hive score 0.14 before turning, 0.00 after)
+17:49:25 INFO    Looking for the pesticide planter
+17:49:25 INFO    Travelling: planter_strawberry (cannon)
+17:49:32 INFO    At the cannon (try 1).
+17:49:42 INFO    Placing the pesticide planter in strawberry
+17:49:45 WARNING Three planters are already out, and 1 of them the macro didn't place. Pick up what you don't need out, so it can use that place.
+17:49:46 INFO    Harvesting the tacky planter in dandelion
+17:49:46 INFO    Resetting to hive
+17:49:57 INFO    Facing the hive (hive score 0.24 before turning, 0.09 after)
+17:49:59 INFO    Travelling: planter_dandelion
+17:50:20 INFO    Harvested the tacky planter in dandelion.
+17:50:21 INFO    Travelling: planter_loot
+17:50:30 INFO    Speed changed during a 1.3 s leg (x1.00 to x1.10); held 1.2 s.
+17:50:36 INFO    Resetting to hive
+17:50:47 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+17:50:49 INFO    Looking for the pesticide planter
+17:50:50 INFO    Travelling: planter_strawberry (cannon)
+17:50:57 INFO    At the cannon (try 1).
+17:51:08 INFO    Placing the pesticide planter in strawberry
+17:51:11 INFO    Placed the pesticide planter in strawberry for 6.2 h.
+17:51:12 INFO    Resetting to hive
+17:51:24 INFO    Facing the hive (hive score 0.23 before turning, 0.09 after)
+17:51:25 INFO    Travelling: dispenser_wealth clock (cannon)
+17:51:32 INFO    At the cannon (try 1).
+17:51:45 INFO    Using the wealth clock
+17:51:46 INFO    Used the wealth clock.
+17:51:46 INFO    Resetting to hive
+17:51:57 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+17:51:59 INFO    Reading the quest log
+17:52:07 INFO    Still at our hive since the last reset.
+17:52:07 INFO    Travelling: quest_bucko_bee (cannon)
+17:52:14 INFO    At the cannon (try 1).
+17:52:43 INFO    No E to press at the bucko bee (try 1 of 2). The game says: 'Honey 62'981/sec) Pollen (+4,478/sec)'
+17:52:44 INFO    Saved <HOME>\AppData\Local\BSSMacro\debug\missed_stop.png for diagnosis.
+17:52:44 INFO    Resetting to hive
+17:52:55 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+17:52:56 INFO    Travelling: quest_bucko_bee (cannon)
+17:53:02 INFO    At the cannon (try 1).
+17:53:28 INFO    Talking to bucko bee
+17:53:31 INFO    Talked to bucko bee: 5 clicks.
+17:53:31 INFO    Talking to bucko bee
+17:53:35 INFO    Talked to bucko bee: 5 clicks.
+17:53:35 INFO    Resetting to hive
+17:53:47 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+17:53:48 INFO    Reading the quest log
+17:53:55 INFO    Still at our hive since the last reset.
+17:53:55 INFO    Travelling: hive_to_pine tree (cannon)
+17:54:03 INFO    At the cannon (try 1).
+17:54:15 INFO    Gathering in pine tree (AI smart)
+17:55:51 INFO    Blocked at (-11, -10) walking d+s; going round.
+17:56:01 INFO    Blocked at (19, -26) walking a; going round.
+17:56:30 INFO    Blocked at (4, 2) walking a+s; going round.
+17:56:43 INFO    Blocked at (-18, -17) walking d+s; going round.
+17:56:43 INFO    Stopped at the edge at (-16, -18); jumping back up.
+17:57:08 INFO    The ground doesn't fit the map any more; reading the field again.
+17:58:53 INFO    Blocked at (1, 30) walking a; going round.
+17:59:02 INFO    Blocked at (-11, 7) walking d+w; going round.
+17:59:02 INFO    Stopped at the edge at (-9, 8); jumping back up.
+17:59:19 INFO    Blocked at (-33, -1) walking d; going round.
+17:59:55 INFO    Blocked at (-0, 20) walking d; going round.
+18:00:34 INFO    Stopped by user
+18:00:37 INFO    Resetting to hive
+18:00:49 INFO    Facing the hive (hive score 0.23 before turning, 0.09 after)
+18:00:50 INFO    Already have a hive; finding which one along the row.
+18:00:50 INFO    Finding our hive
+18:00:50 INFO    Still at our hive since the last reset.
+18:01:04 INFO    Our prompt showed 30.7 tiles from the ramp end.
+18:01:04 INFO    Found our own hive at hive 4.
+18:01:04 INFO    Resetting to hive
+18:01:15 INFO    Facing the hive (hive score 0.24 before turning, 0.09 after)
+18:01:17 INFO    Still at our hive since the last reset.
+18:01:17 INFO    Looking for the red clay planter
+18:01:18 INFO    Travelling: planter_pepper
+18:01:40 INFO    Speed changed during a 2.9 s leg (x1.10 to x1.00); held 2.7 s.
+18:01:55 INFO    Placing the red clay planter in pepper
+18:01:59 INFO    Placed the red clay planter in pepper for 4.9 h.
+18:02:00 INFO    Reading the quest log
+18:02:09 INFO    Resetting to hive
+18:02:20 INFO    Facing the hive (hive score 0.24 before turning, 0.08 after)
+18:02:21 INFO    Travelling: quest_bucko_bee (cannon)
+18:02:29 INFO    At the cannon (try 1).
+18:02:58 INFO    No E to press at the bucko bee (try 1 of 2). The game says: '(+1'289/sec) Pollen (+1,377/sec)'
+18:02:58 INFO    Saved <HOME>\AppData\Local\BSSMacro\debug\missed_stop.png for diagnosis.
+18:02:58 INFO    Resetting to hive
+18:03:09 INFO    Facing the hive (hive score 0.24 before turning, 0.09 after)
+18:03:11 INFO    Travelling: quest_bucko_bee (cannon)
+18:03:18 INFO    At the cannon (try 1).
+18:03:44 INFO    Talking to bucko bee
+18:03:46 WARNING Pressed E at bucko bee, but no conversation started.
+18:03:49 INFO    Resetting to hive
+18:04:00 INFO    Facing the hive (hive score 0.24 before turning, 0.04 after)
+18:04:01 INFO    Reading the quest log
+18:04:09 INFO    Still at our hive since the last reset.
+18:04:09 INFO    Travelling: hive_to_pine tree (cannon)
+18:04:15 INFO    At the cannon (try 1).
+18:04:27 INFO    Gathering in pine tree (AI smart)
+18:04:27 INFO    Stopped by user

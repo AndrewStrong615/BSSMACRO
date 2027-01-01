@@ -1,0 +1,24 @@
+08:54:55 INFO    Our prompt showed 12.2 tiles from the ramp end.
+08:57:14 DEBUG   Not seen in 844 looks over 15.0 s, at most 0.07 s apart (copying the screen up to 0.02 s, reading it up to 0.06 s).
+08:57:14 INFO    Prompts on the way, none of them ours: 0.0 s, 2.2 s, 2.3 s, 2.4 s, 2.4 s, 2.5 s, 2.6 s, 2.6 s, 2.7 s, 2.8 s, 2.8 s, 2.9 s, 3.0 s, 3.1 s, 3.1 s, 3.2 s.
+08:59:37 DEBUG   Not seen in 875 looks over 15.0 s, at most 0.03 s apart (copying the screen up to 0.02 s, reading it up to 0.01 s).
+08:59:37 INFO    Prompts on the way, none of them ours: no prompt at all.
+09:01:33 DEBUG   Our prompt showed after 1.53 s along the hives, walking x1.00.
+09:03:35 DEBUG   Our prompt showed after 1.47 s along the hives, walking x1.00.
+09:05:31 DEBUG   Our prompt showed after 2.12 s along the hives, walking x1.00.
+09:06:47 DEBUG   Our prompt showed after 1.41 s along the hives, walking x1.37.
+09:08:13 DEBUG   Our prompt showed after 1.53 s along the hives, walking x1.30.
+09:09:52 DEBUG   Our prompt showed after 1.65 s along the hives, walking x1.00.
+09:11:10 DEBUG   Walked 0.78 s without looking at our speed.
+09:11:46 DEBUG   Our prompt showed after 1.90 s along the hives, walking x1.00.
+09:13:15 DEBUG   Our prompt showed after 1.57 s along the hives, walking x1.10.
+09:14:28 DEBUG   Our prompt showed after 1.51 s along the hives, walking x1.50.
+09:16:33 DEBUG   Not seen in 812 looks over 15.0 s, at most 0.07 s apart (copying the screen up to 0.02 s, reading it up to 0.06 s).
+09:16:33 INFO    Prompts on the way, none of them ours: 1.3 s, 1.4 s, 1.5 s, 1.5 s, 1.6 s, 1.7 s, 1.7 s, 1.8 s, 3.2 s, 3.2 s, 3.3 s, 3.4 s, 3.4 s, 3.5 s, 3.6 s, 3.6 s, 3.7 s, 5.0 s, 5.1 s, 5.1 s, 5.2 s, 5.3 s, 5.3 s, 5.4 s, 5.5 s, 5.5 s.
+09:17:42 DEBUG   Not seen in 1123 looks over 10.0 s, at most 0.03 s apart (copying the screen up to 0.03 s, reading it up to 0.00 s).
+09:19:00 DEBUG   Our prompt showed after 1.68 s along the hives, walking x1.00.
+09:20:50 DEBUG   Not seen in 889 looks over 15.0 s, at most 0.03 s apart (copying the screen up to 0.02 s, reading it up to 0.02 s).
+09:20:50 INFO    Prompts on the way, none of them ours: no prompt at all.
+09:22:53 DEBUG   Our prompt showed after 1.45 s along the hives, walking x1.00.
+09:24:31 DEBUG   Our prompt showed after 1.48 s along the hives, walking x1.00.
+09:26:03 DEBUG   Our prompt showed after 2.07 s along the hives, walking x1.00.

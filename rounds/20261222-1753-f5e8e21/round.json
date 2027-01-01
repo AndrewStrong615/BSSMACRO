@@ -1,0 +1,99 @@
+{
+  "commit": "f5e8e21124e073f36ebbb4ec5031d96fa6ab64c3",
+  "changed": false,
+  "started": "2026-12-22 17:53",
+  "fields": [
+    "bamboo",
+    "blue flower",
+    "pumpkin"
+  ],
+  "laps": 2,
+  "minutes": 3.0,
+  "finished": true,
+  "clean": false,
+  "summary": "2 of 3 fields pass.",
+  "results": {
+    "bamboo": {
+      "visits": 2,
+      "tokens_a_minute": 0.0,
+      "share_taken": null,
+      "arrive": false,
+      "stay": false,
+      "tokens": false,
+      "moving": false,
+      "home": null
+    },
+    "blue flower": {
+      "visits": 2,
+      "tokens_a_minute": 39.67741935483871,
+      "share_taken": 20.535714285714285,
+      "arrive": true,
+      "stay": true,
+      "tokens": true,
+      "moving": true,
+      "home": true
+    },
+    "pumpkin": {
+      "visits": 2,
+      "tokens_a_minute": 28.985507246376812,
+      "share_taken": 10.481099656357388,
+      "arrive": true,
+      "stay": true,
+      "tokens": false,
+      "moving": true,
+      "home": true
+    }
+  },
+  "problems": [
+    {
+      "field": "bamboo",
+      "check": "stay",
+      "cause": "fell or lost its place",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "18:08:23"
+      ]
+    },
+    {
+      "field": "bamboo",
+      "check": "arrive",
+      "cause": "missed the field",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "17:54:59"
+      ]
+    },
+    {
+      "field": "bamboo",
+      "check": "moving",
+      "cause": "stood still",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "18:08:23"
+      ]
+    },
+    {
+      "field": "bamboo",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "18:08:23"
+      ]
+    },
+    {
+      "field": "pumpkin",
+      "check": "tokens",
+      "cause": "picked up too few tokens",
+      "times": 1,
+      "visits": 2,
+      "at": [
+        "18:05:05"
+      ]
+    }
+  ]
+}

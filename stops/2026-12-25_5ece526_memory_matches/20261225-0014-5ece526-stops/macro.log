@@ -1,0 +1,43 @@
+00:14:12 INFO    Stops on 5ece526: extreme memory match
+00:14:13 INFO    Resetting to hive
+00:14:26 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+00:14:29 INFO    Already have a hive; finding which one along the row.
+00:14:29 INFO    Finding our hive
+00:14:29 INFO    Still at our hive since the last reset.
+00:14:29 DEBUG   Speed buffs: haste 6, walking x1.60
+00:14:35 INFO    Our prompt showed 15.1 tiles from the ramp end.
+00:14:35 INFO    Found our own hive at hive 2.
+00:14:35 INFO    Resetting to hive
+00:14:47 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+00:14:50 DEBUG   Running <MemoryMatchTask extreme memory match>
+00:14:50 INFO    Still at our hive since the last reset.
+00:14:50 INFO    Travelling: memory_extreme
+00:14:50 DEBUG   Speed buffs: haste 7, walking x1.70
+00:14:52 DEBUG   Speed buffs: haste 0, walking x1.00
+00:14:52 DEBUG   Speed buffs: haste 7, walking x1.70
+00:14:53 DEBUG   Speed buffs: haste 0, walking x1.00
+00:14:53 DEBUG   Speed buffs: haste 7, walking x1.70
+00:14:54 DEBUG   Speed buffs: haste 0, walking x1.00
+00:14:54 DEBUG   Speed buffs: haste 7, walking x1.70
+00:14:54 INFO    Speed changed during a 3.6 s leg (x1.70 to x1.70); held 2.5 s.
+00:14:55 DEBUG   Speed buffs: haste 0, walking x1.00
+00:15:14 DEBUG   Reading text took 3.1 s
+00:15:14 INFO    No E to press at the extreme memory match (try 1 of 2). The game says: 'Pollen'
+00:15:14 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261225-0014-5ece526-stops\missed_stop.png for diagnosis.
+00:15:14 INFO    Resetting to hive
+00:15:26 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+00:15:28 INFO    Travelling: memory_extreme
+00:15:50 INFO    Using the extreme memory match
+00:15:55 DEBUG   Memory match turn 1: tile 3 (RoyalJelly) and tile 10 (RoyalJelly), a pair.
+00:15:59 DEBUG   Memory match turn 2: tile 9 (Ticket) and tile 13 (Enzyme).
+00:16:03 DEBUG   Memory match turn 3: tile 5 (Treat) and tile 15 (TropicalDrink).
+00:16:07 DEBUG   Memory match turn 4: tile 17 (MagicBean) and tile 18 (Blueberry).
+00:16:11 DEBUG   Memory match turn 5: tile 2 (RoyalJelly) and tile 4 (RoyalJelly), a pair.
+00:16:15 DEBUG   Memory match turn 6: tile 7 (JellyBean) and tile 12 (MagicBean).
+00:16:19 DEBUG   Memory match turn 7: tile 17 (MagicBean) and tile 12 (MagicBean), a pair.
+00:16:23 DEBUG   Memory match turn 8: tile 11 (Enzyme) and tile 19 (JellyBean).
+00:16:26 INFO    Played the extreme memory match: 3 pairs in 14 tiles seen. Won: MagicBean, RoyalJelly.
+00:16:27 INFO    Resetting to hive
+00:16:39 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+00:16:40 INFO    Stop extreme memory match: used
+00:16:40 INFO    Stopped by user

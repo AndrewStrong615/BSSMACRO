@@ -1,0 +1,9 @@
+07:01:17 INFO    Travelling: mushroom_to_hive
+07:01:52 DEBUG   Not seen in 213 looks over 15.3 s, at most 0.98 s apart.
+07:01:52 INFO    Prompts on the way, none of them ours: 1.4 s, 1.6 s, 1.6 s, 4.9 s, 7.5 s, 7.6 s, 7.6 s, 7.7 s, 7.8 s, 8.0 s, 8.0 s, 8.1 s, 8.2 s.
+07:01:52 WARNING Couldn't walk back to the hive from mushroom; resetting (the pollen in the bag is lost).
+07:01:54 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_mushroom.png for diagnosis.
+07:01:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_mushroom_looks.png for diagnosis.
+07:01:55 INFO    Resetting to hive
+07:02:07 INFO    Facing the hive (hive score 0.37 before turning, 0.03 after)
+07:02:08 INFO    Converting honey

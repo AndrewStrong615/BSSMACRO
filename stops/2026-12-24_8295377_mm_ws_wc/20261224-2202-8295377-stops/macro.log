@@ -1,0 +1,54 @@
+22:02:38 INFO    Stops on 8295377: normal memory match
+22:02:40 INFO    Resetting to hive
+22:02:53 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+22:02:56 INFO    Already have a hive; finding which one along the row.
+22:02:56 INFO    Finding our hive
+22:02:56 INFO    Resetting to hive
+22:03:08 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+22:03:10 DEBUG   Speed buffs: haste 1, walking x1.10
+22:03:12 DEBUG   Speed buffs: haste 2, walking x1.20
+22:03:16 INFO    Speed changed during a 6.1 s leg (x1.10 to x1.20); held 5.2 s.
+22:03:18 INFO    Our prompt showed 13.2 tiles from the ramp end.
+22:03:18 INFO    Found our own hive at hive 2.
+22:03:18 INFO    Resetting to hive
+22:03:36 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+22:03:43 DEBUG   Running <MemoryMatchTask normal memory match>
+22:03:43 INFO    Resetting to hive
+22:03:57 INFO    Facing the hive (hive score 0.44 before turning, 0.00 after)
+22:03:58 INFO    Travelling: memory_normal (cannon)
+22:03:58 DEBUG   Speed buffs: haste 0, walking x1.00
+22:04:02 INFO    At the cannon (try 1).
+22:04:15 INFO    Using the normal memory match
+22:04:27 WARNING Pressed E at the normal memory match, but no board opened.
+22:04:27 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2202-8295377-stops\memory_match.png for diagnosis.
+22:04:28 INFO    Resetting to hive
+22:04:40 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:04:40 WARNING Our hive isn't in view (try 1 of 10); resetting again.
+22:04:42 INFO    Resetting to hive
+22:04:55 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:04:55 WARNING Our hive isn't in view (try 2 of 10); resetting again.
+22:04:59 INFO    Resetting to hive
+22:05:13 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:05:13 WARNING Our hive isn't in view (try 3 of 10); resetting again.
+22:05:29 INFO    Resetting to hive
+22:05:47 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:05:47 WARNING Our hive isn't in view (try 4 of 10); resetting again.
+22:05:53 INFO    Resetting to hive
+22:06:11 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:06:11 WARNING Our hive isn't in view (try 5 of 10); resetting again.
+22:06:17 INFO    Resetting to hive
+22:06:33 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:06:33 WARNING Our hive isn't in view (try 6 of 10); resetting again.
+22:06:34 INFO    Resetting to hive
+22:06:52 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:06:52 WARNING Our hive isn't in view (try 7 of 10); resetting again.
+22:07:03 INFO    Resetting to hive
+22:07:21 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:07:21 WARNING Our hive isn't in view (try 8 of 10); resetting again.
+22:07:23 INFO    Resetting to hive
+22:07:43 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:07:43 WARNING Our hive isn't in view (try 9 of 10); resetting again.
+22:07:45 INFO    Resetting to hive
+22:08:07 INFO    Facing the hive (hive score 0.00 before turning, 0.00 after)
+22:08:09 INFO    Stop normal memory match: failed
+22:08:09 INFO    Stopped by user

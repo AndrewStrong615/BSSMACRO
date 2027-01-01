@@ -1,0 +1,71 @@
+19:31:40 DEBUG   Reading text took 2.4 s
+19:31:44 DEBUG   Reading text took 1.8 s
+19:31:49 DEBUG   Reading text took 2.9 s
+19:31:49 INFO    Reading what 'honeyday candles' asks.
+19:31:51 DEBUG   Reading text took 2.5 s
+19:31:58 DEBUG   Reading text took 6.2 s
+19:32:00 DEBUG   Reading text took 2.7 s
+19:32:04 DEBUG   Reading text took 3.7 s
+19:32:08 DEBUG   Reading text took 4.0 s
+19:32:10 DEBUG   Reading text took 1.9 s
+19:32:16 DEBUG   Reading text took 5.9 s
+19:32:20 DEBUG   Reading text took 2.8 s
+19:32:20 INFO    Reading what 'beesmas feast' asks.
+19:32:24 DEBUG   Reading text took 3.8 s
+19:32:27 DEBUG   Reading text took 3.3 s
+19:32:31 DEBUG   Reading text took 2.2 s
+19:32:36 DEBUG   Reading text took 5.1 s
+19:32:41 DEBUG   Reading text took 2.4 s
+19:32:45 DEBUG   Reading text took 2.4 s
+19:32:49 DEBUG   Reading text took 3.6 s
+19:32:50 INFO    Reading what 'snow machine' asks.
+19:32:54 DEBUG   Reading text took 4.5 s
+19:32:58 DEBUG   Reading text took 3.3 s
+19:33:01 DEBUG   Reading text took 3.0 s
+19:33:20 DEBUG   Reading text took 6.9 s
+19:33:21 INFO    Quests in the log: Black Bear: Pepper Patrol; Science Bear's Beesmas Lights; Dapper Bear's Samovar; Robo Bear's Party Cake); Riley Bee's Honeyday Candles; (Onett's Yard Art on The Lid\; ÂPolar Bear's Beesmas Feast; Bucko Bee: Bombard; 'Panda Bear's Snowbear; I Brown Bear's Stockingsa; Stick Bug's Nymph Hats; Honey Bee's Honey Hunt; Polar Bear: Prickly Pears; Brown Bear: Solo-Spide; Riley Bee: Petals; :IBucko Bee's Snow Machine; Unintended Intimidation; Ready For The Red Drive?.
+Black Bear: pepper patrol
+  [ ] gather in pepper (2%)
+Bucko Bee: bombard
+  [x] any pollen
+  [ ] defeat rhino beetle (4/10)
+  [x] ant challenge
+  [x] ant challenge
+Polar Bear: prickly pears
+  [x] gather in cactus
+Brown Bear: solo-spide
+  [ ] gather in spider
+Riley Bee: petals
+  [ ] catch petals in strawberry
+  [ ] catch petals in clover
+  [ ] catch petals in spider
+Honey Bee: honey hunt
+  [x] any pollen
+Riley Bee: honeyday candles
+  [ ] gather in rose
+  [ ] something we can't do
+  [ ] something we can't do
+  [x] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+Polar Bear: beesmas feast
+  [x] something we can't do
+  [x] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+  [x] something we can't do
+  [x] something we can't do
+  [x] something we can't do
+Bucko Bee: snow machine
+  [x] something we can't do
+  [x] something we can't do
+  [x] something we can't do
+  [x] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+  [ ] something we can't do
+  [x] something we can't do
+No quest from: honey bee
+Next field: your own. Took 123 s.

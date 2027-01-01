@@ -1,0 +1,8 @@
+06:38:21 INFO    Travelling: hive_to_clover (cannon)
+06:38:21 DEBUG   Speed buffs: haste 0, walking x1.00
+06:38:22 DEBUG   Speed buffs: haste 1, walking x1.10
+06:38:24 INFO    Speed changed during a 2.8 s leg (x1.00 to x1.10); held 2.6 s.
+06:38:26 INFO    At the cannon (try 1).
+06:38:43 WARNING Didn't reach clover (pollen counter not moving); resetting.
+06:38:45 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_clover.png for diagnosis.
+06:38:45 INFO    Resetting to hive

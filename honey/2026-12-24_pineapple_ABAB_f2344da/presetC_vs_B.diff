@@ -1,0 +1,8 @@
+90c90
+<     max_backpack: 100
+---
+>     max_backpack: 101
+263c263
+<   max_backpack: 100
+---
+>   max_backpack: 101

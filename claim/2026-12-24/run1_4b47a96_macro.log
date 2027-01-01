@@ -1,0 +1,47 @@
+13:54:54 INFO    Round on 4b47a96: pineapple, 1 laps of 3 minutes
+13:54:57 INFO    Resetting to hive
+13:55:28 INFO    Facing the hive (hive score 0.50 before turning, 0.00 after)
+13:55:35 INFO    Already have a hive; finding which one along the row.
+13:55:35 INFO    Finding our hive
+13:55:35 INFO    Resetting to hive
+13:56:13 INFO    Facing the hive (hive score 0.50 before turning, 0.00 after)
+13:57:44 WARNING Didn't see our hive's pad along the row; keeping hive slot 2.
+13:57:44 INFO    Resetting to hive
+13:58:04 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+13:58:08 DEBUG   Running <GatherTask gather>
+13:58:08 INFO    Resetting to hive
+13:58:26 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+13:58:29 INFO    Travelling: hive_to_pineapple (cannon)
+13:58:44 INFO    Didn't reach the cannon (try 1 of 3).
+13:58:44 INFO    Resetting to hive
+13:59:11 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+13:59:30 INFO    Didn't reach the cannon (try 2 of 3).
+13:59:30 INFO    Resetting to hive
+13:59:51 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+14:00:09 INFO    Didn't reach the cannon (try 3 of 3).
+14:00:09 WARNING Couldn't reach the cannon after 3 tries; walking instead.
+14:00:09 INFO    Resetting to hive
+14:00:33 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+14:00:37 INFO    Travelling: hive_to_pineapple
+14:01:44 WARNING Didn't reach pineapple (pollen counter not moving); walking there instead.
+14:01:44 INFO    Resetting to hive
+14:02:08 INFO    Facing the hive (hive score 0.62 before turning, 0.03 after)
+14:02:12 INFO    Resetting to hive
+14:02:39 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+14:02:41 INFO    Travelling: hive_to_pineapple
+14:03:57 WARNING The game says we're not in a field (sprinkler refused) after the route to pineapple.
+14:03:57 WARNING Didn't reach pineapple (pollen counter not moving).
+14:03:57 INFO    Resetting to hive
+14:04:14 INFO    Facing the hive (hive score 0.62 before turning, 0.04 after)
+14:04:25 INFO    Stopped by user
+
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+pineapple              FAIL            -            -            -            -                  
+
+0 of 1 fields pass.
+
+Fix in this order, one at a time:
+  1. pineapple: missed the field (1 of 1 visits, at 14:01:44)
+
+Untested: pineapple (stays in), pineapple (never stuck), pineapple (gets home)
+exit 1

@@ -1,0 +1,40 @@
+19:39:25 INFO    Stops on fbe8fea: commando chick
+19:39:26 INFO    Resetting to hive
+19:39:41 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+19:39:49 INFO    Already have a hive; finding which one along the row.
+19:39:49 INFO    Finding our hive
+19:39:49 INFO    Resetting to hive
+19:40:06 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+19:40:11 DEBUG   Speed buffs: haste 1, walking x1.10
+19:40:16 INFO    Speed changed during a 6.1 s leg (x1.00 to x1.10); held 5.6 s.
+19:40:18 INFO    Our prompt showed 13.7 tiles from the ramp end.
+19:40:18 INFO    Found our own hive at hive 2.
+19:40:18 INFO    Resetting to hive
+19:40:32 INFO    Facing the hive (hive score 0.44 before turning, 0.07 after)
+19:40:38 DEBUG   Running <CommandoChickTask commando chick>
+19:40:38 INFO    Resetting to hive
+19:40:52 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+19:41:09 INFO    Travelling: boss_commando chick (cannon)
+19:41:09 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:41:13 INFO    At the cannon (try 1).
+19:41:22 DEBUG   Speed buffs: haste 2, walking x1.20
+19:41:28 DEBUG   Speed buffs: haste 0, walking x1.00
+19:41:45 INFO    Searching for the Commando Chick
+19:41:46 INFO    Fighting the Commando Chick
+19:42:33 INFO    Commando chick: died (try 1 of 2).
+19:42:33 INFO    Resetting to hive
+19:42:46 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:43:08 INFO    Travelling: boss_commando chick (cannon)
+19:43:08 DEBUG   Speed buffs: haste 1, walking x1.10
+19:43:12 INFO    At the cannon (try 1).
+19:43:22 DEBUG   Speed buffs: haste 0, walking x1.00
+19:43:43 INFO    Searching for the Commando Chick
+19:43:44 INFO    Fighting the Commando Chick
+19:44:44 INFO    Its health is at 48%.
+19:45:47 INFO    Its health is at 15%.
+19:46:25 INFO    Commando chick: dead (try 2 of 2).
+19:46:25 INFO    Looting commando chick
+19:46:25 INFO    Resetting to hive
+19:46:43 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:46:46 INFO    Stop commando chick: used
+19:46:46 INFO    Stopped by user

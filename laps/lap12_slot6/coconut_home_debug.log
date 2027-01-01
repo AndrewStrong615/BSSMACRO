@@ -1,0 +1,10 @@
+04:07:50 INFO    Travelling: coconut_to_hive
+04:08:22 WARNING Couldn't walk back to the hive from coconut; resetting (the pollen in the bag is lost).
+04:08:22 INFO    Resetting to hive
+04:08:34 INFO    Facing the hive (hive score 0.26 before turning, 0.04 after)
+04:08:35 INFO    Converting honey
+04:08:37 INFO    Honey: 255,817,329,755, 7,412,838 more than 1.7 minutes ago (4.3 million a minute)
+04:08:37 DEBUG   Running <GatherTask gather>
+04:08:37 INFO    Resetting to hive
+04:08:50 INFO    Facing the hive (hive score 0.26 before turning, 0.09 after)
+04:08:51 INFO    Travelling: hive_to_bamboo (cannon)

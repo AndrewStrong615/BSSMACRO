@@ -1,0 +1,58 @@
+00:16:20 INFO    Round on 217011d: pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+00:16:20 INFO    Live view: http://localhost:8765/
+00:16:21 INFO    Resetting to hive
+00:16:33 INFO    Facing the hive (hive score 0.31 before turning, 0.04 after)
+00:16:35 INFO    Already have a hive; finding which one along the row.
+00:16:35 INFO    Finding our hive
+00:16:35 INFO    Resetting to hive
+00:16:47 INFO    Facing the hive (hive score 0.30 before turning, 0.08 after)
+00:16:50 INFO    Speed changed during a 1.2 s leg (x1.25 to x1.37); held 0.9 s.
+00:16:54 INFO    Speed changed during a 6.1 s leg (x1.37 to x1.48); held 4.2 s.
+00:16:55 INFO    Found our own hive at hive 1 (the setting said 5); using 1.
+00:16:55 INFO    Resetting to hive
+00:17:07 INFO    Facing the hive (hive score 0.32 before turning, 0.07 after)
+00:17:09 INFO    Resetting to hive
+00:17:20 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+00:17:22 INFO    Travelling: hive_to_pine tree (cannon)
+00:17:33 INFO    Didn't reach the cannon (try 1 of 3).
+00:17:33 INFO    Resetting to hive
+00:17:45 INFO    Facing the hive (hive score 0.31 before turning, 0.06 after)
+00:17:58 INFO    Didn't reach the cannon (try 2 of 3).
+00:17:58 INFO    Resetting to hive
+00:18:10 INFO    Facing the hive (hive score 0.32 before turning, 0.07 after)
+00:18:23 INFO    Didn't reach the cannon (try 3 of 3).
+00:18:23 WARNING Couldn't reach the cannon after 3 tries; walking instead.
+00:18:23 INFO    Resetting to hive
+00:18:35 INFO    Facing the hive (hive score 0.32 before turning, 0.07 after)
+00:18:36 INFO    Travelling: hive_to_pine tree
+00:18:43 INFO    Speed changed during a 8.1 s leg (x1.37 to x1.48); held 5.5 s.
+00:18:56 INFO    Speed changed during a 4.6 s leg (x1.48 to x1.59); held 3.1 s.
+00:18:58 INFO    Speed changed during a 4.0 s leg (x1.59 to x1.40); held 2.7 s.
+00:19:10 WARNING The game says we're not in a field (sprinkler refused) after the route to pine tree.
+00:19:10 WARNING Didn't reach pine tree (pollen counter not moving); trying the cannon again.
+00:19:10 INFO    Resetting to hive
+00:19:22 INFO    Facing the hive (hive score 0.31 before turning, 0.04 after)
+00:19:23 INFO    Resetting to hive
+00:19:35 INFO    Facing the hive (hive score 0.30 before turning, 0.10 after)
+00:19:37 INFO    Travelling: hive_to_pine tree (cannon)
+00:19:49 INFO    Didn't reach the cannon (try 1 of 3).
+00:19:49 INFO    Resetting to hive
+00:20:00 INFO    Facing the hive (hive score 0.32 before turning, 0.06 after)
+00:20:14 INFO    Didn't reach the cannon (try 2 of 3).
+00:20:14 INFO    Resetting to hive
+00:20:26 INFO    Facing the hive (hive score 0.32 before turning, 0.07 after)
+00:20:39 INFO    Didn't reach the cannon (try 3 of 3).
+00:20:39 WARNING Couldn't reach the cannon after 3 tries; walking instead.
+00:20:39 INFO    Resetting to hive
+00:20:51 INFO    Facing the hive (hive score 0.32 before turning, 0.06 after)
+00:20:52 INFO    Travelling: hive_to_pine tree
+00:21:37 WARNING The game says we're not in a field (sprinkler refused) after the route to pine tree.
+00:21:37 WARNING Didn't reach pine tree (pollen counter not moving); walking there instead.
+00:21:37 INFO    Resetting to hive
+00:21:49 INFO    Facing the hive (hive score 0.29 before turning, 0.10 after)
+00:21:50 INFO    Resetting to hive
+00:22:02 INFO    Facing the hive (hive score 0.31 before turning, 0.05 after)
+00:22:03 INFO    Travelling: hive_to_pine tree
+00:22:11 INFO    Speed changed during a 8.1 s leg (x1.00 to x1.30); held 6.3 s.
+00:22:26 INFO    Speed changed during a 4.6 s leg (x1.30 to x1.00); held 3.7 s.
+exit 127

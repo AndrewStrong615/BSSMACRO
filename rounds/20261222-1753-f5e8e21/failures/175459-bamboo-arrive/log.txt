@@ -1,0 +1,20 @@
+17:53:28 INFO    Round on f5e8e21: bamboo, blue flower, pumpkin, 2 laps of 3 minutes
+17:53:28 INFO    Live view: http://localhost:8765/
+17:53:29 INFO    Resetting to hive
+17:53:42 INFO    Facing the hive (hive score 0.45 before turning, 0.05 after)
+17:53:42 DEBUG   Speed buffs: haste 9, walking x1.90
+17:53:43 INFO    Already have a hive.
+17:53:43 INFO    Resetting to hive
+17:53:55 INFO    Facing the hive (hive score 0.38 before turning, 0.09 after)
+17:53:56 DEBUG   Running <GatherTask gather>
+17:53:56 INFO    Resetting to hive
+17:54:09 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+17:54:10 INFO    Travelling: hive_to_bamboo (cannon)
+17:54:13 DEBUG   Speed buffs: haste 1, walking x1.10
+17:54:23 INFO    Didn't reach the cannon (try 1 of 3).
+17:54:23 INFO    Resetting to hive
+17:54:35 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+17:54:36 DEBUG   Speed buffs: haste 0, walking x1.00
+17:54:44 INFO    At the cannon (try 2).
+17:54:59 WARNING The game says we're not in a field (sprinkler refused) after the route to bamboo.
+17:54:59 WARNING Didn't reach bamboo (pollen counter not moving); walking there instead.

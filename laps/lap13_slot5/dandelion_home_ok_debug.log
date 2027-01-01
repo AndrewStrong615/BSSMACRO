@@ -1,0 +1,10 @@
+04:35:09 INFO    Travelling: dandelion_to_hive
+04:35:14 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:35:14 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:35:14 INFO    Speed changed during a 5.0 s leg (x1.25 to x1.25); held 4.0 s.
+04:35:26 INFO    Converting honey
+04:35:29 INFO    Honey: 256,055,358,514
+04:35:29 DEBUG   Running <GatherTask gather>
+04:35:29 INFO    Resetting to hive
+04:35:41 INFO    Facing the hive (hive score 0.36 before turning, 0.04 after)
+04:35:43 INFO    Travelling: hive_to_coconut

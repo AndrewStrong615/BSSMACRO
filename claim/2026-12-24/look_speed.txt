@@ -1,0 +1,10 @@
+Window Rect(left=0, top=23, width=2560, height=1529). Middle / 19 of 20 / longest:
+13:46:46 no finder, normal priority: copy 118/1392/5284 ms, over 0.5 s: 2; read 879/3672/8607 ms, over 0.5 s: 14; find -; pause 22/258/1065 ms, over 0.5 s: 8; memory 1/30/529 ms, over 0.5 s: 1
+13:47:40 graphics card (DmlExecutionProvider), normal priority: copy 140/1258/1266 ms, over 0.5 s: 6; read 1052/2334/2547 ms, over 0.5 s: 23; find 110/1040/1735 ms, over 0.5 s: 20; pause 21/183/536 ms, over 0.5 s: 1; memory 0/18/693 ms, over 0.5 s: 2
+13:48:28 graphics card (DmlExecutionProvider), higher priority: copy 68/76/83 ms, over 0.5 s: 0; read 104/113/118 ms, over 0.5 s: 0; find 27/38/67 ms, over 0.5 s: 0; pause 15/17/23 ms, over 0.5 s: 0; memory 0/2/7 ms, over 0.5 s: 0
+13:49:20 processor (CPUExecutionProvider), normal priority: copy 232/1689/1689 ms, over 0.5 s: 4; read 1014/8325/8325 ms, over 0.5 s: 11; find 7917/17525/17525 ms, over 0.5 s: 4; pause 32/327/1091 ms, over 0.5 s: 13; memory 0/39/851 ms, over 0.5 s: 2
+13:50:01 processor (CPUExecutionProvider), higher priority: copy 70/77/82 ms, over 0.5 s: 0; read 107/120/152 ms, over 0.5 s: 0; find 312/322/332 ms, over 0.5 s: 0; pause 15/17/22 ms, over 0.5 s: 0; memory 0/2/6 ms, over 0.5 s: 0
+13:50:50 2nd graphics card (DmlExecutionProvider), higher priority: copy 69/76/82 ms, over 0.5 s: 0; read 106/116/123 ms, over 0.5 s: 0; find 27/39/81 ms, over 0.5 s: 0; pause 15/17/22 ms, over 0.5 s: 0; memory 0/2/7 ms, over 0.5 s: 0
+13:51:38 no finder, higher priority: copy 66/72/75 ms, over 0.5 s: 0; read 97/106/110 ms, over 0.5 s: 0; find -; pause 15/16/22 ms, over 0.5 s: 0; memory 0/2/6 ms, over 0.5 s: 0
+13:52:26 graphics card (DmlExecutionProvider), normal priority: copy 147/950/1145 ms, over 0.5 s: 5; read 688/2890/3614 ms, over 0.5 s: 20; find 136/950/1330 ms, over 0.5 s: 19; pause 22/169/616 ms, over 0.5 s: 3; memory 0/19/447 ms, over 0.5 s: 0
+exit 0

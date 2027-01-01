@@ -1,0 +1,40 @@
+19:56:53 INFO    Stops on fbe8fea: coconut crab
+19:56:54 INFO    Resetting to hive
+19:57:08 INFO    Facing the hive (hive score 0.43 before turning, 0.12 after)
+19:57:11 INFO    Already have a hive; finding which one along the row.
+19:57:11 INFO    Finding our hive
+19:57:11 INFO    Resetting to hive
+19:57:25 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+19:57:29 DEBUG   Speed buffs: haste 1, walking x1.10
+19:57:32 DEBUG   Speed buffs: haste 0, walking x1.00
+19:57:36 INFO    Speed changed during a 6.1 s leg (x1.10 to x1.00); held 6.0 s.
+19:57:37 DEBUG   Speed buffs: haste 1, walking x1.10
+19:57:38 INFO    Our prompt showed 11.4 tiles from the ramp end.
+19:57:38 INFO    Found our own hive at hive 2.
+19:57:38 INFO    Resetting to hive
+19:57:50 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+19:57:53 DEBUG   Running <CoconutCrabTask coconut crab>
+19:57:53 INFO    Resetting to hive
+19:58:05 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:58:22 INFO    Travelling: hive_to_coconut
+19:58:22 DEBUG   Speed buffs: haste 3, walking x1.30
+19:58:40 DEBUG   Speed buffs: haste 0, walking x1.00
+19:58:40 DEBUG   Walked 0.31 s without looking at our speed.
+19:58:41 INFO    Speed changed during a 1.0 s leg (x1.30 to x1.00); held 1.0 s.
+19:58:41 INFO    Searching for the Coconut Crab
+19:58:43 INFO    Fighting the Coconut Crab
+19:58:45 INFO    Coconut crab: died (try 1 of 6).
+19:58:45 INFO    Resetting to hive
+19:58:47 DEBUG   A look at the screen took 1.5 s on the way.
+19:59:02 INFO    Facing the hive (hive score 0.43 before turning, 0.07 after)
+19:59:25 INFO    Travelling: hive_to_coconut
+19:59:25 DEBUG   Speed buffs: haste 3, walking x1.30
+19:59:37 DEBUG   Speed buffs: haste 0, walking x1.00
+19:59:38 INFO    Speed changed during a 2.2 s leg (x1.30 to x1.00); held 1.9 s.
+19:59:45 DEBUG   Walked 2.58 s without looking at our speed.
+19:59:46 INFO    Searching for the Coconut Crab
+20:00:06 INFO    Coconut crab: absent (try 2 of 6).
+20:00:07 INFO    Resetting to hive
+20:00:20 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+20:00:21 INFO    Stop coconut crab: nothing to do
+20:00:22 INFO    Stopped by user

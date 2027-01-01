@@ -1,0 +1,85 @@
+21:52:22 INFO    Stops on 8295377: wind shrine
+21:52:24 INFO    Resetting to hive
+21:52:52 INFO    Facing the hive (hive score 0.40 before turning, 0.10 after)
+21:53:04 INFO    Already have a hive; finding which one along the row.
+21:53:04 INFO    Finding our hive
+21:53:04 INFO    Resetting to hive
+21:53:21 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+21:53:24 DEBUG   Speed buffs: haste 4, walking x1.40
+21:53:27 DEBUG   Speed buffs: haste 4 + bear morph, walking x1.59
+21:53:29 INFO    Speed changed during a 6.1 s leg (x1.40 to x1.59); held 4.1 s.
+21:53:30 INFO    Our prompt showed 13.4 tiles from the ramp end.
+21:53:30 INFO    Found our own hive at hive 2.
+21:53:30 INFO    Resetting to hive
+21:53:44 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+21:53:51 DEBUG   Running <WindShrineTask wind shrine>
+21:53:51 INFO    Resetting to hive
+21:54:11 INFO    Facing the hive (hive score 0.44 before turning, 0.05 after)
+21:54:16 INFO    Travelling: collect_wind shrine
+21:54:16 DEBUG   Speed buffs: haste 2, walking x1.20
+21:54:33 DEBUG   Speed buffs: haste 0, walking x1.00
+21:54:35 INFO    Speed changed during a 2.3 s leg (x1.20 to x1.00); held 2.2 s.
+21:54:54 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine.png for diagnosis.
+21:54:58 INFO    The wind shrine's item 1 looks like: nothing we know.
+21:54:58 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_01.png for diagnosis.
+21:55:00 INFO    The wind shrine's item 2 looks like: gumdrops.
+21:55:00 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_02.png for diagnosis.
+21:55:04 INFO    The wind shrine's item 3 looks like: nothing we know.
+21:55:04 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_03.png for diagnosis.
+21:55:08 INFO    The wind shrine's item 4 looks like: nothing we know.
+21:55:08 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_04.png for diagnosis.
+21:55:13 INFO    The wind shrine's item 5 looks like: nothing we know.
+21:55:13 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_05.png for diagnosis.
+21:55:17 INFO    The wind shrine's item 6 looks like: nothing we know.
+21:55:17 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_06.png for diagnosis.
+21:55:21 INFO    The wind shrine's item 7 looks like: nothing we know.
+21:55:21 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_07.png for diagnosis.
+21:55:23 INFO    The wind shrine's item 8 looks like: field dice.
+21:55:23 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_08.png for diagnosis.
+21:55:25 INFO    The wind shrine's item 9 looks like: smooth dice.
+21:55:25 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_09.png for diagnosis.
+21:55:26 INFO    The wind shrine's item 10 looks like: loaded dice.
+21:55:26 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_10.png for diagnosis.
+21:55:31 INFO    The wind shrine's item 11 looks like: nothing we know.
+21:55:31 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_11.png for diagnosis.
+21:55:32 INFO    The wind shrine's item 12 looks like: red extract.
+21:55:32 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_12.png for diagnosis.
+21:55:34 INFO    The wind shrine's item 13 looks like: blue extract.
+21:55:34 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_13.png for diagnosis.
+21:55:36 INFO    The wind shrine's item 14 looks like: glitter.
+21:55:36 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_14.png for diagnosis.
+21:55:38 INFO    The wind shrine's item 15 looks like: glue.
+21:55:38 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_15.png for diagnosis.
+21:55:40 INFO    The wind shrine's item 16 looks like: oil.
+21:55:40 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_16.png for diagnosis.
+21:55:42 INFO    The wind shrine's item 17 looks like: enzymes.
+21:55:42 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_17.png for diagnosis.
+21:55:44 INFO    The wind shrine's item 18 looks like: tropical drink.
+21:55:44 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_18.png for diagnosis.
+21:55:48 INFO    The wind shrine's item 19 looks like: nothing we know.
+21:55:48 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_19.png for diagnosis.
+21:55:50 INFO    The wind shrine's item 20 looks like: cloud vial.
+21:55:50 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_20.png for diagnosis.
+21:55:54 INFO    The wind shrine's item 21 looks like: nothing we know.
+21:55:54 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_21.png for diagnosis.
+21:55:56 INFO    The wind shrine's item 22 looks like: ant pass.
+21:55:56 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_22.png for diagnosis.
+21:56:00 INFO    The wind shrine's item 23 looks like: nothing we know.
+21:56:00 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_23.png for diagnosis.
+21:56:04 INFO    The wind shrine's item 24 looks like: nothing we know.
+21:56:04 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_24.png for diagnosis.
+21:56:06 INFO    The wind shrine's item 25 looks like: sunflower seeds.
+21:56:06 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_25.png for diagnosis.
+21:56:08 INFO    The wind shrine's item 26 looks like: strawberries.
+21:56:08 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_26.png for diagnosis.
+21:56:10 INFO    The wind shrine's item 27 looks like: pineapples.
+21:56:10 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_27.png for diagnosis.
+21:56:11 INFO    The wind shrine's item 28 looks like: blueberries.
+21:56:11 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_28.png for diagnosis.
+21:56:16 INFO    The wind shrine's item 29 looks like: nothing we know.
+21:56:16 INFO    Saved <home>\BSSMACRO-dev\data\rounds\20261224-2152-8295377-stops\look_wind shrine_29.png for diagnosis.
+21:56:16 INFO    The wind shrine: 17 of 25 items known by their picture. Not seen: caustic wax, hard wax, moon charms, purple potion, soft wax, star jelly, swirled wax, turpentine.
+21:56:19 INFO    Resetting to hive
+21:56:41 INFO    Facing the hive (hive score 0.41 before turning, 0.08 after)
+21:56:44 INFO    Stop wind shrine: looked
+21:56:47 INFO    Stopped by user

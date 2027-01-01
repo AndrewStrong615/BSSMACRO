@@ -1,0 +1,10 @@
+02:52:05 INFO    Travelling: hive_to_pumpkin (cannon)
+02:52:05 DEBUG   Speed buffs: haste 1, walking x1.10
+02:52:09 INFO    At the cannon (try 1).
+02:52:24 WARNING Didn't reach pumpkin (pollen counter not moving); resetting.
+02:52:24 INFO    Resetting to hive
+02:52:36 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+02:52:43 DEBUG   Running <GatherTask gather>
+02:52:43 INFO    Resetting to hive
+02:52:55 INFO    Facing the hive (hive score 0.42 before turning, 0.07 after)
+02:52:57 INFO    Travelling: hive_to_blue flower (cannon)

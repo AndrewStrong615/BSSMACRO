@@ -1,0 +1,12 @@
+05:28:41 INFO    Travelling: clover_to_hive
+05:28:47 DEBUG   Speed buffs: haste 0, walking x1.00
+05:28:47 INFO    Speed changed during a 4.3 s leg (x1.14 to x1.00); held 3.9 s.
+05:28:50 DEBUG   A look at the screen took 0.9 s on the way.
+05:28:51 DEBUG   A look at the screen took 0.6 s on the way.
+05:28:51 DEBUG   A look at the screen took 0.7 s on the way.
+05:29:14 DEBUG   Not seen in 300 looks over 15.1 s, at most 0.65 s apart.
+05:29:14 WARNING Couldn't walk back to the hive from clover; resetting (the pollen in the bag is lost).
+05:29:16 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_clover.png for diagnosis.
+05:29:16 INFO    Resetting to hive
+05:29:30 INFO    Facing the hive (hive score 0.15 before turning, 0.06 after)
+05:29:32 INFO    Converting honey

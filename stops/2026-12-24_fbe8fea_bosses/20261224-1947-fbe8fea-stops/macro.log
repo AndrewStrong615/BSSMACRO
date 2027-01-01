@@ -1,0 +1,121 @@
+19:47:01 INFO    Stops on fbe8fea: stump snail
+19:47:02 INFO    Resetting to hive
+19:47:16 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+19:47:18 INFO    Already have a hive; finding which one along the row.
+19:47:18 INFO    Finding our hive
+19:47:18 INFO    Resetting to hive
+19:47:31 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+19:47:33 DEBUG   Speed buffs: haste 1, walking x1.10
+19:47:36 DEBUG   Speed buffs: haste 2, walking x1.20
+19:47:40 INFO    Speed changed during a 6.1 s leg (x1.10 to x1.20); held 5.2 s.
+19:47:41 INFO    Our prompt showed 13.8 tiles from the ramp end.
+19:47:41 INFO    Found our own hive at hive 2.
+19:47:41 INFO    Resetting to hive
+19:47:54 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+19:47:58 DEBUG   Running <StumpSnailTask stump snail>
+19:47:58 INFO    Resetting to hive
+19:48:10 INFO    Facing the hive (hive score 0.39 before turning, 0.00 after)
+19:48:26 INFO    Travelling: hive_to_stump (cannon)
+19:48:26 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:48:30 INFO    At the cannon (try 1).
+19:48:41 INFO    Searching for the Stump Snail
+19:48:48 DEBUG   Reading text took 2.9 s
+19:48:48 INFO    Fighting the Stump Snail
+19:48:48 DEBUG   Speed buffs: haste 1, walking x1.10
+19:48:59 DEBUG   Drift: lined up (first seen at (0.027, 0.019))
+19:49:05 DEBUG   Reading text took 3.0 s
+19:49:10 DEBUG   Reading text took 2.2 s
+19:49:18 DEBUG   Reading text took 3.8 s
+19:49:22 DEBUG   Reading text took 2.3 s
+19:49:24 DEBUG   Speed buffs: haste 0, walking x1.00
+19:49:28 DEBUG   Speed buffs: haste 1, walking x1.10
+19:49:32 DEBUG   Drift: lined up (first seen at (0.048, 0.003))
+19:49:34 DEBUG   Reading text took 1.6 s
+19:49:39 DEBUG   Reading text took 1.9 s
+19:49:43 DEBUG   Reading text took 2.6 s
+19:49:48 DEBUG   Reading text took 3.3 s
+19:49:48 INFO    Its health is at 30%.
+19:50:00 DEBUG   Reading text took 2.6 s
+19:50:02 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:50:03 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:50:05 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+19:50:08 DEBUG   Drift: target isn't getting closer ((-0.075, 0.015) -> 0.008, -0.170); not the saturator, stopping
+19:50:11 DEBUG   Reading text took 2.4 s
+19:50:19 DEBUG   Reading text took 6.8 s
+19:50:35 DEBUG   Reading text took 7.4 s
+19:50:40 DEBUG   Speed buffs: haste 4, walking x1.40
+19:50:41 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:50:45 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:50:46 DEBUG   Drift: saturator out of sight (first seen: None)
+19:50:51 DEBUG   Reading text took 2.7 s
+19:50:51 INFO    Its health is at 29%.
+19:50:58 DEBUG   Reading text took 2.1 s
+19:51:03 DEBUG   Reading text took 2.0 s
+19:51:14 DEBUG   Reading text took 2.4 s
+19:51:17 DEBUG   Speed buffs: haste 0, walking x1.00
+19:51:18 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:51:18 DEBUG   Speed buffs: haste 0, walking x1.00
+19:51:19 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:51:19 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:51:23 DEBUG   Speed buffs: haste 1, walking x1.10
+19:51:26 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:51:33 DEBUG   Drift: saturator out of sight (first seen: None)
+19:51:38 DEBUG   Reading text took 3.5 s
+19:51:46 DEBUG   Reading text took 3.9 s
+19:51:48 DEBUG   Speed buffs: haste 0, walking x1.00
+19:51:58 DEBUG   Speed buffs: haste 1, walking x1.10
+19:52:08 DEBUG   Drift: saturator out of sight (first seen: None)
+19:52:11 DEBUG   Reading text took 2.4 s
+19:52:11 INFO    Its health is at 29%.
+19:52:23 DEBUG   Reading text took 4.5 s
+19:52:28 DEBUG   Speed buffs: haste 1 + coconut haste, walking x1.48
+19:52:29 DEBUG   Drift: lined up (first seen at (0.002, -0.017))
+19:52:53 INFO    No honey coming in at the Stump Snail; starting over.
+19:52:53 INFO    Stump snail: lost (try 1 of 2).
+19:52:53 INFO    Resetting to hive
+19:53:06 INFO    Facing the hive (hive score 0.40 before turning, 0.06 after)
+19:53:23 INFO    Travelling: hive_to_stump (cannon)
+19:53:23 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+19:53:26 INFO    At the cannon (try 1).
+19:53:36 INFO    Searching for the Stump Snail
+19:53:40 DEBUG   Reading text took 3.3 s
+19:53:40 INFO    Fighting the Stump Snail
+19:53:41 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:53:45 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:53:49 DEBUG   Drift: lined up (first seen at (0.017, 0.011))
+19:53:53 DEBUG   Reading text took 3.0 s
+19:54:02 DEBUG   Reading text took 2.8 s
+19:54:07 DEBUG   Reading text took 2.5 s
+19:54:15 DEBUG   Reading text took 3.5 s
+19:54:17 DEBUG   Speed buffs: haste 2, walking x1.20
+19:54:21 DEBUG   Drift: lined up (first seen at (0.022, 0.006))
+19:54:26 DEBUG   Reading text took 4.1 s
+19:54:40 DEBUG   Reading text took 6.1 s
+19:54:47 DEBUG   Reading text took 2.2 s
+19:54:47 INFO    Its health is at 28%.
+19:54:49 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+19:54:50 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:54:50 DEBUG   Speed buffs: haste 1, walking x1.10
+19:54:52 DEBUG   Speed buffs: haste 2, walking x1.20
+19:54:53 DEBUG   Drift: target isn't getting closer ((0.043, -0.025) -> 0.043, -0.025); not the saturator, stopping
+19:55:03 DEBUG   Reading text took 1.9 s
+19:55:07 DEBUG   Reading text took 3.6 s
+19:55:10 DEBUG   Reading text took 3.2 s
+19:55:14 DEBUG   Reading text took 2.4 s
+19:55:23 DEBUG   Reading text took 4.9 s
+19:55:25 DEBUG   Speed buffs: haste 0, walking x1.00
+19:55:27 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:55:30 DEBUG   Drift: target isn't getting closer ((0.056, 0.038) -> -0.185, -0.062); not the saturator, stopping
+19:55:45 INFO    Its health is at 28%.
+19:55:55 DEBUG   Speed buffs: haste 1, walking x1.10
+19:55:56 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+19:55:57 DEBUG   Speed buffs: haste 2, walking x1.20
+19:56:01 DEBUG   Speed buffs: haste 3 + coconut haste, walking x1.75
+19:56:02 DEBUG   Speed buffs: haste 3, walking x1.30
+19:56:05 DEBUG   Drift: target isn't getting closer ((-0.262, -0.017) -> 0.335, 0.330); not the saturator, stopping
+19:56:25 INFO    No honey coming in at the Stump Snail; starting over.
+19:56:25 INFO    Stump snail: lost (try 2 of 2).
+19:56:25 INFO    Resetting to hive
+19:56:37 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+19:56:39 INFO    Stop stump snail: failed
+19:56:39 INFO    Stopped by user

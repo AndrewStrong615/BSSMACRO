@@ -1,0 +1,5 @@
+07:29:55 INFO    Travelling: hive_to_mushroom
+07:29:55 DEBUG   Speed buffs: haste 1, walking x1.10
+07:30:28 WARNING Didn't reach mushroom (sprinkler refused, so not in a field); resetting.
+07:30:29 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_mushroom.png for diagnosis.
+07:30:29 INFO    Resetting to hive

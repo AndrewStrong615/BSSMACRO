@@ -1,0 +1,43 @@
+Macro log 20:33:20-20:36 (e0261bea):
+20:33:20 DEBUG   Running <QuestLogTask read quests>
+20:33:20 INFO    Reading the quest log
+20:33:22 INFO    Bucko Bee: tour. Still to do: nothing, hand it in.
+20:33:22 INFO    Bucko Bee: snow machine. Still to do: something we can't do, something we can't do, something we can't do.
+20:33:23 DEBUG   Running <QuestTask quest: bucko bee>
+20:33:23 INFO    Still at our hive since the last reset.
+20:33:23 INFO    Travelling: quest_bucko_bee (cannon)
+20:33:30 INFO    At the cannon (try 1).
+20:33:56 INFO    Talking to bucko bee
+20:34:00 INFO    Talked to bucko bee: 6 clicks.
+20:34:00 INFO    Talking to bucko bee
+20:34:06 INFO    Talked to bucko bee: 10 clicks.
+20:34:07 INFO    Resetting to hive
+20:34:18 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+20:34:22 DEBUG   Running <QuestLogTask read quests>
+20:34:22 INFO    Reading the quest log
+20:34:24 DEBUG   Reading text took 0.0 s
+20:34:25 INFO    Bucko Bee: pollen. Still to do: blue pollen.
+20:34:25 INFO    Bucko Bee: 1 finished in 0.1 hours.
+20:34:25 INFO    Bucko Bee: snow machine. Still to do: something we can't do, something we can't do, something we can't do.
+20:34:25 DEBUG   Running <GatherTask gather>
+20:34:25 INFO    Still at our hive since the last reset.
+20:34:25 INFO    Travelling: hive_to_pine tree (cannon)
+20:34:32 INFO    At the cannon (try 1).
+20:34:42 DEBUG   Reading text took 0.2 s
+20:34:44 INFO    Token finder runs on DmlExecutionProvider
+20:34:44 DEBUG   After 1 s in the field: honey 817,600,284,266, bag 0%, 0 stacks
+20:34:54 DEBUG   After 11 s in the field: honey 817,600,891,275, bag 0%, 0 stacks
+20:35:06 INFO    Pollen after 21 s: blue 0%.
+20:35:06 DEBUG   After 23 s in the field: honey 817,603,486,906, bag 0%, 0 stacks
+20:35:17 DEBUG   After 33 s in the field: honey 817,726,363,177, bag 0%, 0 stacks
+20:35:24 DEBUG   Speed in doubt: read haste 2 (x1.20), keeping x1.37 for 8.0 s
+20:35:27 DEBUG   After 43 s in the field: honey 818,389,306,131, bag 0%, 0 stacks
+20:35:37 DEBUG   After 53 s in the field: honey 818,722,367,408, bag 0%, 0 stacks
+20:35:47 INFO    Pollen after 41 s: blue 100%.
+20:35:47 INFO    No quest needs a certain field now; back to your own.
+20:35:47 INFO    End of trip at (-9.7, -0.7), 11.7 studs from the start of the way home (the saturator), place known
+20:35:47 INFO    Balloons: beside 1.0 of them on average, beside none 56% of the time
+20:35:47 INFO    Blooms: 9 seen, 2 popped, 1 of 3 petals caught; 6 of 16 lobs caught
+20:35:48 INFO    Leaving pine tree: the quests are done here, with little in the bag
+20:35:48 INFO    Trip: pine tree ai:smart made 0.0% of a bag of honey per minute (0.0%/min in the field)
+20:35:48 INFO    Resetting to hive

@@ -1,0 +1,39 @@
+13:03:42 INFO    Round on 10c202b: pine tree, 1 laps of 0.1 minutes
+13:03:42 INFO    Live view: http://localhost:8765/
+13:03:43 INFO    Resetting to hive
+13:03:57 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+13:04:01 INFO    Already have a hive; finding which one along the row.
+13:04:01 INFO    Finding our hive
+13:04:01 INFO    Resetting to hive
+13:04:14 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+13:04:27 INFO    Our prompt showed 13.4 tiles from the ramp end.
+13:04:27 INFO    Found our own hive at hive 2.
+13:04:27 INFO    Resetting to hive
+13:04:41 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+13:04:45 INFO    Resetting to hive
+13:04:58 INFO    Facing the hive (hive score 0.21 before turning, 0.00 after)
+13:05:00 INFO    Travelling: hive_to_pine tree (cannon)
+13:05:04 INFO    At the cannon (try 1).
+13:05:30 INFO    Gathering in pine tree (AI smart)
+13:05:40 INFO    Token finder runs on DmlExecutionProvider
+13:05:40 INFO    Landed (?, ?) from the usual spot.
+13:05:43 INFO    End of trip at (0.0, 0.0), 0.0 studs from the start of the way home (where we landed), place known
+13:05:44 INFO    Going to the start of the way home from (0.0, 0.0).
+13:05:46 INFO    Leaving pine tree: time limit
+13:05:46 INFO    Trip check pine tree: tokens taken {}; seen {}; skipped {}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 11.1 s a minute and by the last ring 0.0 s, going nowhere in particular 0%; separate tokens 0, taken 0
+13:05:52 INFO    Travelling: pine tree_to_hive (cannon)
+13:05:59 INFO    Speed changed during a 3.0 s leg (x1.14 to x1.00); held 2.9 s.
+13:06:23 INFO    Converting honey
+13:06:25 INFO    Honey: 259,327,629,085
+13:06:25 INFO    Stopped by user
+
+                    Arrives     Stays in       Tokens  Never stuck    Gets home  per min  % taken
+pine tree              pass            -            -         FAIL         pass                  
+
+0 of 1 fields pass.
+
+Fix in this order, one at a time:
+  1. pine tree: stood still (1 of 1 visits, at 13:05:46)
+
+Untested: pine tree (stays in)
+exit 1

@@ -1,0 +1,15 @@
+07:10:45 INFO    Travelling: pumpkin_to_hive
+07:10:52 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+07:10:55 INFO    Speed changed during a 4.3 s leg (x1.14 to x1.37); held 3.2 s.
+07:11:03 DEBUG   Speed buffs: haste 2, walking x1.20
+07:11:07 INFO    Speed changed during a 10.3 s leg (x1.37 to x1.20); held 8.2 s.
+07:11:09 DEBUG   Speed buffs: haste 0, walking x1.00
+07:11:11 INFO    Speed changed during a 4.2 s leg (x1.20 to x1.00); held 3.8 s.
+07:11:26 DEBUG   Not seen in 281 looks over 15.0 s, at most 0.58 s apart.
+07:11:26 INFO    Prompts on the way, none of them ours: 7.8 s.
+07:11:26 WARNING Couldn't walk back to the hive from pumpkin; resetting (the pollen in the bag is lost).
+07:11:31 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_pumpkin.png for diagnosis.
+07:11:32 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_hive_from_pumpkin_looks.png for diagnosis.
+07:11:32 INFO    Resetting to hive
+07:11:44 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+07:11:45 INFO    Converting honey

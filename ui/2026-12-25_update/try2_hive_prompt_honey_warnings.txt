@@ -1,0 +1,50 @@
+10:27:47 INFO    Resetting to hive
+10:28:07 INFO    Facing the hive (hive score 0.37 before turning, 0.03 after)
+10:28:44 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:28:44 INFO    Looking for a free hive
+10:28:50 INFO    Resetting to hive
+10:29:10 INFO    Facing the hive (hive score 0.37 before turning, 0.03 after)
+10:29:47 INFO    Claimed hive 4. Set reconnect.hive_slot to 4 in your preset to keep it.
+10:29:47 INFO    Resetting to hive
+10:30:12 INFO    Facing the hive (hive score 0.36 before turning, 0.05 after)
+10:30:52 WARNING Roblox did not open
+10:31:30 WARNING Roblox did not open
+10:32:10 WARNING Roblox did not open
+10:32:42 INFO    Resetting to hive
+10:32:53 INFO    Facing the hive (hive score 0.42 before turning, 0.00 after)
+10:32:57 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:32:57 INFO    Looking for a free hive
+10:33:00 INFO    Resetting to hive
+10:33:12 INFO    Facing the hive (hive score 0.42 before turning, 0.00 after)
+10:33:27 INFO    Claimed hive 2. Set reconnect.hive_slot to 2 in your preset to keep it.
+10:33:27 INFO    Resetting to hive
+10:33:39 INFO    Facing the hive (hive score 0.22 before turning, 0.04 after)
+10:33:40 INFO    Still at our hive since the last reset.
+10:33:42 INFO    Travelling: hive_to_mountain top (cannon)
+10:34:17 INFO    Resetting to hive
+10:34:28 INFO    Facing the hive (hive score 0.20 before turning, 0.08 after)
+10:34:32 INFO    Travelling: hive_to_rose (cannon)
+10:35:03 INFO    Resetting to hive
+10:35:15 INFO    Facing the hive (hive score 0.18 before turning, 0.09 after)
+10:35:19 INFO    Travelling: hive_to_cactus (cannon)
+10:35:34 INFO    Resetting to hive
+10:35:49 INFO    Facing the hive (hive score 0.19 before turning, 0.09 after)
+10:36:55 WARNING The game hadn't loaded after 60 s.
+10:37:57 INFO    Resetting to hive
+10:38:09 INFO    Facing the hive (hive score 0.43 before turning, 0.00 after)
+10:38:12 INFO    Saved <home>\BSSMACRO-vichop\data\rounds\20261225-1027-88505f5-stops\hive_check.png for diagnosis.
+10:38:12 INFO    Looking for a free hive
+10:38:15 INFO    Resetting to hive
+10:38:27 INFO    Facing the hive (hive score 0.43 before turning, 0.00 after)
+10:38:39 INFO    Claimed hive 4. Set reconnect.hive_slot to 4 in your preset to keep it.
+10:38:39 INFO    Resetting to hive
+10:38:51 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+10:38:53 INFO    Still at our hive since the last reset.
+10:38:55 INFO    Travelling: hive_to_mountain top (cannon)
+10:39:34 INFO    Resetting to hive
+10:39:46 INFO    Facing the hive (hive score 0.18 before turning, 0.01 after)
+10:39:49 INFO    Travelling: hive_to_rose (cannon)
+10:40:28 INFO    Resetting to hive
+10:40:39 INFO    Facing the hive (hive score 0.18 before turning, 0.04 after)
+10:40:43 INFO    Travelling: hive_to_cactus (cannon)
+10:41:59 INFO    Resetting to hive

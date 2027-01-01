@@ -1,0 +1,41 @@
+Macro log 20:36-20:40 (e0261bea):
+20:36:00 INFO    Facing the hive (hive score 0.24 before turning, 0.08 after)
+20:36:03 DEBUG   Running <QuestTask quest: bucko bee>
+20:36:03 INFO    Still at our hive since the last reset.
+20:36:03 INFO    Travelling: quest_bucko_bee (cannon)
+20:36:10 INFO    At the cannon (try 1).
+20:36:36 INFO    Talking to bucko bee
+20:36:40 INFO    Talked to bucko bee: 6 clicks.
+20:36:40 INFO    Talking to bucko bee
+20:36:46 INFO    Talked to bucko bee: 10 clicks.
+20:36:47 INFO    Resetting to hive
+20:36:59 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+20:37:05 DEBUG   Running <QuestLogTask read quests>
+20:37:05 INFO    Reading the quest log
+20:37:07 DEBUG   Reading text took 0.0 s
+20:37:08 INFO    Bucko Bee: booster. Still to do: any pollen, use the blue field booster.
+20:37:08 INFO    Bucko Bee: 2 finished in 0.1 hours.
+20:37:08 INFO    Bucko Bee: snow machine. Still to do: something we can't do, something we can't do, something we can't do.
+20:37:10 DEBUG   Running <BoosterTask blue field booster>
+20:37:10 INFO    Still at our hive since the last reset.
+20:37:10 INFO    Travelling: booster_blue field booster (cannon)
+20:37:17 INFO    At the cannon (try 1).
+20:37:41 INFO    Using the blue field booster
+20:37:43 INFO    Used the blue field booster.
+20:37:49 DEBUG   Reading text took 0.2 s
+20:37:49 DEBUG   Reading text took 0.1 s
+20:37:49 DEBUG   Reading text took 0.1 s
+20:37:49 INFO    Resetting to hive
+20:38:01 INFO    Facing the hive (hive score 0.23 before turning, 0.08 after)
+20:38:09 DEBUG   Running <QuestLogTask read quests>
+20:38:09 INFO    Reading the quest log
+20:38:11 INFO    Bucko Bee: booster. Still to do: any pollen.
+20:38:11 INFO    Bucko Bee: snow machine. Still to do: something we can't do, something we can't do, something we can't do.
+20:38:15 DEBUG   Running <GatherTask gather>
+20:38:15 INFO    Still at our hive since the last reset.
+20:38:15 INFO    Travelling: hive_to_pine tree (cannon)
+20:38:21 INFO    At the cannon (try 1).
+20:38:31 DEBUG   Reading text took 0.2 s
+20:38:55 INFO    Booster after 20 s: any 0%.
+20:39:25 DEBUG   Speed in doubt: read haste 0 (x1.14), keeping x1.71 for 8.0 s
+20:39:36 INFO    Booster after 40 s: any 2%.

@@ -1,0 +1,47 @@
+x ooo 0(31
+Black Bear: Just Blue
+Collect 250.000.000 Blue Pollen.
+Complete! Talk to Black Bear.
+Brown Bear: Red-Stump-Mush
+Collect 440.000.000 Red Pollen.
+Complete!
+Collect 380.000.000 Pollen from the Stump
+Field. 0/380.000.OOO
+Collect 160.000.000 Pollen from the
+Mushroom Field. 0/160.000.OoO
+Riley Bee: Petals
+Catch 340 Red Bloom Petals.
+0/340
+Catch 15 Red Bloom Petals in the Clover Field.
+0/15
+Catch 10 Red Bloom Petals in the Spider Field.
+0/10
+Bucko Bee: Tour
+Collect 39.000.000 Pollen from the Blue
+Flower Field. 0/39.000.OOO
+Collect 39.000.000 Pollen from the Bamboo
+Field. 0/39,000.000
+Collect 39.000.000 Pollen from the Pine Tree
+Forest. 0/39.000.OOO
+Defeat 5 Rhino Beetles.
+Complete!
+Defeat 3 Mantises.
+Complete!
+Polar Bear: Prickly Pears
+Collect 430.000 Pollen from the Cactus Field.
+0/430.000
+Unintended Intimidation
+Collect 1 Day of Nectar.
+Complete!
+Collect 50.000.000 Pollen from the Pine Tree
+Forest. Complete!
+Collect 50.000.000 Pollen from the Pumpkin
+Patch. Complete!
+Collect 25 Soft Waxes.
+Complete!
+Collect 10 Whirligigs.
+Complete!
+Spawn 1.000 Flames.
+Complete!
+Use 5 Smooth Dice.
+mnl_ ±

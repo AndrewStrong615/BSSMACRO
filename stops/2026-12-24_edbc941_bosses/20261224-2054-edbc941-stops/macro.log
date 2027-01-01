@@ -1,0 +1,47 @@
+20:54:15 INFO    Stops on edbc941: mondo chick
+20:54:16 INFO    Resetting to hive
+20:54:39 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+20:54:50 INFO    Already have a hive; finding which one along the row.
+20:54:50 INFO    Finding our hive
+20:54:50 INFO    Resetting to hive
+20:55:10 INFO    Facing the hive (hive score 0.44 before turning, 0.04 after)
+20:55:12 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+20:55:21 INFO    Our prompt showed 12.9 tiles from the ramp end.
+20:55:21 INFO    Found our own hive at hive 2.
+20:55:21 INFO    Resetting to hive
+20:55:34 INFO    Facing the hive (hive score 0.44 before turning, 0.07 after)
+21:00:00 DEBUG   Running <MondoTask mondo chick>
+21:00:00 INFO    Resetting to hive
+21:00:15 INFO    Facing the hive (hive score 0.44 before turning, 0.06 after)
+21:00:20 INFO    Travelling: planter_mountain top (cannon)
+21:00:20 DEBUG   Speed buffs: haste 1, walking x1.10
+21:00:21 DEBUG   Speed buffs: haste 0, walking x1.00
+21:00:21 DEBUG   Speed buffs: haste 2, walking x1.20
+21:00:21 DEBUG   Speed buffs: haste 0, walking x1.00
+21:00:21 DEBUG   Speed buffs: haste 3, walking x1.30
+21:00:22 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.30); held 1.4 s.
+21:00:24 INFO    At the cannon (try 1).
+21:00:30 INFO    Searching for Mondo Chick
+21:00:34 INFO    Fighting Mondo Chick
+21:01:30 INFO    Its health is at 90%.
+21:02:30 INFO    Its health is at 75%.
+21:03:31 INFO    Its health is at 51%.
+21:04:34 INFO    Its health is at 23%.
+21:05:38 INFO    Its health is at 11%.
+21:06:29 INFO    Mondo Chick: dead.
+21:06:29 INFO    Looting Mondo Chick
+21:06:30 DEBUG   Speed buffs: haste 0, walking x1.00
+21:06:43 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+21:06:43 INFO    Speed changed during a 1.9 s leg (x1.00 to x1.14); held 1.8 s.
+21:06:52 DEBUG   Speed buffs: haste 0, walking x1.00
+21:06:53 INFO    Speed changed during a 1.9 s leg (x1.14 to x1.00); held 1.8 s.
+21:07:00 DEBUG   Speed buffs: haste 1, walking x1.10
+21:07:01 INFO    Speed changed during a 1.9 s leg (x1.00 to x1.10); held 1.8 s.
+21:07:05 DEBUG   Speed buffs: haste 2, walking x1.20
+21:07:07 DEBUG   Speed buffs: haste 3, walking x1.30
+21:07:08 INFO    Speed changed during a 1.9 s leg (x1.20 to x1.30); held 1.5 s.
+21:07:10 DEBUG   Speed buffs: haste 4, walking x1.40
+21:07:16 INFO    Resetting to hive
+21:07:28 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+21:07:30 INFO    Stop mondo chick: used
+21:07:31 INFO    Stopped by user

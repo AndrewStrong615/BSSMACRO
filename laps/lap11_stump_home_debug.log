@@ -1,0 +1,17 @@
+03:34:12 INFO    Travelling: stump_to_hive
+03:34:12 DEBUG   Speed buffs: haste 4 + bear morph, walking x1.59
+03:34:15 DEBUG   Speed buffs: haste 5 + bear morph, walking x1.71
+03:34:16 INFO    Speed changed during a 4.9 s leg (x1.59 to x1.71); held 3.5 s.
+03:34:29 DEBUG   Speed buffs: haste 5, walking x1.50
+03:34:32 INFO    Speed changed during a 4.1 s leg (x1.71 to x1.50); held 2.7 s.
+03:34:35 DEBUG   Speed buffs: haste 0, walking x1.00
+03:34:35 INFO    Speed changed during a 4.2 s leg (x1.50 to x1.00); held 3.0 s.
+03:34:50 WARNING Couldn't walk back to the hive from stump; resetting (the pollen in the bag is lost).
+03:34:50 INFO    Resetting to hive
+03:35:03 INFO    Facing the hive (hive score 0.44 before turning, 0.10 after)
+03:35:04 INFO    Converting honey
+03:35:06 INFO    Honey: 255,711,325,958, 10,639,014 more than 1.8 minutes ago (5.9 million a minute)
+03:35:07 DEBUG   Running <GatherTask gather>
+03:35:07 INFO    Resetting to hive
+03:35:20 INFO    Facing the hive (hive score 0.43 before turning, 0.10 after)
+03:35:21 INFO    Travelling: hive_to_mushroom

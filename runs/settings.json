@@ -1,0 +1,236 @@
+{
+ "borders17": {
+  "ai": {
+   "hive_color": "blue",
+   "max_fps": 10,
+   "model_path": "",
+   "eco_mode": false,
+   "show_overlay": false,
+   "studs_per_pixel": 0.06,
+   "recenter_seconds": 45,
+   "token_priority": {
+    "blue boost": 100,
+    "red boost": 100,
+    "focus": 95,
+    "haste": 90,
+    "bear morph": 99,
+    "precise mark": 98,
+    "inspire": 85,
+    "baby love": 80,
+    "token link": 75,
+    "melody": 70,
+    "bomb": 60,
+    "honey": 40,
+    "generic": 10
+   },
+   "style": "smart"
+  },
+  "walkspeed": 33.35,
+  "fields": [
+   {
+    "name": "sunflower",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "dandelion",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "mushroom",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "blue flower",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "clover",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "strawberry",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "spider",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "bamboo",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "pineapple",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "stump",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "cactus",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "pumpkin",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "pine tree",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "rose",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "mountain top",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "pepper",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "coconut",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   }
+  ]
+ },
+ "worst6": {
+  "ai": {
+   "hive_color": "blue",
+   "max_fps": 10,
+   "model_path": "",
+   "eco_mode": false,
+   "show_overlay": false,
+   "studs_per_pixel": 0.06,
+   "recenter_seconds": 45,
+   "token_priority": {
+    "blue boost": 100,
+    "red boost": 100,
+    "focus": 95,
+    "haste": 90,
+    "bear morph": 99,
+    "precise mark": 98,
+    "inspire": 85,
+    "baby love": 80,
+    "token link": 75,
+    "melody": 70,
+    "bomb": 60,
+    "honey": 40,
+    "generic": 10
+   },
+   "style": "smart"
+  },
+  "walkspeed": 33.35,
+  "fields": [
+   {
+    "name": "clover",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "stump",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "cactus",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "pine tree",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "rose",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   },
+   {
+    "name": "mountain top",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   }
+  ]
+ },
+ "hop1": {
+  "ai": {
+   "hive_color": "blue",
+   "max_fps": 10,
+   "model_path": "",
+   "eco_mode": false,
+   "show_overlay": false,
+   "studs_per_pixel": 0.06,
+   "recenter_seconds": 45,
+   "token_priority": {
+    "blue boost": 100,
+    "red boost": 100,
+    "focus": 95,
+    "haste": 90,
+    "bear morph": 99,
+    "precise mark": 98,
+    "inspire": 85,
+    "baby love": 80,
+    "token link": 75,
+    "melody": 70,
+    "bomb": 60,
+    "honey": 40,
+    "generic": 10
+   },
+   "style": "hop"
+  },
+  "walkspeed": 33.35,
+  "fields": [
+   {
+    "name": "pine tree",
+    "pattern": "ai",
+    "size": 0.65,
+    "gather_minutes": 3
+   }
+  ]
+ }
+}

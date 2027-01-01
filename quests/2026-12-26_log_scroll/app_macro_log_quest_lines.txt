@@ -1,0 +1,23 @@
+## First lines of the log
+13:25:09 INFO    Live view: http://localhost:8765/
+13:25:14 WARNING Update check failed: HTTP Error 404: Not Found
+15:08:50 INFO    Live view: http://localhost:8765/
+
+## Each 'Reading the quest log' up to the next action (Travelling/Gathering/Placing)
+---
+17:51:59 INFO    Reading the quest log
+17:52:07 INFO    Still at our hive since the last reset.
+17:52:07 INFO    Travelling: quest_bucko_bee (cannon)
+---
+17:53:48 INFO    Reading the quest log
+17:53:55 INFO    Still at our hive since the last reset.
+17:53:55 INFO    Travelling: hive_to_pine tree (cannon)
+---
+18:02:00 INFO    Reading the quest log
+18:02:09 INFO    Resetting to hive
+18:02:20 INFO    Facing the hive (hive score 0.24 before turning, 0.08 after)
+18:02:21 INFO    Travelling: quest_bucko_bee (cannon)
+---
+18:04:01 INFO    Reading the quest log
+18:04:09 INFO    Still at our hive since the last reset.
+18:04:09 INFO    Travelling: hive_to_pine tree (cannon)

@@ -1,0 +1,272 @@
+05:39:04 INFO    Round on 1d1db48: dandelion, coconut, bamboo, cactus, pine tree, strawberry, rose, pineapple, stump, mushroom, sunflower, pepper, spider, clover, mountain top, pumpkin, blue flower, 1 laps of 0.1 minutes
+05:39:04 INFO    Live view: http://localhost:8765/
+05:39:05 INFO    Resetting to hive
+05:39:21 INFO    Facing the hive (hive score 0.21 before turning, 0.06 after)
+05:39:24 INFO    Already have a hive; finding which one along the row.
+05:39:24 INFO    Finding our hive
+05:39:24 INFO    Resetting to hive
+05:39:36 INFO    Facing the hive (hive score 0.21 before turning, 0.03 after)
+05:39:51 INFO    Found our own hive at hive 2 (the setting said 3); using 2.
+05:39:51 INFO    Resetting to hive
+05:40:04 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:40:07 INFO    Resetting to hive
+05:40:19 INFO    Facing the hive (hive score 0.21 before turning, 0.12 after)
+05:40:21 INFO    Travelling: hive_to_dandelion
+05:40:39 WARNING Didn't reach dandelion (pollen counter not moving); resetting.
+05:40:41 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_dandelion.png for diagnosis.
+05:40:41 INFO    Resetting to hive
+05:40:54 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+05:41:01 INFO    Resetting to hive
+05:41:13 INFO    Facing the hive (hive score 0.22 before turning, 0.12 after)
+05:41:16 INFO    Travelling: hive_to_coconut
+05:41:43 WARNING Didn't reach coconut (pollen counter not moving); resetting.
+05:41:44 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_coconut.png for diagnosis.
+05:41:44 INFO    Resetting to hive
+05:41:58 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+05:42:05 INFO    Resetting to hive
+05:42:18 INFO    Facing the hive (hive score 0.27 before turning, 0.08 after)
+05:42:20 INFO    Travelling: hive_to_bamboo (cannon)
+05:42:33 INFO    Didn't reach the cannon (try 1 of 10).
+05:42:34 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:42:34 INFO    Resetting to hive
+05:42:47 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+05:42:51 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.5 s.
+05:43:02 INFO    Didn't reach the cannon (try 2 of 10).
+05:43:03 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:43:03 INFO    Resetting to hive
+05:43:15 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+05:43:29 INFO    Didn't reach the cannon (try 3 of 10).
+05:43:31 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:43:31 INFO    Resetting to hive
+05:43:44 INFO    Facing the hive (hive score 0.22 before turning, 0.04 after)
+05:43:59 INFO    Didn't reach the cannon (try 4 of 10).
+05:44:03 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:44:03 INFO    Resetting to hive
+05:44:15 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+05:44:29 INFO    Didn't reach the cannon (try 5 of 10).
+05:44:30 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:44:30 INFO    Resetting to hive
+05:44:44 INFO    Facing the hive (hive score 0.22 before turning, 0.04 after)
+05:44:48 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+05:44:58 INFO    Didn't reach the cannon (try 6 of 10).
+05:44:59 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:44:59 INFO    Resetting to hive
+05:45:11 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:45:25 INFO    Didn't reach the cannon (try 7 of 10).
+05:45:27 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:45:27 INFO    Resetting to hive
+05:45:40 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:45:55 INFO    Didn't reach the cannon (try 8 of 10).
+05:45:58 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:45:58 INFO    Resetting to hive
+05:46:10 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:46:25 INFO    Didn't reach the cannon (try 9 of 10).
+05:46:29 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:46:29 INFO    Resetting to hive
+05:46:42 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:46:56 INFO    Didn't reach the cannon (try 10 of 10).
+05:46:57 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:46:57 WARNING Couldn't reach the cannon after 10 tries; leaving hive_to_bamboo for now. If this keeps happening, set the way of travelling to walk.
+05:47:02 INFO    Resetting to hive
+05:47:14 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:47:16 INFO    Travelling: hive_to_cactus (cannon)
+05:47:18 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.7 s.
+05:47:29 INFO    Didn't reach the cannon (try 1 of 10).
+05:47:33 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:47:33 INFO    Resetting to hive
+05:47:45 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:47:59 INFO    Didn't reach the cannon (try 2 of 10).
+05:48:00 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:48:00 INFO    Resetting to hive
+05:48:13 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:48:29 INFO    Didn't reach the cannon (try 3 of 10).
+05:48:30 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:48:30 INFO    Resetting to hive
+05:48:42 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:48:57 INFO    Didn't reach the cannon (try 4 of 10).
+05:48:58 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:48:58 INFO    Resetting to hive
+05:49:10 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:49:25 INFO    Didn't reach the cannon (try 5 of 10).
+05:49:27 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:49:27 INFO    Resetting to hive
+05:49:40 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:49:54 INFO    Didn't reach the cannon (try 6 of 10).
+05:49:58 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:49:58 INFO    Resetting to hive
+05:50:11 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:50:15 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.6 s.
+05:50:25 INFO    Didn't reach the cannon (try 7 of 10).
+05:50:26 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:50:26 INFO    Resetting to hive
+05:50:38 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:50:44 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.7 s.
+05:50:54 INFO    Didn't reach the cannon (try 8 of 10).
+05:50:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:50:55 INFO    Resetting to hive
+05:51:08 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:51:22 INFO    Didn't reach the cannon (try 9 of 10).
+05:51:24 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:51:24 INFO    Resetting to hive
+05:51:36 INFO    Facing the hive (hive score 0.20 before turning, 0.07 after)
+05:51:51 INFO    Didn't reach the cannon (try 10 of 10).
+05:51:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:51:55 WARNING Couldn't reach the cannon after 10 tries; leaving hive_to_cactus for now. If this keeps happening, set the way of travelling to walk.
+05:52:00 INFO    Resetting to hive
+05:52:12 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:52:15 INFO    Travelling: hive_to_pine tree (cannon)
+05:52:28 INFO    Didn't reach the cannon (try 1 of 10).
+05:52:29 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:52:29 INFO    Resetting to hive
+05:52:41 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:52:56 INFO    Didn't reach the cannon (try 2 of 10).
+05:52:58 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:52:58 INFO    Resetting to hive
+05:53:10 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:53:25 INFO    Didn't reach the cannon (try 3 of 10).
+05:53:28 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:53:28 INFO    Resetting to hive
+05:53:41 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:53:45 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.6 s.
+05:53:55 INFO    Didn't reach the cannon (try 4 of 10).
+05:53:58 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:53:58 INFO    Resetting to hive
+05:54:11 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:54:25 INFO    Didn't reach the cannon (try 5 of 10).
+05:54:28 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:54:28 INFO    Resetting to hive
+05:54:41 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:54:45 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.6 s.
+05:54:55 INFO    Didn't reach the cannon (try 6 of 10).
+05:54:56 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:54:56 INFO    Resetting to hive
+05:55:10 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:55:25 INFO    Didn't reach the cannon (try 7 of 10).
+05:55:26 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:55:26 INFO    Resetting to hive
+05:55:38 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:55:55 INFO    Didn't reach the cannon (try 8 of 10).
+05:55:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:55:55 INFO    Resetting to hive
+05:56:08 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:56:23 INFO    Didn't reach the cannon (try 9 of 10).
+05:56:25 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:56:25 INFO    Resetting to hive
+05:56:37 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+05:56:41 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.7 s.
+05:56:52 INFO    Didn't reach the cannon (try 10 of 10).
+05:56:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:56:55 WARNING Couldn't reach the cannon after 10 tries; leaving hive_to_pine tree for now. If this keeps happening, set the way of travelling to walk.
+05:57:00 INFO    Resetting to hive
+05:57:12 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:57:15 INFO    Travelling: hive_to_strawberry (cannon)
+05:57:27 INFO    Didn't reach the cannon (try 1 of 10).
+05:57:28 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:57:28 INFO    Resetting to hive
+05:57:40 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:57:55 INFO    Didn't reach the cannon (try 2 of 10).
+05:57:57 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:57:57 INFO    Resetting to hive
+05:58:09 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:58:13 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.6 s.
+05:58:23 INFO    Didn't reach the cannon (try 3 of 10).
+05:58:27 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:58:27 INFO    Resetting to hive
+05:58:39 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:58:54 INFO    Didn't reach the cannon (try 4 of 10).
+05:58:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:58:55 INFO    Resetting to hive
+05:59:09 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:59:24 INFO    Didn't reach the cannon (try 5 of 10).
+05:59:25 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:59:25 INFO    Resetting to hive
+05:59:38 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+05:59:53 INFO    Didn't reach the cannon (try 6 of 10).
+05:59:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+05:59:55 INFO    Resetting to hive
+06:00:08 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:00:23 INFO    Didn't reach the cannon (try 7 of 10).
+06:00:24 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:00:24 INFO    Resetting to hive
+06:00:36 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:00:51 INFO    Didn't reach the cannon (try 8 of 10).
+06:00:53 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:00:53 INFO    Resetting to hive
+06:01:05 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:01:20 INFO    Didn't reach the cannon (try 9 of 10).
+06:01:21 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:01:21 INFO    Resetting to hive
+06:01:35 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:01:50 INFO    Didn't reach the cannon (try 10 of 10).
+06:01:52 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:01:52 WARNING Couldn't reach the cannon after 10 tries; leaving hive_to_strawberry for now. If this keeps happening, set the way of travelling to walk.
+06:01:57 INFO    Resetting to hive
+06:02:09 INFO    Facing the hive (hive score 0.22 before turning, 0.08 after)
+06:02:11 INFO    Travelling: hive_to_rose (cannon)
+06:02:24 INFO    Didn't reach the cannon (try 1 of 10).
+06:02:27 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:02:27 INFO    Resetting to hive
+06:02:39 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:02:54 INFO    Didn't reach the cannon (try 2 of 10).
+06:02:55 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:02:55 INFO    Resetting to hive
+06:03:07 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:03:22 INFO    Didn't reach the cannon (try 3 of 10).
+06:03:24 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:03:24 INFO    Resetting to hive
+06:03:36 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:03:51 INFO    Didn't reach the cannon (try 4 of 10).
+06:03:52 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:03:52 INFO    Resetting to hive
+06:04:04 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:04:19 INFO    Didn't reach the cannon (try 5 of 10).
+06:04:20 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:04:20 INFO    Resetting to hive
+06:04:34 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:04:37 INFO    Speed changed during a 1.7 s leg (x1.10 to x1.00); held 1.6 s.
+06:04:48 INFO    Didn't reach the cannon (try 6 of 10).
+06:04:49 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:04:49 INFO    Resetting to hive
+06:05:01 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:05:17 INFO    Didn't reach the cannon (try 7 of 10).
+06:05:17 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:05:17 INFO    Resetting to hive
+06:05:29 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:05:45 INFO    Didn't reach the cannon (try 8 of 10).
+06:05:46 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:05:46 INFO    Resetting to hive
+06:05:59 INFO    Facing the hive (hive score 0.21 before turning, 0.07 after)
+06:06:03 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.9 s.
+06:06:14 INFO    Didn't reach the cannon (try 9 of 10).
+06:06:16 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:06:16 INFO    Resetting to hive
+06:06:28 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+06:06:32 INFO    Speed changed during a 1.7 s leg (x1.20 to x1.00); held 1.6 s.
+06:06:43 INFO    Didn't reach the cannon (try 10 of 10).
+06:06:43 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:06:43 WARNING Couldn't reach the cannon after 10 tries; leaving hive_to_rose for now. If this keeps happening, set the way of travelling to walk.
+06:06:49 INFO    Resetting to hive
+06:07:01 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+06:07:02 INFO    Travelling: hive_to_pineapple (cannon)
+06:07:05 INFO    Speed changed during a 1.7 s leg (x1.00 to x1.10); held 1.8 s.
+06:07:15 INFO    Didn't reach the cannon (try 1 of 10).
+06:07:18 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:07:18 INFO    Resetting to hive
+06:07:31 INFO    Facing the hive (hive score 0.21 before turning, 0.05 after)
+06:07:46 INFO    Didn't reach the cannon (try 2 of 10).
+06:07:47 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:07:47 INFO    Resetting to hive
+06:07:59 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+06:08:15 INFO    Didn't reach the cannon (try 3 of 10).
+06:08:16 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:08:16 INFO    Resetting to hive
+06:08:28 INFO    Facing the hive (hive score 0.21 before turning, 0.04 after)
+06:08:43 INFO    Didn't reach the cannon (try 4 of 10).
+06:08:44 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:08:44 INFO    Resetting to hive
+06:08:56 INFO    Facing the hive (hive score 0.22 before turning, 0.07 after)
+06:09:12 INFO    Didn't reach the cannon (try 5 of 10).
+06:09:17 INFO    Saved <home>\BSSMACRO-dev\data\debug\missed_cannon.png for diagnosis.
+06:09:17 INFO    Resetting to hive
+06:09:30 INFO    Facing the hive (hive score 0.21 before turning, 0.07 after)
+exit 127

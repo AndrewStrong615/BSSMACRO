@@ -1,0 +1,13 @@
+04:06:11 INFO    Travelling: dandelion_to_hive
+04:06:22 DEBUG   Speed buffs: haste 0, walking x1.00
+04:06:22 INFO    Speed changed during a 4.2 s leg (x1.30 to x1.00); held 3.3 s.
+04:06:22 DEBUG   Speed buffs: haste 4, walking x1.40
+04:06:38 WARNING Couldn't walk back to the hive from dandelion; resetting (the pollen in the bag is lost).
+04:06:38 INFO    Resetting to hive
+04:06:50 INFO    Facing the hive (hive score 0.27 before turning, 0.05 after)
+04:06:51 INFO    Converting honey
+04:06:53 INFO    Honey: 255,809,916,917
+04:06:54 DEBUG   Running <GatherTask gather>
+04:06:54 INFO    Resetting to hive
+04:07:06 INFO    Facing the hive (hive score 0.20 before turning, 0.09 after)
+04:07:08 INFO    Travelling: hive_to_coconut

@@ -1,0 +1,42 @@
+04:13:15 INFO    Travelling: hive_to_strawberry (cannon)
+04:13:16 DEBUG   Speed buffs: haste 1, walking x1.10
+04:13:32 INFO    Didn't reach the cannon (try 1 of 10).
+04:13:32 INFO    Resetting to hive
+04:13:44 INFO    Facing the hive (hive score 0.26 before turning, 0.09 after)
+04:13:46 DEBUG   Speed buffs: haste 2, walking x1.20
+04:13:48 DEBUG   Speed buffs: haste 0, walking x1.00
+04:13:52 INFO    Speed changed during a 6.1 s leg (x1.20 to x1.00); held 5.8 s.
+04:13:54 INFO    At the cannon (try 2).
+04:14:04 INFO    Gathering in strawberry (AI smart)
+04:14:06 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 177 ms old, pace 1.00
+04:14:07 DEBUG   Roam at (0.0, 0.0) heading (1, -1), tracked, 353 ms old, pace 1.00
+04:14:07 DEBUG   Roam at (11.4, -11.4) heading (-1, -1), tracked, 145 ms old, pace 1.03
+04:14:07 DEBUG   Roam at (9.4, -18.4) heading (-1, 0), tracked, 132 ms old, pace 1.03
+04:14:08 DEBUG   Roam at (0.0, -19.5) heading (-1, 0), tracked, 125 ms old, pace 1.02
+04:14:08 DEBUG   Roam at (-10.6, -19.5) heading (1, 1), tracked, 161 ms old, pace 1.01
+04:14:08 DEBUG   Roam at (-5.8, -13.0) heading (0, 1), tracked, 125 ms old, pace 1.01
+04:14:09 DEBUG   Roam at (-5.1, -5.0) heading (-1, 0), tracked, 155 ms old, pace 0.99
+04:14:09 DEBUG   Roam at (-12.3, -5.5) heading (0, 1), tracked, 154 ms old, pace 1.03
+04:14:09 DEBUG   Roam at (-13.6, 3.1) heading (1, 1), tracked, 133 ms old, pace 1.04
+04:14:10 DEBUG   Roam at (-8.0, 10.3) heading (1, 0), tracked, 157 ms old, pace 1.04
+04:14:10 DEBUG   Roam at (1.6, 11.0) heading (0, -1), tracked, 187 ms old, pace 1.03
+04:14:10 DEBUG   Roam at (7.3, 1.8) heading (0, -1), tracked, 150 ms old, pace 1.02
+04:14:11 DEBUG   Roam at (5.6, -8.6) heading (1, 1), tracked, edge in 9, 169 ms old, pace 1.03
+04:14:11 DEBUG   Roam at (14.2, -1.3) heading (0, 1), tracked, 133 ms old, pace 1.07
+04:14:11 DEBUG   Speed buffs: haste 0 + bear morph, walking x1.14
+04:14:11 DEBUG   Roam at (13.2, 14.1) heading (-1, 1), tracked, 135 ms old, pace 1.08
+04:14:12 DEBUG   Roam at (2.8, 19.5) heading (-1, -1), tracked, 126 ms old, pace 1.08
+04:14:12 INFO    Landed (-34, 9) from the usual spot.
+04:14:12 DEBUG   Roam at (0.6, 18.7) heading (1, -1), tracked, 156 ms old, pace 1.08
+04:14:12 DEBUG   Roam at (5.4, 10.8) heading (1, 0), tracked, 158 ms old, pace 1.06
+04:14:13 DEBUG   Roam at (16.8, 10.7) heading (1, -1), tracked, 153 ms old, pace 1.05
+04:14:13 DEBUG   Roam at (25.8, 2.4) heading (1, -1), tracked, 181 ms old, pace 1.05
+04:14:13 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+04:14:13 DEBUG   Roam at (35.8, -7.5) heading (-1, 0), tracked, 124 ms old, pace 1.08
+04:14:14 DEBUG   Roam at (35.1, -8.4) heading (-1, 0), tracked, 143 ms old, pace 1.08
+04:14:14 INFO    End of trip at (35.1, -8.4), 2.1 studs from the start of the way home (the usual spot), place known
+04:14:14 INFO    Going to the start of the way home from (2.1, -0.4).
+04:14:15 INFO    Leaving strawberry: time limit
+04:14:15 INFO    Trip check strawberry: tokens taken {'focus': 1, 'bomb': 1, 'generic': 1, 'honey': 3, 'treat': 2}; seen {'honey': 9, 'bomb': 2, 'generic': 10, 'treat': 3, 'focus': 1, 'haste': 1, 'red boost': 1}; skipped {'off the field': 1}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 7.7 s a minute and by the last ring 0.0 s, going nowhere in particular 15%; separate tokens 27, taken 8
+04:14:15 INFO    Precise rings: walked over {}; since the start 0 of 8 sets in full, 0 marks; 0 stacks now
+04:14:18 INFO    Travelling: strawberry_to_hive

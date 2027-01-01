@@ -1,0 +1,30 @@
+02:48:21 INFO    Travelling: hive_to_spider (cannon)
+02:48:21 DEBUG   Speed buffs: haste 1, walking x1.10
+02:48:25 INFO    At the cannon (try 1).
+02:48:37 INFO    Gathering in spider (AI smart)
+02:48:39 DEBUG   Roam at (0.0, 0.0) heading (0, 0), tracked, 155 ms old, pace 1.00
+02:48:39 DEBUG   Roam at (0.0, 0.0) heading (1, -1), tracked, 164 ms old, pace 1.00
+02:48:39 DEBUG   Roam at (9.8, -9.9) heading (-1, 0), tracked, 158 ms old, pace 1.03
+02:48:40 DEBUG   Roam at (5.9, -13.6) heading (-1, 1), tracked, 208 ms old, pace 1.03
+02:48:40 DEBUG   Roam at (-7.3, -2.9) heading (0, -1), tracked, 177 ms old, pace 1.04
+02:48:41 DEBUG   Roam at (-5.1, -12.2) heading (0, 1), tracked, 237 ms old, pace 1.04
+02:48:41 DEBUG   Speed buffs: haste 1 + bear morph, walking x1.25
+02:48:41 DEBUG   Roam at (-10.0, -1.3) heading (1, 1), tracked, 204 ms old, pace 1.04
+02:48:41 DEBUG   Speed buffs: haste 2 + bear morph, walking x1.37
+02:48:41 DEBUG   Roam at (-6.0, 14.4) heading (0, -1), tracked, 209 ms old, pace 1.05
+02:48:42 DEBUG   Roam at (-4.9, -5.1) heading (1, 0), tracked, 228 ms old, pace 1.06
+02:48:42 DEBUG   Speed buffs: haste 3 + bear morph, walking x1.48
+02:48:42 DEBUG   Roam at (10.2, -12.7) heading (-1, 1), tracked, 211 ms old, pace 1.06
+02:48:43 DEBUG   Roam at (-4.6, 4.3) heading (-1, 0), tracked, 187 ms old, pace 1.07
+02:48:43 DEBUG   Roam at (-22.0, 8.0) heading (-1, 0), tracked, 184 ms old, pace 1.06
+02:48:44 DEBUG   Roam at (-39.2, 13.8) heading (1, 0), tracked, 216 ms old, pace 1.05
+02:48:44 DEBUG   Roam at (-22.3, 13.8) heading (0, 1), tracked, 198 ms old, pace 1.04
+02:48:44 DEBUG   Roam at (-30.6, 13.8) heading (1, -1), tracked, 149 ms old, pace 1.04
+02:48:44 DEBUG   A throw of rings: orange 28 studs off, seen 0.0 to 0.9 s, on it at 1.2, orange 52 studs off, seen 0.0 to 1.3 s, on it at 1.7, purple 47 studs off, seen 0.4 to 0.4 s, on it at 2.5 by its beam; 0 stacks
+02:48:44 INFO    Landed (15, ?) from the usual spot.
+02:48:45 DEBUG   Roam at (-29.9, 16.9) heading (1, -1), tracked, 206 ms old, pace 1.04
+02:48:47 INFO    End of trip at (-13.0, 0.0), 2.7 studs from the start of the way home (the usual spot), place guessed
+02:48:49 INFO    Leaving spider: time limit
+02:48:49 INFO    Trip check spider: tokens taken {'generic': 2, 'bomb': 2, 'honey': 3, 'target practice': 1}; seen {'generic': 13, 'bomb': 5, 'honey': 7, 'target practice': 2}; skipped {'off the field': 78}; off-field stops 0, wall stops 0, edge turnarounds 0, standing still 16.9 s a minute and by the last ring 2.6 s, going nowhere in particular 4%; separate tokens 24, taken 5
+02:48:49 INFO    Precise rings: walked over {'orange': 2, 'purple': 1}; since the start 3 of 15 sets in full, 0 marks; 1 stacks now
+02:48:52 INFO    Travelling: spider_to_hive

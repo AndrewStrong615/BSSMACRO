@@ -1,0 +1,77 @@
+09:32:32 INFO    Our prompt showed 13.7 tiles from the ramp end.
+09:33:53 DEBUG   Our prompt showed after 1.84 s along the hives, walking x1.10.
+09:34:54 INFO    No look at the screen for 2.2 s; standing still.
+09:35:37 DEBUG   Not seen in 891 looks over 15.0 s, at most 0.03 s apart (copying the screen up to 0.02 s, reading it up to 0.01 s).
+09:35:37 INFO    Prompts on the way, none of them ours: no prompt at all.
+09:36:51 INFO    No look at the screen for 0.7 s; standing still.
+09:36:53 INFO    No look at the screen for 1.2 s; standing still.
+09:36:54 INFO    No look at the screen for 0.9 s; standing still.
+09:36:57 INFO    No look at the screen for 0.8 s; standing still.
+09:36:58 INFO    No look at the screen for 0.7 s; standing still.
+09:36:59 INFO    No look at the screen for 0.7 s; standing still.
+09:37:03 INFO    No look at the screen for 1.0 s; standing still.
+09:37:42 DEBUG   Our prompt showed after 1.88 s along the hives, walking x1.00.
+09:38:43 INFO    No look at the screen for 0.9 s; standing still.
+09:38:45 INFO    No look at the screen for 1.0 s; standing still.
+09:38:50 INFO    No look at the screen for 2.4 s; standing still.
+09:38:54 INFO    No look at the screen for 1.0 s; standing still.
+09:38:57 INFO    No look at the screen for 0.8 s; standing still.
+09:38:58 INFO    No look at the screen for 0.9 s; standing still.
+09:42:44 INFO    No look at the screen for 0.8 s; standing still.
+09:42:46 INFO    No look at the screen for 0.9 s; standing still.
+09:43:34 DEBUG   Our prompt showed after 2.51 s along the hives, walking x1.00.
+09:44:16 INFO    No look at the screen for 0.8 s; standing still.
+09:44:21 INFO    No look at the screen for 1.7 s; standing still.
+09:44:56 DEBUG   Our prompt showed after 1.51 s along the hives, walking x1.00.
+09:45:41 INFO    No look at the screen for 0.9 s; standing still.
+09:45:46 INFO    No look at the screen for 0.7 s; standing still.
+09:45:48 INFO    No look at the screen for 0.9 s; standing still.
+09:45:49 INFO    No look at the screen for 1.3 s; standing still.
+09:46:28 DEBUG   Our prompt showed after 1.42 s along the hives, walking x1.00.
+09:47:14 INFO    No look at the screen for 0.9 s; standing still.
+09:47:19 INFO    No look at the screen for 0.7 s; standing still.
+09:47:20 INFO    No look at the screen for 0.7 s; standing still.
+09:47:59 DEBUG   Our prompt showed after 2.25 s along the hives, walking x1.00.
+09:48:52 INFO    No look at the screen for 0.7 s; standing still.
+09:48:57 INFO    No look at the screen for 1.1 s; standing still.
+09:49:40 DEBUG   Our prompt showed after 2.06 s along the hives, walking x1.00.
+09:50:34 INFO    No look at the screen for 1.4 s; standing still.
+09:51:09 DEBUG   Our prompt showed after 1.93 s along the hives, walking x1.00.
+09:52:08 INFO    No look at the screen for 3.3 s; standing still.
+09:52:10 INFO    No look at the screen for 1.0 s; standing still.
+09:52:11 INFO    No look at the screen for 0.7 s; standing still.
+09:52:12 INFO    No look at the screen for 0.7 s; standing still.
+09:52:13 INFO    No look at the screen for 0.7 s; standing still.
+09:52:14 INFO    No look at the screen for 0.9 s; standing still.
+09:52:38 DEBUG   Our prompt showed after 1.63 s along the hives, walking x1.00.
+09:53:45 INFO    No look at the screen for 1.0 s; standing still.
+09:53:47 INFO    No look at the screen for 0.8 s; standing still.
+09:53:49 INFO    No look at the screen for 0.9 s; standing still.
+09:53:50 INFO    No look at the screen for 1.0 s; standing still.
+09:53:51 INFO    No look at the screen for 1.6 s; standing still.
+09:53:53 INFO    No look at the screen for 0.7 s; standing still.
+09:54:26 DEBUG   Our prompt showed after 1.94 s along the hives, walking x1.00.
+09:55:12 INFO    No look at the screen for 0.7 s; standing still.
+09:55:14 INFO    No look at the screen for 0.8 s; standing still.
+09:55:18 INFO    No look at the screen for 0.9 s; standing still.
+09:55:22 INFO    No look at the screen for 0.7 s; standing still.
+09:55:52 DEBUG   Our prompt showed after 2.25 s along the hives, walking x1.00.
+09:56:51 INFO    No look at the screen for 0.7 s; standing still.
+09:56:53 INFO    No look at the screen for 1.3 s; standing still.
+09:56:55 INFO    No look at the screen for 0.9 s; standing still.
+09:57:24 DEBUG   Our prompt showed after 1.01 s along the hives, walking x1.00.
+09:58:14 INFO    No look at the screen for 1.3 s; standing still.
+09:58:17 INFO    No look at the screen for 1.4 s; standing still.
+09:58:19 INFO    No look at the screen for 0.7 s; standing still.
+09:58:21 INFO    No look at the screen for 0.8 s; standing still.
+09:58:22 INFO    No look at the screen for 0.7 s; standing still.
+09:59:06 DEBUG   Our prompt showed after 2.32 s along the hives, walking x1.00.
+09:59:59 INFO    No look at the screen for 0.7 s; standing still.
+10:00:03 INFO    No look at the screen for 3.3 s; standing still.
+10:00:05 INFO    No look at the screen for 0.7 s; standing still.
+10:00:43 DEBUG   Our prompt showed after 1.70 s along the hives, walking x1.00.
+10:01:35 INFO    No look at the screen for 2.8 s; standing still.
+10:01:37 INFO    No look at the screen for 0.9 s; standing still.
+10:01:38 INFO    No look at the screen for 0.8 s; standing still.
+10:01:39 INFO    No look at the screen for 0.7 s; standing still.
+10:02:13 DEBUG   Our prompt showed after 1.66 s along the hives, walking x1.00.

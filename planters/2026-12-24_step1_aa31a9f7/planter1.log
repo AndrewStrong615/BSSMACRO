@@ -1,0 +1,30 @@
+18:06:58 INFO bssmacro.game Resetting to hive
+18:07:12 INFO bssmacro.game Facing the hive (hive score 0.13 before turning, 0.04 after)
+18:07:18 INFO planter1 nectars: {'comforting': 0.0, 'motivating': 0.0, 'satisfying': 0.0, 'refreshing': 0.0, 'invigorating': 0.0}
+18:08:44 INFO bssmacro.menus No PlasticPlanter in the bag.
+18:08:44 INFO planter1 planter plastic (PlasticPlanter): None
+18:10:30 INFO bssmacro.menus No CandyPlanter in the bag.
+18:10:30 INFO planter1 planter candy (CandyPlanter): None
+18:12:43 INFO bssmacro.menus No BlueClayPlanter in the bag.
+18:12:43 INFO planter1 planter blue clay (BlueClayPlanter): None
+18:14:42 INFO bssmacro.menus No RedClayPlanter in the bag.
+18:14:42 INFO planter1 planter red clay (RedClayPlanter): None
+18:16:25 INFO bssmacro.menus No TackyPlanter in the bag.
+18:16:25 INFO planter1 planter tacky (TackyPlanter): None
+18:18:52 INFO bssmacro.menus No PesticidePlanter in the bag.
+18:18:52 INFO planter1 planter pesticide (PesticidePlanter): None
+18:20:34 INFO bssmacro.menus No HeatTreatedPlanter in the bag.
+18:20:34 INFO planter1 planter heat-treated (HeatTreatedPlanter): None
+18:21:48 INFO bssmacro.menus No HydroponicPlanter in the bag.
+18:21:48 INFO planter1 planter hydroponic (HydroponicPlanter): None
+18:23:34 INFO bssmacro.menus No PetalPlanter in the bag.
+18:23:34 INFO planter1 planter petal (PetalPlanter): None
+18:24:55 INFO bssmacro.menus No ThePlanterOfPlenty in the bag.
+18:24:55 INFO planter1 planter planter of plenty (ThePlanterOfPlenty): None
+18:26:10 INFO bssmacro.menus No PaperPlanter in the bag.
+18:26:10 INFO planter1 planter paper (PaperPlanter): None
+18:27:33 INFO bssmacro.menus No TicketPlanter in the bag.
+18:27:33 INFO planter1 planter ticket (TicketPlanter): None
+18:27:36 INFO planter1 SUMMARY in bag: []
+18:27:36 INFO planter1 SUMMARY not found: ['plastic', 'candy', 'blue clay', 'red clay', 'tacky', 'pesticide', 'heat-treated', 'hydroponic', 'petal', 'planter of plenty', 'paper', 'ticket']
+exit 0
