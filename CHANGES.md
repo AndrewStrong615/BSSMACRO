@@ -2,6 +2,15 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.8
+
+**New**
+- **We have a Discord.** Press **Join our Discord** at the bottom left of the window, or under Help. New versions are announced there, and it's the place for your ideas and questions.
+
+**Changed**
+- **The live tracker looks like the download page.** Honey, sky and flower fields behind it, the game's picture in a large frame, your backpack and your honey an hour in big numbers, and the fields on your round as honeycomb. Planters and nectar now come before the hourly reports, so you see them without scrolling past a whole report. It's bright at night too: there's no dark version any more.
+- On the PC the tracker's **Pause or go on** button now says which of the two it does.
+
 ## 0.5.7
 
 **Fixed**

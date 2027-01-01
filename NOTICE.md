@@ -38,6 +38,10 @@ The Live view page draws its QR code with **qrcode-generator**
 window with **segno** (BSD License, Copyright (c) 2016 - 2025 Lars Heuer). "QR Code" is
 a registered trademark of DENSO WAVE INCORPORATED.
 
+That page's fonts, **Dela Gothic One** (Copyright 2020 The Dela Gothic Project Authors) and **Onest**
+(Copyright 2021 The Onest Project Authors), are under the SIL Open Font License, see
+`bssmacro/web/OFL.txt`.
+
 The rest of Honeywise Macro (engine, vision, AI gather, tasks, GUI) is original
 code. Revolution Macro's public docs were used only as a feature checklist.
 
