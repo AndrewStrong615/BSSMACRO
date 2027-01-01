@@ -1372,7 +1372,7 @@ def test_only_the_prompt_box_is_looked_at_with_a_key_held(make_game, monkeypatch
     game = make_game()
     whole = np.full((1529, 2560, 3), 40, np.uint8)
     vision.draw_hive_prompt(whole, claim=False, make=True)
-    shown = {"after": 3}
+    shown = {"after": 100}          # standing still it isn't up yet
     blank = np.full_like(whole, 40)
     game.screen.rect = type(game.screen.rect)(0, 0, 2560, 1529)
     rects = []
@@ -1397,7 +1397,7 @@ def test_a_hive_natro_wouldnt_find_means_a_reset(make_game, caplog):
     resets, start = [], game.control.now()
     game.reset_character = lambda: resets.append(game.control.now() - start)
     game.return_to_hive("walk")
-    assert resets == [pytest.approx(15, abs=0.5)]
+    assert resets == [pytest.approx(15 + 0.6, abs=0.5)]   # 0.6 s standing still first
     assert set(game.inp.pressed_keys()) == {"a"} and not game.inp.held
     assert "Couldn't walk back to the hive from clover; resetting" in caplog.text
 

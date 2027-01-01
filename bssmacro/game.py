@@ -215,10 +215,10 @@ class Game:
             image = image if image is not None and image.size else None
         self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
 
-    def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
+    def read_text(self, image: np.ndarray, timeout: float = 20.0, scale: int = 3) -> str:
         """Windows OCR of part of a frame ("" where it isn't available)."""
         from .core import ocr
-        return ocr.read_text(image, timeout=timeout)
+        return ocr.read_text(image, scale=scale, timeout=timeout)
 
     def grab(self) -> np.ndarray:
         frame = self.screen.grab()

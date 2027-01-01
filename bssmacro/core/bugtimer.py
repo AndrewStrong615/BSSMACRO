@@ -19,39 +19,33 @@ BLACK = 60                          # of its edge: the brightest colour
 LETTER = 13                         # rows or columns of one at most; webs and our own name are larger
 BLOCK = ((15, 36), (16, 110))       # rows and columns of both lines together
 MOST = 12                           # blocks to read
+AROUND, LARGER = 10, 4              # pixels around each, and how many times enlarged
 ALIKE = 0.6                         # of a name that's misread a little
 TIME = re.compile(r"\b(?:(\d{1,2})\s*[:.;]\s*(\d\d)|(\d{1,2})\s*[s5]\b)", re.IGNORECASE)
 
 
-def blocks(frame: np.ndarray) -> np.ndarray | None:
-    """What may be such a sign, as dark words on white under each other, or None."""
+def blocks(frame: np.ndarray) -> list[np.ndarray]:
+    """What may be such a sign, each enlarged, as dark words on light: three times side by
+    side, since Windows misses or misreads a single short word, on what's really behind it
+    (painted white, it read "25s" as 259; tried on Windows, Jan 1)."""
     h, w = frame.shape[:2]
     y0, y1, x0, x1 = (int(part * side) for part, side in zip(AREA, (h, h, w, w)))
     crop = frame[y0:y1, x0:x1, :3]
     low, high = crop.min(axis=-1), crop.max(axis=-1)
     edge = cv2.dilate((high < BLACK).astype(np.uint8), np.ones((5, 5), np.uint8))
     ink = ((low > LIGHT) & (high - low < GREY) & (edge > 0)).astype(np.uint8)
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
     fits = (stats[:, cv2.CC_STAT_HEIGHT] <= LETTER) & (stats[:, cv2.CC_STAT_WIDTH] <= LETTER)
     fits[0] = False
-    ink = fits[labels].astype(np.uint8)
-    near = cv2.dilate(ink, np.ones((7, 9), np.uint8))
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(near, connectivity=8)
-    grey = np.where(cv2.dilate(ink, np.ones((3, 3), np.uint8)) > 0, 255 - low, 255)
-    grey = np.where(grey > 255 - LIGHT // 2, 255, grey).astype(np.uint8)
+    near = cv2.dilate(fits[labels].astype(np.uint8), np.ones((7, 9), np.uint8))
     out = []
-    for x, y, wide, tall, _ in stats[1:]:
+    for x, y, wide, tall, _ in cv2.connectedComponentsWithStats(near, connectivity=8)[2][1:]:
         # The letters reach 3 rows and 4 columns less far than what's around them.
         if BLOCK[0][0] <= tall - 6 <= BLOCK[0][1] and BLOCK[1][0] <= wide - 8 <= BLOCK[1][1]:
-            out.append(grey[y:y + tall, x:x + wide])
-    if not out or len(out) > MOST:
-        return None
-    sheet = np.full((sum(len(one) + 10 for one in out) + 10, BLOCK[1][1] + 40), 255, np.uint8)
-    y = 10
-    for one in out:
-        sheet[y:y + one.shape[0], 16:16 + one.shape[1]] = one
-        y += one.shape[0] + 10
-    return np.repeat(sheet[..., None], 3, axis=-1)
+            grey = 255 - low[max(0, y - AROUND):y + tall + AROUND, max(0, x - AROUND):x + wide + AROUND]
+            out.append(cv2.resize(np.repeat(np.hstack([grey] * 3)[..., None], 3, axis=-1), None,
+                                  fx=LARGER, fy=LARGER, interpolation=cv2.INTER_CUBIC))
+    return out if len(out) <= MOST else []
 
 
 def seconds(text: str, mob: str) -> float | None:

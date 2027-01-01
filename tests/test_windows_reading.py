@@ -20,8 +20,8 @@ class Game:
     cfg = Config()
 
     @staticmethod
-    def read_text(image, **_):
-        text = ocr.read_text(image, timeout=60)
+    def read_text(image, scale=3, **_):
+        text = ocr.read_text(image, scale=scale, timeout=60)
         print(image.shape, repr(text))
         return text
 
@@ -102,7 +102,8 @@ def test_when_a_bug_is_back_is_read(mob, left):
     look = np.array(Image.open(DATA / f"bug_sign_{mob}.png").convert("RGB"))
     frame = np.full((1529, 2560, 3), (20, 90, 20), np.uint8)
     frame[490:490 + look.shape[0], 1160:1160 + look.shape[1]] = look
-    assert bugtimer.seconds(Game.read_text(bugtimer.blocks(frame)), mob) == left
+    (sign,) = bugtimer.blocks(frame)
+    assert bugtimer.seconds(Game.read_text(sign, scale=1), mob) == left
 
 
 @pytest.mark.parametrize("digits,number", [((), 1), ((0, 2), 10), ((1, 2), 70), ((3,), 9), ((0,), 1),

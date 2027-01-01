@@ -299,8 +299,7 @@ class BugRunTask(Task):
 
         andrew's pictures, Dec 31: in the Spider cave it said 1:42, over the ladybugs in
         Strawberry 25 s, and we left and came back 5 min later."""
-        words = bugtimer.blocks(game.grab())
-        text = game.read_text(words) if words is not None else ""
+        text = "\n".join(game.read_text(sign, scale=1) for sign in bugtimer.blocks(game.grab()))
         for mob in spot.mobs:
             left = bugtimer.seconds(text, mob)
             if mob in self.went_for and left is not None and left <= constants.MOB_COOLDOWNS[mob]:

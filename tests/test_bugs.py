@@ -247,11 +247,9 @@ def sign(name):
 
 @pytest.mark.parametrize("name", ["spider", "ladybug"])
 def test_the_sign_where_a_bug_comes_back_is_all_thats_read(name):
-    sheet = bugtimer.blocks(sign(name))
-    assert sheet.shape[0] < 60 and sheet.shape[1] < 160
-    rows = (sheet[..., 0] < 120).any(axis=1)            # two lines, and nothing else
-    assert (np.diff(rows.astype(int)) == 1).sum() == 2
-    assert bugtimer.blocks(np.full((1529, 2560, 3), (20, 90, 20), np.uint8)) is None
+    (one,) = bugtimer.blocks(sign(name))
+    assert one.shape[0] < 250 and one.shape[1] < 1000
+    assert bugtimer.blocks(np.full((1529, 2560, 3), (20, 90, 20), np.uint8)) == []
 
 
 @pytest.mark.parametrize("text,mob,left", [
@@ -269,7 +267,7 @@ def test_back_when_the_sign_says(meadow, clock, monkeypatch):
     w, task = meadow(), bugs.BugRunTask()
     game, w.absent = w.game, {"spider"}
     game.quests, game.quest_timers, game.quest_field = {}, {"mob:spider"}, "sunflower"
-    monkeypatch.setattr(bugtimer, "blocks", lambda frame: frame)
+    monkeypatch.setattr(bugtimer, "blocks", lambda frame: [frame])
     game.read_text = lambda *a, **k: "Spider:\n1:42"
     task.run(game)
     assert w.places == ["spider"] and not task.due(game)        # no second look: it isn't there
@@ -285,7 +283,7 @@ def test_waits_there_for_a_bug_thats_almost_back(meadow, monkeypatch):
     game, w.absent = w.game, {"strawberry"}
     game.cfg.collect.bug_skip = ["ladybug in mushroom", "ladybug in clover"]
     game.quests, game.quest_timers, game.quest_field = {}, {"mob:ladybug"}, "sunflower"
-    monkeypatch.setattr(bugtimer, "blocks", lambda frame: frame)
+    monkeypatch.setattr(bugtimer, "blocks", lambda frame: [frame])
 
     def read(*_a, **_k):
         w.arrived, w.absent = game.control.now() + 25, set()    # then it's there

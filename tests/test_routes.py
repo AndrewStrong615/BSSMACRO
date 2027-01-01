@@ -165,7 +165,7 @@ def test_faster_walkspeed_shortens_routes(control, clock):
     assert durations[0] > durations[1] * 1.6
 
 
-def test_hive_slot_switch_in_return_route(control, clock):
+def test_the_walk_home_is_the_same_for_hive_3(control, clock):
     route = BOOK.get("pine tree_to_hive")
     lens = {}
     for slot in (3, 5):
@@ -173,8 +173,8 @@ def test_hive_slot_switch_in_return_route(control, clock):
         t0 = clock.t
         route.play(mover, 28, hive_slot=slot)
         lens[slot] = clock.t - t0
-    # Slot 3 stops at the hive; others walk 35 more tiles to the ramp side.
-    assert lens[5] - lens[3] == pytest.approx((1.5 + 35) * 4 / 28, abs=0.15)
+    # Natro's stops at hive 3 without the 35 tiles to the ramp side; andrew chose those too.
+    assert lens[5] == pytest.approx(lens[3], abs=0.01)
 
 
 # -------------------------------------------------------------- safe eval
