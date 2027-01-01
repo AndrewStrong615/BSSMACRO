@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from . import constants, questdata
 from .core import priority
 from .core.control import StopRequested
+from .game import GameGone
 from .tasks.base import Task
 from .tasks.bosses import BOSSES
 from .tasks.bugs import BugRunTask, MondoHopTask, MondoTask
@@ -139,7 +140,7 @@ class Scheduler:
         try:
             with priority.above_normal():
                 task.run(self.game)
-        except StopRequested:
+        except (StopRequested, GameGone):   # that isn't the task's fault
             raise
         except Exception as exc:
             exc.set_aside = self.failed(task)       # for the engine

@@ -42,7 +42,7 @@ from .core.routes import (
     walk_to_ramp,
 )
 from .core.screen import Rect, Screen
-from .core.trail import Trail
+from .core.trail import Launch, Trail
 from .installed import plain_dlls
 from .menus import prompt_shows
 from .questdata import Quest
@@ -100,10 +100,16 @@ HIVE_BEHIND_SCORE = 0.15    # more than the side without our hive has shown (0.1
 FIRST_RESETS = 3            # for the hive to show, while it never has or may not be ours
 # Resets in a row with no sign of our hive until we look for a hive again.
 LOST_RESETS = 4
+HIVE_PROMPT_SECONDS = 0.6   # for our prompt to come up where the walk home ends
+GONE_SECONDS = 2.0          # without Roblox's window until it counts as closed
 FLOWERS_MIN_PERCENT = 1.0   # each of red and blue, on a mixed or white field
 # Or red flowers, blue ones and leaves by how the colours compare: cactus from
 # the cannon 3-5, 2.5-4 and 74-79; hive pads 3, 1 and 45; the red cannon 10% leaves.
 AMONG_LEAVES_PERCENT = (1.5, 2.0, 40.0)
+
+
+class GameGone(Exception):
+    """Roblox closed, or lost its connection: whatever we were at, only rejoining helps."""
 
 
 @dataclass
@@ -156,6 +162,7 @@ class Game:
         self._bar = Glance(self.grab_buff_bar, self.control.now)    # for the speed reader
         self._glancing = False
         self._trail = Trail(self.grab_middle, self.control.now)     # of the last route played
+        self._launch: Launch | None = None      # and how its cannon fired
         self._way = ""                  # how that went, in words
         self._cant_front = False        # Windows doesn't let us bring Roblox to the front
         self._hive_looks: list[tuple[float, np.ndarray]] = []   # of the last walk along the hives
@@ -166,6 +173,8 @@ class Game:
         self._promptless: int | None = None     # resets in a row with no sign of our hive, once
         #                                         we've looked for our hive
         self._claiming = False          # looking for our hive, or for a free one
+        self.can_rejoin = False         # somebody rejoins for us once we raise GameGone
+        self.gone = False               # we did, and nobody has looked since
         self._private_misses = 0        # failed joins in a row, with the one we're at
         self._switches = True        # whether a running Roblox takes a link to another server
         self._reset_moves: int | None = None    # inp.moves after the last reset that showed our hive
@@ -206,10 +215,10 @@ class Game:
             image = image if image is not None and image.size else None
         self.webhook.send(title, text, level, image, self.cfg.discord.pings.get(ping, False), kind)
 
-    def read_text(self, image: np.ndarray, timeout: float = 20.0) -> str:
+    def read_text(self, image: np.ndarray, timeout: float = 20.0, scale: int = 3) -> str:
         """Windows OCR of part of a frame ("" where it isn't available)."""
         from .core import ocr
-        return ocr.read_text(image, timeout=timeout)
+        return ocr.read_text(image, scale=scale, timeout=timeout)
 
     def grab(self) -> np.ndarray:
         frame = self.screen.grab()
@@ -407,7 +416,8 @@ class Game:
             attempt += 1
             self.status("Resetting to hive")
             self.inp.release_all()
-            self.focus_roblox()
+            if not self.focus_roblox():
+                self._check_it_runs()
             self.inp.press("esc")
             self.control.sleep(0.4)
             self.inp.press("r")
@@ -432,6 +442,7 @@ class Game:
                 seen = True
                 menus.close_card(self)
                 break
+            self._check_it_runs()
             menus.close_windows(self)           # one left open hides it (live, Dec 24)
             if lost:
                 break
@@ -454,6 +465,26 @@ class Game:
                         "(another server?). Looking for ours, or a free one.", LOST_RESETS)
             self._resets = 1            # enough of those
             self.ensure_hive()
+
+    def _check_it_runs(self) -> None:
+        """Break off what we're at if Roblox closed or lost its connection.
+
+        Live (Dec 30, 9:15 AM) it closed on the way to the Wealth Clock. Rejoining had to
+        wait until that was over: ten tries at the cannon, each with resets and a search
+        for our hive, on the desktop. That took 14 minutes."""
+        if not self.can_rejoin:
+            return
+        if self.screen.locate():
+            if not self.disconnected():
+                return
+            what = "Roblox has lost its connection"
+        else:
+            self.control.sleep(GONE_SECONDS)    # not only for a moment?
+            if self.screen.locate():
+                return
+            what = "Roblox has closed"
+        self.gone = True
+        raise GameGone(f"{what}; joining again")
 
     def _hive_is_lost(self, ours: bool) -> bool:
         """After a reset, with a sign of our own hive up or not: whether to look for our hive again.
@@ -579,6 +610,7 @@ class Game:
         following = self._trail.following() if self.control.real_time else nullcontext()
         self.mover.forget_way()
         began, waited = self.control.now(), self.control.waited
+        self._launch = None
         try:
             with self._walking(), following:
                 self._play_walking(route)
@@ -588,11 +620,18 @@ class Game:
                          f"speed {m.walkspeed:g}, haste x{min(m.slowest, m.fastest or 1.0):.2f} to "
                          f"x{m.fastest or 1.0:.2f}, looks at most {m.longest_gap:.2f} s apart, "
                          f"stood waiting {self.control.waited - waited:.1f} s")
+            if self._launch is not None:
+                log.info("The cannon on %s: %s.", route.name, self._launch)
 
     def note_the_way(self, name: str) -> None:
         """After a miss: how the last route went, in the log and as pictures."""
         log.info("The way there: %s.", self._way)
         self._save_debug_frame(sheet_of(self._trail.looks), f"{name}_way")
+
+    def _watch_launch(self) -> None:
+        if self.control.real_time:
+            self._launch = Launch(lambda: vision.cannon_prompt_visible(self.grab_prompt()),
+                                  self.grab_middle, self.control.now).start()
 
     def _play_walking(self, route) -> None:
         """Natro's own routes are played exactly as Natro plays them (andrew,
@@ -608,7 +647,7 @@ class Game:
                        hive_slot=self.cfg.reconnect.hive_slot,
                        hive_bees=self.cfg.character.hive_bees,
                        hooks={"cannon": self.go_to_cannon, "prompt": self.walk_to_prompt,
-                              "watch": watch})
+                              "watch": watch, "fired": self._watch_launch})
 
     @contextmanager
     def as_written(self):
@@ -1028,7 +1067,10 @@ class Game:
         def ours() -> bool:
             return vision.own_hive_prompt_visible(grab())
 
-        if not ours():
+        # Live (Dec 31, 9:05 PM) the walk home ended on our own pad, at its left edge. The
+        # prompt takes 0.3 s to come up; we were on our way left by then, past it for good.
+        if not self._wait_for(vision.own_hive_prompt_visible, HIVE_PROMPT_SECONDS,
+                              every=self._look_gap, grab=grab):
             self.inp.keys_down(["a"])
             try:
                 with priority.above_normal():

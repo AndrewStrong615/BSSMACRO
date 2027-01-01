@@ -15,7 +15,7 @@ from .core.control import Control, StopRequested
 from .core.input import create_input
 from .core.routes import RouteBook
 from .core.screen import Screen
-from .game import Game
+from .game import Game, GameGone
 from .album import Album
 from .history import History, Recorder
 from .history import shared as shared_history
@@ -179,6 +179,9 @@ class Engine:
             do()
         except StopRequested:
             raise
+        except GameGone as gone:        # the next task is rejoining
+            log.warning("%s.", gone)
+            self.game.inp.release_all()
         except Exception:
             log.exception("That went wrong; going on")
             self.game.inp.release_all()
@@ -227,6 +230,7 @@ class Engine:
         game = self.game
         assert game is not None
         sched = Scheduler(game)
+        game.can_rejoin = self.cfg.reconnect.enabled
         errors = 0
         last_report = time.time()
         game.notify("Macro started", game.stats.summary(), "good", kind="report")
@@ -255,6 +259,9 @@ class Engine:
                     errors = 0
                 except StopRequested:
                     raise
+                except GameGone as gone:
+                    log.warning("%s. We were at: %s.", gone, game.stats.current_task)
+                    game.inp.release_all()
                 except Exception as exc:
                     # One that was set aside doesn't come back, so that's no row.
                     errors = 0 if getattr(exc, "set_aside", False) else errors + 1
