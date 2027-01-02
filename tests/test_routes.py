@@ -313,6 +313,39 @@ def test_converter_switch_loop_and_conditions():
     assert steps[5]["if"] == "(hive_bees > 25)"
 
 
+def test_a_flight_to_polar_bear_that_came_down_short_lands_inside(control, clock):
+    """Live, Dec 31 to Jan 1: 40 of 72 flights missed. The pictures show them coming down
+    on the front rail of his ledge, and the step back that should end against the rail
+    then walked off it. Here the rail's inner side is at 0 and we glide 17 studs a second."""
+    natro = [{"sleep": 800}, {"up": ["w"]}, {"press": "space", "times": 2},
+             {"sleep": 2100}, {"press": "space"}, {"sleep": 1000}]
+    longer = port.glide_longer(natro, port.LONGER_GLIDE["quest_polar_bear_cannon"])
+    assert [(a, b) for a, b in zip(natro, longer) if a != b] == [({"sleep": 2100}, {"sleep": 2400})]
+
+    inp = TimedInput(clock)
+    BOOK.get("quest_polar_bear_cannon").play(
+        Mover(inp, control, 32), 32, hive_slot=2, hooks={"cannon": lambda: None})
+    taps = [t for _, key, down, t in inp.events if key == "space" and down][-3:]
+    further = 17 * (taps[2] - taps[1] - 2.1)
+    walk = held_durations(e for e in inp.events if e[3] >= taps[2] + 0.9)
+
+    def ends(at, depth=25.0):
+        """How far in from the rail the walk after the landing ends, or None if it fell off."""
+        if at < 0:
+            return None
+        for keys, secs in walk:
+            way = ("w" in keys) - ("s" in keys)
+            at += way * 32 * secs * (0.5 ** 0.5 if len(keys) == 2 else 1)
+            at = min(max(at, 0.0), depth)
+        return at
+
+    short = -2.0                                # on top of the rail
+    assert ends(short) is None
+    assert ends(short + further) is not None
+    # A flight that was long enough before ends where it did, up to 14 studs further in.
+    assert ends(0.0) == pytest.approx(ends(14.0 + further), abs=0.01)
+
+
 def test_hive_3_ends_like_the_others():
     """Live, Dec 31: 4 of 31 walks home to hive 3 missed it, 0 of 71 to the others."""
     end = [{"go": ["s"], "tiles": 1.5}, {"go": ["d"], "tiles": 35}, {"go": ["s"], "tiles": 2.7}]
