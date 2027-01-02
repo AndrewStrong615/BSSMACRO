@@ -25,7 +25,7 @@ import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro import album, config, experimental, planting, relay  # noqa: E402
-from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
+from bssmacro.config import AIGatherSettings, BoostItem, BoostItemSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -274,6 +274,22 @@ def test_switches_tiles_keys_and_lists(app):
     assert cfg.collect.dispensers["glue dispenser"] and cfg.collect.dispensers["wealth clock"]
     assert cfg.hotkeys.start == "f6" and cfg.quests.polar_bear
     assert [s.slot for s in cfg.hotbar] == [3, 4, 5, 6, 7, HotbarSlot().slot]
+
+
+def test_an_item_for_boosts_is_picked_with_its_time(app):
+    app.show("boostitems")
+    form = app.pages["boostitems"].form
+    QTest.mouseClick(form.rows["enabled"].findChild(W.Toggle), LEFT)
+    editor = form.rows["items"]
+    editor.add()
+    pick = editor.findChild(W.Select)
+    assert ("blue extract", "Blue extract, 10 min") in pick.options
+    pick._pick("blue extract")
+    editor.findChild(W.Entry).setText("3")
+    again = editor.findChild(W.Toggle)
+    QTest.mouseClick(again, LEFT)
+    assert app.save()
+    assert Config.load(app.preset).boost_items == BoostItemSettings(True, [BoostItem("blue extract", 3, True)])
 
 
 def test_search_finds_a_setting_and_goes_there(app):
