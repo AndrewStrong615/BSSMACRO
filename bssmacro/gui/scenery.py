@@ -82,6 +82,14 @@ def symbol(name: str, colour: str) -> QPixmap:
     return pix
 
 
+def item(name: str) -> QPixmap | None:
+    """The picture of an item from the hotbar, or None: we have no shot of some."""
+    nectar = name.removesuffix(" vial")
+    if nectar in T.NECTARS:
+        return symbol(f"nectar_{nectar}", T.NECTARS[nectar])
+    return _item(file(name)) if has(file(name)) else None
+
+
 def _scale(p: QPainter) -> float:
     return p.device().devicePixelRatioF()
 

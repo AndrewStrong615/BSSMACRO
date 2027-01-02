@@ -21,7 +21,7 @@ from PySide6.QtCore import (
     QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QFontMetrics, QIntValidator, QKeySequence, QPainter, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QIntValidator, QKeySequence, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
@@ -785,9 +785,11 @@ class Select(Press):
 
     changed = Signal(str)
 
-    def __init__(self, value: str, options: Sequence[tuple[str, str]], width: int = 190):
+    def __init__(self, value: str, options: Sequence[tuple[str, str]], width: int = 190,
+                 picture: Callable[[str], QPixmap | None] = lambda _value: None):
+        """``picture`` gives what to show before an option, if anything."""
         super().__init__()
-        self.options, self._value = list(options), str(value)
+        self.options, self._value, self.picture = list(options), str(value), picture
         self.setFixedSize(width, 40)
         self.clicked.connect(self._open)
 
@@ -805,6 +807,9 @@ class Select(Press):
             act = menu.addAction(text)
             act.setCheckable(True)
             act.setChecked(v == self._value)
+            if pix := self.picture(v):
+                act.setIcon(QIcon(pix))
+                act.setIconVisibleInMenu(True)
             act.triggered.connect(lambda _=False, v=v: self._pick(v))
         menu.popup(self.mapToGlobal(QPoint(0, self.height() + 4)))
 
@@ -822,9 +827,13 @@ class Select(Press):
         f = T.font(15)
         p.setFont(f)
         p.setPen(QColor(c.text))
-        p.drawText(self.rect().adjusted(11, 0, -30, 0), Qt.AlignmentFlag.AlignVCenter,
+        left = 11
+        if pix := self.picture(self._value):
+            p.drawPixmap(QRectF(9, 7, 26, 26), pix, QRectF(pix.rect()))
+            left = 43
+        p.drawText(self.rect().adjusted(left, 0, -30, 0), Qt.AlignmentFlag.AlignVCenter,
                    QFontMetrics(f).elidedText(text, Qt.TextElideMode.ElideRight,
-                                              self.width() - 42))
+                                              self.width() - left - 31))
         T.draw_icon(p, "chevron-down", QRectF(self.width() - 28, 12, 16, 16), QColor(c.muted), 2)
         _focus_ring(p, self, 8)
 

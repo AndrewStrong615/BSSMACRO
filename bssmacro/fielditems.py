@@ -1,4 +1,4 @@
-"""The items to use during a field boost, and how long each one's buff lasts.
+"""The items to use while gathering, and how long each one's buff lasts.
 
 From the items' own pages on the Bee Swarm wiki (fandom) and op.gg's item list, read on
 Jan 2, 2027. Dice and Glitter aren't here: they make the boost (tasks/fieldboost.py).

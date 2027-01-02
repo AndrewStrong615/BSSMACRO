@@ -74,7 +74,7 @@ def round_config(cfg: Config, fields: list[str], minutes: float) -> Config:
     c.blender, c.wind_shrine, c.ant_challenge = [], [], False
     c.mondo = c.sticker_printer = c.sticker_stack = "off"
     cfg.planters.enabled = cfg.vichop.enabled = cfg.field_boost.enabled = False
-    cfg.boost_items.enabled = False
+    cfg.field_items.enabled = False
     cfg.mondo_hop.enabled = cfg.server_hop.enabled = False
     for name in (*GIVERS, "one_time", "do_quests"):
         setattr(cfg.quests, name, False)

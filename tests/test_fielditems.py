@@ -1,9 +1,9 @@
-"""Items used from the hotbar while the field is boosted."""
+"""Items used from the hotbar while gathering."""
 
 import pytest
 
-from bssmacro.boostitems import ITEMS, lasts
-from bssmacro.config import BoostItem, Config, FieldSlot, HotbarSlot
+from bssmacro.fielditems import ITEMS, lasts
+from bssmacro.config import FieldItem, Config, FieldSlot, HotbarSlot
 from bssmacro.tasks.gather import GatherTrip
 
 from .conftest import blank_frame, draw_backpack
@@ -13,11 +13,11 @@ from .test_fieldboost import MINUTE, draw_tile
 class Field:
     """A trip to Pine Tree with these items, as (item, slot, again)."""
 
-    def __init__(self, make_game, *items, seen=False, **settings):
+    def __init__(self, make_game, *items, seen=False, only_boosted=True, **settings):
         cfg = Config()
         cfg.gather.fields = [FieldSlot(name="pine tree")]
-        cfg.boost_items.enabled = True
-        cfg.boost_items.items = [BoostItem(*i) for i in items]
+        cfg.field_items.enabled, cfg.field_items.only_boosted = True, only_boosted
+        cfg.field_items.items = [FieldItem(*i) for i in items]
         for name, value in settings.items():
             setattr(cfg.collect, name, value)
         assert not cfg.validate()
@@ -40,7 +40,7 @@ class Field:
         end = now() + minutes * MINUTE
         while now() < end:
             before = len(self.game.inp.pressed_keys())
-            self.game.boost_items.in_field(field, self.game.grab())
+            self.game.field_items.in_field(field, self.game.grab())
             out += [(k, round((now() - self.start) / MINUTE))
                     for k in self.game.inp.pressed_keys()[before:]]
             self.game.control.sleep(1.0)
@@ -49,11 +49,23 @@ class Field:
 
 def test_off_until_switched_on(make_game):
     field = Field(make_game, ("oil", 3)).boost()
-    field.game.cfg.boost_items.enabled = False
-    assert field.gather(5) == [] and not Config().boost_items.enabled
+    field.game.cfg.field_items.enabled = False
+    assert field.gather(5) == [] and not Config().field_items.enabled
 
 
-def test_only_in_a_boosted_field(make_game):
+def test_in_any_field_boosted_or_not(make_game):
+    assert not Config().field_items.only_boosted
+    field = Field(make_game, ("blue extract", 3, True), ("enzymes", 4), only_boosted=False)
+    assert field.gather(15) == [("3", 0), ("4", 0), ("3", 10)]
+    # Another field, and a boost in between, change nothing about it.
+    field.boost("rose")
+    assert field.gather(20, "rose") == [("3", 20), ("3", 30)]
+    # After the next Start the other is used once more.
+    field.game.field_items = type(field.game.field_items)(field.game)
+    assert field.gather(4, "rose") == [("4", 35)]
+
+
+def test_only_in_a_boosted_field_if_thats_on(make_game):
     field = Field(make_game, ("oil", 3, True))
     assert field.gather(3) == []
     field.boost("rose")
@@ -93,7 +105,7 @@ def test_a_smoothie_isnt_mixed_with_what_it_replaces(make_game):
 def test_a_smoothie_waits_for_the_extract_thats_on_and_then_goes_first(make_game):
     field = Field(make_game, ("blue extract", 3, True)).boost(minutes=45)
     field.gather(5)
-    field.game.cfg.boost_items.items.append(BoostItem("super smoothie", 4))
+    field.game.cfg.field_items.items.append(FieldItem("super smoothie", 4))
     assert field.gather(30) == [("4", 10), ("3", 30)]
 
 
@@ -125,12 +137,12 @@ def test_remembers_a_buff_over_a_restart(make_game):
     field = Field(make_game, ("super smoothie", 3, True)).boost()
     field.gather(2)
     type(field.game.state).load(field.game.state)
-    field.game.boost_items = type(field.game.boost_items)(field.game)
+    field.game.field_items = type(field.game.field_items)(field.game)
     assert field.gather(10) == []
 
 
 def test_a_trip_uses_them(make_game):
-    field = Field(make_game, ("oil", 3)).boost()
+    field = Field(make_game, ("oil", 3), only_boosted=False)
     trip = GatherTrip(field.game, field.game.cfg.gather.fields[0])
     for _ in range(10):
         field.game.control.sleep(0.5)
@@ -142,8 +154,8 @@ def test_a_trip_uses_them(make_game):
 def test_says_whats_wrong_with_the_list():
     def wrong(*items, change=lambda cfg: None):
         cfg = Config()
-        cfg.boost_items.enabled = True
-        cfg.boost_items.items = [BoostItem(*i) for i in items]
+        cfg.field_items.enabled = True
+        cfg.field_items.items = [FieldItem(*i) for i in items]
         change(cfg)
         return " ".join(cfg.validate())
     assert "at least one" in wrong() and "at least one" in wrong(("none",))
@@ -164,8 +176,8 @@ def test_says_whats_wrong_with_the_list():
 
 def test_settings_are_kept():
     cfg = Config()
-    cfg.boost_items.items = [BoostItem("oil", 3, True, 5)]
-    assert Config.from_dict(cfg.to_dict()).boost_items == cfg.boost_items
+    cfg.field_items.items = [FieldItem("oil", 3, True, 5)]
+    assert Config.from_dict(cfg.to_dict()).field_items == cfg.field_items
 
 
 @pytest.mark.parametrize("name", ITEMS)

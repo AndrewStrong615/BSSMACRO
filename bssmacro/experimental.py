@@ -19,7 +19,7 @@ NOTE = "Tested offline, but not tried in Roblox yet. Stay near for its first run
 PAGES = {
     "beesmas": NOTE,
     "fieldboost": NOTE,
-    "boostitems": NOTE,
+    "fielditems": NOTE,
     "material": NOTE,
     "machines": "The macro opens and reads these in Roblox, but hasn't used one's items yet. Stay "
                 "near for its first run.",
@@ -68,7 +68,7 @@ def switched_on(cfg: Config) -> list[str]:
     out = [name for name, on in (
         (f"Farming {cfg.material.first}", cfg.material.first != "none"),
         ("Auto Field Boost", cfg.field_boost.enabled),
-        ("Items during a boost", cfg.boost_items.enabled), ("Mondo Hop", cfg.mondo_hop.enabled),
+        ("Items while gathering", cfg.field_items.enabled), ("Mondo Hop", cfg.mondo_hop.enabled),
         ("Server Hop", cfg.server_hop.enabled), ("Vic Hop", cfg.vichop.enabled),
         ("Tad Sync", cfg.tad_sync.enabled), ("Robo Bear helpers", cfg.robo_bear.enabled),
         ("Helper accounts", cfg.relay.mode != "off"),
