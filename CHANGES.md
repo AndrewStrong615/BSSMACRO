@@ -2,6 +2,11 @@
 
 The top part goes on the releases page as it is (`packaging/notes.py`), so write it for players.
 
+## 0.5.11
+
+**Fixed**
+- **Flights to Polar Bear shouldn't come down short any more.** About half of them missed his ledge, so his quests were handed in and picked up late. The glide to him is a little longer now. Tested offline, **not in Roblox yet**: if it still misses him, send a problem report.
+
 ## 0.5.10
 
 **New**
