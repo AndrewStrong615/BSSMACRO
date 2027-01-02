@@ -48,6 +48,7 @@ from .menus import prompt_shows
 from .questdata import Quest
 from .state import State
 from .stats import Stats
+from .tasks.boostitems import BoostItems
 from .tasks.fieldboost import FieldBoost
 from .tasks.system import use_due_items
 from .team import Team, same_link
@@ -199,6 +200,7 @@ class Game:
         # wants to cut the current gather trip short.
         self.interrupt_check = lambda: False
         self.field_boost = FieldBoost(self)
+        self.boost_items = BoostItems(self)
         self.team = Team(self.cfg)      # the player's other accounts (the engine has the real one)
         self.team.game = self
         self._instance: str | None = None       # the public server we joined by its id

@@ -85,6 +85,7 @@ ALSO = {
     "dice_slot": "dice boost",
     "glitter_slot": "boost",
     "fields": "vicious bee fields",
+    "items": "buff duration extract oil enzymes glue smoothie potion drink stinger balloon vial",
     "hotbar": "items timer gumdrops jelly beans",
     "mode": "alts multi account",
 }

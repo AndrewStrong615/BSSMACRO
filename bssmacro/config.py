@@ -19,6 +19,7 @@ from typing import Any, get_args, get_origin, get_type_hints
 import yaml
 
 from . import constants, materials
+from .boostitems import ITEMS
 from .core.scripts import POSITIONS
 from .planterdata import FIELD_PLANTERS, PLANTERS
 from .questdata import GIVERS
@@ -290,6 +291,22 @@ class FieldBoostSettings:
     glitter_limit: int = 5          # most glitter in a day (0 = no limit)
     reboost_minutes: float = 12.5   # a boost lasts 15 minutes; add the next one this long after the last
     stop_after_hours: float = 0.0   # no more boosts this long after you press Start (0 = keep going)
+
+
+@dataclass
+class BoostItem:
+    item: str = "none"              # one of boostitems.ITEMS
+    slot: int = 0                   # the hotbar slot it's in
+    again: bool = False             # use another each time its buff is over, as long as the boost lasts
+    a_day: int = 0                  # most of it in a day (0 = no limit)
+
+
+@dataclass
+class BoostItemSettings:
+    """Items to use while the field we gather in is boosted."""
+
+    enabled: bool = False
+    items: list[BoostItem] = field(default_factory=list)
 
 
 @dataclass
@@ -638,6 +655,7 @@ class Config:
     hotbar: list[HotbarSlot] = field(default_factory=lambda: [
         HotbarSlot(slot=i) for i in range(2, 8)])
     field_boost: FieldBoostSettings = field(default_factory=FieldBoostSettings)
+    boost_items: BoostItemSettings = field(default_factory=BoostItemSettings)
     collect: CollectSettings = field(default_factory=CollectSettings)
     planters: PlanterSettings = field(default_factory=PlanterSettings)
     quests: QuestSettings = field(default_factory=QuestSettings)
@@ -762,6 +780,34 @@ class Config:
                 out.append(f"Unknown field '{name}'.")
         return out
 
+    def _boost_item_problems(self) -> list[str]:
+        out, lines = [], [i for i in self.boost_items.items if i.item != "none"]
+        out += [f"The macro doesn't know how long '{i.item}' lasts. It knows: {', '.join(ITEMS)}."
+                for i in lines if i.item not in ITEMS]
+        if not self.boost_items.enabled:
+            return out
+        if not lines:
+            out.append("Items during a boost needs at least one item.")
+        names = [i.item for i in lines]
+        out += [f"{name.capitalize()} is on the list for boosts twice." for name in ITEMS if names.count(name) > 1]
+        taken = {i.slot: f"{i.name or 'a timer'} under Hotbar items" for i in self.hotbar if i.enabled}
+        if self.quests.gumdrop_slot:
+            taken[self.quests.gumdrop_slot] = "gumdrops"
+        if self.field_boost.enabled:
+            taken |= {self.field_boost.dice_slot: "Field Dice", self.field_boost.glitter_slot: "Glitter"}
+        if self.gather.sprinkler != "none":
+            taken[self.gather.sprinkler_slot] = "the sprinkler"
+        for i in lines:
+            if not 1 <= i.slot <= 7:
+                out.append(f"Fill in the hotbar slot of your {i.item}, 1 to 7, under Items during a boost.")
+            elif i.slot in taken:
+                out.append(f"Hotbar slot {i.slot} can't have both {taken[i.slot]} and {i.item}.")
+            else:
+                taken[i.slot] = i.item
+            if i.a_day < 0:
+                out.append(f"The most {i.item} in a day can't be below 0.")
+        return out
+
     def validate(self) -> list[str]:
         """Return human-readable problems; empty means the config is usable."""
         problems = []
@@ -837,6 +883,7 @@ class Config:
                 problems.append("Auto Field Boost adds a boost every 8 to 15 minutes.")
             if min(boost.dice_limit, boost.glitter_limit, boost.stop_after_hours) < 0:
                 problems.append("Auto Field Boost's limits can't be below 0.")
+        problems += self._boost_item_problems()
         for name in self.collect.bug_skip:
             if name not in BUG_FIELDS:
                 problems.append(f"No bug to skip is called '{name}'.")
