@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KIND = "Presets (*.yaml *.yml)"
-JOBS = ("stops", "quests", "planters", "bugs", "boosters", "fieldboost", "hotbar", "beesmas",
+JOBS = ("stops", "quests", "planters", "bugs", "boosters", "fieldboost", "fielditems", "hotbar", "beesmas",
         "memory", "machines", "vichop", "mondohop", "serverhop")
 
 

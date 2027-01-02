@@ -1607,6 +1607,8 @@ def switched_on(cfg: Config) -> dict[str, str]:
     out["quests"] = few([label_for(k).title() for k in (*GIVERS, "one_time") if getattr(cfg.quests, k)])
     out["boosters"] = few(some(c.field_boosters))
     out["fieldboost"] = "On" if cfg.field_boost.enabled else ""
+    out["fielditems"] = few([nice(i.item) for i in cfg.field_items.items if i.item != "none"]) \
+        if cfg.field_items.enabled else ""
     out["memory"] = few(some(c.memory_match))
     out["machines"] = few([name for name, on in (
         ("Blender", any(s.item != "none" for s in c.blender)),

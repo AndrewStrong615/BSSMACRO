@@ -41,11 +41,11 @@ VARIATION = 35                  # Natro's, for a tile's upper part
 YELLOW = np.array([[0xB8, 0xA4, 0x3A], [0xE1, 0xCD, 0x63]])     # winds boost on grey instead
 
 
-def new_boosts(frame: np.ndarray) -> set[str]:
-    """The fields with a boost of the last minute or so, by the buff bar."""
+def new_boosts(frame: np.ndarray, fields=tuple(constants.FIELDS)) -> set[str]:
+    """Which of these fields got a boost in the last minute or so, by the buff bar."""
     found = set()
     area = (0, buffbar.TOP, frame.shape[1], buffbar.TOP + buffbar.BOTTOM)
-    for name in constants.FIELDS:
+    for name in fields:
         for x, _ in pictures.find_all(frame, f"boost_{name.replace(' ', '')}", VARIATION, area):
             left, bottom = x // TILE * TILE, TILE_TOP + TILE
             corner = frame[bottom - 2:bottom + 1, left:left + 2, :3]

@@ -28,7 +28,9 @@ from ..config import (
     STICKER_STACK,
     TEAM_ROLES,
 )
+from ..fielditems import ITEMS, lasts
 from ..words import nice
+from . import scenery
 from . import theme as T
 from . import widgets as W
 
@@ -44,6 +46,7 @@ CHOICES: dict[str, list[str]] = {
     "mondo": ["off", "buff", "kill"],
     "HotbarSlot.when": list(HOTBAR_WHEN),
     "BlenderSlot.item": ["none", *sorted(constants.BLENDER_ITEMS)],
+    "FieldItem.item": ["none", *sorted(ITEMS)],
     "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
     "sticker_printer": ["off", *constants.PRINTER_EGGS],
     "sticker_stack": list(STICKER_STACK),
@@ -133,6 +136,9 @@ LABELS = {
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
     "FieldBoostSettings.enabled": "Keep my field boosted",
+    "FieldItemSettings.enabled": "Use items while I gather",
+    "FieldItemSettings.items": "Your items",
+    "only_boosted": "Only while the field is boosted",
     "MondoHopSettings.enabled": "Hop servers for Mondo Chick",
     "ServerHopSettings.enabled": "Hop from server to server",
     "join_empty": "Join the emptiest servers",
@@ -309,6 +315,8 @@ HELP = {
     "dice_slot": "Not Smooth or Loaded Dice. 0 uses none.",
     "glitter_limit": "0 has no limit.",
     "glitter_slot": "0 uses none.",
+    "only_boosted": "By dice, Glitter or a field booster. An item is then used once in each boost, or again "
+                    "whenever it's over.",
     "reboost_minutes": "8 to 15. A boost lasts 15 minutes, and stacks if the next comes in time.",
     "stop_after_hours": "Counted from when you press Start. 0 keeps going.",
     "use_booster": "Whenever it's ready. If it picks another field, dice or glitter follow.",
@@ -457,6 +465,11 @@ GROUPS: dict[str, list[tuple]] = {
          ["dice_slot", "dice_limit", "glitter_slot", "glitter_limit"]),
         ("", "", ["use_booster"]),
         (ADVANCED, "", ["reboost_minutes", "stop_after_hours"])],
+    "FieldItemSettings": [
+        ("", "In every field. The macro knows how long each item lasts.", ["enabled", "only_boosted"]),
+        ("What it may use up", "Nothing, until you add an item and the hotbar slot it's in. Each is "
+         "used once after you press Start, or again whenever it's over if you switch that on. What another "
+         "item would replace waits for it, like an extract while a Super Smoothie lasts.", ["items"])],
     "MondoHopSettings": [
         ("", "In the first 14 minutes of every hour. It leaves your server, and goes back to "
          "your private one after, if you have one.", ["enabled"]),
@@ -734,7 +747,11 @@ class Form:
         options = _for(CHOICES, type(obj), name)
         if options:
             pairs = [(o, option(o)) for o in options]
-            w = (W.Segmented if len(options) <= 4 else W.Select)(text, pairs)
+            if type(obj).__name__ == "FieldItem":       # with how long each lasts
+                pairs = [(o, f"{text}, {lasts(o)}" if o in ITEMS else text) for o, text in pairs]
+                w = W.Select(value, pairs, 280, scenery.item)
+            else:
+                w = (W.Segmented if len(options) <= 4 else W.Select)(text, pairs)
             w.changed.connect(self.on_change)
         else:
             w = W.Entry(text, width, unit, secret="token" in name, hint=HINTS.get(name, ""))
@@ -882,7 +899,7 @@ class ListEditor(QWidget):
                 control = self.form._control(item, f.name, hints[f.name], getattr(item, f.name))
                 name = SHORT.get(f.name, label_for(f.name))
                 control.setAccessibleName(name)
-                if isinstance(control, W.Entry) and f.name in ("slot", "amount", "repeat"):
+                if isinstance(control, W.Entry) and f.name in ("slot", "amount", "repeat", "a_day"):
                     control.setFixedWidth(72)
                 if isinstance(control, W.Entry) and f.name == "name":
                     control.setFixedWidth(170)
@@ -920,6 +937,7 @@ ART = {"wealth clock": "clock_s", "glue dispenser": "glue", "honey dispenser": "
        "blue field booster": "token_blue_boost", "red field booster": "token_red_boost",
        "mountain top booster": "mountain_top_s"}
 SHORT = {"every_seconds": "Every", "when": "Use it", "name": "Name",
+         "again": "Another when it's over", "a_day": "Most a day (0: no limit)",
          "repeat": "Times (0: keep going)", "enabled": "On", "item": "Item"}
 
 

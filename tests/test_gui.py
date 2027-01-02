@@ -25,7 +25,7 @@ import bssmacro.gui.pages as pages_module  # noqa: E402
 import bssmacro.gui.patterns as patterns_page  # noqa: E402
 import bssmacro.gui.planters as planters_page  # noqa: E402
 from bssmacro import album, config, experimental, planting, relay  # noqa: E402
-from bssmacro.config import AIGatherSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
+from bssmacro.config import AIGatherSettings, FieldItem, FieldItemSettings, Config, FieldSlot, HotbarSlot, PatternCard  # noqa: E402
 from bssmacro.constants import FIELDS  # noqa: E402
 from bssmacro.core import scripts  # noqa: E402
 from bssmacro.gui import forms, scenery  # noqa: E402
@@ -274,6 +274,25 @@ def test_switches_tiles_keys_and_lists(app):
     assert cfg.collect.dispensers["glue dispenser"] and cfg.collect.dispensers["wealth clock"]
     assert cfg.hotkeys.start == "f6" and cfg.quests.polar_bear
     assert [s.slot for s in cfg.hotbar] == [3, 4, 5, 6, 7, HotbarSlot().slot]
+
+
+def test_an_item_to_use_is_picked_with_its_time_and_picture(app):
+    app.show("fielditems")
+    form = app.pages["fielditems"].form
+    QTest.mouseClick(form.rows["enabled"].findChild(W.Toggle), LEFT)
+    editor = form.rows["items"]
+    editor.add()
+    pick = editor.findChild(W.Select)
+    assert ("blue extract", "Blue extract, 10 min") in pick.options
+    assert {v for v, _ in pick.options if not pick.picture(v)} == {     # we have no shot of these
+        "none", "purple potion", "marshmallow bee", "white balloon", "red balloon", "pink balloon"}
+    pick._pick("blue extract")
+    editor.findChild(W.Entry).setText("3")
+    again = editor.findChild(W.Toggle)
+    QTest.mouseClick(again, LEFT)
+    assert app.save()
+    assert Config.load(app.preset).field_items == FieldItemSettings(
+        True, False, [FieldItem("blue extract", 3, True)])
 
 
 def test_search_finds_a_setting_and_goes_there(app):
