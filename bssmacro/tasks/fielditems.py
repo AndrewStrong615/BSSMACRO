@@ -1,7 +1,8 @@
-"""Uses items from the hotbar while the field we gather in is boosted.
+"""Uses items from the hotbar while gathering, in any field or only in a boosted one.
 
-We know how long each one's buff lasts (boostitems.ITEMS), so the next goes in once it's
-over, for the items that may be used again. The others are used once in a boost.
+We know how long each one's buff lasts (fielditems.ITEMS), so the next goes in once it's
+over, for the items that may be used again. The others are used once: after Start, or in
+each boost if it's only for those.
 """
 
 from __future__ import annotations
@@ -11,11 +12,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..boostitems import ITEMS
+from ..fielditems import ITEMS
 from .fieldboost import DAY, LASTS, new_boosts
 
 if TYPE_CHECKING:
-    from ..config import BoostItem
+    from ..config import FieldItem
     from ..game import Game
 
 log = logging.getLogger(__name__)
@@ -26,20 +27,25 @@ SAME = 3 * 60.0         # s without a boost until the next counts as a new one: 
                         # renewed while we're at the hive (about 2 minutes away from the field)
 
 
-class BoostItems:
+class FieldItems:
     def __init__(self, game: "Game"):
         self.game = game
         self._looked = float("-inf")
         self._seen: tuple[str | None, float] = None, 0.0    # a boost in the buff bar: where, until when
+        self._until = float("-inf")     # the end of the last boost we knew of
+        self._spent: set[str] = set()   # used since Start, or in this boost
 
     @property
     def _memory(self) -> dict:
         """What was used and when. It outlives a restart, as the buffs do."""
-        return self.game.state.data.setdefault("boost items", {})
+        return self.game.state.data.setdefault("field items", {})
 
     def _left(self, field: str, frame: np.ndarray) -> float:
-        """For how many seconds this field is still boosted, by us or anyone else."""
+        """For how many seconds items are worth it here: as long as this field is boosted, by us
+        or anyone else, or always."""
         g, now = self.game, self.game.control.now()
+        if not g.cfg.field_items.only_boosted:
+            return float("inf")
         if field in new_boosts(frame, (field,)):
             self._seen = field, now + LASTS
         ours, left = g.field_boost.left()
@@ -58,13 +64,13 @@ class BoostItems:
         return m.get("used", {}).get(name, 0) \
             if 0 <= self.game.state.clock() - m.get("day", 0.0) < DAY else 0
 
-    def _wants(self, line: "BoostItem", left: float) -> bool:
+    def _wants(self, line: "FieldItem", left: float) -> bool:
         item = ITEMS[line.item]
         return left >= min(WORTH, item.lasts) and self._since(line.item) >= item.again \
-            and (line.again or line.item not in self._memory.get("spent", ())) \
+            and (line.again or line.item not in self._spent) \
             and (line.a_day <= 0 or self._used(line.item) < line.a_day)
 
-    def _wasted(self, name: str, lines: list["BoostItem"], left: float) -> bool:
+    def _wasted(self, name: str, lines: list["FieldItem"], left: float) -> bool:
         """Whether one of the two would be lost: a Super Smoothie takes an extract's buff
         away. Then it waits, and so does an extract while a smoothie is waiting."""
         return any(self._since(other) < item.lasts for other, item in ITEMS.items()
@@ -73,7 +79,7 @@ class BoostItems:
 
     def in_field(self, field: str, frame: np.ndarray) -> None:
         """Every few seconds while gathering."""
-        g, cfg = self.game, self.game.cfg.boost_items
+        g, cfg = self.game, self.game.cfg.field_items
         now = g.control.now()
         if not cfg.enabled or now - self._looked < EVERY:
             return
@@ -81,16 +87,16 @@ class BoostItems:
         left = self._left(field, frame)
         if left <= 0:
             return
-        m, clock = self._memory, g.state.clock()
-        if not clock - SAME <= m.get("until", 0.0) <= clock + DAY:
-            m["spent"] = []
-        m["until"] = clock + left
+        if cfg.only_boosted:
+            if now > self._until + SAME:
+                self._spent.clear()
+            self._until = now + left
         lines = sorted((i for i in cfg.items if i.item in ITEMS), key=lambda i: list(ITEMS).index(i.item))
         for line in lines:
             if self._wants(line, left) and not self._wasted(line.item, lines, left):
-                self._use(line, left)
+                self._use(line)
 
-    def _use(self, line: "BoostItem", left: float) -> None:
+    def _use(self, line: "FieldItem") -> None:
         g, m, clock = self.game, self._memory, self.game.state.clock()
         g.inp.press(str(line.slot))
         count = self._used(line.item) + 1
@@ -98,8 +104,7 @@ class BoostItems:
             m["day"], m["used"] = clock, {}
         m["used"] = {**m.get("used", {}), line.item: count}
         m["at"] = {**m.get("at", {}), line.item: clock}
-        m["spent"] = sorted({*m.get("spent", ()), line.item})
+        self._spent.add(line.item)
         g.state.save()
         g.stats.add(f"used {line.item}")
-        log.info("Used %s from slot %d, %d today. The boost lasts %.0f more seconds.", line.item,
-                 line.slot, count, left)
+        log.info("Used %s from slot %d, %d today.", line.item, line.slot, count)

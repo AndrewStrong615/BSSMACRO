@@ -128,7 +128,7 @@ class GatherTrip:
         if self.recorder is not None:
             self.recorder.offer(frame, self.slot.name, now)
         g.field_boost.in_field(self.slot.name, frame)
-        g.boost_items.in_field(self.slot.name, frame)
+        g.field_items.in_field(self.slot.name, frame)
         buffs = getattr(getattr(g.mover, "speed", None), "buffs", None)
         if buffs is not None:
             self.haste.append(int(getattr(buffs, "haste", 0)))

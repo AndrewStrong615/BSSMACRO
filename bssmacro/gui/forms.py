@@ -28,8 +28,9 @@ from ..config import (
     STICKER_STACK,
     TEAM_ROLES,
 )
-from ..boostitems import ITEMS, lasts
+from ..fielditems import ITEMS, lasts
 from ..words import nice
+from . import scenery
 from . import theme as T
 from . import widgets as W
 
@@ -45,7 +46,7 @@ CHOICES: dict[str, list[str]] = {
     "mondo": ["off", "buff", "kill"],
     "HotbarSlot.when": list(HOTBAR_WHEN),
     "BlenderSlot.item": ["none", *sorted(constants.BLENDER_ITEMS)],
-    "BoostItem.item": ["none", *sorted(ITEMS)],
+    "FieldItem.item": ["none", *sorted(ITEMS)],
     "ShrineSlot.item": ["none", *sorted(constants.SHRINE_ITEMS)],
     "sticker_printer": ["off", *constants.PRINTER_EGGS],
     "sticker_stack": list(STICKER_STACK),
@@ -135,8 +136,9 @@ LABELS = {
     "ReconnectSettings.enabled": "Rejoin by itself",
     "VicHopSettings.enabled": "Hunt the Vicious Bee",
     "FieldBoostSettings.enabled": "Keep my field boosted",
-    "BoostItemSettings.enabled": "Use items during a boost",
-    "BoostItemSettings.items": "Your items",
+    "FieldItemSettings.enabled": "Use items while I gather",
+    "FieldItemSettings.items": "Your items",
+    "only_boosted": "Only while the field is boosted",
     "MondoHopSettings.enabled": "Hop servers for Mondo Chick",
     "ServerHopSettings.enabled": "Hop from server to server",
     "join_empty": "Join the emptiest servers",
@@ -313,6 +315,8 @@ HELP = {
     "dice_slot": "Not Smooth or Loaded Dice. 0 uses none.",
     "glitter_limit": "0 has no limit.",
     "glitter_slot": "0 uses none.",
+    "only_boosted": "By dice, Glitter or a field booster. An item is then used once in each boost, or again "
+                    "whenever it's over.",
     "reboost_minutes": "8 to 15. A boost lasts 15 minutes, and stacks if the next comes in time.",
     "stop_after_hours": "Counted from when you press Start. 0 keeps going.",
     "use_booster": "Whenever it's ready. If it picks another field, dice or glitter follow.",
@@ -461,11 +465,10 @@ GROUPS: dict[str, list[tuple]] = {
          ["dice_slot", "dice_limit", "glitter_slot", "glitter_limit"]),
         ("", "", ["use_booster"]),
         (ADVANCED, "", ["reboost_minutes", "stop_after_hours"])],
-    "BoostItemSettings": [
-        ("", "While the field you gather in is boosted, by dice, Glitter or a field booster. The "
-         "macro knows how long each item lasts.", ["enabled"]),
+    "FieldItemSettings": [
+        ("", "In every field. The macro knows how long each item lasts.", ["enabled", "only_boosted"]),
         ("What it may use up", "Nothing, until you add an item and the hotbar slot it's in. Each is "
-         "used once in a boost, or again whenever it's over if you switch that on. What another "
+         "used once after you press Start, or again whenever it's over if you switch that on. What another "
          "item would replace waits for it, like an extract while a Super Smoothie lasts.", ["items"])],
     "MondoHopSettings": [
         ("", "In the first 14 minutes of every hour. It leaves your server, and goes back to "
@@ -744,9 +747,9 @@ class Form:
         options = _for(CHOICES, type(obj), name)
         if options:
             pairs = [(o, option(o)) for o in options]
-            if type(obj).__name__ == "BoostItem":       # with how long each lasts
+            if type(obj).__name__ == "FieldItem":       # with how long each lasts
                 pairs = [(o, f"{text}, {lasts(o)}" if o in ITEMS else text) for o, text in pairs]
-                w = W.Select(value, pairs, 250)
+                w = W.Select(value, pairs, 280, scenery.item)
             else:
                 w = (W.Segmented if len(options) <= 4 else W.Select)(text, pairs)
             w.changed.connect(self.on_change)

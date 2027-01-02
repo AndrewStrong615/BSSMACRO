@@ -5,7 +5,7 @@ The top part goes on the releases page as it is (`packaging/notes.py`), so write
 ## 0.5.10
 
 **New**
-- **Items during a boost.** Pick the items in your hotbar, like extracts, oil, enzymes, glue or a Super Smoothie, and the macro uses them while the field it gathers in is boosted. It knows how long each one lasts. Switch on **Another when it's over** for an item and it uses the next one each time the buff runs out, until the boost is over. Without it, an item is used once in a boost. You can set the most a day for each. Under Extra jobs > Items during a boost, off until you switch it on. Tested offline, **not in Roblox yet**.
+- **Items while gathering.** Pick the items in your hotbar, like extracts, oil, enzymes, glue or a Super Smoothie, and the macro uses them while it gathers. It knows how long each one lasts. Switch on **Another when it's over** for an item and it uses the next one each time the buff runs out. Without it, an item is used once after you press Start. You can set the most a day for each, or keep them all for boosted fields. Under Extra jobs > Items while gathering, off until you switch it on. Tested offline, **not in Roblox yet**.
 
 ## 0.5.9
 
