@@ -79,15 +79,30 @@ QUEST_NAMES = {"polar": "quest_polar_bear", "black": "quest_black_bear",
                "riley": "quest_riley_bee", "honey": "quest_honey_bee"}
 
 
-# One of two places where we differ from Natro, and how many of the path's last steps
+# One of three places where we differ from Natro, and how many of the path's last steps
 # we leave out. The whole path missed the honey dispenser 5 times of 5 on Dec 24. The
 # one try filmed had its prompt up after the walk left, and Natro's two steps back
 # then walked off its pad. andrew agreed to leave those out.
 LEFT_OUT = {"dispenser_honey dispenser": 2}
-# The other: with hive 3 Natro ends a walk home without "d 35". Live (Dec 31), 4 of 31 such
+# The second: with hive 3 Natro ends a walk home without "d 35". Live (Dec 31), 4 of 31 such
 # walks ended left of the hive and missed it, 0 of 71 to other hives. andrew agreed to end
 # it like those.
 HIVE_3 = {"if": "hive_slot == 3", "then": [{"go": ["s"], "tiles": 2.7}]}
+
+# The third: how many ms longer a path's glide lasts. Live (Dec 31 to Jan 1, app 0.5.6) 40
+# of 72 flights to Polar Bear missed: they came down on the rail at the front of his ledge,
+# and the next step, back against that rail from inside, walked off it. By the pictures of
+# the way we glide very roughly 17 studs a second, so this lands some 5 further in. Natro's
+# flight to the Feast on the same ledge goes further too: it holds W all through the glide.
+# andrew agreed (decision card, Jan 1).
+LONGER_GLIDE = {"quest_polar_bear_cannon": 300}
+
+
+def glide_longer(steps: list, ms: int) -> list:
+    """The path with ``ms`` more between opening the glider and closing it."""
+    opened = next(i for i, step in enumerate(steps) if step.get("press") == "space")
+    glide = next(i for i in range(opened, len(steps)) if "sleep" in steps[i])
+    return [*steps[:glide], {"sleep": steps[glide]["sleep"] + ms}, *steps[glide + 1:]]
 
 
 def same_for_hive_3(steps: list) -> list:
@@ -517,6 +532,9 @@ def main(src_dir: str, out_dir: str) -> int:
             if "_to_hive" in rname and (same := same_for_hive_3(steps)) != steps:
                 steps = same
                 header += "# Hive 3 ends like the others, not as in Natro: see HIVE_3 there.\n"
+            if longer := LONGER_GLIDE.get(rname):
+                steps = glide_longer(steps, longer)
+                header += f"# The glide lasts {longer} ms longer than Natro's: see LONGER_GLIDE there.\n"
             start = "field" if prefix == "wf" else "hive"
             doc = {"name": rname, "units": "tiles", "start": start, "steps": steps}
             target = out / (rname.replace(" ", "_") + ".yaml")
